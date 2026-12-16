@@ -113,6 +113,48 @@ fn distance(a: Point, b: Point) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
+// A long diagonal can touch a small fraction of its bounding rectangle. Allocate
+// only visited blocks in that case, while keeping small strokes contiguous.
+const BLOCK: usize = 64;
+enum Coverage {
+    Dense {
+        data: Vec<f32>,
+        stride: usize,
+    },
+    Sparse {
+        blocks: Vec<Option<Box<[f32]>>>,
+        cols: usize,
+    },
+}
+impl Coverage {
+    fn new(width: usize, height: usize) -> Self {
+        if width * height <= 1_048_576 {
+            Self::Dense {
+                data: vec![0.; width * height],
+                stride: width,
+            }
+        } else {
+            let cols = width.div_ceil(BLOCK);
+            Self::Sparse {
+                blocks: vec![None; cols * height.div_ceil(BLOCK)],
+                cols,
+            }
+        }
+    }
+
+    #[inline]
+    fn at(&mut self, x: usize, y: usize) -> &mut f32 {
+        match self {
+            Self::Dense { data, stride } => &mut data[y * *stride + x],
+            Self::Sparse { blocks, cols } => {
+                let slot = &mut blocks[(y / BLOCK) * *cols + x / BLOCK];
+                let buf = slot.get_or_insert_with(|| vec![0.; BLOCK * BLOCK].into_boxed_slice());
+                &mut buf[(y % BLOCK) * BLOCK + x % BLOCK]
+            }
+        }
+    }
+}
+
 struct Stroke<'a> {
     brush: &'a Brush,
     tip: &'a [u8],
@@ -127,10 +169,8 @@ struct Stroke<'a> {
     carried: Pixel,
     count: u32,
     // Per-stroke coverage is distinct from the opacity of the entire stroke.
-    coverage: Vec<f32>,
-    sparse: std::collections::HashMap<usize, f32>,
-    origin: (i32, i32),
-    stride: usize,
+    coverage: Coverage,
+    origin: (usize, usize),
 }
 
 impl Stroke<'_> {
@@ -269,13 +309,7 @@ impl Stroke<'_> {
                         continue;
                     }
                     if alpha < 1. {
-                        let idx = (y as i32 - self.origin.1) as usize * self.stride
-                            + ((x + j) as i32 - self.origin.0) as usize;
-                        let entry = if coverage.is_empty() {
-                            self.sparse.entry(idx).or_default()
-                        } else {
-                            &mut coverage[idx]
-                        };
+                        let entry = coverage.at(x + j - self.origin.0, y - self.origin.1);
                         let old = *entry;
                         *entry = old + (1. - old) * a;
                         a = (*entry - old) * alpha / (1. - old * alpha).max(1e-7);
@@ -360,7 +394,6 @@ pub fn run(
         if x0 >= x1 || y0 >= y1 || opacity == 0. {
             continue;
         }
-        let area = (x1 - x0) * (y1 - y0);
         let mut stroke = Stroke {
             brush: b,
             tip,
@@ -374,14 +407,12 @@ pub fn run(
             length,
             carried: CLEAR,
             count: 0,
-            coverage: if (opacity < 1. || !texture.is_empty()) && area <= 1_048_576 {
-                vec![0.; area]
+            coverage: if opacity < 1. || !texture.is_empty() {
+                Coverage::new(x1 - x0, y1 - y0)
             } else {
-                Vec::new()
+                Coverage::new(0, 0)
             },
-            sparse: std::collections::HashMap::new(),
-            origin: (x0 as i32, y0 as i32),
-            stride: x1 - x0,
+            origin: (x0, y0),
         };
         let heading = |a: Point, b: Point| (b[1] - a[1]).atan2(b[0] - a[0]);
         let speed = |a: Point, b: Point| {

@@ -158,6 +158,26 @@ def feedback(n=1000):
     return row
 
 
+def wide_brush():
+    """One translucent diagonal with a large bounding box and little actual ink."""
+    row = {}
+    c = Canvas(4096, 4096)
+    c.stroke([(128, 184), (3860, 3768)], "#b25e7b", 232, opacity=0.61, spacing=0.21)
+    snap = timed(row, "render_ms", c.snapshot)
+    row["dabs"] = c.render_stats()["dabs"]
+    row["render_peak_mib"] = memory()
+    checksum = hashlib.sha256()
+    painted = 0
+    for y in range(0, 4096, 256):
+        block = snap.read((0, y, 4096, y + 256))
+        assert block[:, :, 3].max() <= 156
+        painted += int(np.count_nonzero(block[:, :, 3]))
+        checksum.update(block)
+    assert painted > 1_000_000
+    row.update(painted_pixels=painted, hash=checksum.hexdigest())
+    return row
+
+
 def crown():
     row = {}
     c = Canvas(900, 680)
@@ -212,6 +232,7 @@ CASES = {
     "feedback": feedback,
     "feedback-10k": lambda: feedback(10000),
     "crown": crown,
+    "wide-brush": wide_brush,
     "4k-serial": lambda: large(4096, 128, False, True),
     "4k-parallel": lambda: large(4096, 128, True, True),
     "8k-sparse": lambda: large(8192, 128, True),

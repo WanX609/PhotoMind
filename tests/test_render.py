@@ -44,6 +44,26 @@ def test_opacity_does_not_build_up_at_intersection():
     assert c.sample(40, 40)[3] > 102
 
 
+@pytest.mark.parametrize("textured", [False, True])
+def test_large_translucent_stroke_matches_clipped_reference(textured):
+    # The same geometry uses sparse coverage on the large canvas and a compact
+    # buffer on the smaller one. Cross the stroke over itself near a tile edge.
+    path = [(140, 116), (1300, 1120), (140, 1120), (1300, 116)]
+    brush = Brush.preset("round", flow=0.7, opacity=0.63, spacing=0.14)
+    if textured:
+        brush = brush.with_texture(np.array([[0, 255], [70, 200]], dtype="u1"), strength=1)
+    a = Canvas(1453, 1221, tile_size=128)
+    b = Canvas(816, 774, tile_size=64)
+    for canvas in (a, b):
+        canvas.stroke(path, "coral", 63, brush=brush)
+    crop = a.read((0, 0, *b.size), linear=True)
+    np.testing.assert_array_equal(crop, b.read(linear=True))
+    assert crop[590:650, 690:740, 3].max() == pytest.approx(0.63)
+    assert crop[..., 3].max() <= 0.630001
+    if textured:
+        assert not crop[::2, ::2, 3].any()
+
+
 @pytest.mark.parametrize("preset", list(PRESETS))
 def test_split_tile_invariance(preset):
     def render(tile, parallel):
