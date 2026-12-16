@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import math
 import secrets
 import threading
 import time
@@ -111,6 +112,42 @@ class _Studio:
             im.thumbnail((side, side), Image.Resampling.LANCZOS)
         return im
 
+    def _thumbnail(self, surface, size, side=60):
+        """Reduce the occupied part of a sparse layer on the full canvas sampling grid."""
+        w, h = size[:2]
+        span = max(w, h)
+        if span < side * 4:
+            return self._image(surface, size, side)
+        occupied = surface.tile_bounds()
+        if occupied == (0, 0, w, h):
+            return self._image(surface, size, side)
+        # Fit the integer dimensions to the aspect ratio of the complete artwork.
+        target = min(
+            (
+                (max(1, fn(w * side / span)), max(1, fn(h * side / span)))
+                for fn in (math.floor, math.ceil)
+            ),
+            key=lambda dims: abs(w / h - dims[0] / dims[1]),
+        )
+        if occupied is None:
+            return Image.new("RGBA", target)
+        # Thumbnail uses a 2x intermediate before Lanczos. Align every source
+        # rectangle to that grid, including the partial last row and column.
+        fx, fy = max(1, w // (2 * target[0])), max(1, h // (2 * target[1]))
+        x, y, right, bottom = occupied
+        rect = (
+            x - x % fx,
+            y - y % fy,
+            min(w, math.ceil(right / fx) * fx),
+            min(h, math.ceil(bottom / fy) * fy),
+        )
+        tile = Image.fromarray(pixels(surface, rect)).convert("RGBa").reduce((fx, fy))
+        reduced = Image.new("RGBa", (math.ceil(w / fx), math.ceil(h / fy)))
+        reduced.paste(tile, (x // fx, y // fy))
+        return reduced.resize(target, Image.Resampling.LANCZOS, box=(0, 0, w / fx, h / fy)).convert(
+            "RGBA"
+        )
+
     def request(self, frame, route, args):
         rev, layer = args.get("rev"), args.get("layer")
         state = frame.select(rev)
@@ -143,7 +180,7 @@ class _Studio:
                     if row["group"] or not row["count"]:
                         continue
                     surface = renderer.draw(state, row["id"])
-                    thumb = self._image(surface, frame.size, 60)
+                    thumb = self._thumbnail(surface, frame.size)
                     thumb.thumbnail((60, 42))
                     sheet.paste(thumb, ((64 - thumb.width) // 2, i * 46 + (46 - thumb.height) // 2))
                 data = _png(sheet)

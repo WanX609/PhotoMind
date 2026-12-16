@@ -18,13 +18,50 @@ pub fn decode(byte: u8) -> f32 {
     })[byte as usize]
 }
 
-fn encode(c: f32) -> u8 {
+fn encode_exact(c: f32) -> u8 {
     let value = if c <= 0.0031308 {
         c * 12.92
     } else {
         1.055 * c.powf(1. / 2.4) - 0.055
     };
     (value * 255. + 0.5) as u8
+}
+
+// Each bin covers 2^13 consecutive floats. Only reuse a byte if both ends
+// round to it. Bins spanning an sRGB rounding boundary take the exact path.
+// The eight exponents between 1/256 and 1 use 8 KiB. Their bytes are nonzero.
+const MIN_BITS: u32 = 119 << 23;
+const SHIFT: u32 = 13;
+const BINS: usize = (8 << 23) >> SHIFT;
+
+#[inline]
+fn encode(c: f32) -> u8 {
+    if c >= 1.0 {
+        return 255;
+    }
+    let index = (c.to_bits().wrapping_sub(MIN_BITS) >> SHIFT) as usize;
+    if index >= BINS {
+        return encode_exact(c);
+    }
+    static TABLE: OnceLock<[u8; BINS]> = OnceLock::new();
+    let byte = TABLE.get_or_init(|| {
+        std::array::from_fn(|i| {
+            let lo = MIN_BITS + ((i as u32) << SHIFT);
+            let hi = lo + (1 << SHIFT) - 1;
+            let a = encode_exact(f32::from_bits(lo));
+            let b = encode_exact(f32::from_bits(hi));
+            if a == b {
+                a
+            } else {
+                0
+            }
+        })
+    })[index];
+    if byte == 0 {
+        encode_exact(c)
+    } else {
+        byte
+    }
 }
 
 pub fn unpack(bytes: &[u8]) -> Pixel {
@@ -137,6 +174,27 @@ pub fn blend(b: Pixel, s: Pixel, mode: Mode, lock: bool) -> Pixel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn transfer_boundaries() {
+        for i in 0..=BINS as u32 {
+            let start = MIN_BITS + (i << SHIFT);
+            for bits in [start - 1, start, start + 1, start + 4096] {
+                let c = f32::from_bits(bits);
+                assert_eq!(encode(c), encode_exact(c));
+            }
+        }
+        for c in [-1., 0., 0.0031308, 0.0036, 1.01, f32::NAN] {
+            assert_eq!(encode(c), encode_exact(c));
+        }
+    }
+    #[test]
+    #[ignore = "exhaustive transfer check, run with cargo test --release -- --ignored"]
+    fn every_cached_f32_matches_exact_transfer() {
+        for bits in MIN_BITS..1f32.to_bits() {
+            let c = f32::from_bits(bits);
+            assert_eq!(encode(c), encode_exact(c), "input bits: {bits}");
+        }
+    }
     #[test]
     fn round_trip() {
         for i in 0..=255 {

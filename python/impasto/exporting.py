@@ -199,7 +199,8 @@ class Plan:
             self._image = self._read(self.renderer.draw(self.source, self.layer, committed=True))
         return self._image
 
-    def paint(self, node):
+    def cropped_paint(self, node):
+        """Read allocated tiles only, then trim to visible bytes in canvas coordinates."""
         if node.id in self.merged:
             part = State(self.merged[node.id], self.source.nodes, self.source.active)
             surface = self.renderer.draw(part)
@@ -208,7 +209,17 @@ class Plan:
             if self.fmt == "ORA" and node.mask is not None:
                 surface = surface.fork()
                 surface.mask(node.mask, 1)
-        return self._read(surface)
+        area = surface.tile_bounds()
+        if area is None:
+            return None, (0, 0)
+        image = Image.fromarray(pixels(surface, area, parallel=self.renderer.parallel))
+        tight = image.getbbox()
+        if tight is None:
+            return None, (0, 0)
+        offset = area[0] + tight[0], area[1] + tight[1]
+        if tight != (0, 0, *image.size):
+            image = image.crop(tight)
+        return image, offset
 
     def write(self, file, quality):
         if self.fmt == "PSD":
@@ -259,11 +270,12 @@ def write_ora(plan, file):
                     item.set("isolation", "isolate")
                     stack(item, n.children)
                 else:
-                    im = plan.paint(n)
-                    box = im.getbbox() or (0, 0, 1, 1)
+                    im, (x, y) = plan.cropped_paint(n)
+                    if im is None:
+                        im = Image.new("RGBA", (1, 1))
                     filename = "data/layer-" + str(len(archive.filelist)) + ".png"
-                    item.attrib.update(src=filename, x=str(box[0]), y=str(box[1]))
-                    archive.writestr(filename, _png(im.crop(box)))
+                    item.attrib.update(src=filename, x=str(x), y=str(y))
+                    archive.writestr(filename, _png(im))
 
         stack(ET.SubElement(root, "stack"), plan.tree.roots)
         archive.writestr("stack.xml", ET.tostring(root, encoding="utf-8", xml_declaration=True))

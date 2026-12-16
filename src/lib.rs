@@ -63,6 +63,22 @@ impl Surface {
     fn tile_count(&self) -> usize {
         self.allocated()
     }
+    /// Conservative bounds of allocated tiles. Empty or erased tiles are harmless.
+    fn tile_bounds(&self) -> Option<Rect> {
+        let mut area = (self.w, self.h, 0, 0);
+        for (i, tile) in self.tiles.iter().enumerate() {
+            if tile.is_none() {
+                continue;
+            }
+            let x = (i % self.cols) * self.side;
+            let y = (i / self.cols) * self.side;
+            area.0 = area.0.min(x);
+            area.1 = area.1.min(y);
+            area.2 = area.2.max((x + self.side).min(self.w));
+            area.3 = area.3.max((y + self.side).min(self.h));
+        }
+        (area.2 != 0).then_some(area)
+    }
     fn set_clip(&mut self, r: Rect) -> PyResult<()> {
         check(valid(self, r), "invalid clip")?;
         self.clip = r;

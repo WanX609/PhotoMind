@@ -73,13 +73,9 @@ def record(plan, node, divider, index, channels):
     area = (0, 0, 0, 0)
     planes = None
     if not divider:
-        image = plan.paint(node)
-        bounds = image.getbbox()
-        if bounds:
-            left, top, right, bottom = bounds
-            area = top, left, bottom, right
-            planes = image.crop(bounds)
-        del image
+        planes, (left, top) = plan.cropped_paint(node)
+        if planes is not None:
+            area = top, left, top + planes.height, left + planes.width
     identifiers = [-1, 0, 1, 2]
     if node.mask is not None:
         identifiers.append(-2)

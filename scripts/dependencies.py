@@ -54,7 +54,9 @@ def main():
         "runtime": [installed(n) for n in ("numpy", "pillow")],
         "optional_runtime": optional(["mcp"]),
         "sqlite_from_python": sqlite3.sqlite_version,
-        "build_and_qa": [installed(n) for n in ("maturin", "pytest", "ruff", "psutil", "psd-tools")],
+        "build_and_qa": [
+            installed(n) for n in ("maturin", "pytest", "ruff", "psutil", "psd-tools")
+        ],
         "optional_qa": optional(["playwright", "pywin32"]),
     }
     dest = Path("docs/dependencies.json")

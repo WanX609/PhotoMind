@@ -74,19 +74,35 @@ impl Surface {
         debug_assert_eq!(out.len(), (y1 - y0) * row);
         let write = |(dy, buf): (usize, &mut [u8])| {
             let y = y0 + dy;
-            for (dx, dst) in buf.chunks_exact_mut(stride).enumerate() {
-                let p = self.pixel(x0 + dx, y);
+            let t = self.side;
+            let tile_row = (y / t) * self.cols;
+            let tile_y = (y % t) * t;
+            // Read contiguous spans. Empty tiles require no gamma or division work.
+            for tx in x0 / t..x1.div_ceil(t) {
+                let left = x0.max(tx * t);
+                let right = x1.min((tx + 1) * t);
+                let bytes = &mut buf[(left - x0) * stride..(right - x0) * stride];
+                let Some(tile) = &self.tiles[tile_row + tx] else {
+                    bytes.fill(0);
+                    continue;
+                };
+                let start = tile_y + left % t;
+                let values = &tile[start..start + right - left];
                 if linear {
-                    for c in 0..4 {
-                        let v = if c == 3 || p[3] == 0. {
-                            p[c]
-                        } else {
-                            p[c] / p[3]
-                        };
-                        dst[c * 4..c * 4 + 4].copy_from_slice(&v.to_le_bytes());
+                    for (p, dst) in values.iter().zip(bytes.as_chunks_mut::<16>().0) {
+                        for c in 0..4 {
+                            let v = if c == 3 || p[3] == 0. {
+                                p[c]
+                            } else {
+                                p[c] / p[3]
+                            };
+                            dst[c * 4..c * 4 + 4].copy_from_slice(&v.to_le_bytes());
+                        }
                     }
                 } else {
-                    dst.copy_from_slice(&rgba(p));
+                    for (&p, dst) in values.iter().zip(bytes.as_chunks_mut::<4>().0) {
+                        *dst = rgba(p);
+                    }
                 }
             }
         };
