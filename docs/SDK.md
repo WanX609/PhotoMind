@@ -1,0 +1,70 @@
+# Python SDK · 0.4
+
+从[第一幅画](../README.md)开始。想看完整的“取底色、生成、重画、保住补笔、保存、重开”流程，可以直接运行 `python examples/canopy.py`。每次都在 `.artifacts/canopy` 下创建独立目录，输出疏密两张 PNG 和保留两种状态的原生工程。
+
+## 坐标、颜色与读回
+
+- `Canvas(width, height, tile_size=128, parallel=True, cache_mb=512)` 初始带一层透明画布。单边 1 至 32768 像素，总计不超过 134217728 像素。分块边长为 16 至 1024 之间的二次幂。缓存预算不限制历史、用户持有的快照、输入资源和临时缓冲区。
+- 左上角原点，X 向右、Y 向下。正角度在画布上顺时针。像素 `(i,j)` 的中心为 `(i+0.5,j+0.5)`，点采样向下取整，整数矩形为左闭右开。
+- CSS 颜色、三或四个字节均可作输入。计算使用预乘 Alpha 的线性 sRGB 浮点值。`read()` 输出直通 Alpha 的 sRGB 字节，`read(linear=True)` 输出直通 Alpha 的线性 float32。二者都是只读 NumPy 数组，形状 `(height,width,4)`。`c.copy(box)` 返回可写副本。
+- `sample` 适合一个点。大量坐标先取 `s = c.snapshot()`，再调用 `s.sample_many(points)`。`c.sample` 在事务内能看到此前的落笔，`s` 的颜色一直不变。`layer=` 选择隔离层或组，包含自身蒙版和不透明度，忽略外层合成及自身显隐开关。
+- `c.view(box, size=(w,h))` 允许嵌套 `crop`。`size` 传单个整数时保持长宽比。`to_canvas`、`to_local` 均保留小数。`v.sample` 默认取源像素，`filtered=True` 取与 `v.image()` 相同的缩放结果。`v.stroke` 和 `v.polygon` 以视图点为输入，笔宽仍为画布像素。视图自己的连续写入会更新写入版本，观察图保持固定。其他提交、撤销或过期历史视图会触发 `ConflictError`，重新观察后再决定操作。
+- `before.changes(after, box=None)` 返回变化像素数、画布坐标中的最小包围矩形和最大单通道差，无变化时 `bounds` 为 `None`。`before.diff(after)` 返回逐通道绝对差数组。两项都以 RGBA8 计量。`c.snapshot(without=ids)` 可临时去掉一笔或多笔来比较，不改变图层、锁、标签与历史。
+
+## 画笔
+
+`stroke` 和 `strokes` 接受内置笔刷名称或不可变的 `Brush`。`PRESETS` 提供 `round`、`soft`、`airbrush`、`ink`、`pencil`、`flat`、`filbert`、`dry`、`oil`、`smudge`、`blender`、`scatter`、`eraser`。见[笔刷图谱](../gallery/brushes.png)。
+
+```python
+import numpy as np
+from impasto import Brush, Canvas, geometry
+
+c = Canvas(720, 400)
+weave = np.array([[255, 119], [158, 235]], dtype="u1")
+brush = Brush.preset("filbert", secondary="#fadd8e", bristles=36)
+brush = brush.with_texture(weave, strength=.6)
+path = geometry.cubic((62, 320), (286, -130), (418, 525), (648, 72), steps=120)
+pressure = np.sin(np.linspace(0, np.pi, len(path))).clip(0, 1)
+mark = c.stroke(path, "#184444", 112, brush=brush, pressure=pressure, seed=8)
+c.update(mark, pressure=pressure ** .6, secondary="#fa9971")
+brush.save("linen.brush")
+c.export("ribbon.png")
+```
+
+| 控制项 | 用法 |
+|---|---|
+| 输入 | 每点 2、3、4、6 或 7 列，依次为 x、y、压力、时间秒数、倾角 X/Y、旋转度数。压力在 0 至 1，倾角分量在 −1 至 1。缺省压力 1，时间步长 1/120 秒。单笔可以用 `pressure`、`time`、`tilt`、`rotation` 传标量或逐点值 |
+| 笔尖 | 直径 `size` 为 0.01 至 4096。`aspect` 短长轴比，`angle` 方向，`follow` 跟随路径，`hardness` 硬度，`spacing` 是笔印间距与直径之比 |
+| 动态 | `pressure_size`、`pressure_flow` 分别控制压力作用到直径和流量的强度，`pressure_gamma` 改曲线。`velocity` 让快速运笔变细，`tilt` 控制倾斜响应，`taper` 给两端收笔 |
+| 颜料 | `flow` 逐印叠加，`opacity` 限制整笔覆盖。`secondary` 在笔尖短轴另一侧装入第二种 RGB 颜色。`depletion` 控制沿程衰减，`variation` 改变亮度。`wet` 从已有颜色混入，`pickup` 控制更新速度，只读本层此前的画面。湿笔为数字混合，未模拟真实颜料厚度 |
+| 纹理 | `grain` 纸纹，`bristles` 毛束数，`tips` 多头，`scatter` 散布，`jitter` 随机缩放和角度变化。`seed` 为 32 位无符号整数，批量调用按顺序递增并回绕 |
+| 轨迹 | `geometry.cubic`、`ellipse`、`resample`、`smooth`、`transform` 生成二维点列。`c.bezier(p0,p1,p2,p3,...)` 直接画曲线。路径落笔后记录实际采样点 |
+
+**导入与复用**。`Brush.from_tip("tip.png", invert=False)` 接受图像、路径或 uint8 数组。有透明度时取 Alpha，否则转为灰度。白色沉积颜料。`brush.with_texture(image, strength=.7)` 按画布坐标平铺纸纹。单张笔尖或纹理最大 4096 × 4096。`Brush.load` 读取自有预设。两种像素资源都会内嵌原生工程，源路径可以移除。
+
+`import_myb("brush.myb")` 读取 MyPaint JSON 的部分基础值。检查 `result.unmapped` 和 `result.fidelity` 后再使用 `result.brush`、`result.diameter`。不保证动态曲线、散布和拾色与原生 MyPaint 一致。尚未支持 ABR 或 Krita 预设。导入第三方笔刷前需要确认素材本身可被嵌入和交付。
+
+## 分层与图像操作
+
+- `group(name,parent=...)` 与 `layer(name,parent=...)` 返回 ID，只有新建绘画层时自动切换目标。`activate(id)` 切换目标，`move_layer(id,parent=None,index=0)` 移到底部，`remove_layer(id)` 连同子层一起移除。
+- `configure(id, name=..., visible=..., locked=..., opacity=..., mode=..., mask=..., clip=..., alpha_lock=...)` 可只传需要改变的字段。祖先锁同时保护子层。蒙版是等尺寸 L 图、布尔或 uint8 数组，`None` 移除。剪贴层与紧邻下方的非剪贴兄弟层先独立合成，保留其透明轮廓。剪贴擦除只作用于这一组。锁定 Alpha 只约束后续落笔。
+- 层和笔触都可用 `normal`、`multiply`、`screen`、`overlay`、`darken`、`lighten`、`add`、`difference`、`soft_light`、`erase`。组按隔离方式合成。没有 Photoshop 的穿透组及全部混合选项。
+- `with c.selection((x0,y0,x1,y1)):` 或带灰度蒙版限制新操作。嵌套时相乘，原始选区会随操作保存。`c.flood(x,y,color,tolerance=0,source=snapshot)` 以各 RGBA8 通道与种子点的最大容差选取四连通区域。默认读当前合成，可传隔离层快照。`s.region(x,y,tolerance=...)` 只返回选区。
+- `fill`、`gradient(start,end,color1,color2,radial=False)`、`polygon`、`ellipse` 产生可寻址操作。`c.write(array,xy,replace=False)` 接受 Pillow 图像或 RGB/A 字节数组。默认叠加，`replace=True` 会用源透明像素覆盖目标。`paste` 是叠加写入。`filter(kind, amount)` 在当前层追加可删除的亮度、饱和度、对比度、锐化或模糊效果，对应 `brightness`、`saturation`、`contrast`、`sharpness`、`blur`，目前在 8 位显示空间计算。
+- `inspect(id)` 返回笔刷与点列副本。`update` 可改笔触或色块颜色。`transform(ids, translate=(dx,dy), scale=(sx,sy), angle=deg, origin=(x,y))` 先缩放、再旋转和移动。轨迹直径不跟随缩放，笔触原有选区固定在画布上。位图保留源像素，按组合变换重新采样。`duplicate(ids,layer=...)` 返回新 ID，`delete(ids)` 删除操作。
+- `operations(layer,box=...,batch=...,limit=...,offset=...)` 按绘制顺序查找，包围框是保守候选，不能证明对最终像素有贡献。`tag(name,ids)` 可关联不同层的操作，用空列表解除引用。未解除的引用会阻止删除或替换。
+
+## 重跑与保存
+
+普通调用各记一条历史，`with c.edit("说明", base=version):` 可合并。`with c.batch("名字", layer=lid) as b:` 只在一层追加绘图，内部可以多次读图。批次与普通事务不能互相嵌套。执行中抛出异常则撤回本次暂存。
+
+| 目标 | 调用与结果 |
+|---|---|
+| 重画一组 | `with c.batch("新版本", layer=lid, replace=b.id, base=c.version) as next_batch:`。进入后从原位置移除旧内容，结束时原位提交。批次 ID 保持，成员 ID 更新，`next_batch.replaced_ids` 列出已失效的旧 ID |
+| 保住手修 | `c.batches(lid)` 的 `modified` 表示批内有手修。显式检查后用 `overwrite=True, base=已检查版本` 才能覆盖。批外高光位置和 ID 保留 |
+| 请求重试 | 给批次传唯一 `request_id`。同内容重试会重见首次输入、复用原 ID，并返回 `b.replayed` 和 `b.revision`，不再提交。换内容使用新请求 ID。调用方 Python 仍会运行，外部文件写入等副作用由调用方负责 |
+| 历史 | `history(limit=...)` 按提交顺序列出。`undo`、`redo` 移动当前位置。撤销后新建提交仍能在历史中找到旧后续。`restore(id)` 保留当前历史，另建一条恢复提交 |
+| 工程 | `save(path)` 首次写入使用临时文件并抢占空闲文件名。后续保存只写入新内容，过期写入者收到 `ConflictError`。`autosave(path)` 在提交、撤销、重做边界保存，传 `None` 关闭。`Canvas.open` 只读取数据，不运行脚本。旧会话如需接纳外部新版本，重新打开文件 |
+| 交付 | `export_info("png")` 显示会失去的可编辑数据。`export(path, revision=..., layer=...)` 输出指定版本的 RGBA8 PNG，覆盖同名 PNG。其他扩展名会明确报错。原生工程是持续编辑的依据 |
+
+一个工程实例的修改由创建它的线程串行执行。跨线程读画面可传递冻结的 `Snapshot`。同版本、同平台和同渲染环境下已验证重放，跨平台逐位一致性未验证。

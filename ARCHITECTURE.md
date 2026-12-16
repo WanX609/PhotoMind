@@ -1,8 +1,18 @@
-# Impasto 架构草案 0.3
+# Impasto 架构与实现边界 0.4
 
 [设计原则](DESIGN.md) · [技术选型](docs/TECHNICAL_SELECTION.md) · [依赖与素材许可](docs/DEPENDENCIES.md) · [工作流提案](openspec/changes/define-painting-workflow/proposal.md)
 
-**设计目标**是让通用 Agent 能像修改程序一样反复作画。首条工作流从空白画布走到分层交付，贯穿同一份可恢复的工程。以下为拟议架构，没有实现或性能实测。
+**设计目标**是让通用 Agent 能像修改程序一样反复作画。首条工作流从空白画布走到分层交付，贯穿同一份可恢复的工程。当前阶段止于无头 SDK、原生工程和 PNG。下文的 Viewer、PSD、CLI 与 MCP 为预留边界。参见 [SDK 用法](docs/SDK.md) 和 [验收实测](docs/VALIDATION.md)。
+
+### 当前代码分工
+
+| 位置 | 已实现 |
+|---|---|
+| [Rust 核心](src) | 压感轨迹转连续笔印，稀疏浮点分块、蒙版与混合、连通区域、位图重采样。笔印按顺序执行，可并行合成与读回 |
+| [工程会话](python/impasto/document.py) | Python 持有单写会话、批次事务和历史。修订共享未动的操作页，重试重新读取第一次调用的底图，并校验操作内容 |
+| [渲染调度](python/impasto/render.py) | 每页最多 128 个操作。稳定 ID 索引定位改动，Rust 扫描打包的边界框，干笔只重放相交范围。湿笔和滤镜保守回退到整层。独立合成剪贴组，保留底层的半透明边缘 |
+| [观察](python/impasto/canvas.py) | 固定快照、取色、连续坐标映射、临时忽略指定笔触及最终像素对比。在已提交版本上缓存合成，暂存期间逐次读取 |
+| [持久化](python/impasto/storage.py) | Python 标准库 SQLite 维护内容寻址的压缩对象、修订与当前指针。图层、操作页、笔刷和资源可共享。首次创建使用同卷临时工程，已有工程在一个 SQLite 事务中追加 |
 
 ## 1. 用一次重画检验设计
 

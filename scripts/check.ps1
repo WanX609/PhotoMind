@@ -1,0 +1,63 @@
+# Run from a checkout with an installed .venv.
+[CmdletBinding()]
+param(
+    [switch]$Benchmarks,
+    [switch]$Offline
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$savedEnvironment = @{}
+foreach ($name in @('VIRTUAL_ENV', 'PATH', 'RUSTUP_HOME', 'CARGO_HOME', 'PYO3_PYTHON',
+                    'PYTHONUTF8', 'CARGO_NET_OFFLINE', 'PIP_NO_INDEX', 'RAYON_NUM_THREADS')) {
+    $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+Push-Location -LiteralPath $root
+try {
+    $env:VIRTUAL_ENV = Join-Path $root '.venv'
+    $bin = Join-Path $env:VIRTUAL_ENV 'Scripts'
+    $env:PATH = "$bin;$env:PATH"
+    if (Test-Path -LiteralPath '.tools/cargo/bin/cargo.exe') {
+        $env:RUSTUP_HOME = Join-Path $root '.tools/rustup'
+        $env:CARGO_HOME = Join-Path $root '.tools/cargo'
+        $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
+    }
+    $env:PYO3_PYTHON = Join-Path $bin 'python.exe'
+    if (-not (Test-Path -LiteralPath $env:PYO3_PYTHON)) {
+        throw 'Create .venv and install the dev extra as described in README.md.'
+    }
+    $env:PYTHONUTF8 = '1'
+    if ($Offline) {
+        $env:CARGO_NET_OFFLINE = 'true'
+        $env:PIP_NO_INDEX = '1'
+    }
+    if (-not $env:RAYON_NUM_THREADS) { $env:RAYON_NUM_THREADS = '8' }
+    function Invoke-CheckedProgram([string]$Program, [string[]]$Arguments) {
+        & $Program @Arguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "$Program failed with exit code $LASTEXITCODE"
+        }
+    }
+    Invoke-CheckedProgram 'cargo' @('fmt', '--check')
+    Invoke-CheckedProgram 'cargo' @('clippy','--locked','--all-targets','--','-D','warnings')
+    Invoke-CheckedProgram 'cargo' @('test','--locked')
+    Invoke-CheckedProgram 'maturin' @('develop','--release','--locked')
+    $sources = @('benchmarks','examples','python','scripts','tests')
+    Invoke-CheckedProgram 'ruff' (@('format','--check') + $sources)
+    Invoke-CheckedProgram 'ruff' (@('check') + $sources)
+    Invoke-CheckedProgram $env:PYO3_PYTHON @('-m','pytest','-q')
+    Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/gallery.py')
+    Invoke-CheckedProgram $env:PYO3_PYTHON @('examples/retouch.py')
+    if ($Benchmarks) {
+        Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/run.py','--rounds','3')
+    }
+} finally {
+    foreach ($item in $savedEnvironment.GetEnumerator()) {
+        # PowerShell otherwise marshals a missing value as an empty string.
+        if ($null -eq $item.Value) {
+            [Environment]::SetEnvironmentVariable($item.Key, [NullString]::Value, 'Process')
+        } else {
+            [Environment]::SetEnvironmentVariable($item.Key, $item.Value, 'Process')
+        }
+    }
+    Pop-Location
+}

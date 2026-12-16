@@ -10,7 +10,6 @@ import json
 import os
 import sqlite3
 import struct
-import tempfile
 import zlib
 from contextlib import closing
 from dataclasses import fields
@@ -321,8 +320,12 @@ def save(doc, path: Path):
         # A crash before the first SQLite commit must not leave an empty file under the
         # requested name. Publish a closed file on the same volume, without replacing
         # a concurrently created document. Later saves use normal SQLite transactions.
-        with tempfile.TemporaryDirectory(prefix=".impasto-", dir=path.parent) as folder:
-            staging = Path(folder) / "new.impasto"
+        # Stage directly in the destination directory. On Windows a private temporary
+        # folder would give the renamed project its owner-only ACL, blocking coworkers.
+        staging = path.with_name(f".impasto-{uid()}.tmp")
+        with staging.open("xb"):
+            pass
+        try:
             _persist(doc, staging, token, created=True)
             try:
                 if os.name == "nt":
@@ -331,6 +334,8 @@ def save(doc, path: Path):
                     os.link(staging, path)
             except FileExistsError as exc:
                 raise ConflictError("another writer created the target file") from exc
+        finally:
+            staging.unlink(missing_ok=True)
     doc._file_versions[path] = token
 
 

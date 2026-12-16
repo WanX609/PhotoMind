@@ -1,0 +1,99 @@
+# Impasto
+
+让已有的 Agent 用 Python 逐笔画画。可以先取色、写一个过程生成一万笔，再对着局部预览精修一笔。每笔、图层、资源和撤销历史都能保存。无需 GPU、图形界面、模型密钥或绘画 Skill。
+
+**0.4 开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · 透明 PNG。独立 Viewer、PSD 交换和 MCP 接入留待后续阶段。当前开发仓库为私密仓库。
+
+| 板绘 · [海岬](gallery/headland.impasto) | 油画 · [蓝釉与柑橘](gallery/citrus.impasto) | 日系插画 · [末班渡轮](gallery/summer.impasto) |
+|---|---|---|
+| ![海边的灯塔](gallery/headland.png) | ![静物](gallery/citrus.png) | ![海风中的人物](gallery/summer.png) |
+| [绘制过程](examples/headland.py) | [绘制过程](examples/citrus.py) | [绘制过程](examples/summer.py) |
+
+三张图从空白画布绘制。画笔、程序化排笔、平涂路径和渐变共同参与构图。打开原生工程无需执行绘画脚本。
+
+另有一幅只用渐变打底和画笔绘制的[《银莲花》](gallery/anemones.png)，可查看[双色笔尖和纸纹脚本](examples/anemones.py)或[打开原生工程](gallery/anemones.impasto)。
+
+## 安装和打开
+
+从源码构建需要 Python 3.10 以上、近期稳定版 Rust 和平台链接器。Windows 需要 MSVC 的 C++ 构建工具。以下命令在项目根目录执行。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe examples/retouch.py
+```
+
+第一次安装会拉取依赖。已安装的环境可以直接运行最后一行，它在内存中精修三份样例，逐像素验证撤销和重做，把对比图写到 `.artifacts/retouch/`，不修改样例。只需运行 SDK 时安装 `python -m pip install .` 即可。
+
+## 第一幅画
+
+```python
+from impasto import Canvas
+
+c = Canvas(640, 400)
+c.gradient((0, 0), (0, 400), "#3277a3", "#ffdeb2")
+c.layer("帆")
+sky = c.snapshot()
+color = sky.sample(400, 330)
+with c.batch("三道风") as wind:
+    for i in range(3):
+        y = 210 + i * 42
+        c.stroke([(80, y, .08), (280, y-32, 1), (555, y-87, .04)],
+                 color, 26, brush="filbert", seed=40+i)
+glint = c.stroke([(452, 95), (478, 90)], "white", 5, brush="ink")
+c.tag("高光", [glint])
+c.export("breeze.png")
+c.save("breeze.impasto")
+```
+
+`c.save` 保护同名工程。继续编辑已有文件用 `Canvas.open("breeze.impasto")`。在同一会话的同一路径再次保存会增量提交。原生工程保留历史，PNG 是合成图。
+
+## 让程序读画布、重画和精修
+
+- `c.stroke(path, color, size, brush="ink")` 返回稳定 ID。点列是 `(x, y)` 或 `(x, y, pressure)`，压力为 0 到 1。单个点也能盖印。颜色用 CSS 字符串或 RGB(A) 整数。尺寸为直径，单位是画布像素。
+- `c.strokes(paths, colors, sizes, brush="filbert", seed=7)` 接受 `N × P × 2/3/4/6/7` 数组，每笔 P 个点。颜色和尺寸可以统一或逐笔提供。返回 N 个 ID。不同长度的轨迹可在 `with c.batch("名字"):` 中循环调用 `stroke`。
+- `c.fill(color)` 铺底，`c.ellipse(cx,cy,rx,ry,color)` 画椭圆，`c.polygon(points,color)` 画封闭色块。`c.flood(x,y,color,tolerance=0)` 按连通像素填色。`c.erase(path,size)` 擦去目标层内容。
+- `c.sample(x,y)` 取当前合成色，返回 `(r,g,b,a)` 四个 0 至 255 的整数，`c.sample_many(points)` 将 N × 2 坐标转为只读 N × 4 数组。`fixed = c.snapshot()` 固定底图，`fixed.read((x0,y0,x1,y1))` 返回只读 H × W × 4 的 RGBA8 数组。右下边界不包含在区域内。用 `layer=图层ID` 隔离图层。
+- `layer = c.layer("树冠")` 创建并激活图层。`c.active` 为当前 ID。`c.layers()` 按从底到顶返回各层信息，`c.summary()` 返回工程摘要。`c.operations(layer, box=..., limit=10)` 查范围相交的操作，`c.inspect(id)` 读取参数。
+- `with c.batch("树冠", layer=layer, replace=old.id, base=c.version) as new:` 原位重画生成批次。用 `c.batches(layer)` 找到原 ID。读取暂存画面时已去除旧批次，独立补笔保留。批内被手改时抛出 `ConflictError`。异常退出回滚。
+- `with c.edit("修高光"):` 合并一次撤销。`c.update(id, color="gold", size=8)` 改笔，`c.transform(ids, translate=(8,-2))` 移动。`c.delete(id)` 删除。用 `c.tag(name, ids)` 维护跨层引用，`c.tags()` 查回。
+- `c.view((x0,y0,x1,y1), size=512)` 返回最长边 512 的固定视图，可用 `v.image()` 看图，`v.sample(x,y)` 取源像素，`v.stroke(...)` 用视图坐标落笔。**仅位置跟随视图缩放，笔宽始终用原画布像素**。`v.to_canvas(x,y)` 和 `v.to_local(x,y)` 双向换算，`v.sample(x,y,filtered=True)` 可取缩放后的显示色。工程已被其他操作修改时须重新观察。
+- `c.undo()`、`c.redo()`、`c.history()`、`c.restore(version)` 在重开后仍可使用。`c.autosave(path)` 在提交和撤销时自动保存。`c.export("final.png")` 输出当前合成。`c.image(max_side=512)` 返回 Pillow 缩略图。
+
+`c.operations(layer)` 返回按绘制顺序排列的字典列表，每项有 `id`、`kind`、`batch`、`bounds`。`len(c.operations(layer, batch=old.id))` 可核对单批笔数。`c.batches(layer)` 返回包含 `id`、`name`、`modified`、`count` 的列表。循环试验建议用独立输出目录或新文件名，避免覆盖已经手工编辑的工程。
+
+取到的颜色可以作为调色起点。直接把原色画回同一位置，成千上万笔也可能看不见。可以先看 `c.image(max_side=512)`，或用 `c.snapshot(without=ids)` 比较一组笔触对最终画面的影响。见[真实 Agent 试用](docs/AGENT_TRIALS.md)和[树冠示例](examples/canopy.py)。
+
+## 实际改一处
+
+左边为原图，右边移动并缩小了高光。这个例子也可以先让程序计算去掉这两笔后画面有何变化。
+
+![修改眼睛高光前后](gallery/retouch.png)
+
+```python
+from impasto import Canvas
+
+c = Canvas.open("gallery/summer.impasto")
+dot, flare = c.tags()["高光·近眼"]
+before = c.snapshot()
+print(before.changes(c.snapshot(without=[dot, flare])))
+with c.edit("调整高光"):
+    c.update(dot, size=18, color="#fff0ad")
+    c.transform([dot, flare], translate=(-21, 9))
+print(before.changes(c.snapshot()))
+c.image((610, 600, 905, 829)).save("eye.png")
+```
+
+`without` 只影响这次观察。它会重放相关画面，包含遮挡、蒙版和后续涂抹。`changes` 输出 RGBA8 发生变化的像素数、画布边界和单通道最大差。多个笔触共同作用时，单笔试去的结果不能直接相加。
+
+## 继续阅读
+
+[画笔样张](gallery/brushes.png) · [SDK 细节](docs/SDK.md) · [验收与性能](docs/VALIDATION.md) · [架构](ARCHITECTURE.md) · [设计方向](DESIGN.md) · [依赖和素材](docs/DEPENDENCIES.md)
+
+```powershell
+cargo test --locked
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe benchmarks/run.py --rounds 3
+```
+
+Windows 已按上面步骤准备开发环境时，也可运行 `& .\scripts\check.ps1` 重新构建并检查示例和样图。本地依赖齐全可加 `-Offline`。

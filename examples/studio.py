@@ -5,9 +5,9 @@ from __future__ import annotations
 import hashlib
 import os
 import random
-import tempfile
 from functools import lru_cache
 from pathlib import Path
+from uuid import uuid4
 
 from impasto import Canvas, geometry
 
@@ -99,14 +99,16 @@ class Studio:
         digest = hashlib.sha256(frame.tobytes()).hexdigest()
         c.export(out / (title + ".png"))
         if not os.environ.get("IMPASTO_PREVIEW"):
-            with tempfile.TemporaryDirectory(dir=projects) as temp:
-                project = Path(temp) / (title + ".impasto")
-                c.save(project)
-                c.clear_cache()
-                restored = Canvas.open(project)
-                assert digest == hashlib.sha256(restored.read().tobytes()).hexdigest()
-                assert c.summary() == restored.summary()
-                os.replace(project, projects / project.name)
+            project = projects / (title + ".impasto")
+            if project.exists():
+                # Keep any manually edited earlier study.
+                project = projects / f"{title}-{uuid4().hex[:8]}.impasto"
+            c.save(project)
+            c.clear_cache()
+            restored = Canvas.open(project)
+            assert digest == hashlib.sha256(restored.read().tobytes()).hexdigest()
+            assert c.summary() == restored.summary()
+            print("project", project)
         print(
             title,
             c.size,

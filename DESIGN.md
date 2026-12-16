@@ -1,10 +1,10 @@
 # Impasto — Agent-First Design Principles
 
-Impasto 是开源、无头运行、以 AI Agent 为首要使用者的可编程绘画引擎。可以把它理解为给 Agent 原生使用的 Photoshop。它让已有的通用 Agent 像画师一样构思、落笔、观察、评价、修改和导出，交付可解释、可复用、可编辑的美术资产。
+Impasto 是无头运行、以 AI Agent 为首要使用者的可编程绘画引擎。可以把它理解为给 Agent 原生使用的 Photoshop。它让已有的通用 Agent 像画师一样构思、落笔、观察、评价、修改和导出，交付可解释、可复用、可编辑的美术资产。
 
 **让 Agent 像写程序一样自由地画画。** 模型决定画什么、怎样画、画得好不好。Impasto 让它能用少量指令直接控制每一笔，也能写程序在画布上反复采样、计算、绘制和修正。模型能力提升后，它仍能绕过辅助功能，直接使用底层能力。
 
-本文记录产品方向。具体机制和首期范围见 [架构草案](ARCHITECTURE.md) 与 [OpenSpec 提案](openspec/changes/define-painting-workflow/proposal.md)，尚未实现。
+本文记录产品方向。0.4 开发版已实现无头绘画、分层、原生历史、局部观察与重画、PNG 交付。具体机制见[架构](ARCHITECTURE.md)，实测和限制见[验收记录](docs/VALIDATION.md)。[OpenSpec 提案](openspec/changes/define-painting-workflow/proposal.md)还包含后续的实时观看和 PSD。
 
 ## 设计优先级
 
@@ -67,4 +67,4 @@ Klad 是可对照的现有工作流。差异化假设是 Agent 在同等画质�
 
 ## 开源与复用
 
-允许评估和复用合适的开源组件。引入前逐项核对代码、笔刷、纹理和示例素材的许可证、来源及分发条件。研究同类产品的公开行为，独立设计 Impasto。项目许可证与具体依赖尚未选定。
+允许评估和复用合适的开源组件。引入前逐项核对代码、笔刷、纹理和示例素材的许可证、来源及分发条件。研究同类产品的公开行为，独立设计 Impasto。开发仓库保持私密，未来开放源码前再由项目所有者确定项目许可证。当前依赖见[清单](docs/DEPENDENCIES.md)。

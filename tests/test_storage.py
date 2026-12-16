@@ -160,6 +160,27 @@ def test_content_addressed_page_reuse(tmp_path):
     assert Canvas.open(p).inspect(ids[420])["color"] == (255, 255, 0, 255)
 
 
+def test_new_file_inherits_from_destination_and_cleans_staging(tmp_path, monkeypatch):
+    c = Canvas(40, 32)
+    c.fill("teal")
+    target = tmp_path / "测试画稿.impasto"
+    original = storage._persist
+    writes = []
+
+    def record(doc, path, token, *, created):
+        writes.append((path, created))
+        original(doc, path, token, created=created)
+
+    monkeypatch.setattr(storage, "_persist", record)
+    c.save(target)
+    c.fill("white")
+    c.save(target)
+    (temp, first), (direct, second) = writes
+    assert first and not second
+    assert temp.parent == target.parent and temp != target
+    assert direct == target and list(tmp_path.iterdir()) == [target]
+
+
 def test_initial_publish_is_atomic_and_respects_other_creators(tmp_path, monkeypatch):
     c = Canvas(81, 126)
     c.fill("orange")
@@ -175,6 +196,7 @@ def test_initial_publish_is_atomic_and_respects_other_creators(tmp_path, monkeyp
     with pytest.raises(ConflictError):
         c.save(path)
     assert path.read_bytes() == b"reserved by another creator"
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_process_exit_during_first_save_leaves_no_empty_target(tmp_path):
