@@ -121,10 +121,11 @@ impl Surface {
         records: &[u8],
         tip: &[u8],
         lock: bool,
+        texture: &[u8],
     ) -> PyResult<usize> {
         let brush: brush::Brush =
             serde_json::from_str(settings).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        py.allow_threads(|| brush::run(self, &brush, records, tip, lock))
+        py.allow_threads(|| brush::run(self, &brush, records, tip, lock, texture))
             .map_err(PyValueError::new_err)
     }
     #[pyo3(signature=(source,opacity,mode,parallel,clip=false))]

@@ -96,7 +96,9 @@ class Renderer:
                 marks = list(group)
                 old = s.fork() if marks[0].selection is not None else None
                 records = b"".join(op.data for op in marks)
-                self.stats["dabs"] += s.paint(brush.settings(), records, brush.tip, lock)
+                self.stats["dabs"] += s.paint(
+                    brush.settings(), records, brush.tip, lock, brush.texture
+                )
                 self.stats["operations"] += len(marks)
                 self.stats["paint_calls"] += 1
                 if old is not None:

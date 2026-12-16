@@ -162,3 +162,44 @@ def test_clip_eraser_does_not_punch_through_siblings_or_backdrop():
     c.stroke([(20, 20)], "black", 17)
     assert c.sample(20, 20) == (0, 255, 0, 255)
     assert c.sample(48, 48) == (0, 188, 188, 255)
+
+
+def test_dual_load_rotates_with_nib_and_preserves_pressure_metadata():
+    c = Canvas(128, 128)
+    key = c.stroke([(64.5, 64.5)], "red", 80, secondary="#0000ff")
+    a = c.read(linear=True)
+    assert a[36, 64, 0] > 0.8 and a[92, 64, 2] > 0.8
+    np.testing.assert_allclose(a[64, 64], [0.5, 0, 0.5, 1], atol=1e-6)
+    c.update(key, rotation=90, tilt=(0.1, 0.4), time=0.4, pressure=0.8)
+    b = c.read(linear=True)
+    assert b[64, 90, 0] > 0.85 and b[64, 37, 2] > 0.85
+    np.testing.assert_allclose(c.inspect(key)["points"][0, 2:], [0.8, 0.4, 0.1, 0.4, 90], atol=1e-6)
+    assert b[25, 64, 3] == 0
+
+
+def test_custom_texture_acceptance_replay_and_tile_seams(tmp_path):
+    tex = np.array([[0, 96, 255], [255, 0, 149]], dtype="u1")
+    b = Brush.from_tip(np.full((18, 17), 255, "u1"), spacing=0.08, secondary="navy").with_texture(
+        tex
+    )
+    assert Brush.unpack(b.pack()) == b and b.secondary == (0, 0, 128)
+    assert Brush.unpack(Brush().pack()) == Brush()
+    tex[:] = 116
+    from_file = tmp_path / "bristle.impasto"
+    for tile in (16, 128, 256):
+        c = Canvas(353, 92, tile_size=tile)
+        c.stroke([(24, 42), (320, 42), (80, 42)], "coral", 38, brush=b)
+        data = c.read()
+        assert data[42, 126:129, 3].tolist() == [0, 96, 255]
+        assert data[43, 126:129, 3].tolist() == [255, 0, 149]
+        if tile == 16:
+            c.save(from_file)
+            expected = Canvas.open(from_file).read()
+        np.testing.assert_array_equal(data, expected)
+
+
+def test_smudge_does_not_turn_a_whisper_of_color_fully_opaque():
+    c = Canvas(100, 45)
+    c.stroke([(15, 23)], "#ff000002", 33)
+    c.stroke([(15, 23), (88, 23)], size=18, brush="smudge", pickup=0.05)
+    assert 0 < c.read()[..., 3].max() < 40

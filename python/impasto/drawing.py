@@ -221,14 +221,28 @@ class Drawing(Document):
             for k, i, new in changes:
                 self._node(k).blocks[i] = new
 
-    def update(self, ids, *, color=None, size=None, path=None, brush=None, seed=None, **settings):
+    def update(
+        self,
+        ids,
+        *,
+        color=None,
+        size=None,
+        path=None,
+        brush=None,
+        seed=None,
+        pressure=None,
+        time=None,
+        tilt=None,
+        rotation=None,
+        **settings,
+    ):
         """Modify one or several strokes in place, retaining their IDs."""
 
         def change(mark):
             if (
                 mark.kind == "polygon"
                 and color is not None
-                and size is path is brush is seed is None
+                and size is path is brush is seed is pressure is time is tilt is rotation is None
                 and not settings
             ):
                 return replace(mark, args=(mark.args[0], rgba(color)))
@@ -241,6 +255,10 @@ class Drawing(Document):
                 size=info["size"] if size is None else size,
                 brush=_brush(mark.brush if brush is None else brush, settings),
                 seed=info["seed"] if seed is None else seed,
+                pressure=pressure,
+                time=time,
+                tilt=tilt,
+                rotation=rotation,
                 identity=mark.id,
                 lock=mark.lock,
                 selection=mark.selection,

@@ -5,13 +5,13 @@ from __future__ import annotations
 import base64
 import json
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageColor, ImageOps
 
 MODES = (
     "normal",
@@ -65,9 +65,13 @@ class Brush:
     pickup: float = 0.3
     depletion: float = 0
     variation: float = 0
+    secondary: tuple[int, int, int] | str | None = None
     tip_width: int = 0
     tip_height: int = 0
-    tip: bytes = b""
+    tip: bytes = field(default=b"", repr=False)
+    texture_width: int = 0
+    texture_height: int = 0
+    texture: bytes = field(default=b"", repr=False)
 
     _ranges: ClassVar[dict] = {
         "spacing": (0.01, 8),
@@ -80,19 +84,41 @@ class Brush:
         "tips": (1, 16),
         "tip_width": (0, 4096),
         "tip_height": (0, 4096),
+        "texture_width": (0, 4096),
+        "texture_height": (0, 4096),
     }
 
     def __post_init__(self):
         if self.shape not in ("round", "flat", "bristle", "tip") or self.mode not in MODES:
             raise ValueError(f"invalid brush shape or blend mode: {self.shape}, {self.mode}")
-        if not isinstance(self.follow, bool) or not isinstance(self.tip, bytes):
-            raise TypeError("follow must be bool and tip must be bytes")
+        if not isinstance(self.follow, bool) or not all(
+            isinstance(data, bytes) for data in (self.tip, self.texture)
+        ):
+            raise TypeError("follow must be bool and tip and texture must be bytes")
+        if self.secondary is not None:
+            rgb = (
+                ImageColor.getrgb(self.secondary)
+                if isinstance(self.secondary, str)
+                else tuple(self.secondary)
+            )
+            if len(rgb) != 3 or not all(
+                isinstance(v, (int, np.integer)) and 0 <= v <= 255 for v in rgb
+            ):
+                raise ValueError("secondary must be an opaque RGB color")
+            object.__setattr__(self, "secondary", tuple(map(int, rgb)))
         for key in self.__slots__:
-            if key in ("shape", "mode", "follow", "tip"):
+            if key in ("shape", "mode", "follow", "tip", "texture", "secondary"):
                 continue
             v = getattr(self, key)
             lo, hi = self._ranges.get(key, (0, 1))
-            if key in ("tip_width", "tip_height", "tips", "bristles"):
+            if key in (
+                "tip_width",
+                "tip_height",
+                "texture_width",
+                "texture_height",
+                "tips",
+                "bristles",
+            ):
                 if type(v) is not int:
                     raise TypeError(f"{key} must be an integer")
             else:
@@ -100,10 +126,16 @@ class Brush:
                 object.__setattr__(self, key, v)
             if not lo <= v <= hi:
                 raise ValueError(f"{key} must be in [{lo},{hi}]")
-        if self.tip_width * self.tip_height != len(self.tip) or bool(self.tip) != (
-            self.shape == "tip"
+        if (
+            self.tip_width * self.tip_height != len(self.tip)
+            or bool(self.tip) != (self.shape == "tip")
+            or bool(self.tip_width) != bool(self.tip_height)
         ):
             raise ValueError("invalid tip data. Create a tip using Brush.from_tip()")
+        if self.texture_width * self.texture_height != len(self.texture) or bool(
+            self.texture_width
+        ) != bool(self.texture_height):
+            raise ValueError("invalid texture data. Use brush.with_texture()")
 
     @classmethod
     def preset(cls, name: str, **changes) -> Brush:
@@ -128,20 +160,47 @@ class Brush:
         w, h = source.size
         if not (1 <= w <= 4096 and 1 <= h <= 4096):
             raise ValueError("tip dimensions must be 1..4096")
-        image = source.getchannel("A") if "A" in source.getbands() else source.convert("L")
+        if "A" in source.getbands():
+            image = source.getchannel("A")
+        elif "transparency" in source.info:
+            image = source.convert("RGBA").getchannel("A")
+        else:
+            image = source.convert("L")
         if invert:
             image = ImageOps.invert(image)
         return cls(shape="tip", tip_width=w, tip_height=h, tip=image.tobytes(), **settings)
 
+    def with_texture(self, source, *, strength=1.0, invert=False) -> Brush:
+        """Tile a grayscale image in canvas space. White accepts paint, black resists it."""
+        mask = type(self).from_tip(source, invert=invert)
+        return replace(
+            self,
+            texture_width=mask.tip_width,
+            texture_height=mask.tip_height,
+            texture=mask.tip,
+            grain=strength,
+        )
+
     def settings(self) -> str:
-        return _settings(tuple((k, getattr(self, k)) for k in self.__slots__ if k != "tip"))
+        # Keep v1 preset encodings stable for documents and retried requests.
+        skip = {"tip", "texture"}
+        if not self.texture:
+            skip.update(("texture_width", "texture_height"))
+        if self.secondary is None:
+            skip.add("secondary")
+        return _settings(tuple((k, getattr(self, k)) for k in self.__slots__ if k not in skip))
 
     def pack(self) -> bytes:
         return json.dumps(
             {
-                "version": 1,
+                "version": 2 if self.texture or self.secondary is not None else 1,
                 "settings": json.loads(self.settings()),
                 "tip": base64.b64encode(self.tip).decode("ascii"),
+                **(
+                    {"texture": base64.b64encode(self.texture).decode("ascii")}
+                    if self.texture
+                    else {}
+                ),
             },
             sort_keys=True,
             separators=(",", ":"),
@@ -150,9 +209,13 @@ class Brush:
     @classmethod
     def unpack(cls, data: bytes) -> Brush:
         obj = json.loads(data)
-        if obj["version"] != 1:
+        if obj["version"] not in (1, 2):
             raise ValueError("unsupported brush version")
-        return cls(**obj["settings"], tip=base64.b64decode(obj["tip"], validate=True))
+        return cls(
+            **obj["settings"],
+            tip=base64.b64decode(obj["tip"], validate=True),
+            texture=base64.b64decode(obj.get("texture", ""), validate=True),
+        )
 
     def save(self, path):
         Path(path).write_bytes(self.pack())

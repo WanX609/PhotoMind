@@ -102,7 +102,7 @@ def test_invalid_tip_packed_and_mypaint_data_are_rejected(workdir):
         Brush.from_tip(np.array([[0]], dtype=np.int16))
     with pytest.raises(ValueError, match="dimensions"):
         Brush.from_tip(np.zeros((1, 4097), dtype=np.uint8))
-    packed = json.dumps({"version": 2, "settings": {}, "tip": ""}).encode()
+    packed = json.dumps({"version": 99, "settings": {}, "tip": ""}).encode()
     with pytest.raises(ValueError, match="unsupported"):
         Brush.unpack(packed)
     for settings, match in [

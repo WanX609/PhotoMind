@@ -55,6 +55,8 @@ class Studio:
         self.cloud = []
 
     def stroke(self, col, width, *segments, brush="round", **kw):
+        if isinstance(kw.get("secondary"), str):
+            kw["secondary"] = rgb(kw["secondary"])
         return self.c.stroke(
             path(*segments),
             rgb(col) if isinstance(col, str) else col,

@@ -39,11 +39,16 @@ pub struct Brush {
     pub pickup: f32,
     pub depletion: f32,
     pub variation: f32,
+    pub secondary: Option<[u8; 3]>,
     pub tip_width: usize,
     pub tip_height: usize,
+    #[serde(default)]
+    pub texture_width: usize,
+    #[serde(default)]
+    pub texture_height: usize,
 }
 impl Brush {
-    pub fn validate(&self, tip: &[u8]) -> Result<(), String> {
+    pub fn validate(&self, tip: &[u8], texture: &[u8]) -> Result<(), String> {
         let unit = [
             self.opacity,
             self.flow,
@@ -78,6 +83,12 @@ impl Brush {
         {
             return Err("invalid brush tip dimensions".into());
         }
+        if self.texture_width > 4096
+            || self.texture_height > 4096
+            || self.texture_width * self.texture_height != texture.len()
+        {
+            return Err("invalid texture dimensions".into());
+        }
         Ok(())
     }
 }
@@ -105,6 +116,8 @@ fn distance(a: Point, b: Point) -> f32 {
 struct Stroke<'a> {
     brush: &'a Brush,
     tip: &'a [u8],
+    texture: &'a [u8],
+    secondary: Option<Pixel>,
     lock: bool,
     rgb: Pixel,
     opacity: f32,
@@ -184,10 +197,12 @@ impl Stroke<'_> {
                     self.carried = picked;
                 }
                 let a = self.carried[3];
-                if a > 1e-6 {
+                if b.wet == 1. {
+                    // Smearing a transparent edge must not create opaque paint from a
+                    // vanishingly small residual color.
+                    pigment = self.carried;
+                } else if a > 1e-6 {
                     pigment = lerp(self.rgb, scale(self.carried, 1. / a), b.wet);
-                } else if b.wet == 1. {
-                    pigment = CLEAR;
                 }
                 self.carried = lerp(self.carried, picked, b.pickup);
             }
@@ -231,7 +246,18 @@ impl Stroke<'_> {
                         let load = random(self.seed ^ strand.wrapping_mul(7919));
                         strength *= (load * 1.6 - 0.28).clamp(0., 1.);
                     }
-                    if grain > 0. {
+                    let mut alpha = alpha;
+                    if !self.texture.is_empty() {
+                        let i =
+                            (y % b.texture_height) * b.texture_width + (x + j) % b.texture_width;
+                        let acceptance = self.texture[i] as f32 / 255.;
+                        // Actual paper relief caps the whole mark. Repeated imprints of
+                        // one stroke should not smooth away the same tooth in the paper.
+                        alpha *= 1. - grain * (1. - acceptance);
+                        if alpha <= 0. {
+                            continue;
+                        }
+                    } else if grain > 0. {
                         let paper = random(
                             ((x + j) as u32).wrapping_mul(2654435761)
                                 ^ (y as u32).wrapping_mul(668265263),
@@ -254,7 +280,13 @@ impl Stroke<'_> {
                         *entry = old + (1. - old) * a;
                         a = (*entry - old) * alpha / (1. - old * alpha).max(1e-7);
                     }
-                    *pix = blend(*pix, scale(pigment, a), b.mode, self.lock);
+                    let paint = if let Some(other) = self.secondary {
+                        let side = ((v + 1.) * 0.5).clamp(0., 1.);
+                        lerp(pigment, other, side * (1. - b.wet))
+                    } else {
+                        pigment
+                    };
+                    *pix = blend(*pix, scale(paint, a), b.mode, self.lock);
                 }
             });
         }
@@ -270,8 +302,12 @@ pub fn run(
     mut buf: &[u8],
     tip: &[u8],
     lock: bool,
+    texture: &[u8],
 ) -> Result<usize, String> {
-    b.validate(tip)?;
+    b.validate(tip, texture)?;
+    let secondary = b
+        .secondary
+        .map(|[r, g, b]| [decode(r), decode(g), decode(b), 1.]);
     let mut dabs = 0;
     while !buf.is_empty() {
         if buf.len() < 16 {
@@ -328,6 +364,8 @@ pub fn run(
         let mut stroke = Stroke {
             brush: b,
             tip,
+            texture,
+            secondary,
             lock,
             rgb,
             opacity,
@@ -336,7 +374,7 @@ pub fn run(
             length,
             carried: CLEAR,
             count: 0,
-            coverage: if opacity < 1. && area <= 1_048_576 {
+            coverage: if (opacity < 1. || !texture.is_empty()) && area <= 1_048_576 {
                 vec![0.; area]
             } else {
                 Vec::new()
@@ -411,6 +449,9 @@ mod tests {
             variation: 0.15,
             tip_width: 0,
             tip_height: 0,
+            texture_width: 0,
+            texture_height: 0,
+            secondary: None,
         }
     }
     fn example() -> Vec<u8> {
@@ -438,7 +479,7 @@ mod tests {
                 false,
                 false,
             );
-            assert!(run(&mut s, &test_brush(), &example(), &[], false).unwrap() > 50);
+            assert!(run(&mut s, &test_brush(), &example(), &[], false, &[]).unwrap() > 50);
             s.pixels(s.clip, true, false)
         };
         assert_eq!(draw(16), draw(128));
@@ -446,6 +487,6 @@ mod tests {
     #[test]
     fn rejects_truncated_record() {
         let mut s = Surface::empty(8, 8, 16);
-        assert!(run(&mut s, &test_brush(), &example()[..24], &[], false).is_err());
+        assert!(run(&mut s, &test_brush(), &example()[..24], &[], false, &[]).is_err());
     }
 }
