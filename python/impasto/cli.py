@@ -1,0 +1,232 @@
+"""Human-friendly commands with compact JSON results for shell-equipped agents."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import ConflictError, ExportError, Viewer, __version__
+from .bridge import Workspace, reference
+from .exporting import FORMATS, publish
+
+
+def parser():
+    root = argparse.ArgumentParser(
+        prog="impasto",
+        description="Layered, editable painting. All commands except view and mcp return JSON.",
+    )
+    root.add_argument("--version", action="version", version=f"Impasto {__version__}")
+    menus = root.add_subparsers(dest="command", required=True)
+
+    def command(name, desc, *, extra=None):
+        p = menus.add_parser(name, help=desc, description=desc, epilog=extra)
+        p.add_argument("project", help="editable .impasto file")
+        return p
+
+    def box(p):
+        p.add_argument(
+            "--box",
+            type=int,
+            nargs=4,
+            metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"),
+            help="canvas pixel bounds, right and bottom exclusive",
+        )
+
+    def observation(p):
+        p.add_argument("--layer", help="isolate a layer or group ID")
+        p.add_argument("--revision", help="inspect a saved revision")
+        p.add_argument("--without", nargs="+", help="temporarily omit operation IDs")
+
+    def page(p, limit=32):
+        p.add_argument("--limit", type=int, default=limit)
+        p.add_argument("--offset", type=int, default=0)
+
+    def payload(p):
+        group = p.add_mutually_exclusive_group()
+        group.add_argument("--input", metavar="FILE", help="UTF-8 actions JSON, '-' reads stdin")
+        group.add_argument("--json", metavar="JSON", help="inline JSON array or object")
+
+    menus.add_parser("reference", help="list actions, brush names and a request example")
+    create = command("new", "create a transparent project and optionally draw initial actions")
+    create.add_argument("width", type=int)
+    create.add_argument("height", type=int)
+    payload(create)
+    info = command("info", "show revision, layer IDs, counts, tags and current selection")
+    info.add_argument("--tags", action="store_true", help="include all referenced operation IDs")
+    history = command("history", "list recent saved revisions, including redo targets")
+    history.add_argument("--limit", type=int, default=32)
+    ops = command("ops", "page through candidate marks on a layer in paint order")
+    ops.add_argument("--layer", help="paint layer ID, defaults to active layer")
+    ops.add_argument("--batch", help="filter by batch ID")
+    box(ops)
+    page(ops)
+    detail = command("inspect", "inspect one operation and its path")
+    detail.add_argument("id")
+    page(detail, 64)
+    preview = command("preview", "write a PNG crop and return its reusable coordinate frame")
+    preview.add_argument("output", type=Path)
+    preview.add_argument("--size", type=int, help="longest output side in px, up to 4096")
+    preview.add_argument("--overwrite", action="store_true")
+    box(preview)
+    observation(preview)
+    sample = command("sample", "read original RGBA bytes at x y [x y ...]")
+    sample.add_argument("points", type=float, nargs="+", metavar="COORD")
+    sample.add_argument("--frame", type=json.loads, help="JSON frame from preview")
+    observation(sample)
+    probe = command("probe", "test the final color after omitting each candidate at one pixel")
+    probe.add_argument("x", type=float)
+    probe.add_argument("y", type=float)
+    probe.add_argument("--layer", help="restrict candidates to this layer")
+    page(probe)
+    diff = command("diff", "measure changed pixels and bounds between revisions or after omissions")
+    diff.add_argument("--before", help="original revision")
+    diff.add_argument("--after", help="target revision, defaults to current")
+    diff.add_argument("--layer")
+    diff.add_argument("--without", nargs="+", help="temporarily omit IDs in the target")
+    box(diff)
+    edit = command(
+        "apply",
+        "commit one group of actions atomically, defaults to stdin",
+        extra='Use impasto reference for action names. Input can be {"base":"REV","actions":[{"op":"stroke","path":[[1,2]]}]} or an array with --base REV.',
+    )
+    edit.add_argument("--base", help="required revision unless included in JSON")
+    edit.add_argument("--label", help="history or batch name")
+    payload(edit)
+    for name in ("undo", "redo", "restore"):
+        nav = command(name, f"{name} the saved project using an expected head revision")
+        nav.add_argument("--base", required=True)
+        if name == "restore":
+            nav.add_argument("revision", help="historical ID to restore as a new edit")
+    for name in ("preflight", "export"):
+        out = command(
+            name,
+            "check format compatibility"
+            if name == "preflight"
+            else "write an image or layered PSD/ORA",
+        )
+        if name == "preflight":
+            out.add_argument("format", choices=sorted(FORMATS))
+        else:
+            out.add_argument("output", help="filename ending in " + ", ".join(FORMATS))
+            out.add_argument("--overwrite", action="store_true")
+            out.add_argument("--quality", type=int, default=95, help="JPEG quality")
+        out.add_argument("--revision")
+        out.add_argument("--layer")
+        out.add_argument("--policy", choices=["strict", "merge"], default="strict")
+        out.add_argument("--background", help="explicit matte for transparent JPEGs")
+    view = command("view", "watch saved edits in a local read-only studio until Ctrl+C")
+    view.add_argument("--no-browser", dest="open_browser", action="store_false")
+    view.add_argument("--port", type=int, default=0)
+    view.add_argument("--max-side", type=int, default=2048)
+    mcp = menus.add_parser("mcp", help="serve local tools over stdio (install the mcp extra)")
+    mcp.add_argument(
+        "--root", required=True, type=Path, help="project directory, no network listener"
+    )
+    return root
+
+
+def _read_actions(args):
+    filename, raw = args.pop("input"), args.pop("json")
+    if raw is None:
+        if filename == "-" or filename is None:
+            if sys.stdin.isatty():
+                raise ValueError("pipe an action array or pass --input FILE or --json JSON")
+            raw = sys.stdin.buffer.read()
+        else:
+            raw = Path(filename).read_bytes()
+    data = json.loads(raw)
+    if isinstance(data, list):
+        return {"actions": data}
+    if not isinstance(data, dict) or "actions" not in data:
+        raise ValueError("expected an actions array or an object with actions")
+    return data
+
+
+def invoke(command, args):
+    ws = Workspace()
+    if command == "reference":
+        return reference()
+    if command == "mcp":
+        from .mcp_server import serve
+
+        serve(args["root"])
+        return None
+    if command == "view":
+        with Viewer.watch(ws.path(args.pop("project")), **args) as viewer:
+            print(viewer.url, flush=True)
+            viewer.wait()
+        return None
+    if command == "new":
+        if args["input"] is not None or args["json"] is not None:
+            data = _read_actions(args)
+            if data.keys() != {"actions"}:
+                raise ValueError("new accepts only an actions array")
+            args.update(data)
+        else:
+            del args["input"], args["json"]
+        return ws.create(**args)
+    if command == "apply":
+        data = _read_actions(args)
+        if data.keys() - {"base", "label", "batch", "actions"}:
+            raise ValueError("apply accepts only base, label, batch and actions")
+        for field in ("label", "base"):
+            existing = args.pop(field)
+            if existing is not None:
+                if data.get(field, existing) != existing:
+                    raise ValueError(f"ambiguous {field} in JSON and flag")
+                data[field] = existing
+        if "base" not in data:
+            raise ValueError("provide --base REV or include base in the request")
+        return ws.apply(**args, **data)
+    if command == "preview":
+        output = ws.path(args.pop("output"), {"png"})
+        overwrite = args.pop("overwrite")
+        meta, png = ws.preview(**args)
+        publish(output, lambda stream: stream.write(png), overwrite)
+        return {**meta, "output": str(output)}
+    if command == "sample":
+        coords = args["points"]
+        if len(coords) % 2:
+            raise ValueError("supply coordinates in x y pairs")
+        args["points"] = list(zip(coords[::2], coords[1::2], strict=True))
+    if command in ("undo", "redo", "restore"):
+        return ws.navigate(action=command, **args)
+    methods = {
+        "info": ws.info,
+        "ops": ws.operations,
+        "inspect": ws.inspect,
+        "history": ws.history,
+        "sample": ws.sample,
+        "diff": ws.changes,
+        "probe": ws.probe,
+        "preflight": ws.preflight,
+        "export": ws.export,
+    }
+    return methods[command](**args)
+
+
+def _emit(result, stream):
+    # Stable UTF-8 on redirected Windows pipes, including layer names and history.
+    text = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(encoding="utf-8")
+    print(text, file=stream, flush=True)
+
+
+def main(argv=None):
+    args = vars(parser().parse_args(argv))
+    try:
+        output = invoke(args.pop("command"), args)
+        if output is not None:
+            _emit(output, sys.stdout)
+        return 0
+    except KeyboardInterrupt:
+        return 130
+    except Exception as exc:  # noqa: BLE001 - serialize SDK and IO failures at the CLI boundary
+        error = {"error": type(exc).__name__, "message": str(exc)}
+        if isinstance(exc, ExportError):
+            error["report"] = exc.report
+        _emit(error, sys.stderr)
+        return 3 if isinstance(exc, ConflictError) else 1

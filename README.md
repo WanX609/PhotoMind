@@ -2,7 +2,7 @@
 
 让已有的 Agent 用 Python 逐笔画画。可以先取色、写一个过程生成一万笔，再对着局部预览精修一笔。每笔、图层、资源和撤销历史都能保存。无需 GPU、图形界面、模型密钥或绘画 Skill。
 
-**开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。当前开发仓库为私密仓库。
+**0.8 开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [命令行和 MCP](docs/INTEGRATION.md) · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。当前开发仓库为私密仓库。
 
 | 板绘 · [海岬](gallery/headland.impasto) | 油画 · [蓝釉与柑橘](gallery/citrus.impasto) | 日系插画 · [末班渡轮](gallery/summer.impasto) |
 |---|---|---|
@@ -23,7 +23,17 @@ python -m venv .venv
 .\.venv\Scripts\python.exe examples/retouch.py
 ```
 
-第一次安装会拉取依赖。已安装的环境可以直接运行最后一行，它在内存中精修三份样例，逐像素验证撤销和重做，把对比图写到 `.artifacts/retouch/`，不修改样例。只需运行 SDK 时安装 `python -m pip install .` 即可。
+第一次安装会拉取依赖。已安装的环境可以直接运行最后一行，它在内存中精修三份样例，逐像素验证撤销和重做，把对比图写到 `.artifacts/retouch/`，不修改样例。只需运行 SDK、CLI 和查看器时安装 `python -m pip install .` 即可，接入 MCP 用 `python -m pip install ".[mcp]"`。
+
+Windows 双击[打开画室.cmd](打开画室.cmd)看《海岬》，或把工程拖到启动器上。观看者可独立隐藏图层、放大、取色和回顾历史。用命令行可以直接查询画面，或启动查看器跟随文件保存。
+
+```powershell
+.\.venv\Scripts\impasto.exe info gallery/canopy.impasto --tags
+.\.venv\Scripts\impasto.exe probe gallery/summer.impasto 756 701
+.\.venv\Scripts\impasto.exe view gallery/headland.impasto
+```
+
+![查看画面、图层和历史](docs/studio.png)
 
 ## 第一幅画
 

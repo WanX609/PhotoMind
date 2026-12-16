@@ -1,0 +1,136 @@
+"""Real subprocess, initialization, JSON tool calls and PNG delivery through the MCP client."""
+
+import asyncio
+import base64
+import io
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+from impasto import Canvas
+from PIL import Image
+
+pytest.importorskip("mcp")
+
+
+def test_stdio_round_trip(tmp_path):
+    asyncio.run(asyncio.wait_for(session_round_trip(tmp_path), timeout=60))
+
+
+async def session_round_trip(folder: Path):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    params = StdioServerParameters(
+        command=sys.executable, args=["-m", "impasto", "mcp", "--root", str(folder)]
+    )
+    project = "微光.impasto"
+    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as client:
+        welcome = await client.initialize()
+        assert welcome.serverInfo.name == "Impasto"
+        tools = {item.name: item for item in (await client.list_tools()).tools}
+        assert tools["preview"].annotations.readOnlyHint
+        assert tools["apply"].annotations.destructiveHint
+        assert not tools["create"].annotations.destructiveHint
+        assert all(not item.annotations.openWorldHint for item in tools.values())
+        used = set()
+
+        async def call(name, *, failure=False, **args):
+            used.add(name)
+            result = await client.call_tool(name, args)
+            assert bool(result.isError) == failure, str(result.content)[:256]
+            if failure:
+                assert result.content[0].text
+                return result.content[0].text
+            if name == "preview":
+                meta, image = result.content
+                assert image.type == "image" and image.mimeType == "image/png"
+                png = Image.open(io.BytesIO(base64.b64decode(image.data, validate=True)))
+                png.load()
+                return json.loads(meta.text), png
+            return result.structuredContent or json.loads(result.content[0].text)
+
+        ref = await call("painting_reference")
+        assert "stroke" in ref["actions"] and "ink" in ref["brushes"]
+        await call("create", failure=True, project="../outside.impasto", width=5, height=5)
+        init = await call(
+            "create",
+            project=project,
+            width=120,
+            height=80,
+            actions=[{"op": "fill", "color": "navy"}],
+        )
+        initial = init["revision"]
+        assert (await call("info", project=project))["revision"] == initial
+        meta, preview = await call("preview", project=project, box=[20, 10, 100, 50], size=40)
+        assert preview.size == (40, 20) and preview.getpixel((10, 5)) == (0, 0, 128, 255)
+        frame = meta["frame"]
+        result = await call(
+            "apply",
+            project=project,
+            base=initial,
+            actions=[
+                {"op": "layer", "name": "萤火"},
+                {
+                    "op": "stroke",
+                    "path": [[10, 5]],
+                    "size": 9,
+                    "color": "yellow",
+                    "frame": frame,
+                    "as": "glow",
+                },
+                {"op": "tag", "name": "灯", "ids": ["$glow"]},
+            ],
+        )
+        rev = result["revision"]
+        mark = result["refs"]["glow"]
+        assert initial != rev
+        stale = await call(
+            "apply",
+            failure=True,
+            project=project,
+            base=initial,
+            actions=[{"op": "delete", "ids": [mark]}],
+        )
+        assert "stale" in stale
+        bad = await call(
+            "apply",
+            failure=True,
+            project=project,
+            base=rev,
+            actions=[{"op": "save", "path": "copy.impasto"}],
+        )
+        assert "unsupported" in bad and not (folder / "copy.impasto").exists()
+        pixel = await call("sample", project=project, points=[[40, 20]])
+        assert pixel["rgba"] == [[255, 255, 0, 255]]
+        ops = await call("operations", project=project, box=[40, 20, 41, 21])
+        assert ops["operations"][0]["id"] == mark
+        detail = await call("inspect_mark", project=project, id=mark)
+        assert detail["points"][0][:2] == [40, 20]
+        probed = await call("probe", project=project, x=40, y=20)
+        assert [t["id"] for t in probed["tested"] if t["changed"]] == [mark]
+        _, hidden = await call("preview", project=project, without=[mark])
+        assert hidden.getpixel((40, 20)) == (0, 0, 128, 255)
+        omission = await call("changes", project=project, without=[mark])
+        delta = await call("changes", project=project, before=initial)
+        assert omission["count"] == delta["count"] > 0
+        history = await call("history", project=project)
+        assert history["history"][-1]["parent"] == initial
+        undone = await call("navigate", project=project, base=rev, action="undo")
+        assert undone["revision"] == initial
+        redone = await call("navigate", project=project, base=initial, action="redo")
+        assert redone["revision"] == rev
+        report = await call("preflight", project=project, format="psd")
+        assert report["ready"]
+        await call("export", project=project, output="final.psd", revision=rev)
+        assert (folder / "final.psd").read_bytes()[:4] == b"8BPS"
+        await call("export", project=project, output="final.psd", failure=True)
+        await call("export", project=project, output="unsafe.py", failure=True)
+        await call("export", project=project, output="final.png")
+        assert set(tools) == used
+    doc = Canvas.open(folder / project)
+    assert doc.tags()["灯"] == (mark,) and doc.version == rev
+    with Image.open(folder / "final.png") as composite:
+        np.testing.assert_array_equal(doc.read(), composite)

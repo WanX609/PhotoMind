@@ -1,0 +1,415 @@
+"""Small, stateless adapters shared by the CLI and MCP. The SDK owns all painting."""
+
+from __future__ import annotations
+
+import inspect
+import io
+import json
+import re
+from pathlib import Path, PureWindowsPath
+
+import numpy as np
+
+from .brush import PRESETS, Brush
+from .canvas import Canvas, _box
+from .document import ConflictError
+from .exporting import FORMATS
+from .model import point
+
+PAINT = frozenset(
+    [
+        "stroke",
+        "strokes",
+        "bezier",
+        "erase",
+        "fill",
+        "gradient",
+        "ellipse",
+        "polygon",
+        "flood",
+        "filter",
+    ]
+)
+ACTIONS = PAINT | frozenset(
+    [
+        "layer",
+        "group",
+        "configure",
+        "activate",
+        "move_layer",
+        "remove_layer",
+        "tag",
+        "update",
+        "transform",
+        "duplicate",
+        "delete",
+    ]
+)
+LOCAL_PATHS = {"stroke": "path", "strokes": "paths", "erase": "path", "polygon": "path"}
+
+
+def reference():
+    """Generate action names and keyword signatures from the same SDK that will run them."""
+    actions = {}
+    for name in sorted(ACTIONS):
+        sig = inspect.signature(getattr(Canvas, name))
+        actions[name] = str(sig.replace(parameters=list(sig.parameters.values())[1:]))
+    return {
+        "actions": actions,
+        "brushes": sorted(PRESETS),
+        "units": "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
+        "Add frame from preview to a stroke, strokes, erase or polygon action for local positions. "
+        "Diameters always use canvas pixels. Colors: CSS or [r,g,b,a] bytes.",
+        "layer_options": [
+            "name",
+            "opacity",
+            "visible",
+            "locked",
+            "mode",
+            "clip",
+            "mask",
+            "alpha_lock",
+        ],
+        "brush_options": json.loads(Brush().settings()),
+        "batch_actions": sorted(PAINT),
+        "batch_options": ["layer", "replace", "request_id", "overwrite"],
+        "example": {
+            "base": "REVISION_FROM_INFO",
+            "label": "Highlight",
+            "actions": [
+                {"op": "layer", "name": "Light", "as": "light"},
+                {
+                    "op": "stroke",
+                    "path": [[30, 45, 0.25], [34, 41, 1]],
+                    "size": 6,
+                    "brush": "ink",
+                    "color": "#fff6db",
+                    "layer": "$light",
+                    "as": "glint",
+                },
+                {"op": "tag", "name": "Highlight", "ids": ["$glint"]},
+            ],
+        },
+    }
+
+
+def _page(limit, offset=0):
+    if type(limit) is not int or not 1 <= limit <= 512 or type(offset) is not int or offset < 0:
+        raise ValueError("limit must be 1..512 and offset nonnegative")
+
+
+def _revision(base):
+    if not isinstance(base, str) or not base:
+        raise ValueError("base must be the revision returned by info or preview")
+
+
+def _require_head(doc, base):
+    _revision(base)
+    if base != doc.version:
+        raise ConflictError("stale base revision. Read info or preview again.")
+
+
+def _mapper(doc, frame, revision):
+    """Map coordinates without materializing a second preview or drawing on a snapshot."""
+    if not isinstance(frame, dict) or set(frame) != {"revision", "box", "size"}:
+        raise ValueError("use the frame object returned by preview")
+    if frame["revision"] != revision:
+        raise ConflictError("preview belongs to a different revision")
+    x, y, right, bottom = _box(frame["box"], doc.size)
+    w, h = frame["size"]
+    if any(type(v) is not int or v < 1 for v in (w, h)):
+        raise ValueError("invalid frame size")
+    scale_x, scale_y = (right - x) / w, (bottom - y) / h
+
+    def convert(p):
+        a, b = point(p[:2])
+        return [x + a * scale_x, y + b * scale_y, *p[2:]]
+
+    return convert
+
+
+def _reference(value, names):
+    if isinstance(value, str) and value.startswith("$"):
+        if value[1:] not in names:
+            raise ValueError(f"unknown reference {value!r}")
+        return names[value[1:]]
+    return value
+
+
+def _resolve(fields, names):
+    for field in ("parent", "layer", "ids"):
+        if field not in fields:
+            continue
+        value = fields[field]
+        if field == "ids" and isinstance(value, list):
+            ids = []
+            for item in value:
+                ref = _reference(item, names)
+                ids.extend(ref if isinstance(ref, list) else [ref])
+            fields[field] = ids
+        else:
+            fields[field] = _reference(value, names)
+
+
+def _compact(result):
+    if isinstance(result, list) and len(result) > 32:
+        return {"count": len(result), "first": result[0], "last": result[-1]}
+    return result
+
+
+def _execute(doc, actions, files, base, *, batch=False):
+    if not isinstance(actions, list) or not actions:
+        raise ValueError("actions must be a nonempty list")
+    refs, results = {}, []
+    for index, raw in enumerate(actions):
+        if not isinstance(raw, dict):
+            raise TypeError(f"actions[{index}] must be an object with op")
+        fields = raw.copy()
+        op = fields.pop("op", None)
+        if op not in (PAINT if batch else ACTIONS):
+            raise ValueError(f"actions[{index}] unsupported op {op!r}")
+        name = fields.pop("as", None)
+        if name is not None and (
+            not isinstance(name, str) or not name.isidentifier() or name in refs
+        ):
+            raise ValueError(f"actions[{index}] invalid or duplicate alias")
+        try:
+            _resolve(fields, refs)
+            if "frame" in fields:
+                if op not in LOCAL_PATHS:
+                    raise ValueError("frame only applies to stroke, strokes, erase and polygon")
+                convert = _mapper(doc, fields.pop("frame"), base)
+                arg = LOCAL_PATHS[op]
+                if op == "strokes":
+                    fields[arg] = [[convert(p) for p in path] for path in fields[arg]]
+                else:
+                    fields[arg] = [convert(p) for p in fields[arg]]
+            if "brush_file" in fields:
+                if "brush" in fields or op not in {
+                    "stroke",
+                    "strokes",
+                    "bezier",
+                    "erase",
+                    "update",
+                }:
+                    raise ValueError("use a brush_file instead of a preset on a stroke")
+                fields["brush"] = Brush.load(files.path(fields.pop("brush_file"), {"brush"}))
+            if op in {"configure", "layer", "group"} and fields.get("mask") is not None:
+                values = np.asarray(fields["mask"])
+                if values.dtype.kind in "iu" and (values >= 0).all() and (values <= 255).all():
+                    fields["mask"] = values.astype("u1")
+            # The allowlist excludes file IO, Python execution, nested transactions and history.
+            result = getattr(doc, op)(**fields)
+            if name is not None:
+                if result is None:
+                    raise ValueError(f"{op} has no ID to name")
+                refs[name] = result
+            results.append(_compact(result))
+        except (ValueError, TypeError, KeyError, IndexError, OverflowError) as error:
+            raise ValueError(f"actions[{index}] {op}: {error}") from error
+    return {
+        "results": results if len(results) <= 32 else {"count": len(results)},
+        "refs": {k: _compact(v) for k, v in refs.items()},
+    }
+
+
+class Workspace:
+    """Only the local CLI may omit the root. The MCP server always binds a directory."""
+
+    def __init__(self, root=None):
+        self.root = None if root is None else Path(root).resolve(strict=True)
+        if self.root is not None and not self.root.is_dir():
+            raise NotADirectoryError(str(root))
+
+    def path(self, value, extensions=("impasto",)):
+        path = Path(value)
+        if self.root is not None:
+            # Check raw components before resolving. Exclude drives, UNC, ADS and DOS devices.
+            win = PureWindowsPath(value)
+            if (
+                win.anchor
+                or path.anchor
+                or ":" in str(value)
+                or ".." in win.parts
+                or any(
+                    p.endswith((" ", "."))
+                    or re.match(
+                        r"(?i)^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)",
+                        p,
+                    )
+                    for p in win.parts
+                )
+            ):
+                raise ValueError("use a relative file path under the workspace")
+            path = (self.root / path).resolve()
+            if not path.is_relative_to(self.root) or (path.exists() and path.stat().st_nlink > 1):
+                raise ValueError("path leaves the workspace or has multiple hard links")
+        if path.suffix[1:].lower() not in extensions:
+            raise ValueError(f"expected a file of type {', '.join(sorted(extensions))}")
+        return path
+
+    def open(self, project):
+        return Canvas.open(self.path(project))
+
+    def create(self, project, width, height, actions=None):
+        path = self.path(project)
+        if type(width) is not int or type(height) is not int:
+            raise ValueError("width and height must be integer pixels")
+        doc = Canvas(width, height)
+        receipt = {}
+        if actions is not None:
+            with doc.edit("First marks"):
+                receipt = _execute(doc, actions, self, doc.version)
+        doc.save(path)
+        return {**doc.summary(), **receipt}
+
+    def info(self, project, *, tags=False):
+        doc = self.open(project)
+        result = doc.summary()
+        if tags:
+            result["tags"] = doc.tags()
+        return result
+
+    def operations(self, project, *, layer=None, box=None, batch=None, limit=32, offset=0):
+        _page(limit, offset)
+        doc = self.open(project)
+        ops = doc.operations(layer, box=box, batch=batch, limit=limit + 1, offset=offset)
+        return {
+            "revision": doc.version,
+            "layer": layer or doc.active,
+            "batches": doc.batches(layer),
+            "operations": ops[:limit],
+            "next": offset + limit if len(ops) > limit else None,
+        }
+
+    def inspect(self, project, id, *, limit=64, offset=0):
+        _page(limit, offset)
+        doc = self.open(project)
+        item = doc.inspect(id)
+        if "brush" in item:
+            item["brush"] = json.loads(item["brush"].settings())
+            points = item["points"]
+            item["point_count"] = len(points)
+            item["points"] = points[offset : offset + limit].tolist()
+            item["next"] = offset + limit if len(points) > offset + limit else None
+        elif item["kind"] == "polygon":
+            vertices, color = item.pop("args")
+            item["points"] = vertices[offset : offset + limit]
+            item["color"] = color
+            item["point_count"] = len(vertices)
+            item["next"] = offset + limit if len(vertices) > offset + limit else None
+        return {"revision": doc.version, **item}
+
+    def preview(self, project, *, box=None, size=None, layer=None, revision=None, without=None):
+        if size is not None and (type(size) is not int or not 1 <= size <= 4096):
+            raise ValueError("preview size must be 1..4096")
+        doc = self.open(project)
+        box = _box(box, doc.size)
+        longest = max(box[2] - box[0], box[3] - box[1])
+        view = doc.view(
+            box, size=size or min(768, longest), layer=layer, revision=revision, without=without
+        )
+        frame = {"revision": view.version, "box": view.box, "size": view.size}
+        data = io.BytesIO()
+        view.image().save(data, "PNG", compress_level=3)
+        return {
+            "revision": view.version,
+            "head": doc.version,
+            "frame": frame,
+            "layer": layer,
+            "canvas": doc.size,
+            "scale": view.scale,
+            "without": without or [],
+        }, data.getvalue()
+
+    def sample(self, project, points, *, layer=None, revision=None, without=None, frame=None):
+        if not 1 <= len(points) <= 4096:
+            raise ValueError("sample between 1 and 4096 points")
+        doc = self.open(project)
+        if frame is not None:
+            convert = _mapper(doc, frame, revision or doc.version)
+            w, h = frame["size"]
+            if any(not (0 <= p[0] < w and 0 <= p[1] < h) for p in points):
+                raise ValueError("sample outside frame")
+            points = [convert(p) for p in points]
+        opts = {"layer": layer, "revision": revision, "without": without}
+        if len(points) == 1:
+            x, y = points[0]
+            colors = [doc.sample(x, y, **opts)]
+        else:
+            colors = doc.snapshot(**opts).sample_many(points).tolist()
+        return {"revision": revision or doc.version, "points": points, "rgba": colors}
+
+    def probe(self, project, x, y, *, layer=None, limit=32, offset=0):
+        _page(limit, offset)
+        if limit > 64:
+            raise ValueError("probe at most 64 candidates per call")
+        return self.open(project).probe(x, y, layer=layer, limit=limit, offset=offset)
+
+    def changes(self, project, *, before=None, after=None, without=None, layer=None, box=None):
+        if before is None and not without:
+            raise ValueError("provide a before revision or IDs to omit")
+        doc = self.open(project)
+        a = doc.snapshot(layer=layer, revision=before or after)
+        b = doc.snapshot(layer=layer, revision=after, without=without)
+        return {
+            "revision": doc.version,
+            "before": a.version,
+            "after": b.version,
+            "without": without or [],
+            **a.changes(b, box),
+        }
+
+    def apply(self, project, base, actions, *, label="Edit", batch=None):
+        _revision(base)
+        path = self.path(project)
+        doc = Canvas.open(path)
+        if not isinstance(label, str) or not label:
+            raise ValueError("label must be a nonempty string")
+        if batch is None:
+            with doc.edit(label, base=base):
+                result = _execute(doc, actions, self, base)
+        else:
+            keys = {"layer", "replace", "overwrite", "request_id"}
+            if not isinstance(batch, dict) or batch.keys() - keys:
+                raise ValueError(f"batch takes only {sorted(keys)}")
+            if type(batch.get("overwrite", False)) is not bool:
+                raise ValueError("overwrite must be bool")
+            with doc.batch(label, base=base, **batch) as handle:
+                result = _execute(doc, actions, self, base, batch=True)
+            result["batch"] = {
+                "id": handle.id,
+                "layer": handle.layer,
+                "revision": handle.revision,
+                "replayed": handle.replayed,
+            }
+            if handle.replayed:
+                return {"revision": doc.version, "active": doc.active, **result}
+        doc.save(path)
+        return {"revision": doc.version, "active": doc.active, **result}
+
+    def history(self, project, *, limit=32):
+        _page(limit)
+        doc = self.open(project)
+        return {"revision": doc.version, "history": doc.history(limit)}
+
+    def navigate(self, project, action, base, *, revision=None):
+        path = self.path(project)
+        doc = Canvas.open(path)
+        _require_head(doc, base)
+        if action == "restore" and revision:
+            doc.restore(revision)
+        elif action in ("undo", "redo") and revision is None:
+            getattr(doc, action)()
+        else:
+            raise ValueError("use undo, redo, or restore with a revision")
+        doc.save(path)
+        return doc.summary()
+
+    def preflight(self, project, format, **options):
+        return self.open(project).export_info(format, **options)
+
+    def export(self, project, output, *, overwrite=False, **options):
+        path = self.path(output, FORMATS)
+        info = self.open(project).export(path, overwrite=overwrite, **options)
+        return {**info, "output": str(output), "bytes": path.stat().st_size}

@@ -1,5 +1,5 @@
 {
-  "cargo_lock_sha256": "4dd3dd849b5ec9919f5d2187ea12157cb33b8d3c9769b2d0206c8a3666c8078c",
+  "cargo_lock_sha256": "2080824cef7a09b81d1f8e0e96201214779f62c2e4a69419d978359ac078a2dc",
   "rust": [
     {
       "name": "autocfg",
@@ -233,6 +233,16 @@
       ]
     }
   ],
+  "optional_runtime": [
+    {
+      "name": "mcp",
+      "version": "1.30.0",
+      "license": "MIT",
+      "notices": [
+        "mcp-1.30.0.dist-info/licenses/LICENSE"
+      ]
+    }
+  ],
   "sqlite_from_python": "3.53.1",
   "build_and_qa": [
     {
@@ -265,6 +275,38 @@
       "version": "7.2.2",
       "license": "BSD-3-Clause",
       "notices": []
+    },
+    {
+      "name": "psd-tools",
+      "version": "1.28.0",
+      "license": "MIT",
+      "notices": [
+        "psd_tools-1.28.0.dist-info/licenses/LICENSE"
+      ]
+    }
+  ],
+  "optional_qa": [
+    {
+      "name": "playwright",
+      "version": "1.66.0",
+      "license": "Apache-2.0",
+      "notices": [
+        "playwright-1.66.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "pywin32",
+      "version": "312",
+      "license": "PSF",
+      "notices": [
+        "pywin32-312.dist-info/licenses/adodbapi/license.txt",
+        "pywin32-312.dist-info/licenses/com/License.txt",
+        "pywin32-312.dist-info/licenses/com/win32comext/mapi/src/MAPIStubLibrary/LICENSE",
+        "pywin32-312.dist-info/licenses/pythonwin/License.txt",
+        "pywin32-312.dist-info/licenses/pythonwin/Scintilla/License.txt",
+        "pywin32-312.dist-info/licenses/pythonwin/pywin/idle/LICENSE.txt",
+        "pywin32-312.dist-info/licenses/win32/License.txt"
+      ]
     }
   ]
 }

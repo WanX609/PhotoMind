@@ -5,8 +5,10 @@
 在一个终端运行下面的命令，用默认浏览器观看已经保存的工程。改画程序在其他进程保存后，页面会自动重新读取。关闭浏览器不会打断创作，Ctrl+C 结束本地服务。
 
 ```powershell
-.\.venv\Scripts\python.exe -c "from impasto import Viewer; Viewer.watch('gallery/headland.impasto', open_browser=True).wait()"
+.\.venv\Scripts\impasto.exe view gallery/headland.impasto
 ```
+
+Windows 下双击[打开画室.cmd](../打开画室.cmd)默认打开《海岬》，也可将任意 `.impasto` 文件拖放到这个启动器。命令行追加 `--no-browser` 只打印链接，追加 `--max-side 4096` 可提高传输分辨率。
 
 要看见保存之前的绘画过程，把 Viewer 接在画布会话上。以下示例分批添加星光，预览期间标记为暂存。取消或异常退出批次时，观看者会看到最近一次提交。提交、撤销和重做都会推送画面状态。
 

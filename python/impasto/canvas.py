@@ -238,10 +238,11 @@ class Canvas(Drawing):
         surface = self._renderer.draw(state, layer, committed=committed)
         return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
 
-    def view(self, box=None, *, size=None, layer=None, revision=None):
+    def view(self, box=None, *, size=None, layer=None, revision=None, without=None):
         """Observe a canvas box. Size is (width,height) or the desired longest side."""
         box = _box(box, self.size)
-        return View(self, self.snapshot(layer=layer, revision=revision), box, _view_size(box, size))
+        snap = self.snapshot(layer=layer, revision=revision, without=without)
+        return View(self, snap, box, _view_size(box, size))
 
     def read(self, box=None, *, linear=False, layer=None, revision=None):
         return self.snapshot(layer=layer, revision=revision).read(box, linear=linear)
@@ -257,6 +258,38 @@ class Canvas(Drawing):
 
     def sample_many(self, points, *, layer=None):
         return self.snapshot(layer=layer).sample_many(points)
+
+    def probe(self, x, y, *, layer=None, limit=32, offset=0):
+        """Test the displayed effect of omitting each spatial candidate, topmost first.
+
+        layer limits the search, not the composite. A mark may influence another
+        position indirectly through a later wet stroke or filter outside its bounds.
+        """
+        self._idle()
+        if type(limit) is not int or limit < 1 or type(offset) is not int or offset < 0:
+            raise ValueError("limit must be positive and offset nonnegative")
+        x, y = map(math.floor, point((x, y)))
+        current = self.sample(x, y)
+        candidates = []
+        layers = (
+            [layer] if layer is not None else [n["id"] for n in self.layers() if not n["group"]]
+        )
+        for key in reversed(layers):
+            found = self.operations(key, box=(x, y, x + 1, y + 1))
+            candidates.extend((key, op) for op in reversed(found))
+        checked = []
+        for key, op in candidates[offset : offset + limit]:
+            color = self.sample(x, y, without=op["id"])
+            checked.append(dict(op, layer=key, without_rgba=color, changed=color != current))
+        end = offset + len(checked)
+        return {
+            "revision": self.version,
+            "point": (x, y),
+            "rgba": current,
+            "candidates": len(candidates),
+            "tested": checked,
+            "next": end if end < len(candidates) else None,
+        }
 
     def flood(self, x, y, color, *, layer=None, tolerance=0, source=None):
         """Fill one connected region. A supplied snapshot can come from an isolated layer.
@@ -291,7 +324,15 @@ class Canvas(Drawing):
         return Plan(self, format, revision, layer, policy, background).report
 
     def export(
-        self, path, *, revision=None, layer=None, policy="strict", background=None, quality=95
+        self,
+        path,
+        *,
+        revision=None,
+        layer=None,
+        policy="strict",
+        background=None,
+        quality=95,
+        overwrite=True,
     ):
         """Export a committed revision atomically. Native history and IDs are unchanged."""
         from .exporting import export
@@ -304,6 +345,7 @@ class Canvas(Drawing):
             policy=policy,
             background=background,
             quality=quality,
+            overwrite=overwrite,
         )
 
     def summary(self):

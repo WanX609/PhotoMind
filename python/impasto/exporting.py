@@ -274,7 +274,17 @@ def write_ora(plan, file):
         archive.writestr("Thumbnails/thumbnail.png", _png(thumb))
 
 
-def export(doc, path, *, revision=None, layer=None, policy="strict", background=None, quality=95):
+def export(
+    doc,
+    path,
+    *,
+    revision=None,
+    layer=None,
+    policy="strict",
+    background=None,
+    quality=95,
+    overwrite=True,
+):
     path = Path(path)
     plan = Plan(doc, path.suffix, revision, layer, policy, background)
     if not plan.report["ready"]:
@@ -283,15 +293,29 @@ def export(doc, path, *, revision=None, layer=None, policy="strict", background=
         raise ValueError("JPEG quality must be an integer in [1,100]")
     if path.resolve() in doc._file_versions:
         raise ValueError("cannot replace an editable project with an export")
+    publish(path, lambda output: plan.write(output, quality), overwrite)
+    return plan.report
+
+
+def publish(path, write, overwrite):
+    """Publish a finished file. Exclusive creation must also win a concurrent race."""
+    if type(overwrite) is not bool:
+        raise TypeError("overwrite must be bool")
+    if not overwrite and path.exists():
+        raise FileExistsError(f"{path} already exists")
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, suffix=".tmp") as output:
             temporary = Path(output.name)
-            plan.write(output, quality)
+            write(output)
             output.flush()
             os.fsync(output.fileno())
-        os.replace(temporary, path)
+        if overwrite:
+            os.replace(temporary, path)
+        elif os.name == "nt":
+            os.rename(temporary, path)
+        else:
+            os.link(temporary, path)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
-    return plan.report

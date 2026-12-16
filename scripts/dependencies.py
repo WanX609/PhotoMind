@@ -4,7 +4,7 @@ import hashlib
 import json
 import sqlite3
 import subprocess
-from importlib.metadata import distribution
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
 
@@ -27,6 +27,16 @@ def installed(name):
     }
 
 
+def optional(names):
+    rows = []
+    for name in names:
+        try:
+            rows.append(installed(name))
+        except PackageNotFoundError:
+            print(f"Skipping uninstalled optional dependency {name}")
+    return rows
+
+
 def main():
     manifest = json.loads(
         subprocess.check_output(
@@ -42,8 +52,10 @@ def main():
         "cargo_lock_sha256": sha256(Path("Cargo.lock")),
         "rust": sorted(crates, key=lambda c: (c["name"], c["version"])),
         "runtime": [installed(n) for n in ("numpy", "pillow")],
+        "optional_runtime": optional(["mcp"]),
         "sqlite_from_python": sqlite3.sqlite_version,
-        "build_and_qa": [installed(n) for n in ("maturin", "pytest", "ruff", "psutil")],
+        "build_and_qa": [installed(n) for n in ("maturin", "pytest", "ruff", "psutil", "psd-tools")],
+        "optional_qa": optional(["playwright", "pywin32"]),
     }
     dest = Path("docs/dependencies.json")
     dest.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

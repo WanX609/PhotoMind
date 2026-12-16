@@ -1,0 +1,85 @@
+# 在命令行和 MCP 中接入现有 Agent
+
+提供三种入口。已有 Python 环境时可直接 `from impasto import Canvas`，绘画循环、数值运算与大量取色都在一个进程中完成。有终端的 Agent 可以执行 `impasto`，支持 MCP 的客户端也能在会话里直接收到图片。三者共用原生工程、修订号、图层和操作 ID。无需安装 Skill 或启动模型服务。
+
+## 命令行入门
+
+以下示例在 Windows 项目根目录执行。已激活环境时可以直接用 `impasto`，其他平台可用 `python -m impasto`。每段示例用新建的目录，反复试验不会改到之前的画。
+
+```powershell
+$tool = ".\.venv\Scripts\impasto.exe"
+$folder = New-Item -Type Directory -Path ".artifacts\sketch-$([guid]::NewGuid().ToString('N'))"
+$file = Join-Path $folder.FullName "sketch.impasto"
+$doc = & $tool new $file 480 300 | ConvertFrom-Json
+$request = Join-Path $folder.FullName "marks.json"
+@'
+[
+  {"op":"gradient","start":[0,0],"end":[0,300],"color1":"#223552","color2":"#efa377"},
+  {"op":"layer","name":"光","as":"light"},
+  {"op":"stroke","path":[[70,175,0.18],[215,169,1],[405,130,0.06]],"color":"#ffeaba","size":24,"brush":"filbert","as":"beam"},
+  {"op":"tag","name":"光迹","ids":["$beam"]}
+]
+'@ | Set-Content -LiteralPath $request -Encoding utf8
+$paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom-Json
+& $tool preview $file (Join-Path $folder.FullName "crop.png") --box 160 90 320 210 --size 480
+& $tool sample $file 215 169
+& $tool diff $file --without $paint.refs.beam
+& $tool preflight $file psd
+& $tool export $file (Join-Path $folder.FullName "light.psd") --revision $paint.revision
+& $tool export $file (Join-Path $folder.FullName "light.png") --revision $paint.revision
+```
+
+人可以另开终端运行 `impasto view <工程路径>` 实时跟随保存。也可以在 Windows 将文件拖到[打开画室.cmd](../打开画室.cmd)。`Ctrl+C` 结束查看器。观看暂存过程见[实时观看](VIEWER.md)。
+
+| 目的 | CLI | MCP 工具 |
+|---|---|---|
+| 查看动作签名、笔刷和请求样例 | `reference` | `painting_reference` |
+| 新建、读取当前状态和标签 | `new FILE W H`，`info FILE --tags` | `create`，`info` |
+| 看局部、读原图色 | `preview FILE OUT.png --box L T R B --size 512`，`sample FILE X Y` | `preview`，`sample` |
+| 查询操作、批次和路径 | `ops FILE --layer ID --offset 0 --limit 32`，`inspect FILE ID` | `operations`，`inspect_mark` |
+| 找局部影响、量化试去或改图 | `probe FILE X Y`，`diff FILE --before REV` | `probe`，`changes` |
+| 写入一次修订 | `apply FILE --base REV --input request.json` | `apply` |
+| 查看历史、撤销、重做、恢复 | `history FILE`，`undo FILE --base REV`，`redo FILE --base REV`，`restore FILE OLD --base REV` | `history`，`navigate` |
+| 预检和交付 | `preflight FILE psd`，`export FILE OUT.psd` | `preflight`，`export` |
+
+`impasto 命令 --help` 列出各参数。正常结果以 UTF-8 JSON 输出，命令行解析错误退出码为 2，修订或覆盖冲突为 3，其他运行错误为 1，运行错误写入 stderr。`apply` 还支持 `--json` 和直接从标准输入读取 UTF-8 JSON。Windows PowerShell 5 管道可能转换非 ASCII 字符，中文优先使用 UTF-8 文件和 `--input`。
+
+## 用同一个请求完成多步绘画
+
+`actions` 为按顺序执行的列表，`op` 对应 `reference` 列出的 SDK 方法，其余字段为具名实参。用 `as` 保存本次调用中的新 ID，后续通过 `layer`、`parent` 或 `ids` 引用 `$名字`。别名仅在这一组有效，长期引用用返回的 ID 或 `tag`。一次失败整组回滚。超过 32 个返回值时压缩回执，可通过 `ops` 分页找回每笔。允许使用内置笔刷或 `"brush_file":"paint.brush"`，自制和转换见 [SDK](SDK.md)。
+
+```json
+{
+  "base": "从 info 读取当前 revision",
+  "label": "树冠",
+  "batch": {"layer": "目标图层 ID", "request_id": "leaves-001"},
+  "actions": [
+    {"op": "strokes", "paths": [[[52,53],[59,51]],[[72,64],[77,59]]],
+     "colors": ["#c34919","#edba53"], "sizes": [9,12], "brush": "filbert"}
+  ]
+}
+```
+
+- 只给 `actions` 时走普通事务。批次模式指定 `batch`，只接受绘画动作。重画时加 `batch.replace` 指向原批次 ID，选一个新的 `request_id`，再次读取当前修订。批内有手工修改时默认拒绝覆盖。同一次批量写入遇到通信中断，可原样重发带 `request_id` 的请求，`batch.replayed` 表示命中旧回执。原批次所在修订可能已经不是当前版本，查看 `batch.revision` 与顶层 `revision`。
+- `preview` 返回的 `frame` 含 `revision`、`box`、`size`。把该对象原样放进 `stroke`、`strokes`、`erase` 或 `polygon` 内，就能使用预览中的局部坐标。笔宽仍以画布像素计。`sample` 接受相同的 `frame`。默认取原图颜色，缩放插值色可能不同。版本过期后要重新观察。选定图层预览不改变当前绘画层，落笔请明确 `layer`。
+- `probe` 按从上到下的顺序试去局部候选，每页最多 64 个，检查 `next` 继续查询。`changed` 指该笔单独缺失时当前像素 RGBA8 发生变化。边界框相交不等于实际着色，遮挡和同色重叠可能令单笔差值为零。涂抹和滤镜还可能从区域外带入颜色。用 `diff --without ID...` 比较整画，用 `--box` 约束统计区域。观察操作都不会提交。
+- 导出按后缀选择格式，CLI 与 MCP 默认拒绝覆盖结果，可明确传 `--overwrite` 或 `overwrite=true`。建议固定同一 `revision` 交付多种格式。原生工程保留所有笔触和历史。[格式兼容性及 Photoshop 实测](EXPORT.md)。
+
+## MCP 客户端配置
+
+在项目根目录安装 `python -m pip install ".[mcp]"`，开发环境 `.[dev]` 已包含此项。在支持本地 stdio 的客户端中添加下面的配置。请将两条绝对路径改为实际程序和已存在的独立画作目录。
+
+```json
+{
+  "mcpServers": {
+    "impasto": {
+      "command": "C:/PhotoMind/.venv/Scripts/impasto-mcp.exe",
+      "args": ["--root", "C:/PhotoMind/.artifacts/paintings"]
+    }
+  }
+}
+```
+
+也可用 `impasto mcp --root 目录` 或 `python -m impasto mcp --root 目录`。连接基于 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) 的 [stdio](https://modelcontextprotocol.io/specification/latest/basic/transports)，没有额外网络监听。`preview` 一次返回元数据和 PNG 两个内容块，其他工具返回结构化结果。发生冲突后重新调用 `info` 确认版本，重新观察再改。
+
+服务仅接受工作区内的相对路径，限定原生工程、笔刷与支持的图像输出类型，不提供任意脚本执行、目录枚举或任意文件读取。只挂载可信的本地绘画目录，目录内有同权限进程同时替换符号链接时路径检查不能提供进程级隔离。大批量绘画请使用 Python SDK，避免用模型上下文传送数万条坐标。

@@ -1,0 +1,206 @@
+"""Optional local MCP server. No network transport, persistent model or script execution."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any, Literal
+
+from .bridge import Workspace, reference
+
+
+def build(root):
+    if root is None:
+        raise ValueError("a workspace root is required")
+    files = Workspace(root)
+    try:
+        from mcp.server.fastmcp import FastMCP, Image
+        from mcp.types import ToolAnnotations
+    except ImportError as error:
+        raise RuntimeError('install the MCP extra with python -m pip install ".[mcp]"') from error
+
+    app = FastMCP(
+        "Impasto",
+        instructions=(
+            "Work in relative .impasto files under the configured directory. Call info or preview "
+            "for a revision, then pass it as base to apply. Use reference for action syntax. "
+            "Stroke positions are canvas pixels unless you include the preview frame. "
+            "Use the Python SDK for high-volume procedural painting."
+        ),
+        log_level="WARNING",
+    )
+    read = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+    write = ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False)
+    new = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+
+    @app.tool(annotations=read)
+    def painting_reference() -> dict[str, Any]:
+        """List action parameters, built-in brushes, coordinate units and a working edit example."""
+        return reference()
+
+    @app.tool(annotations=new)
+    def create(
+        project: str, width: int, height: int, actions: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
+        """Create a transparent .impasto, optionally with initial actions. Never replaces a file."""
+        return files.create(project, width, height, actions)
+
+    @app.tool(annotations=read)
+    def info(project: str, tags: bool = False) -> dict[str, Any]:
+        """Get current revision, canvas size, active layer, layer tree and optionally tag IDs."""
+        return files.info(project, tags=tags)
+
+    @app.tool(annotations=read, structured_output=False)
+    def preview(
+        project: str,
+        box: list[int] | None = None,
+        size: int | None = None,
+        layer: str | None = None,
+        revision: str | None = None,
+        without: list[str] | None = None,
+    ):
+        """Return a PNG and its frame. Crop [left,top,right,bottom), set longest side (1..4096),
+        isolate a layer, inspect a revision or temporarily omit operation IDs."""
+        metadata, png = files.preview(
+            project, box=box, size=size, layer=layer, revision=revision, without=without
+        )
+        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+
+    @app.tool(annotations=read)
+    def sample(
+        project: str,
+        points: list[list[float]],
+        layer: str | None = None,
+        revision: str | None = None,
+        without: list[str] | None = None,
+        frame: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Sample 1..4096 [x,y] points as original RGBA8. A preview frame maps local coordinates."""
+        return files.sample(
+            project, points, layer=layer, revision=revision, without=without, frame=frame
+        )
+
+    @app.tool(annotations=read)
+    def operations(
+        project: str,
+        layer: str | None = None,
+        box: list[int] | None = None,
+        batch: str | None = None,
+        limit: int = 32,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """Page through layer operations in paint order. Boxes filter candidates. Includes batches."""
+        return files.operations(
+            project, layer=layer, box=box, batch=batch, limit=limit, offset=offset
+        )
+
+    @app.tool(annotations=read)
+    def inspect_mark(project: str, id: str, limit: int = 64, offset: int = 0) -> dict[str, Any]:
+        """Inspect a single operation ID, parameters and a page of up to 512 path points."""
+        return files.inspect(project, id, limit=limit, offset=offset)
+
+    @app.tool(annotations=read)
+    def probe(
+        project: str, x: float, y: float, layer: str | None = None, limit: int = 32, offset: int = 0
+    ) -> dict[str, Any]:
+        """Omit one local candidate at a time and report actual composite color changes. Up to 64.
+        Indirect effects from outside the queried pixel may require changes instead."""
+        return files.probe(project, x, y, layer=layer, limit=limit, offset=offset)
+
+    @app.tool(annotations=read)
+    def changes(
+        project: str,
+        before: str | None = None,
+        after: str | None = None,
+        without: list[str] | None = None,
+        layer: str | None = None,
+        box: list[int] | None = None,
+    ) -> dict[str, Any]:
+        """Count changed RGBA8 pixels, bounds and peak channel delta. Supply before or without."""
+        return files.changes(
+            project, before=before, after=after, without=without, layer=layer, box=box
+        )
+
+    @app.tool(annotations=write)
+    def apply(
+        project: str,
+        base: str,
+        actions: list[dict[str, Any]],
+        label: str = "Edit",
+        batch: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Commit an atomic edit from a known revision. Example actions:
+        [{"op":"layer","name":"Sky"},{"op":"stroke","path":[[5,2],[80,9]],"color":"blue","size":8}].
+        Use "as":"name" then "$name" in ids/layer/parent. Include frame on a stroke to draw locally.
+        Set batch={} for a replaceable paint-only batch. Optional keys: layer, replace (batch ID),
+        request_id (safe retry), overwrite (explicitly discard manual batch changes)."""
+        return files.apply(project, base, actions, label=label, batch=batch)
+
+    @app.tool(annotations=read)
+    def history(project: str, limit: int = 32) -> dict[str, Any]:
+        """Read recent revisions with parent IDs and the current revision."""
+        return files.history(project, limit=limit)
+
+    @app.tool(annotations=write)
+    def navigate(
+        project: str,
+        action: Literal["undo", "redo", "restore"],
+        base: str,
+        revision: str | None = None,
+    ) -> dict[str, Any]:
+        """Undo or redo from base. Restore needs a historical revision and creates a new head."""
+        return files.navigate(project, action, base, revision=revision)
+
+    @app.tool(annotations=read)
+    def preflight(
+        project: str,
+        format: str,
+        revision: str | None = None,
+        layer: str | None = None,
+        policy: Literal["strict", "merge"] = "strict",
+        background: str | None = None,
+    ) -> dict[str, Any]:
+        """Check export support and any affected layers or lost features without writing files."""
+        return files.preflight(
+            project, format, revision=revision, layer=layer, policy=policy, background=background
+        )
+
+    @app.tool(annotations=write)
+    def export(
+        project: str,
+        output: str,
+        revision: str | None = None,
+        layer: str | None = None,
+        policy: Literal["strict", "merge"] = "strict",
+        background: str | None = None,
+        quality: int = 95,
+        overwrite: bool = False,
+    ) -> dict[str, Any]:
+        """Write PNG, WebP, JPEG, TIFF, PSD or ORA by extension. No overwrite by default.
+        Preflight before explicitly merging unsupported effects. For transparent JPEGs set background."""
+        return files.export(
+            project,
+            output,
+            revision=revision,
+            layer=layer,
+            policy=policy,
+            background=background,
+            quality=quality,
+            overwrite=overwrite,
+        )
+
+    return app
+
+
+def serve(root):
+    build(root).run(transport="stdio")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="impasto-mcp", description=__doc__)
+    parser.add_argument("--root", required=True, type=Path)
+    try:
+        serve(parser.parse_args(argv).root)
+    except (OSError, ValueError, RuntimeError) as error:
+        parser.error(str(error))
