@@ -11,6 +11,9 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 *.impasto
+!gallery/headland.impasto
+!gallery/citrus.impasto
+!gallery/summer.impasto
 *.impasto-*
 .artifacts/
 *.log
