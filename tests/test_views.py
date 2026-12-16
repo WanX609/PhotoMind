@@ -57,8 +57,8 @@ def test_export_does_not_modify_or_flatten_project(tmp_path):
         np.testing.assert_array_equal(np.array(image), c.read())
         assert np.array(image)[::79, ::79, 3].max() == 0
     with pytest.raises(ValueError):
-        c.export(tmp_path / "a.psd")
-    assert not (tmp_path / "a.psd").exists()
+        c.export(tmp_path / "a.unsupported")
+    assert not (tmp_path / "a.unsupported").exists()
     assert c.summary() == before
     c.update(k, color="blue")
     assert c.sample(40, 40) == (0, 0, 255, 255)

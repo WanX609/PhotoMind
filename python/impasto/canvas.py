@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import math
-import os
-import tempfile
-from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -285,34 +282,29 @@ class Canvas(Drawing):
     def image(self, box=None, *, layer=None, revision=None, max_side=None):
         return self.snapshot(layer=layer, revision=revision).image(box, max_side=max_side)
 
-    def export_info(self, format="png"):
-        if format.lower() != "png":
-            raise ValueError(
-                "This SDK exports PNG. Use save('painting.impasto') to retain editable data."
-            )
-        return {
-            "format": "PNG",
-            "size": self.size,
-            "depth": 8,
-            "color": "sRGB RGBA",
-            "omitted": ["editable layers", "individual strokes", "history"],
-            "flattened": True,
-        }
+    def export_info(
+        self, format="png", *, revision=None, layer=None, policy="strict", background=None
+    ):
+        """List retained features, rasterization and any required layer merges before export."""
+        from .exporting import Plan
 
-    def export(self, path, *, revision=None, layer=None):
-        """Write a PNG atomically. No drawing or history mutations."""
-        self._idle()
-        path = Path(path)
-        report = self.export_info(path.suffix[1:])
-        im = self.image(layer=layer, revision=revision)
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, suffix=".tmp") as temp:
-            tmp = Path(temp.name)
-        try:
-            im.save(tmp, format="PNG")
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
-        return report
+        return Plan(self, format, revision, layer, policy, background).report
+
+    def export(
+        self, path, *, revision=None, layer=None, policy="strict", background=None, quality=95
+    ):
+        """Export a committed revision atomically. Native history and IDs are unchanged."""
+        from .exporting import export
+
+        return export(
+            self,
+            path,
+            revision=revision,
+            layer=layer,
+            policy=policy,
+            background=background,
+            quality=quality,
+        )
 
     def summary(self):
         return {

@@ -1,0 +1,43 @@
+{
+  "version": "24.5.0",
+  "canvas": [
+    960,
+    720
+  ],
+  "layers_top_first": [
+    "树冠",
+    "树干",
+    "背景"
+  ],
+  "tree_shift": [
+    24,
+    11
+  ],
+  "source_preserved": true,
+  "hidden_lower_layers_differ": {
+    "changed_pixels": 0,
+    "mean_channel_delta": 0.0,
+    "max_delta": 0
+  },
+  "editor_vs_native": {
+    "changed_pixels": 137671,
+    "mean_channel_delta": 0.7912,
+    "max_delta": 39
+  },
+  "hidden_vs_native": {
+    "changed_pixels": 17906,
+    "mean_channel_delta": 0.1355,
+    "max_delta": 41
+  },
+  "toggle_effect": {
+    "changed_pixels": 154920,
+    "mean_channel_delta": 10.392,
+    "max_delta": 176
+  },
+  "move_effect": {
+    "changed_pixels": 178384,
+    "mean_channel_delta": 7.3791,
+    "max_delta": 180
+  },
+  "move_outside_both_silhouettes": 0
+}

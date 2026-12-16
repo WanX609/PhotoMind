@@ -13,13 +13,15 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("relative", ["README.md", "docs/SDK.md"])
+@pytest.mark.parametrize("relative", ["README.md", "docs/SDK.md", "docs/EXPORT.md"])
 def test_python_fences(relative, tmp_path, monkeypatch):
     blocks = re.findall(r"```python\n(.*?)```", (ROOT / relative).read_text("utf-8"), re.DOTALL)
     assert blocks
     gallery = tmp_path / "gallery"
     gallery.mkdir()
     shutil.copyfile(ROOT / "gallery/summer.impasto", gallery / "summer.impasto")
+    if relative == "docs/EXPORT.md":
+        shutil.copyfile(ROOT / "gallery/canopy.impasto", gallery / "canopy.impasto")
     monkeypatch.chdir(tmp_path)
     for i, block in enumerate(blocks):
         script = tmp_path / f"example-{i}.py"
@@ -29,9 +31,13 @@ def test_python_fences(relative, tmp_path, monkeypatch):
         assert Canvas.open("breeze.impasto").tags()["高光"]
         with Image.open("eye.png") as patch:
             assert patch.size == (295, 229)
-    else:
+    elif relative == "docs/SDK.md":
         assert Brush.load("linen.brush").texture
         assert Path("ribbon.png").exists()
+    else:
+        assert Path("delivery.psd").read_bytes().startswith(b"8BPS")
+        with Image.open("delivery.png") as png:
+            np.testing.assert_array_equal(png, Canvas.open("gallery/canopy.impasto").read())
 
 
 def test_canopy_tutorial(tmp_path):

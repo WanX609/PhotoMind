@@ -15,6 +15,10 @@ __pycache__/
 !gallery/citrus.impasto
 !gallery/summer.impasto
 !gallery/anemones.impasto
+!gallery/canopy.impasto
+*.psd
+!gallery/canopy.psd
+*.ora
 !docs/trials/forest-[cde].impasto
 *.impasto-*
 .impasto-*.tmp*

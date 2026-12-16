@@ -3,3 +3,5 @@
 *.jpg binary
 *.webp binary
 *.impasto binary
+*.psd binary
+*.ora binary

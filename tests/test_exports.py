@@ -1,0 +1,210 @@
+"""Verify the public delivery contract using independent format readers."""
+
+import io
+import zipfile
+from xml.etree import ElementTree as ET
+
+import numpy as np
+import pytest
+from impasto import Canvas, ExportError
+from PIL import Image
+from psd_tools import PSDImage
+from psd_tools.constants import BlendMode
+
+
+def assert_same(actual, expected):
+    np.testing.assert_array_equal(np.asarray(actual.convert("RGBA")), expected)
+
+
+@pytest.mark.parametrize("fmt", ["png", "tiff", "tif", "webp"])
+def test_lossless_flat_formats_are_atomic_at_a_revision(tmp_path, fmt):
+    c = Canvas(91, 73)
+    c.gradient((40, 20), (81, 21), "#8441d300", "#904423")
+    c.layer("light")
+    c.stroke([(4, 7), (65, 33)], "gold", 7, brush="ink")
+    earlier = c.version
+    expected = c.read()
+    c.fill("white")
+    after = c.summary()
+    out = tmp_path / f"样图.{fmt}"
+    info = c.export(out, revision=earlier)
+    assert info["ready"] and info["revision"] == earlier and info["flattened"]
+    with Image.open(out) as im:
+        assert_same(im, expected)
+    assert c.summary() == after
+    assert c.undo() == earlier
+
+
+def test_jpeg_requires_intentional_matte_if_transparent(tmp_path):
+    c = Canvas(100, 100)
+    c.stroke([(50, 50)], "red", 21)
+    out = tmp_path / "picture.jpg"
+    assert not c.export_info("JPEG")["ready"]
+    with pytest.raises(ExportError, match="background"):
+        c.export(out)
+    assert not out.exists()
+    c.export(out, background="#ffff00", quality=100)
+    with Image.open(out) as im:
+        assert im.mode == "RGB" and im.getpixel((0, 0))[2] < 4 and im.getpixel((0, 0))[1] > 250
+    c.fill("teal")
+    assert c.export(out)["ready"]
+    with pytest.raises(ValueError):
+        c.export(out, background=(0, 0, 0, 0))
+
+
+def test_psd_tree_mask_hidden_empty_and_unicode(tmp_path):
+    c = Canvas(179, 125)
+    c.fill("#352246")
+    base = c.active
+    c.configure(name="纸 · 和纸", locked=True)
+    group = c.group("夜灯", opacity=0.63)
+    subgroup = c.group("灯组", parent=group)
+    mask = np.tile(np.arange(179, dtype="u1"), (125, 1))
+    lamp = c.layer("街灯 🌿", parent=subgroup)
+    c.stroke([(60, 67)], "#e2346abc", 51)
+    raw = c.read(layer=lamp)
+    c.configure(lamp, mask=mask, opacity=0.5, mode="screen", alpha_lock=True)
+    c.layer("反光", parent=subgroup, clip=True)
+    c.fill("white")
+    c.layer("空层", visible=False)
+    before = c.summary()
+    dest = tmp_path / "灯火.psd"
+    assert c.export_info("psd")["ready"]
+    report = c.export(dest)
+    assert report["layer_count"] == 6
+    assert not report["flattened"] and "history" in report["omitted"]
+    psd = PSDImage.open(dest)
+    assert psd.size == c.size and psd.depth == 8
+    assert [layer.name for layer in psd] == ["纸 · 和纸", "夜灯", "空层"]
+    assert psd[1].is_group() and psd[1].opacity == round(0.63 * 255)
+    assert not psd[2].visible
+    assert [layer.name for layer in psd[1][0]] == ["街灯 🌿", "反光"]
+    assert psd[1][0][1].clipping
+    light = psd[1][0][0]
+    assert light.opacity == 128 and light.blend_mode == BlendMode.SCREEN
+    np.testing.assert_array_equal(np.asarray(light.mask.topil()), mask)
+    l, t, r, b = light.bbox
+    assert_same(light.topil(apply_icc=False), raw[t:b, l:r])
+    assert_same(psd.topil(apply_icc=False), c.read())
+    assert c.summary() == before and c.layers()[0]["id"] == base
+
+
+def test_psd_external_recomposition_and_toggle(tmp_path):
+    c = Canvas(110, 72)
+    c.fill("#233853")
+    lower = c.read()
+    c.layer("canopy")
+    c.write(np.full((11, 21, 4), [215, 40, 30, 255], dtype="u1"), (9, 30))
+    c.layer("hidden", visible=False)
+    c.fill("white")
+    f = tmp_path / "tree.psd"
+    c.export(f)
+    p = PSDImage.open(f)
+    assert_same(p.composite(force=True, apply_icc=False), c.read())
+    p[1].visible = False
+    assert_same(p.composite(force=True, apply_icc=False), lower)
+    p[1].visible = True
+    p[1].offset = (42, 23)
+    moved = p.composite(force=True, apply_icc=False)
+    assert moved.getpixel((43, 24))[:3] == (215, 40, 30)
+    assert moved.getpixel((10, 31))[:3] == tuple(lower[31, 10, :3])
+    p[1].visible = False
+    assert_same(p.composite(force=True, apply_icc=False), lower)
+
+
+def test_psd_partial_alpha_and_saved_version(tmp_path):
+    c = Canvas(123, 103)
+    key = c.stroke([(40, 46)], "#23afde80", 60)
+    rev = c.version
+    c.update(key, color="yellow")
+    out = tmp_path / "a.psd"
+    c.export(out, revision=rev)
+    p = PSDImage.open(out)
+    assert p.topil().getpixel((0, 0))[3] == 0
+    assert p[0].topil().getpixel((30, 30)) == (35, 175, 222, 128)
+    assert tuple(p.topil().getpixel((40, 46)))[3] == 128
+    assert c.sample(40, 46) == (255, 255, 0, 255)
+
+
+@pytest.mark.parametrize("fmt", ["psd", "ora"])
+def test_lossy_stack_must_be_approved_and_is_scoped(tmp_path, fmt):
+    c = Canvas(81, 67)
+    c.fill("ivory")
+    g = c.group("Cloud")
+    lower = c.layer("Glaze", parent=g)
+    c.fill("blue")
+    eraser = c.layer("Holes", parent=g, mode="erase")
+    c.stroke([(40, 30)], "black", 24)
+    c.layer("Birds", parent=g)
+    c.stroke([(24, 18)], "gold", 3)
+    c.layer("Sky")
+    c.stroke([(6, 5)], "navy", 4)
+    before = c.summary()
+    out = tmp_path / ("study." + fmt)
+    out.write_bytes(b"keep previous")
+    with pytest.raises(ExportError) as exc:
+        c.export(out)
+    assert exc.value.report["issues"][0]["id"] == eraser
+    assert [a["id"] for a in exc.value.report["merged_layers"][0]["affected"]] == [lower, eraser]
+    assert out.read_bytes() == b"keep previous" and c.summary() == before
+    assert c.export(out, policy="merge")["layer_count"] == 5
+    if fmt == "psd":
+        p = PSDImage.open(out)
+        assert [n.name for n in p] == ["Paint", "Cloud", "Sky"]
+        assert [n.name for n in p[1]] == ["Merged · Holes", "Birds"]
+        assert_same(p.topil(), c.read())
+    else:
+        with zipfile.ZipFile(out) as z:
+            assert_same(Image.open(io.BytesIO(z.read("mergedimage.png"))), c.read())
+    assert c.summary() == before
+
+
+def test_openraster_layout_and_isolated_output(tmp_path):
+    c = Canvas(88, 46)
+    c.fill("red")
+    group = c.group("组 <&>")
+    mask = np.zeros((46, 88), dtype="u1")
+    mask[6:15, 18:25] = 255
+    name = "A & B"
+    layer = c.layer(name, parent=group, mask=mask, visible=False, opacity=0.4)
+    c.fill("gold")
+    out = tmp_path / "export.ora"
+    report = c.export(out)
+    assert report["baked_masks"] == [{"id": layer, "name": name}]
+    with zipfile.ZipFile(out) as z:
+        assert z.namelist()[0] == "mimetype"
+        assert z.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
+        assert z.read("mimetype") == b"image/openraster"
+        stack = ET.fromstring(z.read("stack.xml")).find("stack")
+        assert [el.attrib["name"] for el in stack] == ["组 <&>", "Paint"]
+        paint = stack[0][0]
+        assert paint.attrib["name"] == name and paint.attrib["visibility"] == "hidden"
+        assert (paint.attrib["x"], paint.attrib["y"]) == ("18", "6")
+        assert Image.open(io.BytesIO(z.read(paint.attrib["src"]))).size == (7, 9)
+        assert_same(Image.open(io.BytesIO(z.read("mergedimage.png"))), c.read())
+        assert "Thumbnails/thumbnail.png" in z.namelist()
+    c.export(out, layer=layer)
+    with zipfile.ZipFile(out) as z:
+        assert_same(Image.open(io.BytesIO(z.read("mergedimage.png"))), c.read(layer=layer))
+
+
+def test_preflight_guards_and_interrupted_encoding(tmp_path, monkeypatch):
+    from impasto import psd
+
+    c = Canvas(64, 48)
+    dest = tmp_path / "existing.psd"
+    dest.write_bytes(b"prior")
+    with c.edit(), pytest.raises(RuntimeError):
+        c.export(dest)
+
+    def fail(*args):
+        args[-1].write(b"partial data")
+        raise OSError("simulated storage failure")
+
+    monkeypatch.setattr(psd, "write_psd", fail)
+    with pytest.raises(OSError):
+        c.export(dest)
+    assert dest.read_bytes() == b"prior"
+    assert list(tmp_path.iterdir()) == [dest]
+    assert not Canvas(30001, 1).export_info("psd")["ready"]
+    assert not Canvas(16384, 1).export_info("webp")["ready"]

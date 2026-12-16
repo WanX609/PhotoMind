@@ -2,7 +2,7 @@
 
 让已有的 Agent 用 Python 逐笔画画。可以先取色、写一个过程生成一万笔，再对着局部预览精修一笔。每笔、图层、资源和撤销历史都能保存。无需 GPU、图形界面、模型密钥或绘画 Skill。
 
-**开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [实时观看与回放](docs/VIEWER.md) · 透明 PNG。当前开发仓库为私密仓库。
+**开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。当前开发仓库为私密仓库。
 
 | 板绘 · [海岬](gallery/headland.impasto) | 油画 · [蓝釉与柑橘](gallery/citrus.impasto) | 日系插画 · [末班渡轮](gallery/summer.impasto) |
 |---|---|---|

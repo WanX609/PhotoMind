@@ -1,0 +1,297 @@
+"""Preflight a fixed revision. Publish complete files only, without executing project code."""
+
+from __future__ import annotations
+
+import io
+import os
+import tempfile
+import zipfile
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from PIL import Image, features
+
+from .model import Layer, State, color, uid
+from .render import pixels
+
+FORMATS = {
+    "png": "PNG",
+    "jpg": "JPEG",
+    "jpeg": "JPEG",
+    "webp": "WEBP",
+    "tiff": "TIFF",
+    "tif": "TIFF",
+    "psd": "PSD",
+    "ora": "ORA",
+}
+_ORA_OP = {
+    "normal": "src-over",
+    "multiply": "multiply",
+    "screen": "screen",
+    "overlay": "overlay",
+    "darken": "darken",
+    "lighten": "lighten",
+    "difference": "difference",
+    "soft_light": "soft-light",
+    "add": "plus",
+}
+
+
+class ExportError(ValueError):
+    """Preflight blocked a lossy or unsupported delivery. Inspect report for affected layers."""
+
+    def __init__(self, report):
+        self.report = report
+        super().__init__("; ".join(issue["reason"] for issue in report["issues"]))
+
+
+class Plan:
+    def __init__(self, doc, fmt, revision, layer, policy, background):
+        doc._idle()
+        fmt = FORMATS.get(str(fmt).lower().lstrip("."))
+        if not fmt:
+            raise ValueError("supported formats: PNG, JPEG, WebP, TIFF, PSD, ORA")
+        if policy not in ("strict", "merge"):
+            raise ValueError("policy must be 'strict' or 'merge'")
+        if fmt != "JPEG" and background is not None:
+            raise ValueError("background is used only to matte JPEG")
+        self.matte = color(background) if background is not None else None
+        if self.matte and self.matte[3] != 255:
+            raise ValueError("JPEG background must be opaque")
+        self.size = doc.size
+        self.renderer = doc._renderer
+        self.layer = layer
+        self.fmt = fmt
+        self.policy = policy
+        self.merged = {}
+        self.revision = doc.version if revision is None else revision
+        self.source = doc._history[self.revision].state
+        self.tree = self.source.clone()
+        self._image = None
+        if layer is not None:
+            n = self.tree.nodes[layer]
+            n.visible, n.clip, n.mode = True, False, "normal"
+            self.tree.roots = [layer]
+        layered = fmt in ("PSD", "ORA")
+        self.report = {
+            "format": fmt,
+            "size": self.size,
+            "revision": self.revision,
+            "layer": layer,
+            "depth": 8,
+            "color": "sRGB RGB" if fmt == "JPEG" else "sRGB RGBA",
+            "flattened": not layered,
+            "policy": policy,
+            "ready": True,
+            "issues": [],
+            "omitted": ["individual strokes", "generation batches", "history", "tags", "brushes"],
+            "baked_masks": [],
+            "merged_layers": [],
+            "warnings": [],
+        }
+        if not layered:
+            self.report["omitted"].append("editable layers")
+        w, h = self.size
+        if fmt == "JPEG":
+            self.report["omitted"].append("transparency")
+            self.report["background"] = self.matte
+            if not self.matte and self.composite().getextrema()[3][0] != 255:
+                self.issue("transparent pixels need an explicit opaque JPEG background")
+        if fmt == "WEBP" and (max(w, h) > 16383 or not features.check("webp")):
+            self.issue("WebP requires a WebP-enabled Pillow build and sides <= 16383")
+        if fmt == "PSD" and max(w, h) > 30000:
+            self.issue("PSD supports at most 30000 pixels per side. PSB is not available.")
+        if layered:
+            self.report["warnings"].append(
+                "Linear sRGB compositing can differ from external editor blending. "
+                "Compare the saved preview and the recomposed layers."
+            )
+            self._plan_stack(self.tree.roots)
+            nodes = list(self.nodes())
+            records = sum(1 + (n.children is not None) for n in nodes)
+            if fmt == "PSD" and records > 8000:
+                self.issue("PSD export is limited to 8000 records including group dividers")
+            self.report["layer_count"] = len(nodes)
+            self.report["flattened"] = len(nodes) == 1 and bool(self.merged)
+            self.report["preserved"] = [
+                "layer order",
+                "groups",
+                "visibility",
+                "opacity",
+                "names",
+                "transparent pixels",
+            ]
+            if fmt == "PSD":
+                self.report["preserved"] += ["supported blend modes", "layer masks", "clipping"]
+            else:
+                self.report["omitted"].append("layer locks")
+        self.report["ready"] = not self.report["issues"]
+
+    def nodes(self):
+        def children(keys):
+            for key in keys:
+                n = self.tree.nodes[key]
+                yield n
+                if n.children:
+                    yield from children(n.children)
+
+        return children(self.tree.roots)
+
+    def issue(self, reason, node=None):
+        item = {"reason": reason}
+        if node is not None:
+            item.update(id=node.id, name=node.name)
+        self.report["issues"].append(item)
+
+    def _plan_stack(self, ids):
+        end = 0
+        reasons = []
+        for idx, key in enumerate(ids):
+            n = self.tree.nodes[key]
+            reason = None
+            if n.mode == "erase":
+                reason = "an erase layer depends on the layers below"
+            elif n.clip and (idx == 0 or self.fmt == "ORA"):
+                reason = "clipping needs its base and a compatible clipping stack"
+            elif self.fmt == "ORA" and n.mask is not None and n.children is not None:
+                reason = "a group mask cannot be represented in baseline OpenRaster"
+            if reason:
+                end = idx + 1
+                reasons.append({"id": key, "name": n.name, "reason": reason})
+        if end:
+            while end < len(ids) and self.tree.nodes[ids[end]].clip:
+                end += 1
+            affected = []
+
+            def collect(keys):
+                for key in keys:
+                    n = self.tree.nodes[key]
+                    affected.append({"id": key, "name": n.name})
+                    collect(n.children or ())
+
+            collect(ids[:end])
+            self.report["merged_layers"].append({"affected": affected, "reasons": reasons})
+            if self.policy == "strict":
+                self.report["issues"].extend(reasons)
+            else:
+                # Bake only the prefix required by this effect in its own isolated stack.
+                # A clip chain above the affected base must stay attached to that base.
+                baked = Layer(uid(), "Merged · " + self.tree.nodes[ids[end - 1]].name)
+                self.merged[baked.id] = ids[:end]
+                self.tree.nodes[baked.id] = baked
+                ids[:end] = [baked.id]
+        for key in ids:
+            n = self.tree.nodes[key]
+            if "\x00" in n.name or (self.fmt == "PSD" and len(n.name.encode("utf-16-be")) > 510):
+                self.issue("layer name contains NUL or exceeds 255 UTF-16 code units", n)
+            if self.fmt == "ORA" and any(ord(x) < 32 and x not in "\t\r\n" for x in n.name):
+                self.issue("layer name is not valid XML", n)
+            if n.children is not None:
+                self._plan_stack(n.children)
+            elif self.fmt == "ORA" and n.mask is not None:
+                self.report["baked_masks"].append({"id": n.id, "name": n.name})
+
+    def _read(self, surface):
+        return Image.fromarray(pixels(surface, (0, 0, *self.size), parallel=self.renderer.parallel))
+
+    def composite(self):
+        if self._image is None:
+            self._image = self._read(self.renderer.draw(self.source, self.layer, committed=True))
+        return self._image
+
+    def paint(self, node):
+        if node.id in self.merged:
+            part = State(self.merged[node.id], self.source.nodes, self.source.active)
+            surface = self.renderer.draw(part)
+        else:
+            surface = self.renderer.layer(node)
+            if self.fmt == "ORA" and node.mask is not None:
+                surface = surface.fork()
+                surface.mask(node.mask, 1)
+        return self._read(surface)
+
+    def write(self, file, quality):
+        if self.fmt == "PSD":
+            from .psd import write_psd
+
+            write_psd(self, file)
+            return
+        if self.fmt == "ORA":
+            write_ora(self, file)
+            return
+        im = self.composite()
+        if self.fmt == "JPEG":
+            if self.matte:
+                im = Image.alpha_composite(Image.new("RGBA", self.size, self.matte), im)
+            im.convert("RGB").save(file, "JPEG", quality=quality, subsampling=0)
+        elif self.fmt == "WEBP":
+            im.save(file, "WEBP", lossless=True, exact=True, method=4)
+        elif self.fmt == "TIFF":
+            im.save(file, "TIFF", compression="tiff_deflate")
+        else:
+            im.save(file, "PNG")
+
+
+def _png(im):
+    stream = io.BytesIO()
+    im.save(stream, "PNG", compress_level=3)
+    return stream.getvalue()
+
+
+def write_ora(plan, file):
+    w, h = plan.size
+    root = ET.Element("image", w=str(w), h=str(h), version="0.0.3", name="Impasto")
+    with zipfile.ZipFile(file, "w", compression=zipfile.ZIP_STORED) as archive:
+        archive.writestr("mimetype", "image/openraster")
+
+        def stack(parent, keys):
+            for key in reversed(keys):
+                n = plan.tree.nodes[key]
+                item = ET.SubElement(
+                    parent,
+                    "stack" if n.children is not None else "layer",
+                    name=n.name,
+                    opacity=str(n.opacity),
+                    visibility="visible" if n.visible else "hidden",
+                )
+                item.set("composite-op", "svg:" + _ORA_OP[n.mode])
+                if n.children is not None:
+                    item.set("isolation", "isolate")
+                    stack(item, n.children)
+                else:
+                    im = plan.paint(n)
+                    box = im.getbbox() or (0, 0, 1, 1)
+                    filename = "data/layer-" + str(len(archive.filelist)) + ".png"
+                    item.attrib.update(src=filename, x=str(box[0]), y=str(box[1]))
+                    archive.writestr(filename, _png(im.crop(box)))
+
+        stack(ET.SubElement(root, "stack"), plan.tree.roots)
+        archive.writestr("stack.xml", ET.tostring(root, encoding="utf-8", xml_declaration=True))
+        im = plan.composite()
+        archive.writestr("mergedimage.png", _png(im))
+        thumb = im.copy()
+        thumb.thumbnail((256, 256), Image.Resampling.LANCZOS)
+        archive.writestr("Thumbnails/thumbnail.png", _png(thumb))
+
+
+def export(doc, path, *, revision=None, layer=None, policy="strict", background=None, quality=95):
+    path = Path(path)
+    plan = Plan(doc, path.suffix, revision, layer, policy, background)
+    if not plan.report["ready"]:
+        raise ExportError(plan.report)
+    if not isinstance(quality, int) or not 1 <= quality <= 100:
+        raise ValueError("JPEG quality must be an integer in [1,100]")
+    if path.resolve() in doc._file_versions:
+        raise ValueError("cannot replace an editable project with an export")
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, suffix=".tmp") as output:
+            temporary = Path(output.name)
+            plan.write(output, quality)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return plan.report

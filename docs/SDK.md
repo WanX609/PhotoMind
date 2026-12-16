@@ -75,6 +75,6 @@ c.export("ribbon.png")
 | 请求重试 | 给批次传唯一 `request_id`。同内容重试会重见首次输入、复用原 ID，并返回 `b.replayed` 和 `b.revision`，不再提交。换内容使用新请求 ID。调用方 Python 仍会运行，外部文件写入等副作用由调用方负责 |
 | 历史 | `history(limit=...)` 按提交顺序列出。`undo`、`redo` 移动当前位置。撤销后新建提交仍能在历史中找到旧后续。`restore(id)` 保留当前历史，另建一条恢复提交 |
 | 工程 | `save(path)` 首次写入使用临时文件并抢占空闲文件名。后续保存只写入新内容，过期写入者收到 `ConflictError`。`autosave(path)` 在提交、撤销、重做边界保存，传 `None` 关闭。`Canvas.open` 只读取数据，不运行脚本。旧会话如需接纳外部新版本，重新打开文件 |
-| 交付 | `export_info("png")` 显示会失去的可编辑数据。`export(path, revision=..., layer=...)` 输出指定版本的 RGBA8 PNG，覆盖同名 PNG。其他扩展名会明确报错。原生工程是持续编辑的依据 |
+| 交付 | `export_info("png")` 显示会失去的可编辑数据。`export(path, revision=..., layer=...)` 输出指定版本的 RGBA8 PNG，覆盖同名 PNG。另支持 PSD、ORA、JPEG、TIFF 和 WebP。见[格式与预检](EXPORT.md)。原生工程是持续编辑的依据 |
 
 一个工程实例的修改由创建它的线程串行执行。跨线程读画面可传递冻结的 `Snapshot`。同版本、同平台和同渲染环境下已验证重放，跨平台逐位一致性未验证。
