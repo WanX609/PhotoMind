@@ -161,7 +161,12 @@ class Canvas(Drawing):
         return self.snapshot(layer=layer, revision=revision).read(box, linear=linear)
 
     def sample(self, x, y, *, layer=None):
-        return self.snapshot(layer=layer).sample(x, y)
+        self._check_owner()
+        x, y = map(math.floor, point((x, y)))
+        if not (0 <= x < self.width and 0 <= y < self.height):
+            raise ValueError("sample outside canvas")
+        single = self._renderer.draw(self._display_state(), layer, point=(x, y))
+        return tuple(single.sample(0, 0))
 
     def sample_many(self, points, *, layer=None):
         return self.snapshot(layer=layer).sample_many(points)

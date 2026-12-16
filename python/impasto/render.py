@@ -131,7 +131,24 @@ class Renderer:
                 self._paint(s, items(added))
                 self.stats["appends"] += 1
                 return s
-            changed = list(chain(items(removed), items(added)))
+            # A generation can hold 100k marks. Its container identity changes even for
+            # one edited point, so trim the unchanged operation prefix and suffix too.
+            old_ops = tuple(items(removed))
+            new_ops = tuple(items(added))
+            if (
+                added
+                and removed
+                and added[-1] is blocks[-1]
+                and removed[-1] is before[-1]
+                and len(new_ops) > len(old_ops)
+                and all(a is b for a, b in zip(old_ops, new_ops))
+            ):
+                s = base.fork()
+                self._paint(s, new_ops[len(old_ops) :])
+                self.stats["appends"] += 1
+                return s
+            gone, fresh = _changed(old_ops, new_ops)
+            changed = gone + fresh
             if not changed:
                 return base
             left, top, right, bottom = union(m.bbox for m in changed)
@@ -165,16 +182,23 @@ class Renderer:
             self.cache.popitem(last=False)
         return s
 
-    def draw(self, state: State, source=None):
+    def draw(self, state: State, source=None, point=None):
         def render_layer(node):
             raw = self.layer(node) if node.children is None else stack(node.children)
+            mask = node.mask or b""
+            if point is not None:
+                if node.children is None:
+                    raw = raw.one(*point)
+                if mask:
+                    offset = point[1] * self.size[0] + point[0]
+                    mask = mask[offset : offset + 1]
             if node.mask is not None or node.opacity != 1:
                 raw = raw.fork()
-                raw.mask(node.mask or b"", node.opacity)
+                raw.mask(mask, node.opacity)
             return raw
 
         def stack(ids):
-            combined = Surface(*self.size)
+            combined = Surface(*self.size) if point is None else Surface.blank_pixel()
             base = None
             for key in ids:
                 node = state.nodes[key]

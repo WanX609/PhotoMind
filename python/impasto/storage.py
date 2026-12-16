@@ -1,0 +1,354 @@
+"""Impasto v1: append-only revision graph and content-addressed pages in SQLite.
+
+Only explicit data types are decoded. There is no pickle, code execution, external path
+resolution or dependency on Python generators in the file format.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import struct
+import zlib
+from contextlib import closing
+from dataclasses import fields
+from hashlib import sha256
+from pathlib import Path
+
+from ._native import ENGINE_VERSION
+from .brush import MODES, Brush
+from .document import ConflictError
+from .model import HEADER, POINT, Block, Layer, Op, Revision, State, uid
+
+APP_ID = 0x494D5031
+FORMAT = 1
+PAGE_SIZE = 128
+LAYER_ATTRS = tuple(f.name for f in fields(Layer) if f.name not in ("mask", "blocks"))
+MAX_BYTES = 540_000_000
+
+
+def _json(data):
+    return json.dumps(
+        data, ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True
+    ).encode("utf-8")
+
+
+def _freeze(v):
+    return tuple(map(_freeze, v)) if isinstance(v, list) else v
+
+
+def _hash(kind, data):
+    h = sha256(kind.encode())
+    h.update(data)
+    return h.hexdigest()
+
+
+def _read_blob(db, key, kind):
+    row = db.execute("SELECT data FROM objects WHERE digest=? AND kind=?", (key, kind)).fetchone()
+    if row is None:
+        raise ValueError(f"missing {kind} resource {key}")
+    z = zlib.decompressobj()
+    payload = z.decompress(row[0], MAX_BYTES)
+    if not z.eof or z.unused_data or _hash(kind, payload) != key:
+        raise ValueError(f"corrupt {kind} resource {key}")
+    return payload
+
+
+class _Writer:
+    def __init__(self, db):
+        self.db = db
+        self.known = set()
+        self.identities = {}
+
+    def put(self, kind, data):
+        key = _hash(kind, data)
+        if key not in self.known:
+            if not self.db.execute("SELECT 1 FROM objects WHERE digest=?", (key,)).fetchone():
+                self.db.execute(
+                    "INSERT INTO objects VALUES (?,?,?)", (key, kind, zlib.compress(data, 3))
+                )
+            self.known.add(key)
+        return key
+
+    def ref(self, kind, source, encode):
+        if source is None:
+            return None
+        idx = (kind, id(source))
+        if idx not in self.identities:
+            self.identities[idx] = self.put(kind, encode(source))
+        return self.identities[idx]
+
+    def asset(self, value):
+        return self.ref("asset", value, bytes)
+
+    def page(self, ops):
+        # Variable metadata is inspectable JSON. Stroke samples are raw little-endian floats.
+        raw = bytearray()
+        entries = []
+        for op in ops:
+            brush = self.ref("brush", op.brush, Brush.pack)
+            asset = self.asset(op.data) if op.kind == "raster" else None
+            n = 0 if asset else len(op.data)
+            entries.append(
+                [
+                    op.id,
+                    op.kind,
+                    op.bbox,
+                    op.args,
+                    op.lock,
+                    brush,
+                    self.asset(op.selection),
+                    asset,
+                    n,
+                ]
+            )
+            if n:
+                raw.extend(op.data)
+        head = _json(entries)
+        return self.put("page", struct.pack("<I", len(head)) + head + raw)
+
+    def encode_block(self, block):
+        pages = [
+            self.page(block.ops[i : i + PAGE_SIZE]) for i in range(0, len(block.ops), PAGE_SIZE)
+        ]
+        return _json([block.id, block.name, block.modified, pages])
+
+    def state(self, state):
+        layers = []
+        for n in state.nodes.values():
+            node = {k: getattr(n, k) for k in LAYER_ATTRS}
+            node["mask"] = self.asset(n.mask)
+            node["blocks"] = [self.ref("block", block, self.encode_block) for block in n.blocks]
+            layers.append(self.put("layer", _json(node)))
+        return self.put("state", _json([state.roots, layers, state.active, state.tags]))
+
+
+class _Reader:
+    def __init__(self, db, size):
+        self.db = db
+        self.size = size
+        self.cache = {}
+
+    def get(self, kind, key, decode):
+        idx = kind, key
+        if idx not in self.cache:
+            self.cache[idx] = decode(_read_blob(self.db, key, kind))
+        return self.cache[idx]
+
+    def asset(self, key, expected):
+        if key is None:
+            return None
+        data = self.get("asset", key, bytes)
+        if len(data) != expected:
+            raise ValueError(f"invalid asset size {key}")
+        return data
+
+    def mask(self, key):
+        return self.asset(key, self.size[0] * self.size[1])
+
+    def page(self, data):
+        length = struct.unpack_from("<I", data)[0]
+        start = 4 + length
+        entries = json.loads(data[4:start])
+        result = []
+        for key, kind, box, args, lock, bkey, sel, asset, n in entries:
+            brush = self.get("brush", bkey, Brush.unpack) if bkey else None
+            args = _freeze(args)
+            if not isinstance(n, int) or n < 0 or start + n > len(data):
+                raise ValueError("invalid page length")
+            if kind == "raster":
+                w, h = args[1]
+                payload = self.asset(asset, w * h * 4)
+                if payload is None or n:
+                    raise ValueError("missing raster")
+            elif kind == "stroke":
+                payload = data[start : start + n]
+                if (
+                    not brush
+                    or n < HEADER.size
+                    or HEADER.unpack_from(payload)[0] * POINT.size != n - HEADER.size
+                ):
+                    raise ValueError(f"invalid stroke record {key}")
+            elif kind in ("filter", "polygon", "gradient") and n == 0:
+                payload = b""
+            else:
+                raise ValueError(f"unknown or invalid operation {kind!r}")
+            start += n
+            result.append(Op(key, kind, tuple(box), args, payload, brush, lock, self.mask(sel)))
+        if start != len(data):
+            raise ValueError("trailing page data")
+        return tuple(result)
+
+    def block(self, data):
+        key, name, modified, pages = json.loads(data)
+        return Block(
+            tuple(o for p in pages for o in self.get("page", p, self.page)), key, name, modified
+        )
+
+    def layer(self, data):
+        node = json.loads(data)
+        node["blocks"] = [self.get("block", key, self.block) for key in node["blocks"]]
+        node["mask"] = self.mask(node["mask"])
+        if node["mode"] not in MODES or not 0 <= node["opacity"] <= 1:
+            raise ValueError("invalid layer metadata")
+        return Layer(**node)
+
+    def state(self, key):
+        roots, layers, active, tags = json.loads(_read_blob(self.db, key, "state"))
+        nodes = {}
+        for k in layers:
+            layer = self.get("layer", k, self.layer)
+            nodes[layer.id] = layer
+        todo = roots.copy()
+        visited = set()
+        while todo:
+            cur = todo.pop()
+            if cur in visited or cur not in nodes:
+                raise ValueError("invalid layer tree")
+            visited.add(cur)
+            todo.extend(nodes[cur].children or [])
+        if visited != nodes.keys() or active not in nodes or nodes[active].children is not None:
+            raise ValueError("incomplete layer graph")
+        return State(roots, nodes, active, {k: tuple(v) for k, v in tags.items()})
+
+
+def _metadata(db):
+    if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
+        raise ValueError("not an Impasto project")
+    if db.execute("PRAGMA user_version").fetchone()[0] != FORMAT:
+        raise ValueError("unsupported project format")
+    row = db.execute("SELECT token,manifest,digest FROM current WHERE id=1").fetchone()
+    if not row or _hash("manifest", row[1]) != row[2]:
+        raise ValueError("missing or corrupt project manifest")
+    meta = json.loads(row[1])
+    if meta["engine"] != ENGINE_VERSION:
+        raise ValueError(f"engine version {meta['engine']} required for exact replay")
+    return row[0], meta
+
+
+def _initialize(db):
+    db.execute(f"PRAGMA application_id={APP_ID}")
+    db.execute(f"PRAGMA user_version={FORMAT}")
+    db.execute(
+        "CREATE TABLE objects(digest TEXT PRIMARY KEY, kind TEXT NOT NULL, data BLOB NOT NULL)"
+    )
+    db.execute(
+        "CREATE TABLE revisions(id TEXT PRIMARY KEY, record BLOB NOT NULL, digest TEXT NOT NULL)"
+    )
+    db.execute(
+        "CREATE TABLE current(id INTEGER PRIMARY KEY CHECK(id=1), token TEXT, manifest BLOB, digest TEXT)"
+    )
+
+
+def _publish(db, doc, token):
+    payload = _json(
+        {
+            "doc": doc._doc_id,
+            "width": doc.width,
+            "height": doc.height,
+            "tile": doc._renderer.size[2],
+            "engine": ENGINE_VERSION,
+            "head": doc.version,
+            "redo": doc._redo,
+            "count": len(doc._history),
+        }
+    )
+    db.execute(
+        "INSERT OR REPLACE INTO current VALUES (1,?,?,?)",
+        (token, payload, _hash("manifest", payload)),
+    )
+
+
+def save(doc, path: Path):
+    path = path.resolve()
+    # Reserve new names exclusively; never repurpose a foreign database or overwrite another writer.
+    created = False
+    try:
+        with path.open("xb"):
+            created = True
+    except FileExistsError:
+        if path not in doc._file_versions:
+            raise ConflictError("target exists. Open that project or choose a new path.")
+    token = uid()
+    try:
+        with closing(sqlite3.connect(path, timeout=5)) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("PRAGMA synchronous=FULL")
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                if created:
+                    _initialize(db)
+                else:
+                    prior, meta = _metadata(db)
+                    if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
+                        raise ConflictError(
+                            "file changed since open/save. Use a new path or reload."
+                        )
+                known = {r[0] for r in db.execute("SELECT id FROM revisions")}
+                writer = _Writer(db)
+                for rev in doc._history.values():
+                    if rev.id in known:
+                        continue
+                    root = writer.state(rev.state)
+                    data = _json(
+                        [
+                            rev.id,
+                            rev.parent,
+                            rev.label,
+                            rev.created,
+                            root,
+                            rev.restored_from,
+                            rev.request,
+                            rev.digest,
+                        ]
+                    )
+                    db.execute(
+                        "INSERT INTO revisions VALUES (?,?,?)",
+                        (rev.id, data, _hash("revision", data)),
+                    )
+                _publish(db, doc, token)
+    except BaseException:
+        if created:
+            path.unlink(missing_ok=True)
+        raise
+    doc._file_versions[path] = token
+
+
+def load(cls, path, **kwargs):
+    path = path.resolve(strict=True)
+    # Opening read/write permits SQLite recovery of a hot rollback journal after a crash.
+    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        token, m = _metadata(db)
+        doc = cls(m["width"], m["height"], tile_size=m["tile"], **kwargs)
+        reader = _Reader(db, doc.size)
+        doc._history.clear()
+        doc._doc_id = m["doc"]
+        for key, data, digest in db.execute(
+            "SELECT id,record,digest FROM revisions ORDER BY rowid"
+        ):
+            if _hash("revision", data) != digest:
+                raise ValueError("history checksum mismatch")
+            ident, parent, label, stamp, root, origin, request, request_hash = json.loads(data)
+            if key != ident or (parent is not None and parent not in doc._history):
+                raise ValueError("broken history link")
+            state = reader.state(root)
+            doc._history[key] = Revision(
+                key, parent, label, stamp, state, origin, request, request_hash
+            )
+            if request:
+                doc._requests[request] = key
+        if len(doc._history) != m["count"] or m["head"] not in doc._history:
+            raise ValueError("incomplete history")
+        doc._head = m["head"]
+        doc._state = doc._history[doc._head].state
+        doc._redo = m["redo"]
+        prev = doc._head
+        for k in reversed(doc._redo):
+            if k not in doc._history or doc._history[k].parent != prev:
+                raise ValueError("bad redo cursor")
+            prev = k
+        doc._file_versions[path] = token
+        return doc

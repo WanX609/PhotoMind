@@ -1,0 +1,53 @@
+{
+  "library_sha256": "446f081757a812a286e048f393a6dedfb66ce533d4eb7897053abde01aebb207",
+  "cases": {
+    "Hard edge": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 23736.51,
+        "sha256": "c69cc18753f9ad0d6c111143c01e80548f77eab4644472c1929cdab3ee43a676"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 23594.55,
+        "sha256": "194138b1f4b0525acfec555fc0314635f8376edebd660abaec06a8c67b669b23"
+      }
+    },
+    "Pressure": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 11802.06,
+        "sha256": "1f72ff3d18d62a3ec2b43b24977bc0063fa5012be2247f324ec1915353be81e5"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 10963.09,
+        "sha256": "ab604830ea9fda931e2ef0694d7407dd864189ad1f79728bd95af0e7edfe2661"
+      }
+    },
+    "Soft edge": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 7427.75,
+        "sha256": "bbc65279aa59b538036e094e33615a78e998bacbf115f67077ca5798a3392b36"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 2248.25,
+        "sha256": "e7162bf5ff57fa443c913904e283784f982d8ca43cb76961b29b88bac7963b91"
+      }
+    },
+    "Scatter": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 31439.71,
+        "sha256": "1bde6711f06816fec7fb1c95d194fbd0b180bf98711106389d44c70098c99ff4"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 36632.77,
+        "sha256": "d7b58c8185b926ddb168b0712a072200d67d9969c4670b23459d5baf1d7a15f2"
+      }
+    }
+  }
+}

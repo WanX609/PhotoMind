@@ -62,6 +62,18 @@ impl Surface {
         check(x < self.w && y < self.h, "sample outside canvas")?;
         Ok(rgba(self.pixel(x, y)))
     }
+    // An isolated one-pixel surface reuses the exact same grouping and blending path.
+    fn one(&self, x: usize, y: usize) -> PyResult<Self> {
+        check(x < self.w && y < self.h, "sample outside canvas")?;
+        let mut out = Self::empty(1, 1, 1);
+        out.tiles[0] = Some(std::sync::Arc::new(vec![self.pixel(x, y)]));
+        Ok(out)
+    }
+
+    #[staticmethod]
+    fn blank_pixel() -> Self {
+        Self::empty(1, 1, 1)
+    }
     fn sample_many<'py>(&self, py: Python<'py>, points: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
         check(
             points.len().is_multiple_of(8),
