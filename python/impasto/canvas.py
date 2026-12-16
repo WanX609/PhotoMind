@@ -1,0 +1,220 @@
+"""Public canvas, stable observation snapshots, and view-space editing."""
+
+from __future__ import annotations
+
+import math
+import os
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from .document import ConflictError
+from .drawing import Drawing
+from .model import point
+from .render import pixels
+
+
+def _box(box, size):
+    if box is None:
+        return (0, 0, *size)
+    if len(box) != 4 or not all(isinstance(v, (int, np.integer)) for v in box):
+        raise ValueError("box must be (left, top, right, bottom) in integer pixels")
+    x, y, r, b = map(int, box)
+    if not (0 <= x < r <= size[0] and 0 <= y < b <= size[1]):
+        raise ValueError("empty or out-of-canvas box")
+    return x, y, r, b
+
+
+class Snapshot:
+    """Stable image from one committed revision or instant in an edit."""
+
+    def __init__(self, surface, version, size, parallel):
+        self._surface = surface
+        self.version = version
+        self.size = size
+        self.parallel = parallel
+
+    def sample(self, x, y):
+        """Read a single canvas point as a straight RGBA8 tuple."""
+        x, y = map(math.floor, point((x, y)))
+        if x < 0 or y < 0:
+            raise ValueError("sample outside canvas")
+        return tuple(self._surface.sample(x, y))
+
+    def sample_many(self, points):
+        """Vectorized Nx2 coordinates to a read-only Nx4 byte array."""
+        p = np.asarray(points, dtype=np.float64)
+        if p.ndim != 2 or p.shape[1] != 2 or not ((p >= 0) & (p < self.size)).all():
+            raise ValueError("expected N x 2 points inside canvas")
+        data = self._surface.sample_many(p.astype("<i4").tobytes())
+        return np.frombuffer(data, "u1").reshape(-1, 4)
+
+    def read(self, box=None, *, linear=False):
+        """Read straight RGBA. Default is sRGB bytes, linear=True returns linear float32."""
+        return pixels(self._surface, _box(box, self.size), linear, self.parallel)
+
+    def image(self, box=None, *, max_side=None):
+        """Return a detached Pillow RGBA image."""
+        im = Image.fromarray(self.read(box))
+        if max_side is not None:
+            if int(max_side) < 1:
+                raise ValueError("max_side must be positive")
+            im.thumbnail((int(max_side), int(max_side)), Image.Resampling.LANCZOS)
+        return im
+
+    def diff(self, other, box=None):
+        """Absolute displayed RGBA differences in int-safe byte arithmetic."""
+        if self.size != other.size:
+            raise ValueError("canvas sizes differ")
+        return np.abs(self.read(box).astype("i2") - other.read(box)).astype("u1")
+
+
+class View:
+    """A fixed observation with a canvas transform. Its own writes advance the write guard."""
+
+    def __init__(self, canvas, snapshot, box, size):
+        self._canvas = canvas
+        self.snapshot = snapshot
+        self.version = snapshot.version
+        self._epoch = canvas._epoch
+        self.box = box
+        self.size = size
+        x, y, r, b = box
+        self.scale = ((r - x) / size[0], (b - y) / size[1])
+
+    def image(self):
+        im = self.snapshot.image(self.box)
+        if im.size != self.size:
+            im = im.resize(self.size, Image.Resampling.LANCZOS)
+        return im
+
+    def to_canvas(self, x, y):
+        x, y = point((x, y))
+        return self.box[0] + x * self.scale[0], self.box[1] + y * self.scale[1]
+
+    def sample(self, x, y):
+        """Read the original pixel, without downsampled preview interpolation."""
+        return self.snapshot.sample(*self.to_canvas(x, y))
+
+    def crop(self, box, *, size=None):
+        x, y, r, b = _box(box, self.size)
+        left, top = self.to_canvas(x, y)
+        right, bottom = self.to_canvas(r, b)
+        source = _box(
+            (math.floor(left), math.floor(top), math.ceil(right), math.ceil(bottom)),
+            self.snapshot.size,
+        )
+        v = View(self._canvas, self.snapshot, source, _view_size(source, size))
+        v._epoch = self._epoch
+        return v
+
+    def _write(self, method, path, *args, **kwargs):
+        if self._canvas._epoch != self._epoch or self.version != self._canvas.version:
+            raise ConflictError("stale view. Observe again before drawing.")
+        coords = np.array(path, dtype=float, copy=True)
+        if coords.ndim != 2 or coords.shape[1] < 2:
+            raise ValueError("expected path coordinates")
+        coords[:, :2] = coords[:, :2] * self.scale + self.box[:2]
+        result = method(coords, *args, **kwargs)
+        self._epoch = self._canvas._epoch
+        self.version = self._canvas.version
+        return result
+
+    def stroke(self, path, *args, **kwargs):
+        """Use local coordinates. Size is always measured in original canvas pixels."""
+        return self._write(self._canvas.stroke, path, *args, **kwargs)
+
+    def polygon(self, path, *args, **kwargs):
+        return self._write(self._canvas.polygon, path, *args, **kwargs)
+
+
+def _view_size(box, size):
+    x, y, r, b = box
+    if size is None:
+        return r - x, b - y
+    if isinstance(size, int):
+        scale = size / max(r - x, b - y)
+        size = (max(1, round((r - x) * scale)), max(1, round((b - y) * scale)))
+    w, h = map(int, size)
+    if min(w, h) < 1 or w * h > 134217728:
+        raise ValueError("invalid view dimensions")
+    return w, h
+
+
+class Canvas(Drawing):
+    """A layered, headless painting. Call summary() for compact, queryable state."""
+
+    def snapshot(self, *, layer=None, revision=None):
+        self._check_owner()
+        state = self._display_state() if revision is None else self._history[revision].state
+        surface = self._renderer.draw(state, layer)
+        return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
+
+    def view(self, box=None, *, size=None, layer=None, revision=None):
+        """Observe a canvas box. Size is (width,height) or the desired longest side."""
+        box = _box(box, self.size)
+        return View(self, self.snapshot(layer=layer, revision=revision), box, _view_size(box, size))
+
+    def read(self, box=None, *, linear=False, layer=None, revision=None):
+        return self.snapshot(layer=layer, revision=revision).read(box, linear=linear)
+
+    def sample(self, x, y, *, layer=None):
+        return self.snapshot(layer=layer).sample(x, y)
+
+    def sample_many(self, points, *, layer=None):
+        return self.snapshot(layer=layer).sample_many(points)
+
+    def image(self, box=None, *, layer=None, revision=None, max_side=None):
+        return self.snapshot(layer=layer, revision=revision).image(box, max_side=max_side)
+
+    def export_info(self, format="png"):
+        if format.lower() != "png":
+            raise ValueError(
+                "This SDK exports PNG. Use save('painting.impasto') to retain editable data."
+            )
+        return {
+            "format": "PNG",
+            "size": self.size,
+            "depth": 8,
+            "color": "sRGB RGBA",
+            "omitted": ["editable layers", "individual strokes", "history"],
+            "flattened": True,
+        }
+
+    def export(self, path, *, revision=None, layer=None):
+        """Write a PNG atomically. No drawing or history mutations."""
+        self._idle()
+        path = Path(path)
+        report = self.export_info(path.suffix[1:])
+        im = self.image(layer=layer, revision=revision)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, suffix=".tmp") as temp:
+            tmp = Path(temp.name)
+        try:
+            im.save(tmp, format="PNG")
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+        return report
+
+    def summary(self):
+        return dict(
+            size=self.size,
+            revision=self.version,
+            active=self.active,
+            history=len(self._history),
+            undo=self._history[self._head].parent is not None,
+            redo=bool(self._redo),
+            layers=self.layers(),
+            tags=list(self._state.tags),
+        )
+
+    def clear_cache(self):
+        self._renderer.clear()
+
+    def render_stats(self, *, reset=False):
+        result = dict(self._renderer.stats, cached_bytes=self._renderer.cached_bytes)
+        if reset:
+            self._renderer.reset_stats()
+        return result

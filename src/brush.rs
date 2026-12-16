@@ -1,0 +1,451 @@
+//! A continuous path produces a single stream of imprints, independent of tile boundaries.
+use crate::color::{blend, decode, lerp, scale, Mode, Pixel, CLEAR};
+use crate::surface::Surface;
+use serde::Deserialize;
+
+#[derive(Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Shape {
+    Round,
+    Flat,
+    Bristle,
+    Tip,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Brush {
+    pub shape: Shape,
+    pub mode: Mode,
+    pub opacity: f32,
+    pub flow: f32,
+    pub hardness: f32,
+    pub spacing: f32,
+    pub aspect: f32,
+    pub angle: f32,
+    pub follow: bool,
+    pub pressure_size: f32,
+    pub pressure_flow: f32,
+    pub pressure_gamma: f32,
+    pub velocity: f32,
+    pub tilt: f32,
+    pub taper: f32,
+    pub scatter: f32,
+    pub jitter: f32,
+    pub grain: f32,
+    pub bristles: u32,
+    pub tips: u32,
+    pub wet: f32,
+    pub pickup: f32,
+    pub depletion: f32,
+    pub variation: f32,
+    pub tip_width: usize,
+    pub tip_height: usize,
+}
+impl Brush {
+    pub fn validate(&self, tip: &[u8]) -> Result<(), String> {
+        let unit = [
+            self.opacity,
+            self.flow,
+            self.hardness,
+            self.pressure_size,
+            self.pressure_flow,
+            self.velocity,
+            self.tilt,
+            self.jitter,
+            self.grain,
+            self.wet,
+            self.pickup,
+            self.depletion,
+            self.variation,
+        ];
+        if unit.iter().any(|v| !(0.0..=1.0).contains(v))
+            || !(0.01..=8.).contains(&self.spacing)
+            || !(0.02..=1.).contains(&self.aspect)
+            || !(0.05..=8.).contains(&self.pressure_gamma)
+            || !(0.0..=0.5).contains(&self.taper)
+            || !(0.0..=6.).contains(&self.scatter)
+            || !(1..=512).contains(&self.bristles)
+            || !(1..=16).contains(&self.tips)
+            || self.angle.abs() > 36000.
+        {
+            return Err("invalid brush parameters".into());
+        }
+        if self.tip_width > 4096
+            || self.tip_height > 4096
+            || self.tip_width * self.tip_height != tip.len()
+            || (self.shape == Shape::Tip) == tip.is_empty()
+        {
+            return Err("invalid brush tip dimensions".into());
+        }
+        Ok(())
+    }
+}
+
+// x, y, pressure, seconds, tilt x, tilt y, rotation in degrees
+type Point = [f32; 7];
+const POINT_BYTES: usize = 7 * 4;
+fn point(data: &[u8]) -> Point {
+    std::array::from_fn(|i| f32::from_le_bytes(data[4 * i..4 * i + 4].try_into().unwrap()))
+}
+fn hash(mut x: u32) -> u32 {
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7feb352d);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846ca68b);
+    x ^ (x >> 16)
+}
+fn random(v: u32) -> f32 {
+    (hash(v) >> 8) as f32 * (1. / 16777216.)
+}
+fn distance(a: Point, b: Point) -> f32 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+struct Stroke<'a> {
+    brush: &'a Brush,
+    tip: &'a [u8],
+    lock: bool,
+    rgb: Pixel,
+    opacity: f32,
+    seed: u32,
+    size: f32,
+    length: f32,
+    carried: Pixel,
+    count: u32,
+    // Per-stroke coverage is distinct from the opacity of the entire stroke.
+    coverage: Vec<f32>,
+    sparse: std::collections::HashMap<usize, f32>,
+    origin: (i32, i32),
+    stride: usize,
+}
+
+impl Stroke<'_> {
+    fn dab(&mut self, s: &mut Surface, p: Point, heading: f32, speed: f32, travel: f32) -> f32 {
+        let b = self.brush;
+        let pressure = p[2].powf(b.pressure_gamma);
+        let mut diam =
+            self.size * (1. - b.pressure_size * (1. - pressure)) * (1. - b.velocity * speed);
+        if b.taper > 0. && self.length > 0. {
+            let t = travel.min(self.length - travel).max(0.) / (self.length * b.taper);
+            diam *= t.min(1.).sqrt();
+        }
+        let step = (diam * b.spacing).max(0.35);
+        let base = self.seed.wrapping_add(self.count.wrapping_mul(37));
+        self.count += 1;
+        if diam < 0.01 || pressure <= 0. || self.opacity == 0. {
+            return step;
+        }
+        let inclination = p[4].hypot(p[5]).min(1.) * b.tilt;
+        let mut angle = b.angle.to_radians() + p[6].to_radians();
+        if b.follow {
+            angle += heading;
+        }
+        if inclination > 0. {
+            angle += p[5].atan2(p[4]) * inclination;
+        }
+        let flow = b.flow
+            * (1. - b.pressure_flow * (1. - pressure))
+            * (1. - b.depletion * travel / self.length.max(1.));
+        for k in 0..b.tips {
+            let id = base.wrapping_add(5 * k);
+            let r = diam * 0.5 * (1. - b.jitter * random(id));
+            let spread = b.scatter * diam;
+            let cx = p[0] + spread * (2. * random(id.wrapping_add(1)) - 1.);
+            let cy = p[1] + spread * (2. * random(id.wrapping_add(2)) - 1.);
+            let (sin, cos) = (angle + b.jitter * (random(id.wrapping_add(3)) - 0.5) * 2.).sin_cos();
+            let half_x = r.max(0.35);
+            let half_y = (half_x * b.aspect * (1. - 0.8 * inclination)).max(0.35);
+            let ex = cos.abs() * half_x + sin.abs() * half_y + 1.;
+            let ey = sin.abs() * half_x + cos.abs() * half_y + 1.;
+            let bounds = (
+                (cx - ex) as usize,
+                (cy - ey) as usize,
+                (cx + ex).ceil() as usize,
+                (cy + ey).ceil() as usize,
+            );
+            let mut pigment = self.rgb;
+            if b.wet > 0. {
+                // Read the whole neighbourhood before writing any tile of this imprint.
+                let mut picked = CLEAR;
+                for j in -1..=1 {
+                    for i in -1..=1 {
+                        let x = cx + half_x * i as f32 * 0.4;
+                        let y = cy + half_y * j as f32 * 0.4;
+                        if x >= 0. && y >= 0. && x < s.w as f32 && y < s.h as f32 {
+                            let q = s.pixel(x as usize, y as usize);
+                            for c in 0..4 {
+                                picked[c] += q[c] / 9.;
+                            }
+                        }
+                    }
+                }
+                if self.count == 1 && k == 0 {
+                    self.carried = picked;
+                }
+                let a = self.carried[3];
+                if a > 1e-6 {
+                    pigment = lerp(self.rgb, scale(self.carried, 1. / a), b.wet);
+                } else if b.wet == 1. {
+                    pigment = CLEAR;
+                }
+                self.carried = lerp(self.carried, picked, b.pickup);
+            }
+            if b.variation > 0. {
+                let f = 1. + (random(id.wrapping_add(4)) - 0.5) * b.variation;
+                for c in &mut pigment[0..3] {
+                    *c = (*c * f).min(1.);
+                }
+            }
+            let pixel_edge = (0.5 / half_y).min(1.);
+            let grain = b.grain;
+            let coverage = &mut self.coverage;
+            let alpha = self.opacity;
+            s.visit(bounds, |x, y, row| {
+                let dy = y as f32 + 0.5 - cy;
+                for (j, pix) in row.iter_mut().enumerate() {
+                    let dx = (x + j) as f32 + 0.5 - cx;
+                    let u = (cos * dx + sin * dy) / half_x;
+                    let v = (cos * dy - sin * dx) / half_y;
+                    let d = match b.shape {
+                        Shape::Flat | Shape::Tip => u.abs().max(v.abs()),
+                        _ => (u * u + v * v).sqrt(),
+                    };
+                    if d > 1. + pixel_edge {
+                        continue;
+                    }
+                    let mut strength =
+                        ((1. + pixel_edge - d) / (1. - b.hardness + 2. * pixel_edge)).clamp(0., 1.);
+                    if b.shape == Shape::Tip {
+                        if d >= 1. {
+                            continue;
+                        }
+                        let tx =
+                            (((u + 1.) * 0.5 * b.tip_width as f32) as usize).min(b.tip_width - 1);
+                        let ty =
+                            (((v + 1.) * 0.5 * b.tip_height as f32) as usize).min(b.tip_height - 1);
+                        strength *= self.tip[ty * b.tip_width + tx] as f32 / 255.;
+                    }
+                    if b.shape == Shape::Bristle {
+                        let strand = ((v + 1.) * 0.5 * b.bristles as f32) as i32 as u32;
+                        let load = random(self.seed ^ strand.wrapping_mul(7919));
+                        strength *= (load * 1.6 - 0.28).clamp(0., 1.);
+                    }
+                    if grain > 0. {
+                        let paper = random(
+                            ((x + j) as u32).wrapping_mul(2654435761)
+                                ^ (y as u32).wrapping_mul(668265263),
+                        );
+                        strength *= 1. - grain * paper;
+                    }
+                    let mut a = (strength * flow * r.min(0.5) * 2.).clamp(0., 1.);
+                    if a <= 0. {
+                        continue;
+                    }
+                    if alpha < 1. {
+                        let idx = (y as i32 - self.origin.1) as usize * self.stride
+                            + ((x + j) as i32 - self.origin.0) as usize;
+                        let entry = if coverage.is_empty() {
+                            self.sparse.entry(idx).or_default()
+                        } else {
+                            &mut coverage[idx]
+                        };
+                        let old = *entry;
+                        *entry = old + (1. - old) * a;
+                        a = (*entry - old) * alpha / (1. - old * alpha).max(1e-7);
+                    }
+                    *pix = blend(*pix, scale(pigment, a), b.mode, self.lock);
+                }
+            });
+        }
+        step
+    }
+}
+
+/// Binary records: point count (u32 LE), size (f32 LE), RGBA8, seed (u32 LE), then points.
+/// A record is independent of input chunking or surrounding strokes.
+pub fn run(
+    s: &mut Surface,
+    b: &Brush,
+    mut buf: &[u8],
+    tip: &[u8],
+    lock: bool,
+) -> Result<usize, String> {
+    b.validate(tip)?;
+    let mut dabs = 0;
+    while !buf.is_empty() {
+        if buf.len() < 16 {
+            return Err("short stroke header".into());
+        }
+        let n = u32::from_le_bytes(buf[0..4].try_into().unwrap()) as usize;
+        let size = f32::from_le_bytes(buf[4..8].try_into().unwrap());
+        let opacity = b.opacity * buf[11] as f32 / 255.;
+        let rgb = [decode(buf[8]), decode(buf[9]), decode(buf[10]), 1.];
+        let seed = u32::from_le_bytes(buf[12..16].try_into().unwrap());
+        buf = &buf[16..];
+        if n == 0 || n > 1_000_000 || n * POINT_BYTES > buf.len() || !(0.01..=4096.).contains(&size)
+        {
+            return Err("invalid stroke length or diameter".into());
+        }
+        let (data, tail) = buf.split_at(n * POINT_BYTES);
+        buf = tail;
+        let first = point(data);
+        let mut last = first;
+        let mut length = 0.;
+        let (mut l, mut t, mut r, mut bot) = (first[0], first[1], first[0], first[1]);
+        for bytes in data.as_chunks::<POINT_BYTES>().0 {
+            let p = point(bytes);
+            if !p.iter().all(|v| v.is_finite() && v.abs() <= 1e7)
+                || !(0.0..=1.).contains(&p[2])
+                || p[3] < last[3]
+                || p[3] < 0.
+                || p[4].abs() > 1.
+                || p[5].abs() > 1.
+            {
+                return Err("invalid point: check coordinates, pressure, time and tilt".into());
+            }
+            length += distance(last, p);
+            l = l.min(p[0]);
+            r = r.max(p[0]);
+            t = t.min(p[1]);
+            bot = bot.max(p[1]);
+            last = p;
+        }
+        if length > 1e6 {
+            return Err("stroke exceeds 1,000,000 px".into());
+        }
+        let pad = (1. + b.scatter) * size + 4.;
+        let (x0, y0, x1, y1) = s.bounds((
+            (l - pad) as usize,
+            (t - pad) as usize,
+            (r + pad).ceil() as usize,
+            (bot + pad).ceil() as usize,
+        ));
+        if x0 >= x1 || y0 >= y1 || opacity == 0. {
+            continue;
+        }
+        let area = (x1 - x0) * (y1 - y0);
+        let mut stroke = Stroke {
+            brush: b,
+            tip,
+            lock,
+            rgb,
+            opacity,
+            seed,
+            size,
+            length,
+            carried: CLEAR,
+            count: 0,
+            coverage: if opacity < 1. && area <= 1_048_576 {
+                vec![0.; area]
+            } else {
+                Vec::new()
+            },
+            sparse: std::collections::HashMap::new(),
+            origin: (x0 as i32, y0 as i32),
+            stride: x1 - x0,
+        };
+        let heading = |a: Point, b: Point| (b[1] - a[1]).atan2(b[0] - a[0]);
+        let speed = |a: Point, b: Point| {
+            let rate = distance(a, b) / (b[3] - a[3]).max(0.0001);
+            rate / (800. + rate)
+        };
+        let second = if n > 1 {
+            point(&data[POINT_BYTES..])
+        } else {
+            first
+        };
+        let mut step = stroke.dab(s, first, heading(first, second), speed(first, second), 0.);
+        let mut along = 0.;
+        let mut a = first;
+        for bytes in data.as_chunks::<POINT_BYTES>().0.iter().skip(1) {
+            let end = point(bytes);
+            let d = distance(a, end);
+            if d > 0. {
+                let angle = heading(a, end);
+                let v = speed(a, end);
+                while step <= d {
+                    let u = step / d;
+                    let mut p: Point = std::array::from_fn(|i| a[i] + (end[i] - a[i]) * u);
+                    p[2] = p[2].clamp(0., 1.);
+                    step += stroke.dab(s, p, angle, v, along + step);
+                }
+                step -= d;
+                along += d;
+            }
+            a = end;
+        }
+        dabs += stroke.count as usize;
+    }
+    Ok(dabs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn test_brush() -> Brush {
+        Brush {
+            shape: Shape::Bristle,
+            mode: Mode::Normal,
+            opacity: 0.65,
+            flow: 0.32,
+            hardness: 0.8,
+            spacing: 0.1,
+            aspect: 0.7,
+            angle: 12.,
+            follow: true,
+            pressure_size: 0.8,
+            pressure_flow: 0.4,
+            pressure_gamma: 1.,
+            velocity: 0.,
+            tilt: 0.,
+            taper: 0.,
+            scatter: 0.05,
+            jitter: 0.1,
+            grain: 0.47,
+            bristles: 18,
+            tips: 2,
+            wet: 0.7,
+            pickup: 0.2,
+            depletion: 0.1,
+            variation: 0.15,
+            tip_width: 0,
+            tip_height: 0,
+        }
+    }
+    fn example() -> Vec<u8> {
+        let mut data = 3u32.to_le_bytes().to_vec();
+        data.extend(22f32.to_le_bytes());
+        data.extend([110, 200, 88, 255]);
+        data.extend(798u32.to_le_bytes());
+        for val in [
+            1f32, 7., 0.3, 0., 0., 0., 0., 80., 96., 1., 0.2, 0., 0., 0., 122., 51., 0.5, 0.4, 0.,
+            0., 0.,
+        ] {
+            data.extend(val.to_le_bytes());
+        }
+        data
+    }
+    #[test]
+    fn wet_crosses_tiles() {
+        let draw = |side| {
+            let mut s = Surface::empty(128, 128, side);
+            s.gradient(
+                (0., 0.),
+                (128., 128.),
+                [1., 0., 0., 1.],
+                [0., 0., 1., 1.],
+                false,
+                false,
+            );
+            assert!(run(&mut s, &test_brush(), &example(), &[], false).unwrap() > 50);
+            s.pixels(s.clip, true, false)
+        };
+        assert_eq!(draw(16), draw(128));
+    }
+    #[test]
+    fn rejects_truncated_record() {
+        let mut s = Surface::empty(8, 8, 16);
+        assert!(run(&mut s, &test_brush(), &example()[..24], &[], false).is_err());
+    }
+}

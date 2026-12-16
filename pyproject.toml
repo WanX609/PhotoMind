@@ -1,0 +1,24 @@
+[build-system]
+requires = ["maturin>=1.8,<2"]
+build-backend = "maturin"
+
+[project]
+name = "impasto-paint"
+version = "0.4.0"
+requires-python = ">=3.10"
+description = "Programmable painting with persistent, editable strokes"
+dependencies = ["numpy>=1.26", "Pillow>=10"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "psutil>=6", "ruff>=0.11", "maturin>=1.8,<2"]
+
+[tool.maturin]
+python-source = "python"
+module-name = "impasto._native"
+features = ["pyo3/extension-module"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

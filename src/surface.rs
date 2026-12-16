@@ -1,0 +1,272 @@
+use crate::color::{blend, lerp, rgba, scale, unpack, Mode, Pixel, CLEAR};
+use pyo3::prelude::*;
+use rayon::prelude::*;
+use std::sync::Arc;
+
+pub type Rect = (usize, usize, usize, usize); // x0,y0,x1,y1; high ends exclusive
+type Tile = Option<Arc<Vec<Pixel>>>;
+
+#[pyclass(module = "impasto._native")]
+#[derive(Clone)]
+pub struct Surface {
+    pub w: usize,
+    pub h: usize,
+    pub side: usize,
+    pub cols: usize,
+    pub tiles: Vec<Tile>,
+    pub clip: Rect,
+}
+
+impl Surface {
+    pub fn empty(w: usize, h: usize, side: usize) -> Self {
+        let cols = w.div_ceil(side);
+        Self {
+            w,
+            h,
+            side,
+            cols,
+            tiles: vec![None; cols * h.div_ceil(side)],
+            clip: (0, 0, w, h),
+        }
+    }
+    #[inline]
+    pub fn pixel(&self, x: usize, y: usize) -> Pixel {
+        let t = self.side;
+        let tile = &self.tiles[(y / t) * self.cols + x / t];
+        tile.as_ref().map_or(CLEAR, |p| p[(y % t) * t + x % t])
+    }
+    pub fn allocated(&self) -> usize {
+        self.tiles.iter().filter(|x| x.is_some()).count()
+    }
+    #[inline]
+    pub fn bounds(&self, rect: Rect) -> Rect {
+        (
+            rect.0.max(self.clip.0),
+            rect.1.max(self.clip.1),
+            rect.2.min(self.clip.2),
+            rect.3.min(self.clip.3),
+        )
+    }
+    /// Yield a bounded set of rows inside a sparse tile. Used by brush dabs.
+    pub fn visit(&mut self, rect: Rect, mut f: impl FnMut(usize, usize, &mut [Pixel])) {
+        let (x0, y0, x1, y1) = self.bounds(rect);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        let t = self.side;
+        for ty in y0 / t..y1.div_ceil(t) {
+            for tx in x0 / t..x1.div_ceil(t) {
+                let cell = &mut self.tiles[ty * self.cols + tx];
+                let buf = Arc::make_mut(cell.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])));
+                let left = x0.max(tx * t);
+                let right = x1.min((tx + 1) * t);
+                for y in y0.max(ty * t)..y1.min((ty + 1) * t) {
+                    let start = (y % t) * t + left % t;
+                    f(left, y, &mut buf[start..start + right - left]);
+                }
+            }
+        }
+    }
+    pub fn pixels(&self, rect: Rect, linear: bool, parallel: bool) -> Vec<u8> {
+        let (x0, y0, x1, y1) = rect;
+        let stride = if linear { 16 } else { 4 };
+        let row = (x1 - x0) * stride;
+        let mut out = vec![0; (y1 - y0) * row];
+        let write = |(dy, buf): (usize, &mut [u8])| {
+            let y = y0 + dy;
+            for (dx, dst) in buf.chunks_exact_mut(stride).enumerate() {
+                let p = self.pixel(x0 + dx, y);
+                if linear {
+                    for c in 0..4 {
+                        let v = if c == 3 || p[3] == 0. {
+                            p[c]
+                        } else {
+                            p[c] / p[3]
+                        };
+                        dst[c * 4..c * 4 + 4].copy_from_slice(&v.to_le_bytes());
+                    }
+                } else {
+                    dst.copy_from_slice(&rgba(p));
+                }
+            }
+        };
+        if parallel && out.len() >= 262144 {
+            out.par_chunks_mut(row).enumerate().for_each(write);
+        } else {
+            out.chunks_mut(row).enumerate().for_each(write);
+        }
+        out
+    }
+    /// Composite an isolated layer. The clipping matte always comes from the base sibling.
+    pub fn over(
+        &mut self,
+        source: &Self,
+        opacity: f32,
+        mode: Mode,
+        matte: Option<&Self>,
+        parallel: bool,
+    ) {
+        let t = self.side;
+        let merge = |(i, target): (usize, &mut Tile)| {
+            let Some(src) = &source.tiles[i] else { return };
+            if target.is_none() && opacity == 1. && mode == Mode::Normal && matte.is_none() {
+                *target = Some(Arc::clone(src));
+                return;
+            }
+            let mask = matte.and_then(|m| m.tiles[i].as_deref());
+            if matte.is_some() && mask.is_none() {
+                return;
+            }
+            let dst = Arc::make_mut(target.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])));
+            for (j, p) in dst.iter_mut().enumerate() {
+                let a = opacity * mask.map_or(1., |m| m[j][3]);
+                *p = blend(*p, scale(src[j], a), mode, false);
+            }
+        };
+        if parallel && self.tiles.len() > 8 {
+            self.tiles.par_iter_mut().enumerate().for_each(merge);
+        } else {
+            self.tiles.iter_mut().enumerate().for_each(merge);
+        }
+    }
+
+    pub fn apply_alpha(&mut self, mask: &[u8], opacity: f32) {
+        let w = self.w;
+        let t = self.side;
+        let cols = self.cols;
+        let h = self.h;
+        for (i, tile) in self.tiles.iter_mut().enumerate() {
+            let Some(tile) = tile else { continue };
+            let x0 = (i % cols) * t;
+            let y0 = (i / cols) * t;
+            let pixels = Arc::make_mut(tile);
+            for y in 0..t.min(h - y0) {
+                for x in 0..t.min(w - x0) {
+                    let a = if mask.is_empty() {
+                        1.
+                    } else {
+                        mask[(y0 + y) * w + x0 + x] as f32 / 255.
+                    };
+                    let p = &mut pixels[y * t + x];
+                    *p = scale(*p, a * opacity);
+                }
+            }
+        }
+    }
+
+    /// The paste buffer is straight RGBA8, never retained by a snapshot.
+    pub fn paste(
+        &mut self,
+        pos: (i32, i32),
+        w: usize,
+        h: usize,
+        data: &[u8],
+        replace: bool,
+        lock: bool,
+    ) {
+        let (ox, oy) = pos;
+        let x1 = (ox as i64 + w as i64).max(0) as usize;
+        let y1 = (oy as i64 + h as i64).max(0) as usize;
+        self.visit(
+            (ox.max(0) as usize, oy.max(0) as usize, x1, y1),
+            |x, y, row| {
+                let offset =
+                    ((y as i64 - oy as i64) as usize * w + (x as i64 - ox as i64) as usize) * 4;
+                for (i, p) in row.iter_mut().enumerate() {
+                    let q = unpack(&data[offset + 4 * i..]);
+                    *p = if replace && !lock {
+                        q
+                    } else {
+                        blend(*p, q, Mode::Normal, lock)
+                    };
+                }
+            },
+        );
+    }
+
+    pub fn gradient(
+        &mut self,
+        a: (f32, f32),
+        b: (f32, f32),
+        start: Pixel,
+        end: Pixel,
+        radial: bool,
+        lock: bool,
+    ) {
+        let dx = b.0 - a.0;
+        let dy = b.1 - a.1;
+        let d2 = (dx * dx + dy * dy).max(1e-10);
+        self.visit(self.clip, |x, y, row| {
+            let v = y as f32 + 0.5 - a.1;
+            for (i, p) in row.iter_mut().enumerate() {
+                let u = (i + x) as f32 + 0.5 - a.0;
+                let t = if radial {
+                    ((u * u + v * v) / d2).sqrt()
+                } else {
+                    (dx * u + dy * v) / d2
+                };
+                *p = blend(*p, lerp(start, end, t.clamp(0., 1.)), Mode::Normal, lock);
+            }
+        });
+    }
+
+    /// Even-odd polygon scan conversion with four subrows and fractional horizontal coverage.
+    pub fn polygon(&mut self, points: &[(f32, f32)], color: Pixel, lock: bool) {
+        let top = points
+            .iter()
+            .map(|p| p.1 as usize)
+            .min()
+            .unwrap()
+            .max(self.clip.1);
+        let bottom = points
+            .iter()
+            .map(|p| p.1.ceil() as usize)
+            .max()
+            .unwrap()
+            .min(self.clip.3);
+        let mut coverage = vec![0.; self.w];
+        let mut xs = Vec::new();
+        for y in top..bottom {
+            let mut left = self.w;
+            let mut right = 0;
+            for sub in 0..4 {
+                let sy = y as f32 + (sub as f32 + 0.5) / 4.;
+                xs.clear();
+                let mut a = points[points.len() - 1];
+                for &b in points {
+                    if (a.1 > sy) != (b.1 > sy) {
+                        xs.push(a.0 + (sy - a.1) / (b.1 - a.1) * (b.0 - a.0));
+                    }
+                    a = b;
+                }
+                xs.sort_unstable_by(f32::total_cmp);
+                for span in xs.as_chunks::<2>().0 {
+                    let x0 = (span[0] as usize).max(self.clip.0);
+                    let x1 = (span[1].ceil() as usize).min(self.clip.2);
+                    if x1 <= x0 {
+                        continue;
+                    }
+                    left = left.min(x0);
+                    right = right.max(x1);
+                    for (j, c) in coverage[x0..x1].iter_mut().enumerate() {
+                        let x = (x0 + j) as f32;
+                        *c += 0.25 * ((x + 1.).min(span[1]) - x.max(span[0]));
+                    }
+                }
+            }
+            if left < right {
+                self.visit((left, y, right, y + 1), |x, _, row| {
+                    for (i, p) in row.iter_mut().enumerate() {
+                        *p = blend(
+                            *p,
+                            scale(color, coverage[x + i].clamp(0., 1.)),
+                            Mode::Normal,
+                            lock,
+                        );
+                    }
+                });
+                coverage[left..right].fill(0.);
+            }
+        }
+    }
+}

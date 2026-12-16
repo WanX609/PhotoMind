@@ -1,0 +1,308 @@
+"""Agent-facing drawing operations. Nothing in the replay path executes a user script."""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from collections.abc import Iterable
+from contextlib import contextmanager
+from dataclasses import replace
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from .brush import Brush
+from .document import Document, mask_bytes
+from .geometry import cubic, ellipse, transform
+from .model import Op, overlaps, point, rect, stroke_array, stroke_op, uid
+from .model import color as rgba
+
+
+def _brush(value, settings):
+    if isinstance(value, str):
+        return Brush.preset(value, **settings)
+    if isinstance(value, Brush):
+        return value.with_settings(**settings)
+    raise TypeError("brush must be a Brush or preset name")
+
+
+class Drawing(Document):
+    def stroke(
+        self,
+        path,
+        color="#222222",
+        size=10,
+        *,
+        brush="round",
+        layer=None,
+        seed=0,
+        pressure=None,
+        time=None,
+        tilt=None,
+        rotation=None,
+        **settings,
+    ) -> str:
+        """Append one path in canvas pixels. Return its persistent ID.
+
+        Use pairs, x/y/pressure triples, or seven columns including seconds, tilt X/Y,
+        and rotation in degrees. Keyword inputs override columns. A single point stamps a tip.
+        """
+        target = self._target(layer)
+        op = stroke_op(
+            path,
+            brush=_brush(brush, settings),
+            color_value=rgba(color),
+            size=size,
+            seed=seed,
+            pressure=pressure,
+            time=time,
+            tilt=tilt,
+            rotation=rotation,
+            lock=target.alpha_lock,
+            selection=self._selection,
+        )
+        self._add(target.id, [op], "Stroke")
+        return op.id
+
+    def strokes(
+        self, paths, colors="#222222", sizes=10, *, brush="round", layer=None, seed=0, **settings
+    ) -> list[str]:
+        """Batch equally long paths from a NumPy array. Use a batch context for ragged paths."""
+        target = self._target(layer)
+        ops = stroke_array(
+            paths, _brush(brush, settings), sizes, colors, seed, target.alpha_lock, self._selection
+        )
+        self._add(target.id, ops, "Draw strokes")
+        return [op.id for op in ops]
+
+    def bezier(self, p0, p1, p2, p3, *, steps=32, **kwargs):
+        """Stroke a sampled cubic. The resulting path retains its individual samples."""
+        return self.stroke(cubic(p0, p1, p2, p3, steps=steps), **kwargs)
+
+    def erase(self, path, size=10, **kwargs):
+        return self.stroke(path, size=size, mode="erase", **kwargs)
+
+    def _shape(self, kind, box, args, layer, data=b""):
+        node = self._target(layer)
+        op = Op(uid(), kind, box, args, data, lock=node.alpha_lock, selection=self._selection)
+        self._add(node.id, [op], kind.title())
+        return op.id
+
+    def gradient(self, start, end, color1, color2, *, layer=None, radial=False):
+        """Linear-light gradient over the entire layer or current selection."""
+        a, b = point(start), point(end)
+        if a == b:
+            raise ValueError("gradient endpoints must differ")
+        return self._shape(
+            "gradient", self._renderer.full, (a, b, rgba(color1), rgba(color2), bool(radial)), layer
+        )
+
+    def fill(self, color, *, layer=None):
+        return self.gradient((0, 0), (1, 0), color, color, layer=layer)
+
+    def polygon(self, path, color, *, layer=None):
+        vertices = tuple(map(point, path))
+        if len(vertices) < 3:
+            raise ValueError("a polygon needs at least three vertices")
+        return self._shape("polygon", rect(vertices, 1), (vertices, rgba(color)), layer)
+
+    def ellipse(self, cx, cy, rx, ry, color, *, steps=96, layer=None):
+        return self.polygon(ellipse(cx, cy, rx, ry, steps), color, layer=layer)
+
+    def write(self, pixels, xy=(0, 0), *, layer=None, replace=False):
+        """Paste straight sRGB uint8 data. replace=True also overwrites transparent pixels."""
+        if not isinstance(pixels, Image.Image):
+            pixels = np.asarray(pixels)
+            if pixels.dtype != np.uint8 or pixels.ndim != 3 or pixels.shape[2] not in (3, 4):
+                raise ValueError("expected H x W x 3/4 uint8 pixels")
+            pixels = Image.fromarray(pixels)
+        x, y = map(math.floor, point(xy))
+        w, h = pixels.size
+        if not (1 <= w <= 32768 and 1 <= h <= 32768):
+            raise ValueError("invalid paste size")
+        return self._shape(
+            "raster",
+            (x, y, x + w, y + h),
+            ((x, y), (w, h), bool(replace)),
+            layer,
+            pixels.convert("RGBA").tobytes(),
+        )
+
+    def paste(self, image, xy=(0, 0), *, layer=None):
+        return self.write(image, xy, layer=layer)
+
+    def copy(self, box=None, *, layer=None):
+        return self.read(box, layer=layer).copy()
+
+    def filter(self, kind, amount, *, layer=None):
+        """Append a removable 8-bit display-space adjustment or blur to this layer."""
+        if kind not in ("brightness", "saturation", "contrast", "sharpness", "blur"):
+            raise ValueError("unknown filter")
+        if not 0 <= float(amount) <= (256 if kind == "blur" else 10):
+            raise ValueError("invalid filter amount")
+        if self._target(layer).alpha_lock and kind == "blur":
+            raise ValueError("unlock alpha before blurring")
+        return self._shape("filter", self._renderer.full, (kind, float(amount)), layer)
+
+    @contextmanager
+    def selection(self, mask):
+        """Limit new marks to an 8-bit mask, L image or box (x0,y0,x1,y1)."""
+        self._check_owner()
+        previous = self._selection
+        if isinstance(mask, (tuple, list)) and len(mask) == 4 and all(np.isscalar(x) for x in mask):
+            x, y, u, v = map(int, mask)
+            if u <= x or v <= y:
+                raise ValueError("empty selection")
+            mask = Image.new("L", self.size)
+            ImageDraw.Draw(mask).rectangle((x, y, u - 1, v - 1), fill=255)
+        current = mask_bytes(mask, self.size)
+        if current is not None and previous is not None:
+            current = (
+                (
+                    (
+                        np.frombuffer(current, "u1").astype("u2") * np.frombuffer(previous, "u1")
+                        + 127
+                    )
+                    // 255
+                )
+                .astype("u1")
+                .tobytes()
+            )
+        self._selection = current
+        try:
+            yield self
+        finally:
+            self._selection = previous
+
+    def operations(self, layer=None, *, box=None, batch=None, limit=None, offset=0):
+        """Query candidates, not pixel attribution. Boxes can include brush padding."""
+        node = self._node(layer, paint=True)
+        result = []
+        for block in node.blocks:
+            if batch is not None and block.id != batch:
+                continue
+            for op in block.ops:
+                if box is not None and not overlaps(op.bbox, box):
+                    continue
+                if offset > 0:
+                    offset -= 1
+                    continue
+                if limit is not None and len(result) >= limit:
+                    return result
+                result.append(dict(id=op.id, kind=op.kind, batch=block.id, bounds=op.bbox))
+        return result
+
+    def inspect(self, op_id):
+        layer, i, j = self._locate(op_id)
+        block = self._node(layer).blocks[i]
+        return dict(layer=layer, batch=block.id, **block.ops[j].info())
+
+    def _modify(self, ids, fn, label):
+        self._ordinary()
+        ids = tuple(dict.fromkeys([ids] if isinstance(ids, str) else ids))
+        if not ids:
+            return
+        grouped = defaultdict(list)
+        for key in ids:
+            k, i, j = self._locate(key)
+            self._node(k, write=True)
+            grouped[k, i].append(j)
+        changes = []
+        for (k, i), indices in grouped.items():
+            block = self._node(k).blocks[i]
+            ops = list(block.ops)
+            for j in indices:
+                ops[j] = fn(ops[j])
+            changes.append(
+                (
+                    k,
+                    i,
+                    replace(
+                        block,
+                        ops=tuple(o for o in ops if o is not None),
+                        modified=block.id is not None,
+                    ),
+                )
+            )
+        with self._change(label):
+            for k, i, new in changes:
+                self._node(k).blocks[i] = new
+
+    def update(self, ids, *, color=None, size=None, path=None, brush=None, seed=None, **settings):
+        """Modify one or several strokes in place, retaining their IDs."""
+
+        def change(mark):
+            if (
+                mark.kind == "polygon"
+                and color is not None
+                and size is path is brush is seed is None
+                and not settings
+            ):
+                return replace(mark, args=(mark.args[0], rgba(color)))
+            if not mark.brush:
+                raise TypeError("update expects strokes (or polygon color)")
+            info = mark.info()
+            return stroke_op(
+                info["points"] if path is None else path,
+                color_value=info["color"] if color is None else rgba(color),
+                size=info["size"] if size is None else size,
+                brush=_brush(mark.brush if brush is None else brush, settings),
+                seed=info["seed"] if seed is None else seed,
+                identity=mark.id,
+                lock=mark.lock,
+                selection=mark.selection,
+            )
+
+        self._modify(ids, change, "Edit marks")
+
+    def transform(self, ids, *, translate=(0, 0), scale=(1, 1), angle=0, origin=(0, 0)):
+        """Transform geometry in canvas space. Stroke diameter remains in canvas pixels."""
+
+        def change(mark):
+            def move(path):
+                return transform(path, translate=translate, scale=scale, angle=angle, origin=origin)
+
+            if mark.kind == "polygon":
+                path = tuple(move(mark.args[0]))
+                return replace(mark, args=(path, mark.args[1]), bbox=rect(path, 1))
+            if mark.kind == "gradient":
+                return replace(mark, args=(*move(mark.args[:2]), *mark.args[2:]))
+            if mark.kind == "raster" and angle == 0 and tuple(scale) == (1, 1):
+                xy, size, flag = mark.args
+                x, y = map(math.floor, move([xy])[0])
+                return replace(
+                    mark, args=((x, y), size, flag), bbox=(x, y, x + size[0], y + size[1])
+                )
+            if not mark.brush:
+                raise TypeError("only path geometry supports rotation and scale")
+            info = mark.info()
+            pts = info["points"]
+            pts[:, :2] = move(pts[:, :2])
+            if not mark.brush.follow:
+                pts[:, 6] += angle
+            return stroke_op(
+                pts,
+                brush=mark.brush,
+                color_value=info["color"],
+                size=info["size"],
+                seed=info["seed"],
+                identity=mark.id,
+                lock=mark.lock,
+                selection=mark.selection,
+            )
+
+        self._modify(ids, change, "Transform marks")
+
+    def delete(self, ids):
+        ids = [ids] if isinstance(ids, str) else list(ids)
+        self._check_refs(set(ids))
+        self._modify(ids, lambda _: None, "Remove marks")
+
+    def duplicate(self, ids: Iterable[str], *, layer=None) -> list[str]:
+        target = self._target(layer)
+        ops = []
+        for key in [ids] if isinstance(ids, str) else ids:
+            k, i, j = self._locate(key)
+            ops.append(replace(self._node(k).blocks[i].ops[j], id=uid(), lock=target.alpha_lock))
+        self._add(target.id, ops, "Duplicate marks")
+        return [o.id for o in ops]

@@ -1,0 +1,130 @@
+import numpy as np
+import pytest
+from impasto import PRESETS, Brush, Canvas
+
+
+def test_layer_opacity_and_mask_in_linear_light():
+    c = Canvas(64, 64)
+    c.fill("black")
+    group = c.group("G", opacity=0.5)
+    m = np.zeros((64, 64), "u1")
+    m[:, 32:] = 255
+    c.layer("L", mask=m, parent=group, opacity=0.5)
+    c.fill("white")
+    assert c.sample(0, 0) == (0, 0, 0, 255)
+    assert c.sample(43, 43) == (137, 137, 137, 255)
+    assert c.read(linear=True)[43, 43, 0] == pytest.approx(0.25)
+    c.configure(group, mode="multiply")
+    assert c.sample(43, 43) == (0, 0, 0, 255)
+    c.configure(group, mode="screen")
+    assert c.sample(43, 43) == (137, 137, 137, 255)
+
+
+def test_partial_coverage_and_explicit_alpha_lock():
+    c = Canvas(48, 48)
+    c.stroke([(20.5, 20.5)], "red", 16)
+    assert 0 < c.sample(28, 20)[3] < 255
+    c.configure(alpha_lock=True)
+    original = c.read()[:, :, 3]
+    c.fill("lime")
+    np.testing.assert_array_equal(c.read()[:, :, 3], original)
+    assert c.sample(0, 0) == (0, 0, 0, 0)
+    assert c.sample(20, 20) == (0, 255, 0, 255)
+    c.configure(alpha_lock=False)
+    c.erase([(20, 20)], 20)
+    assert c.sample(20, 20)[3] == 0
+
+
+def test_opacity_does_not_build_up_at_intersection():
+    c = Canvas(80, 80)
+    c.stroke([(8, 8), (72, 72), (8, 72), (72, 8)], "red", 10, opacity=0.4, flow=0.7)
+    assert c.read()[..., 3].max() == 102
+    assert c.sample(40, 40)[3] == 102
+    c.stroke([(8, 8), (72, 72)], "red", 10, opacity=0.4)
+    assert c.sample(40, 40)[3] > 102
+
+
+@pytest.mark.parametrize("preset", list(PRESETS))
+def test_split_tile_invariance(preset):
+    def render(tile, parallel):
+        c = Canvas(329, 210, tile_size=tile, parallel=parallel)
+        c.gradient((0, 0), (320, 210), "#a06552", "#48a4be")
+        c.stroke(
+            [(32, 80, 0.5), (135, 128, 1), (290, 44, 0.4)],
+            "#beacc9",
+            48,
+            brush=preset,
+            opacity=0.7,
+            seed=31,
+            tilt=(0.2, 0.4),
+            rotation=20,
+        )
+        c.layer("shapes", opacity=0.44)
+        c.polygon([(30, 25), (301, 98), (196, 152), (33, 119)], "white")
+        return c.read(linear=True)
+
+    np.testing.assert_array_equal(render(512, False), render(64, True))
+
+
+def test_selection_clipping_and_raster():
+    c = Canvas(60, 50)
+    with c.selection((10, 10, 30, 30)):
+        c.fill("red")
+    c.layer("shine", clip=True)
+    c.fill("white")
+    assert c.sample(10, 10) == (255, 255, 255, 255)
+    assert c.sample(30, 30) == (0, 0, 0, 0)
+    a = c.copy((10, 10, 20, 20))
+    c.layer("copy")
+    c.paste(a, (40, 40))
+    assert c.sample(41, 41) == (255, 255, 255, 255)
+
+
+def test_incremental_equivalence_after_move_and_delete():
+    c = Canvas(800, 512)
+    c.gradient((0, 0), (800, 512), "red", "blue")
+    mark = c.stroke([(14, 20), (62, 65)], "#aaa", 20, brush="dry", opacity=0.7)
+    c.stroke([(3, 25), (431, 362)], "black", 12, brush="ink")
+    c.snapshot()
+    c.transform(mark, translate=(110, 180))
+    result = c.read(linear=True)
+    assert c.render_stats()["incremental"] == 1
+    c.clear_cache()
+    np.testing.assert_array_equal(result, c.read(linear=True))
+    c.delete(mark)
+    result = c.read(linear=True)
+    c.clear_cache()
+    np.testing.assert_array_equal(result, c.read(linear=True))
+
+
+def test_wet_dependency_and_filter_force_ordered_replay():
+    c = Canvas(128, 64)
+    c.fill("blue")
+    key = c.stroke([(16, 32)], "red", 23)
+    c.stroke([(16, 32), (120, 32)], size=16, brush="smudge")
+    assert c.sample(40, 32)[0] > 0
+    c.update(key, color="lime")
+    assert c.sample(40, 32)[0] == 0 and c.sample(40, 32)[1] > 0
+    assert c.render_stats()["full"] == 2
+    f = c.filter("blur", 1)
+    result = c.read()
+    c.clear_cache()
+    np.testing.assert_array_equal(c.read(), result)
+    c.delete(f)
+
+
+def test_pressure_rotation_seed_and_array():
+    c = Canvas(270, 150)
+    c.stroke([(42, 30, 0.2), (201, 30, 1)], "black", 45)
+    a = c.read()[..., 3]
+    assert np.count_nonzero(a[:, 50]) < np.count_nonzero(a[:, 188])
+    p = np.array([[[21, 98], [230, 85]], [[32, 88], [175, 107]]])
+    brush = Brush.preset("scatter")
+    before = c.snapshot()
+    ids = c.strokes(p, colors=["red", "blue"], sizes=[17, 13], brush=brush, seed=5)
+    a = c.read()
+    c.undo()
+    assert not c.snapshot().diff(before).any()
+    for i, key in enumerate(ids):
+        c.stroke(p[i], ["red", "blue"][i], [17, 13][i], brush=brush, seed=5 + i)
+    np.testing.assert_array_equal(a, c.read())
