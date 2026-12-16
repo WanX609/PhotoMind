@@ -128,3 +128,37 @@ def test_pressure_rotation_seed_and_array():
     for i, key in enumerate(ids):
         c.stroke(p[i], ["red", "blue"][i], [17, 13][i], brush=brush, seed=5 + i)
     np.testing.assert_array_equal(a, c.read())
+
+
+def test_clipped_layers_preserve_fractional_coverage_with_transparent_backdrop():
+    c = Canvas(151, 65, tile_size=32)
+    parent = c.group("Isolated", opacity=0.8)
+    base = c.layer("silhouette", parent=parent)
+    c.stroke([(29.5, 40.5), (117.1, 30.5)], "red", 24, opacity=0.5)
+    alpha = c.read(linear=True)[..., 3]
+    c.layer("blue", parent=parent, clip=True)
+    c.fill("blue")
+    c.layer("shine", parent=parent, clip=True, opacity=0.5, mode="screen")
+    c.fill("lime")
+    painted = c.read(linear=True)
+    np.testing.assert_array_equal(painted[..., 3], alpha)
+    np.testing.assert_allclose(painted[40, 33], [0, 0.5, 1, 0.4], rtol=2e-6)
+    assert c.sample(33, 40) == (0, 188, 255, 102)
+    assert c.sample(33, 40, layer=base) == (255, 0, 0, 128)
+    c.configure(base, visible=False)
+    assert not c.read().any()
+    c.undo()
+    np.testing.assert_array_equal(c.read(linear=True), painted)
+
+
+def test_clip_eraser_does_not_punch_through_siblings_or_backdrop():
+    c = Canvas(50, 50)
+    c.fill("lime")
+    c.layer("base", opacity=0.5)
+    c.fill("red")
+    c.layer("tinted", clip=True)
+    c.fill("blue")
+    c.layer("hole", clip=True, mode="erase")
+    c.stroke([(20, 20)], "black", 17)
+    assert c.sample(20, 20) == (0, 255, 0, 255)
+    assert c.sample(48, 48) == (0, 188, 188, 255)

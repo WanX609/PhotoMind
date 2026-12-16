@@ -62,3 +62,54 @@ def test_export_does_not_modify_or_flatten_project(tmp_path):
     assert c.summary() == before
     c.update(k, color="blue")
     assert c.sample(40, 40) == (0, 0, 255, 255)
+
+
+def test_omission_is_read_only_even_with_tags_hidden_marks_and_masks():
+    c = Canvas(205, 276)
+    lower = c.active
+    a = c.stroke([(41, 150)], "red", 10)
+    c.tag("spot", [a])
+    c.configure(locked=True)
+    c.layer("cover")
+    b = c.stroke([(41, 150)], "blue", 15)
+    prior = c.summary()
+    shown = c.snapshot()
+    hidden = c.snapshot(without=a)
+    assert not shown.changes(hidden)["count"]
+    assert c.snapshot(layer=lower, without=a).sample(41, 150) == (0, 0, 0, 0)
+    removed = c.snapshot(without=[a, b])
+    change = removed.changes(shown, (0, 4, 170, 200))
+    assert change["max_delta"] == 255
+    assert change["count"] == np.any(shown.diff(removed), axis=2).sum()
+    assert change["bounds"] == (33, 142, 49, 158)
+    assert removed.changes(shown, (0, 0, 5, 5)) == dict(bounds=None, count=0, max_delta=0)
+    with pytest.raises(KeyError):
+        c.snapshot(without=["unknown", b])
+    np.testing.assert_array_equal(shown.read(), c.read())
+    assert c.summary() == prior
+    assert c.tags()["spot"] == (a,)
+
+
+def test_omit_also_replays_dependent_marks_across_tiles():
+    c = Canvas(140, 60, tile_size=32)
+    c.fill("white")
+    origin = c.stroke([(15, 31)], "red", 20)
+    c.stroke([(15, 31), (120, 31)], brush="smudge", size=20, pickup=0.05)
+    a = c.snapshot()
+    b = c.snapshot(without=origin)
+    box = a.changes(b)["bounds"]
+    assert box[2] > 65
+    c.delete(origin)
+    np.testing.assert_array_equal(c.read(), b.read())
+    c.undo()
+    np.testing.assert_array_equal(c.read(), a.read())
+
+
+def test_child_view_after_authorized_writes_retains_snapshot():
+    c = Canvas(20, 20)
+    v = c.view()
+    v.stroke([(7, 8)], "lime")
+    child = v.crop((2, 2, 18, 18))
+    assert child.sample(5, 6)[3] == 0
+    child.stroke([(5, 6)], "red")
+    assert c.sample(7, 8)[0] == 255

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import os
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -70,6 +71,29 @@ class Snapshot:
             raise ValueError("canvas sizes differ")
         return np.abs(self.read(box).astype("i2") - other.read(box)).astype("u1")
 
+    def changes(self, other, box=None):
+        """Count changed RGBA8 pixels and report their canvas bounds, scanning in strips."""
+        x, y, r, b = _box(box, self.size)
+        count = peak = 0
+        left, top, right, bottom = r, b, x, y
+        for j in range(y, b, 128):
+            delta = self.diff(other, (x, j, r, min(j + 128, b)))
+            peak = max(peak, int(delta.max()))
+            changed = delta.any(axis=2)
+            n = int(np.count_nonzero(changed))
+            if n:
+                cols = np.flatnonzero(changed.any(axis=0))
+                rows = np.flatnonzero(changed.any(axis=1))
+                count += n
+                left, top = min(left, x + int(cols[0])), min(top, j + int(rows[0]))
+                right, bottom = (
+                    max(right, x + int(cols[-1]) + 1),
+                    max(bottom, j + int(rows[-1]) + 1),
+                )
+        return dict(
+            count=count, bounds=(left, top, right, bottom) if count else None, max_delta=peak
+        )
+
 
 class View:
     """A fixed observation with a canvas transform. Its own writes advance the write guard."""
@@ -108,6 +132,7 @@ class View:
         )
         v = View(self._canvas, self.snapshot, source, _view_size(source, size))
         v._epoch = self._epoch
+        v.version = self.version
         return v
 
     def _write(self, method, path, *args, **kwargs):
@@ -146,9 +171,29 @@ def _view_size(box, size):
 class Canvas(Drawing):
     """A layered, headless painting. Call summary() for compact, queryable state."""
 
-    def snapshot(self, *, layer=None, revision=None):
+    def snapshot(self, *, layer=None, revision=None, without=()):
+        """Observe a fixed state. Omit selected marks for a non-destructive comparison.
+
+        `without` only changes this read. Subsequent wet strokes, filters, masks and occlusion
+        are evaluated normally. An omitted mark can have no effect on the final image.
+        """
         self._check_owner()
         state = self._display_state() if revision is None else self._history[revision].state
+        excluded = set([without] if isinstance(without, str) else without)
+        if excluded:
+            state = state.clone()
+            for node in state.nodes.values():
+                for i, block in enumerate(node.blocks):
+                    if any(op.id in excluded for op in block.ops):
+                        keep = tuple(op for op in block.ops if op.id not in excluded)
+                        node.blocks[i] = replace(block, ops=keep)
+                        excluded.difference_update(op.id for op in block.ops)
+                        if not excluded:
+                            break
+                if not excluded:
+                    break
+            if excluded:
+                raise KeyError(f"unknown operations {sorted(excluded)!r}")
         surface = self._renderer.draw(state, layer)
         return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
 

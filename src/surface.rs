@@ -98,29 +98,27 @@ impl Surface {
         out
     }
     /// Composite an isolated layer. The clipping matte always comes from the base sibling.
-    pub fn over(
-        &mut self,
-        source: &Self,
-        opacity: f32,
-        mode: Mode,
-        matte: Option<&Self>,
-        parallel: bool,
-    ) {
+    pub fn over(&mut self, source: &Self, opacity: f32, mode: Mode, clip: bool, parallel: bool) {
         let t = self.side;
         let merge = |(i, target): (usize, &mut Tile)| {
             let Some(src) = &source.tiles[i] else { return };
-            if target.is_none() && opacity == 1. && mode == Mode::Normal && matte.is_none() {
-                *target = Some(Arc::clone(src));
+            if target.is_none() && (clip || mode == Mode::Erase) {
                 return;
             }
-            let mask = matte.and_then(|m| m.tiles[i].as_deref());
-            if matte.is_some() && mask.is_none() {
+            if target.is_none() && opacity == 1. && mode == Mode::Normal {
+                *target = Some(Arc::clone(src));
                 return;
             }
             let dst = Arc::make_mut(target.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])));
             for (j, p) in dst.iter_mut().enumerate() {
-                let a = opacity * mask.map_or(1., |m| m[j][3]);
-                *p = blend(*p, scale(src[j], a), mode, false);
+                // A clipped stack is isolated. Source-atop retains the base's fractional
+                // edge coverage. Erasing can only cut into this group, never the backdrop.
+                *p = blend(
+                    *p,
+                    scale(src[j], opacity),
+                    mode,
+                    clip && mode != Mode::Erase,
+                );
             }
         };
         if parallel && self.tiles.len() > 8 {

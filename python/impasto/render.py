@@ -199,21 +199,24 @@ class Renderer:
 
         def stack(ids):
             combined = Surface(*self.size) if point is None else Surface.blank_pixel()
-            base = None
-            for key in ids:
-                node = state.nodes[key]
-                if not node.visible:
-                    if not node.clip:
-                        base = None
+            i = 0
+            while i < len(ids):
+                node = state.nodes[ids[i]]
+                i += 1
+                if node.clip or not node.visible:
+                    # An orphaned clip, including one whose base is hidden, contributes nothing.
                     continue
-                if node.clip and base is None:
-                    continue
-                layer = render_layer(node)
-                combined.composite(
-                    layer, 1.0, node.mode, self.parallel, base if node.clip else None
-                )
-                if not node.clip:
-                    base = layer
+                base = render_layer(node)
+                if i < len(ids) and state.nodes[ids[i]].clip:
+                    base = base.fork()
+                    while i < len(ids) and state.nodes[ids[i]].clip:
+                        overlay = state.nodes[ids[i]]
+                        if overlay.visible:
+                            base.composite(
+                                render_layer(overlay), 1, overlay.mode, self.parallel, True
+                            )
+                        i += 1
+                combined.composite(base, 1, node.mode, self.parallel)
             return combined
 
         return stack(state.roots) if source is None else render_layer(state.nodes[source]).fork()

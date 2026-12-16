@@ -111,7 +111,7 @@ impl Surface {
         py.allow_threads(|| brush::run(self, &brush, records, tip, lock))
             .map_err(PyValueError::new_err)
     }
-    #[pyo3(signature=(source,opacity,mode,parallel,matte=None))]
+    #[pyo3(signature=(source,opacity,mode,parallel,clip=false))]
     fn composite(
         &mut self,
         py: Python<'_>,
@@ -119,16 +119,13 @@ impl Surface {
         opacity: f32,
         mode: &str,
         parallel: bool,
-        matte: Option<&Surface>,
+        clip: bool,
     ) -> PyResult<()> {
-        check(
-            compatible(self, source) && matte.is_none_or(|m| compatible(self, m)),
-            "different surface dimensions",
-        )?;
+        check(compatible(self, source), "different surface dimensions")?;
         check((0.0..=1.).contains(&opacity), "invalid opacity")?;
         let mode: Mode = serde_json::from_value(serde_json::Value::String(mode.into()))
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
-        py.allow_threads(|| self.over(source, opacity, mode, matte, parallel));
+        py.allow_threads(|| self.over(source, opacity, mode, clip, parallel));
         Ok(())
     }
     fn mask(&mut self, py: Python<'_>, mask: &[u8], opacity: f32) -> PyResult<()> {
