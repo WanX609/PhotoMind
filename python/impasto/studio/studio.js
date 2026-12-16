@@ -42,6 +42,7 @@ let playing = false, speed = 1, playTimer, toastTimer, pollError = false;
 let comparing = false, divider = .5, turn = 0, frameBusy = false, requested = false;
 let tool = "pan", scale = 1, ox = 0, oy = 0, autoFit = true, drag;
 let picture, olderPicture, thumbs, thumbKey, lastColor;
+let displayed, displayedPrior;
 const toggles = new Set();
 const labels = {normal:"正常", multiply:"正片叠底", screen:"滤色", overlay:"叠加", darken:"变暗",
   lighten:"变亮", soft_light:"柔光", add:"添加", difference:"差值", erase:"擦除"};
@@ -100,7 +101,7 @@ function updateInspector() {
   if (!scene) return;
   const current = scene.layers.find(n => n.id === focused);
   const hint = solo ? "仅此图层" : toggles.size ? "本地显示" : "只读";
-  $("info").textContent = tabs === "history" ? "只读 · 当前窗口最多显示 256 次修订"
+  $("info").textContent = tabs === "history" ? "只读 · 近期 256 次修订及当前版本和父版"
     : hint + (current ? "  /  " + (labels[current.mode] || current.mode) + "  ·  " + Math.round(current.opacity*100) + "%" + (current.mask ? "  ·  蒙版" : "") : "");
   $("reset").disabled = !solo && !toggles.size;
 }
@@ -154,22 +155,25 @@ function rows(s) {
     fragment.append(row);
   });
   $("layers").replaceChildren(fragment);
+  historyRows(s);
+  $("layersCount").textContent = s.layers.length;
+  $("total").textContent = number(s.operations) + " 个操作";
+  updateInspector();
+}
+function historyRows(s) {
   const list = document.createDocumentFragment();
   for (let n = s.history.length-1; n >= 0; n--) {
     const h = s.history[n];
     const selected = (s.revision || s.version) === h.id;
     const row = element("div","row" + (selected ? " current" : ""));
     const details = element("div","details");
-    details.append(element("strong","",h.label),element("small","",new Date(h.time).toLocaleTimeString("zh-CN",{hour12:false}) + (h.id === s.version ? "  ·  最新" : "")));
+    details.append(element("strong","",h.label),element("small","",new Date(h.time).toLocaleTimeString("zh-CN",{hour12:false}) + (h.id === s.version ? "  ·  当前版本" : "")));
     row.append(element("span","step",String(n+1).padStart(2,"0")),details);
     row.onclick = () => seek(n);
     list.append(row);
   }
   $("history").replaceChildren(list);
   $("historyCount").textContent = s.history.length;
-  $("layersCount").textContent = s.layers.length;
-  $("total").textContent = number(s.operations) + " 个操作";
-  updateInspector();
 }
 function applyThumbs() {
   if (!thumbs || !scene) return;
@@ -195,6 +199,18 @@ function scheduleThumbs() {
   },200);
 }
 
+// A pinned revision keeps its pixels. Refresh the timeline and use a recent
+// sequence number for inspection even if the last frame arrived during a seek.
+function updatePinnedHistory() {
+  if (!pinned || pinned !== scene?.revision || live.seq <= scene.seq) return false;
+  const changedHead = scene.version !== live.version;
+  const parent = previous(scene);
+  scene.seq = live.seq;
+  scene.version = live.version;
+  scene.history = live.history;
+  if (changedHead) { updateTimeline(scene); historyRows(scene); }
+  return parent !== previous(scene);
+}
 async function poll() {
   while (true) {
     try {
@@ -206,7 +222,7 @@ async function poll() {
       if (changed) {
         if (next.notice) toast(next.notice);
         if (pinned && !next.history.some(h => h.id === pinned)) pinned = "";
-        if (!pinned) await refresh();
+        if (!pinned || (!frameBusy && updatePinnedHistory())) await refresh();
       }
     } catch {
       pollError = true;
@@ -232,9 +248,11 @@ async function refresh() {
       if (!ids.has(solo)) solo = "";
       const prev = previous(s);
       if (!prev || solo) comparing = false;
+      const currentSource = query(s,pinned);
+      const priorSource = comparing ? query(s,prev,false) : null;
       const [blob,priorBlob] = await Promise.all([
-        get("frame.png?" + query(s,pinned),true),
-        comparing ? get("frame.png?" + query(s,prev,false),true) : Promise.resolve(null)
+        get("frame.png?" + currentSource,true),
+        priorSource ? get("frame.png?" + priorSource,true) : Promise.resolve(null)
       ]);
       if (stamp !== turn) continue;
       const src = URL.createObjectURL(blob);
@@ -243,6 +261,8 @@ async function refresh() {
       if (turn !== stamp) { URL.revokeObjectURL(src); continue; }
       const resized = !scene || scene.width !== s.width || scene.height !== s.height;
       scene = s;
+      displayed = currentSource;
+      displayedPrior = priorSource;
       if (resized) autoFit = true;
       art.src = src; $("overview").src = src;
       if (picture) URL.revokeObjectURL(picture);
@@ -265,6 +285,7 @@ async function refresh() {
       stage.dataset.frame = s.seq;
       stage.dataset.revision = s.revision || s.version;
       stage.dataset.status = s.status;
+      if (updatePinnedHistory()) requested = true;
     } catch (error) {
       if (error.message === "409") {
         try {
@@ -359,9 +380,12 @@ function local(e) {
   const rect = stage.getBoundingClientRect();
   return [e.clientX-rect.left,e.clientY-rect.top];
 }
-async function pick(x,y) {
+async function pick(x,y,left) {
   const target = scene;
-  const q = query(target,target.revision);
+  const q = new URLSearchParams(left ? displayedPrior : displayed);
+  if (q.has("rev") && live.history.some(h => h.id === q.get("rev"))) {
+    q.set("seq",live.seq);
+  }
   q.set("x",x); q.set("y",y);
   try {
     const {rgba} = await get("sample?"+q);
@@ -386,7 +410,7 @@ stage.onpointerdown = e => {
   else if (tool === "zoom" && !e.button) { zoom(scale*(e.altKey ? .67 : 1.5),x,y); return; }
   else if (tool === "pick" && !e.button) {
     const p = pointer(e);
-    if (p) pick(...p);
+    if (p) pick(...p, !!displayedPrior && x < divider * stage.clientWidth);
     return;
   } else drag = {type:"pan",x:x-ox,y:y-oy};
   stage.setPointerCapture(e.pointerId); stage.classList.add("drag");

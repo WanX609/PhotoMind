@@ -322,8 +322,9 @@ class Viewer:
         recent = list(islice(reversed(doc._history.values()), 256))
         if not any(r is current for r in recent):
             recent.append(current)
-            if current.parent:
-                recent.append(doc._history[current.parent])
+        # A new drawing after a long undo can be recent while its parent is not.
+        if current.parent and not any(r.id == current.parent for r in recent):
+            recent.append(doc._history[current.parent])
         with self._condition:
             seq = self._frames[-1].seq + 1 if self._frames else 1
             self._frames.append(

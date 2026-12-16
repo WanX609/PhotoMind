@@ -12,6 +12,54 @@ from impasto import Canvas
 from playwright.sync_api import sync_playwright
 
 
+def verify_comparison(browser, errors):
+    """Pick from each side, then hold a past revision while the painter keeps working."""
+    doc = Canvas(120, 80)
+    doc.fill("red")
+    red = doc.version
+    doc.fill("blue")
+    with doc.viewer() as viewer:
+        page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.set_default_timeout(12000)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(viewer.url)
+        page.wait_for_selector("#stage[data-status=committed]")
+        page.locator("#compare").click()
+        page.wait_for_selector("#divider:visible")
+        page.locator("[data-tool=pick]").click()
+        stage = page.locator("#stage")
+        bounds = stage.bounding_box()
+
+        def sample(side, rgb):
+            with page.expect_response(lambda r: r.url.startswith(viewer.url + "sample?")) as req:
+                stage.click(position={"x": bounds["width"] * side, "y": bounds["height"] / 2})
+            picked = req.value.json()
+            assert picked["rgba"] == [*rgb, 255], picked
+            page.wait_for_function(
+                'hex => document.querySelector("#hex").textContent === hex',
+                arg="#" + bytes(rgb).hex().upper(),
+            )
+
+        sample(0.36, (255, 0, 0))
+        sample(0.64, (0, 0, 255))
+        page.locator("#compare").click()
+        page.wait_for_selector("#divider", state="hidden")
+        page.locator("#prev").click()
+        page.wait_for_selector(f'#stage[data-revision="{red}"]')
+        for i in range(6):
+            doc.configure(name=f"Layer {i}")
+        page.wait_for_function(
+            'n => Number(document.getElementById("historyCount").textContent) === n',
+            arg=len(doc.history()),
+        )
+        assert stage.get_attribute("data-revision") == red
+        sample(0.64, (255, 0, 0))
+        page.locator("#follow").click()
+        page.wait_for_selector(f'#stage[data-revision="{doc.version}"]')
+        sample(0.36, (0, 0, 255))
+        page.close()
+
+
 def run(chrome, out):
     out.mkdir(exist_ok=True, parents=True)
     doc = Canvas.open("gallery/headland.impasto")
@@ -24,6 +72,7 @@ def run(chrome, out):
             headless=True,
             args=["--disable-background-networking", "--no-first-run"],
         )
+        verify_comparison(browser, errors)
         page = browser.new_page(viewport={"width": 1440, "height": 944}, locale="zh-CN")
         page.set_default_timeout(30000)
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -114,6 +163,7 @@ def run(chrome, out):
             "width": 1440,
             "phone": 390,
             "sample": swatch,
+            "split_and_pinned_pixels": "verified",
             "reconnected_to_original": doc.version == version,
             "other_browser_hosts": sorted(other_hosts),
             "errors": errors,

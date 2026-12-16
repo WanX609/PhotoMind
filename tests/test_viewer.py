@@ -27,6 +27,29 @@ def pixels(view, query=""):
         return np.asarray(png)
 
 
+def test_older_parent_available_for_comparison_after_branching():
+    c = Canvas(32, 18)
+    c.fill("navy")
+    ancestor = c.version
+    for n in range(260):
+        c.configure(name=f"Step {n}")
+    for _ in range(260):
+        c.undo()
+    assert c.version == ancestor
+    with c.viewer() as v:
+        old = [row["id"] for row in state(v)["history"]]
+        assert len(old) == len(set(old)) == 258
+        assert old[1] == ancestor
+        c.fill("white")
+        live = state(v)
+        ids = [r["id"] for r in live["history"]]
+        assert live["history"][-1]["parent"] == ancestor
+        assert len(ids) == len(set(ids)) == 257
+        assert ids[0] == ancestor
+        assert pixels(v, "?rev=" + ancestor)[0, 0].tolist() == [0, 0, 128, 255]
+        assert pixels(v)[0, 0].tolist() == [255, 255, 255, 255]
+
+
 def test_preview_rollback_reconnect_and_history():
     c = Canvas(96, 64)
     c.fill("#12405f")
