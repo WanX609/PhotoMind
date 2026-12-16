@@ -88,17 +88,17 @@ def reference(api, path, rgb, diameter, hardness, flow, scatter):
                     api.tiled_surface_tile_request_end(raw, ct.byref(r))
         api.brush_from_defaults(brush)
         h, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in rgb))
-        settings = dict(
-            radius_logarithmic=math.log(diameter / 2),
-            opaque=flow,
-            hardness=hardness,
-            opaque_linearize=0,
-            dabs_per_actual_radius=4,
-            offset_by_random=scatter * 2,
-            color_h=h,
-            color_s=s,
-            color_v=v,
-        )
+        settings = {
+            "radius_logarithmic": math.log(diameter / 2),
+            "opaque": flow,
+            "hardness": hardness,
+            "opaque_linearize": 0,
+            "dabs_per_actual_radius": 4,
+            "offset_by_random": scatter * 2,
+            "color_h": h,
+            "color_s": s,
+            "color_v": v,
+        }
         for key, value in settings.items():
             k = api.brush_setting_from_cname(key.encode())
             if k < 0:
@@ -196,7 +196,9 @@ def main():
         params = (path, col, 42, hard, flow, scatter)
         y = 68 + j * 190
         rec = report["cases"][name] = {}
-        for side, draw in enumerate((lambda: native(*params), lambda: reference(lib, *params))):
+        for side, draw in enumerate(
+            (lambda params=params: native(*params), lambda params=params: reference(lib, *params))
+        ):
             data = draw()
             rec[("impasto", "libmypaint")[side]] = stats(data, draw())
             im = Image.fromarray(data)

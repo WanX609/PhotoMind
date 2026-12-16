@@ -24,6 +24,22 @@ fn coords(p: (f32, f32)) -> bool {
     p.0.abs() < 1e7 && p.1.abs() < 1e7
 }
 
+/// Scan packed operation bounds without materializing Python objects for non-hits.
+#[pyfunction]
+fn intersections(bounds: &[u8], area: (i32, i32, i32, i32)) -> PyResult<Vec<usize>> {
+    let (records, tail) = bounds.as_chunks::<16>();
+    check(tail.is_empty(), "invalid packed rectangles")?;
+    let (x, y, right, bottom) = area;
+    Ok(records
+        .iter()
+        .enumerate()
+        .filter_map(|(i, rect)| {
+            let edge = |k: usize| i32::from_le_bytes(rect[k..k + 4].try_into().unwrap());
+            (edge(0) < right && edge(4) < bottom && edge(8) > x && edge(12) > y).then_some(i)
+        })
+        .collect())
+}
+
 #[pymethods]
 impl Surface {
     #[new]
@@ -227,6 +243,7 @@ impl Surface {
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Surface>()?;
+    m.add_function(wrap_pyfunction!(intersections, m)?)?;
     m.add("ENGINE_VERSION", 1)?;
     Ok(())
 }

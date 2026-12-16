@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 from .brush import Brush
 from .document import Document, mask_bytes
 from .geometry import cubic, ellipse, transform
-from .model import Op, overlaps, point, rect, stroke_array, stroke_op, uid
+from .model import Op, point, rect, stroke_array, stroke_op, uid
 from .model import color as rgba
 
 
@@ -61,8 +61,7 @@ class Drawing(Document):
             lock=target.alpha_lock,
             selection=self._selection,
         )
-        self._add(target.id, [op], "Stroke")
-        return op.id
+        return self._add(target.id, [op], "Stroke")[0]
 
     def strokes(
         self, paths, colors="#222222", sizes=10, *, brush="round", layer=None, seed=0, **settings
@@ -72,8 +71,7 @@ class Drawing(Document):
         ops = stroke_array(
             paths, _brush(brush, settings), sizes, colors, seed, target.alpha_lock, self._selection
         )
-        self._add(target.id, ops, "Draw strokes")
-        return [op.id for op in ops]
+        return self._add(target.id, ops, "Draw strokes")
 
     def bezier(self, p0, p1, p2, p3, *, steps=32, **kwargs):
         """Stroke a sampled cubic. The resulting path retains its individual samples."""
@@ -85,8 +83,7 @@ class Drawing(Document):
     def _shape(self, kind, box, args, layer, data=b""):
         node = self._target(layer)
         op = Op(uid(), kind, box, args, data, lock=node.alpha_lock, selection=self._selection)
-        self._add(node.id, [op], kind.title())
-        return op.id
+        return self._add(node.id, [op], kind.title())[0]
 
     def gradient(self, start, end, color1, color2, *, layer=None, radial=False):
         """Linear-light gradient over the entire layer or current selection."""
@@ -177,25 +174,36 @@ class Drawing(Document):
     def operations(self, layer=None, *, box=None, batch=None, limit=None, offset=0):
         """Query candidates, not pixel attribution. Boxes can include brush padding."""
         node = self._node(layer, paint=True)
+        if box is not None:
+            x, y = point(box[:2])
+            r, b = point(box[2:])
+            if x >= r or y >= b:
+                raise ValueError("empty operation query box")
+            box = (math.floor(x), math.floor(y), math.ceil(r), math.ceil(b))
+        if (
+            type(offset) is not int
+            or offset < 0
+            or (limit is not None and (type(limit) is not int or limit < 0))
+        ):
+            raise ValueError("offset and limit must be nonnegative integers")
         result = []
         for block in node.blocks:
             if batch is not None and block.id != batch:
                 continue
-            for op in block.ops:
-                if box is not None and not overlaps(op.bbox, box):
-                    continue
+            ops = block if box is None else (op for page in block.pages for op in page.within(box))
+            for op in ops:
                 if offset > 0:
                     offset -= 1
                     continue
                 if limit is not None and len(result) >= limit:
                     return result
-                result.append(dict(id=op.id, kind=op.kind, batch=block.id, bounds=op.bbox))
+                result.append({"id": op.id, "kind": op.kind, "batch": block.id, "bounds": op.bbox})
         return result
 
     def inspect(self, op_id):
         layer, i, j = self._locate(op_id)
         block = self._node(layer).blocks[i]
-        return dict(layer=layer, batch=block.id, **block.ops[j].info())
+        return dict(layer=layer, batch=block.id, **block[j].info())
 
     def _modify(self, ids, fn, label):
         self._ordinary()
@@ -203,27 +211,12 @@ class Drawing(Document):
         if not ids:
             return
         grouped = defaultdict(list)
-        for key in ids:
-            k, i, j = self._locate(key)
-            self._node(k, write=True)
+        for k, i, j in self._locations(ids).values():
             grouped[k, i].append(j)
         changes = []
         for (k, i), indices in grouped.items():
-            block = self._node(k).blocks[i]
-            ops = list(block.ops)
-            for j in indices:
-                ops[j] = fn(ops[j])
-            changes.append(
-                (
-                    k,
-                    i,
-                    replace(
-                        block,
-                        ops=tuple(o for o in ops if o is not None),
-                        modified=block.id is not None,
-                    ),
-                )
-            )
+            block = self._node(k, write=True).blocks[i]
+            changes.append((k, i, block.modify(indices, fn)))
         with self._change(label):
             for k, i, new in changes:
                 self._node(k).blocks[i] = new
@@ -301,8 +294,9 @@ class Drawing(Document):
     def duplicate(self, ids: Iterable[str], *, layer=None) -> list[str]:
         target = self._target(layer)
         ops = []
-        for key in [ids] if isinstance(ids, str) else ids:
-            k, i, j = self._locate(key)
-            ops.append(replace(self._node(k).blocks[i].ops[j], id=uid(), lock=target.alpha_lock))
-        self._add(target.id, ops, "Duplicate marks")
-        return [o.id for o in ops]
+        ids = (ids,) if isinstance(ids, str) else tuple(ids)
+        locations = self._locations(ids)
+        for key in ids:
+            k, i, j = locations[key]
+            ops.append(replace(self._node(k).blocks[i][j], id=uid(), lock=target.alpha_lock))
+        return self._add(target.id, ops, "Duplicate marks")

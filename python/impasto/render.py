@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
 from ._native import Surface
-from .model import Op, State, overlaps, union
+from .model import Op, State, union
 
 
 def pixels(surface, box, linear=False, parallel=True):
@@ -38,7 +38,11 @@ def apply_filter(surface, box, op, parallel):
 
 
 def items(blocks):
-    return chain.from_iterable(b.ops for b in blocks)
+    return chain.from_iterable(blocks)
+
+
+def pages(blocks):
+    return chain.from_iterable(b.pages for b in blocks)
 
 
 def _draw_key(op):
@@ -133,13 +137,17 @@ class Renderer:
                 return s
             # A generation can hold 100k marks. Its container identity changes even for
             # one edited point, so trim the unchanged operation prefix and suffix too.
-            old_ops = tuple(items(removed))
-            new_ops = tuple(items(added))
+            old_pages, new_pages = _changed(tuple(pages(removed)), tuple(pages(added)))
+            old_ops = tuple(chain.from_iterable(page.ops for page in old_pages))
+            new_ops = tuple(chain.from_iterable(page.ops for page in new_pages))
             if (
                 added
                 and removed
                 and added[-1] is blocks[-1]
                 and removed[-1] is before[-1]
+                and new_pages
+                and added[-1].pages
+                and new_pages[-1] is added[-1].pages[-1]
                 and len(new_ops) > len(old_ops)
                 and all(a is b for a, b in zip(old_ops, new_ops))
             ):
@@ -159,13 +167,13 @@ class Renderer:
             # Wet dabs read previously painted pixels. A bounded replay cannot establish
             # their incoming state, so any such layer is replayed completely.
             if (r - x) * (b - y) < 0.65 * self.full[2] * self.full[3] and not any(
-                m.reads_neighbors for m in items(blocks)
+                page.reads_neighbors for page in pages(blocks)
             ):
                 area = (x, y, r, b)
                 s = base.fork()
                 s.set_clip(area)
                 s.clear()
-                self._paint(s, (m for m in items(blocks) if overlaps(m.bbox, area)))
+                self._paint(s, (m for page in pages(blocks) for m in page.within(area)))
                 s.set_clip(self.full)
                 self.stats["incremental"] += 1
                 return s

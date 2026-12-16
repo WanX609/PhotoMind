@@ -15,7 +15,7 @@ from PIL import Image
 
 from ._native import Surface
 from .brush import MODES
-from .model import Block, Layer, Revision, State, uid
+from .model import Layer, Recording, Revision, State, uid
 from .render import Renderer, items
 
 
@@ -49,17 +49,33 @@ class Batch:
     name: str
     revision: str | None = None
     replayed: bool = False
+    replaced_ids: tuple[str, ...] = ()
 
 
-def _request_hash(target, name, marks):
+def _request_hash(target, name, marks, *, legacy=False):
     h = sha256(json.dumps([target, name]).encode())
+    resources = {}
+
+    def digest(value, encode):
+        if value is None:
+            return b""
+        key = id(value)
+        if key not in resources:
+            resources[key] = sha256(encode(value)).digest()
+        return resources[key]
+
     for op in marks:
         # The same producer may allocate new object IDs on retry.
         h.update(json.dumps([op.kind, op.args, op.lock], separators=(",", ":")).encode())
-        for buf in (op.data, op.brush.pack() if op.brush else b"", op.selection or b""):
+        if legacy:
+            brush, selection = op.brush.pack() if op.brush else b"", op.selection or b""
+        else:
+            brush = digest(op.brush, type(op.brush).pack) if op.brush else b""
+            selection = digest(op.selection, bytes)
+        for buf in (op.data, brush, selection):
             h.update(len(buf).to_bytes(8, "little"))
             h.update(buf)
-    return h.hexdigest()
+    return h.hexdigest() if legacy else "2/" + h.hexdigest()
 
 
 class Document:
@@ -91,7 +107,6 @@ class Document:
         self._epoch = 0
         self._auto = None
         self._file_versions = {}
-        self._indexes = {}
 
     @property
     def version(self) -> str:
@@ -129,7 +144,6 @@ class Document:
         if request:
             self._requests[request] = head
         self._epoch += 1
-        self._indexes.clear()
         try:
             if self._auto:
                 self.save(self._auto)
@@ -150,14 +164,12 @@ class Document:
         before = self._state
         self._state = before.clone()
         self._in_edit = True
-        self._indexes.clear()
         try:
             yield self
             self._in_edit = False
             self._commit(str(label))
         except BaseException:
             self._state = before
-            self._indexes.clear()
             self._epoch += 1
             raise
         finally:
@@ -166,7 +178,6 @@ class Document:
     @contextmanager
     def _change(self, label):
         self._check_owner()
-        self._indexes.clear()
         if self._in_edit:
             yield
         else:
@@ -178,7 +189,6 @@ class Document:
         prior = self._head, self._state, self._redo
         self._head, self._state, self._redo = head, self._history[head].state, redo
         self._epoch += 1
-        self._indexes.clear()
         try:
             if self._auto:
                 self.save(self._auto)
@@ -215,14 +225,14 @@ class Document:
         if limit is not None:
             values = values[-limit:] if limit > 0 else []
         return [
-            dict(
-                id=r.id,
-                parent=r.parent,
-                label=r.label,
-                time=r.created,
-                current=r.id == self.version,
-                restored_from=r.restored_from,
-            )
+            {
+                "id": r.id,
+                "parent": r.parent,
+                "label": r.label,
+                "time": r.created,
+                "current": r.id == self.version,
+                "restored_from": r.restored_from,
+            }
             for r in values
         ]
 
@@ -359,20 +369,20 @@ class Document:
             for k in self._children(parent):
                 n = self._node(k)
                 result.append(
-                    dict(
-                        id=k,
-                        parent=parent,
-                        name=n.name,
-                        group=n.children is not None,
-                        visible=n.visible,
-                        locked=n.locked,
-                        mode=n.mode,
-                        opacity=n.opacity,
-                        clip=n.clip,
-                        mask=n.mask is not None,
-                        alpha_lock=n.alpha_lock,
-                        count=n.count,
-                    )
+                    {
+                        "id": k,
+                        "parent": parent,
+                        "name": n.name,
+                        "group": n.children is not None,
+                        "visible": n.visible,
+                        "locked": n.locked,
+                        "mode": n.mode,
+                        "opacity": n.opacity,
+                        "clip": n.clip,
+                        "mask": n.mask is not None,
+                        "alpha_lock": n.alpha_lock,
+                        "count": n.count,
+                    }
                 )
                 if n.children is not None:
                     collect(k)
@@ -388,9 +398,8 @@ class Document:
     def tag(self, name, ids):
         """Associate arbitrary cross-layer operation IDs. An empty list clears a tag."""
         self._ordinary()
-        ids = tuple(dict.fromkeys(ids))
-        for key in ids:
-            self._locate(key)
+        ids = tuple(dict.fromkeys([ids] if isinstance(ids, str) else ids))
+        self._locations(ids)
         with self._change("Tag " + str(name)):
             if ids:
                 self._state.tags[str(name)] = ids
@@ -401,18 +410,33 @@ class Document:
         return self._state.tags.copy()
 
     def _locate(self, key):
-        if not self._indexes:
-            for node in self._state.nodes.values():
-                for i, block in enumerate(node.blocks):
-                    for j, op in enumerate(block.ops):
-                        self._indexes[op.id] = (node.id, i, j)
-        if key not in self._indexes:
-            raise KeyError(f"unknown operation {key!r}")
-        return self._indexes[key]
+        for node in self._state.nodes.values():
+            for i, block in enumerate(node.blocks):
+                for j, page in enumerate(block.pages):
+                    at = page.lookup.get(key)
+                    if at is not None:
+                        return node.id, i, (j, at)
+        raise KeyError(f"unknown operation {key!r}")
+
+    def _locations(self, keys):
+        """Walk pages once for large selections without a document-wide mutable index."""
+        if len(keys) < 4:
+            return {key: self._locate(key) for key in keys}
+        wanted = set(keys)
+        found = {}
+        for node in self._state.nodes.values():
+            for i, block in enumerate(node.blocks):
+                for j, page in enumerate(block.pages):
+                    for key in wanted.intersection(page.lookup.keys()):
+                        found[key] = node.id, i, (j, page.lookup[key])
+                        wanted.remove(key)
+                    if not wanted:
+                        return found
+        raise KeyError(f"unknown operation {next(iter(wanted))!r}")
 
     def batches(self, layer=None):
         return [
-            dict(id=b.id, name=b.name, modified=b.modified, count=len(b.ops))
+            {"id": b.id, "name": b.name, "modified": b.modified, "count": len(b)}
             for b in self._node(layer).blocks
             if b.id
         ]
@@ -430,10 +454,27 @@ class Document:
     ):
         """Generate into one isolated batch. On replacement, reads start without the old marks."""
         self._idle()
-        node = self._node(layer, write=True, paint=True)
         if request_id is not None and (not isinstance(request_id, str) or not request_id):
             raise ValueError("request_id must be a nonempty string")
         retry = self._requests.get(request_id)
+        current = self._state
+        try:
+            # A producer may pick colors from its input. An idempotent retry must see that
+            # same input even after subsequent painting, undo, or a change of active layer.
+            if retry:
+                prior = self._history[retry]
+                self._state = self._history[prior.parent].state
+                self._epoch += 1
+            with self._record(name, layer, replace, overwrite, base, request_id, retry) as receipt:
+                yield receipt
+        finally:
+            if retry:
+                self._state = current
+                self._epoch += 1
+
+    @contextmanager
+    def _record(self, name, layer, replace, overwrite, base, request_id, retry):
+        node = self._node(layer, write=True, paint=True)
         if not retry and base is not None and base != self.version:
             raise ConflictError("stale base revision")
         if overwrite and base != self.version and not retry:
@@ -447,33 +488,49 @@ class Document:
             if not retry and old.modified and not overwrite:
                 raise ConflictError("batch has manual edits. Inspect before replacing.")
             if not retry and self._state.tags:
-                self._check_refs({o.id for o in old.ops})
+                self._check_refs({o.id for o in old})
         batch = Batch(replace or uid(), node.id, str(name))
+        if replace is not None:
+            batch.replaced_ids = tuple(op.id for op in old)
+        previous_marks = None
+        if retry:
+            prior = self._history[retry]
+            prior_key, prior_hash = prior.digest.split(":", 1)
+            previous_marks = next(
+                (b for b in prior.state.nodes[node.id].blocks if b.id == prior_key), None
+            )
+            if previous_marks is None:
+                raise ConflictError("request ID reused for another target")
+            batch.id = prior_key
+            batch.replayed = True
         before = self._state
         self._state = before.clone()
         target = self._node(node.id)
         if replace is not None:
             del target.blocks[index]
         self._in_edit = True
-        marks = []
-        self._pending = (batch, index, marks)
-        self._indexes.clear()
+        recording = Recording(previous_marks)
+        self._pending = (batch, index, recording)
         try:
             yield batch
             self._in_edit = False
             self._pending = None
+            marks = recording.freeze(batch.id, batch.name)
             digest = None
             if request_id:
-                digest = _request_hash([batch.layer, replace], batch.name, marks)
+                digest = _request_hash(
+                    [batch.layer, replace],
+                    batch.name,
+                    marks,
+                    legacy=bool(retry and not prior_hash.startswith("2/")),
+                )
             if retry:
-                prior = self._history[retry]
-                prior_key, prior_hash = prior.digest.split(":", 1)
                 if digest != prior_hash:
                     raise ConflictError("request ID reused with different content")
-                batch.id, batch.revision, batch.replayed = prior_key, retry, True
+                batch.revision = retry
                 self._state = before
             else:
-                target.blocks.insert(index, Block(tuple(marks), batch.id, batch.name))
+                target.blocks.insert(index, marks)
                 self._commit(
                     batch.name,
                     request=request_id,
@@ -487,14 +544,13 @@ class Document:
         finally:
             self._in_edit = False
             self._pending = None
-            self._indexes.clear()
 
     def _display_state(self):
         if self._pending is None:
             return self._state
         batch, i, marks = self._pending
         state = self._state.clone()
-        state.nodes[batch.layer].blocks.insert(i, Block(tuple(marks), batch.id, batch.name))
+        state.nodes[batch.layer].blocks.insert(i, marks.freeze(batch.id, batch.name))
         return state
 
     def _target(self, key):
@@ -507,13 +563,21 @@ class Document:
 
     def _add(self, layer, ops, label):
         if not ops:
-            return
+            return []
         with self._change(label):
             target = self._target(layer)
             if self._pending:
-                self._pending[2].extend(ops)
+                ops = self._pending[2].extend(ops)
             else:
-                target.blocks.append(Block(tuple(ops)))
+                recording = Recording()
+                if target.blocks:
+                    last = target.blocks[-1]
+                    if last.id is None and len(last.pages) == 1 and len(last) + len(ops) <= 32:
+                        recording.extend(last.pages[0].ops)
+                        target.blocks.pop()
+                recording.extend(ops)
+                target.blocks.append(recording.freeze())
+        return [op.id for op in ops]
 
     def save(self, path):
         from .storage import save

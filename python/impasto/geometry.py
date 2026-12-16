@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 from bisect import bisect_left
 from collections.abc import Iterable, Sequence
@@ -139,7 +140,7 @@ def resample(path: Iterable[Sequence[float]], spacing: float) -> list[Point]:
         return [points[0]]
 
     cumulative = [0.0]
-    for previous, current in zip(points, points[1:]):
+    for previous, current in itertools.pairwise(points):
         segment = math.hypot(
             current[0] - previous[0],
             current[1] - previous[1],
@@ -206,7 +207,7 @@ def smooth(
 
     for _ in range(rounds):
         refined = [points[0]]
-        for left, right in zip(points, points[1:]):
+        for left, right in itertools.pairwise(points):
             refined.append(_blend(left, right, 0.75, 0.25, "smooth"))
             refined.append(_blend(left, right, 0.25, 0.75, "smooth"))
         refined.append(points[-1])

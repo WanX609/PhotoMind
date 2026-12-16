@@ -86,3 +86,55 @@ def test_cannot_modify_unrelated_layer_inside_batch():
     with pytest.raises(RuntimeError), c.batch():
         c.configure(opacity=0.5)
     assert not c.read().any()
+
+
+def test_retry_reads_original_inputs_after_overpainting_and_reopening(tmp_path):
+    c = Canvas(110, 82)
+    c.fill("navy")
+    layer = c.layer("haze")
+    base = c.version
+    with c.batch("sampled", request_id="same") as first:
+        color = c.sample(30, 30)
+        ids = c.strokes([[(30, 30)], [(48, 30)]], colors=[color, "orange"], sizes=10)
+    c.configure(layer, locked=True)
+    c.layer("water")
+    c.fill("red")
+    c.save(tmp_path / "retry.impasto")
+    c = Canvas.open(tmp_path / "retry.impasto")
+    latest = c.summary()
+    with c.batch("sampled", request_id="same", base=base) as second:
+        assert second.id == first.id
+        assert c.sample(30, 30) == color
+        assert (
+            c.strokes([[(30, 30)], [(48, 30)]], colors=[c.sample(30, 30), "orange"], sizes=10)
+            == ids
+        )
+    assert second.replayed and second.revision == first.revision
+    assert c.summary() == latest
+    assert c.sample(30, 30) == (255, 0, 0, 255)
+    with pytest.raises(ConflictError), c.batch("sampled", request_id="same"):
+        c.fill("red")
+    assert c.summary() == latest
+
+
+def test_replacement_receipt_and_paginated_edits():
+    c = Canvas(160, 160)
+    with c.batch("dots") as first:
+        ids = c.strokes(np.full((600, 1, 2), 21), sizes=4, colors="teal")
+    with c.batch("new dots", replace=first.id) as second:
+        fresh = c.strokes(np.full((900, 1, 2), 81), sizes=5, colors="purple")
+    assert second.replaced_ids == tuple(ids)
+    selected = fresh[::7]
+    c.update(selected, color="white")
+    assert c.inspect(selected[-1])["color"] == (255, 255, 255, 255)
+    assert c.inspect(fresh[1])["color"] != (255, 255, 255, 255)
+    c.delete(fresh[128:384])
+    assert len(c.operations(batch=first.id)) == 644
+    assert c.operations(box=(81.2, 80, 85, 89), offset=127, limit=2)[1]["id"] == fresh[384]
+    extra = c.duplicate([fresh[-1], fresh[0], fresh[1], fresh[2], fresh[3]])
+    assert c.inspect(extra[1])["color"] == (255, 255, 255, 255)
+    with pytest.raises(KeyError):
+        c.delete([*extra, "missing"])
+    assert c.inspect(extra[1])["id"] == extra[1]
+    with pytest.raises(ValueError):
+        c.operations(box=(23, 23, 22, 25))

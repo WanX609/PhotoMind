@@ -118,7 +118,7 @@ def stop(*args):
 storage._publish=stop
 c.save(sys.argv[1])
 """
-    result = subprocess.run([sys.executable, "-c", script, str(file)], timeout=30)
+    result = subprocess.run([sys.executable, "-c", script, str(file)], timeout=30, check=False)
     assert result.returncode == 71
     d = Canvas.open(file)
     assert d.version == c.version
@@ -158,3 +158,67 @@ def test_content_addressed_page_reuse(tmp_path):
         assert db.execute("select count(*) from objects where kind='page'").fetchone() == (9,)
         assert db.execute("pragma integrity_check").fetchone() == ("ok",)
     assert Canvas.open(p).inspect(ids[420])["color"] == (255, 255, 0, 255)
+
+
+def test_initial_publish_is_atomic_and_respects_other_creators(tmp_path, monkeypatch):
+    c = Canvas(81, 126)
+    c.fill("orange")
+    path = tmp_path / "race.impasto"
+    publish = storage._publish
+
+    def race(db, doc, token):
+        publish(db, doc, token)
+        assert not path.exists()
+        path.write_bytes(b"reserved by another creator")
+
+    monkeypatch.setattr(storage, "_publish", race)
+    with pytest.raises(ConflictError):
+        c.save(path)
+    assert path.read_bytes() == b"reserved by another creator"
+
+
+def test_process_exit_during_first_save_leaves_no_empty_target(tmp_path):
+    path = tmp_path / "new.impasto"
+    script = """
+import sys, os
+from impasto import Canvas, storage
+c=Canvas(160,100)
+c.fill("orange")
+storage._publish=lambda *a: os._exit(72)
+c.save(sys.argv[1])
+"""
+    result = subprocess.run([sys.executable, "-c", script, str(path)], timeout=30, check=False)
+    assert result.returncode == 72 and not path.exists()
+    c = Canvas(80, 80)
+    c.fill("red")
+    c.save(path)
+    assert Canvas.open(path).sample(1, 1) == (255, 0, 0, 255)
+
+
+def test_cross_file_page_reuse_and_partial_failure(tmp_path, monkeypatch):
+    c = Canvas(320, 120)
+    c.fill("coral")
+    with c.batch("scatter"):
+        ids = c.strokes(np.random.default_rng(32).uniform(0, 100, (1025, 1, 2)), brush="pencil")
+    first, second = tmp_path / "first.impasto", tmp_path / "second.impasto"
+    c.save(first)
+    version = c.version
+    c = Canvas.open(first)
+    old = c.read()
+    c.update(ids[-2:], color="orange", size=18)
+    with monkeypatch.context() as patch:
+
+        def fail(*_):
+            raise sqlite3.OperationalError("failed publication")
+
+        patch.setattr(storage, "_publish", fail)
+        with pytest.raises(sqlite3.OperationalError):
+            c.save(second)
+    assert not second.exists()
+    c.save(second)
+    d = Canvas.open(second)
+    np.testing.assert_array_equal(d.read(), c.read())
+    np.testing.assert_array_equal(d.read(revision=version), old)
+    assert Canvas.open(first).version == version
+    c.save(first)
+    np.testing.assert_array_equal(Canvas.open(first).read(), c.read())

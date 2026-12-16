@@ -82,7 +82,7 @@ def test_omission_is_read_only_even_with_tags_hidden_marks_and_masks():
     assert change["max_delta"] == 255
     assert change["count"] == np.any(shown.diff(removed), axis=2).sum()
     assert change["bounds"] == (33, 142, 49, 158)
-    assert removed.changes(shown, (0, 0, 5, 5)) == dict(bounds=None, count=0, max_delta=0)
+    assert removed.changes(shown, (0, 0, 5, 5)) == {"bounds": None, "count": 0, "max_delta": 0}
     with pytest.raises(KeyError):
         c.snapshot(without=["unknown", b])
     np.testing.assert_array_equal(shown.read(), c.read())
@@ -113,3 +113,25 @@ def test_child_view_after_authorized_writes_retains_snapshot():
     assert child.sample(5, 6)[3] == 0
     child.stroke([(5, 6)], "red")
     assert c.sample(7, 8)[0] == 255
+
+
+def test_nested_fractional_crop_keeps_mapping_and_filter_modes():
+    c = Canvas(197, 163)
+    c.gradient((0, 0), (197, 56), "#280400", "#caff93")
+    v = c.view((7, 13, 192, 159), size=(31, 42))
+    a = v.crop((1, 2, 30, 18), size=(29, 16))
+    b = a.crop((1, 2, 26, 13), size=(100, 44))
+    x, y = b.to_canvas(43.5, 27)
+    assert (x, y) == pytest.approx(v.to_canvas(2 + 43.5 / 4, 4 + 27 / 4))
+    assert b.to_local(x, y) == pytest.approx((43.5, 27))
+    assert b.sample(43.5, 27) == c.sample(x, y)
+    assert b.sample(43.5, 27, filtered=True) == b.image().getpixel((43, 27))
+    assert v.sample(0, 0, filtered=True) != v.sample(0, 0)
+    b.image().putpixel((43, 27), (0, 0, 0, 0))
+    assert b.sample(43, 27, filtered=True)[3] == 255
+    b.stroke([(43.5, 27)], "magenta", 10)
+    assert c.sample(x, y) == (255, 0, 255, 255)
+    with pytest.raises(ValueError):
+        v.sample(31, 2)
+    with pytest.raises(ValueError):
+        c.view(size=-1)

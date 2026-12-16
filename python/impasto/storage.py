@@ -7,8 +7,10 @@ resolution or dependency on Python generators in the file format.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import struct
+import tempfile
 import zlib
 from contextlib import closing
 from dataclasses import fields
@@ -18,11 +20,10 @@ from pathlib import Path
 from ._native import ENGINE_VERSION
 from .brush import MODES, Brush
 from .document import ConflictError
-from .model import HEADER, POINT, Block, Layer, Op, Revision, State, uid
+from .model import HEADER, POINT, Block, Layer, Op, Page, Revision, State, uid
 
 APP_ID = 0x494D5031
 FORMAT = 1
-PAGE_SIZE = 128
 LAYER_ATTRS = tuple(f.name for f in fields(Layer) if f.name not in ("mask", "blocks"))
 MAX_BYTES = 540_000_000
 
@@ -81,11 +82,21 @@ class _Writer:
     def asset(self, value):
         return self.ref("asset", value, bytes)
 
-    def page(self, ops):
+    def page(self, page):
+        # Check this particular database. Save As may be writing to a different file.
+        key = page.digest
+        if key and (
+            key in self.known
+            or self.db.execute(
+                "SELECT 1 FROM objects WHERE digest=? AND kind='page'", (key,)
+            ).fetchone()
+        ):
+            self.known.add(key)
+            return key
         # Variable metadata is inspectable JSON. Stroke samples are raw little-endian floats.
         raw = bytearray()
         entries = []
-        for op in ops:
+        for op in page.ops:
             brush = self.ref("brush", op.brush, Brush.pack)
             asset = self.asset(op.data) if op.kind == "raster" else None
             n = 0 if asset else len(op.data)
@@ -105,12 +116,11 @@ class _Writer:
             if n:
                 raw.extend(op.data)
         head = _json(entries)
-        return self.put("page", struct.pack("<I", len(head)) + head + raw)
+        page.digest = self.put("page", struct.pack("<I", len(head)) + head + raw)
+        return page.digest
 
     def encode_block(self, block):
-        pages = [
-            self.page(block.ops[i : i + PAGE_SIZE]) for i in range(0, len(block.ops), PAGE_SIZE)
-        ]
+        pages = [self.page(page) for page in block.pages]
         return _json([block.id, block.name, block.modified, pages])
 
     def state(self, state):
@@ -146,7 +156,7 @@ class _Reader:
     def mask(self, key):
         return self.asset(key, self.size[0] * self.size[1])
 
-    def page(self, data):
+    def page(self, data, digest):
         length = struct.unpack_from("<I", data)[0]
         start = 4 + length
         entries = json.loads(data[4:start])
@@ -177,12 +187,15 @@ class _Reader:
             result.append(Op(key, kind, tuple(box), args, payload, brush, lock, self.mask(sel)))
         if start != len(data):
             raise ValueError("trailing page data")
-        return tuple(result)
+        return Page(result, digest)
 
     def block(self, data):
         key, name, modified, pages = json.loads(data)
         return Block(
-            tuple(o for p in pages for o in self.get("page", p, self.page)), key, name, modified
+            tuple(self.get("page", p, lambda data, key=p: self.page(data, key)) for p in pages),
+            key,
+            name,
+            modified,
         )
 
     def layer(self, data):
@@ -259,58 +272,65 @@ def _publish(db, doc, token):
     )
 
 
+def _persist(doc, path, token, *, created):
+    mode = "rwc" if created else "rw"
+    with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True, timeout=5)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA synchronous=FULL")
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            if created:
+                _initialize(db)
+            else:
+                prior, meta = _metadata(db)
+                if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
+                    raise ConflictError("file changed since open/save. Use a new path or reload.")
+            known = {r[0] for r in db.execute("SELECT id FROM revisions")}
+            writer = _Writer(db)
+            for rev in doc._history.values():
+                if rev.id in known:
+                    continue
+                root = writer.state(rev.state)
+                data = _json(
+                    [
+                        rev.id,
+                        rev.parent,
+                        rev.label,
+                        rev.created,
+                        root,
+                        rev.restored_from,
+                        rev.request,
+                        rev.digest,
+                    ]
+                )
+                db.execute(
+                    "INSERT INTO revisions VALUES (?,?,?)",
+                    (rev.id, data, _hash("revision", data)),
+                )
+            _publish(db, doc, token)
+
+
 def save(doc, path: Path):
     path = path.resolve()
-    # Reserve new names exclusively; never repurpose a foreign database or overwrite another writer.
-    created = False
-    try:
-        with path.open("xb"):
-            created = True
-    except FileExistsError:
+    token = uid()
+    if path.exists():
         if path not in doc._file_versions:
             raise ConflictError("target exists. Open that project or choose a new path.")
-    token = uid()
-    try:
-        with closing(sqlite3.connect(path, timeout=5)) as db:
-            db.execute("PRAGMA trusted_schema=OFF")
-            db.execute("PRAGMA synchronous=FULL")
-            with db:
-                db.execute("BEGIN IMMEDIATE")
-                if created:
-                    _initialize(db)
+        _persist(doc, path, token, created=False)
+    else:
+        # A crash before the first SQLite commit must not leave an empty file under the
+        # requested name. Publish a closed file on the same volume, without replacing
+        # a concurrently created document. Later saves use normal SQLite transactions.
+        with tempfile.TemporaryDirectory(prefix=".impasto-", dir=path.parent) as folder:
+            staging = Path(folder) / "new.impasto"
+            _persist(doc, staging, token, created=True)
+            try:
+                if os.name == "nt":
+                    os.rename(staging, path)
                 else:
-                    prior, meta = _metadata(db)
-                    if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
-                        raise ConflictError(
-                            "file changed since open/save. Use a new path or reload."
-                        )
-                known = {r[0] for r in db.execute("SELECT id FROM revisions")}
-                writer = _Writer(db)
-                for rev in doc._history.values():
-                    if rev.id in known:
-                        continue
-                    root = writer.state(rev.state)
-                    data = _json(
-                        [
-                            rev.id,
-                            rev.parent,
-                            rev.label,
-                            rev.created,
-                            root,
-                            rev.restored_from,
-                            rev.request,
-                            rev.digest,
-                        ]
-                    )
-                    db.execute(
-                        "INSERT INTO revisions VALUES (?,?,?)",
-                        (rev.id, data, _hash("revision", data)),
-                    )
-                _publish(db, doc, token)
-    except BaseException:
-        if created:
-            path.unlink(missing_ok=True)
-        raise
+                    os.link(staging, path)
+            except FileExistsError as exc:
+                raise ConflictError("another writer created the target file") from exc
     doc._file_versions[path] = token
 
 

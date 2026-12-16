@@ -7,11 +7,13 @@ import struct
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from itertools import chain
 from uuid import uuid4
 
 import numpy as np
 from PIL import ImageColor
 
+from ._native import intersections
 from .brush import Brush
 
 HEADER = struct.Struct("<If4BI")
@@ -84,7 +86,7 @@ class Op:
         return self.kind == "filter" or bool(self.brush and self.brush.wet)
 
     def info(self):
-        result = dict(id=self.id, kind=self.kind, bounds=self.bbox)
+        result = {"id": self.id, "kind": self.kind, "bounds": self.bbox}
         if self.kind == "stroke":
             _, size, r, g, b, a, seed = HEADER.unpack_from(self.data)
             result.update(
@@ -99,14 +101,97 @@ class Op:
         return result
 
 
-@dataclass(frozen=True, slots=True)
-class Block:
-    """An anonymous paint page or a named, replaceable generation."""
+PAGE_SIZE = 128
+_BOX = struct.Struct("<iiii")
 
-    ops: tuple[Op, ...]
+
+class Page:
+    """Shared run of immutable marks. Its optional digest describes the exact persisted data."""
+
+    __slots__ = ("_bounds", "digest", "lookup", "ops", "reads_neighbors")
+
+    def __init__(self, ops, digest=None):
+        self.ops = tuple(ops)
+        if not 1 <= len(self.ops) <= PAGE_SIZE:
+            raise ValueError("empty or oversized operation page")
+        self.lookup = {op.id: j for j, op in enumerate(self.ops)}
+        if len(self.lookup) != len(self.ops):
+            raise ValueError("duplicate operation ID")
+        self.reads_neighbors = any(op.reads_neighbors for op in self.ops)
+        self._bounds = (
+            b"".join(_BOX.pack(*op.bbox) for op in self.ops) if len(self.ops) >= 24 else None
+        )
+        self.digest = digest
+
+    def within(self, box):
+        if self._bounds is not None:
+            return (self.ops[j] for j in intersections(self._bounds, box))
+        return (op for op in self.ops if overlaps(op.bbox, box))
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class Block:
+    """A recording or generation. Unchanged pages are shared across revisions."""
+
+    pages: tuple[Page, ...]
     id: str | None = None
     name: str = ""
     modified: bool = False
+
+    def __iter__(self):
+        return chain.from_iterable(p.ops for p in self.pages)
+
+    def __len__(self):
+        return sum(len(p.ops) for p in self.pages)
+
+    def __getitem__(self, index):
+        page, offset = index
+        return self.pages[page].ops[offset]
+
+    def modify(self, indices, fn):
+        changes = {}
+        for i, j in indices:
+            if i not in changes:
+                changes[i] = list(self.pages[i].ops)
+            changes[i][j] = fn(changes[i][j])
+        pages = list(self.pages)
+        for i, ops in changes.items():
+            keep = tuple(op for op in ops if op is not None)
+            pages[i] = Page(keep) if keep else None
+        return replace(self, pages=tuple(p for p in pages if p), modified=self.id is not None)
+
+
+class Recording:
+    """Seal full pages once. A live read can only need a fresh copy of the tail."""
+
+    def __init__(self, previous=None):
+        self.sealed = []
+        self.tail = []
+        self.previous = iter(previous) if previous is not None else None
+
+    def extend(self, ops):
+        if self.previous is not None:
+            # Map provisional calls to the original IDs. A digest check at commit still
+            # rejects changed or extra operations, even if the call grouping differs.
+            ops = [replace(op, id=next(self.previous, op).id) for op in ops]
+        start = 0
+        if self.tail:
+            start = min(PAGE_SIZE - len(self.tail), len(ops))
+            self.tail.extend(ops[:start])
+            if len(self.tail) == PAGE_SIZE:
+                self.sealed.append(Page(self.tail))
+                self.tail.clear()
+        while start + PAGE_SIZE <= len(ops):
+            self.sealed.append(Page(ops[start : start + PAGE_SIZE]))
+            start += PAGE_SIZE
+        self.tail.extend(ops[start:])
+        return ops
+
+    def freeze(self, key=None, name=""):
+        pages = tuple(self.sealed)
+        if self.tail:
+            pages += (Page(self.tail),)
+        return Block(pages, key, name)
 
 
 @dataclass(slots=True)
@@ -132,7 +217,7 @@ class Layer:
 
     @property
     def count(self):
-        return sum(len(b.ops) for b in self.blocks)
+        return sum(map(len, self.blocks))
 
 
 @dataclass(slots=True)

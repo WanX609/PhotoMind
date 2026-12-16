@@ -27,6 +27,12 @@ MODES = (
 )
 
 
+@lru_cache(maxsize=256)
+def _settings(pairs):
+    # Cache scalar parameters only. Tips can occupy up to 16 MiB each.
+    return json.dumps(dict(pairs), sort_keys=True, separators=(",", ":"))
+
+
 @dataclass(frozen=True, slots=True)
 class Brush:
     """A reusable tip. Angles are degrees clockwise in canvas space, spacing is in diameters.
@@ -127,13 +133,8 @@ class Brush:
             image = ImageOps.invert(image)
         return cls(shape="tip", tip_width=w, tip_height=h, tip=image.tobytes(), **settings)
 
-    @lru_cache(maxsize=256)
     def settings(self) -> str:
-        return json.dumps(
-            {k: getattr(self, k) for k in self.__slots__ if k != "tip"},
-            sort_keys=True,
-            separators=(",", ":"),
-        )
+        return _settings(tuple((k, getattr(self, k)) for k in self.__slots__ if k != "tip"))
 
     def pack(self) -> bytes:
         return json.dumps(

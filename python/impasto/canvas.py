@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import os
 import tempfile
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -90,9 +89,11 @@ class Snapshot:
                     max(right, x + int(cols[-1]) + 1),
                     max(bottom, j + int(rows[-1]) + 1),
                 )
-        return dict(
-            count=count, bounds=(left, top, right, bottom) if count else None, max_delta=peak
-        )
+        return {
+            "count": count,
+            "bounds": (left, top, right, bottom) if count else None,
+            "max_delta": peak,
+        }
 
 
 class View:
@@ -105,31 +106,50 @@ class View:
         self._epoch = canvas._epoch
         self.box = box
         self.size = size
+        self._preview = None
         x, y, r, b = box
         self.scale = ((r - x) / size[0], (b - y) / size[1])
 
+    def _filtered(self):
+        if self._preview is None:
+            x, y, r, b = self.box
+            left, top = math.floor(x), math.floor(y)
+            bounds = (left, top, math.ceil(r), math.ceil(b))
+            im = self.snapshot.image(bounds)
+            if im.size != self.size or bounds != self.box:
+                sample_box = (x - left, y - top, r - left, b - top)
+                im = im.resize(self.size, Image.Resampling.LANCZOS, box=sample_box)
+            self._preview = im
+        return self._preview
+
     def image(self):
-        im = self.snapshot.image(self.box)
-        if im.size != self.size:
-            im = im.resize(self.size, Image.Resampling.LANCZOS)
-        return im
+        """Return a copy of this view's filtered preview."""
+        return self._filtered().copy()
 
     def to_canvas(self, x, y):
         x, y = point((x, y))
         return self.box[0] + x * self.scale[0], self.box[1] + y * self.scale[1]
 
-    def sample(self, x, y):
-        """Read the original pixel, without downsampled preview interpolation."""
+    def to_local(self, x, y):
+        """Map a canvas point back into this view, without rounding."""
+        x, y = point((x, y))
+        return (x - self.box[0]) / self.scale[0], (y - self.box[1]) / self.scale[1]
+
+    def sample(self, x, y, *, filtered=False):
+        """Read the original pixel, or the visible preview color if filtered=True."""
+        x, y = point((x, y))
+        if not (0 <= x < self.size[0] and 0 <= y < self.size[1]):
+            raise ValueError("sample outside view")
+        if filtered:
+            return self._filtered().getpixel((math.floor(x), math.floor(y)))
         return self.snapshot.sample(*self.to_canvas(x, y))
 
     def crop(self, box, *, size=None):
         x, y, r, b = _box(box, self.size)
         left, top = self.to_canvas(x, y)
         right, bottom = self.to_canvas(r, b)
-        source = _box(
-            (math.floor(left), math.floor(top), math.ceil(right), math.ceil(bottom)),
-            self.snapshot.size,
-        )
+        # Preserve fractional edges. Rounding here drifts at every nested crop.
+        source = (left, top, min(right, self.box[2]), min(bottom, self.box[3]))
         v = View(self._canvas, self.snapshot, source, _view_size(source, size))
         v._epoch = self._epoch
         v.version = self.version
@@ -158,8 +178,10 @@ class View:
 def _view_size(box, size):
     x, y, r, b = box
     if size is None:
-        return r - x, b - y
+        return max(1, round(r - x)), max(1, round(b - y))
     if isinstance(size, int):
+        if size < 1:
+            raise ValueError("view size must be positive")
         scale = size / max(r - x, b - y)
         size = (max(1, round((r - x) * scale)), max(1, round((b - y) * scale)))
     w, h = map(int, size)
@@ -184,10 +206,14 @@ class Canvas(Drawing):
             state = state.clone()
             for node in state.nodes.values():
                 for i, block in enumerate(node.blocks):
-                    if any(op.id in excluded for op in block.ops):
-                        keep = tuple(op for op in block.ops if op.id not in excluded)
-                        node.blocks[i] = replace(block, ops=keep)
-                        excluded.difference_update(op.id for op in block.ops)
+                    matches = [
+                        (j, page.lookup[k])
+                        for j, page in enumerate(block.pages)
+                        for k in excluded.intersection(page.lookup)
+                    ]
+                    if matches:
+                        node.blocks[i] = block.modify(matches, lambda _: None)
+                        excluded.difference_update(block[key].id for key in matches)
                         if not excluded:
                             break
                 if not excluded:
@@ -249,16 +275,16 @@ class Canvas(Drawing):
         return report
 
     def summary(self):
-        return dict(
-            size=self.size,
-            revision=self.version,
-            active=self.active,
-            history=len(self._history),
-            undo=self._history[self._head].parent is not None,
-            redo=bool(self._redo),
-            layers=self.layers(),
-            tags=list(self._state.tags),
-        )
+        return {
+            "size": self.size,
+            "revision": self.version,
+            "active": self.active,
+            "history": len(self._history),
+            "undo": self._history[self._head].parent is not None,
+            "redo": bool(self._redo),
+            "layers": self.layers(),
+            "tags": list(self._state.tags),
+        }
 
     def clear_cache(self):
         self._renderer.clear()
