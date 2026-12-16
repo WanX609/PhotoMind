@@ -4,6 +4,7 @@ from . import geometry
 from .brush import PRESETS, Brush, Conversion, import_myb
 from .canvas import Canvas, Snapshot, View
 from .document import ConflictError
+from .viewer import Viewer
 
 __version__ = "0.4.0"
 __all__ = [
@@ -14,6 +15,7 @@ __all__ = [
     "Conversion",
     "Snapshot",
     "View",
+    "Viewer",
     "geometry",
     "import_myb",
 ]

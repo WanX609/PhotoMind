@@ -1,0 +1,38 @@
+# 实时观看
+
+![打开海岬的只读工作台](studio.png)
+
+在一个终端运行下面的命令，用默认浏览器观看已经保存的工程。改画程序在其他进程保存后，页面会自动重新读取。关闭浏览器不会打断创作，Ctrl+C 结束本地服务。
+
+```powershell
+.\.venv\Scripts\python.exe -c "from impasto import Viewer; Viewer.watch('gallery/headland.impasto', open_browser=True).wait()"
+```
+
+要看见保存之前的绘画过程，把 Viewer 接在画布会话上。以下示例分批添加星光，预览期间标记为暂存。取消或异常退出批次时，观看者会看到最近一次提交。提交、撤销和重做都会推送画面状态。
+
+```python
+from impasto import Canvas
+import numpy as np
+import time
+
+c = Canvas(960, 540)
+c.gradient((0, 0), (0, 540), "#17162e", "#e08f79")
+rng = np.random.default_rng(93)
+with c.viewer(title="晚星", open_browser=True) as viewer:
+    print(viewer.url)
+    c.layer("星光")
+    with c.batch("星群"):
+        for step in range(36):
+            pts = rng.uniform((0, 0), (960, 355), (24, 1, 2))
+            c.strokes(pts, "#fff3c6", rng.uniform(1, 5, len(pts)), brush="soft")
+            time.sleep(.15)
+    viewer.wait()
+```
+
+- 滚轮缩放，拖动画布，`0` 适应窗口，`1` 原始大小。按 `I` 点选工程像素，点击色值复制。取色以当前图层显示状态和原始工程分辨率为准。
+- 点击眼睛图标仅改变本页的图层显隐，双击图层单独查看，右上角还原。历史页和进度条浏览近期提交，空格播放，`C` 与父版本左右对比，`L` 返回实时画面。拨动时间轴不改变工程的撤销位置。
+- 默认只监听 `127.0.0.1` 的随机端口，会话链接含随机凭据。有链接的本机使用者能查看画面和历史。不要转发链接。页面不提供写入、执行脚本或浏览磁盘的接口。页面资源随包安装。
+- `fps=8` 限制发布暂存状态的频率，实际帧率还取决于图像大小和绘制成本。长向量批次每 1024 笔有一次发布机会，短批次可能直接显示终稿。提交不受帧率限制。工作台按需渲染，慢客户端可以跳帧。按 `max_side=2048` 限制传输长边，可改至 8192。
+- 近期窗口展示最近 256 条历史，必要时额外带上当前版本和父版。缩略图最多 96 份。完整历史和所有图层仍留在工程内。文件观看只显示保存过的状态。无 Viewer 时不启动服务或预览线程。
+
+[自动化检查](../tests/test_viewer.py)覆盖长批次、回滚、重试、慢客户端、重连及独立持久化。[浏览器验收](../benchmarks/browser.py)用 Playwright 驱动本机 Chrome，打开桌面与窄屏两个窗口。

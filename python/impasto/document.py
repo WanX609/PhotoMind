@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -107,6 +108,26 @@ class Document:
         self._epoch = 0
         self._auto = None
         self._file_versions = {}
+        self._viewers = set()
+        self._edit_label = ""
+
+    def viewer(self, **options):
+        """Serve a live, read-only studio on localhost. Close it or use a with block."""
+        from .viewer import Viewer
+
+        return Viewer(self, **options)
+
+    def _notify(self, status):
+        # No rendering or network access on the writer. Retried producers are
+        # evaluated against a historical input, which must never go live.
+        if self._viewers and not (self._pending and self._pending[0].replayed):
+            for viewer in tuple(self._viewers):
+                try:
+                    viewer._publish(self, status)
+                except Exception:
+                    # A broken monitor must not undo a committed autosave.
+                    logging.getLogger(__name__).debug("Viewer notification failed", exc_info=True)
+                    viewer.notice = "本次预览失败，等待下一次更新"
 
     @property
     def version(self) -> str:
@@ -154,6 +175,7 @@ class Document:
             if request:
                 del self._requests[request]
             raise
+        self._notify("committed")
 
     @contextmanager
     def edit(self, label="Edit", *, base=None):
@@ -163,6 +185,7 @@ class Document:
             raise ConflictError("stale base revision")
         before = self._state
         self._state = before.clone()
+        self._edit_label = str(label)
         self._in_edit = True
         try:
             yield self
@@ -171,6 +194,7 @@ class Document:
         except BaseException:
             self._state = before
             self._epoch += 1
+            self._notify("rollback")
             raise
         finally:
             self._in_edit = False
@@ -180,6 +204,7 @@ class Document:
         self._check_owner()
         if self._in_edit:
             yield
+            self._notify("preview")
         else:
             with self.edit(label):
                 yield
@@ -195,6 +220,7 @@ class Document:
         except BaseException:
             self._head, self._state, self._redo = prior
             raise
+        self._notify("committed")
         return self._head
 
     def undo(self) -> str:
@@ -540,6 +566,8 @@ class Document:
         except BaseException:
             self._state = before
             self._epoch += 1
+            if not retry:
+                self._notify("rollback")
             raise
         finally:
             self._in_edit = False
@@ -567,7 +595,13 @@ class Document:
         with self._change(label):
             target = self._target(layer)
             if self._pending:
-                ops = self._pending[2].extend(ops)
+                recording = self._pending[2]
+                if self._viewers and len(ops) > 1024 and not self._pending[0].replayed:
+                    for i in range(0, len(ops), 1024):
+                        recording.extend(ops[i : i + 1024])
+                        self._notify("preview")
+                else:
+                    ops = recording.extend(ops)
             else:
                 recording = Recording()
                 if target.blocks:
