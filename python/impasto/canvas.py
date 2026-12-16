@@ -78,9 +78,12 @@ class Snapshot:
             raise ValueError("canvas sizes differ")
         return np.abs(self.read(box).astype("i2") - other.read(box)).astype("u1")
 
-    def changes(self, other, box=None):
-        """Count changed RGBA8 pixels and report their canvas bounds, scanning in strips."""
+    def changes(self, other, box=None, *, within=None):
+        """Count changed RGBA8 pixels and, optionally, those outside an intended crop."""
         x, y, r, b = _box(box, self.size)
+        if within is not None:
+            u, v, right_edge, bottom_edge = _box(within, self.size)
+        inside = 0
         count = peak = 0
         left, top, right, bottom = r, b, x, y
         for j in range(y, b, 128):
@@ -89,6 +92,11 @@ class Snapshot:
             changed = delta.any(axis=2)
             n = int(np.count_nonzero(changed))
             if n:
+                if within is not None:
+                    x0, x1 = max(x, u), min(r, right_edge)
+                    y0, y1 = max(j, v), min(j + len(changed), bottom_edge)
+                    if x0 < x1 and y0 < y1:
+                        inside += int(np.count_nonzero(changed[y0 - j : y1 - j, x0 - x : x1 - x]))
                 cols = np.flatnonzero(changed.any(axis=0))
                 rows = np.flatnonzero(changed.any(axis=1))
                 count += n
@@ -97,11 +105,14 @@ class Snapshot:
                     max(right, x + int(cols[-1]) + 1),
                     max(bottom, j + int(rows[-1]) + 1),
                 )
-        return {
+        report = {
             "count": count,
             "bounds": (left, top, right, bottom) if count else None,
             "max_delta": peak,
         }
+        if within is not None:
+            report.update(inside=inside, outside=count - inside)
+        return report
 
 
 class View:
@@ -200,6 +211,30 @@ def _view_size(box, size):
 
 class Canvas(Drawing):
     """A layered, headless painting. Call summary() for compact, queryable state."""
+
+    def draft(self):
+        """Try edits in a detached session, sharing immutable history and cached tiles.
+
+        Viewers, file ownership, selections and autosave stay with the original canvas.
+        The draft can be discarded, exported, or saved to a new project.
+        """
+        self._idle()
+        renderer = self._renderer
+        copy = type(self)(
+            self.width,
+            self.height,
+            tile_size=renderer.size[2],
+            parallel=renderer.parallel,
+            cache_mb=renderer.budget / (1024**2),
+        )
+        copy._head, copy._state = self._head, self._state
+        copy._history = self._history.copy()
+        copy._redo = self._redo.copy()
+        copy._requests = self._requests.copy()
+        # Renderer copies tiles on first write and never mutates a cache entry in place.
+        copy._renderer.cache = renderer.cache.copy()
+        copy._renderer.composite = renderer.composite
+        return copy
 
     def _observation(self, revision, without):
         self._check_owner()

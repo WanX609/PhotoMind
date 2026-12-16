@@ -320,9 +320,12 @@ class Workspace:
         return {"revision": doc.version, **item}
 
     def preview(self, project, *, box=None, size=None, layer=None, revision=None, without=None):
+        return self._preview(self.open(project), box, size, layer, revision, without)
+
+    @staticmethod
+    def _preview(doc, box, size, layer=None, revision=None, without=None):
         if size is not None and (type(size) is not int or not 1 <= size <= 4096):
             raise ValueError("preview size must be 1..4096")
-        doc = self.open(project)
         box = _box(box, doc.size)
         longest = max(box[2] - box[0], box[3] - box[1])
         view = doc.view(
@@ -379,10 +382,47 @@ class Workspace:
             **a.changes(b, box),
         }
 
-    def apply(self, project, base, actions, *, label="Edit", batch=None):
-        _revision(base)
+    def preview_edit(
+        self, project, base, actions, *, label="Edit", batch=None, box=None, size=None
+    ):
+        """Edit only this invocation's in-memory session. Never publish temporary operation IDs."""
+        doc = self.open(project)
+        _require_head(doc, base)
+        box = _box(box, doc.size)
+        before = doc.snapshot()
+        receipt = self._apply(doc, base, actions, label, batch)
+        delta = before.changes(doc.snapshot(), within=box)
+        metadata, png = self._preview(doc, box, size)
+        # The image depicts a proposal. Its coordinates refer to the persisted base.
+        metadata["frame"]["revision"] = base
+        metadata.update(
+            revision=base,
+            head=base,
+            preview_only=True,
+            changes=delta,
+            replayed=receipt.get("batch", {}).get("replayed", False),
+        )
+        return metadata, png
+
+    def apply(self, project, base, actions, *, label="Edit", batch=None, within=None):
         path = self.path(project)
         doc = Canvas.open(path)
+        if within is not None:
+            within = _box(within, doc.size)
+            before = doc.snapshot()
+        result = self._apply(doc, base, actions, label, batch)
+        if result.get("batch", {}).get("replayed"):
+            return result
+        if within is not None:
+            delta = before.changes(doc.snapshot(), within=within)
+            if delta["outside"]:
+                raise ConflictError(f"{delta['outside']} pixels changed outside the requested box")
+            result["changes"] = delta
+        doc.save(path)
+        return result
+
+    def _apply(self, doc, base, actions, label, batch):
+        _revision(base)
         if not isinstance(label, str) or not label:
             raise ValueError("label must be a nonempty string")
         if batch is None:
@@ -402,9 +442,6 @@ class Workspace:
                 "revision": handle.revision,
                 "replayed": handle.replayed,
             }
-            if handle.replayed:
-                return {"revision": doc.version, "active": doc.active, **result}
-        doc.save(path)
         return {"revision": doc.version, "active": doc.active, **result}
 
     def history(self, project, *, limit=32):

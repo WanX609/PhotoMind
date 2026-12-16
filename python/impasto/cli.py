@@ -95,9 +95,24 @@ def parser():
         "commit one group of actions atomically, defaults to stdin",
         extra='Use impasto reference for action names. Input can be {"base":"REV","actions":[{"op":"stroke","path":[[1,2]]}]} or an array with --base REV.',
     )
-    edit.add_argument("--base", help="required revision unless included in JSON")
-    edit.add_argument("--label", help="history or batch name")
-    payload(edit)
+    edit.add_argument(
+        "--within",
+        type=int,
+        nargs=4,
+        metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"),
+        help="reject changes to composite pixels outside this crop",
+    )
+    trial = command(
+        "preview-edit", "try apply in memory, save a PNG and count changes outside --box"
+    )
+    trial.add_argument("output", type=Path)
+    trial.add_argument("--size", type=int, help="longest output side in pixels")
+    trial.add_argument("--overwrite", action="store_true")
+    box(trial)
+    for action in (edit, trial):
+        action.add_argument("--base", help="required revision unless included in JSON")
+        action.add_argument("--label", help="history or batch name")
+        payload(action)
     for name in ("undo", "redo", "restore"):
         nav = command(name, f"{name} the saved project using an expected head revision")
         nav.add_argument("--base", required=True)
@@ -171,7 +186,7 @@ def invoke(command, args):
         else:
             del args["input"], args["json"]
         return ws.create(**args)
-    if command == "apply":
+    if command in ("apply", "preview-edit"):
         data = _read_actions(args)
         if data.keys() - {"base", "label", "batch", "actions"}:
             raise ValueError("apply accepts only base, label, batch and actions")
@@ -183,11 +198,14 @@ def invoke(command, args):
                 data[field] = existing
         if "base" not in data:
             raise ValueError("provide --base REV or include base in the request")
-        return ws.apply(**args, **data)
-    if command == "preview":
+        if command == "apply":
+            return ws.apply(**args, **data)
+        args.update(data)
+    if command in ("preview", "preview-edit"):
         output = ws.path(args.pop("output"), {"png"})
         overwrite = args.pop("overwrite")
-        meta, png = ws.preview(**args)
+        make = ws.preview if command == "preview" else ws.preview_edit
+        meta, png = make(**args)
         publish(output, lambda stream: stream.write(png), overwrite)
         return {**meta, "output": str(output)}
     if command == "sample":

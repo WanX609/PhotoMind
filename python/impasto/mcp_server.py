@@ -122,6 +122,29 @@ def build(root):
             project, before=before, after=after, without=without, layer=layer, box=box
         )
 
+    @app.tool(annotations=read, structured_output=False)
+    def preview_edit(
+        project: str,
+        base: str,
+        actions: list[dict[str, Any]],
+        label: str = "Edit",
+        batch: dict[str, Any] | None = None,
+        box: list[int] | None = None,
+        size: int | None = None,
+    ):
+        """Try apply in memory. Return a PNG of the edited crop, full-image change bounds
+        and counts inside/outside box. The saved project and its undo history stay unchanged."""
+        metadata, png = files.preview_edit(
+            project,
+            base,
+            actions,
+            label=label,
+            batch=batch,
+            box=box,
+            size=size,
+        )
+        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+
     @app.tool(annotations=write)
     def apply(
         project: str,
@@ -129,14 +152,16 @@ def build(root):
         actions: list[dict[str, Any]],
         label: str = "Edit",
         batch: dict[str, Any] | None = None,
+        within: list[int] | None = None,
     ) -> dict[str, Any]:
         """Commit an atomic edit from a known revision. Example actions:
         [{"op":"layer","name":"Sky"},{"op":"stroke","path":[[5,2],[80,9]],"color":"blue","size":8}].
         Use "as":"name" then "$name" in ids/layer/parent. Include frame on a stroke to draw locally.
         To target a whole tag use "ids":{"tag":"name"} on transform, update or duplicate.
+        Optional within=[left,top,right,bottom] refuses changes to visible pixels outside that box.
         Set batch={} for a replaceable paint-only batch. Optional keys: layer, replace (batch ID),
         request_id (safe retry), overwrite (explicitly discard manual batch changes)."""
-        return files.apply(project, base, actions, label=label, batch=batch)
+        return files.apply(project, base, actions, label=label, batch=batch, within=within)
 
     @app.tool(annotations=read)
     def history(project: str, limit: int = 32) -> dict[str, Any]:

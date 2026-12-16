@@ -1,4 +1,4 @@
-# Python SDK · 0.4
+# Python SDK · 0.8
 
 从[第一幅画](../README.md)开始。想看完整的“取底色、生成、重画、保住补笔、保存、重开”流程，可以直接运行 `python examples/canopy.py`。每次都在 `.artifacts/canopy` 下创建独立目录，输出疏密两张 PNG 和保留两种状态的原生工程。
 
@@ -20,6 +20,29 @@
 3. 选定目标后用 `snapshot(without=...)` 检查组合效果。对实际修改前后的完整快照调用 `changes`，检查目标区域外的变化。涂抹和模糊会把颜色传到笔迹原范围以外，必要时扩大查询范围或直接传入相关 ID。
 
 逐个试去的开销随候选数增加。可先缩小图层范围，或直接比较一批笔触。引擎不会在落笔时自动执行这项检查。
+
+可以直接用 `c.probe(x, y, layer=None, limit=32, offset=0)` 完成上面的候选试去。`layer` 只限制查找范围，判断依据仍为最终合成色。返回 `tested` 中的 `changed`、`without_rgba` 和下一页 `next`。间接影响可能来自候选框以外。
+
+### 先试画再决定
+
+`c.draft()` 从当前提交创建独立画布，复用不可变历史和写时复制图块。它继承图层、标签、操作 ID 和撤销位置，有独立的修订、缓存记录和文件归属。临时选区、自动保存与查看器仍属原会话。可以丢弃草稿或另存新工程，不会覆盖原文件。
+
+```python
+from impasto import Canvas
+
+c = Canvas.open("gallery/summer.impasto")
+base = c.snapshot()
+proposal = c.draft()
+dot, flare = proposal.tags()["高光·近眼"]
+with proposal.edit("移动并缩小高光"):
+    proposal.update(dot, size=18, color="#fff0ad")
+    proposal.transform([dot, flare], translate=(-21, 9))
+impact = base.changes(proposal.snapshot(), within=(610, 600, 905, 829))
+assert impact["inside"] == 1179 and impact["outside"] == 0
+assert c.version == base.version
+```
+
+`changes(..., box=...)` 限定统计范围。`within=...` 在统计范围内另计目标框内外的变化。它检查当前合成的 RGBA8，隐藏层改动、未跨过量化阈值的浮点变化和标签调整可能没有视觉差。需要检查对象级改动时另行比较图层和操作。
 
 ## 画笔
 

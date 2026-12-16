@@ -38,6 +38,7 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 | 看局部、读原图色 | `preview FILE OUT.png --box L T R B --size 512`，`sample FILE X Y` | `preview`，`sample` |
 | 查询操作、批次和路径 | `ops FILE --layer ID --offset 0 --limit 32`，`inspect FILE ID` | `operations`，`inspect_mark` |
 | 找局部影响、量化试去或改图 | `probe FILE X Y`，`diff FILE --before REV` | `probe`，`changes` |
+| 试画，返回局部图与全图影响 | `preview-edit FILE OUT.png --box L T R B --input request.json` | `preview_edit` |
 | 写入一次修订 | `apply FILE --base REV --input request.json` | `apply` |
 | 查看历史、撤销、重做、恢复 | `history FILE`，`undo FILE --base REV`，`redo FILE --base REV`，`restore FILE OLD --base REV` | `history`，`navigate` |
 | 预检和交付 | `preflight FILE psd`，`export FILE OUT.psd` | `preflight`，`export` |
@@ -65,6 +66,12 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 - `preview` 返回的 `frame` 含 `revision`、`box`、`size`。把该对象原样放进 `stroke`、`strokes`、`erase` 或 `polygon` 内，就能使用预览中的局部坐标。笔宽仍以画布像素计。`sample` 接受相同的 `frame`。默认取原图颜色，缩放插值色可能不同。版本过期后要重新观察。选定图层预览不改变当前绘画层，落笔请明确 `layer`。
 - `probe` 按从上到下的顺序试去局部候选，每页最多 64 个，检查 `next` 继续查询。`changed` 指该笔单独缺失时当前像素 RGBA8 发生变化。边界框相交不等于实际着色，遮挡和同色重叠可能令单笔差值为零。涂抹和滤镜还可能从区域外带入颜色。用 `diff --without ID...` 比较整画，用 `--box` 约束统计区域。观察操作都不会提交。
 - 导出按后缀选择格式，CLI 与 MCP 默认拒绝覆盖结果，可明确传 `--overwrite` 或 `overwrite=true`。建议固定同一 `revision` 交付多种格式。原生工程保留所有笔触和历史。[格式兼容性及 Photoshop 实测](EXPORT.md)。
+
+## 试画与框外检查
+
+`preview-edit` 接受与 `apply` 相同的请求。它在内存中试画，不写项目和撤销历史，不消耗新批次请求 ID。返回框内提案图、全部变化边界、`changes.inside` 和 `changes.outside`。`frame` 仍指向已保存的基准版本。提交时可选 `apply --within L T R B` 或 MCP `within=[L,T,R,B]`，只要合成图在框外有改变就拒绝保存。常规提交不做全图比较。范围检查针对当前可见的 RGBA8，不能防止隐藏层或标签变化。
+
+运行 [examples/try_eye.ps1](../examples/try_eye.ps1) 在样例副本上验证。初始高光小框会漏掉 273 个变化像素，所以第一次提交被拒绝，工程文件摘要保持不变。扩大到眼睛范围后，1,179 个变化像素全部位于框内，试画 PNG 与实际提交后的局部图完全相同。
 
 ## MCP 客户端配置
 
