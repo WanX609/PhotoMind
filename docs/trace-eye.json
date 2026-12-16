@@ -1,0 +1,58 @@
+{
+  "point": [
+    756,
+    701
+  ],
+  "rgba": [
+    255,
+    253,
+    240,
+    255
+  ],
+  "candidates": 31,
+  "changed": [
+    {
+      "layer": "Lagoon iris",
+      "kind": "polygon",
+      "id": "a1562b2118844a0baea277113843e8e1",
+      "without_rgba": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "layer": "Lagoon iris",
+      "kind": "stroke",
+      "id": "85a9d45e83d14d9da55052d8f3ef8f2f",
+      "without_rgba": [
+        209,
+        218,
+        207,
+        255
+      ]
+    }
+  ],
+  "without_both": {
+    "count": 788,
+    "bounds": [
+      746,
+      686,
+      782,
+      730
+    ],
+    "max_delta": 234
+  },
+  "after_edit": {
+    "count": 1179,
+    "bounds": [
+      725,
+      683,
+      782,
+      739
+    ],
+    "max_delta": 234
+  },
+  "changed_outside_eye": 0
+}

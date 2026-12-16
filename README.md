@@ -66,9 +66,9 @@ c.save("breeze.impasto")
 
 ## 实际改一处
 
-左边为原图，右边移动并缩小了高光。这个例子也可以先让程序计算去掉这两笔后画面有何变化。
+从左到右依次为原图、暂时去掉高光、缩小并移动高光。工程中有标签时可直接用下面的代码。没有标签时，[只给像素坐标的示例](examples/trace_eye.py)从 `(756,701)` 找到 31 个候选，逐个试去后定位到一笔和一个色块。修改后眼睛以外的像素没有变化。[查看实测](docs/trace-eye.json)。
 
-![修改眼睛高光前后](gallery/retouch.png)
+![原图、试去两处高光、移位并调色](gallery/trace-eye.png)
 
 ```python
 from impasto import Canvas

@@ -47,6 +47,10 @@ try {
     Invoke-CheckedProgram $env:PYO3_PYTHON @('-m','pytest','-q')
     Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/gallery.py')
     Invoke-CheckedProgram $env:PYO3_PYTHON @('examples/retouch.py')
+    Invoke-CheckedProgram $env:PYO3_PYTHON @('examples/trace_eye.py')
+    foreach ($id in 'c', 'd', 'e') {
+        Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/workflow.py',"docs/trials/forest-$id.impasto")
+    }
     if ($Benchmarks) {
         Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/run.py','--rounds','3')
     }

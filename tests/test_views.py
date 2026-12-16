@@ -99,10 +99,51 @@ def test_omit_also_replays_dependent_marks_across_tiles():
     b = c.snapshot(without=origin)
     box = a.changes(b)["bounds"]
     assert box[2] > 65
+    assert c.sample(65, 31, without=origin) == b.sample(65, 31) != a.sample(65, 31)
     c.delete(origin)
     np.testing.assert_array_equal(c.read(), b.read())
     c.undo()
     np.testing.assert_array_equal(c.read(), a.read())
+
+
+def test_point_omission_matches_composite_and_history():
+    c = Canvas(99, 85, tile_size=32)
+    first = c.fill("white")
+    group = c.group("eye", opacity=0.83)
+    mask = np.arange(99 * 85, dtype="u1").reshape((85, 99))
+    base = c.layer("iris", parent=group, mask=mask)
+    dot = c.stroke([(37, 41)], "#059a98aa", 34)
+    c.layer("fleck", clip=True, parent=group, mode="screen")
+    top = c.stroke([(37, 41)], "salmon", 15)
+    version = c.version
+    c.update(top, color="black")
+    prior = c.summary()
+    for rev in (version, None):
+        for source in (None, base, group):
+            for omit in (None, first, dot, top, [first, top]):
+                options = {"without": omit, "revision": rev, "layer": source}
+                pixel = c.snapshot(**options).sample(37, 41)
+                assert c.sample(37.9, 41.1, **options) == pixel
+    assert c.summary() == prior
+    with pytest.raises(KeyError):
+        c.sample(37, 41, without="unknown")
+    with c.batch():
+        pending = c.stroke([(37, 41)], "pink", 14)
+        assert c.sample(37, 41, without=pending) == c.sample(37, 41, revision=c.version)
+
+
+def test_probe_ignores_occluded_or_coincident_colors():
+    probe = runpy.run_path(str(Path(__file__).parents[1] / "examples/trace_eye.py"))["probe"]
+    c = Canvas(48, 48)
+    c.fill("gold")
+    c.layer("cover")
+    c.stroke([(20, 20)], "blue", 13)
+    top = c.stroke([(20, 20)], "red", 13)
+    result = probe(c, 20, 20)
+    assert result["candidates"] == 3
+    assert [m["id"] for m in result["changed"]] == [top]
+    c.stroke([(20, 20)], "red", 13)
+    assert not probe(c, 20, 20)["changed"]
 
 
 def test_child_view_after_authorized_writes_retains_snapshot():

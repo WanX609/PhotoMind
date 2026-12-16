@@ -204,14 +204,11 @@ def _view_size(box, size):
 class Canvas(Drawing):
     """A layered, headless painting. Call summary() for compact, queryable state."""
 
-    def snapshot(self, *, layer=None, revision=None, without=()):
-        """Observe a fixed state. Omit selected marks for a non-destructive comparison.
-
-        `without` only changes this read. Subsequent wet strokes, filters, masks and occlusion
-        are evaluated normally. An omitted mark can have no effect on the final image.
-        """
+    def _observation(self, revision, without):
         self._check_owner()
         state = self._display_state() if revision is None else self._history[revision].state
+        if without is None:
+            return state, revision is not None or not self._in_edit
         excluded = set([without] if isinstance(without, str) else without)
         committed = not excluded and (revision is not None or not self._in_edit)
         if excluded:
@@ -232,6 +229,15 @@ class Canvas(Drawing):
                     break
             if excluded:
                 raise KeyError(f"unknown operations {sorted(excluded)!r}")
+        return state, committed
+
+    def snapshot(self, *, layer=None, revision=None, without=None):
+        """Observe a fixed state. Omit selected marks for a non-destructive comparison.
+
+        `without` only changes this read. Subsequent wet strokes, filters, masks and occlusion
+        are evaluated normally. An omitted mark can have no effect on the final image.
+        """
+        state, committed = self._observation(revision, without)
         surface = self._renderer.draw(state, layer, committed=committed)
         return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
 
@@ -243,14 +249,13 @@ class Canvas(Drawing):
     def read(self, box=None, *, linear=False, layer=None, revision=None):
         return self.snapshot(layer=layer, revision=revision).read(box, linear=linear)
 
-    def sample(self, x, y, *, layer=None):
-        self._check_owner()
+    def sample(self, x, y, *, layer=None, revision=None, without=None):
+        """Read one composited pixel, optionally omitting marks or sampling a past revision."""
         x, y = map(math.floor, point((x, y)))
         if not (0 <= x < self.width and 0 <= y < self.height):
             raise ValueError("sample outside canvas")
-        single = self._renderer.draw(
-            self._display_state(), layer, point=(x, y), committed=not self._in_edit
-        )
+        state, committed = self._observation(revision, without)
+        single = self._renderer.draw(state, layer, point=(x, y), committed=committed)
         return tuple(single.sample(0, 0))
 
     def sample_many(self, points, *, layer=None):

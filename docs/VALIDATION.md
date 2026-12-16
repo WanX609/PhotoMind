@@ -25,7 +25,9 @@
 
 重开工程后按标签修改人物近眼两笔高光，改变 1,179 个像素，最小包围框为 `(725,683,782,739)`。另两项分别关掉灯塔的灯和移除罐子蒙版，改变 1,369 和 31,915 个像素。三项均无目标区外差异，撤销、重做、清缓存重放均与期望图完全一致。
 
-![左为修改前，右为高光移动和缩小后](../gallery/retouch.png)
+另用[无标签的点查询](../examples/trace_eye.py)找到相同目标。坐标 `(756,701)` 处有 31 个包围框相交，分别忽略时仅一个圆笔印和一个星芒色块会改变该像素。一起试去会使全图 788 个像素变化。[核对结果](trace-eye.json)。
+
+![原图、试去两处高光、移位并缩小](../gallery/trace-eye.png)
 
 用相同采样轨迹、压力与名义直径，分别在 Impasto 和独立加载的 libmypaint 1.6.1 中绘制七组笔迹。两边各自重复结果一致。按 Alpha 累加折算的覆盖面积，硬边为 23,737 和 23,595 像素，软边为 7,428 和 2,248。低流量的预乘 RGBA 通道绝对差均值为 2.8，散布为 41.4，范围为两者非透明区域的并集。两边的动力学、柔边和随机算法不同。[实测差异](../gallery/comparison.json)说明相同参数不能直接换算，`.myb` 仅部分导入。湿笔为数字拾色和混合，未模拟油彩厚度。
 
@@ -71,7 +73,7 @@ i9-14900HX，32 个逻辑处理器，Windows 11，Python 3.12.14，NumPy 2.5.5�
 
 - [回放压力测试](../tests/test_replay.py)用 3 组种子，各做 64 步修改，每步比较增量与清缓存重放。另测不同分块、纹理、半透明交叉、跨块湿笔、剪贴组和锁定 Alpha。
 - [工程测试](../tests/test_storage.py)让子进程在首次写入和增量事务中强制退出，测试重开、过期写入、并发创建、模拟写入失败和资源损坏。模拟故障不等同于真实断电或填满物理磁盘。强制结束首次保存可能在目录留下临时文件，不会发布空工程。
-- Windows 本机运行 4 个 Rust 单元测试与 107 个 Python 测试，并通过格式检查、Clippy 和 Ruff。用独立环境安装 Windows x64 abi3 wheel，以 Python 隔离模式、NumPy 2.3.5 和 Pillow 13.0.0 重开四个样图工程。尚未验证其他平台、所有 Python 小版本、GPU、真实断电和 Photoshop 往返。
+- Windows 本机运行 4 个 Rust 单元测试与 109 个 Python 测试，并通过格式检查、Clippy 和 Ruff。用独立环境安装 Windows x64 abi3 wheel，以 Python 隔离模式、NumPy 2.3.5 和 Pillow 13.0.0 重开四个样图工程。尚未验证其他平台、所有 Python 小版本、GPU、真实断电和 Photoshop 往返。
 
 按 [README](../README.md) 安装开发环境后，在项目根目录运行以下命令。安装好开发依赖并缓存 Rust 包后可给检查脚本加 `-Offline`。
 
@@ -84,6 +86,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py benchmarks/gallery.py
 & $py examples/canopy.py
 & $py examples/retouch.py
+& $py examples/trace_eye.py
 ```
 
 可选的 libmypaint 对照使用 `python benchmarks/mypaint.py <库文件路径> --out .artifacts/comparison`，需另备兼容的库和运行依赖。详见[依赖清单](DEPENDENCIES.md)。
