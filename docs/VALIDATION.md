@@ -10,7 +10,7 @@
 | 3 · 可编辑工程 | 图层树、选区、蒙版、剪贴、可改笔触与批次、事务、SQLite 历史、[重开后局部修改](../examples/retouch.py) |
 | 4 · Agent 直接使用 | [SDK 文档](SDK.md)、[树冠教程](../examples/canopy.py)、[独立 Agent 五次试用](AGENT_TRIALS.md)、[完整流程三轮数据](workflow.json) |
 
-[工作流提案](../openspec/changes/define-painting-workflow/tasks.md)还覆盖后续阶段。树冠已验收到原生工程与 PNG。实时 Viewer 和 PSD 交付尚未实现，包含这两项的完整验收保留在提案中。没有引入通用模型循环，SDK 可由已有 Agent 自主调用。没有对 Photoshop、Klad 或其他 Agent 做同条件画质和成本排名。
+本页保留 0.4 阶段的实测数据，当时交付至原生工程与 PNG。[0.8 验收记录](ACCEPTANCE.md)包含后续完成的实时观看、分层交付、Agent 接入和优化结果。没有引入通用模型循环，也没有对 Photoshop、Klad 或其他 Agent 做同条件画质和成本排名。
 
 ## 画质和可修改性
 

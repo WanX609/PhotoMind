@@ -2,6 +2,8 @@
 
 提供三种入口。已有 Python 环境时可直接 `from impasto import Canvas`，绘画循环、数值运算与大量取色都在一个进程中完成。有终端的 Agent 可以执行 `impasto`，支持 MCP 的客户端也能在会话里直接收到图片。三者共用原生工程、修订号、图层和操作 ID。无需安装 Skill 或启动模型服务。
 
+如希望 Agent 在开始时看到少量绘画建议，可单独提供[可选 Skill](../extras/impasto-paint/SKILL.md)。它只列出常用入口，安装包不会向客户端写入提示或配置。
+
 ## 命令行入门
 
 以下示例在 Windows 项目根目录执行。已激活环境时可以直接用 `impasto`，其他平台可用 `python -m impasto`。每段示例用新建的目录，反复试验不会改到之前的画。
@@ -88,6 +90,6 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 }
 ```
 
-也可用 `impasto mcp --root 目录` 或 `python -m impasto mcp --root 目录`。连接基于 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) 的 [stdio](https://modelcontextprotocol.io/specification/latest/basic/transports)，没有额外网络监听。`preview` 一次返回元数据和 PNG 两个内容块，其他工具返回结构化结果。发生冲突后重新调用 `info` 确认版本，重新观察再改。
+也可用 `impasto mcp --root 目录` 或 `python -m impasto mcp --root 目录`。连接基于 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) 的 [stdio](https://modelcontextprotocol.io/specification/latest/basic/transports)，没有额外网络监听。`preview` 和 `preview_edit` 一次返回元数据和 PNG 两个内容块，其他工具返回结构化结果。发生冲突后重新调用 `info` 确认版本，重新观察再改。
 
 服务仅接受工作区内的相对路径，限定原生工程、笔刷与支持的图像输出类型，不提供任意脚本执行、目录枚举或任意文件读取。只挂载可信的本地绘画目录，目录内有同权限进程同时替换符号链接时路径检查不能提供进程级隔离。大批量绘画请使用 Python SDK，避免用模型上下文传送数万条坐标。

@@ -2,7 +2,7 @@
 
 让已有的 Agent 用 Python 逐笔画画。可以先取色、写一个过程生成一万笔，再对着局部预览精修一笔。每笔、图层、资源和撤销历史都能保存。无需 GPU、图形界面、模型密钥或绘画 Skill。
 
-**0.8 开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [命令行和 MCP](docs/INTEGRATION.md) · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。当前开发仓库为私密仓库。
+**0.8 开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [命令行和 MCP](docs/INTEGRATION.md) · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。[查看整体验收结果](docs/ACCEPTANCE.md)。当前开发仓库为私密仓库。
 
 | 板绘 · [海岬](gallery/headland.impasto) | 油画 · [蓝釉与柑橘](gallery/citrus.impasto) | 日系插画 · [末班渡轮](gallery/summer.impasto) |
 |---|---|---|
@@ -13,7 +13,7 @@
 
 另有一幅只用渐变打底和画笔绘制的[《银莲花》](gallery/anemones.png)，可查看[双色笔尖和纸纹脚本](examples/anemones.py)或[打开原生工程](gallery/anemones.impasto)。
 
-### 《锦池》· 从一尾鱼到一笔眼光
+### 《锦池》· 从一尾鱼到眼睛里的一笔高光
 
 ![锦鲤游过睡莲](docs/koi-preview.png)
 
@@ -42,6 +42,8 @@ Windows 双击[打开画室.cmd](打开画室.cmd)看《海岬》，或把工程
 ```
 
 ![查看画面、图层和历史](docs/studio.png)
+
+有终端的 Agent 可以直接执行 `impasto reference`。在支持 MCP 的客户端中可按[接入说明](docs/INTEGRATION.md)配置 15 个工具。需要简短绘画提示时再选用[可选 Skill](extras/impasto-paint/SKILL.md)。安装 Impasto 不会修改客户端或自动加载 Skill。
 
 ## 离线画册
 
@@ -116,7 +118,7 @@ c.image((610, 600, 905, 829)).save("eye.png")
 
 ## 继续阅读
 
-[画笔样张](gallery/brushes.png) · [SDK 细节](docs/SDK.md) · [验收与性能](docs/VALIDATION.md) · [架构](ARCHITECTURE.md) · [设计方向](DESIGN.md) · [依赖和素材](docs/DEPENDENCIES.md)
+[画笔样张](gallery/brushes.png) · [SDK 细节](docs/SDK.md) · [工作流验收](docs/ACCEPTANCE.md) · [性能优化](docs/OPTIMIZATION.md) · [外部 Agent 试用](docs/AGENT_TRIALS.md) · [早期原型数据](docs/VALIDATION.md) · [架构](ARCHITECTURE.md) · [设计方向](DESIGN.md) · [依赖和素材](docs/DEPENDENCIES.md)
 
 ```powershell
 cargo test --locked
@@ -124,4 +126,4 @@ cargo test --locked
 .\.venv\Scripts\python.exe benchmarks/run.py --rounds 3
 ```
 
-Windows 已按上面步骤准备开发环境时，也可运行 `& .\scripts\check.ps1` 重新构建并检查示例和样图。本地依赖齐全可加 `-Offline`。
+Windows 已按上面步骤准备开发环境时，也可运行 `& .\scripts\check.ps1` 重新构建并检查示例和样图。本地依赖齐全可加 `-Offline`。加 `-Benchmarks` 会额外运行浮点转换穷举、绘制、实时观看和分层交付基准。

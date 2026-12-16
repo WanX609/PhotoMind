@@ -48,11 +48,15 @@ try {
     Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/gallery.py')
     Invoke-CheckedProgram $env:PYO3_PYTHON @('examples/retouch.py')
     Invoke-CheckedProgram $env:PYO3_PYTHON @('examples/trace_eye.py')
+    & (Join-Path $root 'examples/try_eye.ps1')
     foreach ($id in 'c', 'd', 'e') {
         Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/workflow.py',"docs/trials/forest-$id.impasto")
     }
     if ($Benchmarks) {
+        Invoke-CheckedProgram 'cargo' @('test','--release','--locked','--','--ignored')
         Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/run.py','--rounds','3')
+        Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/handoff.py','--rounds','3')
+        Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/transfer.py','--rounds','3')
     }
 } finally {
     foreach ($item in $savedEnvironment.GetEnumerator()) {
