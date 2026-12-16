@@ -48,7 +48,7 @@ def build(root):
 
     @app.tool(annotations=read)
     def info(project: str, tags: bool = False) -> dict[str, Any]:
-        """Get current revision, canvas size, active layer, layer tree and optionally tag IDs."""
+        """Get revision, canvas size, layers and tag_ids. tags=true returns full ID lists in tags."""
         return files.info(project, tags=tags)
 
     @app.tool(annotations=read, structured_output=False)
@@ -133,6 +133,7 @@ def build(root):
         """Commit an atomic edit from a known revision. Example actions:
         [{"op":"layer","name":"Sky"},{"op":"stroke","path":[[5,2],[80,9]],"color":"blue","size":8}].
         Use "as":"name" then "$name" in ids/layer/parent. Include frame on a stroke to draw locally.
+        To target a whole tag use "ids":{"tag":"name"} on transform, update or duplicate.
         Set batch={} for a replaceable paint-only batch. Optional keys: layer, replace (batch ID),
         request_id (safe retry), overwrite (explicitly discard manual batch changes)."""
         return files.apply(project, base, actions, label=label, batch=batch)

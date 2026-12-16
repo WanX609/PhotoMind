@@ -65,6 +65,18 @@ def test_all_or_nothing_and_invalid_operations(ws):
     assert sha256(data.read_bytes()).digest() == digest
 
 
+def test_discover_tags_and_edit_by_name(ws):
+    f = "a.impasto"
+    first = ws.apply(f, ws.info(f)["revision"], reference()["example"]["actions"])
+    named = ws.info(f)["tag_ids"]["Highlight"]
+    assert named == [first["refs"]["glint"]]
+    assert tuple(named) == ws.tags(f, "Highlight")["tags"]["Highlight"]
+    ws.apply(f, first["revision"], [reference()["tag_selection"]])
+    assert ws.inspect(f, named[0])["points"][0][:2] == [38, 43]
+    with pytest.raises(ValueError, match="unknown tag"):
+        ws.apply(f, ws.info(f)["revision"], [{"op": "delete", "ids": {"tag": "absent"}}])
+
+
 def test_frames_sampling_and_stale_writes(ws):
     f = "a.impasto"
     meta, _ = ws.preview(f, size=20, box=[10, 20, 90, 60])

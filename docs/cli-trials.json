@@ -1,0 +1,176 @@
+[
+  {
+    "trial": "a",
+    "new_revisions": 1,
+    "unchanged_revisions": 8,
+    "marks_in_layers": [
+      2905,
+      9,
+      2002
+    ],
+    "matched_expected_tree_hash": "a923bf502f4bed90cd871c10a49ef748e39fb558a1ff494294f0770a14f0d761",
+    "changed_identifiers": [
+      "d866e9765733440ab71d4e9979f1da8f",
+      "9f7db72dd7c54a27ae6409b9031c28ae"
+    ],
+    "changed_pixels": {
+      "count": 810,
+      "bounds": [
+        518,
+        125,
+        564,
+        155
+      ],
+      "max_delta": 133
+    },
+    "rgba_sha256": "feecd518501d172d9f2035265d291fcc65820fb326224dccc2214a24dcd1bb27",
+    "png_and_psd_merged_match": true,
+    "individual_psd_layers_match": true,
+    "undo_redo_matches": true
+  },
+  {
+    "trial": "b",
+    "new_revisions": 1,
+    "unchanged_revisions": 8,
+    "marks_in_layers": [
+      2905,
+      9,
+      2002
+    ],
+    "matched_expected_tree_hash": "a923bf502f4bed90cd871c10a49ef748e39fb558a1ff494294f0770a14f0d761",
+    "changed_identifiers": [
+      "d866e9765733440ab71d4e9979f1da8f",
+      "9f7db72dd7c54a27ae6409b9031c28ae"
+    ],
+    "changed_pixels": {
+      "count": 810,
+      "bounds": [
+        518,
+        125,
+        564,
+        155
+      ],
+      "max_delta": 133
+    },
+    "rgba_sha256": "feecd518501d172d9f2035265d291fcc65820fb326224dccc2214a24dcd1bb27",
+    "png_and_psd_merged_match": true,
+    "individual_psd_layers_match": true,
+    "undo_redo_matches": true
+  },
+  {
+    "trial": "c",
+    "new_revisions": 1,
+    "unchanged_revisions": 8,
+    "marks_in_layers": [
+      2905,
+      9,
+      2002
+    ],
+    "matched_expected_tree_hash": "a923bf502f4bed90cd871c10a49ef748e39fb558a1ff494294f0770a14f0d761",
+    "changed_identifiers": [
+      "d866e9765733440ab71d4e9979f1da8f",
+      "9f7db72dd7c54a27ae6409b9031c28ae"
+    ],
+    "changed_pixels": {
+      "count": 810,
+      "bounds": [
+        518,
+        125,
+        564,
+        155
+      ],
+      "max_delta": 133
+    },
+    "rgba_sha256": "feecd518501d172d9f2035265d291fcc65820fb326224dccc2214a24dcd1bb27",
+    "png_and_psd_merged_match": true,
+    "individual_psd_layers_match": true,
+    "undo_redo_matches": true
+  },
+  {
+    "trial": "d",
+    "new_revisions": 1,
+    "unchanged_revisions": 8,
+    "marks_in_layers": [
+      2905,
+      9,
+      2002
+    ],
+    "matched_expected_tree_hash": "a923bf502f4bed90cd871c10a49ef748e39fb558a1ff494294f0770a14f0d761",
+    "changed_identifiers": [
+      "d866e9765733440ab71d4e9979f1da8f",
+      "9f7db72dd7c54a27ae6409b9031c28ae"
+    ],
+    "changed_pixels": {
+      "count": 810,
+      "bounds": [
+        518,
+        125,
+        564,
+        155
+      ],
+      "max_delta": 133
+    },
+    "rgba_sha256": "feecd518501d172d9f2035265d291fcc65820fb326224dccc2214a24dcd1bb27",
+    "png_and_psd_merged_match": true,
+    "individual_psd_layers_match": true,
+    "undo_redo_matches": true
+  },
+  {
+    "trial": "e",
+    "new_revisions": 1,
+    "unchanged_revisions": 8,
+    "marks_in_layers": [
+      2905,
+      9,
+      2002
+    ],
+    "matched_expected_tree_hash": "a923bf502f4bed90cd871c10a49ef748e39fb558a1ff494294f0770a14f0d761",
+    "changed_identifiers": [
+      "d866e9765733440ab71d4e9979f1da8f",
+      "9f7db72dd7c54a27ae6409b9031c28ae"
+    ],
+    "changed_pixels": {
+      "count": 810,
+      "bounds": [
+        518,
+        125,
+        564,
+        155
+      ],
+      "max_delta": 133
+    },
+    "rgba_sha256": "feecd518501d172d9f2035265d291fcc65820fb326224dccc2214a24dcd1bb27",
+    "png_and_psd_merged_match": true,
+    "individual_psd_layers_match": true,
+    "undo_redo_matches": true
+  },
+  {
+    "trial": "f",
+    "new_revisions": 1,
+    "unchanged_revisions": 8,
+    "marks_in_layers": [
+      2905,
+      9,
+      2002
+    ],
+    "matched_expected_tree_hash": "a923bf502f4bed90cd871c10a49ef748e39fb558a1ff494294f0770a14f0d761",
+    "changed_identifiers": [
+      "d866e9765733440ab71d4e9979f1da8f",
+      "9f7db72dd7c54a27ae6409b9031c28ae"
+    ],
+    "changed_pixels": {
+      "count": 810,
+      "bounds": [
+        518,
+        125,
+        564,
+        155
+      ],
+      "max_delta": 133
+    },
+    "rgba_sha256": "feecd518501d172d9f2035265d291fcc65820fb326224dccc2214a24dcd1bb27",
+    "png_and_psd_merged_match": true,
+    "individual_psd_layers_match": true,
+    "undo_redo_matches": true
+  }
+]

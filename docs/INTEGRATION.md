@@ -34,7 +34,7 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 | 目的 | CLI | MCP 工具 |
 |---|---|---|
 | 查看动作签名、笔刷和请求样例 | `reference` | `painting_reference` |
-| 新建、读取当前状态和标签 | `new FILE W H`，`info FILE --tags` | `create`，`info` |
+| 新建、读取当前状态和标签 | `new FILE W H`，`info FILE --tags`，`tags FILE 高光` | `create`，`info` |
 | 看局部、读原图色 | `preview FILE OUT.png --box L T R B --size 512`，`sample FILE X Y` | `preview`，`sample` |
 | 查询操作、批次和路径 | `ops FILE --layer ID --offset 0 --limit 32`，`inspect FILE ID` | `operations`，`inspect_mark` |
 | 找局部影响、量化试去或改图 | `probe FILE X Y`，`diff FILE --before REV` | `probe`，`changes` |
@@ -60,6 +60,7 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 }
 ```
 
+- 有标签时，`info` 返回简明的 `tag_ids`，需要大量成员的完整 ID 用 `info --tags` 或 `tags FILE 标签名`。也可直接按名字操作整组，如 `{"op":"transform","ids":{"tag":"高光"},"translate":[16,-9]}`。这个名字由 Agent 自选，找不到时整组回滚。
 - 只给 `actions` 时走普通事务。批次模式指定 `batch`，只接受绘画动作。重画时加 `batch.replace` 指向原批次 ID，选一个新的 `request_id`，再次读取当前修订。批内有手工修改时默认拒绝覆盖。同一次批量写入遇到通信中断，可原样重发带 `request_id` 的请求，`batch.replayed` 表示命中旧回执。原批次所在修订可能已经不是当前版本，查看 `batch.revision` 与顶层 `revision`。
 - `preview` 返回的 `frame` 含 `revision`、`box`、`size`。把该对象原样放进 `stroke`、`strokes`、`erase` 或 `polygon` 内，就能使用预览中的局部坐标。笔宽仍以画布像素计。`sample` 接受相同的 `frame`。默认取原图颜色，缩放插值色可能不同。版本过期后要重新观察。选定图层预览不改变当前绘画层，落笔请明确 `layer`。
 - `probe` 按从上到下的顺序试去局部候选，每页最多 64 个，检查 `next` 继续查询。`changed` 指该笔单独缺失时当前像素 RGBA8 发生变化。边界框相交不等于实际着色，遮挡和同色重叠可能令单笔差值为零。涂抹和滤镜还可能从区域外带入颜色。用 `diff --without ID...` 比较整画，用 `--box` 约束统计区域。观察操作都不会提交。

@@ -73,6 +73,7 @@ def reference():
         "brush_options": json.loads(Brush().settings()),
         "batch_actions": sorted(PAINT),
         "batch_options": ["layer", "replace", "request_id", "overwrite"],
+        "tag_selection": {"op": "transform", "ids": {"tag": "Highlight"}, "translate": [8, -2]},
         "example": {
             "base": "REVISION_FROM_INFO",
             "label": "Highlight",
@@ -136,12 +137,19 @@ def _reference(value, names):
     return value
 
 
-def _resolve(fields, names):
+def _resolve(fields, names, doc):
     for field in ("parent", "layer", "ids"):
         if field not in fields:
             continue
         value = fields[field]
-        if field == "ids" and isinstance(value, list):
+        if field == "ids" and isinstance(value, dict):
+            if set(value) != {"tag"} or not isinstance(value["tag"], str):
+                raise ValueError('select tagged operations with ids={"tag":"name"}')
+            tags = doc.tags()
+            if value["tag"] not in tags:
+                raise ValueError(f"unknown tag {value['tag']!r}")
+            fields[field] = tags[value["tag"]]
+        elif field == "ids" and isinstance(value, list):
             ids = []
             for item in value:
                 ref = _reference(item, names)
@@ -174,7 +182,7 @@ def _execute(doc, actions, files, base, *, batch=False):
         ):
             raise ValueError(f"actions[{index}] invalid or duplicate alias")
         try:
-            _resolve(fields, refs)
+            _resolve(fields, refs, doc)
             if "frame" in fields:
                 if op not in LOCAL_PATHS:
                     raise ValueError("frame only applies to stroke, strokes, erase and polygon")
@@ -268,7 +276,18 @@ class Workspace:
         result = doc.summary()
         if tags:
             result["tags"] = doc.tags()
+        elif result["tags"]:
+            result["tag_ids"] = {k: _compact(list(v)) for k, v in doc.tags().items()}
         return result
+
+    def tags(self, project, name=None):
+        doc = self.open(project)
+        tags = doc.tags()
+        if name is not None:
+            if name not in tags:
+                raise ValueError(f"unknown tag {name!r}")
+            tags = {name: tags[name]}
+        return {"revision": doc.version, "tags": tags}
 
     def operations(self, project, *, layer=None, box=None, batch=None, limit=32, offset=0):
         _page(limit, offset)

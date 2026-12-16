@@ -53,8 +53,12 @@ def parser():
     create.add_argument("width", type=int)
     create.add_argument("height", type=int)
     payload(create)
-    info = command("info", "show revision, layer IDs, counts, tags and current selection")
+    info = command(
+        "info", "show revision, layer IDs, counts and tag IDs (use --tags for full lists)"
+    )
     info.add_argument("--tags", action="store_true", help="include all referenced operation IDs")
+    tags = command("tags", "look up operation IDs by tag, or list all tags and their members")
+    tags.add_argument("name", nargs="?", help="optional exact tag name")
     history = command("history", "list recent saved revisions, including redo targets")
     history.add_argument("--limit", type=int, default=32)
     ops = command("ops", "page through candidate marks on a layer in paint order")
@@ -195,6 +199,7 @@ def invoke(command, args):
         return ws.navigate(action=command, **args)
     methods = {
         "info": ws.info,
+        "tags": ws.tags,
         "ops": ws.operations,
         "inspect": ws.inspect,
         "history": ws.history,
