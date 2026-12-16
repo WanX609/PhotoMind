@@ -61,11 +61,15 @@ def scale(n):
     row = {}
     c = Canvas(1024, 1024)
     p = paths(n)
-    ids = timed(row, "record_ms", c.strokes, p, "#51baa0", 5, seed=10)
+    start = perf_counter()
+    with c.batch("Brush field") as batch:
+        ids = c.strokes(p, "#51baa0", 5, seed=10)
+    row["record_ms"] = round((perf_counter() - start) * 1000, 3)
     snapshot = timed(row, "render_ms", c.snapshot)
     samples = timed(row, "batch_read_ms", snapshot.sample_many, p[:, 0])
     scalar = timed(row, "point_read_ms", lambda: [snapshot.sample(x, y) for x, y in p[:, 0]])
     assert np.array_equal(samples, scalar)
+    row.update(batch_read_calls=1, scalar_read_calls=n, read_bytes=samples.nbytes)
     with tempfile.TemporaryDirectory() as folder:
         dest = Path(folder) / "scale.impasto"
         timed(row, "save_ms", c.save, dest)
@@ -76,6 +80,8 @@ def scale(n):
         c.clear_cache()
         full = timed(row, "full_ms", c.snapshot)
         assert digest(edited.read(linear=True)) == digest(full.read(linear=True))
+        row["changed_pixels"] = edited.changes(snapshot)["count"]
+        assert row["changed_pixels"] > 0
         row["hash"] = digest(full.read())
         timed(row, "resave_ms", c.save, dest)
         row["growth_bytes"] = dest.stat().st_size - row["file_bytes"]
@@ -84,6 +90,16 @@ def scale(n):
         assert row["hash"] == digest(other.read())
         other.undo()
         assert digest(other.read()) == digest(snapshot.read())
+        start = perf_counter()
+        with other.batch("Glaze", replace=batch.id) as replacement:
+            other.strokes(p, "#bd563a", 5, seed=10)
+        row["replace_ms"] = round((perf_counter() - start) * 1000, 3)
+        assert replacement.replaced_ids == tuple(ids)
+        new = timed(row, "replace_render_ms", other.snapshot)
+        row["replaced_hash"] = digest(new.read())
+        assert row["replaced_hash"] != row["hash"]
+        timed(row, "replace_save_ms", other.save, dest)
+        row["replace_growth_bytes"] = dest.stat().st_size - row["file_bytes"] - row["growth_bytes"]
     row["marks"] = n
     return row
 
@@ -101,16 +117,27 @@ def large(d, tile, parallel, full=False):
     snap = timed(row, "compose_ms", c.snapshot)
     row["cached_mib"] = round(c.render_stats()["cached_bytes"] / MIB, 2)
     row["hash"] = digest(timed(row, "crop_ms", snap.read, (0, 0, 1024, 1024)))
+    row["far_hash"] = digest(snap.read((d - 1024, d - 1024, d, d)))
     if full:
-        result = timed(row, "export_pixels_ms", snap.read)
-        row["hash"] = digest(result)
+        # 8k is intentionally streamed in strips. Include every pixel in the digest.
+        if d <= 4096:
+            result = timed(row, "export_pixels_ms", snap.read)
+            row["hash"] = digest(result)
+        else:
+            h = hashlib.sha256()
+            start = perf_counter()
+            for y in range(0, d, 256):
+                h.update(snap.read((0, y, d, y + 256)))
+            row["strip_read_and_hash_ms"] = round(1000 * (perf_counter() - start), 3)
+            row["hash"] = h.hexdigest()
+        row["full_rgba_bytes"] = d * d * 4
     assert snap.sample(0, 0)[3] == (255 if full else 0)
     return row
 
 
-def feedback():
+def feedback(n=1000):
     row = {}
-    p = paths(1000, 512)
+    p = paths(n, 512)
 
     def draw(live):
         c = Canvas(512, 512)
@@ -121,7 +148,9 @@ def feedback():
             for a, b in p:
                 r, g, blue, _ = (c if live else s).sample(*a)
                 c.stroke([a, b], (min(255, r + 30), g, blue), 5)
-        return c.read()
+        data = c.read()
+        row[("live" if live else "fixed") + "_paint_calls"] = c.render_stats()["paint_calls"]
+        return data
 
     for name, live in [("fixed", False), ("live", True)]:
         result = timed(row, name + "_ms", draw, live)
@@ -177,13 +206,16 @@ def crown():
 
 
 CASES = {
+    "1k": lambda: scale(1000),
     "10k": lambda: scale(10000),
     "100k": lambda: scale(100000),
     "feedback": feedback,
+    "feedback-10k": lambda: feedback(10000),
     "crown": crown,
     "4k-serial": lambda: large(4096, 128, False, True),
     "4k-parallel": lambda: large(4096, 128, True, True),
     "8k-sparse": lambda: large(8192, 128, True),
+    "8k-full": lambda: large(8192, 128, True, True),
 }
 for t in (64, 128, 256):
     CASES[f"tile-{t}"] = lambda t=t: large(4096, t, True)
@@ -236,7 +268,8 @@ def main():
         print(name, med, flush=True)
         args.output.write_text(json.dumps(out, indent=2), encoding="utf-8")
     for names in (("4k-serial", "4k-parallel"), ("tile-64", "tile-128", "tile-256")):
-        assert len({out["runs"][n][0]["hash"] for n in names if n in out["runs"]}) <= 1
+        for key in ("hash", "far_hash"):
+            assert len({out["runs"][n][0][key] for n in names if n in out["runs"]}) <= 1
 
 
 if __name__ == "__main__":

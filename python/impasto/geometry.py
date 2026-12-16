@@ -224,7 +224,7 @@ def ellipse(
 ) -> list[Point]:
     """Return a closed ellipse polygon with ``steps`` ordered vertices.
 
-    Vertices start at ``(cx + rx, cy)`` and run counterclockwise; the closing
+    Vertices start at ``(cx + rx, cy)`` and run clockwise on a y-down canvas. The closing
     edge from the last vertex to the first is implicit.
     """
     center_x = _real(cx, "cx")
@@ -256,7 +256,7 @@ def transform(
 ) -> list[Point]:
     """Transform a path about ``origin``: scale, rotate, then translate.
 
-    Rotation is in degrees counterclockwise. Scale factors may be negative or
+    Positive degrees turn clockwise on a y-down canvas. Scale factors may be negative or
     zero, and empty paths stay empty.
     """
     points = _path(path)

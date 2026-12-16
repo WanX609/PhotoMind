@@ -1,5 +1,6 @@
 mod brush;
 mod color;
+mod region;
 mod surface;
 
 use color::{rgba, unpack, Mode, CLEAR};
@@ -111,8 +112,56 @@ impl Surface {
         parallel: bool,
     ) -> PyResult<Bound<'py, PyBytes>> {
         check(valid(self, rect), "invalid read bounds")?;
-        let bytes = py.allow_threads(|| self.pixels(rect, linear, parallel));
-        Ok(PyBytes::new(py, &bytes))
+        let (x, y, r, b) = rect;
+        let bytes = (r - x) * (b - y) * if linear { 16 } else { 4 };
+        // The returned bytes back NumPy's read-only array directly. Avoid allocating
+        // a second full-frame Rust Vec before converting to Python.
+        PyBytes::new_with(py, bytes, |out| {
+            py.allow_threads(|| self.pixels_into(rect, linear, parallel, out));
+            Ok(())
+        })
+    }
+    fn region<'py>(
+        &self,
+        py: Python<'py>,
+        seed: (usize, usize),
+        tolerance: u8,
+        limit: &[u8],
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        check(seed.0 < self.w && seed.1 < self.h, "seed outside canvas")?;
+        check(
+            limit.is_empty() || limit.len() == self.w * self.h,
+            "invalid region boundary",
+        )?;
+        let data = py.allow_threads(|| self.connected(seed, tolerance, limit));
+        Ok(PyBytes::new(py, &data))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn affine(
+        &mut self,
+        py: Python<'_>,
+        data: &[u8],
+        size: (usize, usize),
+        bounds: (i32, i32, i32, i32),
+        inverse: [f64; 6],
+        replace: bool,
+        lock: bool,
+    ) -> PyResult<()> {
+        let (w, h) = size;
+        check(
+            (1..=32768).contains(&w) && (1..=32768).contains(&h) && w * h * 4 == data.len(),
+            "invalid raster data",
+        )?;
+        check(inverse.iter().all(|v| v.is_finite()), "invalid transform")?;
+        let (x, y, r, b) = bounds;
+        let clip = (
+            x.max(0) as usize,
+            y.max(0) as usize,
+            r.max(0) as usize,
+            b.max(0) as usize,
+        );
+        py.allow_threads(|| self.warp(data, size, clip, inverse, replace, lock));
+        Ok(())
     }
     fn paint(
         &mut self,
@@ -200,14 +249,20 @@ impl Surface {
         Ok(())
     }
     /// Interpolate an edit against its pre-edit state through an 8-bit selection.
-    fn restrict(&mut self, py: Python<'_>, before: &Surface, mask: &[u8]) -> PyResult<()> {
+    fn restrict(
+        &mut self,
+        py: Python<'_>,
+        before: &Surface,
+        mask: &[u8],
+        parallel: bool,
+    ) -> PyResult<()> {
         check(
             compatible(self, before) && mask.len() == self.w * self.h,
             "invalid selection",
         )?;
         let (t, w, h, cols) = (self.side, self.w, self.h, self.cols);
         py.allow_threads(|| {
-            self.tiles.par_iter_mut().enumerate().for_each(|(i, tile)| {
+            let restrict_tile = |(i, tile): (usize, &mut surface::Tile)| {
                 let old = &before.tiles[i];
                 if tile.is_none() && old.is_none() {
                     return;
@@ -235,7 +290,15 @@ impl Surface {
                         }
                     }
                 }
-            });
+            };
+            if parallel && self.tiles.len() > 8 {
+                self.tiles
+                    .par_iter_mut()
+                    .enumerate()
+                    .for_each(restrict_tile);
+            } else {
+                self.tiles.iter_mut().enumerate().for_each(restrict_tile);
+            }
         });
         Ok(())
     }

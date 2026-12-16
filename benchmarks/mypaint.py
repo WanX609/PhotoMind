@@ -69,13 +69,22 @@ def load_library(path):
     return lib
 
 
-def reference(api, path, rgb, diameter, hardness, flow, scatter):
+def stripes():
+    base = np.zeros((H, W, 4), dtype="u1")
+    for j, col in enumerate(("#274e73", "#539594", "#e4ce98", "#da7643", "#ad3944", "#433760")):
+        base[24:168, 32 + j * 96 : 128 + j * 96] = [*bytes.fromhex(col[1:]), 255]
+    return base
+
+
+def reference(api, path, rgb, diameter, hardness, flow, scatter, case):
     raw = api.fixed_tiled_surface_new(W, H)
     surface = api.fixed_tiled_surface_interface(raw)
     brush = api.brush_new()
     try:
-        # The fixed upstream test surface starts opaque white. Clear it before the
-        # measurement so both engines report actual coverage on transparent pixels.
+        # The fixed upstream surface starts white. Use identical transparent input
+        # (or the same opaque color bars for pickup) on both sides.
+        base = stripes() if case == "Pickup" else np.zeros((H, W, 4), dtype="u1")
+        initial = np.rint(base.astype("f4") * (32768 / 255)).astype("u2")
         for ty in range(H // 64):
             for tx in range(W // 64):
                 r = Request()
@@ -83,7 +92,9 @@ def reference(api, path, rgb, diameter, hardness, flow, scatter):
                 api.tiled_surface_tile_request_start(raw, ct.byref(r))
                 try:
                     assert r.buffer
-                    np.ctypeslib.as_array(r.buffer, (64, 64, 4)).fill(0)
+                    np.ctypeslib.as_array(r.buffer, (64, 64, 4))[:] = initial[
+                        ty * 64 : ty * 64 + 64, tx * 64 : tx * 64 + 64
+                    ]
                 finally:
                     api.tiled_surface_tile_request_end(raw, ct.byref(r))
         api.brush_from_defaults(brush)
@@ -99,6 +110,10 @@ def reference(api, path, rgb, diameter, hardness, flow, scatter):
             "color_s": s,
             "color_v": v,
         }
+        if case == "Pickup":
+            settings.update(smudge=1.0, smudge_length=0.91)
+        if case == "Angle":
+            settings.update(elliptical_dab_ratio=3.0, elliptical_dab_angle=28.0)
         for key, value in settings.items():
             k = api.brush_setting_from_cname(key.encode())
             if k < 0:
@@ -132,8 +147,10 @@ def reference(api, path, rgb, diameter, hardness, flow, scatter):
         api.surface_unref(surface)
 
 
-def native(path, rgb, diameter, hardness, flow, scatter):
+def native(path, rgb, diameter, hardness, flow, scatter, case):
     c = Canvas(W, H)
+    if case == "Pickup":
+        c.write(stripes())
     c.stroke(
         path,
         rgb,
@@ -142,6 +159,10 @@ def native(path, rgb, diameter, hardness, flow, scatter):
         hardness=hardness,
         spacing=0.125,
         scatter=scatter,
+        wet=1 if case == "Pickup" else 0,
+        pickup=0.09,
+        aspect=1 / 3 if case == "Angle" else 1,
+        angle=28 if case == "Angle" else 0,
         pressure_flow=1,
         pressure_size=0,
         seed=198,
@@ -158,6 +179,23 @@ def stats(a, b):
     }
 
 
+def difference(a, b):
+    # Compare displayed premultiplied samples only where either backend contributed.
+    def premult(data):
+        v = data.astype("f4")
+        v[:, :, :3] *= v[:, :, 3:] / 255
+        return v
+
+    support = (a[:, :, 3] > 0) | (b[:, :, 3] > 0)
+    d = np.abs(premult(a) - premult(b))[support]
+    return {
+        "union_pixels": int(support.sum()),
+        "mean_channel_delta": round(float(d.mean()), 3),
+        "p95_channel_delta": round(float(np.percentile(d, 95)), 3),
+        "max_channel_delta": round(float(d.max()), 3),
+    }
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("library", type=Path)
@@ -165,7 +203,7 @@ def main():
     args = p.parse_args()
     lib = load_library(args.library.resolve())
     args.out.mkdir(exist_ok=True, parents=True)
-    sheet = Image.new("RGB", (1400, 870), "#f8f6ef")
+    sheet = Image.new("RGB", (1400, 1440), "#f8f6ef")
     label = ImageDraw.Draw(sheet)
 
     def font(n):
@@ -174,7 +212,11 @@ def main():
         except OSError:
             return ImageFont.load_default(size=n)
 
-    report = {"library_sha256": hashlib.sha256(args.library.read_bytes()).hexdigest(), "cases": {}}
+    report = {
+        "library_sha256": hashlib.sha256(args.library.read_bytes()).hexdigest(),
+        "cases": {},
+        "differences": {},
+    }
     for col, name in enumerate(("Impasto", "libmypaint 1.6.1")):
         label.text((49 + col * 674, 25), name, font=font(34), fill="#2f4448")
     for j, (name, hard, flow, scatter, col) in enumerate(
@@ -183,6 +225,9 @@ def main():
             ("Pressure", 0.53, 0.45, 0, (178, 71, 48)),
             ("Soft edge", 0.1, 0.17, 0, (69, 86, 128)),
             ("Scatter", 0.77, 0.51, 0.56, (175, 126, 46)),
+            ("Low flow", 0.71, 0.08, 0, (119, 61, 98)),
+            ("Angle", 0.85, 0.9, 0, (95, 122, 75)),
+            ("Pickup", 0.67, 0.65, 0, (37, 80, 120)),
         ]
     ):
         path = [
@@ -193,20 +238,33 @@ def main():
             )
             for t in np.linspace(0, 1, 180)
         ]
-        params = (path, col, 42, hard, flow, scatter)
+        if name == "Low flow":
+            path = [
+                (320 + 235 * math.sin(t), 96 + 54 * math.sin(2 * t), 1.0)
+                for t in np.linspace(0, math.tau * 1.45, 540)
+            ]
+        params = (path, col, 42, hard, flow, scatter, name)
         y = 68 + j * 190
         rec = report["cases"][name] = {}
+        images = []
         for side, draw in enumerate(
             (lambda params=params: native(*params), lambda params=params: reference(lib, *params))
         ):
             data = draw()
+            images.append(data)
             rec[("impasto", "libmypaint")[side]] = stats(data, draw())
             im = Image.fromarray(data)
             sheet.paste(im, (33 + side * 674, y), im)
+        report["differences"][name] = difference(*images)
+        if name == "Pickup":
+            for key, data in zip(("impasto", "libmypaint"), images, strict=True):
+                changed = np.count_nonzero(np.any(data != stripes(), axis=2))
+                rec[key]["changed_pixels"] = int(changed)
+                assert changed > 100
         label.line((45, y + 185, 1355, y + 185), fill="#d6d4cc", width=1)
         label.text((700, y + 84), name, fill="#303f42", anchor="mm", font=font(18))
     label.text(
-        (48, 836),
+        (48, 1404),
         "Same sampled path, pressure and nominal diameter. Native brush dynamics differ.",
         font=font(17),
         fill="#566362",

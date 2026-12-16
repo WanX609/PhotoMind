@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from .document import ConflictError
+from .document import ConflictError, mask_bytes
 from .drawing import Drawing
 from .model import point
 from .render import pixels
@@ -54,6 +54,17 @@ class Snapshot:
     def read(self, box=None, *, linear=False):
         """Read straight RGBA. Default is sRGB bytes, linear=True returns linear float32."""
         return pixels(self._surface, _box(box, self.size), linear, self.parallel)
+
+    def region(self, x, y, *, tolerance=0, within=None):
+        """Return the 4-connected displayed RGBA8 region as a read-only H x W byte mask."""
+        x, y = map(math.floor, point((x, y)))
+        if not (0 <= x < self.size[0] and 0 <= y < self.size[1]):
+            raise ValueError("region seed outside canvas")
+        if not isinstance(tolerance, (int, np.integer)) or not 0 <= tolerance <= 255:
+            raise ValueError("tolerance must be an integer in [0,255]")
+        limit = within if isinstance(within, bytes) else mask_bytes(within, self.size)
+        data = self._surface.region((x, y), int(tolerance), limit or b"")
+        return np.frombuffer(data, "u1").reshape(self.size[::-1])
 
     def image(self, box=None, *, max_side=None):
         """Return a detached Pillow RGBA image."""
@@ -202,6 +213,7 @@ class Canvas(Drawing):
         self._check_owner()
         state = self._display_state() if revision is None else self._history[revision].state
         excluded = set([without] if isinstance(without, str) else without)
+        committed = not excluded and (revision is not None or not self._in_edit)
         if excluded:
             state = state.clone()
             for node in state.nodes.values():
@@ -220,7 +232,7 @@ class Canvas(Drawing):
                     break
             if excluded:
                 raise KeyError(f"unknown operations {sorted(excluded)!r}")
-        surface = self._renderer.draw(state, layer)
+        surface = self._renderer.draw(state, layer, committed=committed)
         return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
 
     def view(self, box=None, *, size=None, layer=None, revision=None):
@@ -236,11 +248,34 @@ class Canvas(Drawing):
         x, y = map(math.floor, point((x, y)))
         if not (0 <= x < self.width and 0 <= y < self.height):
             raise ValueError("sample outside canvas")
-        single = self._renderer.draw(self._display_state(), layer, point=(x, y))
+        single = self._renderer.draw(
+            self._display_state(), layer, point=(x, y), committed=not self._in_edit
+        )
         return tuple(single.sample(0, 0))
 
     def sample_many(self, points, *, layer=None):
         return self.snapshot(layer=layer).sample_many(points)
+
+    def flood(self, x, y, color, *, layer=None, tolerance=0, source=None):
+        """Fill one connected region. A supplied snapshot can come from an isolated layer.
+
+        The mask is recorded at the time of the call, so changing the source cannot
+        silently expand an earlier fill.
+        """
+        self._target(layer)
+        if source is None:
+            source = self.snapshot()
+        if not isinstance(source, Snapshot) or source.size != self.size:
+            raise ValueError("source must be a snapshot of the same size")
+        mask = source.region(x, y, tolerance=tolerance, within=self._selection)
+        rows = np.flatnonzero(mask.any(axis=1))
+        if not len(rows):
+            raise ValueError("seed outside selection")
+        cols = np.flatnonzero(mask.any(axis=0))
+        l, r = int(cols[0]), int(cols[-1]) + 1
+        t, b = int(rows[0]), int(rows[-1]) + 1
+        with self.selection(mask):
+            return self.polygon([(l, t), (r, t), (r, b), (l, b)], color, layer=layer)
 
     def image(self, box=None, *, layer=None, revision=None, max_side=None):
         return self.snapshot(layer=layer, revision=revision).image(box, max_side=max_side)

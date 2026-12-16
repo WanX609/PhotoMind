@@ -480,7 +480,9 @@ mod tests {
                 false,
             );
             assert!(run(&mut s, &test_brush(), &example(), &[], false, &[]).unwrap() > 50);
-            s.pixels(s.clip, true, false)
+            let mut out = vec![0; 128 * 128 * 16];
+            s.pixels_into(s.clip, true, false, &mut out);
+            out
         };
         assert_eq!(draw(16), draw(128));
     }

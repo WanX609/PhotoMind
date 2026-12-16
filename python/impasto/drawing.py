@@ -26,6 +26,26 @@ def _brush(value, settings):
     raise TypeError("brush must be a Brush or preset name")
 
 
+def _move_raster(mark, move):
+    """Keep three source-frame corners. Repeated transforms preserve original pixels."""
+    (x, y), (w, h), flag, *frame = mark.args
+    corners = [(x, y), *(frame or [(x + w, y), (x, y + h)])]
+
+    def snap(v):
+        return round(v) if abs(round(v) - v) < 1e-9 else v
+
+    a, b, d = [point((snap(px), snap(py))) for px, py in move(corners)]
+    ux, uy = b[0] - a[0], b[1] - a[1]
+    vx, vy = d[0] - a[0], d[1] - a[1]
+    if abs(ux * vy - uy * vx) < 1e-9:
+        raise ValueError("raster transform is singular")
+    if (ux, uy, vx, vy) == (w, 0, 0, h) and all(v.is_integer() for v in a):
+        x, y = map(int, a)
+        return replace(mark, args=((x, y), (w, h), flag), bbox=(x, y, x + w, y + h))
+    end = point((b[0] + vx, b[1] + vy))
+    return replace(mark, args=(a, (w, h), flag, b, d), bbox=rect((a, b, d, end)))
+
+
 class Drawing(Document):
     def stroke(
         self,
@@ -115,7 +135,7 @@ class Drawing(Document):
             pixels = Image.fromarray(pixels)
         x, y = map(math.floor, point(xy))
         w, h = pixels.size
-        if not (1 <= w <= 32768 and 1 <= h <= 32768):
+        if not (1 <= w <= 32768 and 1 <= h <= 32768 and w * h <= 134217728):
             raise ValueError("invalid paste size")
         return self._shape(
             "raster",
@@ -277,15 +297,14 @@ class Drawing(Document):
                 path = tuple(move(mark.args[0]))
                 return replace(mark, args=(path, mark.args[1]), bbox=rect(path, 1))
             if mark.kind == "gradient":
-                return replace(mark, args=(*move(mark.args[:2]), *mark.args[2:]))
-            if mark.kind == "raster" and angle == 0 and tuple(scale) == (1, 1):
-                xy, size, flag = mark.args
-                x, y = map(math.floor, move([xy])[0])
-                return replace(
-                    mark, args=((x, y), size, flag), bbox=(x, y, x + size[0], y + size[1])
-                )
+                a, b = map(point, move(mark.args[:2]))
+                if a == b:
+                    raise ValueError("gradient endpoints coincide after transform")
+                return replace(mark, args=(a, b, *mark.args[2:]))
+            if mark.kind == "raster":
+                return _move_raster(mark, move)
             if not mark.brush:
-                raise TypeError("only path geometry supports rotation and scale")
+                raise TypeError("this operation has no transformable geometry")
             info = mark.info()
             pts = info["points"]
             pts[:, :2] = move(pts[:, :2])

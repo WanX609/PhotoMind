@@ -41,6 +41,22 @@ def items(blocks):
     return chain.from_iterable(blocks)
 
 
+def paste_raster(s, op):
+    pos, (w, h), replace, *frame = op.args
+    if not frame:
+        s.write(pos, (w, h), op.data, replace, op.lock)
+        return
+    x, y = pos
+    (rx, ry), (bx, by) = frame
+    u, v = (rx - x) / w, (ry - y) / w
+    p, q = (bx - x) / h, (by - y) / h
+    det = u * q - v * p
+    if not det:
+        raise ValueError("singular raster transform")
+    inverse = (q / det, -p / det, (p * y - q * x) / det, -v / det, u / det, (v * x - u * y) / det)
+    s.affine(op.data, (w, h), op.bbox, inverse, replace, op.lock)
+
+
 def pages(blocks):
     return chain.from_iterable(b.pages for b in blocks)
 
@@ -68,6 +84,7 @@ class Renderer:
         self.parallel = parallel
         self.budget = cache_mb * 1024**2
         self.cache = OrderedDict()
+        self.composite = None
         self.full = (0, 0, width, height)
         self.stats = {}
         self.reset_stats()
@@ -78,6 +95,7 @@ class Renderer:
             "incremental": 0,
             "appends": 0,
             "cache_hits": 0,
+            "composite_hits": 0,
             "operations": 0,
             "dabs": 0,
             "paint_calls": 0,
@@ -85,10 +103,14 @@ class Renderer:
 
     def clear(self):
         self.cache.clear()
+        self.composite = None
 
     @property
     def cached_bytes(self):
-        return sum(s.tile_count() * self.size[2] ** 2 * 16 for _, s in self.cache.values())
+        tiles = sum(s.tile_count() for _, s in self.cache.values())
+        if self.composite is not None:
+            tiles += self.composite[1].tile_count()
+        return tiles * self.size[2] ** 2 * 16
 
     def _paint(self, s, ops: Iterable[Op]):
         for (kind, brush, lock, _), group in groupby(ops, key=_draw_key):
@@ -102,7 +124,7 @@ class Renderer:
                 self.stats["operations"] += len(marks)
                 self.stats["paint_calls"] += 1
                 if old is not None:
-                    s.restrict(old, marks[0].selection)
+                    s.restrict(old, marks[0].selection, self.parallel)
                 continue
             for op in group:
                 self.stats["operations"] += 1
@@ -112,14 +134,13 @@ class Renderer:
                 elif kind == "polygon":
                     s.fill_path(*op.args, lock)
                 elif kind == "raster":
-                    pos, size, replace = op.args
-                    s.write(pos, size, op.data, replace, lock)
+                    paste_raster(s, op)
                 elif kind == "filter":
                     apply_filter(s, self.full, op, self.parallel)
                 else:
                     raise ValueError(f"unknown operation: {kind}")
                 if old is not None:
-                    s.restrict(old, op.selection)
+                    s.restrict(old, op.selection, self.parallel)
 
     def _redraw(self, old, blocks):
         if old is not None:
@@ -192,7 +213,16 @@ class Renderer:
             self.cache.popitem(last=False)
         return s
 
-    def draw(self, state: State, source=None, point=None):
+    def draw(self, state: State, source=None, point=None, *, committed=False):
+        # Only a committed state is immutable. During an edit the same object can
+        # change after each call, so it must never be a composite-cache key.
+        if committed and source is None and self.composite is not None:
+            cached, image = self.composite
+            if state is cached:
+                self.stats["composite_hits"] += 1
+                return image.one(*point) if point is not None else image.fork()
+        self.composite = None
+
         def render_layer(node):
             raw = self.layer(node) if node.children is None else stack(node.children)
             mask = node.mask or b""
@@ -229,4 +259,14 @@ class Renderer:
                 combined.composite(base, 1, node.mode, self.parallel)
             return combined
 
-        return stack(state.roots) if source is None else render_layer(state.nodes[source]).fork()
+        if source is not None:
+            return render_layer(state.nodes[source]).fork()
+        combined = stack(state.roots)
+        if (
+            committed
+            and point is None
+            and len(state.nodes) > 1
+            and self.cached_bytes + combined.tile_count() * self.size[2] ** 2 * 16 <= self.budget
+        ):
+            self.composite = state, combined
+        return combined

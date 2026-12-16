@@ -4,7 +4,7 @@ use rayon::prelude::*;
 use std::sync::Arc;
 
 pub type Rect = (usize, usize, usize, usize); // x0,y0,x1,y1; high ends exclusive
-type Tile = Option<Arc<Vec<Pixel>>>;
+pub(crate) type Tile = Option<Arc<Vec<Pixel>>>;
 
 #[pyclass(module = "impasto._native")]
 #[derive(Clone)]
@@ -67,11 +67,11 @@ impl Surface {
             }
         }
     }
-    pub fn pixels(&self, rect: Rect, linear: bool, parallel: bool) -> Vec<u8> {
+    pub fn pixels_into(&self, rect: Rect, linear: bool, parallel: bool, out: &mut [u8]) {
         let (x0, y0, x1, y1) = rect;
         let stride = if linear { 16 } else { 4 };
         let row = (x1 - x0) * stride;
-        let mut out = vec![0; (y1 - y0) * row];
+        debug_assert_eq!(out.len(), (y1 - y0) * row);
         let write = |(dy, buf): (usize, &mut [u8])| {
             let y = y0 + dy;
             for (dx, dst) in buf.chunks_exact_mut(stride).enumerate() {
@@ -95,9 +95,8 @@ impl Surface {
         } else {
             out.chunks_mut(row).enumerate().for_each(write);
         }
-        out
     }
-    /// Composite an isolated layer. The clipping matte always comes from the base sibling.
+    /// Composite an isolated layer, using the base sibling as the clipping destination.
     pub fn over(&mut self, source: &Self, opacity: f32, mode: Mode, clip: bool, parallel: bool) {
         let t = self.side;
         let merge = |(i, target): (usize, &mut Tile)| {
