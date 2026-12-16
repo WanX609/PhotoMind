@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Impasto · 作品集</title>
+<style>
+:root{--paper:#f5f1e8;--ink:#1d2927;--muted:#666861;--line:#d8d2c6;--accent:#ab481b}
+*{box-sizing:border-box}body{margin:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(345px,30vw,462px);min-height:100vh;color:var(--ink);background:var(--paper);font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+button,a{font:inherit;color:inherit;cursor:pointer}button{border:none;background:none;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #e89754;outline-offset:4px}a{text-decoration:none}
+.stage{height:100vh;height:100dvh;position:sticky;top:0;display:flex;flex-direction:column;min-height:440px;background:radial-gradient(ellipse at 47% 35%,#263938,#101819 84%);color:#f4ead7;padding:clamp(24px,4vh,60px) 3vw 0}
+figure{margin:0;min-height:0;flex:1;display:flex;align-items:center;justify-content:center}
+#painting{display:contents}#hero{display:block;max-height:100%;max-width:100%;object-fit:contain;box-shadow:0 9px 26px #0007;cursor:zoom-in}
+nav{height:clamp(84px,12vh,126px);display:flex;justify-content:center;align-items:center;gap:clamp(16px,2.4vw,42px)}
+#strip{display:flex;gap:clamp(8px,1vw,18px)}.thumb{position:relative;width:clamp(41px,4vw,65px);aspect-ratio:1;opacity:.56;transition:opacity .16s}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover;border-radius:2px}
+.thumb[aria-current="true"]{outline:1.5px solid #ffc782;outline-offset:4px;opacity:1}
+.thumb:hover,.arrow:hover{opacity:1}.arrow{display:grid;place-items:center;height:42px;width:32px;opacity:.72}
+aside{display:flex;flex-direction:column;justify-content:space-between;padding:clamp(24px,5vh,65px) clamp(26px,3vw,58px);gap:40px}
+header,.line,.brand,.original,.meta,footer{display:flex;align-items:center;justify-content:space-between}
+header{padding-bottom:24px;border-bottom:1px solid var(--line)}
+.brand{font:600 25px Georgia,serif;letter-spacing:-1px;gap:8px}.brand svg{width:31px;height:31px}
+.eyebrow{font-size:12px;letter-spacing:2px;color:var(--muted)}
+.line{font-size:12px;letter-spacing:2px;color:var(--accent);font-weight:600}
+#position{font:13px ui-monospace,Consolas,monospace;letter-spacing:1.5px;color:var(--muted)}
+h1{font:600 clamp(34px,3.25vw,55px)/1.35 "Songti SC","SimSun",serif;letter-spacing:.035em;margin:17px 0 13px}
+p{font-size:14px;line-height:1.96;color:#495450;margin:0;text-wrap:pretty}
+dl{margin:clamp(22px,4vh,42px) 0 0}.meta{border-bottom:1px solid var(--line);min-height:43px;padding:8px 0;font-size:13px}
+dt{color:var(--muted)}dd{margin:0;font-variant-numeric:tabular-nums;font-size:14px}
+.original{background:var(--ink);color:#fffaf1;padding:15px 19px;border-radius:4px;gap:8px;font-weight:600;font-size:15px}
+.original:hover{background:#34463f}.formats{display:grid;grid-template-columns:repeat(3,1fr);margin:17px 0 19px}
+.formats a{display:flex;justify-content:center;align-items:center;gap:7px;font-size:13px;padding:4px 0;font-weight:600}
+.formats a+a{border-left:1px solid var(--line)}.formats a:hover{color:var(--accent)}
+.hint{font-size:12px;color:var(--muted);line-height:1.8}footer{margin-top:26px;font-size:11px;color:var(--muted);letter-spacing:.08em}
+@media(max-width:820px){body{display:flex;flex-direction:column}.stage{height:72svh;position:relative;padding:22px 16px 0;min-height:370px}
+aside{display:grid;position:relative;grid-template-columns:1fr;gap:24px;padding:26px;min-height:auto}header{padding-bottom:14px}.brand{font-size:21px}
+nav{height:82px;gap:12px}.thumb{width:clamp(29px,9vw,48px)}.arrow{width:25px}#strip{gap:10px}
+h1{font-size:34px;margin:10px 0}dl{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;margin:18px 0 0}.meta{font-size:12px;gap:6px}.meta:first-child{grid-column:1/-1}.meta:last-child{grid-column:1/-1}dd{font-size:13px}}
+@media(max-width:355px){.stage{padding:14px 10px 0}nav{gap:6px}#strip{gap:8px}aside{padding:18px}dl{display:block}}
+</style>
+</head>
+<body>
+<section class="stage" aria-label="作品浏览">
+  <figure><a id="painting" href="#" target="_blank" rel="noopener" aria-label="打开原尺寸图片"><img id="hero" alt=""></a></figure>
+  <nav aria-label="切换作品">
+    <button class="arrow" id="previous" aria-label="上一幅"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m15 5-7 7 7 7"/></svg></button>
+    <div id="strip"></div>
+    <button class="arrow" id="next" aria-label="下一幅"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m9 5 7 7-7 7"/></svg></button>
+  </nav>
+</section>
+<aside>
+  <header>
+    <div class="brand"><svg viewBox="0 0 36 36" fill="#bd5525" aria-hidden="true"><path d="M2 27Q4 9 30 1 17 10 10 22Z"/><path d="M3 34C12 19 15 13 35 7 24 17 21 26 3 34Z"/><path d="M13 35Q18 34 32 20 28 32 13 35Z"/></svg>Impasto</div>
+    <span class="eyebrow">绘画作品集</span>
+  </header>
+  <article aria-live="polite">
+    <div class="line"><span id="kind"></span><span id="position"></span></div>
+    <h1 id="title"></h1><p id="caption"></p>
+    <dl>
+      <div class="meta"><dt>画布尺寸</dt><dd id="size"></dd></div>
+      <div class="meta"><dt>笔触</dt><dd id="strokes"></dd></div>
+      <div class="meta"><dt>绘画层</dt><dd id="layers"></dd></div>
+      <div class="meta"><dt>历史版本</dt><dd id="history"></dd></div>
+    </dl>
+  </article>
+  <section aria-label="作品文件">
+    <a id="original" class="original" download>保存可编辑工程<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></a>
+    <div class="formats"><a id="png" target="_blank" rel="noopener" title="在新标签页查看 PNG 原图">PNG ↗</a><a id="psd" download>PSD</a><a id="ora" download>ORA</a></div>
+    <p class="hint">原生工程保留笔触和历史。PSD 与 ORA 方便分层接手，外部软件的混色可能有差异，可用 PNG 对照。</p>
+    <footer><span>IMPASTO  __VERSION__</span><span>点击画面查看原图</span></footer>
+  </section>
+</aside>
+<script>
+"use strict";
+const works = __CATALOG__;
+const el = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,"0");
+let current=0;
+const buttons=works.map((work,i)=>{
+  const btn=document.createElement("button");
+  btn.className="thumb";
+  btn.setAttribute("aria-label",work.title);
+  const cover=new Image();
+  cover.alt="";
+  cover.src="art/"+work.key+"-small.png";
+  btn.append(cover);
+  btn.addEventListener("click",()=>show(i));
+  el("strip").append(btn);
+  return btn;
+});
+function show(i){
+  current=(i+works.length)%works.length;
+  const w=works[current];
+  const path="art/"+w.key+".";
+  el("hero").src=el("painting").href=path+"png";
+  el("hero").alt=w.title;
+  el("position").textContent=pad(current+1)+" / "+pad(works.length);
+  for(const id of ["title","kind","caption","history"])el(id).textContent=w[id];
+  el("layers").textContent=w.layers+(w.groups?" 层 · "+w.groups+" 组":" 层");
+  el("strokes").textContent=w.strokes.toLocaleString("zh-CN")+" 笔";
+  el("size").textContent=w.width+" × "+w.height+" px";
+  el("original").href=path+"impasto";
+  for(const format of ["psd","ora","png"]) el(format).href=path+format;
+  buttons.forEach((btn,n)=>btn.setAttribute("aria-current",String(n===current)));
+  document.title=w.title+" · Impasto";
+}
+el("next").onclick=()=>show(current+1);
+el("previous").onclick=()=>show(current-1);
+window.addEventListener("keydown",ev=>{
+  if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
+  if(ev.key==="ArrowLeft")show(current-1);
+  if(ev.key==="ArrowRight")show(current+1);
+});
+show(0);
+</script>
+</body>
+</html>

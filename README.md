@@ -43,6 +43,16 @@ Windows 双击[打开画室.cmd](打开画室.cmd)看《海岬》，或把工程
 
 ![查看画面、图层和历史](docs/studio.png)
 
+## 离线画册
+
+在已安装开发依赖的环境运行下面的打包程序。它会从仓库内的六份工程导出 PSD 和 OpenRaster，逐层对照后把工程、两种分层文件、PNG 原图和缩略图打包。可选 `--layers` 复用已有的分层文件，仍会检查蒙版内外的图层像素。目标目录和同名 ZIP 需要使用新名字。
+
+```powershell
+.\.venv\Scripts\python.exe scripts/portfolio.py --output .artifacts/my-gallery
+```
+
+双击 `.artifacts/my-gallery/index.html` 即可浏览。分享 `.artifacts/my-gallery.zip` 时请保留整个目录结构。接收者解压后用浏览器打开 `index.html`，无需 Python 或联网。方向键切换作品，点击画面可在新标签页查看原图。每幅的四种文件均在 `art` 子目录，`manifest.json` 提供 SHA-256 校验值。
+
 ## 第一幅画
 
 ```python
