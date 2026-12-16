@@ -13,6 +13,14 @@
 
 另有一幅只用渐变打底和画笔绘制的[《银莲花》](gallery/anemones.png)，可查看[双色笔尖和纸纹脚本](examples/anemones.py)或[打开原生工程](gallery/anemones.impasto)。
 
+### 《锦池》· 从一尾鱼到一笔眼光
+
+![锦鲤游过睡莲](docs/koi-preview.png)
+
+这幅 [1600 × 1920 成图](gallery/koi.png)包含 40,028 笔、319 个色块和一次渐变。两尾鱼和睡莲各有图层组，23 个绘画层分别保留了鳞片、鳍、眼睛和水纹。打开[原生工程](gallery/koi.impasto)能回顾 52 个修订。最后一次修改先在副本中提亮一只鱼眼的高光，再验证实际提交和试画一致。眼睛范围内有 93 个像素改变，框外为零。[绘画程序](examples/koi.py) · [试画记录](docs/koi.json) · [分层交付实测](docs/EXPORT.md)
+
+运行 `python examples/koi.py --layered` 可在 `.artifacts/koi/` 下另建一份原生工程、PNG、PSD 和 OpenRaster。用 `impasto view gallery/koi.impasto` 回看各阶段。
+
 ## 安装和打开
 
 从源码构建需要 Python 3.10 以上、近期稳定版 Rust 和平台链接器。Windows 需要 MSVC 的 C++ 构建工具。以下命令在项目根目录执行。

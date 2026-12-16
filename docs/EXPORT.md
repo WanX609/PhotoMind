@@ -48,6 +48,10 @@ else:
 | 蓝釉与柑橘 | 13 | 与原图相同 | 0.33 | 11 | 60 |
 | 末班渡轮 | 24 | 与原图相同 | 1.48 | 29 | 61 |
 | 银莲花 | 12 | 与原图相同 | 0.67 | 14 | 62 |
+| 锦池 | 8 | 与原图相同 | 2.63 | 32 | 73 |
+| 秋叶 | 3 | 与原图相同 | 0.79 | 21 | 39 |
+
+《锦池》有 8 个顶层条目，含 3 个组。展开后共 23 个绘画层及 4 个图层蒙版。ORA 将这 4 个蒙版烘焙在对应图层，PSD 保留独立蒙版。两者仍保留 3 个组。外部重合成差异较明显的区域可用 PNG 对照。
 
 另一个半透明测试专门检查两级组、中文名称、蒙版、隐藏层和 60% 不透明度。Photoshop 实测已通过这些属性检查。独立读取器使用 psd-tools，另测不透明像素块的强制重合成、移动和显隐。ORA 用独立的 ZIP、XML 和 PNG 解析核对，未在所有外部绘图软件逐项试用。
 
@@ -58,7 +62,7 @@ else:
 .\.venv\Scripts\python.exe benchmarks/deliver.py
 ```
 
-第二条命令把四张样图的 PSD 和 ORA 写到 `.artifacts/delivery`。如 Windows 已安装 Photoshop 和 `.[photoshop]` 依赖，可显式运行 `python benchmarks/photoshop.py` 与 `python benchmarks/deliver.py --photoshop`。这两个实测入口只操作新建副本，关闭自己的测试文件，恢复对话框设置。
+第二条命令把六张样图的 PSD 和 ORA 写到 `.artifacts/delivery`。如 Windows 已安装 Photoshop 和 `.[photoshop]` 依赖，可显式运行 `python benchmarks/photoshop.py` 与 `python benchmarks/deliver.py --photoshop`。这两个实测入口只操作新建副本，关闭自己的测试文件，恢复对话框设置。
 
 ## 从取色到交付
 

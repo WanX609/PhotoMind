@@ -57,5 +57,20 @@
     },
     "project_bytes": 954368,
     "rgba_sha256": "4aa522ac08fa5df3a4d5d1a24c3583fbe47a4b35fe069e6f6ec7b2aa764ff410"
+  },
+  "koi": {
+    "size": [
+      1600,
+      1920
+    ],
+    "layers": 26,
+    "history": 52,
+    "operations": {
+      "gradient": 1,
+      "polygon": 319,
+      "stroke": 40028
+    },
+    "project_bytes": 6848512,
+    "rgba_sha256": "8ddead3650675004bc6995af48f0288b78d4b60878fa38b8c8bb03d148c6e457"
   }
 }

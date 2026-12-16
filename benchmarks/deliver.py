@@ -32,7 +32,7 @@ def in_photoshop(source):
         app.displayDialogs = DialogModes.NO;
         d=app.open(new File(root + "/probe.psd"));
         var data = [app.version,d.layers.length,d.layerSets.length];
-        if (d.layerSets.length) {
+        if (d.layerSets.length && d.layerSets[0].layerSets.length) {
           var outer=d.layerSets[0], inner=outer.layerSets[0], spot=inner.layers[0];
           data.push(outer.name,inner.name,spot.name,spot.opacity,d.layers[0].visible);
         }
@@ -135,7 +135,7 @@ def main():
     folder = args.output
     folder.mkdir(exist_ok=True, parents=True)
     report = {}
-    for name in ("groups", "headland", "summer", "citrus", "anemones"):
+    for name in ("groups", "headland", "summer", "citrus", "anemones", "koi", "canopy"):
         c = fixture() if name == "groups" else Canvas.open(Path("gallery") / (name + ".impasto"))
         report[name] = handoff(name, c, folder, args.photoshop)
         (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

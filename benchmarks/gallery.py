@@ -46,7 +46,7 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     records = {}
-    for stem in ("headland", "citrus", "summer", "anemones"):
+    for stem in ("headland", "citrus", "summer", "anemones", "koi"):
         records[stem] = validate(args.input / (stem + ".impasto"))
         print(stem, records[stem]["operations"], records[stem]["rgba_sha256"], flush=True)
     if args.output:

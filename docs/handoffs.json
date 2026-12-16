@@ -7,7 +7,7 @@
     "layers": 5,
     "psd_bytes": 81158,
     "ora_bytes": 5912,
-    "psd_ms": 10.52,
+    "psd_ms": 7.517,
     "psd_preview_exact": true,
     "ora_preview_exact": true,
     "psd_masks": 1,
@@ -29,7 +29,7 @@
     "layers": 13,
     "psd_bytes": 15415988,
     "ora_bytes": 10319773,
-    "psd_ms": 484.527,
+    "psd_ms": 363.861,
     "psd_preview_exact": true,
     "ora_preview_exact": true,
     "psd_masks": 0,
@@ -51,7 +51,7 @@
     "layers": 24,
     "psd_bytes": 12909066,
     "ora_bytes": 4865663,
-    "psd_ms": 484.483,
+    "psd_ms": 378.941,
     "psd_preview_exact": true,
     "ora_preview_exact": true,
     "psd_masks": 3,
@@ -73,7 +73,7 @@
     "layers": 13,
     "psd_bytes": 16038392,
     "ora_bytes": 9499824,
-    "psd_ms": 528.77,
+    "psd_ms": 363.31,
     "psd_preview_exact": true,
     "ora_preview_exact": true,
     "psd_masks": 2,
@@ -95,7 +95,7 @@
     "layers": 12,
     "psd_bytes": 10539180,
     "ora_bytes": 7375589,
-    "psd_ms": 321.682,
+    "psd_ms": 262.143,
     "psd_preview_exact": true,
     "ora_preview_exact": true,
     "psd_masks": 0,
@@ -107,6 +107,50 @@
       "mean_channel_delta": 0.6702,
       "p99_channel_delta": 14.0,
       "max_channel_delta": 62
+    }
+  },
+  "koi": {
+    "size": [
+      1600,
+      1920
+    ],
+    "layers": 26,
+    "psd_bytes": 28829052,
+    "ora_bytes": 20632713,
+    "psd_ms": 802.433,
+    "psd_preview_exact": true,
+    "ora_preview_exact": true,
+    "psd_masks": 4,
+    "ora_baked_masks": 4,
+    "photoshop": {
+      "version": "24.5.0",
+      "root_layers": 8,
+      "groups": 3,
+      "mean_channel_delta": 2.6255,
+      "p99_channel_delta": 32.0,
+      "max_channel_delta": 73
+    }
+  },
+  "canopy": {
+    "size": [
+      960,
+      720
+    ],
+    "layers": 3,
+    "psd_bytes": 3691678,
+    "ora_bytes": 1829822,
+    "psd_ms": 50.133,
+    "psd_preview_exact": true,
+    "ora_preview_exact": true,
+    "psd_masks": 0,
+    "ora_baked_masks": 0,
+    "photoshop": {
+      "version": "24.5.0",
+      "root_layers": 3,
+      "groups": 0,
+      "mean_channel_delta": 0.7912,
+      "p99_channel_delta": 21.0,
+      "max_channel_delta": 39
     }
   }
 }

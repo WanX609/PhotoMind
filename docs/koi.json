@@ -1,0 +1,30 @@
+{
+  "box": [
+    970,
+    635,
+    1006,
+    671
+  ],
+  "draft_matches": true,
+  "delta": {
+    "count": 93,
+    "bounds": [
+      981,
+      647,
+      992,
+      658
+    ],
+    "max_delta": 244,
+    "inside": 93,
+    "outside": 0
+  },
+  "size": [
+    1600,
+    1920
+  ],
+  "layers": 23,
+  "groups": 3,
+  "history": 52,
+  "strokes": 40028,
+  "sha256": "8ddead3650675004bc6995af48f0288b78d4b60878fa38b8c8bb03d148c6e457"
+}
