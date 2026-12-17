@@ -1,6 +1,6 @@
 # Impasto
 
-[最新实验 · Astra 和 Flash 接手相同人物稿](experiments/reports/VISION.md) · [查看六张成稿](experiments/evidence/vision/comparison.png)
+[最新实验 · 夜车，Impasto 与 Klad 从空白画到第六稿](experiments/reports/NIGHTTRAIN.md) · [查看四张成稿](experiments/evidence/nighttrain/comparison.png) · [绘画速查](docs/QUICK_PAINT.md)
 
 [绘画实验索引](experiments/README.md) · [工程](experiments/projects/) · [实验报告](experiments/reports/) · [成稿 PNG](experiments/finals/) · [过程与数据](experiments/evidence/)
 

@@ -58,6 +58,7 @@ def find_marks(
         "bristle",
         "fiber",
         "tip",
+        "polygon",
     ):
         raise ValueError("unknown kind or tip shape")
     if type(tolerance) is not int or not 0 <= tolerance <= 255 or (tolerance and color is None):
@@ -77,7 +78,8 @@ def find_marks(
                         if op.kind not in ("stroke", "polygon") or (kind and kind != op.kind):
                             continue
                         tip = op.brush
-                        if shape and (not tip or tip.shape != shape):
+                        mark_shape = tip.shape if tip else "polygon"
+                        if shape and mark_shape != shape:
                             continue
                         if preset and (
                             not tip or tip.with_settings(opacity=preset.opacity) != preset
@@ -105,7 +107,7 @@ def find_marks(
                                 f"#{r:02x}{g:02x}{b:02x}",
                                 round(alpha, 4),
                                 round(diameter, 3) if tip else None,
-                                tip.shape if tip else "polygon",
+                                mark_shape,
                             ),
                         )
 

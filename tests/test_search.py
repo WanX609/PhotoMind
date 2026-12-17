@@ -26,6 +26,8 @@ def test_find_order_and_filters(tmp_path):
         assert q.revision == doc.version and q.checked == 3
         assert a not in repr(q) and "#302010" in repr(q)
         assert doc.find(box, shape="fiber").ids == (d, a)
+        assert doc.find(box, shape=q.rows[1][-1]).ids == (b,)
+        assert doc.find(box, shape="polygon", kind="stroke").ids == ()
         assert doc.find(box, brush="silk").ids == (a,)
         assert doc.find(box, color="#302010", size=(4, 5), opacity=(0.7, 0.8)).ids == (a,)
         assert doc.find(box, kind="polygon", color="#302010", tolerance=1).ids == (b,)

@@ -274,7 +274,7 @@ class Canvas(Drawing):
         """Compact editable strokes and polygons, topmost first. Print results, edit q.ids.
         size/opacity are inclusive [min,max]. color matches source RGB. visible replays just
         this candidate page; follow q.next even on an empty page. brush matches a preset
-        except for opacity. Use shape for modified brushes."""
+        except for opacity. shape accepts a tip shape or 'polygon' as shown in rows."""
         self._check_owner()
         return find_marks(
             self,

@@ -55,6 +55,8 @@ def validate(name, source, exe, previous, *, size=(800, 520), regions=REGIONS, g
             for layer in layers:
                 if layer["kind"] == "vector":
                     for cel in layer["cels"]:
+                        if "nodes" not in cel and set(cel) == {"id", "frame"}:
+                            continue  # Klad 1.0.4 omits nodes on an empty sketch cel.
                         counts["vector_nodes"] += len(cel["nodes"])
                         ids.update(n["id"] for n in cel["nodes"])
                         if geometry is not None:
