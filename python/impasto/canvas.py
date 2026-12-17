@@ -275,7 +275,7 @@ class Canvas(Drawing):
     def review_layer(self, layer, box=None, *, max_side=384):
         """Return one strip: composite, isolated layer, composite with that layer hidden."""
         self._check_owner()
-        key = self._layer_key(layer)
+        key = self.layer_id(layer)
         if type(max_side) is not int or not 1 <= max_side <= 2048:
             raise ValueError("max_side must be 1..2048")
         area = _box(box, self.size)
@@ -290,6 +290,44 @@ class Canvas(Drawing):
         shot = Snapshot(surface, self.version, self.size, self._renderer.parallel)
         sheet.paste(shot.image(area, max_side=max_side), (2 * w + 8, 0))
         return sheet
+
+    def review_changes(self, before, *, after=None, box=None, max_side=384, tolerance=0):
+        """Return exact RGBA8 statistics and a before / after / peak channel delta strip."""
+        if type(max_side) is not int or not 1 <= max_side <= 2048:
+            raise ValueError("max_side must be 1..2048")
+        a, b = self.snapshot(revision=before), self.snapshot(revision=after)
+        report = a.changes(b, box, tolerance=tolerance)
+        area = _box(box, self.size)
+        if box is None and report["bounds"]:
+            x, y, r, bottom = report["bounds"]
+            area = (
+                max(0, x - 12),
+                max(0, y - 12),
+                min(self.size[0], r + 12),
+                min(self.size[1], bottom + 12),
+            )
+        frame = a.image(area, max_side=max_side)
+        w, h = frame.size
+        sheet = Image.new("RGBA", (3 * w + 8, h), "#28292d")
+        sheet.paste(frame, (0, 0))
+        sheet.paste(b.image(area, max_side=max_side), (w + 4, 0))
+        # Max-pool in strips so even isolated changed pixels survive downsampling.
+        x, y, r, bottom = area
+        heat = np.zeros((h, w), dtype="u1")
+        starts = (np.arange(w) * (r - x) + w - 1) // w
+        for j in range(y, bottom, 128):
+            delta = a.diff(b, (x, j, r, min(j + 128, bottom))).max(axis=2)
+            rows = (np.arange(len(delta)) + j - y) * h // (bottom - y)
+            np.maximum.at(heat, rows, np.maximum.reduceat(delta, starts, axis=1))
+        heat[heat <= tolerance] = 0
+        sheet.paste(Image.fromarray(heat).convert("RGBA"), (2 * w + 8, 0))
+        report.update(box=area, frame_size=frame.size, before=a.version, after=b.version)
+        return report, sheet
+
+    def silhouette(self, layer, *, only=None, revision=None):
+        """Freeze the isolated layer's actual 8-bit alpha as a reusable selection."""
+        key = self.layer_id(layer, revision=revision)
+        return self.snapshot(layer=key, only=only, revision=revision).read()[:, :, 3].copy()
 
     def draft(self):
         """Try edits in a detached session, sharing immutable history and cached tiles.
@@ -410,7 +448,9 @@ class Canvas(Drawing):
         current = self.sample(x, y)
         candidates = []
         layers = (
-            [layer] if layer is not None else [n["id"] for n in self.layers() if not n["group"]]
+            [layer]
+            if layer is not None
+            else [n["id"] for n in self.layers() if not n["group"] and not n.get("adjustment")]
         )
         for key in reversed(layers):
             found = self.operations(key, box=(x, y, x + 1, y + 1))

@@ -44,6 +44,7 @@ ACTIONS = PAINT | frozenset(
         "activate",
         "move_layer",
         "remove_layer",
+        "restore_layer_content",
         "tag",
         "update",
         "transform",
@@ -158,7 +159,7 @@ def _reference(value, names):
 
 
 def _resolve(fields, names, doc):
-    for field in ("parent", "layer", "ids"):
+    for field in ("parent", "layer", "ids", "above", "below"):
         if field not in fields:
             continue
         value = fields[field]

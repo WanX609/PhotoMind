@@ -293,28 +293,74 @@ class Document:
             raise ValueError("parent is not a group")
         return children
 
-    def _new_node(self, name, parent, group, props, *, effect=None):
+    def layer_id(self, layer, *, revision=None):
+        """Resolve an ID or an unambiguous exact layer name, including hidden layers."""
+        self._check_owner()
+        if not isinstance(layer, str) or not layer:
+            raise ValueError("supply a layer ID or unique name")
+        nodes = (self._state if revision is None else self._history[revision].state).nodes
+        if layer in nodes:
+            return layer
+        matches = [k for k, n in nodes.items() if n.name == layer]
+        if len(matches) != 1:
+            raise ValueError("unknown or ambiguous layer name, supply its ID")
+        return matches[0]
+
+    def restore_layer_content(self, layer, revision, *, base=None):
+        """Replace all marks of one existing paint layer, keeping its current properties."""
         self._ordinary()
+        key = self.layer_id(layer)
+        if base is not None and base != self.version:
+            raise ConflictError("stale base revision")
+        target = self._node(key, write=True, paint=True)
+        old = self._history[revision].state.nodes.get(key)
+        if old is None:
+            raise ValueError("layer did not exist in that revision")
+        removed = {op.id for op in items(target.blocks)}
+        removed.difference_update(op.id for op in items(old.blocks))
+        self._check_refs(removed)
+        with self._change("Restore content of " + target.name):
+            self._node(key).blocks = old.blocks.copy()
+
+    def _new_node(self, name, parent, group, props, *, effect=None, above=None, below=None):
+        self._ordinary()
+        if above is not None and below is not None:
+            raise ValueError("choose above or below")
+        index = None
+        if above is not None or below is not None:
+            if parent is not None:
+                raise ValueError("a relative layer inherits the anchor's parent")
+            key = self.layer_id(above if above is not None else below)
+            parent = self._parent(key)
+            siblings = self._children(parent)
+            index = siblings.index(key) + (above is not None)
+            # Do not silently transfer previously clipped siblings onto a new base.
+            if not props.get("clip"):
+                if below is not None and self._node(key).clip:
+                    raise ValueError("cannot split a clipping stack, choose its base")
+                while index < len(siblings) and self._node(siblings[index]).clip:
+                    index += 1
         with self._change("New " + str(name)):
             children = self._children(parent, write=True)
             node = Layer(uid(), str(name), [] if group else None, adjustment=effect)
             self._state.nodes[node.id] = node
-            children.append(node.id)
+            children.insert(len(children) if index is None else index, node.id)
             if not group and effect is None:
                 self._state.active = node.id
             if props:
                 self.configure(node.id, **props)
             return node.id
 
-    def layer(self, name: str, *, parent=None, **props) -> str:
-        """Create a paint layer at the top of its group and make it active."""
-        return self._new_node(name, parent, False, props)
+    def layer(self, name: str, *, parent=None, above=None, below=None, **props) -> str:
+        """Create and activate a paint layer. Use activate() to reuse an existing layer."""
+        return self._new_node(name, parent, False, props, above=above, below=below)
 
     def group(self, name: str, *, parent=None, **props) -> str:
         return self._new_node(name, parent, True, props)
 
     def activate(self, layer: str):
         self._ordinary()
+        layer = self.layer_id(layer)
         self._node(layer, paint=True)
         with self._change("Set drawing target"):
             self._state.active = layer

@@ -629,23 +629,13 @@ class Drawing(Document):
 
         self._modify(ids, change, "Edit marks")
 
-    def _layer_key(self, layer):
-        if not isinstance(layer, str) or not layer:
-            raise ValueError("supply a layer ID or unique name")
-        if layer in self._state.nodes:
-            return layer
-        matches = [k for k, n in self._state.nodes.items() if n.name == layer]
-        if len(matches) != 1:
-            raise ValueError("unknown or ambiguous layer name, supply its ID")
-        return matches[0]
-
     def transform_layer(
         self, layer, *, ids=(), translate=(0, 0), scale=(1, 1), angle=0, origin=(0, 0)
     ):
         """Transform all marks on one paint layer and optional extra IDs. Layer masks stay fixed."""
         self._check_owner()
         self._ordinary()
-        node = self._node(self._layer_key(layer), write=True, paint=True)
+        node = self._node(self.layer_id(layer), write=True, paint=True)
         marks = [op.id for block in node.blocks for op in block]
         marks.extend([ids] if isinstance(ids, str) else ids)
         self.transform(marks, translate=translate, scale=scale, angle=angle, origin=origin)

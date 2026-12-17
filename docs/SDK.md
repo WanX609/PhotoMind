@@ -2,6 +2,13 @@
 
 从[第一幅画](../README.md)开始。想看完整的“取底色、生成、重画、保住补笔、保存、重开”流程，可以直接运行 `python examples/canopy.py`。每次都在 `.artifacts/canopy` 下创建独立目录，输出疏密两张 PNG 和保留两种状态的原生工程。
 
+## 连续改稿
+
+- 复用图层用 `c.activate("远山")`。新建用 `c.layer("天光", below="远山")` 或 `above=`，继承锚点所在组。普通新层放在整组剪贴层上方，不拆开剪贴关系。重名时用 ID。其他只接受 ID 的接口可传 `c.layer_id("远山")`。
+- `with c.selection(c.silhouette("远山", only=base_shape)):` 内铺渐变，只覆盖指定底形的独立渲染透明度。省略 `only` 取整层，`revision=` 可取旧版。选区是固定快照，不跟随之后的改动。
+- 动笔前记下 `v = c.version`，改后用 `info, strip = c.review_changes(v)`，再用 `strip.save("review.png")` 看前后与差异。默认按全图统计、自动裁切到变化附近。显式 `box=` 限制统计与画面，`after=` 可指定结束版本。右图保留每个缩略格内最大的 RGBA 字节差，黑色表示没有超过 `tolerance`。差异大小不能判断好坏。
+- `d = c.draft()` 后用 `d.restore_layer_content("远山", v, base=d.version)` 从同 ID 旧层替换**整层绘制内容**。保留当前名称、蒙版、属性与层序，其他层不回退。会覆盖这一层之后的补笔，建议先在草稿比较。锁定或会丢失被标签引用的对象时拒绝。也可在 CLI/MCP 的动作列表中使用。
+
 ## 坐标、颜色与读回
 
 - `Canvas(width, height, tile_size=128, parallel=True, cache_mb=512)` 初始带一层透明画布。单边 1 至 32768 像素，总计不超过 134217728 像素。分块边长为 16 至 1024 之间的二次幂。缓存预算不限制历史、用户持有的快照、输入资源和临时缓冲区。
