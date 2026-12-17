@@ -1,0 +1,152 @@
+{
+  "beacon-old": {
+    "layers": 8,
+    "revisions": 4,
+    "strokes": 4938,
+    "other": 14,
+    "rgba_sha256": "f4ca49a9f115bfbdf0b164b52f4c26ea79c7b0acbc5c9c0129abf3a89a0262a2",
+    "display_sha256": "f4ca49a9f115bfbdf0b164b52f4c26ea79c7b0acbc5c9c0129abf3a89a0262a2"
+  },
+  "beacon-new": {
+    "layers": 11,
+    "revisions": 4,
+    "strokes": 6655,
+    "other": 16,
+    "rgba_sha256": "cc85a3fab0352a43dbff2b22fef478f33505542f7de12d5e9f2feb1fd85f2dc3",
+    "display_sha256": "cc85a3fab0352a43dbff2b22fef478f33505542f7de12d5e9f2feb1fd85f2dc3"
+  },
+  "beacon-klad": {
+    "layers": 1,
+    "strokes": 12997,
+    "fills": 0,
+    "vector_nodes": 0,
+    "artist_output": "export",
+    "rgba_sha256": "3871e2769dd46cb7d4b0d431e7323a5f97102693bd51d7da3a2acdb18613fb7a",
+    "display_sha256": "c4ccab19783d0bce8e00d355ad8a0984d01971ccab2dad60bfe9967612d6d336"
+  },
+  "valley-old": {
+    "layers": 10,
+    "revisions": 4,
+    "strokes": 18487,
+    "other": 8,
+    "rgba_sha256": "14efecc194d2b7a556266d784185ec78e3712379e19d7a5c6ae3ee36476865a2",
+    "display_sha256": "14efecc194d2b7a556266d784185ec78e3712379e19d7a5c6ae3ee36476865a2"
+  },
+  "valley-new": {
+    "layers": 5,
+    "revisions": 4,
+    "strokes": 17580,
+    "other": 14,
+    "rgba_sha256": "c1064f7c817584664114e7c1fdfd92eb96f6c9564acb18489a1834e4d4ca5515",
+    "display_sha256": "c1064f7c817584664114e7c1fdfd92eb96f6c9564acb18489a1834e4d4ca5515"
+  },
+  "valley-klad": {
+    "layers": 1,
+    "strokes": 51916,
+    "fills": 0,
+    "vector_nodes": 0,
+    "artist_output": "export",
+    "rgba_sha256": "378de34e68a6482a3cf45a21599f0e5612eae98f86d567de58e0ab2c258d714d",
+    "display_sha256": "3b1d9cf9139224f1786004d76ae4290cf423b8ed69678912aac92a3da4053a3a"
+  },
+  "street-old": {
+    "layers": 6,
+    "revisions": 4,
+    "strokes": 473,
+    "other": 1316,
+    "rgba_sha256": "736d99a4ebaaaaa9d2a1ae84fecded1e3ef2d9f893d4d6a139ff6bda45c444b7",
+    "display_sha256": "736d99a4ebaaaaa9d2a1ae84fecded1e3ef2d9f893d4d6a139ff6bda45c444b7"
+  },
+  "street-new": {
+    "layers": 5,
+    "revisions": 4,
+    "strokes": 2541,
+    "other": 1222,
+    "rgba_sha256": "e685f53e545878c609b04f2f03c690d54666d6a575060e3f58f82501a694529c",
+    "display_sha256": "e685f53e545878c609b04f2f03c690d54666d6a575060e3f58f82501a694529c"
+  },
+  "street-klad": {
+    "layers": 2,
+    "strokes": 0,
+    "fills": 0,
+    "vector_nodes": 2354,
+    "artist_output": "export",
+    "rgba_sha256": "c18ad10e0f0efcbf055e5dc826db3ec276e9a58f5ac5369cb9fbabb386dd67f2",
+    "display_sha256": "c18ad10e0f0efcbf055e5dc826db3ec276e9a58f5ac5369cb9fbabb386dd67f2"
+  },
+  "lake-old": {
+    "layers": 9,
+    "revisions": 4,
+    "strokes": 5135,
+    "other": 40,
+    "rgba_sha256": "693ec0bc7ee104e95fa9f0af53450f53fd25a91af8f5f2e2212e9a9ddfca2439",
+    "display_sha256": "693ec0bc7ee104e95fa9f0af53450f53fd25a91af8f5f2e2212e9a9ddfca2439"
+  },
+  "lake-new": {
+    "layers": 10,
+    "revisions": 4,
+    "strokes": 8304,
+    "other": 26,
+    "rgba_sha256": "9e194d2aca1a86acefe4a24f8aa931e2bd9a155967c44390dbbf508f4a11e653",
+    "display_sha256": "9e194d2aca1a86acefe4a24f8aa931e2bd9a155967c44390dbbf508f4a11e653"
+  },
+  "lake-klad": {
+    "layers": 1,
+    "strokes": 2423,
+    "fills": 0,
+    "vector_nodes": 0,
+    "artist_output": "export --background",
+    "rgba_sha256": "37e625b3ab92e81f5c80525b01e6f3a1a346532974af0b3b66373da255ed687a",
+    "display_sha256": "37e625b3ab92e81f5c80525b01e6f3a1a346532974af0b3b66373da255ed687a"
+  },
+  "still-old": {
+    "layers": 5,
+    "revisions": 4,
+    "strokes": 4797,
+    "other": 67,
+    "rgba_sha256": "4a97c9da798cd3c0bcdd726401a563d62a04d1f76587554d5fa6d72bb9baac97",
+    "display_sha256": "4a97c9da798cd3c0bcdd726401a563d62a04d1f76587554d5fa6d72bb9baac97"
+  },
+  "still-new": {
+    "layers": 8,
+    "revisions": 4,
+    "strokes": 6387,
+    "other": 126,
+    "rgba_sha256": "a5e29da9fbcb9fec47a72b1a3b9af48fb9c4ce7433617e44bb231cf9b06b465f",
+    "display_sha256": "a5e29da9fbcb9fec47a72b1a3b9af48fb9c4ce7433617e44bb231cf9b06b465f"
+  },
+  "still-klad": {
+    "layers": 1,
+    "strokes": 2756,
+    "fills": 0,
+    "vector_nodes": 0,
+    "artist_output": "export",
+    "rgba_sha256": "56aa8ce1b9bc2b733e8e8f0c75c16aaaa3e0b6110c00f7fd2e4b3fa65c0a41c2",
+    "display_sha256": "1cd5431cba88fa40f13d8ea0c22be861a06ea5c478505648630dcbf3e084331a"
+  },
+  "arch-old": {
+    "layers": 8,
+    "revisions": 4,
+    "strokes": 8509,
+    "other": 1,
+    "rgba_sha256": "efc6e49ad8e38b45528d289e205a42f9b2f905a888f332c4104d46ddbcddd016",
+    "display_sha256": "efc6e49ad8e38b45528d289e205a42f9b2f905a888f332c4104d46ddbcddd016"
+  },
+  "arch-new": {
+    "layers": 8,
+    "revisions": 5,
+    "strokes": 10771,
+    "other": 2,
+    "rgba_sha256": "0635b4008e611b694aa72396867e8881948f2484d8c809d5b9af72f43aa31b6d",
+    "display_sha256": "0635b4008e611b694aa72396867e8881948f2484d8c809d5b9af72f43aa31b6d"
+  },
+  "arch-klad": {
+    "layers": 1,
+    "strokes": 9435,
+    "fills": 0,
+    "vector_nodes": 0,
+    "artist_output": "export --background",
+    "rgba_sha256": "7e6920e7dcc6dc0aaa15799beef2dc29ca06b60efbbd990dd77441be2d2339d9",
+    "display_sha256": "7e6920e7dcc6dc0aaa15799beef2dc29ca06b60efbbd990dd77441be2d2339d9"
+  }
+}

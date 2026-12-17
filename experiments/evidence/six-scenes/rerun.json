@@ -1,0 +1,32 @@
+{
+  "street-old/02": {
+    "stage_vs_archive": 32156,
+    "stage_vs_final_history": 0,
+    "final_history_vs_archive": 32156,
+    "archived_script_sha256": "b54bb291e34e5e506524d4f3e7f916baaf78b202495942ad8c13219d604bbb24"
+  },
+  "lake-old/02": {
+    "stage_vs_archive": 0,
+    "stage_vs_final_history": 4673,
+    "final_history_vs_archive": 4673,
+    "archived_script_sha256": "2dfaa420044ce11711e4af5990214daf1addbbd51b063a3891adc85864c872c3"
+  },
+  "lake-new/01": {
+    "stage_vs_archive": 0,
+    "stage_vs_final_history": 100086,
+    "final_history_vs_archive": 100086,
+    "archived_script_sha256": "715f03362c5cb9fbbd803710a4a3a156b0d45a1110956965d3f1a56fef9d5386"
+  },
+  "lake-new/02": {
+    "stage_vs_archive": 0,
+    "stage_vs_final_history": 268891,
+    "final_history_vs_archive": 268891,
+    "archived_script_sha256": "715f03362c5cb9fbbd803710a4a3a156b0d45a1110956965d3f1a56fef9d5386"
+  },
+  "arch-old/01": {
+    "stage_vs_archive": 198345,
+    "stage_vs_final_history": 0,
+    "final_history_vs_archive": 198345,
+    "archived_script_sha256": "f400f19322b510e35283cea82cec3e51e78d91f8ddd1bdeae014cd11f249e575"
+  }
+}

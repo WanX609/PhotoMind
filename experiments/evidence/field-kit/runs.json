@@ -1,0 +1,87 @@
+{
+  "kit-forest": {
+    "model": "gpt-6.3-astra",
+    "seconds": 115.4,
+    "uncached_input": 8768,
+    "output": 3291,
+    "cache_read": 325739,
+    "images": 2,
+    "calls": 11,
+    "mentions": [
+      "QUICK_PAINT"
+    ]
+  },
+  "kit-valley-control": {
+    "model": "gpt-6.3-astra",
+    "seconds": 96.7,
+    "uncached_input": 7897,
+    "output": 2958,
+    "cache_read": 236649,
+    "images": 2,
+    "calls": 8,
+    "mentions": [
+      "QUICK_PAINT"
+    ]
+  },
+  "kit-valley-shared": {
+    "model": "gpt-6.3-astra",
+    "seconds": 109.5,
+    "uncached_input": 10664,
+    "output": 2917,
+    "cache_read": 333412,
+    "images": 2,
+    "calls": 11,
+    "mentions": [
+      "QUICK_PAINT"
+    ]
+  },
+  "kit-island-control": {
+    "model": "gpt-6.3-astra",
+    "seconds": 105.2,
+    "uncached_input": 8705,
+    "output": 2754,
+    "cache_read": 301068,
+    "images": 2,
+    "calls": 10,
+    "mentions": [
+      "QUICK_PAINT"
+    ]
+  },
+  "kit-island-shared": {
+    "model": "gpt-6.3-astra",
+    "seconds": 112.7,
+    "uncached_input": 9482,
+    "output": 3129,
+    "cache_read": 355820,
+    "images": 2,
+    "calls": 12,
+    "mentions": [
+      "QUICK_PAINT",
+      "guide:"
+    ]
+  },
+  "kit-ferry-source": {
+    "model": "gpt-6.3-astra",
+    "seconds": 99.3,
+    "uncached_input": 7238,
+    "output": 2639,
+    "cache_read": 259171,
+    "images": 2,
+    "calls": 9,
+    "mentions": [
+      "QUICK_PAINT"
+    ]
+  },
+  "kit-ferry-index": {
+    "model": "gpt-6.3-astra",
+    "seconds": 97.3,
+    "uncached_input": 6749,
+    "output": 2860,
+    "cache_read": 259126,
+    "images": 2,
+    "calls": 9,
+    "mentions": [
+      "QUICK_PAINT"
+    ]
+  }
+}

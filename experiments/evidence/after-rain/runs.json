@@ -1,0 +1,62 @@
+{
+  "rain-zh-1": {
+    "model": "gpt-6.3-astra",
+    "seconds": 39.6,
+    "uncached_input": 3828,
+    "output": 1141,
+    "cache_read": 122745,
+    "images": 1,
+    "calls": 4,
+    "mentions": []
+  },
+  "rain-en-1": {
+    "model": "gpt-6.3-astra",
+    "seconds": 43.7,
+    "uncached_input": 3903,
+    "output": 1198,
+    "cache_read": 122849,
+    "images": 1,
+    "calls": 4,
+    "mentions": []
+  },
+  "rain-zh-2": {
+    "model": "gpt-6.3-astra",
+    "seconds": 58.9,
+    "uncached_input": 5783,
+    "output": 1470,
+    "cache_read": 180329,
+    "images": 1,
+    "calls": 6,
+    "mentions": []
+  },
+  "rain-en-2": {
+    "model": "gpt-6.3-astra",
+    "seconds": 42.6,
+    "uncached_input": 3825,
+    "output": 1121,
+    "cache_read": 122865,
+    "images": 1,
+    "calls": 4,
+    "mentions": []
+  },
+  "rain-zh-3": {
+    "model": "gpt-6.3-astra",
+    "seconds": 45.1,
+    "uncached_input": 4618,
+    "output": 1288,
+    "cache_read": 124210,
+    "images": 1,
+    "calls": 4,
+    "mentions": []
+  },
+  "rain-en-3": {
+    "model": "gpt-6.3-astra",
+    "seconds": 47.4,
+    "uncached_input": 3868,
+    "output": 1147,
+    "cache_read": 122815,
+    "images": 1,
+    "calls": 4,
+    "mentions": []
+  }
+}

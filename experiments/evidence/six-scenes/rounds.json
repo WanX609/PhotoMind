@@ -1,0 +1,398 @@
+{
+  "beacon-old": [
+    {
+      "round": 1,
+      "rgba_sha256": "d659a9753f29960543668de41f9e4d16194ca5a82184907c809eceddd7c27cc2",
+      "revision_label": "Wind",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "63d93f2451dfd3136884b54bc915b531112fb51ed618f20c5f724fd258740710",
+      "changed": 194214,
+      "changed_gt_8": 177442,
+      "revision_label": "Cross seas",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "f4ca49a9f115bfbdf0b164b52f4c26ea79c7b0acbc5c9c0129abf3a89a0262a2",
+      "changed": 278607,
+      "changed_gt_8": 103852,
+      "revision_label": "Driving rain",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "beacon-new": [
+    {
+      "round": 1,
+      "rgba_sha256": "b73a99c7c3226895c79cd5dae48a54f87b22bab6910bcfd123329960ac66dc50",
+      "revision_label": "Tempest",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "8414d46b5797e68acc247ff2a188074f8c7d756ebebb9250d14e868ad5202a1f",
+      "changed": 493801,
+      "changed_gt_8": 353265,
+      "revision_label": "Breakers",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "cc85a3fab0352a43dbff2b22fef478f33505542f7de12d5e9f2feb1fd85f2dc3",
+      "changed": 101408,
+      "changed_gt_8": 75571,
+      "revision_label": "Squall",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "beacon-klad": [
+    {
+      "round": 1,
+      "rgba_sha256": "575337203088e153f0e3829160264c2296787433b5fdb7bc9c69e598601bc54e"
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "64e2adba4375d8bf52420bd8325c8d345916d40a31be2f928e1859a2818328ff",
+      "changed": 201008,
+      "changed_gt_8": 153059
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "3871e2769dd46cb7d4b0d431e7323a5f97102693bd51d7da3a2acdb18613fb7a",
+      "changed": 270725,
+      "changed_gt_8": 164959
+    }
+  ],
+  "valley-old": [
+    {
+      "round": 1,
+      "rgba_sha256": "4af49f7a55f54364000a77f944af82c2155a43d3ed11e50cd40016ab08fb8af6",
+      "revision_label": "Cloudbreak",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "5ddd721e4f891bc6ca5ded38ef1520ac0460f18a7940979109784c5cee8c961b",
+      "changed": 194229,
+      "changed_gt_8": 184465,
+      "revision_label": "The footbridge",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "14efecc194d2b7a556266d784185ec78e3712379e19d7a5c6ae3ee36476865a2",
+      "changed": 162729,
+      "changed_gt_8": 142151,
+      "revision_label": "Last light",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "valley-new": [
+    {
+      "round": 1,
+      "rgba_sha256": "0cb51e7890fbf77055852456562498fd4cb4f07cbbdd3c16dc31fe2af76eacb8",
+      "revision_label": "Morning shadows",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "4ccf5c15af26c419fd6d3075d19ca07f5016bab19c89757144e43da0019e1765",
+      "changed": 353291,
+      "changed_gt_8": 303758,
+      "revision_label": "Banks and bridge",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "c1064f7c817584664114e7c1fdfd92eb96f6c9564acb18489a1834e4d4ca5515",
+      "changed": 67319,
+      "changed_gt_8": 61144,
+      "revision_label": "October gust",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "valley-klad": [
+    {
+      "round": 1,
+      "rgba_sha256": "21b5450633ce393e12b390d395671c37c76ee6afc63ebcdbf88e513d16e10a44"
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "d324b6286b4d941ec7b48fa2e0d175e72d3173bcf2b2bf17a9f841072582d977",
+      "changed": 261184,
+      "changed_gt_8": 248293
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "378de34e68a6482a3cf45a21599f0e5612eae98f86d567de58e0ab2c258d714d",
+      "changed": 113146,
+      "changed_gt_8": 105699
+    }
+  ],
+  "street-old": [
+    {
+      "round": 1,
+      "rgba_sha256": "8271136c286c00bb8db85a9227babb652ca15d0cd9915de2e17a0ec880e3034e",
+      "revision_label": "夕暮",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "65435797dda753fba6e959c72f932c31ef125edffc2c3ff436db77075c317d9d",
+      "changed": 107327,
+      "changed_gt_8": 97362,
+      "revision_label": "焼き菓子",
+      "history_pixel_mismatch": 32156
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "736d99a4ebaaaaa9d2a1ae84fecded1e3ef2d9f893d4d6a139ff6bda45c444b7",
+      "changed": 270620,
+      "changed_gt_8": 184221,
+      "revision_label": "夜風",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "street-new": [
+    {
+      "round": 1,
+      "rgba_sha256": "8fb0c8e47b4911e9601e47e43adc06d05c64f390a67044483e2a47da71bfc11d",
+      "revision_label": "Blue hour",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "9d4f6a549c534ead0e0bfe7d6677d07e9ff15f0659ade9c45133727b9cfa8436",
+      "changed": 144122,
+      "changed_gt_8": 113754,
+      "revision_label": "Moon bakery",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "e685f53e545878c609b04f2f03c690d54666d6a575060e3f58f82501a694529c",
+      "changed": 306048,
+      "changed_gt_8": 95111,
+      "revision_label": "After rain",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "street-klad": [
+    {
+      "round": 1,
+      "rgba_sha256": "5b842a30682f3f74f832ee7f1f048f20f534cab7031d4933d8a4be0389e89788"
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "578826c6ade6a474fe20489cdce7bba6dcf1fa1775b70c10516e14848fc798a1",
+      "changed": 113102,
+      "changed_gt_8": 97886
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "c18ad10e0f0efcbf055e5dc826db3ec276e9a58f5ac5369cb9fbabb386dd67f2",
+      "changed": 144361,
+      "changed_gt_8": 103782
+    }
+  ],
+  "lake-old": [
+    {
+      "round": 1,
+      "rgba_sha256": "18e073af4f9ee5171cffb801b4c0aaaf4f442f9b7996251eeda346a54a4a34f9",
+      "revision_label": "Morning",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "b3834ae2b811fa3b51d06bd32f22b7e312952f07576c3a7486ac21a4bcef31bc",
+      "changed": 238646,
+      "changed_gt_8": 190424,
+      "revision_label": "Lake",
+      "history_pixel_mismatch": 4673
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "693ec0bc7ee104e95fa9f0af53450f53fd25a91af8f5f2e2212e9a9ddfca2439",
+      "changed": 63526,
+      "changed_gt_8": 46537,
+      "revision_label": "Spring breeze",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "lake-new": [
+    {
+      "round": 1,
+      "rgba_sha256": "30b53ed0dba5d7d82200ba7f7e470b97cc09742b4e339a0fb519dda95da040b2",
+      "revision_label": "薄云，湖湾与村落",
+      "history_pixel_mismatch": 100086
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "3bc5cb9512fc5ab70ac4946346d0094655356e47674d35466e44fa536577a51d",
+      "changed": 270856,
+      "changed_gt_8": 214610,
+      "revision_label": "水中村庄，木船",
+      "history_pixel_mismatch": 268891
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "9e194d2aca1a86acefe4a24f8aa931e2bd9a155967c44390dbbf508f4a11e653",
+      "changed": 282637,
+      "changed_gt_8": 122508,
+      "revision_label": "柳梢，瓦楞，飞鸟",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "lake-klad": [
+    {
+      "round": 1,
+      "rgba_sha256": "aac8b8c414a62787fa803dbf5737b22d7534f4b4d507a5b94674f45b79ecf5fd"
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "f59d12f8b3808dbdcb3575047e5c866e7561c2edee105de55b2f96b7b135d4df",
+      "changed": 158205,
+      "changed_gt_8": 138646
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "37e625b3ab92e81f5c80525b01e6f3a1a346532974af0b3b66373da255ed687a",
+      "changed": 20665,
+      "changed_gt_8": 18213
+    }
+  ],
+  "still-old": [
+    {
+      "round": 1,
+      "rgba_sha256": "97b77373ab8645a64213fab4e4aed046f7a9e75a3987bc8f53f9070b3d55aaa3",
+      "revision_label": "Underpainting",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "c7f72445a24f2803e4041bb6b7cd7a4796332e68e29759156f190d18b268241b",
+      "changed": 62732,
+      "changed_gt_8": 56363,
+      "revision_label": "Reflected light",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "4a97c9da798cd3c0bcdd726401a563d62a04d1f76587554d5fa6d72bb9baac97",
+      "changed": 283248,
+      "changed_gt_8": 45386,
+      "revision_label": "Broken color",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "still-new": [
+    {
+      "round": 1,
+      "rgba_sha256": "f3410e43360dd78f84b072c427c86af87075c8a72880d1afd9d73f8408c6793f",
+      "revision_label": "Underpainting",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "23756dd08740f172da65fa5dc8a047802f7979f3eb68bb1748d7b94e11cef77e",
+      "changed": 495268,
+      "changed_gt_8": 374601,
+      "revision_label": "Reflections",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "a5e29da9fbcb9fec47a72b1a3b9af48fb9c4ce7433617e44bb231cf9b06b465f",
+      "changed": 495983,
+      "changed_gt_8": 326606,
+      "revision_label": "Scumble and raised lights",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "still-klad": [
+    {
+      "round": 1,
+      "rgba_sha256": "1f9e51061a6f983f8ce60ae3e1ee70567d99ea85e823a4c1888236b9598cee2b"
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "5ee1d3ef1954da1f9f8a83bfafc56facdc2b7b3b039d11fc21996b3a6448a280",
+      "changed": 53477,
+      "changed_gt_8": 44626
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "56aa8ce1b9bc2b733e8e8f0c75c16aaaa3e0b6110c00f7fd2e4b3fa65c0a41c2",
+      "changed": 12256,
+      "changed_gt_8": 9375
+    }
+  ],
+  "arch-old": [
+    {
+      "round": 1,
+      "rgba_sha256": "0ccbfb53055657b05687666bc799fea16797c4484faf1c3621ecfd2d1d67dbe3",
+      "revision_label": "Gate",
+      "history_pixel_mismatch": 198345
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "d3222207e8d943dbfb951e65d4a484e2504f80938cba9999670df117799c5a69",
+      "changed": 256156,
+      "changed_gt_8": 218399,
+      "revision_label": "Village",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "efc6e49ad8e38b45528d289e205a42f9b2f905a888f332c4104d46ddbcddd016",
+      "changed": 127575,
+      "changed_gt_8": 120530,
+      "revision_label": "Erosion",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "arch-new": [
+    {
+      "round": 1,
+      "rgba_sha256": "f31f33b54ef74695f7684a4b68f02670ac9e892ec8347f55995ec238ed472bff",
+      "revision_label": "Vault",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "990d26d3f037dddb5392bad76f3a1628348c22d0b241058dc81889db9fb48ab6",
+      "changed": 176390,
+      "changed_gt_8": 143353,
+      "revision_label": "Bells",
+      "history_pixel_mismatch": 0
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "0635b4008e611b694aa72396867e8881948f2484d8c809d5b9af72f43aa31b6d",
+      "changed": 154648,
+      "changed_gt_8": 127567,
+      "revision_label": "Afternoon",
+      "history_pixel_mismatch": 0
+    }
+  ],
+  "arch-klad": [
+    {
+      "round": 1,
+      "rgba_sha256": "982ccf3f4abc19829f87883bd5ae0fb22c8305a34619605bc72ddb9486069a3c"
+    },
+    {
+      "round": 2,
+      "rgba_sha256": "9629a268bd066d950dc0f51c970623cf97b929a86d663fb9c3df34d054a7893b",
+      "changed": 205089,
+      "changed_gt_8": 185029
+    },
+    {
+      "round": 3,
+      "rgba_sha256": "7e6920e7dcc6dc0aaa15799beef2dc29ca06b60efbbd990dd77441be2d2339d9",
+      "changed": 68591,
+      "changed_gt_8": 65072
+    }
+  ]
+}

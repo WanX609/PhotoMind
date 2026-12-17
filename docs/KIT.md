@@ -1,5 +1,25 @@
 # 把技法存成 Python 工具
 
+## 先试用画师交接的两个工具
+
+[云杉和水面倒影](../examples/landscape_kit.py)来自[七个独立会话的接力](../experiments/reports/FIELD_KIT.md)。在仓库根目录运行以下片段。不传入脚本的用户仍可打开保存的作品、查看每一笔、撤销或继续修改。
+
+```python
+from impasto import Canvas
+from examples.landscape_kit import kit, spruce, reflection
+
+print(kit.catalog())
+c = Canvas(320, 240)
+c.gradient((0, 0), (0, 240), "#b5cacc", "#f7d7ba")
+c.layer("远岸")
+spruce(c, 146, 146, 130, seed=73)
+c.layer("水面")
+reflection(c, 146, 151, 70, 76, "#2a446d", seed=73)
+c.save("lake.impasto", feedback="preview").save("lake.png")
+```
+
+## 自己写一个工具
+
 把第一段存为 `weather.py`。以后在新会话里显式导入这个模块即可复用。普通函数也能画雨雪，`@kit.tool` 额外提供按名称查用法、调用时自动分组撤销。每个 `Kit()` 独立，工具名取自函数名。
 
 ```python

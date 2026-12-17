@@ -1,12 +1,14 @@
 # Impasto
 
+[打开离线对照画廊](experiments/gallery.html) · [六个题材，18 张三轮画作](experiments/reports/SIX_SCENES.md) · [同图自动铺笔](experiments/reports/BRUSH_LAB.md) · [油画提示对照](experiments/reports/PROMPT_TEST.md) · [技法接力](experiments/reports/FIELD_KIT.md)
+
 [林中改光](experiments/reports/DAYBREAK.md) · [Klad 覆画对照](experiments/reports/FOREST_PATH.md) · [绘画速查](docs/QUICK_PAINT.md) · [工具清单](docs/TOOLS.md) · [自建工具](docs/KIT.md) · [实验归档指南](experiments/GUIDE.md)
 
 [绘画实验索引](experiments/README.md) · [工程](experiments/projects/) · [实验报告](experiments/reports/) · [成稿 PNG](experiments/finals/) · [过程与数据](experiments/evidence/)
 
 让已有的 Agent 用 Python 逐笔画画。可以先取色、写一个过程生成一万笔，再对着局部预览精修一笔。每笔、图层、资源和撤销历史都能保存。无需 GPU、图形界面、模型密钥或绘画 Skill。
 
-按需查用法可直接运行 `impasto reference stroke gouache ribbon` 或在 Python 中调用 `impasto.reference("stroke", "gouache", "ribbon")`，只返回所选方法和笔刷参数。见[沿形体排笔](docs/SDK.md#沿形体排笔)。
+按需查用法可直接运行 `impasto reference stroke gouache ribbon` 或在 Python 中调用 `impasto.reference("stroke", "gouache", "ribbon")`，只返回所选方法和笔刷参数。用 `impasto guide --list` 列出可选的绘画笔记，在[画室](docs/VIEWER.md#绘画提示词)里可以编辑、关闭和新建。见[沿形体排笔](docs/SDK.md#沿形体排笔)、[沿已有色块铺笔](docs/SDK.md#从底稿沿色块铺笔)、[原地试画](docs/SDK.md#当场试画和采用)。
 
 **0.8 开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [命令行和 MCP](docs/INTEGRATION.md) · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。[查看整体验收结果](docs/ACCEPTANCE.md)。当前开发仓库为私密仓库。
 

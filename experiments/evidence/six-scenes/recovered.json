@@ -1,0 +1,69 @@
+{
+  "arch-old-01": {
+    "archived_script_sha256": "f400f19322b510e35283cea82cec3e51e78d91f8ddd1bdeae014cd11f249e575",
+    "edits": [
+      [
+        "l=max(189 if y<463 else 0,278-(y-366)*1.4)",
+        "l=290-(y-366)*1.43"
+      ],
+      [
+        "R=min(608 if y<463 else 860,582+(y-366)*1.1)",
+        "R=586+(y-366)*1.08"
+      ],
+      [
+        "h=sqrt(max(0,285**2-min(0,y+29-286)**2))",
+        "h=sqrt(max(0,285**2-min(0,y-286)**2))"
+      ]
+    ],
+    "stage": 1,
+    "rgba_sha256": "0ccbfb53055657b05687666bc799fea16797c4484faf1c3621ecfd2d1d67dbe3",
+    "mark_count": 3432,
+    "layers": 4,
+    "project_bytes": 585728
+  },
+  "street-old-02": {
+    "archived_script_sha256": "b54bb291e34e5e506524d4f3e7f916baaf78b202495942ad8c13219d604bbb24",
+    "edits": [
+      [
+        "y-14,3,14",
+        "y-52,3,52"
+      ],
+      [
+        "221-(x-286)*.15",
+        "204-(x-286)*.13"
+      ]
+    ],
+    "stage": 2,
+    "rgba_sha256": "65435797dda753fba6e959c72f932c31ef125edffc2c3ff436db77075c317d9d",
+    "mark_count": 695,
+    "layers": 4,
+    "project_bytes": 200704
+  },
+  "lake-old-02": {
+    "archived_script_sha256": "2dfaa420044ce11711e4af5990214daf1addbbd51b063a3891adc85864c872c3",
+    "edits": [],
+    "stage": 2,
+    "rgba_sha256": "b3834ae2b811fa3b51d06bd32f22b7e312952f07576c3a7486ac21a4bcef31bc",
+    "mark_count": 3978,
+    "layers": 8,
+    "project_bytes": 2224128
+  },
+  "lake-new-01": {
+    "archived_script_sha256": "715f03362c5cb9fbbd803710a4a3a156b0d45a1110956965d3f1a56fef9d5386",
+    "edits": [],
+    "stage": 1,
+    "rgba_sha256": "30b53ed0dba5d7d82200ba7f7e470b97cc09742b4e339a0fb519dda95da040b2",
+    "mark_count": 3242,
+    "layers": 4,
+    "project_bytes": 1871872
+  },
+  "lake-new-02": {
+    "archived_script_sha256": "715f03362c5cb9fbbd803710a4a3a156b0d45a1110956965d3f1a56fef9d5386",
+    "edits": [],
+    "stage": 2,
+    "rgba_sha256": "3bc5cb9512fc5ab70ac4946346d0094655356e47674d35466e44fa536577a51d",
+    "mark_count": 7096,
+    "layers": 8,
+    "project_bytes": 4063232
+  }
+}

@@ -1,6 +1,8 @@
 # 绘画实验
 
-[新建、打包和检查实验](GUIDE.md)
+[离线对照画廊](gallery.html) · [新建、打包和检查实验](GUIDE.md) · [无参考绘画随笔](reports/WORLD_WITHOUT_REFERENCES.md)
+
+本地双击 gallery.html。点击画面放大，左右键切换。盲看会在每组内独立打乱，底稿位置固定，揭晓时保留标记和顺序。原始顺序可手动恢复。标记仅保留到页面刷新。若要在别处离线看图，保留本文件夹内的相对路径。
 
 [实验报告](reports/) · [成稿 PNG](finals/) · [原生工程](projects/) · [过程图与测量记录](evidence/) · [非实验示例画廊](../gallery/)
 
@@ -8,6 +10,13 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|六题 · 旧版、新版、Klad|[18 份三轮画稿](reports/SIX_SCENES.md)|[six-scenes](finals/six-scenes/)|[总览](evidence/six-scenes/overview.png)|
+|同一 PNG · 自动铺笔与成本|[引擎与试稿](reports/BRUSH_LAB.md)|[brush-lab](finals/brush-lab/)|[四列对比](evidence/brush-lab/matched.png)|
+|一轮油画收尾 · 风格提示|[八次收尾](reports/PROMPT_TEST.md)|[prompt-test](finals/prompt-test/)|[四组同稿](evidence/prompt-test/overview.png)|
+|自由收尾 · 去掉油画要求|[Klad 提示追试](reports/LAST_PASS.md)|[last-pass](finals/last-pass/)|[同稿对照](evidence/last-pass/overview.png)|
+|技法接力 · 云杉和倒影|[工具箱](reports/FIELD_KIT.md)|[field-kit](finals/field-kit/)|[三组接力](evidence/field-kit/overview.png)|
+|雨后街角 · 语言、词序、计划|[八幅构图](reports/BEARINGS.md)|[bearings](finals/bearings/)|[构图](evidence/bearings/overview.png)|
+|小店与便利店 · 追试|[更换两个词组](reports/AFTER_RAIN.md)|[after-rain](finals/after-rain/)|[两种画风与两种店](evidence/after-rain/factors.png)|
 |林中改光 · 雨后与雪夜|[双方案](reports/DAYBREAK.md)|[daybreak](finals/daybreak/)|[试稿与定稿](evidence/daybreak/options.png)|
 |河口 · 中英文与构图计划|[四份铺色](reports/CROSSING.md)|[crossing](finals/crossing/)|[对照](evidence/crossing/layouts.png)|
 |林中小径 · 计划与实画、换人改窗|[六轮](reports/FOREST_PATH.md)|[forestpath](finals/forestpath/)|[计划对照](evidence/forestpath/layout.png)|

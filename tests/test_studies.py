@@ -25,6 +25,23 @@ def test_shared_archive():
     assert list(check(Path(__file__).resolve().parents[1])) == []
 
 
+def test_gallery_refs_are_offline_and_checked(tmp_path):
+    _, _, _, report = create(tmp_path, "light")
+    archive = report.parent.parent
+    (archive / "projects").mkdir()
+    gallery = archive / "gallery.html"
+    gallery.write_text("no manifest")
+    assert any("invalid gallery" in e for e in check(tmp_path))
+    gallery.write_text(
+        '<script type="application/json" id="studies">'
+        '[{"link":"reports/LIGHT.md","rows":[{"images":[["test","finals/light/test.png"]]}]}]'
+        "</script>"
+    )
+    assert any("test.png" in e for e in check(tmp_path))
+    (archive / "finals/light/test.png").touch()
+    assert list(check(tmp_path)) == []
+
+
 def test_create_without_local_packages(tmp_path):
     archive = tmp_path / "experiments"
     (archive / "projects").mkdir(parents=True)

@@ -1,6 +1,7 @@
 """Create an Impasto study or check the shared experiment archive."""
 
 import argparse
+import json
 import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -61,6 +62,24 @@ def pack(root, slug, files):
     return target
 
 
+def gallery_links(html):
+    """The offline gallery has a single manifest of relative reports and illustrations."""
+    match = re.search(
+        r'<script type="application/json" id="studies">(.*?)</script>', html, re.DOTALL
+    )
+    if not match:
+        raise ValueError("missing studies manifest")
+    for study in json.loads(match[1]):
+        yield study["link"]
+        if "extra" in study:
+            yield study["extra"][1]
+        for row in study["rows"]:
+            if "process" in row:
+                yield row["process"][1]
+            for _, src in row["images"]:
+                yield src
+
+
 def check(root: Path):
     archive = root / "experiments"
     for name in ("reports", "finals", "evidence", "projects"):
@@ -76,6 +95,14 @@ def check(root: Path):
                 yield f"Missing evidence for {rel}"
             continue
         match rel.parts:
+            case ("gallery.html",):
+                try:
+                    for link in gallery_links(path.read_text(encoding="utf8")):
+                        target = (archive / link).resolve()
+                        if not target.is_relative_to(archive) or not target.is_file():
+                            yield f"{rel}: missing gallery target {link}"
+                except (KeyError, IndexError, ValueError, TypeError) as error:
+                    yield f"{rel}: invalid gallery data: {error}"
             case ("README.md" | "GUIDE.md",) | ("projects", "README.md"):
                 pass
             case ("reports", file) if file.endswith(".md"):

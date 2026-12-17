@@ -84,3 +84,25 @@ def test_reject_deferred_execution():
 
     with pytest.raises(TypeError, match="synchronous"):
         Kit().tool(lazy)
+
+
+def test_field_kit_can_be_reused_and_reopened_without_loading_tools(tmp_path):
+    from examples.landscape_kit import kit, reflection, spruce
+
+    c = Canvas(320, 240)
+    assert kit.names() == ["reflection", "spruce"]
+    assert kit.catalog().count("examples.landscape_kit.") == 2
+    spruce(c, 146, 146, 130, seed=73)
+    tree = c.version
+    reflection(c, 146, 151, 70, 76, "#2a446d", seed=73)
+    with pytest.raises(ValueError):
+        reflection(c, 146, 151, 70, float("inf"), "red")
+    assert len(c.operations()) == 438
+    path = tmp_path / "example.impasto"
+    c.save(path)
+    d = Canvas.open(path)
+    assert d.image() == c.image()
+    assert d.undo() == tree
+    assert len(d.operations()) == 365
+    kit.call("reflection", d, 146, 151, 70, 76, "#2a446d", seed=73)
+    assert d.image() == c.image()

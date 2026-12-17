@@ -17,9 +17,9 @@ from impasto import Canvas
 from PIL import Image
 
 
-def audit(project: Path, name="树冠", before=10000, after=6000):
+def audit(project: Path, name="树冠", before=10000, after=6000, *, png=None):
     doc = Canvas.open(project)
-    with Image.open(project.with_suffix(".png")) as out:
+    with Image.open(png if png is not None else project.with_suffix(".png")) as out:
         np.testing.assert_array_equal(doc.read(), np.asarray(out.convert("RGBA")))
     layer = next(n["id"] for n in doc.layers() if n["name"] == name)
     layers = [n["id"] for n in doc.layers() if not n["group"]]
@@ -124,6 +124,7 @@ def fixture(folder):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("file", type=Path, nargs="?")
+    p.add_argument("--png", type=Path, help="reference PNG when stored separately from the project")
     p.add_argument("--name", default="树冠")
     p.add_argument("--before", type=int, default=10000)
     p.add_argument("--after", type=int, default=6000)
@@ -131,7 +132,7 @@ def main():
     p.add_argument("--output", type=Path)
     args = p.parse_args()
     if args.file:
-        result = audit(args.file, args.name, args.before, args.after)
+        result = audit(args.file, args.name, args.before, args.after, png=args.png)
     elif args.worker:
         with tempfile.TemporaryDirectory() as d:
             result = fixture(Path(d))

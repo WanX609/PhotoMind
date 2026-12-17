@@ -48,7 +48,7 @@
 
 ```powershell
 foreach ($id in 'c', 'd', 'e') {
-    .\.venv\Scripts\python.exe benchmarks/workflow.py "experiments/projects/forest/forest-$id.impasto"
+    .\.venv\Scripts\python.exe benchmarks/workflow.py "experiments/projects/forest/forest-$id.impasto" --png "experiments/finals/forest/forest-$id.png"
 }
 ```
 

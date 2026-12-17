@@ -1,0 +1,104 @@
+{
+  "beacon-ka": {
+    "model": "gpt-6.3-astra",
+    "seconds": 88.3,
+    "uncached_input": 33334,
+    "output": 1642,
+    "cache_read": 470645,
+    "images": 6,
+    "calls": 11,
+    "mentions": [
+      "--help",
+      "paintover"
+    ]
+  },
+  "beacon-kb": {
+    "model": "gpt-6.3-astra",
+    "seconds": 113.2,
+    "uncached_input": 29458,
+    "output": 1283,
+    "cache_read": 369196,
+    "images": 2,
+    "calls": 9,
+    "mentions": [
+      "--help",
+      "SKILL.md",
+      "paintover"
+    ]
+  },
+  "beacon-ia": {
+    "model": "gpt-6.3-astra",
+    "seconds": 60.2,
+    "uncached_input": 4411,
+    "output": 1093,
+    "cache_read": 196990,
+    "images": 2,
+    "calls": 7,
+    "mentions": []
+  },
+  "beacon-ib": {
+    "model": "gpt-6.3-astra",
+    "seconds": 78.5,
+    "uncached_input": 7323,
+    "output": 1619,
+    "cache_read": 264142,
+    "images": 3,
+    "calls": 9,
+    "mentions": [
+      "overpaint",
+      "painting_guide"
+    ]
+  },
+  "still-ka": {
+    "model": "gpt-6.3-astra",
+    "seconds": 77,
+    "uncached_input": 31054,
+    "output": 1482,
+    "cache_read": 349138,
+    "images": 2,
+    "calls": 8,
+    "mentions": [
+      "--help",
+      "paintover"
+    ]
+  },
+  "still-kb": {
+    "model": "gpt-6.3-astra",
+    "seconds": 64,
+    "uncached_input": 30802,
+    "output": 1075,
+    "cache_read": 263777,
+    "images": 4,
+    "calls": 7,
+    "mentions": [
+      "--help",
+      "SKILL.md",
+      "paintover"
+    ]
+  },
+  "still-ia": {
+    "model": "gpt-6.3-astra",
+    "seconds": 89.6,
+    "uncached_input": 7333,
+    "output": 1694,
+    "cache_read": 316582,
+    "images": 3,
+    "calls": 11,
+    "mentions": [
+      "overpaint"
+    ]
+  },
+  "still-ib": {
+    "model": "gpt-6.3-astra",
+    "seconds": 48.7,
+    "uncached_input": 5003,
+    "output": 1013,
+    "cache_read": 176961,
+    "images": 2,
+    "calls": 6,
+    "mentions": [
+      "overpaint",
+      "painting_guide"
+    ]
+  }
+}

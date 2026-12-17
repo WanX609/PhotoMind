@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>绘画实验 · Impasto</title>
+<style>
+:root{--paper:#f6f4ef;--ink:#272821;--muted:#62645b;--line:#d8d5cb;--red:#aa3b23;--accent:#e26243;--serif:Georgia,"Songti SC","SimSun",serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a,button{color:inherit;-webkit-tap-highlight-color:transparent}
+button{background:none;border:none;cursor:pointer;font:inherit;padding:0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ed8038;outline-offset:4px}
+a{text-underline-offset:4px;text-decoration-thickness:1px}
+.wrap{width:min(93%,1740px);margin:auto}
+header{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+.head{display:flex;align-items:center;gap:clamp(16px,4vw,68px);min-height:72px}
+.brand{display:flex;align-items:center;gap:10px;font:italic bold 29px/1 var(--serif);letter-spacing:-1.2px}
+.brand svg{fill:var(--accent)}
+nav{display:flex;gap:clamp(12px,2.3vw,40px);overflow:auto;scrollbar-width:none;flex:1}
+nav a{font-size:14px;padding:24px 0 21px;border-bottom:3px solid transparent;color:var(--muted);white-space:nowrap;text-decoration:none}
+nav a:hover,nav a[aria-current]{color:var(--red);border-bottom-color:currentColor}
+nav a[aria-current]{font-weight:600}
+.control{display:flex;gap:15px;align-items:center;white-space:nowrap}
+#blind,.outline{font-size:14px;border:1px solid var(--ink);border-radius:3px;padding:7px 17px;line-height:1.6}
+#blind[aria-pressed=true],#blind:hover{background:var(--ink);color:var(--paper)}
+#reset{font-size:13px}
+.intro{display:flex;align-items:end;justify-content:space-between;gap:14px;padding:42px 0 32px}
+h1,h2,p,figure{margin:0}
+h1{font:600 clamp(28px,3.1vw,49px)/1.4 var(--serif);letter-spacing:.015em;margin-bottom:10px}
+.intro p{font-size:14px;color:var(--muted)}
+.links{display:flex;gap:22px;flex-wrap:wrap;flex-shrink:0;font-size:14px;color:var(--red)}
+article{border-top:1px solid var(--line);padding:20px 0 38px}
+.titlebar,figcaption,.bar,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.titlebar{margin-bottom:15px}
+h2{display:flex;align-items:center;gap:14px;font-size:18px;line-height:1.4;font-weight:600}
+.number{font:italic 22px/1 var(--serif);color:var(--red)}
+.process{font-size:13px;color:var(--muted);flex-shrink:0}
+.process:hover,.links button:hover,#reset:hover{color:var(--red);text-decoration:underline;text-underline-offset:4px}
+.grid{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:18px}
+.grid[data-count="2"]{max-width:1300px;margin:auto}
+.frame{display:block;position:relative;width:100%;aspect-ratio:1.5;overflow:hidden;background:#e7e4dc;cursor:zoom-in}
+.frame img{display:block;width:100%;height:100%;object-fit:contain}
+.frame:after{content:"↗";position:absolute;right:12px;bottom:12px;background:#242521d9;color:white;font-size:18px;line-height:32px;width:32px;opacity:0;transition:opacity .14s}
+.frame:hover:after,.frame:focus-visible:after{opacity:1}
+figcaption{padding-top:10px;font-size:14px;font-weight:500}
+.flag{color:var(--muted);font-size:13px;min-width:62px;min-height:32px;text-align:right;white-space:nowrap}
+.flag[aria-pressed=true]{color:var(--red)}
+.flag:hover{color:var(--red)}
+footer{border-top:1px solid var(--line);padding:30px 0 55px;color:var(--muted);font-size:13px}
+footer button{flex-shrink:0}
+dialog{border:none;margin:0;padding:0;width:100%;max-width:none;height:100%;max-height:none;background:#171916;color:#f7f7f1;overscroll-behavior:contain}
+body:has(dialog[open]){overflow:hidden}
+.modal{height:100%;display:flex;flex-direction:column;gap:14px;align-items:center;padding:18px 3vw}
+.bar{width:100%;font-size:15px;flex-wrap:wrap}
+#close{font-size:30px;line-height:36px;width:40px;color:#e6e4db}
+.stage{flex:1;position:relative;width:100%;min-height:0;display:flex;align-items:center;justify-content:center}
+#canvas{position:relative;max-width:100%;max-height:100%;isolation:isolate}
+#canvas img{display:block;width:100%;height:100%;object-fit:contain}
+#base,#slider,#split{position:absolute;inset:0}
+#base{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+#slider{opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize;touch-action:pan-y}
+#split{left:var(--pos);width:2px;transform:translateX(-50%);background:white;pointer-events:none;box-shadow:0 0 4px #0006}
+#split:after{content:"↔";display:grid;place-content:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:white;color:#333;border-radius:60%;font-size:18px;width:34px;height:34px;box-shadow:0 1px 7px #0004}
+#canvas:has(input:focus-visible){outline:3px solid #ed8038}
+.toolbar{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;min-height:44px}
+.toolbar button,.toolbar a{border:1px solid #ffffff52;font-size:14px;padding:6px 14px;text-decoration:none;border-radius:3px}
+.toolbar [aria-pressed=true]{background:#f0eee6;color:#171916}
+.toolbar .flag{text-align:center;color:#f7f7f1}
+.toolbar button:hover,.toolbar a:hover{border-color:#fff}
+#position{font:16px var(--serif);font-variant-numeric:tabular-nums}
+@media(max-width:1050px){
+ .head{flex-wrap:wrap;gap:0 18px;padding-top:13px;justify-content:space-between}
+ nav{order:3;flex-basis:100%;gap:28px}
+ nav a{padding:13px 0 10px}
+ .intro{align-items:start;flex-direction:column;padding:28px 0 22px}
+ .grid[data-count="4"]{grid-template-columns:1fr 1fr}
+ .grid{gap:13px}
+}
+@media(max-width:720px){
+ .wrap{width:92%}
+ .brand{font-size:25px}
+ .control{gap:12px}
+ #blind{padding:5px 12px}
+ .intro{padding:21px 0}
+ .intro p{font-size:13px}
+ .grid,.grid[data-count="4"]{grid-template-columns:1fr;gap:16px}
+ .titlebar{margin-bottom:12px}
+ h2{font-size:16px;gap:8px}
+ figcaption{padding:4px 0}
+ article{padding:18px 0 27px}
+ .toolbar{gap:8px}
+ .toolbar button,.toolbar a{padding:7px 11px;font-size:13px}
+ .modal{padding:9px 4vw 15px;gap:8px}
+ #caption{max-width:calc(100% - 55px);font-size:14px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="head wrap">
+    <div class="brand"><svg width="26" height="31" viewBox="0 0 30 35" aria-hidden="true"><path d="M4 13 26 1 15 13l13-5L7 26l12-4L1 34l7-13-7 2 8-10z"/></svg>Impasto</div>
+    <nav aria-label="实验分类"></nav>
+    <div class="control"><button id="reset" hidden>恢复原序</button><button id="blind" aria-pressed="false">打乱盲看</button></div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <div><h1 id="title"></h1><p id="description"></p></div>
+    <div class="links"><button id="extra" hidden></button><a id="report">实验记录 ↗</a></div>
+  </section>
+  <noscript>请启用本地 JavaScript，或查看 <a href="README.md">绘画实验索引</a>。</noscript>
+  <div id="rows"></div>
+  <footer><span id="summary" role="status">标记只在本次打开时保留。</span><button id="top">回到顶部 ↑</button></footer>
+</main>
+<dialog id="viewer" aria-labelledby="caption">
+  <div class="modal">
+    <div class="bar"><strong id="caption" aria-live="polite"></strong><button id="close" aria-label="关闭">×</button></div>
+    <div class="stage">
+      <div id="canvas">
+        <img id="main" alt="">
+        <img id="base" alt="底稿" hidden>
+        <span id="split" hidden></span>
+        <input id="slider" type="range" min="0" max="100" value="50" aria-label="左侧底稿所占百分比" hidden>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button id="prev" aria-label="上一张">←</button>
+      <span id="position"></span>
+      <button id="next" aria-label="下一张">→</button>
+      <button id="wipe" aria-pressed="false">叠看底稿</button>
+      <button id="mark" class="flag" aria-pressed="false">标记</button>
+      <a id="original" target="_blank" rel="noopener">原图 ↗</a>
+    </div>
+  </div>
+</dialog>
+<script type="application/json" id="studies">
+[
+  {"id":"scenes","tab":"同题创作","name":"六个题材，三种画法","desc":"每人独立构图，从空白画布画三轮。点击作品放大，方向键可切换同一题材的画。","link":"reports/SIX_SCENES.md",
+   "rows":[
+    {"name":"灯塔与巨浪 · 油画","images":[["Impasto 旧版","finals/six-scenes/beacon-old.png"],["Impasto 新版","finals/six-scenes/beacon-new.png"],["Klad 1.0.4","finals/six-scenes/beacon-klad.png"]],"process":["三轮过程 · 每行一位画师，从左向右看","evidence/six-scenes/beacon-rounds.png"]},
+    {"name":"秋日山谷 · 板绘厚涂","images":[["Impasto 旧版","finals/six-scenes/valley-old.png"],["Impasto 新版","finals/six-scenes/valley-new.png"],["Klad 1.0.4","finals/six-scenes/valley-klad.png"]],"process":["三轮过程 · 每行一位画师，从左向右看","evidence/six-scenes/valley-rounds.png"]},
+    {"name":"雨后街角 · 日系商业插画","images":[["Impasto 旧版","finals/six-scenes/street-old.png"],["Impasto 新版","finals/six-scenes/street-new.png"],["Klad 1.0.4","finals/six-scenes/street-klad.png"]],"process":["三轮过程 · 每行一位画师，从左向右看","evidence/six-scenes/street-rounds.png"]},
+    {"name":"湖畔村庄 · 水彩","images":[["Impasto 旧版","finals/six-scenes/lake-old.png"],["Impasto 新版","finals/six-scenes/lake-new.png"],["Klad 1.0.4","finals/six-scenes/lake-klad.png"]],"process":["三轮过程 · 每行一位画师，从左向右看","evidence/six-scenes/lake-rounds.png"]},
+    {"name":"铜壶与水果 · 古典油画","images":[["Impasto 旧版","finals/six-scenes/still-old.png"],["Impasto 新版","finals/six-scenes/still-new.png"],["Klad 1.0.4","finals/six-scenes/still-klad.png"]],"process":["三轮过程 · 每行一位画师，从左向右看","evidence/six-scenes/still-rounds.png"]},
+    {"name":"石拱门 · 铅笔素描","images":[["Impasto 旧版","finals/six-scenes/arch-old.png"],["Impasto 新版","finals/six-scenes/arch-new.png"],["Klad 1.0.4","finals/six-scenes/arch-klad.png"]],"process":["三轮过程 · 每行一位画师，从左向右看","evidence/six-scenes/arch-rounds.png"]}
+   ]},
+  {"id":"brush","tab":"同图铺笔","name":"同一张底稿，三种铺笔结果","desc":"每行从完全相同的 PNG 开始。点击任一结果可拖动分界线，左边保留底稿。两套引擎使用了不同笔数。","link":"reports/BRUSH_LAB.md","extra":["水彩、炭笔和铅笔试色","evidence/brush-lab/paper.png"],
+   "rows":[
+    {"name":"灯塔与巨浪","match":true,"images":[["底稿","finals/six-scenes/beacon-old.png"],["Impasto · 无保护","finals/brush-lab/beacon-old-free.png"],["Impasto · 细节保护 65%","finals/brush-lab/beacon-old-guarded.png"],["Klad · oil-load","finals/brush-lab/beacon-old-klad.png"]]},
+    {"name":"铜壶与水果","match":true,"images":[["底稿","finals/six-scenes/still-klad.png"],["Impasto · 无保护","finals/brush-lab/still-klad-free.png"],["Impasto · 细节保护 65%","finals/brush-lab/still-klad-guarded.png"],["Klad · oil-load","finals/brush-lab/still-klad-klad.png"]]}
+   ]},
+  {"id":"prompt","tab":"收尾提示","name":"多读一段说明，收尾会变吗","desc":"每行两位画师从同一份可编辑原稿开始，目标都是加强油画笔触。不同软件的原稿各自独立。","link":"reports/PROMPT_TEST.md",
+   "rows":[
+    {"name":"灯塔与巨浪 · Impasto","anonymous":"灯塔与巨浪 · 底稿 Ⅰ","match":true,"images":[["底稿","finals/six-scenes/beacon-old.png"],["只查用法","finals/prompt-test/beacon-ia.png"],["另读收尾提示","finals/prompt-test/beacon-ib.png"]]},
+    {"name":"灯塔与巨浪 · Klad","anonymous":"灯塔与巨浪 · 底稿 Ⅱ","match":true,"images":[["底稿","finals/six-scenes/beacon-klad.png"],["只查用法","finals/prompt-test/beacon-ka.png"],["另读收尾提示","finals/prompt-test/beacon-kb.png"]]},
+    {"name":"铜壶与水果 · Impasto","anonymous":"铜壶与水果 · 底稿 Ⅰ","match":true,"images":[["底稿","finals/six-scenes/still-old.png"],["只查用法","finals/prompt-test/still-ia.png"],["另读收尾提示","finals/prompt-test/still-ib.png"]]},
+    {"name":"铜壶与水果 · Klad","anonymous":"铜壶与水果 · 底稿 Ⅱ","match":true,"images":[["底稿","finals/six-scenes/still-klad.png"],["只查用法","finals/prompt-test/still-ka.png"],["另读收尾提示","finals/prompt-test/still-kb.png"]]}
+   ]},
+  {"id":"neutral","tab":"自由收尾","name":"不指定画法，最后一轮会改哪里","desc":"同一份 Klad 工程，只要求保留构图和主要形体。两位画师获得同样的命令帮助，其中一位额外阅读一段技法指南。","link":"reports/LAST_PASS.md",
+   "rows":[
+    {"name":"灯塔与巨浪","match":true,"images":[["底稿","finals/six-scenes/beacon-klad.png"],["只查命令帮助","finals/last-pass/beacon-a.png"],["另读技法指南","finals/last-pass/beacon-b.png"]]},
+    {"name":"铜壶与水果","match":true,"images":[["底稿","finals/six-scenes/still-klad.png"],["只查命令帮助","finals/last-pass/still-a.png"],["另读技法指南","finals/last-pass/still-b.png"]]}
+   ]},
+  {"id":"kit","tab":"技法接力","name":"从一棵树到一艘渡船","desc":"从森林画师留下的云杉开始。后来的画师可以复用或另写画法。每幅独立创作两轮。","link":"reports/FIELD_KIT.md","extra":["第一幅森林 · 云杉的来处","finals/field-kit/forest.png"],
+   "rows":[
+    {"name":"山谷与瀑布","images":[["从零开始","finals/field-kit/valley-control.png"],["可以复用云杉","finals/field-kit/valley-shared.png"]]},
+    {"name":"雾中小岛","images":[["从零开始","finals/field-kit/island-control.png"],["可以复用云杉","finals/field-kit/island-shared.png"]]},
+    {"name":"晚霞渡船","images":[["拿到工具源码","finals/field-kit/ferry-source.png"],["另有短目录","finals/field-kit/ferry-index.png"]]}
+   ]},
+  {"id":"world","tab":"无参考构图","name":"语言模型眼中的雨后街角","desc":"同一模型，八个独立会话。中文和英文各改变一次名词顺序，比较先写坐标与直接起稿。每幅只画一次。","link":"reports/BEARINGS.md",
+   "rows":[
+    {"name":"先提小店 · 先记坐标","images":[["中文","finals/bearings/zh-a.png"],["英文","finals/bearings/en-a.png"]]},
+    {"name":"先提水洼 · 先记坐标","images":[["中文","finals/bearings/zh-b.png"],["英文","finals/bearings/en-b.png"]]},
+    {"name":"先提小店 · 直接起稿","images":[["中文","finals/bearings/zh-direct-a.png"],["英文","finals/bearings/en-direct-a.png"]]},
+    {"name":"先提水洼 · 直接起稿","images":[["中文","finals/bearings/zh-direct-b.png"],["英文","finals/bearings/en-direct-b.png"]]}
+   ]},
+  {"id":"rain","tab":"换一个词","name":"小店，还是便利店","desc":"把画风和店的种类分开变化。第一行沿用上组直接起稿的两张小店，下面是六个新的会话。","link":"reports/AFTER_RAIN.md",
+   "rows":[
+    {"name":"日系商业插画 · 小店","images":[["中文","finals/bearings/zh-direct-a.png"],["英文","finals/bearings/en-direct-a.png"]]},
+    {"name":"插画 · 小店","images":[["中文","finals/after-rain/zh-1.png"],["英文","finals/after-rain/en-1.png"]]},
+    {"name":"日系商业插画 · 便利店","images":[["中文","finals/after-rain/zh-2.png"],["英文","finals/after-rain/en-2.png"]]},
+    {"name":"插画 · 便利店","images":[["中文","finals/after-rain/zh-3.png"],["英文","finals/after-rain/en-3.png"]]}
+   ]}
+]
+</script>
+<script>
+"use strict";
+const $ = selector => document.querySelector(selector);
+const data = JSON.parse($("#studies").textContent);
+const marks = new Set();
+const orders = new Map();
+let blind = false, current, viewing = [], slide = 0, context = "", paired = false;
+const node = (type, cls, text) => {
+  const el = document.createElement(type);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  return el;
+};
+for (const tab of data) {
+  const link = node("a", "", tab.tab);
+  link.href = "#" + tab.id;
+  link.onclick = () => { if (current === tab) window.scrollTo(0, 0); };
+  $("nav").append(link);
+}
+function shuffled(row) {
+  if (!orders.has(row)) {
+    const items = [...row.images];
+    const start = row.match ? 1 : 0;
+    for (let i=items.length-1;i>start;i--) {
+      const j = start + Math.floor(Math.random() * (i-start+1));
+      [items[i],items[j]] = [items[j],items[i]];
+    }
+    orders.set(row, items);
+  }
+  return orders.get(row);
+}
+function refreshMarks() {
+  for (const flag of document.querySelectorAll(".flag")) {
+    const marked = marks.has(flag.dataset.src);
+    flag.setAttribute("aria-pressed",String(marked));
+    flag.textContent = marked ? "★ 已标记" : "☆ 标记";
+  }
+  $("#summary").textContent = (marks.size ? "已标记 " + marks.size + " 张。 " : "") + "标记仅保留到此页面关闭或刷新。";
+}
+function toggle(path) {
+  if (marks.has(path)) marks.delete(path); else marks.add(path);
+  refreshMarks();
+}
+function render() {
+  $("#blind").textContent = blind ? "原位揭晓" : "打乱盲看";
+  $("#blind").setAttribute("aria-pressed",String(blind));
+  $("#reset").hidden = blind || !orders.size;
+  $("#title").textContent = current.name;
+  $("#description").textContent = blind
+    ? "每组独立打乱，底稿固定。点星号标记，揭晓后保留位置。"
+    : current.desc;
+  $("#report").hidden = blind;
+  if (blind) $("#report").removeAttribute("href"); else $("#report").href = current.link;
+  $("#extra").hidden = blind || !current.extra;
+  if (current.extra) {
+    $("#extra").textContent = current.extra[0] + " ↗";
+    $("#extra").onclick = () => openViewer([current.extra],0,"",false);
+  }
+  $("#rows").replaceChildren();
+  current.rows.forEach((row,i) => {
+    const section = node("article");
+    const head = node("div","titlebar");
+    const name = (blind && row.anonymous) || row.name;
+    const title = node("h2");
+    title.append(node("span","number",String(i+1).padStart(2,"0")), name);
+    head.append(title);
+    if (row.process && !blind) {
+      const process = node("button","process","三轮过程 ↗");
+      process.onclick = () => openViewer([row.process],0,name,false);
+      head.append(process);
+    }
+    const grid = node("div","grid");
+    const items = blind ? shuffled(row) : (orders.get(row) || row.images);
+    grid.style.setProperty("--count",items.length);
+    grid.dataset.count = items.length;
+    const list = items.map(([label,src],j) => [
+      blind && !(row.match && !j) ? "版本 " + String.fromCharCode(65 + j - (row.match?1:0)) : label,src
+    ]);
+    list.forEach(([label,src],j) => {
+      const figure = node("figure");
+      const open = node("button","frame");
+      const img = node("img");
+      img.alt = name+" / "+label;
+      img.width = 864;
+      img.height = 576;
+      img.src = src;
+      open.append(img);
+      open.setAttribute("aria-label","放大 "+img.alt);
+      open.onclick = () => openViewer(list,j,name,!!row.match);
+      const caption = node("figcaption");
+      const star = node("button","flag");
+      star.dataset.src = src;
+      star.setAttribute("aria-label","标记 "+img.alt);
+      star.onclick = () => toggle(src);
+      caption.append(node("span","",label),star);
+      figure.append(open,caption);
+      grid.append(figure);
+    });
+    section.append(head,grid);
+    $("#rows").append(section);
+  });
+  refreshMarks();
+}
+function switchTab() {
+  if ($("#viewer").open) $("#viewer").close();
+  current = data.find(tab => tab.id === location.hash.slice(1)) || data[0];
+  for (const el of document.querySelectorAll("nav a")) {
+    if (el.hash === "#"+current.id) {
+      el.setAttribute("aria-current","page");
+      el.scrollIntoView({block:"nearest",inline:"nearest"});
+    } else el.removeAttribute("aria-current");
+  }
+  render();
+  window.scrollTo(0,0);
+}
+$("#blind").onclick = () => {
+  blind = !blind;
+  if (blind) orders.clear();
+  render();
+  $("#reset").hidden = blind;
+};
+$("#reset").onclick = () => {orders.clear();render();$("#blind").focus()};
+$("#top").onclick = () => window.scrollTo(0,0);
+function openViewer(list, index, label, match) {
+  viewing=list;
+  context=label;
+  paired=match;
+  $("#viewer").showModal();
+  show(index);
+}
+function fit() {
+  if (!$("#viewer").open) return;
+  const image = $("#main");
+  if (!image.naturalWidth) return;
+  const box = $(".stage");
+  const scale = Math.min(box.clientWidth/image.naturalWidth,box.clientHeight/image.naturalHeight);
+  $("#canvas").style.width = Math.floor(image.naturalWidth*scale)+"px";
+  $("#canvas").style.height = Math.floor(image.naturalHeight*scale)+"px";
+}
+function wipe(on) {
+  for (const el of ["#slider","#split","#base"]) $(el).hidden = !on;
+  $("#wipe").setAttribute("aria-pressed",String(on));
+  $("#wipe").textContent = on ? "左为底稿 · 退出叠看" : "叠看底稿";
+}
+function show(i) {
+  slide = (i+viewing.length)%viewing.length;
+  const [label,src] = viewing[slide];
+  const comparing = !$("#slider").hidden && paired && slide>0;
+  $("#caption").textContent = (context?context+"　/　":"")+label;
+  $("#main").alt = $("#caption").textContent;
+  $("#main").src = src;
+  if (paired) $("#base").src = viewing[0][1];
+  $("#position").textContent = (slide+1)+" / "+viewing.length;
+  for (const el of ["#prev","#next","#position","#mark"]) $(el).hidden = viewing.length<2;
+  $("#original").hidden = blind;
+  if (blind) $("#original").removeAttribute("href"); else $("#original").href = src;
+  $("#wipe").hidden = !paired || slide===0;
+  wipe(comparing);
+  $("#mark").dataset.src = src;
+  refreshMarks();
+  fit();
+}
+$("#wipe").onclick = () => wipe($("#slider").hidden);
+$("#main").onload = fit;
+$("#slider").oninput = () => $("#canvas").style.setProperty("--pos",$("#slider").value+"%");
+$("#slider").oninput();
+$("#prev").onclick = () => show(slide-1);
+$("#next").onclick = () => show(slide+1);
+$("#mark").onclick = () => toggle(viewing[slide][1]);
+$("#close").onclick = () => $("#viewer").close();
+$("#viewer").onclose = () => wipe(false);
+$("#viewer").onkeydown = event => {
+  if (event.target === $("#slider") || viewing.length<2) return;
+  if (event.key === "ArrowLeft") show(slide-1);
+  if (event.key === "ArrowRight") show(slide+1);
+};
+window.addEventListener("resize",fit);
+window.addEventListener("hashchange", switchTab);
+switchTab();
+</script>
+</body>
+</html>

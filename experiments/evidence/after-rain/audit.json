@@ -1,0 +1,38 @@
+{
+  "zh-1": {
+    "layers": 1,
+    "history": 422,
+    "ops": 421,
+    "sha256": "b842179e259f46517c2436fb52417c5b8c137cbca7e1b4347e01230e3866a7b8"
+  },
+  "en-1": {
+    "layers": 1,
+    "history": 127,
+    "ops": 126,
+    "sha256": "a447bff793bdda493ef6a482976c8a0b5d3ae32ca6849a73513088ea272ebe34"
+  },
+  "zh-2": {
+    "layers": 2,
+    "history": 3,
+    "ops": 348,
+    "sha256": "0330eea60b50e9c8d0e7ba5faedf5ee72f032adc0ccf602a4fa3fb99a1fca370"
+  },
+  "en-2": {
+    "layers": 1,
+    "history": 148,
+    "ops": 147,
+    "sha256": "98618f8c6ee27d6f8dc72f1d15016ec9dc26aed958d02053fbc0d1653caae486"
+  },
+  "zh-3": {
+    "layers": 1,
+    "history": 422,
+    "ops": 421,
+    "sha256": "abadf05a3d1e914fb8eabbd6f0cd3440910f880eb5df14d3051c37eea6028fdf"
+  },
+  "en-3": {
+    "layers": 1,
+    "history": 125,
+    "ops": 124,
+    "sha256": "4e4299f8e052061e30ad8032900936f65dbdbe1aa4e3cc6c06938b242cbf6eb0"
+  }
+}

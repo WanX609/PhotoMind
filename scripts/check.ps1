@@ -50,7 +50,10 @@ try {
     Invoke-CheckedProgram $env:PYO3_PYTHON @('examples/trace_eye.py')
     & (Join-Path $root 'examples/try_eye.ps1')
     foreach ($id in 'c', 'd', 'e') {
-        Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/workflow.py',"experiments/projects/forest/forest-$id.impasto")
+        Invoke-CheckedProgram $env:PYO3_PYTHON @(
+            'benchmarks/workflow.py', "experiments/projects/forest/forest-$id.impasto",
+            '--png', "experiments/finals/forest/forest-$id.png"
+        )
     }
     if ($Benchmarks) {
         Invoke-CheckedProgram 'cargo' @('test','--release','--locked','--','--ignored')
