@@ -21,7 +21,7 @@ REGIONS = {
 }
 
 
-def validate(name, source, exe, previous):
+def validate(name, source, exe, previous, *, size=(800, 520), regions=REGIONS):
     if name == "impasto":
         doc = Canvas.open(source)
         image = doc.read()
@@ -46,24 +46,27 @@ def validate(name, source, exe, previous):
             image = read(render)
             layers = json.loads((project / "doc.json").read_text("utf8"))["layers"]
             ids = set()
+            counts = {"vector_nodes": 0, "strokes": 0, "fills": 0}
             for layer in layers:
                 if layer["kind"] == "vector":
                     for cel in layer["cels"]:
+                        counts["vector_nodes"] += len(cel["nodes"])
                         ids.update(n["id"] for n in cel["nodes"])
                 elif layer["kind"] == "paint" and layer["cels"]:
                     data = json.loads(run_cli(exe, "strokes", project, layer["id"], "--json"))
                     for k in ("strokes", "fills"):
+                        counts[k] += len(data[k])
                         ids.update(m["address"] for m in data[k])
                 else:
                     assert layer["kind"] == "paint" and not layer["cels"], layer["kind"]
-        info = {"layers": len(layers)}
-    assert image.shape == (520, 800, 4)
+        info = {"layers": len(layers), "marks_by_kind": counts}
+    assert image.shape == (size[1], size[0], 4)
     np.testing.assert_array_equal(image, read(source.with_suffix(".png")))
     if previous:
         info["change"] = impact(previous["image"], image)
         info["regions_percent"] = {
             k: impact(previous["image"][y:b, x:r], image[y:b, x:r])["percent_16"]
-            for k, (x, y, r, b) in REGIONS.items()
+            for k, (x, y, r, b) in regions.items()
         }
         info["previous_missing"] = len(previous["ids"] - ids)
         info["added"] = len(ids - previous["ids"])
