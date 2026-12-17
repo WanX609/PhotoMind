@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import itertools
 import math
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 from .document import ConflictError, mask_bytes
-from .drawing import Drawing, _box
+from .drawing import Drawing, _box, _brush
 from .exporting import publish
 from .focus import Focus
 from .model import Block, Page, point
+from .overpaint import coverage, plan
 from .paint_tools import brush_sheet, parallel_path
 from .render import pixels
 from .search import find_marks
@@ -245,6 +248,87 @@ def _view_size(box, size):
 
 class Canvas(Drawing):
     """A layered, headless painting. Call summary() for compact, queryable state."""
+
+    def overpaint(
+        self,
+        *,
+        sizes=(32, 14, 6),
+        budget=6000,
+        box=None,
+        source=None,
+        layer=None,
+        brush="loaded_oil",
+        direction=0,
+        variation=0.055,
+        protect=0.65,
+        seed=0,
+        **settings,
+    ) -> list[str]:
+        """Trace the frozen composite (or source layer) as editable strokes on a new
+        top layer or an existing layer. Descending diameters in px, budget caps the
+        stroke count. Box and selection clip paint. Direction in degrees for flat
+        areas, variation controls colour jitter. Protect (0..1) retains fine accents.
+        New layers use one adjustable mask, existing layers clip each mark.
+        Returns mark IDs, empty if blank."""
+        self._check_owner()
+        self._ordinary()
+        if layer is not None:
+            layer = self._target(layer).id
+        if source is not None and not isinstance(source, str):
+            raise TypeError("source must be a layer ID or name")
+        if type(seed) is not int or not 0 <= seed < 2**32:
+            raise ValueError("seed must be uint32")
+        if type(budget) is not int or not 1 <= budget <= 100_000:
+            raise ValueError("budget must be 1..100000 strokes")
+        if not isinstance(sizes, (list, tuple)) or not 1 <= len(sizes) <= 8:
+            raise ValueError("provide 1..8 descending brush sizes")
+        if not all(type(v) in (int, float) and 1 <= v <= 512 for v in sizes) or any(
+            a <= b for a, b in itertools.pairwise(sizes)
+        ):
+            raise ValueError("sizes must be descending diameters in [1,512]")
+        if not 0 <= variation <= 1 or not -36000 <= direction <= 36000 or not 0 <= protect <= 1:
+            raise ValueError("invalid variation, direction or protect")
+        tip = _brush(brush, settings)
+        x, y, r, b = _box(box, self.size)
+        pixels = self.read((x, y, r, b), layer=source)
+        alpha = coverage(pixels, protect)
+        support = alpha
+        if self._selection is not None:
+            selected = np.frombuffer(self._selection, "u1").reshape(self.height, self.width)
+            support = ((alpha.astype("u2") * selected[y:b, x:r] + 127) // 255).astype("u1")
+        if not support.any():
+            return []
+        mask = None
+        weights = support if layer is None else alpha
+        if box is not None or not np.all(weights == 255):
+            mask = np.zeros((self.height, self.width), dtype="u1")
+            mask[y:b, x:r] = weights
+        ids = []
+        # Restore the caller's selection on exit. A new layer needs only one mask,
+        # applied after all its strokes, so overlaps cannot fill protected details.
+        clipping = (
+            self.selection(None)
+            if layer is None
+            else (self.selection(mask) if mask is not None else nullcontext())
+        )
+        with self._change("Overpaint"), clipping:
+            if layer is None:
+                layer = self.layer("Overpaint", mask=mask)
+            for paths, colors, widths in plan(
+                pixels, support, sizes, budget, seed, direction, variation
+            ):
+                paths[:, :, :2] += (x, y)
+                ids.extend(
+                    self.strokes(
+                        paths,
+                        colors,
+                        widths,
+                        brush=tip,
+                        layer=layer,
+                        seed=(seed + len(ids)) % 2**32,
+                    )
+                )
+        return ids
 
     def find(
         self,

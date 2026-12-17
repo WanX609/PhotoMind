@@ -17,7 +17,7 @@ from .document import ConflictError
 from .exporting import FORMATS
 from .focus import Focus
 from .geometry import path as sample_path
-from .guide import painting_guide
+from .guide import guide_topics, painting_guide
 from .model import point
 
 PAINT = frozenset(
@@ -45,6 +45,7 @@ PAINT = frozenset(
 )
 ACTIONS = PAINT | frozenset(
     [
+        "overpaint",
         "layer",
         "group",
         "adjustment",
@@ -86,7 +87,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": sorted(PRESETS),
-        "help": "Pass topics for signatures; use full=true for all details.",
+        "help": "Topics: method, brush, guides (index), guide:oil (one note). full=true lists signatures.",
     }
 
 
@@ -97,6 +98,12 @@ def reference(*topics):
         for name in topics:
             if not isinstance(name, str) or name.startswith("_"):
                 raise ValueError("expected a public method or brush name")
+            if name == "guides":
+                details[name] = guide_topics()
+                continue
+            if name.startswith("guide:"):
+                details[name] = painting_guide(name[6:])
+                continue
             entry = {}
             if name in PRESETS:
                 entry["brush"] = json.loads(PRESETS[name].settings())
@@ -282,6 +289,7 @@ def _execute(doc, actions, files, base, *, batch=False):
                     fields[arg] = [convert(p) for p in fields[arg]]
             if "brush_file" in fields:
                 if "brush" in fields or op not in {
+                    "overpaint",
                     "stroke",
                     "strokes",
                     "bezier",

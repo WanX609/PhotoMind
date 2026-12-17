@@ -470,46 +470,114 @@ $("layersTab").onclick = () => {selectTab("layers"); updateInspector();};
 $("historyTab").onclick = () => {selectTab("history"); updateInspector();};
 $("help").onclick = () => $("shortcuts").showModal();
 const guideDialog = $("guideDialog"), guideText = $("guideText"), guideEnabled = $("guideEnabled");
-let guideConfig, guideDraft, guideBusy = false;
-function updateGuide() {
-  const count = Array.from(guideText.value).length;
-  $("guideCount").textContent = guideConfig ? count + " / " + guideConfig.limit : "";
-  const invalid = guideBusy || !guideConfig || !guideText.value.trim() || count > guideConfig.limit;
-  $("guideCopy").disabled = $("guideSave").disabled = !!invalid;
-  guideText.disabled = guideEnabled.disabled = $("guideDefault").disabled = guideBusy || !guideConfig;
-  $("guideClose").disabled = guideBusy;
-  $("guideMessage").textContent = !guideConfig ? "读取中…" :
-    invalid && !guideBusy ? "请检查字数" : guideBusy ? "保存中…" :
-    guideText.value !== guideConfig.text || guideEnabled.checked !== guideConfig.enabled ? "尚未保存" : "";
+const guideTopic = $("guideTopic"), guideName = $("guideName"), guideSlug = $("guideSlug");
+const guideNotes = new Map(); // "" is the general guide, "+" is the pending custom note.
+let guideBusy = false, guideLimit;
+function rememberGuide(key, note) {
+  guideNotes.set(key, {...note, slug:key, saved:note});
 }
-guideText.oninput = guideEnabled.onchange = updateGuide;
+function guideChanged(note) {
+  return !note.saved || ["text", "enabled", "title"].some(k => note[k] !== note.saved[k]);
+}
+function guideLabel(key, note) {
+  const label = (note.title || "新建笔记") + (key ? " · " + note.slug : "");
+  return (guideChanged(note) ? "* " : "") + label + (note.enabled ? "" : "（已关）");
+}
+function updateGuide(message) {
+  const key = guideTopic.value, note = guideNotes.get(key);
+  const busy = guideBusy || !note, count = Array.from(guideText.value).length;
+  for (const field of [guideTopic, guideText, guideEnabled, guideName, guideSlug, $("guideDefault"), $("guideDelete")]) {
+    field.disabled = busy;
+  }
+  $("guideClose").disabled = guideBusy;
+  $("guideNew").disabled = busy || guideNotes.has("+");
+  $("guideCount").textContent = note ? count + " / " + guideLimit : "";
+  $("guideCopy").disabled = busy || !guideText.value.trim();
+  let issue = "";
+  if (note) {
+    guideTopic.selectedOptions[0].textContent = guideLabel(key, note);
+    if (!note.default && !note.title.trim()) issue = "请填写名称";
+    else if (key === "+" && !/^[a-z][a-z0-9-]{0,31}$/.test(note.slug)) issue = "短名用小写字母开头，可含数字和连字符";
+    else if (key === "+" && guideNotes.has(note.slug)) issue = "短名已被使用";
+    else if (!note.text.trim()) issue = "请填写提示词";
+    else if (count > guideLimit) issue = "字数超出上限";
+    else if (note.text.includes("\0") || note.title.includes("\0")) issue = "含无效字符";
+  }
+  $("guideSave").disabled = busy || !!issue;
+  $("guideMessage").textContent = message || issue || (note && guideChanged(note) ? "尚未保存" : "");
+}
+function showGuide(key, message) {
+  const builtins = element("optgroup"), custom = element("optgroup");
+  builtins.label = "风格与技法";
+  custom.label = "自定义";
+  guideTopic.replaceChildren();
+  for (const [k, row] of guideNotes) {
+    const group = !k ? guideTopic : row.default ? builtins : custom;
+    group.append(new Option(guideLabel(k, row), k));
+  }
+  guideTopic.append(builtins);
+  if (custom.childElementCount) guideTopic.append(custom);
+  guideTopic.value = key;
+  const note = guideNotes.get(key);
+  guideText.value = note.text;
+  guideEnabled.checked = note.enabled;
+  guideName.value = note.title;
+  guideSlug.value = note.slug;
+  guideSlug.readOnly = key !== "+";
+  $("guideDetails").hidden = $("guideDelete").hidden = !!note.default;
+  $("guideDelete").textContent = key === "+" ? "放弃新建" : "删除";
+  $("guideDefault").hidden = key === "+";
+  $("guideDefault").textContent = note.default ? "恢复默认" : "还原已保存内容";
+  $("guideSave").textContent = key ? "保存此条" : "保存设置";
+  $("guideSharing").textContent = key ? "允许 Agent 按短名读取此条" : "随本机绘画参考提供给 Agent";
+  $("guideHint").textContent = key ?
+    "仅在指定短名时读取，不随通用提示词提供。关闭后仍可复制。带 * 的草稿只保留在本页。" :
+    "开启后，本机所有工程的 CLI、MCP 和 Python 参考可读取此段。风格与技法可单独选择、复制或关闭。";
+  updateGuide(message);
+}
+function editGuide() {
+  const note = guideNotes.get(guideTopic.value);
+  Object.assign(note, {text:guideText.value, enabled:guideEnabled.checked, title:guideName.value, slug:guideSlug.value});
+  updateGuide();
+}
+guideText.oninput = guideEnabled.onchange = guideName.oninput = guideSlug.oninput = editGuide;
+guideTopic.onchange = () => showGuide(guideTopic.value);
 $("guideButton").onclick = async () => {
   guideDialog.showModal();
-  if (guideDraft) return;
+  if ([...guideNotes.values()].some(guideChanged)) return;
+  const key = guideTopic.value;
+  guideNotes.clear();
+  guideTopic.replaceChildren();
   guideText.value = "";
-  guideConfig = null;
   guideBusy = true;
-  updateGuide();
+  updateGuide("读取中…");
   try {
-    const response = await fetch("guide");
-    if (!response.ok) throw Error();
-    guideConfig = await response.json();
-    guideText.value = guideConfig.text;
-    guideEnabled.checked = guideConfig.enabled;
-  } catch {
-    guideConfig = null;
-  } finally {
+    const {limit, topics, ...general} = await get("guide");
+    guideLimit = limit;
+    rememberGuide("", {...general, title:"通用提示词"});
+    for (const [slug, note] of Object.entries(topics)) rememberGuide(slug, note);
     guideBusy = false;
-    updateGuide();
-    if (!guideConfig) $("guideMessage").textContent = "读取失败，请检查本机设置";
+    showGuide(guideNotes.has(key) ? key : "");
+  } catch {
+    guideBusy = false;
+    updateGuide("读取失败，请检查本机设置");
   }
 };
 guideDialog.oncancel = e => { if (guideBusy) e.preventDefault(); };
-guideDialog.onclose = () => {
-  guideDraft = guideConfig && (guideText.value !== guideConfig.text || guideEnabled.checked !== guideConfig.enabled);
-};
 $("guideClose").onclick = () => guideDialog.close();
-$("guideDefault").onclick = () => { guideText.value = guideConfig.default; updateGuide(); };
+$("guideNew").onclick = () => {
+  let i = 1;
+  while (guideNotes.has("custom-" + i)) i++;
+  guideNotes.set("+", {title:"", slug:"custom-" + i, text:"", enabled:false});
+  showGuide("+");
+  guideName.focus();
+};
+$("guideDefault").onclick = () => {
+  const note = guideNotes.get(guideTopic.value);
+  if (note.default) note.text = note.default;
+  else Object.assign(note, note.saved);
+  showGuide(guideTopic.value);
+};
 $("guideCopy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(guideText.value);
@@ -519,22 +587,33 @@ $("guideCopy").onclick = async () => {
     $("guideMessage").textContent = "已选中，请手动复制";
   }
 };
-$("guideSave").onclick = async () => {
+async function saveGuide(remove = false) {
+  const key = guideTopic.value, note = guideNotes.get(key);
+  const value = {text:note.text, enabled:note.enabled};
+  if (!note.default) value.title = note.title.trim();
+  const data = key ? {topic:note.slug, note:remove ? null : value} : value;
   guideBusy = true;
-  updateGuide();
+  updateGuide("保存中…");
   try {
     const response = await fetch("guide", {method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({text:guideText.value, enabled:guideEnabled.checked})});
+      body:JSON.stringify(data)});
     if (!response.ok) throw Error();
-    Object.assign(guideConfig, await response.json());
     guideBusy = false;
-    updateGuide();
-    $("guideMessage").textContent = "已保存到本机";
+    if (remove || key === "+") guideNotes.delete(key);
+    if (!remove) rememberGuide(note.slug, {title:note.title, default:note.default, ...value});
+    showGuide(remove ? "" : note.slug, remove ? "已删除" : "已保存到本机");
   } catch {
     guideBusy = false;
-    updateGuide();
-    $("guideMessage").textContent = "保存失败，请重试";
+    updateGuide("保存失败，请重试");
   }
+}
+$("guideSave").onclick = () => saveGuide();
+$("guideDelete").onclick = () => {
+  const key = guideTopic.value;
+  if (key === "+") {
+    guideNotes.delete(key);
+    showGuide("");
+  } else if (confirm("从本机删除「" + guideNotes.get(key).saved.title + "」？")) saveGuide(true);
 };
 $("closeHelp").onclick = () => $("shortcuts").close();
 $("side").onclick = () => {

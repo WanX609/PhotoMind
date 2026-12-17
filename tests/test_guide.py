@@ -9,19 +9,20 @@ from impasto.cli import invoke
 from PIL import Image
 
 
+def post(view, data, origin=None, mime="application/json"):
+    r = Request(
+        view.url + "guide",
+        data=json.dumps(data).encode(),
+        headers={"Origin": origin or view.origin, "Content-Type": mime},
+    )
+    with urlopen(r, timeout=5) as response:
+        return json.load(response)
+
+
 def test_guide_session_and_transport(tmp_path, monkeypatch):
     monkeypatch.setenv("IMPASTO_CONFIG_DIR", str(tmp_path))
     c = Canvas(40, 40)
     start = c.version
-
-    def post(view, data, origin=None, mime="application/json"):
-        r = Request(
-            view.url + "guide",
-            data=json.dumps(data).encode(),
-            headers={"Origin": origin or view.origin, "Content-Type": mime},
-        )
-        with urlopen(r, timeout=5) as response:
-            return json.load(response)
 
     with c.viewer() as v:
         assert painting_guide() == "" and "painting_guide" not in reference()
@@ -46,6 +47,41 @@ def test_guide_session_and_transport(tmp_path, monkeypatch):
         assert not painting_guide()
         assert guide.settings()["text"] == custom["text"]
     assert c.version == start
+
+
+def test_topic_transport_is_scoped_and_validated(tmp_path, monkeypatch):
+    monkeypatch.setenv("IMPASTO_CONFIG_DIR", str(tmp_path))
+    canvas = Canvas(40, 40)
+    start = canvas.version
+    custom = {"title": "彩铅", "text": "从浅色画起", "enabled": False}
+    data = {"topic": "my-pencil", "note": custom}
+    with canvas.viewer() as v:
+        with pytest.raises(HTTPError) as err:
+            post(v, data, origin="https://example.org")
+        assert err.value.code == 403
+        assert post(v, data) == {"topic": "my-pencil"}
+        with urlopen(v.url + "guide", timeout=5) as response:
+            topics = json.load(response)["topics"]
+        assert topics["my-pencil"] == custom
+        assert topics["oil"]["default"] == painting_guide("oil")
+        for invalid in [
+            {"topic": []},
+            {"topic": "__proto__"},
+            {"topic": "../guide"},
+            {"topic": "oil", "note": None},
+            {"note": custom | {"title": "  "}},
+            {"note": custom | {"text": "x" * 2001}},
+            {"note": custom | {"enabled": 1}},
+        ]:
+            with pytest.raises(HTTPError) as err:
+                post(v, data | invalid)
+            assert err.value.code == 400
+        assert guide.settings()["topics"] == {"my-pencil": custom}
+        post(v, data | {"note": custom | {"enabled": True}})
+        assert painting_guide("my-pencil") == custom["text"]
+        post(v, data | {"note": None})
+        assert "topics" not in guide.settings()
+    assert canvas.version == start
 
 
 def test_checkpoint_does_not_publish_uncommitted_or_stale_images(tmp_path):

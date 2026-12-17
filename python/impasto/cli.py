@@ -10,7 +10,7 @@ from pathlib import Path
 from . import ConflictError, ExportError, Viewer, __version__
 from .bridge import Workspace, reference
 from .exporting import FORMATS, publish
-from .guide import painting_guide
+from .guide import guide_topics, painting_guide
 
 
 def parser():
@@ -53,7 +53,10 @@ def parser():
     menus.add_parser(
         "reference", help="list actions or look up selected methods and brushes"
     ).add_argument("topics", nargs="*")
-    menus.add_parser("guide", help="show the enabled local painting guide")
+    guide = menus.add_parser("guide", help="show the general guide or one style or technique")
+    topic = guide.add_mutually_exclusive_group()
+    topic.add_argument("topic", nargs="?", help="one topic, e.g. oil")
+    topic.add_argument("--list", action="store_true", help="list available guide topics")
     create = command("new", "create a transparent project and optionally draw initial actions")
     create.add_argument("width", type=int)
     create.add_argument("height", type=int)
@@ -259,7 +262,9 @@ def invoke(command, args):
     if command == "reference":
         return reference(*args["topics"])
     if command == "guide":
-        return {"painting_guide": painting_guide()}
+        if args.get("list"):
+            return {"topics": guide_topics()}
+        return {"painting_guide": painting_guide(args.get("topic"))}
     if command == "mcp":
         from .mcp_server import serve
 

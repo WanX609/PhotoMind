@@ -6,7 +6,7 @@ from .brush import PRESETS, Brush, Conversion, import_myb
 from .canvas import Canvas, Snapshot, View
 from .document import ConflictError
 from .exporting import ExportError
-from .guide import painting_guide
+from .guide import guide_topics, painting_guide
 from .kit import Kit
 from .viewer import Viewer
 
@@ -23,6 +23,7 @@ __all__ = [
     "View",
     "Viewer",
     "geometry",
+    "guide_topics",
     "import_myb",
     "painting_guide",
     "reference",

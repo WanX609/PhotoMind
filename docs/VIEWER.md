@@ -2,11 +2,18 @@
 
 ## 绘画提示词
 
-在画室顶栏点「提示词」即可修改、复制或恢复默认文字。「保存设置」写入当前用户的 `~/.impasto/guide.json`，可用环境变量 `IMPASTO_CONFIG_DIR` 更换目录。关掉窗口前没有保存的文字只在本页暂存。关闭「随本机绘画参考提供给 Agent」后保存，仍能手动复制。
+在画室顶栏点「提示词」，从下拉菜单选一条即可编辑或复制。带 `*` 的条目有未保存的草稿。切换条目或关掉弹窗会保留本页草稿，刷新或关闭网页会丢弃草稿。每次仅保存当前条目。
 
-![绘画提示词编辑器](../experiments/evidence/revision/guide.png)
+- **通用提示词**默认关闭。勾选「随本机绘画参考提供给 Agent」并点「保存设置」后，`impasto guide`、`impasto reference`、MCP 的 `painting_reference` 和 Python 的 `impasto.painting_guide()` 可返回这一段。
+- **风格与技法**只在指定短名时提供。内置条目默认可按名查询。选择「油画 · oil」可以修改这条笔记，取消勾选「允许 Agent 按短名读取此条」并点「保存此条」可关闭查询。关闭后仍可手动复制。通用提示词和内置条目的「恢复默认」只还原文字，保留开关状态，保存后生效。
+- **自定义**可点「新建」，填写名称、查询短名和文字。短名用小写字母开头，可含数字和连字符，最多 32 个字符，保存后固定。首次保存默认仅供自己复制，勾选后才可按名查询。已保存的条目可以改名、还原本次编辑或删除。
 
-默认不开启共享。开启后同一配置目录下的 `impasto guide`、`impasto reference`、MCP 的 `painting_reference` 和 Python 的 `impasto.painting_guide()` 可返回这些文字。外部 Agent 需要主动读取或由你粘贴。不会向已有对话注入指令。请勿在提示词中填写秘密信息。
+|操作|命令行|Python|MCP 的 `painting_reference` 参数|
+|---|---|---|---|
+|列出允许查询的短名和标题|`impasto guide --list`|`impasto.guide_topics()`|`{"topics":["guides"]}`|
+|只读油画笔记|`impasto guide oil`|`impasto.painting_guide("oil")`|`{"topics":["guide:oil"]}`|
+
+每条正文最多 2000 个字符。设置保存在当前用户的 `~/.impasto/guide.json`，可用环境变量 `IMPASTO_CONFIG_DIR` 更换目录。使用同一配置目录的工程共享这些设置。外部 Agent 需要主动读取或由你粘贴，画室不会向已有对话发送文字，也不会执行笔记里的代码。请勿填写秘密信息。
 
 ## 观看工程
 

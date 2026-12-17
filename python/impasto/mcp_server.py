@@ -49,8 +49,8 @@ def build(root, *, full=False):
 
     @expose(annotations=read)
     def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
-        """Look up just the requested methods and brushes, or list all actions and a sample.
-        Only methods marked action=true are accepted inside apply."""
+        """Look up methods, brushes, guides (index), or guide:oil (one note).
+        Only action=true methods work in apply."""
         return reference(*(topics or [])) if topics or full else compact_reference()
 
     @expose(annotations=new)

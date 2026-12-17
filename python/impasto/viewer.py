@@ -251,6 +251,11 @@ class _Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 32768:
                 raise ValueError("invalid length")
             data = json.loads(self.rfile.read(length).decode("utf8"))
+            if isinstance(data, dict) and "topic" in data:
+                if "note" not in data:
+                    raise ValueError("missing note")
+                guide.save_topic(data["topic"], data["note"])
+                return self.reply(200, {"topic": data["topic"]})
             return self.reply(200, guide.save_settings(data))
         except (ValueError, RecursionError):
             return self.reply(400, {"error": "invalid guide"})
@@ -269,9 +274,7 @@ class _Handler(BaseHTTPRequestHandler):
         route = url.path[len(view._prefix) :]
         if route == "guide":
             try:
-                return self.reply(
-                    200, {**guide.settings(), "default": guide.DEFAULT, "limit": guide.LIMIT}
-                )
+                return self.reply(200, guide.editor_settings())
             except (ValueError, OSError, RecursionError):
                 return self.reply(500, {"error": "cannot read guide"})
         if route in _ASSETS:
