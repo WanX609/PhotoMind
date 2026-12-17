@@ -306,10 +306,18 @@ class Canvas(Drawing):
             sheet.paste(frame, (i * (w + 4), 0))
         return sheet
 
-    def review_changes(self, before, *, after=None, box=None, max_side=384, tolerance=0):
+    def review_changes(self, before=None, *, after=None, box=None, max_side=384, tolerance=0):
         """Return exact RGBA8 statistics and a before / after / peak channel delta strip."""
         if type(max_side) is not int or not 1 <= max_side <= 2048:
             raise ValueError("max_side must be 1..2048")
+        if before is None:
+            self._check_owner()
+            if after is None and self._in_edit:
+                before = self.version
+            else:
+                before = self._history[self.version if after is None else after].parent
+            if before is None:
+                raise ValueError("no previous revision to compare")
         a, b = self.snapshot(revision=before), self.snapshot(revision=after)
         report = a.changes(b, box, tolerance=tolerance)
         area = _box(box, self.size)

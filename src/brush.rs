@@ -37,6 +37,8 @@ pub struct Brush {
     pub bristles: u32,
     pub tips: u32,
     pub wet: f32,
+    #[serde(default)]
+    pub pigment: f32,
     pub pickup: f32,
     pub depletion: f32,
     pub variation: f32,
@@ -61,6 +63,7 @@ impl Brush {
             self.jitter,
             self.grain,
             self.wet,
+            self.pigment,
             self.pickup,
             self.depletion,
             self.variation,
@@ -259,7 +262,18 @@ impl Stroke<'_> {
                     // vanishingly small residual color.
                     pigment = self.carried;
                 } else if a > 1e-6 {
-                    pigment = lerp(self.rgb, scale(self.carried, 1. / a), b.wet);
+                    let picked = scale(self.carried, 1. / a);
+                    pigment = lerp(self.rgb, picked, b.wet);
+                    // Bias wet mixing toward darker component colors. The difference
+                    // between linear light and squared root-space mixing is w(1-w)(a-b)^2.
+                    if b.pigment > 0. {
+                        for j in 0..3 {
+                            let diff = self.rgb[j].sqrt() - picked[j].max(0.).sqrt();
+                            pigment[j] = (pigment[j]
+                                - b.pigment * b.wet * (1. - b.wet) * diff * diff)
+                                .max(0.);
+                        }
+                    }
                 }
                 self.carried = lerp(self.carried, picked, b.pickup);
             }
@@ -488,6 +502,7 @@ mod tests {
     fn test_brush() -> Brush {
         Brush {
             shape: Shape::Bristle,
+            pigment: 0.,
             mode: Mode::Normal,
             opacity: 0.65,
             flow: 0.32,

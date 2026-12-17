@@ -26,6 +26,7 @@ PAINT = frozenset(
         "flow_fill",
         "blend_edge",
         "broken_stroke",
+        "ribbon",
         "bezier",
         "erase",
         "fill",
@@ -67,6 +68,7 @@ LOCAL_PATHS = {
     "brush_fill": "path",
     "blend_edge": "path",
     "broken_stroke": "path",
+    "ribbon": "path",
 }
 
 
@@ -233,6 +235,7 @@ def _execute(doc, actions, files, base, *, batch=False):
                     "brush_fill",
                     "flow_fill",
                     "broken_stroke",
+                    "ribbon",
                     "erase",
                     "update",
                 }:

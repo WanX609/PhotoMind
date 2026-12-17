@@ -76,17 +76,17 @@ def shapes():
     )
 
 
-def seed(root, klad):
+def seed(root, klad, *, layers=shapes, size=(800, 520), title="Last light"):
     a = root / "impasto"
     b = root / "klad"
     for folder in (a, b):
         folder.mkdir(parents=True, exist_ok=True)
-    c = Canvas(800, 520)
+    c = Canvas(*size)
     bundle = b / "art.klad"
-    run_cli(klad, "new", bundle, "--width", "800", "--height", "520", "--layers", "1")
+    run_cli(klad, "new", bundle, "--width", size[0], "--height", size[1], "--layers", "1")
     ops = []
-    with c.edit("Last light"):
-        for i, (name, items) in enumerate(shapes()):
+    with c.edit(title):
+        for i, (name, items) in enumerate(layers()):
             if i:
                 c.layer(name)
             else:

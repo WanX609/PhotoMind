@@ -72,6 +72,7 @@ class Brush:
     texture_width: int = 0
     texture_height: int = 0
     texture: bytes = field(default=b"", repr=False)
+    pigment: float = 0
 
     _ranges: ClassVar[dict] = {
         "spacing": (0.01, 8),
@@ -184,6 +185,8 @@ class Brush:
     def settings(self) -> str:
         # Keep v1 preset encodings stable for documents and retried requests.
         skip = {"tip", "texture"}
+        if self.pigment == 0:
+            skip.add("pigment")
         if not self.texture:
             skip.update(("texture_width", "texture_height"))
         if self.secondary is None:
@@ -245,6 +248,37 @@ def _satin():
 
 
 PRESETS = {
+    "gouache": Brush(
+        shape="fiber",
+        follow=True,
+        flow=0.55,
+        hardness=0.58,
+        aspect=0.73,
+        wet=0.26,
+        pigment=0.82,
+        pickup=0.18,
+        pressure_size=0.65,
+        pressure_flow=0.42,
+        taper=0.12,
+        spacing=0.075,
+        grain=0.18,
+        variation=0.055,
+        bristles=30,
+    ),
+    "silk": Brush(
+        shape="fiber",
+        follow=True,
+        flow=0.44,
+        hardness=0.69,
+        aspect=0.62,
+        spacing=0.065,
+        pressure_size=0.86,
+        pressure_flow=0.45,
+        taper=0.17,
+        grain=0.1,
+        bristles=21,
+        variation=0.04,
+    ),
     "scumble": Brush(
         shape="bristle",
         follow=True,

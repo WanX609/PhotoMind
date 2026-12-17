@@ -1,0 +1,101 @@
+import json
+
+import numpy as np
+import pytest
+from impasto import Brush, Canvas
+from impasto.bridge import Workspace
+
+
+def test_pigment_is_opt_in_roundtrips_and_darkens_wet_mix(tmp_path):
+    assert "pigment" not in json.loads(Brush().settings())
+    assert Brush.unpack(Brush.preset("gouache").pack()) == Brush.preset("gouache")
+    with pytest.raises(ValueError):
+        Brush(pigment=1.01)
+
+    def paint(pigment, wet):
+        c = Canvas(32, 32)
+        c.fill("blue")
+        c.stroke([(16, 16)], "red", 18, wet=wet, pigment=pigment)
+        return c
+
+    c = paint(1, 0.5)
+    assert c.sample(16, 16) == (137, 0, 137, 255)
+    assert paint(0, 0.5).sample(16, 16) == (188, 0, 188, 255)
+    for wet in (0, 1):
+        np.testing.assert_array_equal(paint(0, wet).read(), paint(1, wet).read())
+    path = tmp_path / "mix.impasto"
+    c.save(path)
+    np.testing.assert_array_equal(c.read(), Canvas.open(path).read())
+
+
+def test_ribbon_tapers_is_constrained_and_revisable(tmp_path):
+    c = Canvas(120, 100)
+    layer = c.layer("lock")
+    base = c.ellipse(60, 50, 36, 32, "navy")
+    active = c.layer("top")
+    original = c.read()
+    ids = c.ribbon(
+        "M0 60 Q60 5 120 60", [0, 24, 0], ["red", "white", "blue"], count=7, inside=base, seed=772
+    )
+    assert c.active == active and len(ids) == 7
+    assert all(c.inspect(k)["layer"] == layer for k in ids)
+    assert c.inspect(ids[0])["color"] == (255, 0, 0, 255)
+    points = c.inspect(ids[3])["points"]
+    assert points[0, 2] == points[-1, 2] == 0 and points[:, 2].max() > 0.8
+    mask = c.silhouette(layer, only=base)
+    np.testing.assert_array_equal(original[mask == 0], c.read()[mask == 0])
+    assert np.any(c.read() != original)
+    p = tmp_path / "lock.impasto"
+    c.save(p)
+    d = Canvas.open(p)
+    np.testing.assert_array_equal(c.read(), d.read())
+    d.update(ids[2], color="gold")
+    assert d.review_changes()[0]["count"] > 0
+    d.undo()
+    np.testing.assert_array_equal(c.read(), d.read())
+
+
+def test_ribbon_batch_and_determinism(tmp_path):
+    ws = Workspace(tmp_path)
+    path = "bundle.impasto"
+    rev = ws.create(path, 120, 100)["revision"]
+    actions = [
+        {"op": "ellipse", "cx": 60, "cy": 50, "rx": 41, "ry": 40, "color": "white", "as": "base"},
+        {
+            "op": "ribbon",
+            "path": "M5 10 Q55 70 117 80",
+            "width": 19,
+            "colors": "navy",
+            "inside": "$base",
+            "as": "ink",
+            "seed": 23,
+        },
+    ]
+    one = ws.apply(path, rev, actions, batch={"request_id": "fold"})
+    two = ws.apply(path, rev, actions, batch={"request_id": "fold"})
+    assert one["refs"] == two["refs"] and len(one["refs"]["ink"]) == 9
+    assert ws.open(path).review_changes()[0]["count"] > 0
+
+
+@pytest.mark.parametrize("width", [[], [0, 0], [1, -1], [1, float("nan")], [5000]])
+def test_bad_ribbon_keeps_history(width):
+    c = Canvas(50, 60)
+    v = c.version
+    with pytest.raises(ValueError):
+        c.ribbon([(0, 0), (50, 50)], width, ["red", "green"])
+    assert c.version == v
+
+
+def test_automatic_comparison_uses_parent_not_last_inserted_revision():
+    c = Canvas(50, 50)
+    with pytest.raises(ValueError, match="previous"):
+        c.review_changes()
+    v = c.version
+    c.fill("red")
+    first = c.version
+    c.undo()
+    with c.edit("detail"):
+        c.ellipse(25, 25, 5, 5, "blue")
+        assert 0 < c.review_changes()[0]["count"] < 200
+    assert c.review_changes()[0]["before"] == v
+    assert c.review_changes(after=first)[0]["count"] == 2500

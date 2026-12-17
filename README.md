@@ -52,6 +52,9 @@ c.checkpoint("art.impasto")  # 写入工程，另存 art.preview.png 观察
 
 | 用途 | Python SDK |
 |---|---|
+| 沿发束、折痕或受光面排笔 | `ids = c.ribbon("M30 40 C50 20 95 68 120 112", [0,28,18,0], ["#342642","#a98184","#30273e"], count=9, brush="silk", seed=3)`，沿路径变宽，颜色横跨笔束，可选 `inside=底形ID`，每笔可改。 |
+| 薄厚与混色 | `c.stroke([(60,20,.3),(80,48,1),(112,66,.25)], "#eaad83", 26, brush="gouache", wet=.32, pigment=.8)` 同层湿混，pigment 越高越压低混色亮度。 |
+| 快速检查刚才的改稿 | `info, strip = c.review_changes()` 后 `strip.save("check.png")`，并排看上版、当前、差异，自动裁切。可选 `box=(左,上,右,下)`。 |
 | 多色标明暗、局部罩染 | `s = c.shade((0,0),(0,160), [(0,"#273655"),(.7,"#a28595"),(1,"#ffc494")], inside=shape_id, grain=.06)`。inside 可用单个对象 ID 或唯一层名，默认画在来源层。省略 inside 铺满当前选区或画布。 |
 | 椭圆光晕、调色 | `g = c.shade((90,60),(150,60), ["#fff8cadd","#ffa85866","#ff814400"], radial=True, aspect=.6, smooth=True)`。可用 `c.recolor(g, ["#ffefbcaa","#ffba6000"])` 原位换色。 |
 | 沿路径断续用笔，逐笔可改 | `ids = c.broken_stroke([(20,40),(90,34),(190,52)], "#d7b18c", 5, length=19, spread=3, brush="filbert", seed=42)` |

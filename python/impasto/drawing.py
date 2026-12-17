@@ -280,6 +280,11 @@ class Drawing(Document):
             layer = self.layer_id(layer)
         if inside is None:
             return self._shape("shade", self._renderer.full, args, layer)
+        key, mask = self._inside_mask(inside)
+        with self.selection(mask):
+            return self._shape("shade", self._renderer.full, args, layer or key)
+
+    def _inside_mask(self, inside):
         if not isinstance(inside, str):
             raise TypeError("inside needs a mark ID, layer ID or unique layer name")
         # A batch can shade a mark it just created, before it has a committed block.
@@ -301,8 +306,7 @@ class Drawing(Document):
             mask = self.silhouette(key, only=inside)
         if not mask.any():
             raise ValueError("empty silhouette")
-        with self.selection(mask):
-            return self._shape("shade", self._renderer.full, args, layer or key)
+        return key, mask
 
     def recolor(self, ids, stops=None, *, smooth=None):
         """Replace gradient colors in place, preserving selection, geometry and stacking."""
@@ -359,6 +363,71 @@ class Drawing(Document):
 
     def copy(self, box=None, *, layer=None):
         return self.read(box, layer=layer).copy()
+
+    def ribbon(
+        self,
+        path,
+        width,
+        colors,
+        *,
+        count=9,
+        brush="silk",
+        inside=None,
+        layer=None,
+        seed=0,
+        irregularity=0.25,
+        **settings,
+    ):
+        """Lay tapered strokes along a spine. Widths span the full bundle at equal arc intervals.
+        Palette runs across the path, from top to bottom on a left-to-right stroke."""
+        spine, knots = _rail(path)
+        widths = np.atleast_1d(np.asarray(width, dtype=float))
+        if (
+            widths.ndim != 1
+            or not 1 <= len(widths) <= 256
+            or not ((widths >= 0) & (widths <= 4096)).all()
+            or not widths.any()
+        ):
+            raise ValueError("provide 1..256 widths from 0 to 4096 with a positive maximum")
+        if type(count) is not int or not 1 <= count <= 256 or not 0 <= irregularity <= 1:
+            raise ValueError("count must be 1..256, irregularity 0..1")
+        if isinstance(colors, str):
+            colors = [colors]
+        if not 1 <= len(colors) <= 256:
+            raise ValueError("provide 1..256 colors")
+        palette = np.array([rgba(c) for c in colors], dtype=float)
+        length = np.linalg.norm(np.diff(spine, axis=0), axis=1).sum()
+        n = max(33, len(widths) * 2, len(spine), math.ceil(length / 3))
+        if n * count > 500000:
+            raise ValueError("too many ribbon samples")
+        t = np.linspace(0, 1, n)
+        xy = np.stack([np.interp(t, knots, c) for c in spine.T], axis=1)
+        normal = np.gradient(xy, axis=0)[:, ::-1] * [-1, 1]
+        normal /= np.maximum(1e-10, np.linalg.norm(normal, axis=1)[:, None])
+        w = np.interp(t, np.linspace(0, 1, len(widths)), widths)
+        rng = np.random.default_rng(seed)
+        lanes = (np.arange(count) + 0.5) / count
+        phase = rng.uniform(0, 2 * np.pi, (count, 1))
+        offset = (lanes[:, None] - 0.5) + irregularity / count * np.sin(phase + t * np.pi * 1.5)
+        paths = np.empty((count, n, 3))
+        paths[:, :, :2] = xy + (offset * w)[:, :, None] * normal
+        paths[:, :, 2] = w / widths.max() * (1 - irregularity * 0.4 * rng.random((count, 1)))
+        stops = np.linspace(0, 1, len(palette))
+        u = np.linspace(0, 1, count) if count > 1 else [0.5]
+        shades = np.rint(np.stack([np.interp(u, stops, c) for c in palette.T], axis=1)).astype("u1")
+        diameter = min(4096, max(0.1, widths.max() * 2.45 / count))
+        settings.setdefault("pressure_size", 1.0)
+
+        def paint(target):
+            return self.strokes(
+                paths, shades, diameter, brush=brush, layer=target, seed=seed, **settings
+            )
+
+        if inside is None:
+            return paint(layer)
+        key, mask = self._inside_mask(inside)
+        with self.selection(mask):
+            return paint(layer or key)
 
     def broken_stroke(
         self,
