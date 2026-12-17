@@ -9,7 +9,7 @@ from PIL import Image
 
 from .document import ConflictError, mask_bytes
 from .drawing import Drawing
-from .model import point
+from .model import Block, Page, point
 from .render import pixels
 
 
@@ -78,8 +78,16 @@ class Snapshot:
             raise ValueError("canvas sizes differ")
         return np.abs(self.read(box).astype("i2") - other.read(box)).astype("u1")
 
-    def changes(self, other, box=None, *, within=None):
-        """Count changed RGBA8 pixels and, optionally, those outside an intended crop."""
+    def changes(self, other, box=None, *, within=None, translate=None, tolerance=0):
+        """Compare RGBA8. For a move, shift this image with transparent padding and premultiply both."""
+        if self.size != other.size:
+            raise ValueError("canvas sizes differ")
+        if type(tolerance) is not int or not 0 <= tolerance <= 255:
+            raise ValueError("tolerance must be an integer in [0,255]")
+        if translate is not None:
+            dx, dy = translate
+            if type(dx) is not int or type(dy) is not int:
+                raise ValueError("translation must be two integer pixels")
         x, y, r, b = _box(box, self.size)
         if within is not None:
             u, v, right_edge, bottom_edge = _box(within, self.size)
@@ -87,9 +95,23 @@ class Snapshot:
         count = peak = 0
         left, top, right, bottom = r, b, x, y
         for j in range(y, b, 128):
-            delta = self.diff(other, (x, j, r, min(j + 128, b)))
+            end = min(j + 128, b)
+            if translate is None:
+                delta = self.diff(other, (x, j, r, end))
+            else:
+                actual = other.read((x, j, r, end)).astype("i4")
+                expected = np.zeros_like(actual)
+                l, t = max(x, dx), max(j, dy)
+                u1, v1 = min(r, self.size[0] + dx), min(end, self.size[1] + dy)
+                if l < u1 and t < v1:
+                    expected[t - j : v1 - j, l - x : u1 - x] = self.read(
+                        (l - dx, t - dy, u1 - dx, v1 - dy)
+                    )
+                for rgba in (actual, expected):
+                    rgba[:, :, :3] = (rgba[:, :, :3] * rgba[:, :, 3:] + 127) // 255
+                delta = np.abs(actual - expected)
             peak = max(peak, int(delta.max()))
-            changed = delta.any(axis=2)
+            changed = (delta > tolerance).any(axis=2) if tolerance else delta.any(axis=2)
             n = int(np.count_nonzero(changed))
             if n:
                 if within is not None:
@@ -263,13 +285,33 @@ class Canvas(Drawing):
                 raise KeyError(f"unknown operations {sorted(excluded)!r}")
         return state, committed
 
-    def snapshot(self, *, layer=None, revision=None, without=None):
+    def snapshot(self, *, layer=None, revision=None, without=None, only=None):
         """Observe a fixed state. Omit selected marks for a non-destructive comparison.
 
         `without` only changes this read. Subsequent wet strokes, filters, masks and occlusion
         are evaluated normally. An omitted mark can have no effect on the final image.
         """
+        if only is not None and without is not None:
+            raise ValueError("choose only or without")
         state, committed = self._observation(revision, without)
+        if only is not None:
+            wanted = {only} if isinstance(only, str) else set(only)
+            state, committed = state.clone(), False
+            for node in state.nodes.values():
+                keep = []
+                for block in node.blocks:
+                    for page in block.pages:
+                        matched = wanted.intersection(page.lookup)
+                        if matched:
+                            keep.append(
+                                page
+                                if len(matched) == len(page.ops)
+                                else Page(op for op in page.ops if op.id in matched)
+                            )
+                            wanted.difference_update(matched)
+                node.blocks = [Block(tuple(keep))] if keep else []
+            if wanted:
+                raise KeyError(f"unknown operations {sorted(wanted)!r}")
         surface = self._renderer.draw(state, layer, committed=committed)
         return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
 

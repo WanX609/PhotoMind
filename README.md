@@ -92,6 +92,8 @@ c.save("breeze.impasto")
 
 `c.operations(layer)` 返回按绘制顺序排列的字典列表，每项有 `id`、`kind`、`batch`、`bounds`。`len(c.operations(layer, batch=old.id))` 可核对单批笔数。`c.batches(layer)` 返回包含 `id`、`name`、`modified`、`count` 的列表。循环试验建议用独立输出目录或新文件名，避免覆盖已经手工编辑的工程。
 
+改稿时先用 `c.operations(layer, details=True)` 看起止点、颜色和选区标记。各类对象都可通过 `c.inspect(id)["points"][:, :2]` 读取坐标。移动时会带走对象的选区，传 `move_selection=False` 可固定选区。记下 `before = c.snapshot(only=ids)`，移动后用 `before.changes(c.snapshot(only=ids), translate=(-48, 0), tolerance=15)` 检查左移 48 像素后有多少细节变化。[改稿验收示例](docs/SDK.md#检查平移后的细节)
+
 取到的颜色可以作为调色起点。直接把原色画回同一位置，成千上万笔也可能看不见。可以先看 `c.image(max_side=512)`，或用 `c.snapshot(without=ids)` 比较一组笔触对最终画面的影响。见[真实 Agent 试用](docs/AGENT_TRIALS.md)和[树冠示例](examples/canopy.py)。
 
 ## 实际改一处

@@ -11,6 +11,26 @@
 - `c.view(box, size=(w,h))` 允许嵌套 `crop`。`size` 传单个整数时保持长宽比。`to_canvas`、`to_local` 均保留小数。`v.sample` 默认取源像素，`filtered=True` 取与 `v.image()` 相同的缩放结果。`v.stroke` 和 `v.polygon` 以视图点为输入，笔宽仍为画布像素。视图自己的连续写入会更新写入版本，观察图保持固定。其他提交、撤销或过期历史视图会触发 `ConflictError`，重新观察后再决定操作。
 - `before.changes(after, box=None)` 返回变化像素数、画布坐标中的最小包围矩形和最大单通道差，无变化时 `bounds` 为 `None`。`before.diff(after)` 返回逐通道绝对差数组。两项都以 RGBA8 计量。`c.snapshot(without=ids)` 可临时去掉一笔或多笔来比较，不改变图层、锁、标签与历史。
 
+### 检查平移后的细节
+
+`operations(layer, details=True)` 返回点数、首尾坐标、选区标记及适用的颜色和笔宽，无需展开全部采样。`inspect(id)["points"][:, :2]` 统一读取笔迹中心线、多边形顶点、渐变两端或位图的原点、右上、左下三个定位点。滤镜返回空点列。原有 `args` 与笔触的七列采样仍可用。
+
+```python
+from impasto import Canvas
+c = Canvas(320, 200)
+c.fill("navy")
+with c.selection((100, 30, 180, 140)):
+    ids = [c.stroke([(140, 20), (140, 150)], "ivory", 42)]
+before, boat = c.snapshot(), c.snapshot(only=ids)
+c.transform(ids, translate=(-48, 0))
+assert boat.changes(c.snapshot(only=ids), translate=(-48, 0), tolerance=15)["count"] == 0
+assert before.changes(c.snapshot(), within=(40, 20, 190, 160))["outside"] == 0
+```
+
+`only` 只重放指定操作，保留原图层结构和绘制顺序。它与 `without` 互斥。省略底色、剪贴底层或湿混来源可能改变效果，仍应另外比较全图。`translate` 将旧快照按整数像素平移后与新快照比较，空白处补透明，越界裁切，采用预乘 RGBA8 以减弱近透明边缘的色差。省略时按直通 RGBA8 比较。仅统计差值大于 `tolerance` 的像素，默认 0。`max_delta` 始终报告实际峰值。示例阈值可按画面调整。
+
+CLI 可用 `ops --details` 和 `diff --before REV --only ID1 ID2 --translate -48 0 --tolerance 15`，MCP 的 `operations` 和 `changes` 支持同名参数。
+
 ### 从一个像素找到可改的笔触
 
 只需比较一个像素时，用 `c.sample(x,y,without=id)` 观察拿掉该笔后的颜色。也可传多笔 ID 或指定 `revision=旧版本`。试去只影响这次读取，不改变工程。`python examples/trace_eye.py` 展示了无需预先知道标签的做法。

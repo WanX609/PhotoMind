@@ -85,6 +85,33 @@ class Op:
     def reads_neighbors(self):
         return self.kind == "filter" or bool(self.brush and self.brush.wet)
 
+    def coordinates(self):
+        """Read geometry without expanding brush settings or copying raster data."""
+        if self.kind == "stroke":
+            return np.frombuffer(self.data, dtype="<f4", offset=HEADER.size).reshape(-1, 7)
+        if self.kind == "polygon":
+            return self.args[0]
+        if self.kind == "gradient":
+            return self.args[:2]
+        if self.kind == "raster":
+            (x, y), (w, h), _, *frame = self.args
+            return ((x, y), *(frame or [(x + w, y), (x, y + h)]))
+        return ()
+
+    def summary(self, *, endpoints=True):
+        points = self.coordinates()
+        result = {"has_selection": self.selection is not None, "point_count": len(points)}
+        if endpoints and len(points):
+            result.update(
+                start=tuple(map(float, points[0][:2])), end=tuple(map(float, points[-1][:2]))
+            )
+        if self.kind == "stroke":
+            _, size, r, g, b, a, _ = HEADER.unpack_from(self.data)
+            result.update(color=(r, g, b, a), size=size)
+        elif self.kind == "polygon":
+            result["color"] = self.args[1]
+        return result
+
     def info(self):
         result = {"id": self.id, "kind": self.kind, "bounds": self.bbox}
         if self.kind == "stroke":
@@ -94,7 +121,7 @@ class Op:
                 color=(r, g, b, a),
                 seed=seed,
                 brush=self.brush,
-                points=np.frombuffer(self.data, dtype="<f4", offset=16).reshape(-1, 7).copy(),
+                points=self.coordinates().copy(),
             )
         else:
             result["args"] = self.args

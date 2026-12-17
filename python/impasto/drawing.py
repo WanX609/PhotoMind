@@ -228,7 +228,7 @@ class Drawing(Document):
         finally:
             self._selection = previous
 
-    def operations(self, layer=None, *, box=None, batch=None, limit=None, offset=0):
+    def operations(self, layer=None, *, box=None, batch=None, limit=None, offset=0, details=False):
         """Query candidates, not pixel attribution. Boxes can include brush padding."""
         node = self._node(layer, paint=True)
         if box is not None:
@@ -255,12 +255,19 @@ class Drawing(Document):
                 if limit is not None and len(result) >= limit:
                     return result
                 result.append({"id": op.id, "kind": op.kind, "batch": block.id, "bounds": op.bbox})
+                if details:
+                    result[-1].update(op.summary())
         return result
 
     def inspect(self, op_id):
         layer, i, j = self._locate(op_id)
         block = self._node(layer).blocks[i]
-        return dict(layer=layer, batch=block.id, **block[j].info())
+        op = block[j]
+        item = dict(layer=layer, batch=block.id, **op.info())
+        item.update(op.summary(endpoints=False))
+        if "points" not in item:
+            item["points"] = np.array(op.coordinates(), dtype=float).reshape(-1, 2)
+        return item
 
     def _modify(self, ids, fn, label):
         self._ordinary()

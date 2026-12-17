@@ -289,10 +289,14 @@ class Workspace:
             tags = {name: tags[name]}
         return {"revision": doc.version, "tags": tags}
 
-    def operations(self, project, *, layer=None, box=None, batch=None, limit=32, offset=0):
+    def operations(
+        self, project, *, layer=None, box=None, batch=None, limit=32, offset=0, details=False
+    ):
         _page(limit, offset)
         doc = self.open(project)
-        ops = doc.operations(layer, box=box, batch=batch, limit=limit + 1, offset=offset)
+        ops = doc.operations(
+            layer, box=box, batch=batch, limit=limit + 1, offset=offset, details=details
+        )
         return {
             "revision": doc.version,
             "layer": layer or doc.active,
@@ -307,16 +311,11 @@ class Workspace:
         item = doc.inspect(id)
         if "brush" in item:
             item["brush"] = json.loads(item["brush"].settings())
-            points = item["points"]
-            item["point_count"] = len(points)
-            item["points"] = points[offset : offset + limit].tolist()
-            item["next"] = offset + limit if len(points) > offset + limit else None
-        elif item["kind"] == "polygon":
-            vertices, color = item.pop("args")
-            item["points"] = vertices[offset : offset + limit]
-            item["color"] = color
-            item["point_count"] = len(vertices)
-            item["next"] = offset + limit if len(vertices) > offset + limit else None
+        if item["kind"] == "polygon":
+            item.pop("args")
+        points = item["points"]
+        item["points"] = points[offset : offset + limit].tolist()
+        item["next"] = offset + limit if len(points) > offset + limit else None
         return {"revision": doc.version, **item}
 
     def preview(self, project, *, box=None, size=None, layer=None, revision=None, without=None):
@@ -368,18 +367,31 @@ class Workspace:
             raise ValueError("probe at most 64 candidates per call")
         return self.open(project).probe(x, y, layer=layer, limit=limit, offset=offset)
 
-    def changes(self, project, *, before=None, after=None, without=None, layer=None, box=None):
+    def changes(
+        self,
+        project,
+        *,
+        before=None,
+        after=None,
+        without=None,
+        layer=None,
+        box=None,
+        only=None,
+        translate=None,
+        tolerance=0,
+        within=None,
+    ):
         if before is None and not without:
             raise ValueError("provide a before revision or IDs to omit")
         doc = self.open(project)
-        a = doc.snapshot(layer=layer, revision=before or after)
-        b = doc.snapshot(layer=layer, revision=after, without=without)
+        a = doc.snapshot(layer=layer, revision=before or after, only=only)
+        b = doc.snapshot(layer=layer, revision=after, without=without, only=only)
         return {
             "revision": doc.version,
             "before": a.version,
             "after": b.version,
             "without": without or [],
-            **a.changes(b, box),
+            **a.changes(b, box, translate=translate, tolerance=tolerance, within=within),
         }
 
     def preview_edit(

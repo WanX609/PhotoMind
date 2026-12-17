@@ -73,10 +73,22 @@ def shift_test(project, output=None):
     boat = ops[57:]
 
     if output:
+        before = c.snapshot(only=boat)
+        original = c.snapshot()
         with c.edit("Move hull and attached details with sail masks"):
             c.transform(boat, translate=(-48, 0))
+        detail = before.changes(c.snapshot(only=boat), translate=(-48, 0), tolerance=15)
+        full = original.changes(c.snapshot(), within=(322, 65, 680, 360))
+        assert detail["count"] == full["outside"] == 0 and full["count"] > 0
+        c.save(output.with_suffix(".impasto"))
         c.export(output)
-        return c.read()
+        reopened = Canvas.open(output.with_suffix(".impasto"))
+        np.testing.assert_array_equal(reopened.read(), read(output))
+        reopened.undo()
+        np.testing.assert_array_equal(reopened.read(), original.read())
+        reopened.redo()
+        np.testing.assert_array_equal(reopened.read(), read(output))
+        return {"isolated_move": detail, "full": full}
     c.delete(ops[:57])
     original = c.read(layer=layer)
     assert not original[:, :48].any()
@@ -216,5 +228,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--klad", default="klad")
+    parser.add_argument(
+        "--retouch", type=Path, help="write corrected PNG and editable sibling using the SDK"
+    )
     args = parser.parse_args()
-    print(json.dumps({e: inspect(args.root, e, args.klad) for e in ("impasto", "klad")}, indent=2))
+    if args.retouch:
+        if args.retouch.suffix != ".png":
+            parser.error("--retouch expects a .png path")
+        result = shift_test(args.root / "impasto1/art.impasto", args.retouch)
+    else:
+        result = {e: inspect(args.root, e, args.klad) for e in ("impasto", "klad")}
+    print(json.dumps(result, indent=2))

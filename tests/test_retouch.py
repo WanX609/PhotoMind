@@ -68,3 +68,113 @@ def test_mask_shared_within_batch_and_singular_failure_is_atomic():
 
     assert mask(ids[0]) is mask(ids[1])
     assert c.sample(30, 20)[3] > 0
+
+
+def test_geometry_and_compact_query(tmp_path):
+    from impasto.bridge import Workspace
+
+    c = Canvas(96, 64)
+    with c.selection((1, 1, 78, 55)):
+        a = c.stroke([(10, 10), (15, 20)], "red", 8)
+        b = c.polygon([(30, 40), (42, 41), (30, 48)], "blue")
+        g = c.gradient((0, 0), (80, 0), "red", "blue")
+        r = c.write(np.zeros((4, 7, 4), "u1"), (13, 12))
+        f = c.filter("blur", 1)
+    ops = c.operations(details=True)
+    assert [o["point_count"] for o in ops] == [2, 3, 2, 3, 0]
+    assert all(o["has_selection"] and "points" not in o for o in ops)
+    assert ops[1]["color"] == (0, 0, 255, 255)
+    assert ops[0]["start"] == (10, 10) and ops[3]["end"] == (13, 16)
+    assert "start" not in ops[-1]
+    for key in (a, b, g, r, f):
+        values = c.inspect(key)["points"]
+        assert values.ndim == 2 and values.shape[1] == (7 if key == a else 2)
+        values[:] = 0
+    assert c.inspect(b)["args"][0][0] == (30, 40)
+    c.save(tmp_path / "summary.impasto")
+    ws = Workspace(tmp_path)
+    assert ws.operations("summary.impasto", details=True)["operations"] == ops
+    assert ws.inspect("summary.impasto", b, limit=1)["points"] == [[30, 40]]
+    assert ws.inspect("summary.impasto", g)["point_count"] == 2
+
+
+def test_verify_isolated_move_across_strips_and_layers(tmp_path):
+    from impasto.bridge import Workspace
+
+    c = Canvas(110, 257)
+    c.fill("navy")
+    a = c.polygon([(34, 94), (50, 103), (46, 139)], "red")
+    c.layer("top")
+    b = c.stroke([(50, 115), (52, 140)], "blue", 7)
+    c.stroke([(80, 70)], "white")
+    start = c.version
+    base = c.snapshot(only=[b, a])
+    assert base.sample(0, 0)[3] == 0 and base.sample(51, 122)[2] == 255
+    assert c.sample(0, 0)[3] == 255
+    c.transform([a, b], translate=(-21, 36))
+    moved = c.snapshot(only=[a, b])
+    assert base.changes(moved, translate=(-21, 36), tolerance=1)["count"] == 0
+    ref = base.changes(moved, translate=(5, -13), within=(15, 70, 90, 125))
+    assert ref["outside"] > 0 and ref["inside"] > 0
+    assert c.snapshot(only=a, revision=start).sample(43, 109)[0] == 255
+    c.save(tmp_path / "test.impasto")
+    ws = Workspace(tmp_path)
+    assert (
+        ws.changes("test.impasto", before=start, only=[a, b], translate=[-21, 36], tolerance=1)[
+            "count"
+        ]
+        == 0
+    )
+    with pytest.raises(KeyError):
+        c.snapshot(only=["missing"])
+    with pytest.raises(ValueError):
+        c.snapshot(only=a, without=b)
+    with pytest.raises(ValueError):
+        base.changes(moved, translate=(0.1, 0))
+    with pytest.raises(ValueError):
+        base.changes(moved, tolerance=256)
+
+
+def test_move_comparison_crops_without_wrap_and_keeps_peak():
+    c = Canvas(64, 64)
+    c.write(np.full((4, 6, 4), 255, "u1"), (0, 10))
+    before = c.snapshot()
+    after = Canvas(64, 64)
+    assert before.changes(after.snapshot(), translate=(-6, 0))["count"] == 0
+    after.write(np.full((4, 3, 4), 254, "u1"), (0, 10))
+    delta = before.changes(after.snapshot(), (0, 4, 19, 20), translate=(-3, 0), tolerance=2)
+    assert delta == {"count": 0, "bounds": None, "max_delta": 2}
+
+
+def test_cli_move_report(tmp_path, monkeypatch, capsys):
+    import json
+    from impasto.cli import main
+
+    monkeypatch.chdir(tmp_path)
+    c = Canvas(96, 64)
+    with c.selection((10, 10, 30, 30)):
+        key = c.fill("gold")
+    start = c.version
+    c.transform(key, translate=(40, 0))
+    c.save("m.impasto")
+    assert main(["ops", "m.impasto", "--details"]) == 0
+    assert json.loads(capsys.readouterr().out)["operations"][0]["has_selection"]
+    assert (
+        main(
+            [
+                "diff",
+                "m.impasto",
+                "--before",
+                start,
+                "--only",
+                key,
+                "--translate",
+                "40",
+                "0",
+                "--tolerance",
+                "1",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["count"] == 0

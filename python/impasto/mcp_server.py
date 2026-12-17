@@ -89,10 +89,11 @@ def build(root):
         batch: str | None = None,
         limit: int = 32,
         offset: int = 0,
+        details: bool = False,
     ) -> dict[str, Any]:
-        """Page through layer operations in paint order. Boxes filter candidates. Includes batches."""
+        """Page through marks in paint order. details adds endpoints, count, selection and paint."""
         return files.operations(
-            project, layer=layer, box=box, batch=batch, limit=limit, offset=offset
+            project, layer=layer, box=box, batch=batch, limit=limit, offset=offset, details=details
         )
 
     @app.tool(annotations=read)
@@ -116,10 +117,23 @@ def build(root):
         without: list[str] | None = None,
         layer: str | None = None,
         box: list[int] | None = None,
+        only: list[str] | None = None,
+        translate: list[int] | None = None,
+        tolerance: int = 0,
+        within: list[int] | None = None,
     ) -> dict[str, Any]:
-        """Count changed RGBA8 pixels, bounds and peak channel delta. Supply before or without."""
+        """Compare revisions. Use only with translate=[dx,dy] to check isolated marks after moving."""
         return files.changes(
-            project, before=before, after=after, without=without, layer=layer, box=box
+            project,
+            before=before,
+            after=after,
+            without=without,
+            layer=layer,
+            box=box,
+            only=only,
+            translate=translate,
+            tolerance=tolerance,
+            within=within,
         )
 
     @app.tool(annotations=read, structured_output=False)

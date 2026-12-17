@@ -64,6 +64,11 @@ def parser():
     ops = command("ops", "page through candidate marks on a layer in paint order")
     ops.add_argument("--layer", help="paint layer ID, defaults to active layer")
     ops.add_argument("--batch", help="filter by batch ID")
+    ops.add_argument(
+        "--details",
+        action="store_true",
+        help="include endpoints, path length in points, selection flag and paint",
+    )
     box(ops)
     page(ops)
     detail = command("inspect", "inspect one operation and its path")
@@ -89,6 +94,14 @@ def parser():
     diff.add_argument("--after", help="target revision, defaults to current")
     diff.add_argument("--layer")
     diff.add_argument("--without", nargs="+", help="temporarily omit IDs in the target")
+    diff.add_argument("--only", nargs="+", help="isolate IDs in both revisions")
+    diff.add_argument("--translate", type=int, nargs=2, help="expected pixel movement dx dy")
+    diff.add_argument(
+        "--tolerance", type=int, default=0, help="ignore channel differences up to this value"
+    )
+    diff.add_argument(
+        "--within", type=int, nargs=4, help="count changes inside and outside this rectangle"
+    )
     box(diff)
     edit = command(
         "apply",
