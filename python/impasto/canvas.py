@@ -9,24 +9,13 @@ import numpy as np
 from PIL import Image
 
 from .document import ConflictError, mask_bytes
-from .drawing import Drawing
+from .drawing import Drawing, _box
 from .exporting import publish
 from .focus import Focus
 from .model import Block, Page, point
 from .render import pixels
 from .search import find_marks
 from .selection_preview import selection_sheet
-
-
-def _box(box, size):
-    if box is None:
-        return (0, 0, *size)
-    if len(box) != 4 or not all(isinstance(v, (int, np.integer)) for v in box):
-        raise ValueError("box must be (left, top, right, bottom) in integer pixels")
-    x, y, r, b = map(int, box)
-    if not (0 <= x < r <= size[0] and 0 <= y < b <= size[1]):
-        raise ValueError("empty or out-of-canvas box")
-    return x, y, r, b
 
 
 class Snapshot:

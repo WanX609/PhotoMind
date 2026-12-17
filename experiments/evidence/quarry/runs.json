@@ -1,0 +1,38 @@
+{
+  "klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 250.7,
+    "uncached_input": 24870,
+    "output": 6902,
+    "cache_read": 437148,
+    "images": 6,
+    "method_mentions": []
+  },
+  "baseline": {
+    "model": "gpt-6.3-astra",
+    "seconds": 251.4,
+    "uncached_input": 12264,
+    "output": 7171,
+    "cache_read": 265208,
+    "images": 6,
+    "method_mentions": [
+      "inside",
+      "shade",
+      "stroke"
+    ]
+  },
+  "impasto": {
+    "model": "gpt-6.3-astra",
+    "seconds": 262.7,
+    "uncached_input": 14385,
+    "output": 7505,
+    "cache_read": 359943,
+    "images": 6,
+    "method_mentions": [
+      "find",
+      "impasto",
+      "shade",
+      "stroke"
+    ]
+  }
+}

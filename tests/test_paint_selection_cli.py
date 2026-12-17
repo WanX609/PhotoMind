@@ -5,6 +5,18 @@ from impasto.cli import main
 from PIL import Image
 
 
+def test_gradient_box_with_selection(tmp_path):
+    c = Canvas(80, 60)
+    with c.selection((20, 0, 80, 60)):
+        c.gradient((0, 35), (0, 49), "red", "blue", box=[0, 30, 60, 60])
+        c.stroke([(70, 10)], "green", 4)
+    c.save(tmp_path / "water.impasto")
+    a = Canvas.open(tmp_path / "water.impasto").read()
+    assert not a[:30, :60, 3].any() and not a[:, :20, 3].any()
+    assert (a[30:, 20:60, 3] == 255).all() and not a[30:, 60:, 3].any()
+    assert a[10, 70, 3] == 255
+
+
 def test_paint_and_preview(tmp_path, capsys):
     project = tmp_path / "study.impasto"
     out = tmp_path / "variants.png"

@@ -1,6 +1,6 @@
 # Impasto
 
-[最新实验 · 夜车，Impasto 与 Klad 从空白画到第六稿](experiments/reports/NIGHTTRAIN.md) · [查看四张成稿](experiments/evidence/nighttrain/comparison.png) · [绘画速查](docs/QUICK_PAINT.md)
+[最新实验 · 雨后采石场，新旧 Impasto 与 Klad](experiments/reports/QUARRY.md) · [三幅成稿](experiments/evidence/quarry/comparison.png) · [绘画速查](docs/QUICK_PAINT.md)
 
 [绘画实验索引](experiments/README.md) · [工程](experiments/projects/) · [实验报告](experiments/reports/) · [成稿 PNG](experiments/finals/) · [过程与数据](experiments/evidence/)
 

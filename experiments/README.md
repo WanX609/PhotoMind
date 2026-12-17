@@ -6,6 +6,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|雨后采石场 · 厚涂与换笔对照|[六轮](reports/QUARRY.md) · [无参考绘画随笔](reports/WORLD_WITHOUT_REFERENCES.md)|[quarry](finals/quarry/)|[对比](evidence/quarry/comparison.png)|
 |夜车 · Astra 从空白画人物与换人改稿|[六轮](reports/NIGHTTRAIN.md)|[nighttrain](finals/nighttrain/)|[对比](evidence/nighttrain/comparison.png)|
 |迎风 · Astra 与精简版对照|[五轮](reports/VISION.md)|[vision](finals/vision/)|[对比](evidence/vision/comparison.png)|
 |迎风 · Flash 接手续画|[五轮](reports/SECOND_LOOK.md)|[secondlook](finals/secondlook/)|[对比](evidence/secondlook/faces.png)|

@@ -22,6 +22,17 @@ from .model import Op, point, rect, stroke_array, stroke_op, uid
 from .model import color as rgba
 
 
+def _box(box, size):
+    if box is None:
+        return (0, 0, *size)
+    if len(box) != 4 or not all(isinstance(v, (int, np.integer)) for v in box):
+        raise ValueError("box must be (left, top, right, bottom) in integer pixels")
+    x, y, r, b = map(int, box)
+    if not (0 <= x < r <= size[0] and 0 <= y < b <= size[1]):
+        raise ValueError("empty or out-of-canvas box")
+    return x, y, r, b
+
+
 def _vertices(path):
     vertices = tuple(map(point, path))
     if len(vertices) < 3:
@@ -255,14 +266,17 @@ class Drawing(Document):
         op = Op(uid(), kind, box, args, data, lock=node.alpha_lock, selection=self._selection)
         return self._add(node.id, [op], kind.title())[0]
 
-    def gradient(self, start, end, color1, color2, *, layer=None, radial=False):
-        """Linear-light gradient over the entire layer or current selection."""
+    def gradient(self, start, end, color1, color2, *, layer=None, radial=False, box=None):
+        """Endpoints control color, not coverage. Optional box clips to [left,top,right,bottom)
+        inside the current selection. Defaults to the entire selection or layer."""
         a, b = point(start), point(end)
         if a == b:
             raise ValueError("gradient endpoints must differ")
-        return self._shape(
-            "gradient", self._renderer.full, (a, b, rgba(color1), rgba(color2), bool(radial)), layer
-        )
+        args = (a, b, rgba(color1), rgba(color2), bool(radial))
+        if box is None:
+            return self._shape("gradient", self._renderer.full, args, layer)
+        with self.selection(_box(box, self.size)):
+            return self._shape("gradient", self._renderer.full, args, layer)
 
     def shade(
         self,
