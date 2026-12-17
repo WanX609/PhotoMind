@@ -9,6 +9,8 @@ print(reference("stroke", "shade"))  # 按需查询方法签名或笔刷
 
 坐标是画布像素，盒子为左上右下，右下不含。颜色支持 #rrggbb。以下操作自由组合。
 
+需要连同渐变一起移动时，给 focus 加 `shading=True`。只检查两个控制点是否都在框内，渐变可能影响框外。可用 transform 变换它们，局部 push 和 mesh 仅支持笔触与多边形。
+
 - 观察局部和图层。 `c.image(box=(20,20,120,100),max_side=256).save("detail.png")`。图层可用唯一名字。 `c.operations("ink",box=(20,20,120,100),limit=5)` 返回包围盒相交候选。 `c.inspect(id)` 有 points 等详细参数。
 - 改色和笔径。 `c.update(ids,color="#886655",size=3)`，多边形只支持改色。渐变和局部光影用 `c.recolor`。 `c.delete(ids)` 删除对象。
 - 补画。 `c.activate("ink")` 后 `c.stroke([(25,30),(56,38)],"#952a44",3,brush="silk",opacity=.6)`。另有 polygon、shade、ribbon、broken_stroke、flow_fill。 `with c.inside("ink",feather=1):` 可限定新增笔触。

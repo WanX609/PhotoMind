@@ -5,6 +5,31 @@ import pytest
 from impasto import Canvas, ConflictError
 from impasto.bridge import Workspace
 from impasto.cli import main
+
+
+def test_include_shading_opt_in(tmp_path):
+    c = Canvas(100, 80)
+    a = c.stroke([(20, 20)], "red", 5)
+    b = c.shade((22, 20), (25, 20), [(0, "red"), (1, "blue")], radial=True)
+    c.shade((22, 20), (70, 20), [(0, "red"), (1, "blue")])
+    box = (10, 10, 40, 40)
+    assert c.focus(box).ids == (a,)
+    f = c.focus(box, shading=True)
+    assert f.ids == (a, b)
+    trial = f.trial((8, 0))
+    c.save(tmp_path / "s.impasto")
+    ws = Workspace(tmp_path)
+    info, _ = ws.focus("s.impasto", box, shading=True)
+    ws.apply(
+        "s.impasto",
+        info["revision"],
+        [{"op": "transform", "ids": info["selector"], "translate": [8, 0]}],
+    )
+    np.testing.assert_array_equal(trial.read(), ws.open("s.impasto").read())
+    with pytest.raises(ValueError):
+        c.focus(box, shading="false")
+
+
 from PIL import Image
 
 

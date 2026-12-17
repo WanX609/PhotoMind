@@ -2,6 +2,8 @@
 
 ## 框选与试移
 
+可选的 CLI `--shading` 或 Python、MCP 的 `shading=True` 会把两个控制点都位于框内的渐变和局部光影一起选中。它们的覆盖可能远大于选框，可以做仿射变换，不支持 push 或 mesh。默认关闭。
+
 `impasto focus art.impasto area.png --box 20 20 120 100 --layers ink --limit 8` 或 MCP 的 `focus` 会返回全图、原局部和临时隐藏所选路径后的局部。图中红框仅标示位置。元数据含 revision、中心、按图层分组的索引范围、分页 ID 和完整 selector。分页只影响 ID 列表。图层可用唯一名称或 ID，指定组不会展开子层。
 
 把返回的 revision 作为 base，把 selector 原样放在 preview-edit 或 apply 的首个动作的 ids 中。例如：

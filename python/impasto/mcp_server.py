@@ -74,15 +74,17 @@ def build(root):
         project: str,
         box: list[int],
         layers: list[str] | None = None,
+        shading: bool = False,
         size: int = 256,
         limit: int = 32,
         offset: int = 0,
     ):
         """Overview, detail, then detail without fully enclosed stroke paths and polygons.
+        shading also selects gradients with both handles inside, even if paint extends outside.
         Pass selector as ids in the first apply action at this revision to use the full set.
         Only the returned ID list is paginated. The preview always omits the full set."""
         metadata, png = files.focus(
-            project, box, layers=layers, size=size, limit=limit, offset=offset
+            project, box, layers=layers, shading=shading, size=size, limit=limit, offset=offset
         )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 

@@ -7,7 +7,7 @@ from .document import ConflictError
 
 
 class Focus:
-    def __init__(self, canvas, box, layers):
+    def __init__(self, canvas, box, layers, shading):
         canvas._idle()
         self._canvas = canvas
         self._epoch = canvas._epoch
@@ -15,10 +15,13 @@ class Focus:
         self.box = box
         x, y, r, b = box
         self.center = ((x + r) / 2, (y + b) / 2)
-        self.ids, self.groups = self.select(canvas, box, layers)
+        self.ids, self.groups = self.select(canvas, box, layers, shading)
 
     @staticmethod
-    def select(canvas, box, layers):
+    def select(canvas, box, layers, shading):
+        if type(shading) is not bool:
+            raise ValueError("shading must be a boolean")
+        kinds = ("stroke", "polygon", "shade", "gradient") if shading else ("stroke", "polygon")
         x, y, r, b = box
         if isinstance(layers, str):
             layers = [layers]
@@ -46,7 +49,7 @@ class Focus:
             for block in canvas._node(key).blocks:
                 for page in block.pages:
                     for op in page.within(box):
-                        if op.kind not in ("stroke", "polygon"):
+                        if op.kind not in kinds:
                             continue
                         pts = np.asarray(op.coordinates())[:, :2]
                         if np.all(pts >= (x, y)) and np.all(pts < (r, b)):

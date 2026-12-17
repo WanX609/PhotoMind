@@ -195,8 +195,13 @@ def _resolve(fields, names, doc):
             continue
         value = fields[field]
         if field == "ids" and isinstance(value, dict):
-            if value.get("box") is not None and set(value) <= {"box", "layers"}:
-                chosen, _ = Focus.select(doc, _box(value["box"], doc.size), value.get("layers"))
+            if value.get("box") is not None and set(value) <= {"box", "layers", "shading"}:
+                chosen, _ = Focus.select(
+                    doc,
+                    _box(value["box"], doc.size),
+                    value.get("layers"),
+                    value.get("shading", False),
+                )
                 if not chosen:
                     raise ValueError("box contains no complete editable paths")
                 fields[field] = list(chosen)
@@ -396,17 +401,21 @@ class Workspace:
     ):
         return self._preview(self.open(project), box, size, layer, revision, without, only)
 
-    def focus(self, project, box, *, layers=None, size=256, limit=32, offset=0):
+    def focus(self, project, box, *, layers=None, shading=False, size=256, limit=32, offset=0):
         """Overview, detail and knockout. Use selector as ids without copying every ID."""
         _page(limit, offset)
         doc = self.open(project)
-        f = doc.focus(box, layers=layers)
+        f = doc.focus(box, layers=layers, shading=shading)
         data = io.BytesIO()
         f.image(size=size).save(data, "PNG", compress_level=3)
         end = offset + limit
         return {
             "revision": f.version,
-            "selector": {"box": f.box, **({"layers": layers} if layers is not None else {})},
+            "selector": {
+                "box": f.box,
+                **({"layers": layers} if layers is not None else {}),
+                **({"shading": True} if shading else {}),
+            },
             "center": f.center,
             "count": len(f.ids),
             "groups": f.groups,

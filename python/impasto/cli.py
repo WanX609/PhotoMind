@@ -89,6 +89,9 @@ def parser():
     focus.add_argument("output", type=Path)
     focus.add_argument("--size", type=int, default=256)
     focus.add_argument("--layers", nargs="+")
+    focus.add_argument(
+        "--shading", action="store_true", help="include gradients with both handles in the box"
+    )
     focus.add_argument("--overwrite", action="store_true")
     focus.add_argument("--box", type=int, nargs=4, required=True)
     page(focus)

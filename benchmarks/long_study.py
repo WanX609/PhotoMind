@@ -21,7 +21,7 @@ REGIONS = {
 }
 
 
-def validate(name, source, exe, previous, *, size=(800, 520), regions=REGIONS):
+def validate(name, source, exe, previous, *, size=(800, 520), regions=REGIONS, geometry=None):
     if name == "impasto":
         doc = Canvas.open(source)
         image = doc.read()
@@ -32,6 +32,11 @@ def validate(name, source, exe, previous, *, size=(800, 520), regions=REGIONS):
             if not l["group"] and not l.get("adjustment")
             for m in doc.operations(l["id"])
         }
+        if geometry is not None:
+            for key in ids:
+                mark = doc.inspect(key)
+                if mark["kind"] in ("stroke", "polygon"):
+                    geometry[key] = mark["points"][:, :2].tolist()
         if previous:
             np.testing.assert_array_equal(
                 doc.read(revision=previous["revision"]), previous["image"]
@@ -52,11 +57,32 @@ def validate(name, source, exe, previous, *, size=(800, 520), regions=REGIONS):
                     for cel in layer["cels"]:
                         counts["vector_nodes"] += len(cel["nodes"])
                         ids.update(n["id"] for n in cel["nodes"])
+                        if geometry is not None:
+                            for n in cel["nodes"]:
+                                geometry[n["id"]] = {
+                                    k: n[k]
+                                    for k in (
+                                        "d",
+                                        "transform",
+                                        "cx",
+                                        "cy",
+                                        "rx",
+                                        "ry",
+                                        "x",
+                                        "y",
+                                        "width",
+                                        "height",
+                                    )
+                                    if k in n
+                                }
                 elif layer["kind"] == "paint" and layer["cels"]:
                     data = json.loads(run_cli(exe, "strokes", project, layer["id"], "--json"))
                     for k in ("strokes", "fills"):
                         counts[k] += len(data[k])
                         ids.update(m["address"] for m in data[k])
+                        if geometry is not None and k == "strokes":
+                            for m in data[k]:
+                                geometry[m["address"]] = [p[:2] for p in m["points"]]
                 elif layer["kind"] == "adjust":
                     assert layer["adjust"] and not layer.get("cels")
                 else:
