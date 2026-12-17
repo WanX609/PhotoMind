@@ -1,0 +1,56 @@
+{
+  "default": {
+    "tools": 8,
+    "names": [
+      "painting_reference",
+      "create",
+      "info",
+      "preview",
+      "find",
+      "apply",
+      "navigate",
+      "export"
+    ],
+    "schema_chars": 8014,
+    "reference_chars": 777
+  },
+  "full": {
+    "tools": 23,
+    "names": [
+      "painting_reference",
+      "create",
+      "info",
+      "preview",
+      "try_brushes",
+      "preview_selection",
+      "focus",
+      "review",
+      "sample",
+      "find",
+      "operations",
+      "inspect_mark",
+      "probe",
+      "changes",
+      "preview_edit",
+      "look",
+      "stage_edit",
+      "accept",
+      "apply",
+      "history",
+      "navigate",
+      "preflight",
+      "export"
+    ],
+    "schema_chars": 19892,
+    "reference_chars": 4917
+  },
+  "topics": {
+    "index": 787,
+    "guide:oil": 186,
+    "guides": 174,
+    "overpaint": 640,
+    "path": 352,
+    "stroke": 429
+  },
+  "format": "MCP tool model_dump json mode, by alias, exclude_none, JSON separators comma colon, ensure_ascii false"
+}

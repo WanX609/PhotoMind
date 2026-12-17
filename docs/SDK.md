@@ -2,7 +2,7 @@
 
 ## 纸面、积色和风格笔记
 
-用 `print(reference("guides"))` 列出笔记，用 `print(reference("guide:watercolor"))` 只读取一条。在画室里可以关闭或修改它。也可调用 `impasto.painting_guide("graphite")`。见[提示词编辑器](VIEWER.md#绘画提示词)。
+用 `print(reference("guides"))` 列出笔记，用 `print(reference("guide:watercolor"))` 只读取一条。在画室里可以关闭或修改它。也可调用 `impasto.painting_guide("graphite")`。技法包括 overpaint、glazing、hatching、wet 和 dry。名字有重叠时，`reference("wet")` 查笔刷，`reference("guide:wet")` 查湿混技法。见[提示词编辑器](VIEWER.md#绘画提示词)。
 
 `wash` 预设在整笔结束后按局部累计覆盖率给薄涂边缘加色。把 `pooling` 从 0 调到 1 可以加强这种效果。可叠加使用 wet 和 pickup，纯推色 wet=1 不沉积新色。它近似纸上干边，不随时间扩散。可用 `charcoal` 的宽侧锋扫暗面，`pencil` 画细线，两者均可使用压感。旧画笔的 pooling 缺省为 0。使用新参数的画笔需要新版引擎读取。
 
@@ -28,6 +28,27 @@ if ids:
 用 `source="远山"` 只读某层或组，用 `box=(20,30,350,270)` 限制画布像素范围。支持外层 selection。透明区域不落色。默认新层用固定图层蒙版保护边缘和选区，移动笔触时蒙版留在原处。也可指定已有目标 `layer=层ID`，这时每一笔单独套用选区，反复叠笔会累积颜色。用 `brush="filbert"` 选择其他笔刷。direction 是平坦区的角度，variation 是取色扰动，protect 从 0 到 1 增强局部细节保护，不保证保留每一根细线。必须保留的内容请用独立图层置顶。
 
 sizes 为 1 到 8 个严格递减的直径，每档 1 到 512 像素。budget 为 1 到 100000 的笔数上限，平坦区域可能用不完。笔数相同的宽笔、湿笔和小干笔开销不同。种子固定可在同一环境复现，工程直接存储所有生成的路径。见[设计与来源](KLAD_STUDY.md)。
+
+## 当场试画和采用
+
+同一进程里可以直接接收草稿。每份候选从原稿的当前版本分出，使用一次 `edit` 合并各笔。传入旧版本的候选或中途又提交过一次的候选会报版本冲突。换人接手可改传保存的工程路径。
+
+```python
+from impasto import Canvas
+
+c = Canvas(320, 200)
+c.gradient((0, 0), (320, 200), "#614b82", "#ffb477")
+v = c.version
+trial = c.draft()
+with trial.edit("试铺晚霞"):
+    trial.overpaint(budget=400, sizes=[22, 9], seed=5)
+    trial.configure(opacity=.65)
+trial.review_changes(v)[1].save("sky-comparison.png")
+c.accept(trial)
+c.save("sky.impasto")
+```
+
+只想试一笔、看前后差别就用 `c.try_edit(lambda d: d.overpaint(budget=300))`。它返回图片，自动带上当前选区。单独创建的 `draft()` 不带选区、自动保存或观看者。
 
 从[第一幅画](../README.md)开始。想看完整的“取底色、生成、重画、保住补笔、保存、重开”流程，可以直接运行 `python examples/canopy.py`。每次都在 `.artifacts/canopy` 下创建独立目录，输出疏密两张 PNG 和保留两种状态的原生工程。
 

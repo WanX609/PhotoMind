@@ -46,6 +46,7 @@ def test_cli_feedback(tmp_path):
 
 def test_core_mcp(tmp_path):
     pytest.importorskip("mcp")
+    from mcp.server.fastmcp.exceptions import ToolError
 
     async def check():
         app = build(tmp_path)
@@ -58,6 +59,21 @@ def test_core_mcp(tmp_path):
         p = "x.impasto"
         c = Canvas(40, 40)
         c.save(tmp_path / p)
+        original = (tmp_path / p).read_bytes()
+        trial = {
+            "project": p,
+            "revision": c.version,
+            "actions": [{"op": "fill", "color": "red"}],
+            "box": [0, 0, 20, 20],
+        }
+        preview = await app.call_tool("preview", trial)
+        metadata = json.loads(preview[0].text)
+        assert metadata["preview_only"] and metadata["frame"]["revision"] == c.version
+        assert metadata["changes"]["outside"] == 1200 and preview[1].mimeType == "image/png"
+        assert (tmp_path / p).read_bytes() == original
+        for invalid in ({"revision": None}, {"layer": c.active}, {"only": []}):
+            with pytest.raises(ToolError, match="trial actions need current revision"):
+                await app.call_tool("preview", trial | invalid)
         result = await app.call_tool(
             "apply",
             {
@@ -69,5 +85,7 @@ def test_core_mcp(tmp_path):
         )
         assert result.content[1].mimeType == "image/png"
         assert json.loads(result.content[0].text)["revision"] == Canvas.open(tmp_path / p).version
+        with pytest.raises(ToolError, match="stale base"):
+            await app.call_tool("preview", trial)
 
     asyncio.run(check())

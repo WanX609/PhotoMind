@@ -1,0 +1,68 @@
+{
+  "cpu": "Intel(R) Core(TM) i9-14900HX",
+  "logical_cpus": 32,
+  "system": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.14",
+  "rayon_threads": "8",
+  "sqlite": "3.53.1",
+  "numpy": "2.5.5",
+  "impasto": "0.8.0",
+  "rounds": 3,
+  "runs": {
+    "trial": [
+      {
+        "fork_ms": 0.058,
+        "change_ms": 0.396,
+        "preview_ms": 1.315,
+        "stage_ms": 286.602,
+        "file_bytes": 6578176,
+        "saved_accept_ms": 379.42,
+        "memory_accept_ms": 0.062,
+        "memory_render_ms": 1.487,
+        "saved_render_ms": 1.357,
+        "hash": "b0da88bb4fbad3432af7d70b7a9d6a62cb50a43ba32e6a7de24c85c2c4bef4db",
+        "peak_mib": 171.9
+      },
+      {
+        "fork_ms": 0.056,
+        "change_ms": 0.456,
+        "preview_ms": 1.274,
+        "stage_ms": 286.164,
+        "file_bytes": 6582272,
+        "saved_accept_ms": 379.281,
+        "memory_accept_ms": 0.062,
+        "memory_render_ms": 1.423,
+        "saved_render_ms": 1.471,
+        "hash": "b0da88bb4fbad3432af7d70b7a9d6a62cb50a43ba32e6a7de24c85c2c4bef4db",
+        "peak_mib": 171.1
+      },
+      {
+        "fork_ms": 0.058,
+        "change_ms": 0.42,
+        "preview_ms": 1.281,
+        "stage_ms": 286.385,
+        "file_bytes": 6578176,
+        "saved_accept_ms": 387.54,
+        "memory_accept_ms": 0.064,
+        "memory_render_ms": 1.421,
+        "saved_render_ms": 1.372,
+        "hash": "b0da88bb4fbad3432af7d70b7a9d6a62cb50a43ba32e6a7de24c85c2c4bef4db",
+        "peak_mib": 171.0
+      }
+    ]
+  },
+  "medians": {
+    "trial": {
+      "fork_ms": 0.058,
+      "change_ms": 0.42,
+      "preview_ms": 1.281,
+      "stage_ms": 286.385,
+      "file_bytes": 6578176,
+      "saved_accept_ms": 379.42,
+      "memory_accept_ms": 0.062,
+      "memory_render_ms": 1.423,
+      "saved_render_ms": 1.372,
+      "peak_mib": 171.1
+    }
+  }
+}

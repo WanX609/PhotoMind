@@ -12,6 +12,92 @@ from impasto.cli import main
 from PIL import Image
 
 
+def test_empty_trial_never_reports_the_previous_painting():
+    c = Canvas(40, 40)
+    c.fill("lime")
+    v = c.version
+    x = c.try_edit(lambda d: None)
+    assert x.getpixel((5, 5)) == x.getpixel((49, 5)) == (0, 255, 0, 255)
+    assert x.getpixel((93, 5)) == (0, 0, 0, 255)
+    assert c.version == v
+    blank = Canvas(40, 40)
+    assert blank.try_edit(lambda d: d.overpaint()).getpixel((5, 5))[3] == 0
+
+
+@pytest.mark.parametrize("edit", ["update", "delete", "append", "selected", "wet"])
+def test_adopt_saved_trial_reuses_matching_pages_and_matches_fresh_replay(tmp_path, edit):
+    from contextlib import nullcontext
+
+    c = Canvas(320, 320, tile_size=32)
+    pts = np.random.default_rng(5).uniform(10, 310, (512, 2, 2))
+    pts[:, 1] = pts[:, 0] + 3
+    mask = c.selection((20, 20, 300, 300)) if edit == "selected" else nullcontext()
+    with mask, c.batch("Dots"):
+        ids = c.strokes(pts, "indigo", 5, brush="oil" if edit == "wet" else "round")
+    base = tmp_path / "base.impasto"
+    saved = tmp_path / "candidate.impasto"
+    c.save(base)
+    v = c.version
+    d = Canvas.open(base)
+    if edit in {"update", "selected", "wet"}:
+        d.update(ids[136], color="white", size=10)
+    elif edit == "delete":
+        d.delete(ids[136])
+    else:
+        d.stroke([(81, 79)], "lime", 12)
+    d.save(saved)
+    expected = d.read(linear=True)
+    original = c.read(linear=True)
+    c.render_stats(reset=True)
+    c.accept(saved)
+    np.testing.assert_array_equal(c.read(linear=True), expected)
+    stats = c.render_stats()
+    assert not np.array_equal(original, expected)
+    if edit == "wet":
+        assert stats["full"] == 1
+    else:
+        assert stats["operations"] < 40
+    c.save(base)
+    np.testing.assert_array_equal(Canvas.open(base).read(linear=True), expected)
+    assert c.undo() == v
+    np.testing.assert_array_equal(c.read(linear=True), original)
+    c.redo()
+    c.clear_cache()
+    np.testing.assert_array_equal(c.read(linear=True), expected)
+
+
+def test_in_memory_adoption_keeps_exact_strokes_and_a_single_undo(tmp_path):
+    c = Canvas(64, 52)
+    c.fill("#62a196")
+    start = c.version
+    trial = c.draft()
+    with trial.edit("Try a texture"):
+        ids = trial.overpaint(variation=0.2, sizes=(8,), budget=48, seed=8)
+        trial.configure(opacity=0.7)
+        with pytest.raises(RuntimeError):
+            c.accept(trial)
+    pixels = trial.read()
+    assert c.version == start
+    c.accept(trial)
+    assert c.history()[-1]["label"] == "Try a texture"
+    assert [m["id"] for m in c.operations(c.active)] == ids
+    trial.fill("purple")
+    np.testing.assert_array_equal(c.read(), pixels)
+    with pytest.raises(ConflictError):
+        c.accept(trial)
+    c.save(tmp_path / "accepted.impasto")
+    reopened = Canvas.open(tmp_path / "accepted.impasto")
+    np.testing.assert_array_equal(reopened.read(), pixels)
+    assert reopened.undo() == c.undo() == start
+    with pytest.raises(ConflictError):
+        c.accept(trial)
+    another = c.draft()
+    another.fill("green")
+    c.fill("blue")
+    with pytest.raises(ConflictError):
+        c.accept(another)
+
+
 def test_draft_separates_history_autosave_cache_and_viewers(tmp_path):
     c = Canvas(317, 211, tile_size=64, parallel=False)
     c.fill("#14233e")

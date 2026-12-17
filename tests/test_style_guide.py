@@ -40,6 +40,10 @@ def test_one_typo_does_not_discard_other_lookups():
     assert "guide:overpaint" in data["guide:ovrpaint"]["try"]
     with pytest.raises(ValueError):
         reference("stroke", "_node")
+    with pytest.raises(ValueError, match="guide:watercolor"):
+        reference("guide:watercolour")
+    assert reference("path")["path"] == reference()["units"]
+    assert reference("index")["index"] == compact_reference()
 
 
 def test_legacy_updates_preserve_topics_and_resets_remove_overrides(local_config):

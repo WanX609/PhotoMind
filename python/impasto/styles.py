@@ -59,6 +59,22 @@ NOTES = {
             "用 c.configure(opacity=.6) 调整当前层，保留底稿明暗。用选区避免越过轮廓。"
         ),
     ),
+    "wet": (
+        "湿混与拖色",
+        (
+            "先在同一层放两块相邻色。用 c.blend_edge([(70,28),(68,110)], size=16, strength=.4) "
+            "沿交界轻推，保留一段硬边。想把颜色带向受光处，可用 wet_push 从暗部拖到亮部，"
+            "或用 loaded_oil 的 pickup 控制拾色量。透明新层读不到下层的湿色。"
+        ),
+    ),
+    "dry": (
+        "干刷与露底",
+        (
+            "先定底色，再用 c.stroke([(18,48,.9),(146,38,.25)], '#d9ad77', 24, brush='dry', seed=9) "
+            "顺纹理轻扫。大面用宽笔，局部试 broken_stroke。想让笔迹沿固定纸纹断开，可用 "
+            "Brush.preset('dry').with_texture(灰度图, strength=.8)。缩小看是否还留得住底色。"
+        ),
+    ),
     "hatching": (
         "排线",
         (

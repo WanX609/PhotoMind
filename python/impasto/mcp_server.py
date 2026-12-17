@@ -74,12 +74,24 @@ def build(root, *, full=False):
         revision: str | None = None,
         without: list[str] | None = None,
         only: list[str] | None = None,
+        actions: list[dict[str, Any]] | None = None,
     ):
-        """Return a PNG and its frame. Crop [left,top,right,bottom), set longest side (1..4096),
-        isolate a layer, inspect a revision or isolate/omit marks with only/without."""
-        metadata, png = files.preview(
-            project, box=box, size=size, layer=layer, revision=revision, without=without, only=only
-        )
+        """PNG + frame. Crop [left,top,right,bottom), set longest side (1..4096), layer, revision,
+        only/without IDs. Or pass actions with current revision to try an edit without saving."""
+        if actions is not None:
+            if not revision or any(x is not None for x in (layer, without, only)):
+                raise ValueError("trial actions need current revision, without layer/only/without")
+            metadata, png = files.preview_edit(project, revision, actions, box=box, size=size)
+        else:
+            metadata, png = files.preview(
+                project,
+                box=box,
+                size=size,
+                layer=layer,
+                revision=revision,
+                without=without,
+                only=only,
+            )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
     @expose(annotations=read, structured_output=False)

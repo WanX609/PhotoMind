@@ -93,8 +93,6 @@ def compact_reference():
 
 
 def _unknown_topic(name, topics):
-    if len(topics) == 1:
-        raise ValueError(f"unknown method, brush or guide: {name}")
     choices = sorted(
         {n for n in dir(Canvas) if not n.startswith("_") and callable(getattr(Canvas, n))}
         | set(PRESETS)
@@ -103,7 +101,19 @@ def _unknown_topic(name, topics):
     if not name.startswith("guide:"):
         suggestions.update({n: n for n in choices})
     options = get_close_matches(name.removeprefix("guide:"), suggestions, n=3)
-    return {"error": "unknown topic", "try": [suggestions[n] for n in options]}
+    choices = [suggestions[n] for n in options]
+    if len(topics) == 1:
+        hint = ", ".join(choices) or "index"
+        raise ValueError(f"unknown method, brush or guide: {name}. Try: {hint}")
+    return {"error": "unknown topic", "try": choices}
+
+
+_UNITS = (
+    "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
+    "A single path may also be an absolute M/L/Q/C/Z contour. "
+    "Add frame from preview to stroke, strokes, broken_stroke, ribbon, impasto, erase, blend_edge, brush_fill, flow_fill or polygon for local positions. "
+    "Diameters always use canvas pixels. Colors: CSS or [r,g,b,a] bytes."
+)
 
 
 def reference(*topics):
@@ -113,6 +123,9 @@ def reference(*topics):
         for name in topics:
             if not isinstance(name, str) or name.startswith("_"):
                 raise ValueError("expected a public method or brush name")
+            if name in ("index", "path"):
+                details[name] = compact_reference() if name == "index" else _UNITS
+                continue
             if name == "guides":
                 details[name] = guide_topics()
                 continue
@@ -144,10 +157,7 @@ def reference(*topics):
         "actions": actions,
         "brushes": sorted(PRESETS),
         "guides": "Use topics guides for the index or guide:oil for one optional note.",
-        "units": "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
-        "A single path may also be an absolute M/L/Q/C/Z contour. "
-        "Add frame from preview to stroke, strokes, broken_stroke, ribbon, impasto, erase, blend_edge, brush_fill, flow_fill or polygon for local positions. "
-        "Diameters always use canvas pixels. Colors: CSS or [r,g,b,a] bytes.",
+        "units": _UNITS,
         "layer_options": [
             "name",
             "opacity",

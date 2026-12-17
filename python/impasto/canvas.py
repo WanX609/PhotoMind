@@ -569,22 +569,28 @@ class Canvas(Drawing):
         Box limits observation only. Call outside edit blocks."""
         d = self.draft()
         d._selection = self._selection
+        base = d.version
         with d.edit(label):
             paint(d)
-        _, image = d.review_changes(box=box, max_side=size)
+        # An empty trial must show zero delta even if a prior revision changed pixels.
+        _, image = d.review_changes(base, box=box, max_side=size)
         if keep is not None:
             d.save(keep)
         return image
 
     def accept(self, project, *, label=None):
-        """Apply a saved single-edit trial based on the current head as one undoable edit."""
+        """Adopt one edit of the current head from an in-memory draft or saved project."""
         self._idle()
-        candidate = type(self).open(project)
+        candidate = project if isinstance(project, Canvas) else type(self).open(project)
+        candidate._idle()
         change = candidate._history[candidate.version]
         if candidate.size != self.size or change.parent != self.version:
             raise ConflictError("trial is not a direct edit of the current revision")
+        adopted = change.state.clone()
+        if candidate._history[change.parent].state is not self._state:
+            adopted.share_pages(self._state)
         with self.edit(change.label if label is None else label, base=change.parent):
-            self._state = candidate._state.clone()
+            self._state = adopted
         return self.version
 
     def save(self, path, *, feedback=None, since=None, size=384):

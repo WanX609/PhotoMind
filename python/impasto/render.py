@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
 from ._native import Surface
-from .model import Op, State, union
+from .model import PAGE_SIZE, Op, State, union
 
 
 def pixels(surface, box, linear=False, parallel=True):
@@ -67,14 +67,16 @@ def _draw_key(op):
     return (op.kind, op.brush, op.lock, id(op.selection))
 
 
-def _changed(before, after):
+def _changed(before, after, *, compare_values=False):
     """Conservative union for inserts/removals/reorders, retaining unchanged tails."""
     i = 0
     end = min(len(before), len(after))
-    while i < end and before[i] is after[i]:
+    while i < end and (before[i] is after[i] or (compare_values and before[i] == after[i])):
         i += 1
     j = 0
-    while j < end - i and before[-1 - j] is after[-1 - j]:
+    while j < end - i and (
+        before[-1 - j] is after[-1 - j] or (compare_values and before[-1 - j] == after[-1 - j])
+    ):
         j += 1
     return before[i : len(before) - j], after[i : len(after) - j]
 
@@ -181,7 +183,14 @@ class Renderer:
                 self._paint(s, new_ops[len(old_ops) :])
                 self.stats["appends"] += 1
                 return s
-            gone, fresh = _changed(old_ops, new_ops)
+            # Loading a modified page reconstructs even its unchanged marks. A
+            # bounded value comparison recovers the exact local damage region.
+            compare = (
+                max(len(old_ops), len(new_ops)) <= PAGE_SIZE
+                and all(p.digest for p in old_pages)
+                and all(p.digest for p in new_pages)
+            )
+            gone, fresh = _changed(old_ops, new_ops, compare_values=compare)
             changed = gone + fresh
             if not changed:
                 return base

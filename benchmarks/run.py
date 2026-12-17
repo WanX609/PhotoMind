@@ -119,6 +119,33 @@ def selected():
     return row
 
 
+def trial():
+    """Save one trial for handoff or adopt the same edit in process. Exclude final save."""
+    row = {}
+    original = Canvas(1024, 1024)
+    ids = original.strokes(paths(100000), "#51baa0", 5, seed=10)
+    v = original.version
+    base = original.snapshot()
+    trial = timed(row, "fork_ms", original.draft)
+    timed(row, "change_ms", trial.update, ids[50000], color="#f25e42")
+    proposed = timed(row, "preview_ms", trial.snapshot)
+    assert base.changes(proposed)["count"] > 0
+    memory, saved = original.draft(), original.draft()
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "trial.impasto"
+        timed(row, "stage_ms", trial.save, path)
+        row["file_bytes"] = path.stat().st_size
+        timed(row, "saved_accept_ms", saved.accept, path)
+        timed(row, "memory_accept_ms", memory.accept, trial)
+        for method, canvas in (("memory", memory), ("saved", saved)):
+            image = timed(row, f"{method}_render_ms", canvas.snapshot)
+            assert digest(image.read(linear=True)) == digest(proposed.read(linear=True))
+            assert canvas.undo() == v
+            assert base.changes(canvas.snapshot())["count"] == 0
+    row["hash"] = digest(proposed.read())
+    return row
+
+
 def large(d, tile, parallel, full=False):
     row = {}
     c = Canvas(d, d, tile_size=tile, parallel=parallel, cache_mb=1600)
@@ -245,6 +272,7 @@ CASES = {
     "10k": lambda: scale(10000),
     "100k": lambda: scale(100000),
     "selected": selected,
+    "trial": trial,
     "feedback": feedback,
     "feedback-10k": lambda: feedback(10000),
     "crown": crown,

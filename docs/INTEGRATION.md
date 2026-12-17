@@ -10,6 +10,8 @@ Python 用 `c.save("art.impasto", feedback="changes", since=v).save("pair.png")`
 
 ## 看局部，存试稿，再采用
 
+默认 MCP 的 preview 可直接试画。传当前 revision、actions 和可选的 box、size，例如 `{"project":"art.impasto","revision":"当前版本","box":[0,0,160,160],"actions":[{"op":"overpaint","box":[24,24,90,90],"budget":180}]}`。返回试画 PNG、preview_only 和改动范围。外层 box 只裁观察窗口，内层 box 限定铺笔。试画时不混用 layer、only、without。普通预览仍可看历史版本。确认后用同一版号和动作调用 apply，若要原样保留候选，可用下方完整模式的 stage_edit 和 accept。
+
 `impasto look art.impasto areas.png --box 40 50 120 140 --box 180 20 300 210 --grid 20` 用同一份快照展示原图和最多四个局部，刻度对应原画布像素。MCP 的 `look` 接收 boxes、size、grid。
 
 `impasto stage-edit art.impasto a.impasto pair.png --base REV --json '[{"op":"stroke","path":[[10,20],[65,85]],"color":"blue"}]'` 创建独立候选文件并输出原图、试画结果和差异。支持普通动作，暂不接受 batch。默认根据像素变化裁图，指定 --box 只限制观察。MCP 用 `stage_edit(project,candidate,base,actions)`。

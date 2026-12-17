@@ -286,6 +286,24 @@ class State:
             self.tags.copy(),
         )
 
+    def share_pages(self, original):
+        """Reattach verified immutable pages when importing a separately opened trial.
+
+        Operation IDs survive edits, so only identical persisted page contents can
+        establish sharing. Preserve all incoming block metadata and layer order.
+        """
+        for key, layer in self.nodes.items():
+            if key not in original.nodes or not layer.blocks:
+                continue
+            previous = original.nodes[key].blocks
+            known = {p.digest: p for block in previous for p in block.pages if p.digest}
+            if not known:
+                continue
+            for i, block in enumerate(layer.blocks):
+                shared = tuple(known.get(p.digest, p) for p in block.pages)
+                if shared != block.pages:
+                    layer.blocks[i] = replace(block, pages=shared)
+
 
 @dataclass(frozen=True, slots=True)
 class Revision:
