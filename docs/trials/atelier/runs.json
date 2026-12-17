@@ -1,0 +1,249 @@
+{
+  "briefs": [
+    "板绘厚涂幻想场景《火山守望》。近景一只占画面约一半、侧面朝左的黑曜石巨龙头，有弯曲的角、眼、鳞甲和下颚，背后有远山、火山熔岩和烟云。强烈橙色逆光、冷青反光，体积可信，有厚涂质感。",
+    "传统油画静物《秋桌》。深绿布景的木桌，蓝釉罐、两只黄梨和一颗剖开的红石榴散落几粒籽。左上暖窗光，构图有遮挡与投影，表现釉面、果皮、织物的不同触感，能看出有方向的油画笔意。",
+    "日系商业插画《风铃》。盛夏蓝天白云下，一位成年短发女性的半身近景，三分之二侧脸回望，眼神生动，深蓝短发随风飘动，白色衬衫、朱红领巾。前景悬挂一枚透明玻璃风铃与纸签。清晰有设计感的轮廓、透亮光影和风感。"
+  ],
+  "runs": [
+    {
+      "engine": "klad0",
+      "seconds": 277.698,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 22,
+      "inputTokens": 52232,
+      "outputTokens": 48937,
+      "totalTokens": 1429809,
+      "cacheReadTokens": 1328640,
+      "tools": 29,
+      "images": 3
+    },
+    {
+      "engine": "klad1",
+      "seconds": 139.015,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 10,
+      "inputTokens": 66174,
+      "outputTokens": 19324,
+      "totalTokens": 663930,
+      "cacheReadTokens": 578432,
+      "tools": 19,
+      "images": 0
+    },
+    {
+      "engine": "impasto0",
+      "seconds": 32.901,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 4,
+      "inputTokens": 21389,
+      "outputTokens": 1583,
+      "totalTokens": 70588,
+      "cacheReadTokens": 47616,
+      "tools": 5,
+      "images": 0
+    },
+    {
+      "engine": "impasto1",
+      "seconds": 58.884,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 10,
+      "inputTokens": 17854,
+      "outputTokens": 4756,
+      "totalTokens": 214482,
+      "cacheReadTokens": 191872,
+      "tools": 10,
+      "images": 1
+    },
+    {
+      "engine": "impasto2",
+      "seconds": 89.16,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 6,
+      "inputTokens": 26394,
+      "outputTokens": 5086,
+      "totalTokens": 123128,
+      "cacheReadTokens": 91648,
+      "tools": 7,
+      "images": 0
+    },
+    {
+      "engine": "klad2",
+      "seconds": 273.741,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 12,
+      "inputTokens": 72003,
+      "outputTokens": 15882,
+      "totalTokens": 642893,
+      "cacheReadTokens": 555008,
+      "tools": 19,
+      "images": 0
+    },
+    {
+      "engine": "impasto0",
+      "seconds": 140.883,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 7,
+      "inputTokens": 22439,
+      "outputTokens": 7844,
+      "totalTokens": 124747,
+      "cacheReadTokens": 94464,
+      "tools": 8,
+      "images": 0
+    },
+    {
+      "engine": "klad1",
+      "seconds": 137.985,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 8,
+      "inputTokens": 46702,
+      "outputTokens": 14799,
+      "totalTokens": 371517,
+      "cacheReadTokens": 310016,
+      "tools": 14,
+      "images": 0
+    },
+    {
+      "engine": "impasto1",
+      "seconds": 239.495,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 10,
+      "inputTokens": 13388,
+      "outputTokens": 28437,
+      "totalTokens": 315745,
+      "cacheReadTokens": 273920,
+      "tools": 13,
+      "images": 2
+    },
+    {
+      "engine": "impasto2",
+      "seconds": 66.098,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 5,
+      "inputTokens": 20175,
+      "outputTokens": 1380,
+      "totalTokens": 87603,
+      "cacheReadTokens": 66048,
+      "tools": 7,
+      "images": 1
+    },
+    {
+      "engine": "klad2",
+      "seconds": 280.281,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 11,
+      "inputTokens": 27220,
+      "outputTokens": 26292,
+      "totalTokens": 391048,
+      "cacheReadTokens": 337536,
+      "tools": 15,
+      "images": 1
+    },
+    {
+      "engine": "impasto0",
+      "seconds": 799.647,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 22,
+      "inputTokens": 68352,
+      "outputTokens": 41958,
+      "totalTokens": 838374,
+      "cacheReadTokens": 728064,
+      "tools": 24,
+      "images": 4
+    },
+    {
+      "engine": "klad1",
+      "seconds": 796.962,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 37,
+      "inputTokens": 105584,
+      "outputTokens": 65002,
+      "totalTokens": 4176602,
+      "cacheReadTokens": 4006016,
+      "tools": 49,
+      "images": 13
+    },
+    {
+      "engine": "impasto2",
+      "seconds": 785.388,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 36,
+      "inputTokens": 33407,
+      "outputTokens": 55080,
+      "totalTokens": 1670055,
+      "cacheReadTokens": 1581568,
+      "tools": 40,
+      "images": 11
+    },
+    {
+      "engine": "klad2",
+      "seconds": 559.309,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "turn/end",
+      "steps": 30,
+      "inputTokens": 71255,
+      "outputTokens": 35809,
+      "totalTokens": 2567352,
+      "cacheReadTokens": 2460288,
+      "tools": 41,
+      "images": 12
+    },
+    {
+      "engine": "impasto0",
+      "seconds": 490.842,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 27,
+      "inputTokens": 38062,
+      "outputTokens": 36714,
+      "totalTokens": 1477144,
+      "cacheReadTokens": 1402368,
+      "tools": 36,
+      "images": 11
+    }
+  ]
+}
