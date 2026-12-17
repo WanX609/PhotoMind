@@ -81,7 +81,7 @@ def test_visible_uses_composite_and_keeps_cursor(tmp_path, capsys):
         {"visible": True, "limit": 33},
         {"offset": -1},
         {"shape": "bogus"},
-        {"kind": "shade"},
+        {"kind": "missing"},
         {"tolerance": 1},
         {"size": [2, 1]},
         {"opacity": [0, 1.1]},
@@ -92,3 +92,19 @@ def test_visible_uses_composite_and_keeps_cursor(tmp_path, capsys):
 def test_find_invalid(query):
     with pytest.raises(ValueError):
         Canvas(20, 20).find(**query)
+
+
+def test_find_lighting_by_first_handle(tmp_path):
+    c = Canvas(80, 80)
+    g = c.gradient((30, 31), (70, 70), "red", "green")
+    c.layer("glow")
+    s = c.shade((30, 31), (52, 36), ["#ffcc3380", "#ffaa0000"], radial=True)
+    c.save(tmp_path / "lit.impasto")
+    for doc in (c, Canvas.open(tmp_path / "lit.impasto")):
+        box = (30, 31, 31, 32)
+        assert not doc.find(box).ids
+        assert not doc.find((0, 0, 30, 31), kind="shade").ids
+        assert doc.find(box, kind="gradient", color="red").ids == (g,)
+        q = doc.find(box, kind="shade", color="#ffcc33", visible=True)
+        assert q.ids == (s,)
+        assert q.rows[0][6:8] == ((30, 31), (52, 36))

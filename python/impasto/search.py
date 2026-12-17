@@ -51,8 +51,10 @@ def find_marks(
         raise ValueError(
             "visible must be boolean, offset nonnegative and limit 1..512 (1..32 with visible)"
         )
-    if kind not in (None, "stroke", "polygon") or shape not in (
+    gradients = ("shade", "gradient")
+    if kind not in (None, "stroke", "polygon", *gradients) or shape not in (
         None,
+        *gradients,
         "round",
         "flat",
         "bristle",
@@ -63,6 +65,8 @@ def find_marks(
         raise ValueError("unknown kind or tip shape")
     if type(tolerance) is not int or not 0 <= tolerance <= 255 or (tolerance and color is None):
         raise ValueError("RGB tolerance needs a color and must be 0..255")
+    lighting = kind in gradients or (kind is None and shape in gradients)
+    kinds = gradients if lighting else ("stroke", "polygon")
     size = _range("size", size, float("inf"))
     opacity = _range("opacity", opacity, 1)
     target = rgba(color)[:3] if color is not None else None
@@ -75,10 +79,14 @@ def find_marks(
             for block in reversed(canvas._node(layer["id"]).blocks):
                 for page in reversed(block.pages):
                     for op in reversed(list(page.within(box))):
-                        if op.kind not in ("stroke", "polygon") or (kind and kind != op.kind):
+                        if op.kind not in kinds or (kind and kind != op.kind):
                             continue
+                        if lighting:
+                            x, y = op.args[0]
+                            if not box[0] <= x < box[2] or not box[1] <= y < box[3]:
+                                continue
                         tip = op.brush
-                        mark_shape = tip.shape if tip else "polygon"
+                        mark_shape = tip.shape if tip else op.kind
                         if shape and mark_shape != shape:
                             continue
                         if preset and (
@@ -89,7 +97,10 @@ def find_marks(
                         diameter = info.get("size")
                         if size and (diameter is None or not size[0] <= diameter <= size[1]):
                             continue
-                        r, g, b, a = info["color"]
+                        if lighting:
+                            r, g, b, a = op.args[2][0][1] if op.kind == "shade" else op.args[2]
+                        else:
+                            r, g, b, a = info["color"]
                         if (
                             target
                             and max(abs(x - y) for x, y in zip(target, (r, g, b), strict=True))
@@ -108,7 +119,8 @@ def find_marks(
                                 round(alpha, 4),
                                 round(diameter, 3) if tip else None,
                                 mark_shape,
-                            ),
+                            )
+                            + (op.args[:2] if lighting else ()),
                         )
 
     page = list(islice(candidates(), offset, offset + limit + 1))
@@ -124,6 +136,8 @@ def find_marks(
         ids.append(key)
         rows.append(row)
     columns = ("layer", "bounds", "rgb", "alpha", "size", "shape")
+    if lighting:
+        columns += ("start", "end")
     return Matches(
         canvas.version,
         tuple(ids),

@@ -51,6 +51,8 @@ async def session_round_trip(folder: Path):
                 "focus",
                 "preview_selection",
                 "try_brushes",
+                "look",
+                "stage_edit",
             }:
                 meta, image = result.content
                 assert image.type == "image" and image.mimeType == "image/png"
@@ -63,6 +65,14 @@ async def session_round_trip(folder: Path):
         selected = await call("painting_reference", topics=["ribbon", "silk"])
         assert set(selected) == {"ribbon", "silk"} and selected["ribbon"]["action"]
         assert "stroke" in ref["actions"] and "ink" in ref["brushes"]
+        target = "study.impasto"
+        base = (await call("create", project=target, width=64, height=64))["revision"]
+        meta, _ = await call("look", project=target, boxes=[[10, 10, 30, 30]], grid=5)
+        assert meta["revision"] == base
+        attempt = {"project": target, "candidate": "proof.impasto", "base": base}
+        await call("stage_edit", **attempt, actions=[{"op": "fill", "color": "red"}])
+        assert (await call("accept", **attempt))["revision"] != base
+        await call("accept", **attempt, failure=True)
         await call("create", failure=True, project="../outside.impasto", width=5, height=5)
         init = await call(
             "create",

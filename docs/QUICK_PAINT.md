@@ -1,5 +1,11 @@
 # Impasto 绘画速查
 
+按需看图、试画、修改（在 edit 外调用）：
+
+- `c.look((30,40,160,190),(310,80,490,240),grid=40).save("areas.png")` 一张图看全局与放大局部，最多四框。坐标用原画布像素，网格可省略。
+- `c.try_edit(lambda d:d.transform(ids,translate=(8,0)),keep="a.impasto").save("try.png")` 看原图、试稿、差异，自动裁变化区。也能传自写绘画函数，在 d 上直接画多笔。keep 可省略，指定时用新文件名。
+- 看完想采用时重新打开原稿，`c.accept("a.impasto"); c.save("art.impasto")`，精确保留试稿，一次撤销。原稿版本须与试画起点一致。
+
 ```python
 from impasto import Canvas, reference
 c=Canvas.open("art.impasto")
@@ -24,3 +30,4 @@ c.save("art.impasto")
 - 表格的 shape 列可以直接用于筛选，例如 `c.find(shape="polygon")` 查多边形。
 - 改稿。c.update(id,path=新点列) 原位换笔触或多边形，笔触可传 preserve_channels=True 保留压力等。c.recolor 改渐变。c.delete(ids,detach=True) 同时解除被删对象标签。c.transform(ids,translate=(3,0)) 整体移动，c.push(ids,center,delta,radius) 局部推移。f=c.focus(box) 只选完整路径，f.image() 同框对照，f.trial((4,0)) 返回试稿。
 - 查看。c.image(box).save("crop.png")，c.edit_report(v) 返回改到的图层和实际像素变化，c.review_versions().save("pair.png") 看多稿。
+- `c.find(box,kind="shade")` 按起点找多色渐变与径向光晕，`kind="gradient"` 找双色渐变。颜色筛选对应首色。普通 find 默认只找笔迹和多边形。

@@ -149,7 +149,7 @@ def build(root):
         project: str,
         box: list[int] | None = None,
         layers: list[str] | None = None,
-        kind: Literal["stroke", "polygon"] | None = None,
+        kind: Literal["stroke", "polygon", "shade", "gradient"] | None = None,
         color: str | None = None,
         tolerance: int = 0,
         size: list[float] | None = None,
@@ -161,6 +161,7 @@ def build(root):
         offset: int = 0,
     ) -> dict[str, Any]:
         """Compact editable paths, topmost first. IDs align with rows. Size and opacity use [min,max].
+        For kind shade or gradient, box and color match the start point and first color.
         Match original RGB, brush preset except opacity, or tip shape. Visible tests omission on this
         candidate page only (limit <=32). Follow next even on empty results."""
         return files.find(
@@ -256,6 +257,33 @@ def build(root):
             size=size,
         )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+
+    @app.tool(annotations=read, structured_output=False)
+    def look(project: str, boxes: list[list[int]] | None = None, size: int = 384, grid: int = 0):
+        """Overview plus up to four crops. Optional tick spacing in canvas pixels."""
+        metadata, png = files.look(project, boxes=boxes or [], size=size, grid=grid)
+        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+
+    @app.tool(annotations=new, structured_output=False)
+    def stage_edit(
+        project: str,
+        candidate: str,
+        base: str,
+        actions: list[dict[str, Any]],
+        label: str = "Trial",
+        box: list[int] | None = None,
+        size: int = 384,
+    ):
+        """Write a new candidate .impasto and show before/after/difference. Box only crops view."""
+        metadata, png = files.stage_edit(
+            project, candidate, base, actions, label=label, box=box, size=size
+        )
+        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+
+    @app.tool(annotations=write)
+    def accept(project: str, candidate: str, base: str) -> dict[str, Any]:
+        """Commit one direct child of base from a staged project without rerunning actions."""
+        return files.accept(project, candidate, base)
 
     @app.tool(annotations=write)
     def apply(

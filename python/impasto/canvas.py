@@ -263,6 +263,7 @@ class Canvas(Drawing):
         offset=0,
     ):
         """Compact editable strokes and polygons, topmost first. Print results, edit q.ids.
+        Set kind='shade' or 'gradient' to search by start point and first color instead.
         size/opacity are inclusive [min,max]. color matches source RGB. visible replays just
         this candidate page; follow q.next even on an empty page. brush matches a preset
         except for opacity. shape accepts a tip shape or 'polygon' as shown in rows."""
@@ -464,6 +465,37 @@ class Canvas(Drawing):
         """Freeze the isolated layer's actual 8-bit alpha as a reusable selection."""
         key = self.layer_id(layer, revision=revision)
         return self.snapshot(layer=key, only=only, revision=revision).read()[:, :, 3].copy()
+
+    def look(self, *boxes, size=384, grid=0):
+        """Return one overview and up to four enlarged crops, labeled in canvas pixels.
+        Optional grid spacing is in canvas units. The original stays untouched."""
+        from .look import look
+
+        return look(self, *boxes, size=size, grid=grid)
+
+    def try_edit(self, paint, *, keep=None, box=None, size=384, label="Trial"):
+        """Run paint(draft) once inside a detached edit. Return before/after/difference.
+        Optional keep saves the exact candidate to a new .impasto path for accept().
+        Box limits observation only. Call outside edit blocks."""
+        d = self.draft()
+        d._selection = self._selection
+        with d.edit(label):
+            paint(d)
+        _, image = d.review_changes(box=box, max_side=size)
+        if keep is not None:
+            d.save(keep)
+        return image
+
+    def accept(self, project, *, label=None):
+        """Apply a saved single-edit trial based on the current head as one undoable edit."""
+        self._idle()
+        candidate = type(self).open(project)
+        change = candidate._history[candidate.version]
+        if candidate.size != self.size or change.parent != self.version:
+            raise ConflictError("trial is not a direct edit of the current revision")
+        with self.edit(change.label if label is None else label, base=change.parent):
+            self._state = candidate._state.clone()
+        return self.version
 
     def draft(self):
         """Try edits in a detached session, sharing immutable history and cached tiles.

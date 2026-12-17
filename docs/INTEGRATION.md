@@ -1,5 +1,13 @@
 # 在命令行和 MCP 中接入现有 Agent
 
+## 看局部，存试稿，再采用
+
+`impasto look art.impasto areas.png --box 40 50 120 140 --box 180 20 300 210 --grid 20` 用同一份快照展示原图和最多四个局部，刻度对应原画布像素。MCP 的 `look` 接收 boxes、size、grid。
+
+`impasto stage-edit art.impasto a.impasto pair.png --base REV --json '[{"op":"stroke","path":[[10,20],[65,85]],"color":"blue"}]'` 创建独立候选文件并输出原图、试画结果和差异。支持普通动作，暂不接受 batch。默认根据像素变化裁图，指定 --box 只限制观察。MCP 用 `stage_edit(project,candidate,base,actions)`。
+
+确认画面后可用 `impasto accept art.impasto a.impasto --base REV` 或 MCP 的 `accept` 直接采用该文件的当前内容。候选必须是当前版本的直接下一版，原稿变更后要重新试画。每次采用产生一个可撤销版本。试稿文件独立保留。只采用自己信任的工程。
+
 ## 在现有画面试笔
 
 CLI 运行 `impasto try-brushes art.impasto tips.png --recipe '{"path":[[20,60],[160,42]],"size":24,"color":"#eac578","brushes":["fan","wet_push","palette_knife",{"brush":"relief_stroke","height":4}],"box":[0,0,200,110]}'`。MCP 工具 `try_brushes` 接收相同的 recipe 和可选 base。每个方案都从原版本独立开始，box 只裁切观察范围。试笔不会提交。

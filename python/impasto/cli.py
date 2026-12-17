@@ -80,7 +80,11 @@ def parser():
     box(find)
     page(find, 12)
     find.add_argument("--layers", nargs="+")
-    find.add_argument("--kind", choices=("stroke", "polygon"))
+    find.add_argument(
+        "--kind",
+        choices=("stroke", "polygon", "shade", "gradient"),
+        help="shade/gradient match start point and first color",
+    )
     find.add_argument("--color", help="match original RGB, ignoring alpha")
     find.add_argument("--tolerance", type=int, default=0)
     find.add_argument("--size", nargs=2, type=float, metavar=("MIN", "MAX"))
@@ -176,7 +180,22 @@ def parser():
     trial.add_argument("--size", type=int, help="longest output side in pixels")
     trial.add_argument("--overwrite", action="store_true")
     box(trial)
-    for action in (edit, trial):
+    look = command("look", "overview and up to four crops with coordinate ticks")
+    look.add_argument("output", type=Path)
+    look.add_argument("--box", dest="boxes", type=int, nargs=4, action="append", default=[])
+    look.add_argument("--size", type=int, default=384)
+    look.add_argument("--grid", type=int, default=0)
+    look.add_argument("--overwrite", action="store_true")
+    accept = command("accept", "commit an exact staged result as one edit")
+    accept.add_argument("candidate")
+    accept.add_argument("--base", required=True)
+    stage = command("stage-edit", "save a new candidate and before/after/difference PNG")
+    stage.add_argument("candidate")
+    stage.add_argument("output", type=Path)
+    stage.add_argument("--size", type=int, default=384)
+    stage.add_argument("--overwrite", action="store_true")
+    box(stage)
+    for action in (edit, trial, stage):
         action.add_argument("--base", help="required revision unless included in JSON")
         action.add_argument("--label", help="history or batch name")
         payload(action)
@@ -255,7 +274,7 @@ def invoke(command, args):
         else:
             del args["input"], args["json"]
         return ws.create(**args)
-    if command in ("apply", "preview-edit"):
+    if command in ("apply", "preview-edit", "stage-edit"):
         data = _read_actions(args)
         if data.keys() - {"base", "label", "batch", "actions"}:
             raise ValueError("apply accepts only base, label, batch and actions")
@@ -273,6 +292,8 @@ def invoke(command, args):
     if command in (
         "preview",
         "preview-edit",
+        "stage-edit",
+        "look",
         "review",
         "focus",
         "preview-selection",
@@ -285,6 +306,8 @@ def invoke(command, args):
         make = {
             "preview": ws.preview,
             "preview-edit": ws.preview_edit,
+            "stage-edit": ws.stage_edit,
+            "look": ws.look,
             "review": ws.review,
             "focus": ws.focus,
             "preview-selection": ws.preview_selection,
@@ -301,6 +324,7 @@ def invoke(command, args):
     if command in ("undo", "redo", "restore"):
         return ws.navigate(action=command, **args)
     methods = {
+        "accept": ws.accept,
         "info": ws.info,
         "tags": ws.tags,
         "ops": ws.operations,

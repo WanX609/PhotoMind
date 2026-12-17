@@ -558,6 +558,34 @@ class Workspace:
             **a.changes(b, box, translate=translate, tolerance=tolerance, within=within),
         }
 
+    def look(self, project, *, boxes=(), size=384, grid=0):
+        doc = self.open(project)
+        data = io.BytesIO()
+        doc.look(*boxes, size=size, grid=grid).save(data, "PNG", compress_level=3)
+        return {"revision": doc.version, "boxes": boxes}, data.getvalue()
+
+    def stage_edit(
+        self, project, candidate, base, actions, *, label="Trial", box=None, size=384, batch=None
+    ):
+        if batch is not None:
+            raise ValueError("stage ordinary actions without a batch")
+        doc = self.open(project)
+        _require_head(doc, base)
+        path = self.path(candidate)
+        image = doc.try_edit(
+            lambda d: _execute(d, actions, self, base), keep=path, box=box, size=size, label=label
+        )
+        data = io.BytesIO()
+        image.save(data, "PNG", compress_level=3)
+        return {"revision": base, "candidate": str(candidate)}, data.getvalue()
+
+    def accept(self, project, candidate, base):
+        doc = self.open(project)
+        _require_head(doc, base)
+        doc.accept(self.path(candidate))
+        doc.save(self.path(project))
+        return doc.summary()
+
     def preview_edit(
         self, project, base, actions, *, label="Edit", batch=None, box=None, size=None
     ):
