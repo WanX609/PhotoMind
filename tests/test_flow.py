@@ -8,6 +8,19 @@ B = "M75 20 Q120 60 75 100"
 PALETTE = ["#153050", "#afdcff", "#295381"]
 
 
+def test_agent_mixed_pressure_and_decimal_alpha():
+    c = Canvas(60, 60)
+    m = c.stroke([(5, 5, 0.9), (9, 7, 0.6), (11, 8)], "rgba(214,186,104,0.30)")
+    np.testing.assert_allclose(c.inspect(m)["points"][:, 2], [0.9, 0.6, 1])
+    assert c.inspect(m)["color"] == (214, 186, 104, 77)
+    assert c.inspect(c.fill("rgba(1,2,3,1)"))["args"][2][-1] == 1
+    assert c.inspect(c.fill("rgba(1,2,3,1.0)"))["args"][2][-1] == 255
+    with pytest.raises(ValueError):
+        c.fill("rgba(1,2,3,1.1)")
+    with pytest.raises(ValueError):
+        c.stroke([(2, 3), (5, 4, 0.7, 1.0)])
+
+
 def test_two_rails_preserve_shape_and_editability(tmp_path):
     c = Canvas(120, 120)
     base = c.version

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 import struct
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
@@ -28,6 +29,19 @@ def uid() -> str:
 
 @lru_cache(maxsize=4096)
 def _parse(name: str) -> Color:
+    # Preserve Pillow's integer alpha bytes. Decimal alpha uses CSS's 0..1 scale.
+    if len(name) <= 100 and name[:5].lower() == "rgba(":
+        match = re.fullmatch(
+            r"rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d*\.\d+)\s*\)",
+            name,
+            re.IGNORECASE,
+        )
+        if match:
+            r, g, b = map(int, match.groups()[:3])
+            alpha = float(match[4])
+            if max(r, g, b) > 255 or not 0 <= alpha <= 1:
+                raise ValueError("expected RGB bytes and decimal alpha in [0,1]")
+            return r, g, b, math.floor(alpha * 255 + 0.5)
     return ImageColor.getcolor(name, "RGBA")
 
 
@@ -292,9 +306,27 @@ def stroke_op(
 ) -> Op:
     """Path columns are x,y[,pressure[,seconds[,tilt_x,tilt_y[,rotation]]]]."""
     size = float(size)
-    if not 0.01 <= size <= 4096 or not 0 <= seed < 2**32:
-        raise ValueError("diameter must be 0.01..4096 px and seed must be uint32")
-    p = np.asarray(path, dtype="<f4")
+    if not 0.01 <= size <= 4096:
+        raise ValueError(f"diameter must be 0.01..4096 px, got {size}")
+    if not 0 <= seed < 2**32:
+        raise ValueError(f"seed must be uint32, got {seed}")
+    try:
+        p = np.asarray(path, dtype="<f4")
+    except ValueError:
+        if (
+            not isinstance(path, (list, tuple))
+            or not 1 <= len(path) <= 1_000_000
+            or not all(
+                isinstance(row, (list, tuple, np.ndarray))
+                and np.ndim(row) == 1
+                and len(row) in (2, 3)
+                for row in path
+            )
+        ):
+            raise ValueError(
+                "use XY or XY-pressure points, or a uniform trajectory width"
+            ) from None
+        p = np.asarray([(*row, 1.0) if len(row) == 2 else row for row in path], dtype="<f4")
     if p.ndim != 2 or not 1 <= len(p) <= 1_000_000 or p.shape[1] not in (2, 3, 4, 6, 7):
         raise ValueError("path must have 1..1,000,000 points of 2, 3, 4, 6 or 7 columns")
     n, width = p.shape
