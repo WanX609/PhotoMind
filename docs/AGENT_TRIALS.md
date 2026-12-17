@@ -1,5 +1,7 @@
 # 现有 Agent 能否直接用 Impasto 作画
 
+[限时同题创作](FORM_TRIAL.md)对照旧版、新版与 Klad，记录时间、实际 token、套索和排笔的主动使用情况。
+
 [三组复杂绘画与 Klad 对照](ATELIER_TRIAL.md)展示厚涂、油画和日系人物原稿，附移除笔触后的对照与静物改稿。
 
 [《月港》两套工具的创作和两次换人改稿](HARBOR_TRIAL.md)记录了实际交付、耗时、Token 和帆面纹理丢失的原因。

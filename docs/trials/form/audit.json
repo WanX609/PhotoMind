@@ -1,0 +1,368 @@
+{
+  "first/old0": {
+    "layers": 6,
+    "counts": {
+      "gradient": 1,
+      "stroke": 975,
+      "polygon": 32
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 147199,
+      "percent_16": 28.75,
+      "mean_peak": 24.31
+    },
+    "without_shape": {
+      "pixels_16": 457630,
+      "percent_16": 89.38,
+      "mean_peak": 198.81
+    }
+  },
+  "first/new0": {
+    "layers": 6,
+    "counts": {
+      "gradient": 4,
+      "stroke": 578,
+      "polygon": 35
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 154822,
+      "percent_16": 30.24,
+      "mean_peak": 26.65
+    },
+    "without_shape": {
+      "pixels_16": 459817,
+      "percent_16": 89.81,
+      "mean_peak": 194.96
+    },
+    "without_rows": {
+      "count": 24,
+      "pixels_16": 16908,
+      "percent_16": 3.3,
+      "mean_peak": 5.59
+    }
+  },
+  "first/klad0": {
+    "layers": 12,
+    "counts": {
+      "stroke": 2646,
+      "fills": 0,
+      "vector_nodes": 63
+    },
+    "output": "export",
+    "without_paint": {
+      "pixels_16": 201224,
+      "percent_16": 39.3,
+      "mean_peak": 20.15
+    },
+    "without_shape": {
+      "pixels_16": 351247,
+      "percent_16": 68.6,
+      "mean_peak": 152.11
+    }
+  },
+  "first/old1": {
+    "layers": 9,
+    "counts": {
+      "gradient": 1,
+      "stroke": 877,
+      "polygon": 24
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 315473,
+      "percent_16": 61.62,
+      "mean_peak": 32.97
+    },
+    "without_shape": {
+      "pixels_16": 272732,
+      "percent_16": 53.27,
+      "mean_peak": 73.94
+    }
+  },
+  "first/new1": {
+    "layers": 9,
+    "counts": {
+      "gradient": 1,
+      "stroke": 404,
+      "polygon": 274
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 241081,
+      "percent_16": 47.09,
+      "mean_peak": 20.82
+    },
+    "without_shape": {
+      "pixels_16": 330003,
+      "percent_16": 64.45,
+      "mean_peak": 92.68
+    },
+    "without_rows": {
+      "count": 174,
+      "pixels_16": 78814,
+      "percent_16": 15.39,
+      "mean_peak": 5.45
+    }
+  },
+  "first/klad1": {
+    "layers": 6,
+    "counts": {
+      "vector_nodes": 186,
+      "stroke": 557,
+      "fills": 0
+    },
+    "output": "export",
+    "without_paint": {
+      "pixels_16": 124757,
+      "percent_16": 24.37,
+      "mean_peak": 11.27
+    },
+    "without_shape": {
+      "pixels_16": 508900,
+      "percent_16": 99.39,
+      "mean_peak": 171.77
+    }
+  },
+  "first/old2": {
+    "layers": 8,
+    "counts": {
+      "gradient": 2,
+      "polygon": 142,
+      "stroke": 130
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 31992,
+      "percent_16": 6.25,
+      "mean_peak": 4.82
+    },
+    "without_shape": {
+      "pixels_16": 501423,
+      "percent_16": 97.93,
+      "mean_peak": 243.64
+    }
+  },
+  "first/new2": {
+    "layers": 8,
+    "counts": {
+      "gradient": 2,
+      "polygon": 178,
+      "stroke": 181
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 51830,
+      "percent_16": 10.12,
+      "mean_peak": 6.64
+    },
+    "without_shape": {
+      "pixels_16": 502581,
+      "percent_16": 98.16,
+      "mean_peak": 238.17
+    }
+  },
+  "first/klad2": {
+    "layers": 7,
+    "counts": {
+      "stroke": 0,
+      "fills": 0,
+      "vector_nodes": 255
+    },
+    "output": "export",
+    "without_paint": {
+      "pixels_16": 0,
+      "percent_16": 0.0,
+      "mean_peak": 0.0
+    },
+    "without_shape": {
+      "pixels_16": 512000,
+      "percent_16": 100.0,
+      "mean_peak": 255.0
+    }
+  },
+  "final/old0": {
+    "layers": 6,
+    "counts": {
+      "gradient": 1,
+      "stroke": 975,
+      "polygon": 32
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 147199,
+      "percent_16": 28.75,
+      "mean_peak": 24.31
+    },
+    "without_shape": {
+      "pixels_16": 457630,
+      "percent_16": 89.38,
+      "mean_peak": 198.81
+    }
+  },
+  "final/new0": {
+    "layers": 6,
+    "counts": {
+      "gradient": 4,
+      "stroke": 578,
+      "polygon": 35
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 154822,
+      "percent_16": 30.24,
+      "mean_peak": 26.65
+    },
+    "without_shape": {
+      "pixels_16": 459817,
+      "percent_16": 89.81,
+      "mean_peak": 194.96
+    },
+    "without_rows": {
+      "count": 24,
+      "pixels_16": 16908,
+      "percent_16": 3.3,
+      "mean_peak": 5.59
+    }
+  },
+  "final/klad0": {
+    "layers": 12,
+    "counts": {
+      "stroke": 2658,
+      "fills": 0,
+      "vector_nodes": 63
+    },
+    "output": "export",
+    "without_paint": {
+      "pixels_16": 206192,
+      "percent_16": 40.27,
+      "mean_peak": 19.19
+    },
+    "without_shape": {
+      "pixels_16": 342214,
+      "percent_16": 66.84,
+      "mean_peak": 150.32
+    }
+  },
+  "final/old1": {
+    "layers": 9,
+    "counts": {
+      "gradient": 1,
+      "stroke": 877,
+      "polygon": 24
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 315473,
+      "percent_16": 61.62,
+      "mean_peak": 32.97
+    },
+    "without_shape": {
+      "pixels_16": 272732,
+      "percent_16": 53.27,
+      "mean_peak": 73.94
+    }
+  },
+  "final/new1": {
+    "layers": 9,
+    "counts": {
+      "gradient": 1,
+      "stroke": 404,
+      "polygon": 274
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 241081,
+      "percent_16": 47.09,
+      "mean_peak": 20.82
+    },
+    "without_shape": {
+      "pixels_16": 330003,
+      "percent_16": 64.45,
+      "mean_peak": 92.68
+    },
+    "without_rows": {
+      "count": 174,
+      "pixels_16": 78814,
+      "percent_16": 15.39,
+      "mean_peak": 5.45
+    }
+  },
+  "final/klad1": {
+    "layers": 6,
+    "counts": {
+      "vector_nodes": 217,
+      "stroke": 656,
+      "fills": 0
+    },
+    "output": "export",
+    "without_paint": {
+      "pixels_16": 125562,
+      "percent_16": 24.52,
+      "mean_peak": 11.18
+    },
+    "without_shape": {
+      "pixels_16": 507019,
+      "percent_16": 99.03,
+      "mean_peak": 172.9
+    }
+  },
+  "final/old2": {
+    "layers": 8,
+    "counts": {
+      "gradient": 2,
+      "polygon": 142,
+      "stroke": 130
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 31992,
+      "percent_16": 6.25,
+      "mean_peak": 4.82
+    },
+    "without_shape": {
+      "pixels_16": 501423,
+      "percent_16": 97.93,
+      "mean_peak": 243.64
+    }
+  },
+  "final/new2": {
+    "layers": 8,
+    "counts": {
+      "gradient": 2,
+      "polygon": 178,
+      "stroke": 181
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 51830,
+      "percent_16": 10.12,
+      "mean_peak": 6.64
+    },
+    "without_shape": {
+      "pixels_16": 502581,
+      "percent_16": 98.16,
+      "mean_peak": 238.17
+    }
+  },
+  "final/klad2": {
+    "layers": 7,
+    "counts": {
+      "stroke": 0,
+      "fills": 0,
+      "vector_nodes": 259
+    },
+    "output": "export",
+    "without_paint": {
+      "pixels_16": 0,
+      "percent_16": 0.0,
+      "mean_peak": 0.0
+    },
+    "without_shape": {
+      "pixels_16": 512000,
+      "percent_16": 100.0,
+      "mean_peak": 255.0
+    }
+  }
+}
