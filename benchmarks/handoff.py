@@ -145,7 +145,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--worker", choices=["off", "live", "slow"])
     parser.add_argument("--rounds", type=int, default=3)
-    parser.add_argument("--output", type=Path, default=Path(".artifacts/handoff.json"))
+    parser.add_argument("--output", type=Path, default=Path(".artifacts/benchmarks/handoff.json"))
     a = parser.parse_args()
     if a.worker:
         print(json.dumps(run(a.worker)))

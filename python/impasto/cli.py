@@ -166,6 +166,10 @@ def parser():
         "commit one group of actions atomically, defaults to stdin",
         extra='Use impasto reference for action names. Input can be {"base":"REV","actions":[{"op":"stroke","path":[[1,2]]}]} or an array with --base REV.',
     )
+    edit.add_argument("--preview", type=Path, help="save a thumbnail PNG with this edit")
+    edit.add_argument(
+        "--changes", type=Path, help="save a before/after/difference PNG with this edit"
+    )
     edit.add_argument(
         "--within",
         type=int,
@@ -226,6 +230,7 @@ def parser():
     view.add_argument("--port", type=int, default=0)
     view.add_argument("--max-side", type=int, default=2048)
     mcp = menus.add_parser("mcp", help="serve local tools over stdio (install the mcp extra)")
+    mcp.add_argument("--full", action="store_true", help="also expose specialist MCP tools")
     mcp.add_argument(
         "--root", required=True, type=Path, help="project directory, no network listener"
     )
@@ -258,7 +263,7 @@ def invoke(command, args):
     if command == "mcp":
         from .mcp_server import serve
 
-        serve(args["root"])
+        serve(args["root"], full=args["full"])
         return None
     if command == "view":
         with Viewer.watch(ws.path(args.pop("project")), **args) as viewer:
@@ -287,7 +292,25 @@ def invoke(command, args):
         if "base" not in data:
             raise ValueError("provide --base REV or include base in the request")
         if command == "apply":
-            return ws.apply(**args, **data)
+            preview, changes = args.pop("preview", None), args.pop("changes", None)
+            if preview is None and changes is None:
+                return ws.apply(**args, **data)
+            if preview is not None and changes is not None:
+                raise ValueError("choose --preview or --changes")
+            output = ws.path(preview or changes, {"png"})
+            if output.exists():
+                raise FileExistsError(output)
+            if not output.parent.is_dir():
+                raise FileNotFoundError(output.parent)
+            result = ws.apply(**args, **data, feedback="changes" if changes else "preview")
+            image = result.pop("image", None)
+            if image is not None:
+                try:
+                    publish(output, lambda f: image.save(f, "PNG"), False)
+                    result["output"] = str(output)
+                except OSError as error:
+                    result["feedback_error"] = str(error)
+            return result
         args.update(data)
     if command in (
         "preview",

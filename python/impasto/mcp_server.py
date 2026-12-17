@@ -3,20 +3,25 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 from pathlib import Path
 from typing import Any, Literal
 
-from .bridge import Workspace, reference
+from .bridge import Workspace, compact_reference, reference
+
+CORE = frozenset(
+    ("painting_reference", "create", "info", "preview", "find", "apply", "navigate", "export")
+)
 
 
-def build(root):
+def build(root, *, full=False):
     if root is None:
         raise ValueError("a workspace root is required")
     files = Workspace(root)
     try:
         from mcp.server.fastmcp import FastMCP, Image
-        from mcp.types import ToolAnnotations
+        from mcp.types import CallToolResult, TextContent, ToolAnnotations
     except ImportError as error:
         raise RuntimeError('install the MCP extra with python -m pip install ".[mcp]"') from error
 
@@ -34,25 +39,33 @@ def build(root):
     write = ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False)
     new = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
 
-    @app.tool(annotations=read)
-    def painting_reference(topics: list[str] | None = None) -> dict[str, Any]:
+    def expose(**options):
+        def register(fn):
+            if full or fn.__name__ in CORE:
+                return app.tool(**options)(fn)
+            return fn
+
+        return register
+
+    @expose(annotations=read)
+    def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
         """Look up just the requested methods and brushes, or list all actions and a sample.
         Only methods marked action=true are accepted inside apply."""
-        return reference(*(topics or []))
+        return reference(*(topics or [])) if topics or full else compact_reference()
 
-    @app.tool(annotations=new)
+    @expose(annotations=new)
     def create(
         project: str, width: int, height: int, actions: list[dict[str, Any]] | None = None
     ) -> dict[str, Any]:
         """Create a transparent .impasto, optionally with initial actions. Never replaces a file."""
         return files.create(project, width, height, actions)
 
-    @app.tool(annotations=read)
+    @expose(annotations=read)
     def info(project: str, tags: bool = False) -> dict[str, Any]:
         """Get revision, canvas size, layers and tag_ids. tags=true returns full ID lists in tags."""
         return files.info(project, tags=tags)
 
-    @app.tool(annotations=read, structured_output=False)
+    @expose(annotations=read, structured_output=False)
     def preview(
         project: str,
         box: list[int] | None = None,
@@ -69,14 +82,14 @@ def build(root):
         )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
-    @app.tool(annotations=read, structured_output=False)
+    @expose(annotations=read, structured_output=False)
     def try_brushes(project: str, recipe: dict[str, Any], base: str | None = None):
         """Compare on independent drafts. recipe takes path, color, size, brushes (1..6
         names or objects with brush and settings), optional box, max_side, layer, seed."""
         metadata, png = files.try_brushes(project, recipe, base=base)
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
-    @app.tool(annotations=read, structured_output=False)
+    @expose(annotations=read, structured_output=False)
     def preview_selection(
         project: str,
         query: dict[str, Any],
@@ -98,7 +111,7 @@ def build(root):
         )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
-    @app.tool(annotations=read, structured_output=False)
+    @expose(annotations=read, structured_output=False)
     def focus(
         project: str,
         box: list[int],
@@ -117,7 +130,7 @@ def build(root):
         )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
-    @app.tool(annotations=read, structured_output=False)
+    @expose(annotations=read, structured_output=False)
     def review(
         project: str,
         revisions: list[str] | None = None,
@@ -129,7 +142,7 @@ def build(root):
         metadata, png = files.review(project, revisions, box=box, size=size)
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
-    @app.tool(annotations=read)
+    @expose(annotations=read)
     def sample(
         project: str,
         points: list[list[float]],
@@ -144,7 +157,7 @@ def build(root):
             project, points, layer=layer, revision=revision, without=without, frame=frame, only=only
         )
 
-    @app.tool(annotations=read)
+    @expose(annotations=read)
     def find(
         project: str,
         box: list[int] | None = None,
@@ -180,7 +193,7 @@ def build(root):
             offset=offset,
         )
 
-    @app.tool(annotations=read)
+    @expose(annotations=read)
     def operations(
         project: str,
         layer: str | None = None,
@@ -195,12 +208,12 @@ def build(root):
             project, layer=layer, box=box, batch=batch, limit=limit, offset=offset, details=details
         )
 
-    @app.tool(annotations=read)
+    @expose(annotations=read)
     def inspect_mark(project: str, id: str, limit: int = 64, offset: int = 0) -> dict[str, Any]:
         """Inspect a single operation ID, parameters and a page of up to 512 path points."""
         return files.inspect(project, id, limit=limit, offset=offset)
 
-    @app.tool(annotations=read)
+    @expose(annotations=read)
     def probe(
         project: str, x: float, y: float, layer: str | None = None, limit: int = 32, offset: int = 0
     ) -> dict[str, Any]:
@@ -208,7 +221,7 @@ def build(root):
         Indirect effects from outside the queried pixel may require changes instead."""
         return files.probe(project, x, y, layer=layer, limit=limit, offset=offset)
 
-    @app.tool(annotations=read)
+    @expose(annotations=read)
     def changes(
         project: str,
         before: str | None = None,
@@ -235,7 +248,7 @@ def build(root):
             within=within,
         )
 
-    @app.tool(annotations=read, structured_output=False)
+    @expose(annotations=read, structured_output=False)
     def preview_edit(
         project: str,
         base: str,
@@ -258,13 +271,13 @@ def build(root):
         )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
-    @app.tool(annotations=read, structured_output=False)
+    @expose(annotations=read, structured_output=False)
     def look(project: str, boxes: list[list[int]] | None = None, size: int = 384, grid: int = 0):
         """Overview plus up to four crops. Optional tick spacing in canvas pixels."""
         metadata, png = files.look(project, boxes=boxes or [], size=size, grid=grid)
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
-    @app.tool(annotations=new, structured_output=False)
+    @expose(annotations=new, structured_output=False)
     def stage_edit(
         project: str,
         candidate: str,
@@ -280,12 +293,12 @@ def build(root):
         )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
-    @app.tool(annotations=write)
+    @expose(annotations=write)
     def accept(project: str, candidate: str, base: str) -> dict[str, Any]:
         """Commit one direct child of base from a staged project without rerunning actions."""
         return files.accept(project, candidate, base)
 
-    @app.tool(annotations=write)
+    @expose(annotations=write)
     def apply(
         project: str,
         base: str,
@@ -293,22 +306,38 @@ def build(root):
         label: str = "Edit",
         batch: dict[str, Any] | None = None,
         within: list[int] | None = None,
+        feedback: Literal["preview", "changes"] | None = None,
     ) -> dict[str, Any]:
-        """Commit an atomic edit from a known revision. Example actions:
+        """Optional feedback returns a thumbnail or before/after/difference with this commit.
+        Commit an atomic edit from a known revision. Example actions:
         [{"op":"layer","name":"Sky"},{"op":"stroke","path":[[5,2],[80,9]],"color":"blue","size":8}].
         Use "as":"name" then "$name" in ids/layer/parent. Include frame on a stroke to draw locally.
         To target a whole tag use "ids":{"tag":"name"} on transform, update or duplicate.
         Optional within=[left,top,right,bottom] refuses changes to visible pixels outside that box.
         Set batch={} for a replaceable paint-only batch. Optional keys: layer, replace (batch ID),
         request_id (safe retry), overwrite (explicitly discard manual batch changes)."""
-        return files.apply(project, base, actions, label=label, batch=batch, within=within)
+        result = files.apply(
+            project, base, actions, label=label, batch=batch, within=within, feedback=feedback
+        )
+        image = result.pop("image", None)
+        if image is None:
+            return result
+        output = io.BytesIO()
+        image.save(output, "PNG")
+        return CallToolResult(
+            content=[
+                TextContent(type="text", text=json.dumps(result, ensure_ascii=False)),
+                Image(data=output.getvalue(), format="png").to_image_content(),
+            ],
+            structuredContent=result,
+        )
 
-    @app.tool(annotations=read)
+    @expose(annotations=read)
     def history(project: str, limit: int = 32) -> dict[str, Any]:
         """Read recent revisions with parent IDs and the current revision."""
         return files.history(project, limit=limit)
 
-    @app.tool(annotations=write)
+    @expose(annotations=write)
     def navigate(
         project: str,
         action: Literal["undo", "redo", "restore"],
@@ -318,7 +347,7 @@ def build(root):
         """Undo or redo from base. Restore needs a historical revision and creates a new head."""
         return files.navigate(project, action, base, revision=revision)
 
-    @app.tool(annotations=read)
+    @expose(annotations=read)
     def preflight(
         project: str,
         format: str,
@@ -332,7 +361,7 @@ def build(root):
             project, format, revision=revision, layer=layer, policy=policy, background=background
         )
 
-    @app.tool(annotations=write)
+    @expose(annotations=write)
     def export(
         project: str,
         output: str,
@@ -359,14 +388,16 @@ def build(root):
     return app
 
 
-def serve(root):
-    build(root).run(transport="stdio")
+def serve(root, *, full=False):
+    build(root, full=full).run(transport="stdio")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="impasto-mcp", description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
     try:
-        serve(parser.parse_args(argv).root)
+        parser.add_argument("--full", action="store_true")
+        args = parser.parse_args(argv)
+        serve(args.root, full=args.full)
     except (OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))

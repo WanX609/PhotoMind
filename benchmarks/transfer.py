@@ -113,7 +113,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--worker", choices=["dense", "sparse"])
     parser.add_argument("--rounds", type=int, default=3)
-    parser.add_argument("--output", type=Path, default=Path(".artifacts/transfer.json"))
+    parser.add_argument("--output", type=Path, default=Path(".artifacts/benchmarks/transfer.json"))
     parser.add_argument("--baseline", type=Path)
     args = parser.parse_args()
     if args.worker:

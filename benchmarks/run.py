@@ -246,7 +246,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--worker", choices=CASES)
     parser.add_argument("--rounds", type=int, default=3)
-    parser.add_argument("--output", type=Path, default=Path(".artifacts/bench.json"))
+    parser.add_argument("--output", type=Path, default=Path(".artifacts/benchmarks/bench.json"))
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
     args = parser.parse_args()
     if args.worker:

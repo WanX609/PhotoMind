@@ -1,0 +1,133 @@
+"""Create an Impasto study or check the shared experiment archive."""
+
+import argparse
+import re
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+
+
+def create(root: Path, slug: str):
+    if not SLUG.fullmatch(slug) or re.fullmatch(r"con|prn|aux|nul|(?:com|lpt)[1-9]", slug):
+        raise ValueError("Use a lowercase study name such as morning-light")
+    archive = root / "experiments"
+    work = root / ".artifacts" / "studies" / slug
+    finals = archive / "finals" / slug
+    evidence = archive / "evidence" / slug
+    report = archive / "reports" / (slug.upper().replace("-", "_") + ".md")
+    for path in (
+        work,
+        finals,
+        evidence,
+        report,
+        archive / "projects" / slug,
+        archive / "projects" / f"{slug}.zip",
+    ):
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(f"Already exists: {path}")
+    for folder in (work, finals, evidence):
+        folder.mkdir(parents=True)
+    report.parent.mkdir(parents=True, exist_ok=True)
+    with report.open("x", encoding="utf-8") as file:
+        file.write(f"# {slug}\n\n## 目的与条件\n\n## 过程与结果\n\n## 局限\n")
+    return work, finals, evidence, report
+
+
+def pack(root, slug, files):
+    """Archive only named local inputs and verify CRCs. Never replace an existing package."""
+    if not SLUG.fullmatch(slug) or not files:
+        raise ValueError("Expected a study name and at least one relative file")
+    work = (root / ".artifacts" / "studies" / slug).resolve(strict=True)
+    if not work.is_relative_to(root.resolve()):
+        raise ValueError("Study directory must stay in the workspace")
+    entries = {}
+    for filename in files:
+        source = (work / filename).resolve(strict=True)
+        if Path(filename).is_absolute() or not source.is_relative_to(work) or not source.is_file():
+            raise ValueError("Choose individual files within the study")
+        entries[source] = source.relative_to(work).as_posix()
+    target = root / "experiments" / "projects" / (slug + ".zip")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with ZipFile(target, "x", ZIP_DEFLATED) as archive:
+        for src, name in entries.items():
+            archive.write(src, name)
+    with ZipFile(target) as archive:
+        failed = archive.testzip()
+        if failed:
+            raise OSError("Failed ZIP verification: " + failed)
+    return target
+
+
+def check(root: Path):
+    archive = root / "experiments"
+    for name in ("reports", "finals", "evidence", "projects"):
+        if not (archive / name).is_dir():
+            yield f"Missing directory: {name}"
+    for path in sorted(archive.rglob("*")):
+        rel = path.relative_to(archive)
+        if path.is_dir():
+            if (
+                path.parent == archive / "finals"
+                and not (archive / "evidence" / path.name).is_dir()
+            ):
+                yield f"Missing evidence for {rel}"
+            continue
+        match rel.parts:
+            case ("README.md" | "GUIDE.md",) | ("projects", "README.md"):
+                pass
+            case ("reports", file) if file.endswith(".md"):
+                pass
+            case ("finals", _, file) if file.endswith(".png"):
+                pass
+            case ("evidence", _, _, *_) if path.suffix in {".png", ".json"}:
+                pass
+            case ("projects", file) if file.endswith(".zip"):
+                pass
+            case ("projects", _, _, *_) if path.suffix == ".impasto":
+                pass
+            case _:
+                yield f"Unexpected file: {rel}"
+                continue
+        if path.suffix == ".md":
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for link in re.findall(r"\]\(([^)]+)\)", line):
+                    url = urlsplit(link)
+                    if url.scheme or url.netloc or not url.path:
+                        continue
+                    target = (path.parent / unquote(url.path)).resolve()
+                    if not target.is_relative_to(root) or not target.exists():
+                        yield f"{rel}:{number}: missing local target {link}"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("new").add_argument("slug")
+    package = actions.add_parser("pack")
+    package.add_argument("slug")
+    package.add_argument("files", nargs="+")
+    actions.add_parser("check")
+    args = parser.parse_args()
+    if args.action == "pack":
+        try:
+            print(pack(ROOT, args.slug, args.files).relative_to(ROOT))
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+    elif args.action == "new":
+        try:
+            for path in create(ROOT, args.slug):
+                print(path.relative_to(ROOT))
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+    else:
+        errors = list(check(ROOT))
+        if errors:
+            raise SystemExit("\n".join(errors))
+        print("Experiment layout and local links OK")
+
+
+if __name__ == "__main__":
+    main()

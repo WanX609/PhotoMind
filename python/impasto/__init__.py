@@ -7,6 +7,7 @@ from .canvas import Canvas, Snapshot, View
 from .document import ConflictError
 from .exporting import ExportError
 from .guide import painting_guide
+from .kit import Kit
 from .viewer import Viewer
 
 __version__ = "0.8.0"
@@ -17,6 +18,7 @@ __all__ = [
     "ConflictError",
     "Conversion",
     "ExportError",
+    "Kit",
     "Snapshot",
     "View",
     "Viewer",

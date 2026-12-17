@@ -1,0 +1,48 @@
+# 把技法存成 Python 工具
+
+把第一段存为 `weather.py`。以后在新会话里显式导入这个模块即可复用。普通函数也能画雨雪，`@kit.tool` 额外提供按名称查用法、调用时自动分组撤销。每个 `Kit()` 独立，工具名取自函数名。
+
+```python
+from random import Random
+from impasto import Kit
+
+kit = Kit()
+
+@kit.tool
+def weather(c, kind="rain", *, count=450, seed=7):
+    """在新层画斜雨 rain 或飘雪 snow，返回图层 ID。固定 seed 可复现落点。"""
+    if kind not in ("rain", "snow"):
+        raise ValueError(kind)
+    rng = Random(seed)
+    rain = kind == "rain"
+    layer = c.layer("林间雨丝" if rain else "林间飞雪")
+    for _ in range(count):
+        x, y = rng.uniform(0, c.width), rng.uniform(0, c.height)
+        depth = rng.uniform(0.35, 1)
+        dx, dy = (-5, 16) if rain else (-1, 1)
+        path = [(x, y), (x + dx * depth, y + dy * depth)]
+        c.stroke(path, "#d4eaff" if rain else "#fffefa",
+                 (1.3 if rain else 4) * depth,
+                 opacity=(0.35 if rain else 0.9) * depth, layer=layer)
+    return layer
+```
+
+在仓库根目录运行下段。先对同一张原稿分别试画，再选雪景落笔。
+
+```python
+from impasto import Canvas
+from weather import kit, weather
+
+c = Canvas.open("experiments/projects/forest/forest-e.impasto")
+print(kit.names())
+print(kit.describe("weather"))
+c.try_edit(weather).save("rain-review.png")
+c.try_edit(lambda d: weather(d, "snow")).save("snow-review.png")
+kit.call("weather", c, "snow")  # 等同于 weather(c, "snow")
+c.save("forest-snow.impasto")
+c.undo()  # 在内存中撤销整层飞雪
+```
+
+工具用同步函数，首参为画布。单独调用时，画布编辑遇异常自动回滚。在已有 `edit` 或 `try_edit` 中，外层统一提交或回滚，异常需传出外层才会触发回滚。文件写入等外部操作无法撤销。
+
+只导入可信模块。工程保存画出的内容，打开时不会自动加载工具代码。MCP 不提供执行这些函数的入口。

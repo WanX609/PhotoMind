@@ -79,6 +79,17 @@ LOCAL_PATHS = {
 }
 
 
+def compact_reference():
+    """Only names until the caller requests a method or preset."""
+    guide = painting_guide()
+    return {
+        **({"painting_guide": guide} if guide else {}),
+        "actions": sorted(ACTIONS),
+        "brushes": sorted(PRESETS),
+        "help": "Pass topics for signatures; use full=true for all details.",
+    }
+
+
 def reference(*topics):
     """Generate action names and keyword signatures from the same SDK that will run them."""
     if topics:
@@ -608,7 +619,9 @@ class Workspace:
         )
         return metadata, png
 
-    def apply(self, project, base, actions, *, label="Edit", batch=None, within=None):
+    def apply(
+        self, project, base, actions, *, label="Edit", batch=None, within=None, feedback=None
+    ):
         path = self.path(project)
         doc = Canvas.open(path)
         if within is not None:
@@ -622,7 +635,9 @@ class Workspace:
             if delta["outside"]:
                 raise ConflictError(f"{delta['outside']} pixels changed outside the requested box")
             result["changes"] = delta
-        doc.save(path)
+        image = doc.save(path, feedback=feedback, since=base if feedback == "changes" else None)
+        if image is not None:
+            result["image"] = image
         return result
 
     def _apply(self, doc, base, actions, label, batch):

@@ -81,7 +81,7 @@ i9-14900HX，32 个逻辑处理器，Windows 11，Python 3.12.14，NumPy 2.5.5�
 & .\scripts\check.ps1
 $env:RAYON_NUM_THREADS = '8'
 $py = '.\.venv\Scripts\python.exe'
-& $py benchmarks/run.py --rounds 3 --output .artifacts/bench.json
+& $py benchmarks/run.py --rounds 3 --output .artifacts/benchmarks/bench.json
 & $py benchmarks/workflow.py --output .artifacts/workflow.json
 & $py benchmarks/gallery.py
 & $py examples/canopy.py

@@ -497,6 +497,22 @@ class Canvas(Drawing):
             self._state = candidate._state.clone()
         return self.version
 
+    def save(self, path, *, feedback=None, since=None, size=384):
+        """Save once. Optional 'preview' or 'changes' returns a PIL image.
+        For changes, since defaults to the parent revision. No image work by default."""
+        self._idle()
+        if feedback not in (None, "preview", "changes") or (
+            since is not None and feedback != "changes"
+        ):
+            raise ValueError("use feedback='preview' or 'changes'; since requires changes")
+        result = None
+        if feedback == "preview":
+            result = self.image(max_side=size)
+        elif feedback == "changes":
+            result = self.review_changes(since, max_side=size)[1]
+        super().save(path)
+        return result
+
     def draft(self):
         """Try edits in a detached session, sharing immutable history and cached tiles.
 

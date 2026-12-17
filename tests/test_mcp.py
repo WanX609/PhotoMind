@@ -24,7 +24,7 @@ async def session_round_trip(folder: Path):
     from mcp.client.stdio import stdio_client
 
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "impasto", "mcp", "--root", str(folder)]
+        command=sys.executable, args=["-m", "impasto", "mcp", "--full", "--root", str(folder)]
     )
     project = "微光.impasto"
     async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as client:

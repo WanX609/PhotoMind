@@ -1,5 +1,13 @@
 # 在命令行和 MCP 中接入现有 Agent
 
+## 默认入口与兼容方式
+
+MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作，create 建稿，info 取版本，preview 看图，find 定位，apply 修改，navigate 撤销恢复，export 导出。无 topics 时只给名称索引，传 full=true 可取原有详细参考。原来直接调用专用工具的客户端可在启动参数加 `--full` 恢复全部 23 项。CLI、Python 方法不受此开关影响。[专用工具记录](TOOLS.md)
+
+修改后按需带图。MCP apply 加 `feedback="preview"` 返回缩略图，`feedback="changes"` 返回修改前、修改后和差异。CLI apply 对应 `--preview 新文件.png` 或 `--changes 新文件.png`。不指定时不额外渲染。重复请求命中 batch 缓存时只返回原回执。CLI 若提交后写图失败，回执中会有 feedback_error，请直接预览已提交版本。
+
+Python 用 `c.save("art.impasto", feedback="changes", since=v).save("pair.png")`，v 为本轮开始的版本，默认比较上一版本。试画与采用详见下节。自定义 Python 技法见 [Kit](KIT.md)。
+
 ## 看局部，存试稿，再采用
 
 `impasto look art.impasto areas.png --box 40 50 120 140 --box 180 20 300 210 --grid 20` 用同一份快照展示原图和最多四个局部，刻度对应原画布像素。MCP 的 `look` 接收 boxes、size、grid。
@@ -133,6 +141,6 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 }
 ```
 
-也可用 `impasto mcp --root 目录` 或 `python -m impasto mcp --root 目录`。连接基于 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) 的 [stdio](https://modelcontextprotocol.io/specification/latest/basic/transports)，没有额外网络监听。`preview` 和 `preview_edit` 一次返回元数据和 PNG 两个内容块，其他工具返回结构化结果。发生冲突后重新调用 `info` 确认版本，重新观察再改。
+也可用 `impasto mcp --root 目录` 或 `python -m impasto mcp --root 目录`。连接基于 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) 的 [stdio](https://modelcontextprotocol.io/specification/latest/basic/transports)，没有额外网络监听。发生冲突后重新调用 `info` 确认版本，重新观察再改。
 
 服务仅接受工作区内的相对路径，限定原生工程、笔刷与支持的图像输出类型，不提供任意脚本执行、目录枚举或任意文件读取。只挂载可信的本地绘画目录，目录内有同权限进程同时替换符号链接时路径检查不能提供进程级隔离。大批量绘画请使用 Python SDK，避免用模型上下文传送数万条坐标。

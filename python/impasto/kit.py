@@ -1,0 +1,49 @@
+"""Explicit, local collections of reusable painting functions."""
+
+import inspect
+from functools import wraps
+
+
+class Kit:
+    """Register trusted Python techniques in this instance only."""
+
+    def __init__(self):
+        self._tools = {}
+
+    def tool(self, fn):
+        """Decorate a synchronous function whose first argument is the canvas."""
+        name = fn.__name__
+        if name in self._tools:
+            raise ValueError(f"duplicate tool: {name}")
+        sig = inspect.signature(fn)
+        first = next(iter(sig.parameters.values()), None)
+        if first is None or first.kind not in (first.POSITIONAL_ONLY, first.POSITIONAL_OR_KEYWORD):
+            raise TypeError("expected a canvas as the first positional parameter")
+        if (
+            inspect.isgeneratorfunction(fn)
+            or inspect.iscoroutinefunction(fn)
+            or inspect.isasyncgenfunction(fn)
+        ):
+            raise TypeError("painting tools must be synchronous, non-generator functions")
+
+        @wraps(fn)
+        def paint(*args, **kwargs):
+            canvas = sig.bind(*args, **kwargs).arguments[first.name]
+            with canvas._change(name):
+                return fn(*args, **kwargs)
+
+        self._tools[name] = paint
+        return paint
+
+    def names(self):
+        """List names without loading descriptions."""
+        return sorted(self._tools)
+
+    def describe(self, name):
+        """Return one technique's signature and docstring."""
+        fn = self._tools[name]
+        return f"{name}{inspect.signature(fn)}\n{inspect.getdoc(fn) or ''}".rstrip()
+
+    def call(self, name, /, *args, **kwargs):
+        """Invoke the decorated function by name."""
+        return self._tools[name](*args, **kwargs)
