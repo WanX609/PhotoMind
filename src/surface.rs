@@ -68,8 +68,39 @@ impl Surface {
             rect.3.min(self.clip.3),
         )
     }
+    /// Copy a clipped stroke patch without allocating or detaching canvas tiles.
+    pub fn capture(&self, (x0, y0, x1, y1): Rect, scratch: &mut Vec<Pixel>) {
+        let t = self.side;
+        scratch.clear();
+        for y in y0..y1 {
+            for tx in x0 / t..x1.div_ceil(t) {
+                let x = x0.max(tx * t);
+                let n = x1.min((tx + 1) * t) - x;
+                if let Some(tile) = &self.tiles[(y / t) * self.cols + tx] {
+                    let start = (y % t) * t + x % t;
+                    scratch.extend_from_slice(&tile[start..start + n]);
+                } else {
+                    scratch.resize(scratch.len() + n, CLEAR);
+                }
+            }
+        }
+    }
+
     /// Yield a bounded set of rows inside a sparse tile. Used by brush dabs.
-    pub fn visit(&mut self, rect: Rect, mut f: impl FnMut(usize, usize, &mut [Pixel])) {
+    pub fn visit(&mut self, rect: Rect, f: impl FnMut(usize, usize, &mut [Pixel])) {
+        self.rows::<true>(rect, f);
+    }
+    // During a stroke every painted tile has become unique. Finishing passes
+    // can skip absent or still shared tiles even inside the stroke's bounds.
+    pub fn finish_rows(&mut self, rect: Rect, f: impl FnMut(usize, usize, &mut [Pixel])) {
+        self.rows::<false>(rect, f);
+    }
+
+    fn rows<const ALLOCATE: bool>(
+        &mut self,
+        rect: Rect,
+        mut f: impl FnMut(usize, usize, &mut [Pixel]),
+    ) {
         let (x0, y0, x1, y1) = self.bounds(rect);
         if x0 >= x1 || y0 >= y1 {
             return;
@@ -78,7 +109,13 @@ impl Surface {
         for ty in y0 / t..y1.div_ceil(t) {
             for tx in x0 / t..x1.div_ceil(t) {
                 let cell = &mut self.tiles[ty * self.cols + tx];
-                let buf = Arc::make_mut(cell.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])));
+                let buf = if ALLOCATE {
+                    Arc::make_mut(cell.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])))
+                } else if let Some(buf) = cell.as_mut().and_then(Arc::get_mut) {
+                    buf
+                } else {
+                    continue;
+                };
                 let left = x0.max(tx * t);
                 let right = x1.min((tx + 1) * t);
                 for y in y0.max(ty * t)..y1.min((ty + 1) * t) {

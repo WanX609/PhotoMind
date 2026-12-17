@@ -313,7 +313,13 @@ class Canvas(Drawing):
         )
         with self._change("Overpaint"), clipping:
             if layer is None:
-                layer = self.layer("Overpaint", mask=mask)
+                names = {node.name for node in self._state.nodes.values()}
+                name = "Overpaint"
+                i = 2
+                while name in names:
+                    name = f"Overpaint {i}"
+                    i += 1
+                layer = self.layer(name, mask=mask)
             for paths, colors, widths in plan(
                 pixels, support, sizes, budget, seed, direction, variation
             ):

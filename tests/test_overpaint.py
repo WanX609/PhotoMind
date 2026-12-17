@@ -101,6 +101,15 @@ def test_empty_sparse_and_small():
     assert len(c.overpaint(sizes=[1])) == 1
 
 
+def test_repeated_passes_remain_addressable_by_name():
+    c = painting()
+    c.overpaint(budget=12)
+    first = c.active
+    c.overpaint(budget=12)
+    assert c.layer_id("Overpaint") == first
+    assert c.layer_id("Overpaint 2") == c.active
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [

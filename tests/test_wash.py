@@ -42,6 +42,17 @@ def test_optional_pooling():
     assert not c.read().any()
 
 
+def test_settled_pigment_respects_paper_acceptance():
+    tooth = np.array([[0, 1, 128, 255]], dtype="u1")
+    brush = Brush.preset("wash", pooling=1).with_texture(tooth, strength=1)
+    c = Canvas(100, 100)
+    c.stroke([(50, 50)], "red", 64, brush=brush)
+    alpha = c.read()[:, :, 3]
+    peaks = [alpha[:, i::4].max() for i in range(4)]
+    assert np.all(peaks <= np.rint(brush.opacity * tooth.astype(float)))
+    assert peaks[0] == 0 and 0 < peaks[2] < peaks[3]
+
+
 def test_large_wash_matches_tiled_crop_and_reopens(tmp_path):
     def paint(doc):
         with doc.selection((20, 20, 1160, 1120)):

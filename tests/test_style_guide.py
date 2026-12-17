@@ -32,6 +32,16 @@ def test_only_requested_note_is_shared(local_config):
             painting_guide(bad)
 
 
+def test_one_typo_does_not_discard_other_lookups():
+    data = reference("guide:graphite", "hatch", "stroke", "guide:ovrpaint")
+    assert data["guide:graphite"] == painting_guide("graphite")
+    assert data["stroke"]["action"]
+    assert "guide:hatching" in data["hatch"]["try"]
+    assert "guide:overpaint" in data["guide:ovrpaint"]["try"]
+    with pytest.raises(ValueError):
+        reference("stroke", "_node")
+
+
 def test_legacy_updates_preserve_topics_and_resets_remove_overrides(local_config):
     old = {"enabled": True, "text": "分层修改"}
     local_config.write_text(json.dumps(old), encoding="utf8")

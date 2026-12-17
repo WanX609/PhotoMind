@@ -7,6 +7,7 @@ import io
 import json
 import re
 from dataclasses import asdict
+from difflib import get_close_matches
 from pathlib import Path, PureWindowsPath
 
 import numpy as np
@@ -91,6 +92,20 @@ def compact_reference():
     }
 
 
+def _unknown_topic(name, topics):
+    if len(topics) == 1:
+        raise ValueError(f"unknown method, brush or guide: {name}")
+    choices = sorted(
+        {n for n in dir(Canvas) if not n.startswith("_") and callable(getattr(Canvas, n))}
+        | set(PRESETS)
+    )
+    suggestions = {n: f"guide:{n}" for n in guide_topics()}
+    if not name.startswith("guide:"):
+        suggestions.update({n: n for n in choices})
+    options = get_close_matches(name.removeprefix("guide:"), suggestions, n=3)
+    return {"error": "unknown topic", "try": [suggestions[n] for n in options]}
+
+
 def reference(*topics):
     """Generate action names and keyword signatures from the same SDK that will run them."""
     if topics:
@@ -102,7 +117,10 @@ def reference(*topics):
                 details[name] = guide_topics()
                 continue
             if name.startswith("guide:"):
-                details[name] = painting_guide(name[6:])
+                try:
+                    details[name] = painting_guide(name[6:])
+                except ValueError:
+                    details[name] = _unknown_topic(name, topics)
                 continue
             entry = {}
             if name in PRESETS:
@@ -114,9 +132,7 @@ def reference(*topics):
                 entry["signature"] = name + str(sig.replace(parameters=params))
                 entry["action"] = name in ACTIONS
                 entry["help"] = inspect.getdoc(fn) or ""
-            if not entry:
-                raise ValueError(f"unknown method or brush: {name}")
-            details[name] = entry
+            details[name] = entry or _unknown_topic(name, topics)
         return details
     actions = {}
     for name in sorted(ACTIONS):

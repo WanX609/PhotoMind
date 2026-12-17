@@ -44,6 +44,16 @@ class Kit:
         fn = self._tools[name]
         return f"{name}{inspect.signature(fn)}\n{inspect.getdoc(fn) or ''}".rstrip()
 
+    def catalog(self):
+        """Short plain-text handoff for a trusted module, without implementation code."""
+        entries = []
+        for name in self.names():
+            fn = self._tools[name]
+            doc = inspect.getdoc(fn) or ""
+            first = doc.partition("\n")[0]
+            entries.append(f"{fn.__module__}.{name}{inspect.signature(fn)}  {first}".rstrip())
+        return "\n".join(entries)
+
     def call(self, name, /, *args, **kwargs):
         """Invoke the decorated function by name."""
         return self._tools[name](*args, **kwargs)

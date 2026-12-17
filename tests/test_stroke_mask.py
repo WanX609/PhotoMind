@@ -58,3 +58,21 @@ def test_mask_identity_grouping_and_reload(tmp_path):
     loaded = Canvas.open(tmp_path / "doc.impasto")
     np.testing.assert_array_equal(loaded.read(linear=True), original)
     assert loaded.render_stats()["paint_calls"] == 2
+
+
+@pytest.mark.parametrize("preset", ["round", "wash"])
+@pytest.mark.parametrize("path,diameter", [([(32, 32), (216, 216)], 10), ([(113, 113, 0)], 90)])
+def test_selection_does_not_allocate_empty_tiles(preset, path, diameter):
+    brush = Brush.preset(preset)
+    record = stroke_op(
+        path, brush=brush, color_value=(140, 82, 31, 255), size=diameter, seed=0
+    ).data
+
+    def draw(mask):
+        s = Surface(512, 512, 32)
+        s.paint(brush.settings(), record, brush.tip, False, brush.texture, mask)
+        return s.tile_count()
+
+    tiles = draw(None)
+    assert draw(bytes([128]) * (512 * 512)) == tiles
+    assert tiles == 0 if diameter == 90 else 0 < tiles < 32

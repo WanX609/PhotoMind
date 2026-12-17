@@ -117,6 +117,25 @@ fn random(v: u32) -> f32 {
     (hash(v) >> 8) as f32 * (1. / 16777216.)
 }
 
+#[inline]
+fn paper_noise(x: usize, y: usize) -> f32 {
+    random((x as u32).wrapping_mul(2654435761) ^ (y as u32).wrapping_mul(668265263))
+}
+
+// Both the wet imprint and pigment left when it settles obey the same cap.
+#[inline]
+fn acceptance(b: &Brush, texture: &[u8], x: usize, y: usize) -> f32 {
+    if !texture.is_empty() {
+        let i = (y % b.texture_height) * b.texture_width + x % b.texture_width;
+        1. - b.grain * (1. - texture[i] as f32 / 255.)
+    } else if b.shape == Shape::Fiber && b.grain > 0. {
+        let paper = paper_noise(x, y);
+        1. - b.grain * paper * paper
+    } else {
+        1.
+    }
+}
+
 // Smoothly varying bundles sampled in brush space. Limit the bundle frequency
 // to the diameter of this stroke so thin bristles cannot alias into a grid.
 fn fiber_load(seed: u32, coord: f32) -> f32 {
@@ -201,12 +220,16 @@ impl Stroke<'_> {
         }
         let mut deposit = |left: usize, top: usize, stride: usize, data: &[f32]| {
             let area = (left, top, left + stride, top + data.len() / stride);
-            s.visit(area, |x, y, row| {
+            s.finish_rows(area, |x, y, row| {
                 let offset = (y - top) * stride + x - left;
-                for (pixel, &density) in row.iter_mut().zip(&data[offset..]) {
+                for (j, (pixel, &density)) in row.iter_mut().zip(&data[offset..]).enumerate() {
                     let edge = 4. * density * (1. - density);
                     if edge > 0. {
-                        let amount = self.opacity * b.pooling * 0.65 * edge;
+                        let amount = self.opacity
+                            * b.pooling
+                            * 0.65
+                            * edge
+                            * acceptance(b, self.texture, x + j, y);
                         *pixel = blend(*pixel, scale(self.rgb, amount), b.mode, self.lock);
                     }
                 }
@@ -366,27 +389,13 @@ impl Stroke<'_> {
                         strength *= 0.56 + resolved * (load - 0.56);
                     }
                     let mut alpha = alpha;
-                    if !self.texture.is_empty() {
-                        let i =
-                            (y % b.texture_height) * b.texture_width + (x + j) % b.texture_width;
-                        let acceptance = self.texture[i] as f32 / 255.;
-                        // Actual paper relief caps the whole mark. Repeated imprints of
-                        // one stroke should not smooth away the same tooth in the paper.
-                        alpha *= 1. - grain * (1. - acceptance);
+                    if !self.texture.is_empty() || b.shape == Shape::Fiber {
+                        alpha *= acceptance(b, self.texture, x + j, y);
                         if alpha <= 0. {
                             continue;
                         }
                     } else if grain > 0. {
-                        let paper = random(
-                            ((x + j) as u32).wrapping_mul(2654435761)
-                                ^ (y as u32).wrapping_mul(668265263),
-                        );
-                        if b.shape == Shape::Fiber {
-                            // The same paper grain should not disappear as imprints overlap.
-                            alpha *= 1. - grain * paper * paper;
-                        } else {
-                            strength *= 1. - grain * paper;
-                        }
+                        strength *= 1. - grain * paper_noise(x + j, y);
                     }
                     let mut a = (strength * flow * r.min(0.5) * 2.).clamp(0., 1.);
                     if a <= 0. {
@@ -484,7 +493,7 @@ pub fn run(
             continue;
         }
         // A feathered mask is applied after EACH stroke, including wet pickup.
-        // For small marks reuse a local buffer in tile visitation order. Bound its
+        // For small marks reuse a contiguous row-major buffer. Bound its
         // size for long diagonals by falling back to the sparse copy-on-write path.
         let area = (x0, y0, x1, y1);
         let mut before = None;
@@ -492,8 +501,7 @@ pub fn run(
             if (x1 - x0) * (y1 - y0) > 65536 {
                 before = Some(s.clone());
             } else {
-                scratch.clear();
-                s.visit(area, |_, _, row| scratch.extend_from_slice(row));
+                s.capture(area, &mut scratch);
             }
         }
         let mut stroke = Stroke {
@@ -556,15 +564,14 @@ pub fn run(
                 s.mix_selection(&prior, mask, false);
             } else {
                 let width = s.w;
-                let mut offset = 0;
-                s.visit(area, |x, y, row| {
+                s.finish_rows(area, |x, y, row| {
+                    let offset = (y - y0) * (x1 - x0) + x - x0;
                     let weights = &mask[y * width + x..];
                     for (j, pix) in row.iter_mut().enumerate() {
                         if weights[j] != 255 {
                             *pix = lerp(scratch[offset + j], *pix, weights[j] as f32 / 255.);
                         }
                     }
-                    offset += row.len();
                 });
             }
         }

@@ -16,6 +16,8 @@ def test_discovery_is_local_and_preserves_signature():
     assert kit.names() == ["rain", "snow"]
     assert kit.describe("snow") == "snow(c, *, count=10)\nPlace flakes."
     assert kit.describe("rain") == "rain(c)"
+    assert kit.catalog() == f"{__name__}.rain(c)\n{__name__}.snow(c, *, count=10)  Place flakes."
+    assert Kit().catalog() == ""
     with pytest.raises(KeyError):
         Kit().call("rain", Canvas(16, 16))
     with pytest.raises(ValueError, match="duplicate"):
