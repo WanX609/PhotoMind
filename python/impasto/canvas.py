@@ -22,6 +22,15 @@ from .search import find_marks
 from .selection_preview import selection_sheet
 
 
+def _mask_bounds(mask):
+    """Half-open bounds without enumerating every selected pixel."""
+    rows = np.flatnonzero(mask.any(axis=1))
+    if not len(rows):
+        return None
+    cols = np.flatnonzero(mask.any(axis=0))
+    return int(cols[0]), int(rows[0]), int(cols[-1]) + 1, int(rows[-1]) + 1
+
+
 class Snapshot:
     """Stable image from one committed revision or instant in an edit."""
 
@@ -276,6 +285,8 @@ class Canvas(Drawing):
             layer = self._target(layer).id
         if source is not None and not isinstance(source, str):
             raise TypeError("source must be a layer ID or name")
+        if source is not None:
+            source = self.layer_id(source)
         if type(seed) is not int or not 0 <= seed < 2**32:
             raise ValueError("seed must be uint32")
         if type(budget) is not int or not 1 <= budget <= 100_000:
@@ -290,17 +301,24 @@ class Canvas(Drawing):
             raise ValueError("invalid variation, direction or protect")
         tip = _brush(brush, settings)
         x, y, r, b = _box(box, self.size)
+        selected = None
+        if self._selection is not None:
+            selected = np.frombuffer(self._selection, "u1").reshape(self.height, self.width)
+            bounds = _mask_bounds(selected[y:b, x:r])
+            if bounds is None:
+                return []
+            left, top, right, bottom = bounds
+            x, y, r, b = x + left, y + top, x + right, y + bottom
         pixels = self.read((x, y, r, b), layer=source)
         alpha = coverage(pixels, protect)
         support = alpha
-        if self._selection is not None:
-            selected = np.frombuffer(self._selection, "u1").reshape(self.height, self.width)
+        if selected is not None:
             support = ((alpha.astype("u2") * selected[y:b, x:r] + 127) // 255).astype("u1")
         if not support.any():
             return []
         mask = None
         weights = support if layer is None else alpha
-        if box is not None or not np.all(weights == 255):
+        if (x, y, r, b) != (0, 0, *self.size) or not np.all(weights == 255):
             mask = np.zeros((self.height, self.width), dtype="u1")
             mask[y:b, x:r] = weights
         ids = []
@@ -765,12 +783,10 @@ class Canvas(Drawing):
         if not isinstance(source, Snapshot) or source.size != self.size:
             raise ValueError("source must be a snapshot of the same size")
         mask = source.region(x, y, tolerance=tolerance, within=self._selection)
-        rows = np.flatnonzero(mask.any(axis=1))
-        if not len(rows):
+        bounds = _mask_bounds(mask)
+        if bounds is None:
             raise ValueError("seed outside selection")
-        cols = np.flatnonzero(mask.any(axis=0))
-        l, r = int(cols[0]), int(cols[-1]) + 1
-        t, b = int(rows[0]), int(rows[-1]) + 1
+        l, t, r, b = bounds
         with self.selection(mask):
             return self.polygon([(l, t), (r, t), (r, b), (l, b)], color, layer=layer)
 

@@ -119,6 +119,36 @@ def selected():
     return row
 
 
+def detail():
+    """Compare local overpainting with and without repeating a selection's bounds."""
+    row = {}
+    box = (199, 122, 249, 172)
+    for name, bounds in (("selection", None), ("repeat", box)):
+        c = Canvas(1024, 1024)
+        c.fill("#cc5b32")
+        c.snapshot()
+        with c.selection(box):
+            ids = timed(
+                row,
+                f"{name}_ms",
+                c.overpaint,
+                sizes=[15, 7, 3],
+                budget=480,
+                seed=9,
+                brush="oil",
+                box=bounds,
+            )
+        pixels = c.read(layer=c.active)
+        inside = np.count_nonzero(pixels[122:172, 199:249, 3])
+        row[f"{name}_marks"] = len(ids)
+        row[f"{name}_pixels"] = int(inside)
+        row[f"{name}_outside"] = int(np.count_nonzero(pixels[:, :, 3]) - inside)
+        row[f"{name}_hash"] = digest(pixels)
+        assert row[f"{name}_outside"] == 0
+    assert row["selection_hash"] == row["repeat_hash"]
+    return row
+
+
 def trial():
     """Save one trial for handoff or adopt the same edit in process. Exclude final save."""
     row = {}
@@ -272,6 +302,7 @@ CASES = {
     "10k": lambda: scale(10000),
     "100k": lambda: scale(100000),
     "selected": selected,
+    "detail": detail,
     "trial": trial,
     "feedback": feedback,
     "feedback-10k": lambda: feedback(10000),

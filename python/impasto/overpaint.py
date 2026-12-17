@@ -41,6 +41,25 @@ def _sample(field, xy):
     return field[y.clip(0, h - 1), x.clip(0, w - 1)].astype(np.float32)
 
 
+def _sparse_centres(rng, support, size, limit):
+    # Sample occupied pixels by rank. Only index the chosen rows, even on an 8k canvas.
+    ends = np.count_nonzero(support, axis=1).cumsum()
+    count = int(ends[-1])
+    ranks = rng.choice(count, min(count, limit * 5), replace=False)
+    rows = np.searchsorted(ends, ranks, side="right")
+    cols = np.empty_like(rows)
+    order = rows.argsort()
+    for indices in np.split(order, np.flatnonzero(np.diff(rows[order])) + 1):
+        row = rows[indices[0]]
+        start = ends[row - 1] if row else 0
+        cols[indices] = np.flatnonzero(support[row])[ranks[indices] - start]
+    # Keep one random point per brush cell, preserving the random order for truncation.
+    step = max(size * 0.73, 1.0)
+    cells = (rows // step) * math.ceil(support.shape[1] / step) + cols // step
+    first = np.unique(cells, return_index=True)[1]
+    return np.column_stack((cols, rows))[np.sort(first)] + 0.5
+
+
 def _orientation(field, xy, radius):
     # Fit the local RGB+alpha structure tensor in two rotated frames. Chromatic seams
     # still carry direction when the luminances on their two sides coincide.
@@ -98,12 +117,10 @@ def plan(pixels, support, sizes, budget, seed, direction, variation):
         if remaining == 0:
             break
         quota = max(1, remaining // (len(sizes) - i))
-        xy = _centres(rng, width, height, size, quota)
-        xy = xy[_sample(support, xy) > 0]
-        if not len(xy):
-            # Narrow or sparse selections can fall between every coarse sample.
-            row = int(support.any(axis=1).argmax())
-            xy = np.array([[support[row].argmax() + 0.5, row + 0.5]])
+        grid = _centres(rng, width, height, size, quota)
+        xy = grid[_sample(support, grid) > 0]
+        if len(xy) < quota and len(xy) * 4 < len(grid):
+            xy = _sparse_centres(rng, support, size, quota)
         field = np.asarray(image.filter(ImageFilter.GaussianBlur(size * 0.14)))
         angle, contrast, coherence = _orientation(field, xy, size * 0.46)
         if i:

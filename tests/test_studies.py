@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,64 @@ def test_pack_selected_files_only(tmp_path):
 
 def test_shared_archive():
     assert list(check(Path(__file__).resolve().parents[1])) == []
+
+
+def test_offline_gallery_viewer():
+    playwright = pytest.importorskip("playwright.sync_api")
+    chrome = os.getenv("CHROME_BIN") or r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    if not Path(chrome).is_file():
+        pytest.skip("Set CHROME_BIN to run the gallery browser check.")
+    url = (Path(__file__).resolve().parents[1] / "experiments/gallery.html").as_uri()
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=chrome, headless=True)
+        page = browser.new_page()
+        page.set_default_timeout(6000)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        for w, h in ((1440, 945), (320, 568)):
+            page.set_viewport_size({"width": w, "height": h})
+            for tab in page.locator("nav a").all():
+                tab.click()
+                page.wait_for_function(
+                    "() => document.querySelector('nav a[aria-current]').hash === location.hash"
+                    " && Array.from(document.querySelectorAll('figure img')).every(i=>i.naturalWidth)"
+                )
+                assert page.locator("figure img").count() > 0
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.locator('nav a[href="#scenes"]').click()
+            page.locator(".process").first.wait_for()
+            page.locator("#blind").click()
+            assert not page.locator("#report").is_visible()
+            assert not page.locator(".process").count()
+            images = page.locator("figure img")
+            order = images.evaluate_all("imgs=>imgs.map(i=>i.src)")
+            assert all("版本" in name for name in images.evaluate_all("imgs=>imgs.map(i=>i.alt)"))
+            page.locator("figure .flag").first.click()
+            page.locator(".frame").first.click()
+            assert page.locator("#mark").get_attribute("aria-pressed") == "true"
+            assert page.locator("#original").get_attribute("href") is None
+            page.keyboard.press("ArrowRight")
+            assert page.locator("#main").evaluate("i=>i.src") == order[1]
+            page.keyboard.press("Escape")
+            page.locator("#blind").click()
+            assert order == images.evaluate_all("imgs=>imgs.map(i=>i.src)")
+            page.locator("figure .flag").first.click()
+            page.locator("#reset").click()
+            page.locator('nav a[href="#brush"]').click()
+            page.locator("#extra").wait_for()
+            page.locator(".frame").nth(2).click()
+            page.locator("#wipe").click()
+            page.wait_for_function(
+                "()=>['main','base'].every(id=>document.getElementById(id).naturalWidth)"
+            )
+            page.locator("#slider").press("ArrowRight")
+            assert page.locator("#canvas").evaluate("c=>c.style.getPropertyValue('--pos')") == "51%"
+            assert page.locator("#split").is_visible()
+            page.locator("#slider").press("ArrowLeft")
+            page.locator("#close").click()
+        assert not errors
+        browser.close()
 
 
 def test_gallery_refs_are_offline_and_checked(tmp_path):

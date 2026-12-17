@@ -82,6 +82,7 @@ def main():
                     count = row["strokes"]
                 data[kind].append(row)
                 print(name, kind, row["strokes"], row["total_s"], flush=True)
+        assert len({row["strokes"] for rows in data.values() for row in rows}) == 1
         for kind, rows in data.items():
             assert len({r["sha256"] for r in rows}) == 1
             print(kind, median(r["total_s"] for r in rows), flush=True)

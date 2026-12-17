@@ -101,6 +101,62 @@ def test_empty_sparse_and_small():
     assert len(c.overpaint(sizes=[1])) == 1
 
 
+@pytest.mark.parametrize("new", [True, False])
+def test_local_selection_alone_matches_tight_box(new):
+    box = (199, 122, 249, 172)
+    layers = []
+    for explicit in (False, True):
+        c = Canvas(1024, 1024)
+        c.fill("#cc5b32")
+        dest = None if new else c.layer("Detail")
+        with c.selection(box):
+            ids = c.overpaint(
+                sizes=[15, 7, 3],
+                budget=480,
+                seed=9,
+                brush="oil",
+                box=box if explicit else None,
+                layer=dest,
+            )
+        assert 10 < len(ids) <= 480
+        layers.append(c.read(layer=c.active))
+    np.testing.assert_array_equal(*layers)
+    alpha = layers[0][:, :, 3]
+    inside = np.count_nonzero(alpha[122:172, 199:249])
+    assert inside > 0.9 * 50 * 50 and inside == np.count_nonzero(alpha)
+
+
+@pytest.mark.parametrize("selection", [True, False])
+def test_sparse_centres_reach_separated_patches_of_selection_or_source(selection):
+    mask = np.zeros((512, 512), dtype="u1")
+    mask[7:12, 8:13] = mask[-15:-10, -17:-12] = 255
+    results = []
+    for _ in range(2):
+        c = Canvas(512, 512)
+        with c.selection(None if selection else mask):
+            c.fill("#d9848a")
+        with c.selection(mask if selection else None):
+            ids = c.overpaint(sizes=[5, 3], budget=40, seed=9, brush="round")
+        assert 1 < len(ids) <= 40
+        alpha = c.read(layer=c.active)[:, :, 3]
+        assert alpha[:256].any() and alpha[256:].any()
+        assert not alpha[mask == 0].any()
+        results.append(alpha)
+    np.testing.assert_array_equal(*results)
+
+
+def test_disjoint_selection_skips_render_but_checks_source(monkeypatch):
+    c = painting()
+    v = c.version
+    monkeypatch.setattr(c, "read", lambda *a, **kw: pytest.fail("unexpected read"))
+    box = (90, 15, 130, 80)
+    with c.selection((12, 10, 30, 45)):
+        assert not c.overpaint(box=box)
+        with pytest.raises(ValueError, match="unknown"):
+            c.overpaint(box=box, source="missing")
+    assert c.version == v and len(c.layers()) == 1
+
+
 def test_repeated_passes_remain_addressable_by_name():
     c = painting()
     c.overpaint(budget=12)

@@ -42,6 +42,17 @@ Windows 11，i9-14900HX，Python 3.12.14，Release 构建，Rayon 8 线程。各
 
 同一选区的短笔共享原生调用，逐笔执行湿混和遮罩，保留中间状态。前后选区线性像素、十万笔改稿和替换后的像素摘要均相同。十万笔的多项小幅差别可能来自波动，主要变化落在带选区的渲染。另有定向测试验证零笔压不额外分配空图块，水彩沉积按自定义纸纹强度限制。
 
+### 已经选中了局部，还要再报一次坐标吗？
+
+在铺满单色的 1024² 画布上选中 50×50 的区域，使用油画笔、15/7/3 像素三档、上限 480 笔、种子 9。对照组把同一个矩形再传给 box。计时从已有合成缓存到写入笔触为止，不含后续渲染与落盘。各三次独立进程的中位数。
+
+|参数|[修复前](../evidence/brush-lab/detail-before.json)|[修复后](../evidence/brush-lab/detail-after.json)|
+|---|---:|---:|
+|只给选区|2 笔，628 像素，128.727 ms|25 笔，2,474 像素，3.706 ms|
+|重复传入 box|25 笔，2,474 像素，3.197 ms|25 笔，2,474 像素，3.076 ms|
+
+旧版在整幅画布分配采样点，最后才排除选区外的落点。现在先按选区收紧读取范围，分散的小块还可按有效像素补采。表中所有组的框外落色均为 0。修复后两种用法的整层像素摘要与原先显式传框一致。像素计数只表示覆画层透明度非零的范围。[回归测试](../../tests/test_overpaint.py)另检查旧层追加、分散选区、稀疏来源和空交集。
+
 ## 同一张十万笔底稿，交给另一会话时的成本
 
 将相同的局部改动分别从内存和独立工程采用。原稿已经渲染并留有缓存。文件路径包含完整历史，采用时仍会读取、校验。先测未恢复共享页面的版本，再测[按内容摘要复用](../../ARCHITECTURE.md)的版本。每组重复三次，比较预览、采用后和撤销后的线性像素。
@@ -70,5 +81,5 @@ Windows 11，i9-14900HX，Python 3.12.14，Release 构建，Rayon 8 线程。各
 $env:RAYON_NUM_THREADS = "8"
 python benchmarks/brush_lab.py --klad Klad程序路径 --work .artifacts/studies/brush-lab/repeat --dest .artifacts/studies/brush-lab/results
 python benchmarks/brush_cli.py --klad Klad程序路径
-python benchmarks/run.py --cases selected 100k trial --rounds 3
+python benchmarks/run.py --cases selected detail 100k trial --rounds 3
 ```
