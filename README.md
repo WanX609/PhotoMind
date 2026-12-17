@@ -23,6 +23,8 @@
 
 ## 快速改稿
 
+画室右上角的「提示词」可编辑、复制、恢复默认和保存。默认不附加到 Agent 参考信息。见[画室设置](docs/VIEWER.md#绘画提示词)和[分层改稿实验](docs/REVISION_TRIAL.md)。
+
 ```python
 from impasto import Canvas
 

@@ -1,0 +1,74 @@
+{
+  "guided1": null,
+  "plain1": {
+    "marks": 115,
+    "same_ids": true,
+    "reference_diff": 412,
+    "changed_pixels": 30684,
+    "moved_layer_diff": 0,
+    "other_layers_changed": 414,
+    "label": "两只黄梨整体下移14像素",
+    "with_glint_diff": 0,
+    "undo_diff": 0
+  },
+  "guided2": {
+    "marks": 54,
+    "same_ids": true,
+    "reference_diff": 0,
+    "changed_pixels": 31746,
+    "moved_layer_diff": 0,
+    "other_layers_changed": 0,
+    "label": "风铃整体左移30像素",
+    "undo_diff": 0
+  },
+  "plain2": {
+    "marks": 54,
+    "same_ids": true,
+    "reference_diff": 0,
+    "changed_pixels": 31746,
+    "moved_layer_diff": 0,
+    "other_layers_changed": 0,
+    "label": "风铃整体左移 30 像素",
+    "undo_diff": 0
+  },
+  "klad2": {
+    "nodes": 32,
+    "exact_layers": true,
+    "changed_pixels": 29442,
+    "undo_diff": 0
+  },
+  "repeatguided1": null,
+  "repeatplain1": {
+    "marks": 115,
+    "same_ids": true,
+    "reference_diff": 412,
+    "changed_pixels": 30684,
+    "moved_layer_diff": 0,
+    "other_layers_changed": 414,
+    "label": "两只黄梨整体下移14像素",
+    "with_glint_diff": 0,
+    "undo_diff": 0
+  },
+  "short1": {
+    "marks": 115,
+    "same_ids": true,
+    "reference_diff": 412,
+    "changed_pixels": 30684,
+    "moved_layer_diff": 0,
+    "other_layers_changed": 414,
+    "label": "两只黄梨的果身、果柄和果皮细节整体下移 14 像素",
+    "with_glint_diff": 0,
+    "undo_diff": 0
+  },
+  "lastplain1": {
+    "marks": 115,
+    "same_ids": true,
+    "reference_diff": 412,
+    "changed_pixels": 30684,
+    "moved_layer_diff": 0,
+    "other_layers_changed": 414,
+    "label": "两只黄梨整体下移14像素",
+    "with_glint_diff": 0,
+    "undo_diff": 0
+  }
+}
