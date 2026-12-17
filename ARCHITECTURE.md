@@ -138,7 +138,7 @@ PSD 依据 [Adobe 文件格式说明](https://www.adobe.com/devnet-apps/photosho
 
 - [树冠](docs/EXPORT.md)覆盖取色、批次替换、保留补笔、重开、历史与交付，包含关闭查看器、正常读取和慢连接。独立读取器检查图层，Photoshop 检查分组、蒙版、隐藏和移动。
 - [局部精修](examples/try_eye.ps1)从一个像素开始，先试去、再试画、用小框确认会被拒绝，最后扩大到眼睛范围并验证落盘后的画面。
-- [外部 Agent 试用](docs/AGENT_TRIALS.md)记录通过与失败的任务、调用数、时间和可编辑性检查。外部模型负责计划与判断，引擎不要求固定绘画顺序或 Skill。
+- [外部 Agent 试用](experiments/reports/AGENT_TRIALS.md)记录通过与失败的任务、调用数、时间和可编辑性检查。外部模型负责计划与判断，引擎不要求固定绘画顺序或 Skill。
 - [性能测量](docs/OPTIMIZATION.md)分别记录稠密和稀疏画布的读回、预览和分层输出。GPU、跨平台逐位一致性、专业画质盲评和同预算的 Klad 对照仍未验证。
 
 ## 9. Klad 对照依据

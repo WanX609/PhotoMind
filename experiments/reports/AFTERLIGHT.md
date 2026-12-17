@@ -2,7 +2,7 @@
 
 同一份 800 × 520 底稿、同一模型、每边一个新会话，分别延续一份原生工程。上排为[第一次试验](LONG_TRIAL.md)，下排为本轮。每排左 Impasto，右 Klad。
 
-![上次与本次终稿](trials/afterlight/comparison.png)
+![上次与本次终稿](../evidence/afterlight/comparison.png)
 
 ## 观察
 
@@ -10,7 +10,7 @@
 
 观察上一个版本与下一个版本的差异，Impasto 第 4 轮只动到 1.53% 的像素，但帆船的改善很明显。第 6 轮动到 14.60%，一部分是大面积调色。Klad 第 6 轮这个比例只有 0.31%。统计阈值为预乘 RGBA 最大通道差至少 16。
 
-[两边六轮完整对照](trials/afterlight/rounds.png) · [Impasto 终稿](trials/afterlight/impasto.png) · [Klad 终稿](trials/afterlight/klad.png)
+[两边六轮完整对照](../evidence/afterlight/rounds.png) · [Impasto 终稿](../finals/afterlight/impasto.png) · [Klad 终稿](../finals/afterlight/klad.png)
 
 |轮次|Impasto|Klad|
 |---|---|---|
@@ -30,9 +30,9 @@
 - 六轮都有 `shade`，累计留存数依次为 2、16、23、29、22、25。终稿 18 个线性、7 个径向，其中 20 个有选区。第二轮 14 个新增渐变都带选区。
 - 第三轮脚本用 `broken_stroke` 画崖脚碎浪，第四轮又用于接水、倒影和尾迹。工程保留展开后的普通笔触，无法只凭存档准确倒推出函数调用次数。
 - 第六轮 `recolor` 调整了两个原 ID 的色标。没有在六份留档脚本中找到 `review_versions`、`review_changes` 或 `restore_layer_content`。两边都看了各轮全图，实验要求的出图脚本本身也降低了额外调预览的必要性。
-- [仅隐藏终稿里的新渐变](trials/afterlight/without.png) 后，72.99% 的像素预乘 RGBA 最大通道变化至少 16。这证明这些对象确实影响画面。这个比例无法衡量美感，也无法估计没有新工具时 Agent 会用哪些替代画法。
+- [仅隐藏终稿里的新渐变](../evidence/afterlight/without.png) 后，72.99% 的像素预乘 RGBA 最大通道变化至少 16。这证明这些对象确实影响画面。这个比例无法衡量美感，也无法估计没有新工具时 Agent 会用哪些替代画法。
 
-[按轮检查结果](trials/afterlight/adoption.json)来自原生工程与脚本语法树，未重新执行参试者脚本。常规文档中可见什么、两边如何调用工具也是实验条件的一部分。
+[按轮检查结果](../evidence/afterlight/adoption.json)来自原生工程与脚本语法树，未重新执行参试者脚本。常规文档中可见什么、两边如何调用工具也是实验条件的一部分。
 
 ## 实验后对程序的改动
 
@@ -40,13 +40,13 @@
 
 下图左边是 Agent 原稿，右边只更换笔尖采样。665 笔保持原 ID、轨迹、颜色和种子。山坡的点阵减少，水面也更干净，但部分反光显得更硬。这是对同一批笔触的局部技术验证。
 
-![只换笔尖](trials/afterlight/brushes.png)
+![只换笔尖](../evidence/afterlight/brushes.png)
 
-[第四轮光晕局部对照](trials/afterlight/soft.png)单独测试了径向渐变的平滑选项。两端斜率为零，最外圈柔和了，太阳上几层实色圆斑仍在。另存的[独立重放图](trials/afterlight/replay.png)对终稿再做两步，先更换 665 笔的笔尖，再平滑 7 个径向渐变。保存后重开，逐次撤销分别回到仅换笔尖的版本和参试原稿。[差异数据](trials/afterlight/replay.json)只衡量改动范围。独立重放不参与打分。
+[第四轮光晕局部对照](../evidence/afterlight/soft.png)单独测试了径向渐变的平滑选项。两端斜率为零，最外圈柔和了，太阳上几层实色圆斑仍在。另存的[独立重放图](../evidence/afterlight/replay.png)对终稿再做两步，先更换 665 笔的笔尖，再平滑 7 个径向渐变。保存后重开，逐次撤销分别回到仅换笔尖的版本和参试原稿。[差异数据](../evidence/afterlight/replay.json)只衡量改动范围。独立重放不参与打分。
 
-选区渐变现在直接在 Rust 中跳过未覆盖的像素，省去整层拷贝和二次遮罩。取第四轮工程，每轮重新打开后只计第一次 `read()`，排除打开时间。固定 Rayon 8 线程，每版预热一次再跑 7 次，中位数 334.67 → 146.89 毫秒。两边都逐像素匹配 PNG。单机、顺序运行，后台有创作任务，此处比较的是实验版与遮罩优化版。[原始计时](trials/afterlight/timing.json)
+选区渐变现在直接在 Rust 中跳过未覆盖的像素，省去整层拷贝和二次遮罩。取第四轮工程，每轮重新打开后只计第一次 `read()`，排除打开时间。固定 Rayon 8 线程，每版预热一次再跑 7 次，中位数 334.67 → 146.89 毫秒。两边都逐像素匹配 PNG。单机、顺序运行，后台有创作任务，此处比较的是实验版与遮罩优化版。[原始计时](../evidence/afterlight/timing.json)
 
-接口参考了 [Krita 的选区与渐变](https://docs.krita.org/en/reference_manual/tools/gradient_draw.html) 和 [Procreate 的间距、抖动与压力控制](https://help.procreate.com/procreate/handbook/brushes/brush-studio-settings)。实现直接接受对象 ID、路径或色标，返回可编辑的 ID。在 CLI 和 MCP 中，`review` 还返回每个版本的取色与改稿坐标框。[SDK 说明](SDK.md#光色和笔触) · [CLI 与 MCP](INTEGRATION.md)
+接口参考了 [Krita 的选区与渐变](https://docs.krita.org/en/reference_manual/tools/gradient_draw.html) 和 [Procreate 的间距、抖动与压力控制](https://help.procreate.com/procreate/handbook/brushes/brush-studio-settings)。实现直接接受对象 ID、路径或色标，返回可编辑的 ID。在 CLI 和 MCP 中，`review` 还返回每个版本的取色与改稿坐标框。[SDK 说明](../../docs/SDK.md#光色和笔触) · [CLI 与 MCP](../../docs/INTEGRATION.md)
 
 ## 方法与用量
 
@@ -59,7 +59,7 @@ DSH 0.3.0-rc.2、deepseek-v4.1-flash。Impasto 用实验开始时冻结的 Pytho
 
 软目标为 600 秒、80,000 非缓存输入与 65,000 输出。没有到点停止。前一次软目标为 60,000 / 42,000，本次根据已观察到的实际用量调整。输入包括工具返回和资料，落盘用量是最终 PNG 修改时间之前已记录的消息累计值。客户端在 300 秒后超时，原会话继续，未重启或另开会话补画。两边落盘时的输出仅差 689 token，但 Klad 第一轮结束时的非缓存输入已达 102,880。文档长短、上下文复用与工具调用都影响成本，不能据此断定引擎速度或总费用。
 
-[原题、看图记录与分轮用量](trials/afterlight/runs.json) · [工程检查](trials/afterlight/audit.json)。解压后重新导出 14 份原生工程，全部逐像素匹配各自的留档 PNG。Impasto 另从每一版重渲染了上一版历史，六次相符。Klad 核对了快照与对象地址，未分别验证原生撤销。双方 00 至 06 都有读图调用。
+[原题、看图记录与分轮用量](../evidence/afterlight/runs.json) · [工程检查](../evidence/afterlight/audit.json)。解压后重新导出 14 份原生工程，全部逐像素匹配各自的留档 PNG。Impasto 另从每一版重渲染了上一版历史，六次相符。Klad 核对了快照与对象地址，未分别验证原生撤销。双方 00 至 06 都有读图调用。
 
 复核时将工程压缩包解压到新目录 `archive`，安装当前 SDK 并准备 Klad CLI。脚本统计项需要另行保留的六份 Python 源稿，若只用压缩包则跳过这项。
 

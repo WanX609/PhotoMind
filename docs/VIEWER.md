@@ -4,7 +4,7 @@
 
 在画室顶栏点「提示词」即可修改、复制或恢复默认文字。「保存设置」写入当前用户的 `~/.impasto/guide.json`，可用环境变量 `IMPASTO_CONFIG_DIR` 更换目录。关掉窗口前没有保存的文字只在本页暂存。关闭「随本机绘画参考提供给 Agent」后保存，仍能手动复制。
 
-![绘画提示词编辑器](trials/revision/guide.png)
+![绘画提示词编辑器](../experiments/evidence/revision/guide.png)
 
 默认不开启共享。开启后同一配置目录下的 `impasto guide`、`impasto reference`、MCP 的 `painting_reference` 和 Python 的 `impasto.painting_guide()` 可返回这些文字。外部 Agent 需要主动读取或由你粘贴。不会向已有对话注入指令。请勿在提示词中填写秘密信息。
 

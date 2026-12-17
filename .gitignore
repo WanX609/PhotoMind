@@ -20,7 +20,8 @@ __pycache__/
 *.psd
 !gallery/canopy.psd
 *.ora
-!docs/trials/forest-[cde].impasto
+!experiments/projects/forest/forest-[cde].impasto
+experiments/projects/*.zip
 *.impasto-*
 .impasto-*.tmp*
 .artifacts/

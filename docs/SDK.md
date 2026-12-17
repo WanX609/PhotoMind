@@ -155,7 +155,7 @@ assert c.version == base.version
 
 另有两支内置笔刷。`satin` 使用带偏心亮脊的柔边笔尖，随走笔方向转动，适合布料折光。用 `secondary` 给另一侧加色。反向落笔会交换亮暗侧。`glaze` 单笔不透明度上限为 36%，适合分笔叠加天空和阴影。运行 `python examples/harbor_brushes.py .artifacts/new-swatches` 生成下图。从上到下为 filbert、satin、glaze，左列单色，右列双色。
 
-![三种笔刷的同轨迹对照](trials/harbor/swatches.png)
+![三种笔刷的同轨迹对照](../experiments/evidence/harbor/swatches.png)
 
 ```python
 import numpy as np

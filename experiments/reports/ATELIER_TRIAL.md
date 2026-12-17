@@ -4,11 +4,11 @@
 
 左为 Impasto，右为 Klad。从上到下分别是厚涂幻想场景、油画静物和日系人物插画。
 
-![同题创作](trials/atelier/comparison.png)
+![同题创作](../evidence/atelier/comparison.png)
 
-- **厚涂**　[Impasto](trials/atelier/impasto0.png) 的青色鳞片随脸颊转向，眼窝和弯角有体积，远景的熔岩与山体仍像平面切片。[Klad](trials/atelier/klad0.png) 的火山逆光很醒目，颌线清楚，牙齿和颈鳞过于整齐。两张都能读出场景，离厚涂需要的软硬边和转面还有距离。
-- **油画**　这组我更喜欢 [Klad](trials/atelier/klad1.png)。两只梨互相遮挡，桌布承接投影，罐身有体积，缺点是亮暗过渡像一圈圈的带子。[Impasto](trials/atelier/impasto1.png) 的石榴籽和罐沿有细节，但主体挤在下半幅，窗光像硬切出来的色块，罐子和梨用近乎相同的竖笔，材质拉不开。
-- **日系人物**　[Impasto](trials/atelier/impasto2.png) 的眼鼻口关系更自然，头发、纸签有风感，领巾和衣褶生硬。[Klad](trials/atelier/klad2.png) 的玻璃反光和天空的通透感较好，但远侧眼与鼻尖的透视不协调。两张都没充分表现回望的肩颈转动，仍需修形。
+- **厚涂**　[Impasto](../finals/atelier/impasto0.png) 的青色鳞片随脸颊转向，眼窝和弯角有体积，远景的熔岩与山体仍像平面切片。[Klad](../finals/atelier/klad0.png) 的火山逆光很醒目，颌线清楚，牙齿和颈鳞过于整齐。两张都能读出场景，离厚涂需要的软硬边和转面还有距离。
+- **油画**　这组我更喜欢 [Klad](../finals/atelier/klad1.png)。两只梨互相遮挡，桌布承接投影，罐身有体积，缺点是亮暗过渡像一圈圈的带子。[Impasto](../finals/atelier/impasto1.png) 的石榴籽和罐沿有细节，但主体挤在下半幅，窗光像硬切出来的色块，罐子和梨用近乎相同的竖笔，材质拉不开。
+- **日系人物**　[Impasto](../finals/atelier/impasto2.png) 的眼鼻口关系更自然，头发、纸签有风感，领巾和衣褶生硬。[Klad](../finals/atelier/klad2.png) 的玻璃反光和天空的通透感较好，但远侧眼与鼻尖的透视不协调。两张都没充分表现回望的肩颈转动，仍需修形。
 
 ## 工程复核
 
@@ -21,11 +21,11 @@
 |人物 Impasto|57|300|152 多边形 + 16 渐变|9.32%|98.38%|
 |人物 Klad|7|0|231 矢量节点|0%|100%|
 
-[原始检查数据](trials/atelier/audit.json) · [任务与会话计数](trials/atelier/runs.json) · [检查程序](../benchmarks/atelier.py)
+[原始检查数据](../evidence/atelier/audit.json) · [任务与会话计数](../evidence/atelier/runs.json) · [检查程序](../../benchmarks/atelier.py)
 
 计数口径有差别。Impasto 的形状包含多边形和整层渐变，Klad 分列矢量节点与绘画层填充。笔触统计原生操作条数，不能直接等同于画质或视觉占比。逐一重开工程，对照原图 RGBA8 字节。随后保留同样的底图、混合模式和图层顺序，分别移除笔触、移除形状。Klad 使用工程副本，撤销后重新核对。下图只移除了笔触，透明处用浅色衬底。
 
-![移除全部画笔笔触](trials/atelier/no-paint.png)
+![移除全部画笔笔触](../evidence/atelier/no-paint.png)
 
 两个百分比分别是移除该类操作后，预乘 RGBA8 中至少一个通道变化达到 16 的像素比例。同一个像素可同时受两者影响，比例不相加。剪贴、遮挡、湿混及背景透明都会影响结果，无法据此评价美感。
 
@@ -51,13 +51,13 @@ Klad 龙由实验者从原生工程渲染。Klad 静物的 art.klad 只有底色
 - 套索 `lasso` 只产生选区。`brush_fill` 一次接收轮廓、笔径、排笔方向、间距、弯曲量和两端颜色，写入普通笔触，可按 ID 改一笔。无需新依赖、格式或专用 Agent。
 - 下图用静物组相同的三个轮廓分别铺色，左边三个平涂色块，右边 77 笔，有两端颜色变化。右侧没有铺平涂底色。
 
-![相同轮廓的两种铺色](trials/atelier/contours.png)
+![相同轮廓的两种铺色](../evidence/atelier/contours.png)
 
 在本机对三个轮廓统一用单色计时，从创建 800 × 640 画布直到读取 RGBA。预热一次，交替顺序六次，中位数平涂 2.55 ms，油画排笔 125.68 ms。无羽化的排笔没有越出参照轮廓，42,557 个参照不透明像素中仍有 8 个完全透明。需要实底时可先铺色。这里节省的是编写和编辑笔迹的工作，渲染本身仍有明显成本。
 
-下图是另做的一次示范改稿，保留原来的构图和底层，调整窗光，给釉面和果皮加排笔、反光和阴影。使用的是手写的[改稿脚本](../examples/autumn_study.py)，未计入两种工具的原始成绩。重开并撤销这次修改后，像素和模型原稿完全一致。
+下图是另做的一次示范改稿，保留原来的构图和底层，调整窗光，给釉面和果皮加排笔、反光和阴影。使用的是手写的[改稿脚本](../../examples/autumn_study.py)，未计入两种工具的原始成绩。重开并撤销这次修改后，像素和模型原稿完全一致。
 
-![另做的静物改稿](trials/atelier/study.png)
+![另做的静物改稿](../finals/atelier/study.png)
 
 
 ## 复核步骤

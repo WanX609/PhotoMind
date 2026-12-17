@@ -1,13 +1,13 @@
 # 《迎风》人物插画连续改稿 · 2026-12-17
 
-![上排厚涂，下排日系。左 Impasto，右 Klad](trials/windward/finals.png)
+![上排厚涂，下排日系。左 Impasto，右 Klad](../evidence/windward/finals.png)
 
-同一张[九层色块底稿](trials/windward/base.png)的四次独立创作。迎风侧望的成年女性，底稿已给定姿态、配色和大轮廓，脸上没有五官，头发和围巾没有明暗。不能据此判断从空白画布起稿的能力。每组只画了一次，以下是看过工具名的主观评图。
+同一张[九层色块底稿](../evidence/windward/base.png)的四次独立创作。迎风侧望的成年女性，底稿已给定姿态、配色和大轮廓，脸上没有五官，头发和围巾没有明暗。不能据此判断从空白画布起稿的能力。每组只画了一次，以下是看过工具名的主观评图。
 
 |风格|Impasto|Klad|
 |---|---|---|
-|板绘厚涂|[原图](trials/windward/paint-impasto.png) · [六轮](trials/windward/paint-impasto-rounds.png)|[原图](trials/windward/paint-klad.png) · [六轮](trials/windward/paint-klad-rounds.png)|
-|日系商业插画|[原图](trials/windward/anime-impasto.png) · [六轮](trials/windward/anime-impasto-rounds.png)|[原图](trials/windward/anime-klad.png) · [六轮](trials/windward/anime-klad-rounds.png)|
+|板绘厚涂|[原图](../finals/windward/paint-impasto.png) · [六轮](../evidence/windward/paint-impasto-rounds.png)|[原图](../finals/windward/paint-klad.png) · [六轮](../evidence/windward/paint-klad-rounds.png)|
+|日系商业插画|[原图](../finals/windward/anime-impasto.png) · [六轮](../evidence/windward/anime-impasto-rounds.png)|[原图](../finals/windward/anime-klad.png) · [六轮](../evidence/windward/anime-klad-rounds.png)|
 
 ## 画面观察
 
@@ -19,7 +19,7 @@
 
 下图逐行是第二、第五、第六轮。四列从左到右分别为厚涂 Impasto、厚涂 Klad、日系 Impasto、日系 Klad。裁切位置固定，便于比较同一处五官和肤色。
 
-![五官局部](trials/windward/faces.png)
+![五官局部](../evidence/windward/faces.png)
 
 ## Agent 的工具选择
 
@@ -29,21 +29,21 @@
 
 |终稿|隐藏这些笔触|只把笔尖换成 round|
 |---|---:|---:|
-|厚涂|[4.09%](trials/windward/paint-impasto-fiber.png)|[0.93%](trials/windward/paint-impasto-round.png)|
-|日系|[2.40%](trials/windward/anime-impasto-fiber.png)|[0.59%](trials/windward/anime-impasto-round.png)|
+|厚涂|[4.09%](../evidence/windward/paint-impasto-fiber.png)|[0.93%](../evidence/windward/paint-impasto-round.png)|
+|日系|[2.40%](../evidence/windward/anime-impasto-fiber.png)|[0.59%](../evidence/windward/anime-impasto-round.png)|
 
-换笔尖时核对了路径、笔压、大小、颜色、随机种子和其余笔刷设置。头发高光的大形仍在，细丝纹理变化更明显。隐藏整组笔触会连同路径和颜色一起去掉，不能单独证明 `ribbon` 优于手排。厚涂终稿的 48 笔含颜料混色的湿笔[关闭混色后](trials/windward/paint-impasto-mix.png)，只有 2,424 个像素变化，最大差 7/255。这个样本看不出明显画质收益。
+换笔尖时核对了路径、笔压、大小、颜色、随机种子和其余笔刷设置。头发高光的大形仍在，细丝纹理变化更明显。隐藏整组笔触会连同路径和颜色一起去掉，不能单独证明 `ribbon` 优于手排。厚涂终稿的 48 笔含颜料混色的湿笔[关闭混色后](../evidence/windward/paint-impasto-mix.png)，只有 2,424 个像素变化，最大差 7/255。这个样本看不出明显画质收益。
 
 **下一步优先让 Agent 更容易检查和移动已有五官。** 可把同框局部、全图缩略图和可选对象 ID 放在一次查询里，允许在临时稿中试移和回看。由 Agent 判断透视、对象归属与是否采纳，避免写死眼鼻的比例。
 
-[分轮工程审计](trials/windward/audit.json)区分脚本中的方法名、实际留下的绘制对象及渲染差异。脚本按语法树检查，不执行参试者代码。出现过的方法可能位于未走到的分支，不能直接当作调用次数。笔束展开后只保留普通笔触，对象数也不等于画质。
+[分轮工程审计](../evidence/windward/audit.json)区分脚本中的方法名、实际留下的绘制对象及渲染差异。脚本按语法树检查，不执行参试者代码。出现过的方法可能位于未走到的分支，不能直接当作调用次数。笔束展开后只保留普通笔触，对象数也不等于画质。
 
 ## 实验中继续优化的内容
 
 - 两个 Impasto 会话读完 README 后都继续翻查实现。新增 `impasto reference ribbon silk`、Python 的 `impasto.reference("ribbon", "silk")` 和 MCP 的 `painting_reference(topics=...)`，只返回所选方法签名、说明和实际笔刷参数。例中 CLI 输出约 730 个字符。
 - 厚涂稿先切换目标层，再逐层取底形顶点、重建选区。新接口 `with c.inside("face", feather=2):` 可以直接使用现有轮廓，在轮廓内羽化并在结束后恢复之前的目标层。画师自行决定哪些层或对象有关系。
 - 厚涂第四轮工程有 29 条历史，其中 23 条是切换目标层。默认多稿对照现在沿当前分支跳过仅改变活动层或标签的记录。同一文件得到 6 个不同图层状态，包含空画布和底稿。显式版本和逐次撤销仍保留。改名、锁定等属性变化依然可能得到视觉相同的画面。
-- 这些后续优化没有发给正在创作的会话。它们经过了代码验证，自主采用和能节省多少 token 还要另测。见[SDK 说明](SDK.md#沿形体排笔)。
+- 这些后续优化没有发给正在创作的会话。它们经过了代码验证，自主采用和能节省多少 token 还要另测。见[SDK 说明](../../docs/SDK.md#沿形体排笔)。
 
 ## 实验条件与成本
 
@@ -60,7 +60,7 @@ DSH 0.3.0-rc.2、deepseek-v4.1-flash，Impasto 的实验副本对应 03f6f9a，K
 
 软目标为每组 600 秒、非缓存输入 80,000 和输出 50,000 token，超出仍继续。四组都超出时间和输出目标。日系 Impasto 在首次暂停前已有 59 万余非缓存输入，开销很高。不能据此声称同等成本领先。
 
-[任务、看图和分轮用量记录](trials/windward/runs.json)。两套底稿用相同几何描述，实际渲染有 0.45% 像素达到变化阈值。解压后重渲染 28 个原生工程，全部与各自留稿逐像素一致。Impasto 的 12 次跨稿历史回读也一致。Klad 验证了各次独立存档，没有验证跨稿撤销。
+[任务、看图和分轮用量记录](../evidence/windward/runs.json)。两套底稿用相同几何描述，实际渲染有 0.45% 像素达到变化阈值。解压后重渲染 28 个原生工程，全部与各自留稿逐像素一致。Impasto 的 12 次跨稿历史回读也一致。Klad 验证了各次独立存档，没有验证跨稿撤销。
 
 将本地工程压缩包解压到 archive，安装当前 SDK 和 Klad CLI 后可复核工程。脚本语法树检查另需原会话脚本目录，默认跳过。
 

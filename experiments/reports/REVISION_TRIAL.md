@@ -16,18 +16,18 @@
 
 ## 两只梨下移 14 像素
 
-![原图、黄梨层、隐藏黄梨层](trials/revision/strip.png)
+![原图、黄梨层、隐藏黄梨层](../evidence/revision/strip.png)
 
 只移动“黄梨”层的 115 个操作会留下“光与提亮”层的一笔高光。把这笔也算上，四份交付均与目标合成完全一致。脚本按原图中该笔的包围框定位，未给参试模型提供这个定位信息。任务只要求平移，无法保证给定距离能让两个梨都自然落在桌上。
 
-![左为原图，右为短提示组交付](trials/revision/short1.png)
+![左为原图，右为短提示组交付](../finals/revision/short1.png)
 
 A 组使用快速改稿示例和 checkpoint。B 组增补 review_layer 和 transform_layer。C 组使用相同的两个便捷接口及缩短的绘画建议，SDK 还增加了网格和调整层。每组内部除提示词外使用相同说明与工具。前两次长提示组没有保存工程修改，短提示组保存后在检查阶段超时。无提示组三次都交稿。不同轮次存在 SDK 差异，样本少且并行负载不同，不能据此断言提示词的因果效果。现将短版放在画室供选择，默认不附加。
 
 ## 风铃左移 30 像素
 
-![左为原图，右为 Impasto 长提示组](trials/revision/guided2.png)
+![左为原图，右为 Impasto 长提示组](../finals/revision/guided2.png)
 
-Impasto 两组移动 54 个操作，其他层像素不变。[Klad](trials/revision/klad2.png) 在自己的上一轮工程上移动 32 个矢量节点，核对节点变换和其他层数据。两侧底稿不同，不能据此给工具排速度名次。没有初稿创作和多日协作测试，本轮只验证接手改稿。
+Impasto 两组移动 54 个操作，其他层像素不变。[Klad](../finals/revision/klad2.png) 在自己的上一轮工程上移动 32 个矢量节点，核对节点变换和其他层数据。两侧底稿不同，不能据此给工具排速度名次。没有初稿创作和多日协作测试，本轮只验证接手改稿。
 
-[两版提示、任务和用量](trials/revision/runs.json) · [核对结果](trials/revision/checks.json) · [复核程序](../benchmarks/revision_trial.py)。将工程包解压至 DIR，在已安装项目并可执行 Klad 1.0.4 的环境运行 `python benchmarks/revision_trial.py DIR/edits DIR/original OUT --klad klad`。
+[两版提示、任务和用量](../evidence/revision/runs.json) · [核对结果](../evidence/revision/checks.json) · [复核程序](../../benchmarks/revision_trial.py)。将工程包解压至 DIR，在已安装项目并可执行 Klad 1.0.4 的环境运行 `python benchmarks/revision_trial.py DIR/edits DIR/original OUT --klad klad`。

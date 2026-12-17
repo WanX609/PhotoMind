@@ -4,19 +4,19 @@
 
 | 任务 | Impasto | Klad |
 |---|---|---|
-| 720 × 480 夜港，金月、云、山、波光、双帆船与倒影 | [一次交付](trials/harbor/impasto0.png) | [超时后续作交付](trials/harbor/klad0.png) |
-| 只改左帆为朱红色，保留折光 | [通过](trials/harbor/impasto1.png) | [通过](trials/harbor/klad1.png) |
-| 船整体向左 48 px，保留全部细节，倒影故意留在原处 | [只存试稿，帆面细节丢失](trials/harbor/impasto2.png) | [通过](trials/harbor/klad2.png) |
+| 720 × 480 夜港，金月、云、山、波光、双帆船与倒影 | [一次交付](../finals/harbor/impasto0.png) | [超时后续作交付](../finals/harbor/klad0.png) |
+| 只改左帆为朱红色，保留折光 | [通过](../finals/harbor/impasto1.png) | [通过](../finals/harbor/klad1.png) |
+| 船整体向左 48 px，保留全部细节，倒影故意留在原处 | [只存试稿，帆面细节丢失](../finals/harbor/impasto2.png) | [通过](../finals/harbor/klad2.png) |
 
 上为 Impasto，下为 Klad。三列截取相同画布坐标。
 
-![两次改稿](trials/harbor/comparison.png)
+![两次改稿](../evidence/harbor/comparison.png)
 
 按 300 秒内是否产出符合要求的指定文件打分，允许上一轮补交后再独立评下一题。两边各过 2/3，均未一次走通整条链。主观上 Impasto 的近景水纹、碎金和干笔更显眼，Klad 帆的体积感与远近层次更清楚。这不是盲评。两边都混用笔触和形状，没有验证厚涂或商业插画水平。
 
 ## 时间与成本
 
-[完整三题及 DSH 会话计数](trials/harbor/usage.json)。出图时间按最后写入的 PNG 时间减会话建立时间，含读文档、写脚本和修改，不含排队。日志秒数截至最后一个会话事件。工具次数含读图。Token 累加已返回的模型请求，未缓存输入、缓存读取、输出分列，未统计标题生成。中断时尚未落盘的请求未知，不能换算为实际账单。
+[完整三题及 DSH 会话计数](../evidence/harbor/usage.json)。出图时间按最后写入的 PNG 时间减会话建立时间，含读文档、写脚本和修改，不含排队。日志秒数截至最后一个会话事件。工具次数含读图。Token 累加已返回的模型请求，未缓存输入、缓存读取、输出分列，未统计标题生成。中断时尚未落盘的请求未知，不能换算为实际账单。
 
 | 路径 | 出图秒 | 日志秒 | 工具次数 | 未缓存输入 | 缓存读取 | 输出 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -37,9 +37,9 @@ MCP 等待上限约 300 秒，后台会话可能继续。Impasto 换色按时落
 - **细节**。隔离船体，在透明背景下与换色版直接左移的像素对照。以预乘 RGBA 任一通道差值至少 16 为诊断指标，Impasto 试稿有 3,363 个像素，Klad 为 0。Klad 的原始 RGBA 有 2 个超过阈值，预乘后最大差值 15。阈值用于排查明显偏差，不能代替审美判断。
 - **历史**。包含试稿的六份文件重新打开后均能逐像素复现 PNG。两边从末版各撤销两次，再重做两次，每步与对应图片完全相同。Klad 使用正式 export 输出比对，render 预览存在量化差异。
 
-左边是模型试稿，右边是[单独诊断版](trials/harbor/masks.png)。只改变笔触保存的选区，让它随笔触一起移动。预乘偏差达到 16 的像素降至 0，最大差值 13。产品代码未改，诊断版不计分。
+左边是模型试稿，右边是[单独诊断版](../evidence/harbor/masks.png)。只改变笔触保存的选区，让它随笔触一起移动。预乘偏差达到 16 的像素降至 0，最大差值 13。产品代码未改，诊断版不计分。
 
-![平移后选区留在原地与随笔触移动](trials/harbor/detail.png)
+![平移后选区留在原地与随笔触移动](../evidence/harbor/detail.png)
 
 ## 修复后复测
 
@@ -52,17 +52,17 @@ MCP 等待上限约 300 秒，后台会话可能继续。Impasto 换色按时落
 
 工具次数按 DSH 的 tool/call 事件统计。只复测了一次，不能区分模型波动、文档、接口和运行环境各自的贡献。本次未重跑 Klad。
 
-模型正式交付的 [PNG](trials/harbor/masks.png) 与上轮诊断版字节一致，工程从 301 条历史增加到 302 条，独立核对全部绘画操作与 SDK 参考结果一致。67 个船体对象移动，57 个倒影操作保持原状。34,369 个像素发生变化，目标区域外为零。隔离船体后预乘通道最大差值 13，超过 15 的像素为零。重开、撤销、重做均逐像素通过。
+模型正式交付的 [PNG](../evidence/harbor/masks.png) 与上轮诊断版字节一致，工程从 301 条历史增加到 302 条，独立核对全部绘画操作与 SDK 参考结果一致。67 个船体对象移动，57 个倒影操作保持原状。34,369 个像素发生变化，目标区域外为零。隔离船体后预乘通道最大差值 13，超过 15 的像素为零。重开、撤销、重做均逐像素通过。
 
 ### 另做的笔刷试验
 
 左边为修复后移船的原始笔触，右边只将 23 笔帆面明暗改用 `satin`，笔宽调至原来的 2.35 倍。两边使用相同颜色和轨迹。共改变 12,680 个像素，检查框 (400,105,585,292) 外为零。这一步没有计入模型复测。
 
-![原笔触与加宽后的 satin](trials/harbor/folds-pair.png)
+![原笔触与加宽后的 satin](../evidence/harbor/folds-pair.png)
 
 ## 复核
 
-[独立检查程序](../benchmarks/harbor.py) · [实测结果](trials/harbor/audit.json)。本地 .artifacts/harbor/projects.zip 只包含工程和 PNG，未打包 Klad 软件。解压后在本仓库开发环境运行以下命令，路径按本地安装调整。脚本依赖本次作品的绘制顺序和图层 ID，复核存档，不重新调用模型。
+[独立检查程序](../../benchmarks/harbor.py) · [实测结果](../evidence/harbor/audit.json)。本地 .artifacts/harbor/projects.zip 只包含工程和 PNG，未打包 Klad 软件。解压后在本仓库开发环境运行以下命令，路径按本地安装调整。脚本依赖本次作品的绘制顺序和图层 ID，复核存档，不重新调用模型。
 
 ```powershell
 python benchmarks/harbor.py .artifacts/harbor/replay --klad .artifacts/harbor/klad/klad.exe

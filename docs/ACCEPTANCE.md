@@ -7,7 +7,7 @@
 | 人类观看 Agent 画画 | 长批次出现暂存画面，异常时回退。断开后继续作画，重连能取到新版本。查看器只读，支持图层、取色、时间轴与父版本对比 | [观看说明](VIEWER.md)、[HTTP 测试](../tests/test_viewer.py)、[浏览器实测脚本](../benchmarks/browser.py) |
 | 重画后仍可接手 | 3,000 笔树冠换成 2,000 笔，两笔独立高光的 ID、顺序与参数保持不变。跨会话撤销和重做后背景与树干的线性通道完全一致 | [三种观看条件各 3 次](canopy-workflow.json)、[可重开的工程](../gallery/canopy.impasto) |
 | 交给人类继续编辑 | 六份原生工程的 PSD、ORA 内嵌合成均与 PNG 相同。在 Photoshop 24.5 中打开全部 PSD，并实测树冠移层、隐藏、嵌套组、中文名和蒙版 | [格式与实测](EXPORT.md)、[逐幅数据](handoffs.json)、[移层结果](photoshop.json) |
-| 让现有 Agent 自主选择工具 | Python、CLI、可选 stdio MCP 共用同一工程。实际子进程完成 MCP 初始化和 15 个工具的往返。六次外部 Agent 局部修改均只新增一条修订，交付物独立解码通过 | [接入](INTEGRATION.md)、[MCP 客户端测试](../tests/test_mcp.py)、[外部试用](AGENT_TRIALS.md) |
+| 让现有 Agent 自主选择工具 | Python、CLI、可选 stdio MCP 共用同一工程。实际子进程完成 MCP 初始化和 15 个工具的往返。六次外部 Agent 局部修改均只新增一条修订，交付物独立解码通过 | [接入](INTEGRATION.md)、[MCP 客户端测试](../tests/test_mcp.py)、[外部试用](../experiments/reports/AGENT_TRIALS.md) |
 | 可选地检查改画范围 | 《末班渡轮》从指定点的 31 个候选找到一笔与一个色块。小框因框外 273 个像素改变被拒绝，原工程摘要未变。扩大至眼睛后框内改变 1,179 个像素，框外 0 个，提交图与试画一致 | [局部试画](../examples/try_eye.ps1)、[试去数据](trace-eye.json) |
 | 从空白画布画到分层成品 | [《锦池》](../gallery/koi.png)有 40,028 笔、23 个绘画层、3 个组、4 个蒙版和 52 个修订。末次修改提亮一处眼睛高光，框内 93 个像素改变，框外 0 个 | [工程](../gallery/koi.impasto)、[绘画程序](../examples/koi.py)、[实测](koi.json)、[其他作品](gallery.json) |
 
@@ -15,7 +15,7 @@
 
 [前后各三轮的测量](OPTIMIZATION.md)覆盖稠密和稀疏两种画布。4096 × 3072、16 个稀疏图层首次生成缩略图的中位用时从 705 ms 降到 84 ms，PSD 导出从 532 ms 降到 219 ms。2048 × 1536 满幅底色和 8,192 笔的图像，缓存合成结果读回从 14.05 ms 降到 5.34 ms。两种场景的显示、线性读回、图层和预览摘要与优化前一致。场景差异会影响加速幅度。
 
-[命令行试用](AGENT_TRIALS.md)中，前 3 次有 2 次靠图层顺序推断标签。增加默认标签摘要和按名操作后又试 3 次，Agent 自报 CLI 调用次数的中位数从 32 降到 23。没有测到 Token 数，未做同预算的 Klad 对照或商业画质盲评。
+[命令行试用](../experiments/reports/AGENT_TRIALS.md)中，前 3 次有 2 次靠图层顺序推断标签。增加默认标签摘要和按名操作后又试 3 次，Agent 自报 CLI 调用次数的中位数从 32 降到 23。没有测到 Token 数，未做同预算的 Klad 对照或商业画质盲评。
 
 ## 如何复验
 

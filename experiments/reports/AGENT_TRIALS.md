@@ -26,13 +26,13 @@
 |---|---:|---:|---|---:|
 | A | 255 秒超时 | 未知 | 无工程 | — |
 | B | 255 秒超时 | 未知 | 无工程 | — |
-| C | 171.056 秒 | 0.46 秒 | [工程](trials/forest-c.impasto) · [复核](trials/forest-c.json) | 43,203 |
-| D | 231.884 秒 | 0.39 秒 | [工程](trials/forest-d.impasto) · [复核](trials/forest-d.json) | 7,452 |
-| E | 254.604 秒 | 0.80 秒 | [工程](trials/forest-e.impasto) · [复核](trials/forest-e.json) | 70,402 |
+| C | 171.056 秒 | 0.46 秒 | [工程](../projects/forest/forest-c.impasto) · [复核](../evidence/forest/forest-c.json) | 43,203 |
+| D | 231.884 秒 | 0.39 秒 | [工程](../projects/forest/forest-d.impasto) · [复核](../evidence/forest/forest-d.json) | 7,452 |
+| E | 254.604 秒 | 0.80 秒 | [工程](../projects/forest/forest-e.impasto) · [复核](../evidence/forest/forest-e.json) | 70,402 |
 
 | C | D | E |
 |---|---|---|
-| ![C，红黄树冠](trials/forest-c.png) | ![D，树叶与天空同色](trials/forest-d.png) | ![E，斑驳金叶](trials/forest-e.png) |
+| ![C，红黄树冠](../finals/forest/forest-c.png) | ![D，树叶与天空同色](../finals/forest/forest-d.png) | ![E，斑驳金叶](../finals/forest/forest-e.png) |
 
 三次交付均自报读取说明、写脚本、运行各用一次工具，Python 程序一次成功。五次中只有 C 在 210 秒内返回，D 和 E 超过提示中的预算。A、B 被工具终止，没留下可供判断的脚本，无法归因于具体 API。Token 用量未知。这是小样本可用性测试，不能据此估计普遍成功率、模型画质上限或对 Klad 的优势。
 
@@ -46,7 +46,7 @@
 
 ```powershell
 foreach ($id in 'c', 'd', 'e') {
-    .\.venv\Scripts\python.exe benchmarks/workflow.py "docs/trials/forest-$id.impasto"
+    .\.venv\Scripts\python.exe benchmarks/workflow.py "experiments/projects/forest/forest-$id.impasto"
 }
 ```
 
@@ -61,7 +61,7 @@ foreach ($id in 'c', 'd', 'e') {
 
 ## 0.8 命令行试用与调整
 
-另做 6 次 DSH 独立调用。每次从同一份[树冠工程](../gallery/canopy.impasto)副本开始，只准使用 PowerShell、`impasto --help`、`reference` 和各子命令。无 Skill、项目文档或源码。任务是只平移“高光”标签对应的两笔，位移 (16, -9)，一次提交，核查像素差异，撤销和重做，然后交付原生工程、PNG 和分层 PSD。提示给 180 秒，工具上限 235 秒。
+另做 6 次 DSH 独立调用。每次从同一份[树冠工程](../../gallery/canopy.impasto)副本开始，只准使用 PowerShell、`impasto --help`、`reference` 和各子命令。无 Skill、项目文档或源码。任务是只平移“高光”标签对应的两笔，位移 (16, -9)，一次提交，核查像素差异，撤销和重做，然后交付原生工程、PNG 和分层 PSD。提示给 180 秒，工具上限 235 秒。
 
 | 轮次 | 命令行入口 | DSH 总时间 / 秒 | Agent 自报 CLI 调用 | Agent 自报工具调用 | 独立复核 |
 |---|---|---:|---:|---:|---|
@@ -74,4 +74,4 @@ foreach ($id in 'c', 'd', 'e') {
 
 A、B 未发现 `info --tags`，根据树冠层恰有两笔批次外高光推断了目标。工程更复杂时这种猜测有误改风险。补充默认成员摘要、显式查询与按标签编辑后，三次自报 CLI 调用中位数由 32 降至 23。C、F 分别遇到一次 Shell 路径错误并自行改正。调用数来自各次回复，时长来自 DSH，Token 用量未知。后组期间本机也在构建和调优渲染器，未固定模型端缓存或调度。六次观察适合发现接口问题，无法隔离每项变化对速度的贡献。
 
-[独立校验器](../benchmarks/cli_trial.py)从原版工程按标签执行一次预期变换，比较含图层、画笔、笔触、标签与资源引用的整棵内容树摘要，并核对原有 8 条历史、一次新增提交、撤销和重做。每轮解码 PNG、PSD 内嵌合成和三个独立图层。六份结果均与预期一致，合成图改变 810 个像素，边界为 [518,125,564,155)，最大通道差 133。[逐轮数据](cli-trials.json)仅存验证记录，重复的二进制作品留在本地。
+[独立校验器](../../benchmarks/cli_trial.py)从原版工程按标签执行一次预期变换，比较含图层、画笔、笔触、标签与资源引用的整棵内容树摘要，并核对原有 8 条历史、一次新增提交、撤销和重做。每轮解码 PNG、PSD 内嵌合成和三个独立图层。六份结果均与预期一致，合成图改变 810 个像素，边界为 [518,125,564,155)，最大通道差 133。[逐轮数据](../evidence/forest/cli-trials.json)仅存验证记录，重复的二进制作品留在本地。

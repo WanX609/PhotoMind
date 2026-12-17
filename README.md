@@ -1,5 +1,7 @@
 # Impasto
 
+[绘画实验索引](experiments/README.md) · [工程](experiments/projects/) · [实验报告](experiments/reports/) · [成稿 PNG](experiments/finals/) · [过程与数据](experiments/evidence/)
+
 让已有的 Agent 用 Python 逐笔画画。可以先取色、写一个过程生成一万笔，再对着局部预览精修一笔。每笔、图层、资源和撤销历史都能保存。无需 GPU、图形界面、模型密钥或绘画 Skill。
 
 按需查用法可直接运行 `impasto reference stroke gouache ribbon` 或在 Python 中调用 `impasto.reference("stroke", "gouache", "ribbon")`，只返回所选方法和笔刷参数。见[沿形体排笔](docs/SDK.md#沿形体排笔)。
@@ -23,19 +25,19 @@
 
 运行 `python examples/koi.py --layered` 可在 `.artifacts/koi/` 下另建一份原生工程、PNG、PSD 和 OpenRaster。用 `impasto view gallery/koi.impasto` 回看各阶段。
 
-[《迎风》人物插画实验](docs/WINDWARD.md) · 对照 Impasto 和 Klad 的厚涂与日系六轮改稿，查看终稿、五官细节和同路径换笔尖的效果。
+[《迎风》人物插画实验](experiments/reports/WINDWARD.md) · 对照 Impasto 和 Klad 的厚涂与日系六轮改稿，查看终稿、五官细节和同路径换笔尖的效果。
 
 ## 快速改稿
 
-[《迎风》再改五轮](docs/SECOND_LOOK.md) · 观察 Agent 是否会主动修正人物结构，查看前后对照和单独移动鼻尖的试稿。
+[《迎风》再改五轮](experiments/reports/SECOND_LOOK.md) · 观察 Agent 是否会主动修正人物结构，查看前后对照和单独移动鼻尖的试稿。
 
 [一页改稿速查](docs/QUICK_EDIT.md) · 用 `f=c.focus((20,20,120,100))` 框选完整路径，`f.image()` 同时看全图、局部和隐藏选中对象后的局部。用 `d=f.trial((5,-2))` 在独立副本试移，`f.image(d)` 看效果。也可用 [CLI 和 MCP](docs/INTEGRATION.md#框选与试移)。
 
-[《晚灯》第二次六轮实验](docs/AFTERLIGHT.md)记录了新渐变、断续笔触和原位调色的使用情况，另附同一批笔触在新旧笔尖下的局部对照。[光色与笔触 API](docs/SDK.md#光色和笔触)
+[《晚灯》第二次六轮实验](experiments/reports/AFTERLIGHT.md)记录了新渐变、断续笔触和原位调色的使用情况，另附同一批笔触在新旧笔尖下的局部对照。[光色与笔触 API](docs/SDK.md#光色和笔触)
 
-画室右上角的「提示词」可编辑、复制、恢复默认和保存。默认不附加到 Agent 参考信息。见[画室设置](docs/VIEWER.md#绘画提示词)和[分层改稿实验](docs/REVISION_TRIAL.md)。
+画室右上角的「提示词」可编辑、复制、恢复默认和保存。默认不附加到 Agent 参考信息。见[画室设置](docs/VIEWER.md#绘画提示词)和[分层改稿实验](experiments/reports/REVISION_TRIAL.md)。
 
-[《晚灯》六轮对照](docs/LONG_TRIAL.md) · [连续改稿 API](docs/SDK.md#连续改稿)。用 `c.activate("远山")` 复用层，`c.layer("天光", below="远山")` 插入新层。改前记下 `v = c.version`，改后用 `info, strip = c.review_changes(v)` 看前后与差异。误删可在草稿上用 `d.restore_layer_content("远山", v)` 恢复该层的全部绘制内容。
+[《晚灯》六轮对照](experiments/reports/LONG_TRIAL.md) · [连续改稿 API](docs/SDK.md#连续改稿)。用 `c.activate("远山")` 复用层，`c.layer("天光", below="远山")` 插入新层。改前记下 `v = c.version`，改后用 `info, strip = c.review_changes(v)` 看前后与差异。误删可在草稿上用 `d.restore_layer_content("远山", v)` 恢复该层的全部绘制内容。
 
 ```python
 from impasto import Canvas
@@ -134,7 +136,7 @@ c.save("breeze.impasto")
 ## 让程序读画布、重画和精修
 
 - `c.stroke(path, color, size, brush="ink")` 返回稳定 ID。点列是 `(x, y)` 或 `(x, y, pressure)`，压力为 0 到 1。单个点也能盖印。颜色用 CSS 字符串或 RGB(A) 整数。尺寸为直径，单位是画布像素。
-- 画布料折光可试 `brush="satin"`，大面积薄涂可试 `brush="glaze"`。[同轨迹笔刷对照](docs/trials/harbor/swatches.png)
+- 画布料折光可试 `brush="satin"`，大面积薄涂可试 `brush="glaze"`。[同轨迹笔刷对照](experiments/evidence/harbor/swatches.png)
 - 勾轮廓可以用 `geometry.path("M20 40 Q60 5 90 50 L40 80 Z")`，返回坐标点列。硬边色块用 `polygon`，想保留可修改的排笔可用 `ids = c.brush_fill(path, "#8b431e", 22, end_color="#f5d05a", brush="oil", direction=65, bend=18, pitch=5)`。也可以用 `with c.selection(c.lasso(path, feather=2)):` 在轮廓内自由落笔。[完整示例](docs/SDK.md#用同一条轮廓勾线选区和排笔)
 - `c.strokes(paths, colors, sizes, brush="filbert", seed=7)` 接受 `N × P × 2/3/4/6/7` 数组，每笔 P 个点。颜色和尺寸可以统一或逐笔提供。返回 N 个 ID。不同长度的轨迹可在 `with c.batch("名字"):` 中循环调用 `stroke`。
 - `c.fill(color)` 铺底，`c.ellipse(cx,cy,rx,ry,color)` 画椭圆，`c.polygon(points,color)` 画封闭色块。`c.flood(x,y,color,tolerance=0)` 按连通像素填色。`c.erase(path,size)` 擦去目标层内容。
@@ -149,7 +151,7 @@ c.save("breeze.impasto")
 
 改稿时先用 `c.operations(layer, details=True)` 看起止点、颜色和选区标记。各类对象都可通过 `c.inspect(id)["points"][:, :2]` 读取坐标。移动时会带走对象的选区，传 `move_selection=False` 可固定选区。记下 `before = c.snapshot(only=ids)`，移动后用 `before.changes(c.snapshot(only=ids), translate=(-48, 0), tolerance=15)` 检查左移 48 像素后有多少细节变化。[改稿验收示例](docs/SDK.md#检查平移后的细节)
 
-取到的颜色可以作为调色起点。直接把原色画回同一位置，成千上万笔也可能看不见。可以先看 `c.image(max_side=512)`，或用 `c.snapshot(without=ids)` 比较一组笔触对最终画面的影响。见[真实 Agent 试用](docs/AGENT_TRIALS.md)和[树冠示例](examples/canopy.py)。
+取到的颜色可以作为调色起点。直接把原色画回同一位置，成千上万笔也可能看不见。可以先看 `c.image(max_side=512)`，或用 `c.snapshot(without=ids)` 比较一组笔触对最终画面的影响。见[真实 Agent 试用](experiments/reports/AGENT_TRIALS.md)和[树冠示例](examples/canopy.py)。
 
 ## 实际改一处
 
@@ -175,7 +177,7 @@ c.image((610, 600, 905, 829)).save("eye.png")
 
 ## 继续阅读
 
-[画笔样张](gallery/brushes.png) · [SDK 细节](docs/SDK.md) · [工作流验收](docs/ACCEPTANCE.md) · [性能优化](docs/OPTIMIZATION.md) · [外部 Agent 试用](docs/AGENT_TRIALS.md) · [早期原型数据](docs/VALIDATION.md) · [架构](ARCHITECTURE.md) · [设计方向](DESIGN.md) · [依赖和素材](docs/DEPENDENCIES.md)
+[画笔样张](gallery/brushes.png) · [SDK 细节](docs/SDK.md) · [工作流验收](docs/ACCEPTANCE.md) · [性能优化](docs/OPTIMIZATION.md) · [外部 Agent 试用](experiments/reports/AGENT_TRIALS.md) · [早期原型数据](docs/VALIDATION.md) · [架构](ARCHITECTURE.md) · [设计方向](DESIGN.md) · [依赖和素材](docs/DEPENDENCIES.md)
 
 ```powershell
 cargo test --locked
