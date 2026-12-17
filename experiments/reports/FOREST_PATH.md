@@ -1,5 +1,15 @@
 # 林中小径 · 规划、落笔与接手改稿
 
+## 补测 · Klad 把时间花在哪儿了？
+
+[左边移除覆画层，右边保留](../evidence/forestpath/klad-over.png) · [移除后的原图](../evidence/forestpath/klad-no-over.png) · [计时](../evidence/forestpath/paintover.json)
+
+在第六稿副本中只移除 l17 BrokenColour 后重新导出。第五轮共增加 51,187 笔，单独的覆画层贡献 46,611 笔，全画最终 59,680 笔。这个对照展示整层的作用，无法单独归因于笔尖。
+
+在第五稿副本去掉该层后重建，复跑 `paintover --sizes 28,13,6 --threshold 4 --brush oil-load --curve 0.68 --length 1,4`，同样生成 46,611 笔，耗时 49.052 秒，导出另用 0.832 秒。它沿原图色块分三档铺笔。Klad 随附 SKILL.md 有类似示例，可能影响选法。没有做移除提示的对照。
+
+第四到第五稿间隔约 77 秒和 31 秒，差 46 秒，接近两边六轮总耗时差 45 秒。单次复跑可以解释这次差距的量级，无法推断两款软件的一般速度。
+
 [旧版 Impasto](../finals/forestpath/baseline.png) · [新版 Impasto](../finals/forestpath/impasto.png) · [Klad](../finals/forestpath/klad.png) · [无参考绘画随笔](WORLD_WITHOUT_REFERENCES.md)
 
 ![从上至下为旧版、新版、Klad](../evidence/forestpath/comparison.png)

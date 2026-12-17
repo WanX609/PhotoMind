@@ -1,6 +1,6 @@
 # Impasto
 
-[最新实验 · 林中小径，计划与实画](experiments/reports/FOREST_PATH.md) · [三幅成稿](experiments/evidence/forestpath/comparison.png) · [绘画速查](docs/QUICK_PAINT.md)
+[林中改光](experiments/reports/DAYBREAK.md) · [Klad 覆画对照](experiments/reports/FOREST_PATH.md) · [绘画速查](docs/QUICK_PAINT.md) · [工具清单](docs/TOOLS.md) · [自建工具](docs/KIT.md) · [实验归档指南](experiments/GUIDE.md)
 
 [绘画实验索引](experiments/README.md) · [工程](experiments/projects/) · [实验报告](experiments/reports/) · [成稿 PNG](experiments/finals/) · [过程与数据](experiments/evidence/)
 

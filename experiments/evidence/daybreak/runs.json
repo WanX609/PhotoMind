@@ -1,0 +1,36 @@
+{
+  "winter": {
+    "model": "gpt-6.3-astra",
+    "seconds": 122.7,
+    "uncached_input": 11981,
+    "output": 2496,
+    "cache_read": 336060,
+    "images": 4,
+    "method_mentions": [
+      "delete",
+      "find",
+      "operations",
+      "save",
+      "shade",
+      "stroke",
+      "update"
+    ]
+  },
+  "rain": {
+    "model": "gpt-6.3-astra",
+    "seconds": 125.4,
+    "uncached_input": 10380,
+    "output": 2515,
+    "cache_read": 352906,
+    "images": 4,
+    "method_mentions": [
+      "find",
+      "operations",
+      "recolor",
+      "save",
+      "shade",
+      "stroke",
+      "update"
+    ]
+  }
+}
