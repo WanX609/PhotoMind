@@ -105,7 +105,7 @@ class Op:
             return np.frombuffer(self.data, dtype="<f4", offset=HEADER.size).reshape(-1, 7)
         if self.kind == "polygon":
             return self.args[0]
-        if self.kind == "gradient":
+        if self.kind in ("gradient", "shade"):
             return self.args[:2]
         if self.kind == "raster":
             (x, y), (w, h), _, *frame = self.args
@@ -124,6 +124,14 @@ class Op:
             result.update(color=(r, g, b, a), size=size)
         elif self.kind == "polygon":
             result["color"] = self.args[1]
+        elif self.kind == "shade":
+            result.update(
+                stops=self.args[2],
+                radial=self.args[3],
+                aspect=self.args[4],
+                grain=self.args[5],
+                seed=self.args[6],
+            )
         return result
 
     def info(self):

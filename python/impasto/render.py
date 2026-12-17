@@ -131,6 +131,8 @@ class Renderer:
                 old = s.fork() if op.selection is not None else None
                 if kind == "gradient":
                     s.ramp(*op.args, lock)
+                elif kind == "shade":
+                    s.shade(*op.args, lock)
                 elif kind == "polygon":
                     s.fill_path(*op.args, lock)
                 elif kind == "raster":

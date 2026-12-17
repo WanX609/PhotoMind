@@ -60,6 +60,8 @@ class Plan:
             raise ValueError("JPEG background must be opaque")
         self.size = doc.size
         self.renderer = doc._renderer
+        if layer is not None:
+            layer = doc.layer_id(layer, revision=revision)
         self.layer = layer
         self.fmt = fmt
         self.policy = policy

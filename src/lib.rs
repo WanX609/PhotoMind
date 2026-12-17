@@ -250,6 +250,35 @@ impl Surface {
         py.allow_threads(|| self.gradient(a, b, unpack(&start), unpack(&end), radial, lock));
         Ok(())
     }
+    #[allow(clippy::too_many_arguments)]
+    fn shade(
+        &mut self,
+        py: Python<'_>,
+        a: (f32, f32),
+        b: (f32, f32),
+        stops: Vec<(f32, [u8; 4])>,
+        radial: bool,
+        aspect: f32,
+        grain: f32,
+        seed: u32,
+        lock: bool,
+    ) -> PyResult<()> {
+        check(coords(a) && coords(b) && a != b, "invalid shade endpoints")?;
+        check(
+            (2..=256).contains(&stops.len())
+                && stops[0].0 == 0.
+                && stops.last().unwrap().0 == 1.
+                && stops.windows(2).all(|pair| pair[0].0 < pair[1].0),
+            "invalid shade stops",
+        )?;
+        check(
+            (0.01..=100.).contains(&aspect) && (0.0..=1.).contains(&grain),
+            "invalid shade options",
+        )?;
+        let palette: Vec<_> = stops.iter().map(|(t, rgba)| (*t, unpack(rgba))).collect();
+        py.allow_threads(|| self.shade_pixels(a, b, &palette, radial, aspect, grain, seed, lock));
+        Ok(())
+    }
     fn fill_path(
         &mut self,
         py: Python<'_>,

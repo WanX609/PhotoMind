@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections import defaultdict
 from collections.abc import Iterable
@@ -19,6 +20,21 @@ from .geometry import path as sample_path
 from .mesh import Mesh
 from .model import Op, point, rect, stroke_array, stroke_op, uid
 from .model import color as rgba
+
+
+def _palette(stops):
+    if isinstance(stops, str) or not 2 <= len(stops) <= 256:
+        raise ValueError("provide 2 to 256 colors or (position,color) pairs")
+    explicit = not isinstance(stops[0], str) and len(stops[0]) == 2
+    pairs = stops if explicit else [(i / (len(stops) - 1), c) for i, c in enumerate(stops)]
+    result = tuple((float(np.float32(t)), rgba(c)) for t, c in pairs)
+    if (
+        result[0][0] != 0
+        or result[-1][0] != 1
+        or not all(a[0] < b[0] for a, b in itertools.pairwise(result))
+    ):
+        raise ValueError("stops must increase strictly from 0 to 1")
+    return result
 
 
 def _brush(value, settings):
@@ -229,6 +245,67 @@ class Drawing(Document):
             "gradient", self._renderer.full, (a, b, rgba(color1), rgba(color2), bool(radial)), layer
         )
 
+    def shade(
+        self, start, end, stops, *, inside=None, layer=None, radial=False, aspect=1, grain=0, seed=0
+    ):
+        """One editable multi-stop gradient. inside freezes a layer or mark's alpha and
+        defaults to painting on its layer. Radial aspect is perpendicular / axial radius."""
+        a, b = point(start), point(end)
+        if np.array_equal(np.float32(a), np.float32(b)):
+            raise ValueError("shade endpoints must differ")
+        if (
+            not 0.01 <= aspect <= 100
+            or not 0 <= grain <= 1
+            or type(seed) is not int
+            or not 0 <= seed < 2**32
+        ):
+            raise ValueError("invalid aspect, grain or seed")
+        if not radial and aspect != 1:
+            raise ValueError("aspect requires radial=True")
+        args = (a, b, _palette(stops), bool(radial), float(aspect), float(grain), seed)
+        if layer is not None:
+            layer = self.layer_id(layer)
+        if inside is None:
+            return self._shape("shade", self._renderer.full, args, layer)
+        if not isinstance(inside, str):
+            raise TypeError("inside needs a mark ID, layer ID or unique layer name")
+        # A batch can shade a mark it just created, before it has a committed block.
+        state = self._display_state()
+        key = next(
+            (
+                n.id
+                for n in state.nodes.values()
+                for block in n.blocks
+                for page in block.pages
+                if inside in page.lookup
+            ),
+            None,
+        )
+        if key is None:
+            key = self.layer_id(inside)
+            mask = self.silhouette(key)
+        else:
+            mask = self.silhouette(key, only=inside)
+        if not mask.any():
+            raise ValueError("empty silhouette")
+        with self.selection(mask):
+            return self._shape("shade", self._renderer.full, args, layer or key)
+
+    def recolor(self, ids, stops):
+        """Replace gradient colors in place, preserving selection, geometry and stacking."""
+        palette = _palette(stops)
+
+        def change(op):
+            if op.kind == "gradient":
+                return replace(
+                    op, kind="shade", args=(*op.args[:2], palette, op.args[4], 1.0, 0.0, 0)
+                )
+            if op.kind != "shade":
+                raise TypeError("recolor requires a shade or gradient")
+            return replace(op, args=(*op.args[:2], palette, *op.args[3:]))
+
+        self._modify(ids, change, "Recolor shading")
+
     def fill(self, color, *, layer=None):
         return self.gradient((0, 0), (1, 0), color, color, layer=layer)
 
@@ -265,6 +342,58 @@ class Drawing(Document):
 
     def copy(self, box=None, *, layer=None):
         return self.read(box, layer=layer).copy()
+
+    def broken_stroke(
+        self,
+        path,
+        color,
+        size=6,
+        *,
+        length=None,
+        spread=None,
+        brush="filbert",
+        seed=0,
+        layer=None,
+        **settings,
+    ):
+        """Follow a contour in irregular pressure-tapered touches, returning individual IDs."""
+        pts, knots = _rail(path)
+        size = float(size)
+        length = 4 * size if length is None else float(length)
+        spread = size * 0.35 if spread is None else float(spread)
+        if not 0.02 <= size <= 4096 or not 0.25 <= length <= 65536 or not 0 <= spread <= 4096:
+            raise ValueError("invalid size, length or spread")
+        arc = np.linalg.norm(np.diff(pts, axis=0), axis=1).sum()
+        n = math.ceil(arc / length)
+        if n > 16384:
+            raise ValueError("too many touches, increase length")
+        rng = np.random.default_rng(seed)
+        edges = np.r_[0.0, rng.uniform(0.45, 1.55, n).cumsum()]
+        edges /= edges[-1]
+        u = np.linspace(0, 1, 7)
+        t = edges[:-1, None] + np.diff(edges)[:, None] * (
+            rng.uniform(0.01, 0.14, (n, 1)) + u * rng.uniform(0.48, 0.85, (n, 1))
+        )
+        normal = np.diff(pts, axis=0)[np.searchsorted(knots, t[:, 3]) - 1, ::-1] * [-1, 1]
+        normal /= np.linalg.norm(normal, axis=1)[:, None]
+        offset = rng.uniform(-spread, spread, (n, 1)) + rng.uniform(
+            -0.25, 0.25, (n, 1)
+        ) * size * np.sin(np.pi * u)
+        paths = np.empty((n, len(u), 3))
+        paths[:, :, :2] = (
+            np.stack([np.interp(t, knots, col) for col in pts.T], axis=2)
+            + normal[:, None, :] * offset[:, :, None]
+        )
+        paths[:, :, 2] = rng.uniform(0.65, 1, (n, 1)) * (0.1 + 0.9 * np.sin(np.pi * u))
+        return self.strokes(
+            paths,
+            color,
+            size * rng.uniform(0.55, 1, n),
+            brush=brush,
+            seed=seed,
+            layer=layer,
+            **settings,
+        )
 
     def blend_edge(
         self,
@@ -529,6 +658,8 @@ class Drawing(Document):
 
     def operations(self, layer=None, *, box=None, batch=None, limit=None, offset=0, details=False):
         """Query candidates, not pixel attribution. Boxes can include brush padding."""
+        if layer is not None:
+            layer = self.layer_id(layer)
         node = self._node(layer, paint=True)
         if box is not None:
             x, y = point(box[:2])
@@ -676,7 +807,7 @@ class Drawing(Document):
             if mark.kind == "polygon":
                 path = tuple(move(mark.args[0]))
                 return replace(mark, args=(path, mark.args[1]), bbox=rect(path, 1))
-            if mark.kind == "gradient":
+            if mark.kind in ("gradient", "shade"):
                 a, b = map(point, move(mark.args[:2]))
                 if a == b:
                     raise ValueError("gradient endpoints coincide after transform")

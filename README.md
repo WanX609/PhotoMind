@@ -50,6 +50,10 @@ c.checkpoint("art.impasto")  # 写入工程，另存 art.preview.png 观察
 
 | 用途 | Python SDK |
 |---|---|
+| 多色标明暗、局部罩染 | `s = c.shade((0,0),(0,160), [(0,"#273655"),(.7,"#a28595"),(1,"#ffc494")], inside=shape_id, grain=.06)`。inside 可用单个对象 ID 或唯一层名，默认画在来源层。省略 inside 铺满当前选区或画布。 |
+| 椭圆光晕、调色 | `g = c.shade((90,60),(150,60), ["#fff8cadd","#ffa85866","#ff814400"], radial=True, aspect=.6)`。可用 `c.recolor(g, ["#ffefbcaa","#ffba6000"])` 原位换色。 |
+| 沿路径断续用笔，逐笔可改 | `ids = c.broken_stroke([(20,40),(90,34),(190,52)], "#d7b18c", 5, length=19, spread=3, brush="filbert", seed=42)` |
+| 同一局部对照多稿 | `c.review_versions([v1,v2,None],box=(0,0,200,160)).save("versions.png")`，None 为当前画面。 |
 | 沿两条同向开放曲线铺色，保留每一笔 | `ids = c.flow_fill("M20 20 Q0 60 20 100", "M75 20 Q120 60 75 100", ["#153050","#afdcff","#295381"], 12, brush="oil", pitch=3)` |
 | 观察局部，再看改稿前后 | 改前 `v = c.view((0,0,120,120), size=256)`，改后 `v.compare().save("check.png")`，用 `v = v.refresh()` 继续在新画面操作 |
 | 沿同层色块交界线湿混 | `ids = c.blend_edge([(45,20),(55,80)], 16, strength=.5)` |

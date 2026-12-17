@@ -223,6 +223,53 @@ impl Surface {
         });
     }
 
+    /// Project onto an oriented axis, preserving premultiplied alpha across transparent stops.
+    #[allow(clippy::too_many_arguments)]
+    pub fn shade_pixels(
+        &mut self,
+        a: (f32, f32),
+        b: (f32, f32),
+        stops: &[(f32, Pixel)],
+        radial: bool,
+        aspect: f32,
+        grain: f32,
+        seed: u32,
+        lock: bool,
+    ) {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let norm = 1.0 / (dx * dx + dy * dy).max(1e-10);
+        self.visit(self.clip, |x, y, row| {
+            let v = y as f32 + 0.5 - a.1;
+            for (i, p) in row.iter_mut().enumerate() {
+                let u = (x + i) as f32 + 0.5 - a.0;
+                let along = (u * dx + v * dy) * norm;
+                let t = if radial {
+                    let across = (v * dx - u * dy) * norm / aspect;
+                    (along * along + across * across).sqrt()
+                } else {
+                    along
+                }
+                .clamp(0., 1.);
+                let hi = stops.partition_point(|s| s.0 < t).max(1);
+                let (lo, c0) = stops[hi - 1];
+                let (end, c1) = stops[hi];
+                let mut color = lerp(c0, c1, (t - lo) / (end - lo));
+                if grain > 0. {
+                    // Canvas coordinates keep noise identical across tiles and partial redraws.
+                    let mut h = seed ^ (y as u32).wrapping_mul(0x9e3779b9) ^ (x + i) as u32;
+                    h = (h ^ (h >> 16)).wrapping_mul(0x7feb352d);
+                    h = (h ^ (h >> 15)).wrapping_mul(0x846ca68b);
+                    let gain = 1. + grain * (h as f32 / u32::MAX as f32 - 0.5);
+                    let alpha = color[3];
+                    for c in &mut color[..3] {
+                        *c = (*c * gain).min(alpha);
+                    }
+                }
+                *p = blend(*p, color, Mode::Normal, lock);
+            }
+        });
+    }
+
     /// Even-odd polygon scan conversion with four subrows and fractional horizontal coverage.
     pub fn polygon(&mut self, points: &[(f32, f32)], color: Pixel, lock: bool) {
         let top = points

@@ -291,6 +291,21 @@ class Canvas(Drawing):
         sheet.paste(shot.image(area, max_side=max_side), (2 * w + 8, 0))
         return sheet
 
+    def review_versions(self, revisions, *, box=None, max_side=320):
+        """Compare two to six versions in order at the same crop. None means current."""
+        if isinstance(revisions, str) or not 2 <= len(revisions) <= 6:
+            raise ValueError("choose 2 to 6 revisions")
+        if type(max_side) is not int or not 1 <= max_side <= 2048:
+            raise ValueError("max_side must be 1..2048")
+        area = _box(box, self.size)
+        for i, v in enumerate(revisions):
+            frame = self.image(area, revision=v, max_side=max_side)
+            if i == 0:
+                w, h = frame.size
+                sheet = Image.new("RGBA", ((w + 4) * len(revisions) - 4, h), "#28292d")
+            sheet.paste(frame, (i * (w + 4), 0))
+        return sheet
+
     def review_changes(self, before, *, after=None, box=None, max_side=384, tolerance=0):
         """Return exact RGBA8 statistics and a before / after / peak channel delta strip."""
         if type(max_side) is not int or not 1 <= max_side <= 2048:
@@ -407,6 +422,8 @@ class Canvas(Drawing):
                 node.blocks = [Block(tuple(keep))] if keep else []
             if wanted:
                 raise KeyError(f"unknown operations {sorted(wanted)!r}")
+        if layer is not None:
+            layer = self.layer_id(layer, revision=revision)
         surface = self._renderer.draw(state, layer, committed=committed)
         return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
 
@@ -429,6 +446,8 @@ class Canvas(Drawing):
                 x, y
             )
         state, committed = self._observation(revision, without)
+        if layer is not None:
+            layer = self.layer_id(layer, revision=revision)
         single = self._renderer.draw(state, layer, point=(x, y), committed=committed)
         return tuple(single.sample(0, 0))
 
@@ -448,7 +467,7 @@ class Canvas(Drawing):
         current = self.sample(x, y)
         candidates = []
         layers = (
-            [layer]
+            [self.layer_id(layer)]
             if layer is not None
             else [n["id"] for n in self.layers() if not n["group"] and not n.get("adjustment")]
         )

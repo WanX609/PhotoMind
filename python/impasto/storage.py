@@ -180,7 +180,7 @@ class _Reader:
                     or HEADER.unpack_from(payload)[0] * POINT.size != n - HEADER.size
                 ):
                     raise ValueError(f"invalid stroke record {key}")
-            elif kind in ("filter", "polygon", "gradient") and n == 0:
+            elif kind in ("filter", "polygon", "gradient", "shade") and n == 0:
                 payload = b""
             else:
                 raise ValueError(f"unknown or invalid operation {kind!r}")

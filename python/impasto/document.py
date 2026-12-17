@@ -324,6 +324,8 @@ class Document:
 
     def _new_node(self, name, parent, group, props, *, effect=None, above=None, below=None):
         self._ordinary()
+        if parent is not None:
+            parent = self.layer_id(parent)
         if above is not None and below is not None:
             raise ValueError("choose above or below")
         index = None
@@ -368,6 +370,8 @@ class Document:
     def configure(self, layer=None, **props):
         """Change name, visible, locked, opacity, mode, clip, mask or alpha_lock."""
         self._ordinary()
+        if layer is not None:
+            layer = self.layer_id(layer)
         allowed = {"name", "visible", "locked", "opacity", "mode", "clip", "mask", "alpha_lock"}
         if not props or props.keys() - allowed:
             raise ValueError(f"expected properties: {sorted(allowed)}")
@@ -404,6 +408,9 @@ class Document:
     def move_layer(self, layer, *, parent=None, index=None):
         """Move under a parent (None means root), index 0 is the bottom."""
         self._ordinary()
+        layer = self.layer_id(layer)
+        if parent is not None:
+            parent = self.layer_id(parent)
         with self._change("Move layer"):
             self._node(layer, write=True)
             target = self._children(parent, write=True)
@@ -419,6 +426,7 @@ class Document:
 
     def remove_layer(self, layer):
         self._ordinary()
+        layer = self.layer_id(layer)
         with self._change("Remove layer"):
             stack = [layer]
             removed = set()
@@ -516,6 +524,8 @@ class Document:
         raise KeyError(f"unknown operation {next(iter(wanted))!r}")
 
     def batches(self, layer=None):
+        if layer is not None:
+            layer = self.layer_id(layer)
         return [
             {"id": b.id, "name": b.name, "modified": b.modified, "count": len(b)}
             for b in self._node(layer).blocks
@@ -555,6 +565,8 @@ class Document:
 
     @contextmanager
     def _record(self, name, layer, replace, overwrite, base, request_id, retry):
+        if layer is not None:
+            layer = self.layer_id(layer)
         node = self._node(layer, write=True, paint=True)
         if not retry and base is not None and base != self.version:
             raise ConflictError("stale base revision")
@@ -637,6 +649,8 @@ class Document:
         return state
 
     def _target(self, key):
+        if key is not None and key not in self._state.nodes:
+            key = self.layer_id(key)
         if self._pending:
             layer = self._pending[0].layer
             if key is not None and key != layer:

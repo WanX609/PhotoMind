@@ -25,10 +25,12 @@ PAINT = frozenset(
         "brush_fill",
         "flow_fill",
         "blend_edge",
+        "broken_stroke",
         "bezier",
         "erase",
         "fill",
         "gradient",
+        "shade",
         "ellipse",
         "polygon",
         "flood",
@@ -45,6 +47,7 @@ ACTIONS = PAINT | frozenset(
         "move_layer",
         "remove_layer",
         "restore_layer_content",
+        "recolor",
         "tag",
         "update",
         "transform",
@@ -63,6 +66,7 @@ LOCAL_PATHS = {
     "polygon": "path",
     "brush_fill": "path",
     "blend_edge": "path",
+    "broken_stroke": "path",
 }
 
 
@@ -159,7 +163,7 @@ def _reference(value, names):
 
 
 def _resolve(fields, names, doc):
-    for field in ("parent", "layer", "ids", "above", "below"):
+    for field in ("parent", "layer", "ids", "above", "below", "inside"):
         if field not in fields:
             continue
         value = fields[field]
@@ -228,6 +232,7 @@ def _execute(doc, actions, files, base, *, batch=False):
                     "bezier",
                     "brush_fill",
                     "flow_fill",
+                    "broken_stroke",
                     "erase",
                     "update",
                 }:
