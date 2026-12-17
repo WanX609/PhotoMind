@@ -124,6 +124,29 @@ c.export("ribbon.png")
 
 `import_myb("brush.myb")` 读取 MyPaint JSON 的部分基础值。检查 `result.unmapped` 和 `result.fidelity` 后再使用 `result.brush`、`result.diameter`。不保证动态曲线、散布和拾色与原生 MyPaint 一致。尚未支持 ABR 或 Krita 预设。导入第三方笔刷前需要确认素材本身可被嵌入和交付。
 
+## 沿曲面铺色和局部修形
+
+两条开放曲线按相同方向提供，比如瓷瓶从口到底的左右边缘。引擎按各自弧长对齐，保留两侧折点，在中间插入过渡笔触。它不会推断三维形状。方向相反或边界交叉可能让笔触扭结。需要精确实底时可先用同轮廓铺色。
+
+```python
+from impasto import Canvas
+
+c = Canvas(160, 160)
+a = "M55 16 C65 66 6 62 48 142"
+b = "M105 16 C95 66 154 62 112 142"
+rows = c.flow_fill(a, b, ["#10375d", "#89cbea", "#276695", "#081f3c"],
+                   12, pitch=3, brush="oil", seed=5)
+v = c.view((10, 50, 90, 130), size=240)
+c.push(rows, center=(38, 90), delta=(-7, 3), radius=32)
+v.compare().save("shape.png")
+v = v.refresh()
+```
+
+- `flow_fill` 接收两个 M/L/Q/C 路径或点列。颜色表是跨笔触的 1–256 个等距色标，按行中心取色。间距依据两轨最宽处，收窄处会密集叠色。默认笔刷为 filbert，可用 `feather`、`wet`、`pickup` 和已有笔刷选项。超过 16,384 行或一百万个采样点时需简化曲线或增大间距。
+- `v.compare()` 左侧保留观察时的图像，右侧取当前合成，`v.refresh()` 获取同框新视图。两者都能指定 `layer`、`revision`、`only` 或 `without`，原视图的筛选条件不会自动继承。比较不会解除旧视图的写保护。也可以用 `v.brush_fill` 在局部坐标中排笔。
+- `push(ids, center, delta, radius)` 对笔触中心线、多边形和随笔保存的选区一起做局部推移，保留 ID、压力和笔径。拖动距离最多为半径的一半，较大位移可以分次做。保存的选区会重新采样，画布外的选区会裁掉。笔刷覆盖、湿混及后续合成可能影响圈外像素。位图、渐变、滤镜和图层蒙版不参与变形。撤销可恢复原始数据。
+- CLI/MCP 的 `flow_fill` 接受 `frame`，两条轨道的位置按预览换算。`push` 使用原画布坐标，只能在普通编辑中调用。
+
 ## 分层与图像操作
 
 - `group(name,parent=...)` 与 `layer(name,parent=...)` 返回 ID，只有新建绘画层时自动切换目标。`activate(id)` 切换目标，`move_layer(id,parent=None,index=0)` 移到底部，`remove_layer(id)` 连同子层一起移除。

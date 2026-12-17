@@ -171,6 +171,20 @@ class View:
         x, y = point((x, y))
         return self.box[0] + x * self.scale[0], self.box[1] + y * self.scale[1]
 
+    def refresh(self, *, layer=None, revision=None, without=None, only=None):
+        """Observe the same fractional frame again. Defaults to the current composite."""
+        snap = self._canvas.snapshot(layer=layer, revision=revision, without=without, only=only)
+        return View(self._canvas, snap, self.box, self.size)
+
+    def compare(self, **observation):
+        """Return a side-by-side RGBA image of the frozen frame and a fresh observation."""
+        current = self.refresh(**observation)
+        w, h = self.size
+        out = Image.new("RGBA", (2 * w, h))
+        out.paste(self._filtered())
+        out.paste(current._filtered(), (w, 0))
+        return out
+
     def to_local(self, x, y):
         """Map a canvas point back into this view, without rounding."""
         x, y = point((x, y))
@@ -214,6 +228,9 @@ class View:
 
     def polygon(self, path, *args, **kwargs):
         return self._write(self._canvas.polygon, path, *args, **kwargs)
+
+    def brush_fill(self, path, *args, **kwargs):
+        return self._write(self._canvas.brush_fill, path, *args, **kwargs)
 
 
 def _view_size(box, size):

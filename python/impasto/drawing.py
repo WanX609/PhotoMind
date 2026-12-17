@@ -15,6 +15,7 @@ from ._native import Surface
 from .brush import Brush
 from .document import Document, mask_bytes
 from .geometry import cubic, ellipse, transform
+from .geometry import path as sample_path
 from .model import Op, point, rect, stroke_array, stroke_op, uid
 from .model import color as rgba
 
@@ -82,6 +83,81 @@ def _warp_selection(mask, size, translate, scale, angle, origin):
         )
         .tobytes()
     )
+
+
+def _rail(points):
+    """Parameterize an open boundary by normalized arc length."""
+    if isinstance(points, str):
+        points = sample_path(points)
+    xy = np.array([point(p) for p in points])
+    if len(xy) < 2:
+        raise ValueError("each rail needs two distinct points")
+    lengths = np.linalg.norm(np.diff(xy, axis=0), axis=1)
+    xy = xy[np.r_[True, lengths > 0]]
+    if len(xy) < 2 or np.array_equal(xy[0], xy[-1]):
+        raise ValueError("use open rails with distinct endpoints")
+    arc = np.r_[0.0, lengths[lengths > 0].cumsum()]
+    return xy, arc / arc[-1]
+
+
+def _push_points(samples, center, delta, radius):
+    """Insert samples only where a segment intersects the deformation disk."""
+    pts = np.asarray(samples, dtype=float)
+    offset = pts[:, :2] - center
+    seg = np.diff(offset, axis=0)
+    length2 = (seg**2).sum(axis=1)
+    nearest = np.clip(-(seg * offset[:-1]).sum(axis=1) / np.maximum(length2, 1e-30), 0, 1)
+    hit = ((offset[:-1] + nearest[:, None] * seg) ** 2).sum(axis=1) < radius**2
+    if not hit.any() and not (np.sum(offset**2, axis=1) < radius**2).any():
+        return None
+    # Bound added samples even for a line whose endpoints lie far outside the brush.
+    indices = np.flatnonzero(hit & (length2 > (radius / 10) ** 2))
+    if len(pts) + len(indices) * 21 > 1_000_000:
+        raise ValueError("too many path samples after push")
+    if len(indices):
+        fraction = nearest[indices, None] + np.arange(-10, 11) * (radius / 10) / np.sqrt(
+            length2[indices, None]
+        )
+        idx, col = np.nonzero((fraction > 1e-8) & (fraction < 1 - 1e-8))
+        knots = np.sort(np.r_[np.arange(len(pts)), indices[idx] + fraction[idx, col]])
+        pts = np.stack([np.interp(knots, np.arange(len(pts)), ch) for ch in pts.T], axis=1)
+        offset = pts[:, :2] - center
+    else:
+        pts = pts.copy()
+    weight = np.maximum(0, 1 - (offset**2).sum(axis=1) / radius**2) ** 2
+    pts[:, :2] += weight[:, None] * delta
+    return pts
+
+
+def _push_mask(mask, size, center, delta, radius):
+    """Invert the radial displacement along the drag vector, then sample bilinearly."""
+    w, h = size
+    x, y = np.maximum(0, np.floor(center - radius).astype(int))
+    r, b = np.minimum(size, np.ceil(center + radius).astype(int))
+    if x >= r or y >= b:
+        return mask
+    src = np.frombuffer(mask, "u1").reshape(h, w)
+    dst = src.copy()
+    for top in range(y, b, 64):
+        yy, xx = np.mgrid[top : min(top + 64, b), x:r]
+        dx, dy = xx + 0.5 - center[0], yy + 0.5 - center[1]
+        low, high = np.zeros_like(dx), np.ones_like(dx)
+        for _ in range(23):
+            mid = (low + high) * 0.5
+            dist = (dx - mid * delta[0]) ** 2 + (dy - mid * delta[1]) ** 2
+            above = mid > np.maximum(0, 1 - dist / radius**2) ** 2
+            high[above] = mid[above]
+            low[~above] = mid[~above]
+        sx, sy = xx - low * delta[0], yy - low * delta[1]
+        ix, iy = np.floor(sx).astype(int), np.floor(sy).astype(int)
+        fx, fy = sx - ix, sy - iy
+        result = np.zeros_like(dx)
+        for i, wx in enumerate([1 - fx, fx]):
+            for j, wy in enumerate([1 - fy, fy]):
+                valid = (ix + i >= 0) & (ix + i < w) & (iy + j >= 0) & (iy + j < h)
+                result[valid] += (wx * wy)[valid] * src[iy[valid] + j, ix[valid] + i]
+        dst[top : top + len(yy), x:r] = np.rint(result).astype("u1")
+    return dst.tobytes()
 
 
 class Drawing(Document):
@@ -290,6 +366,64 @@ class Drawing(Document):
                 paths, colors, diameter, brush=brush, layer=layer, seed=seed, **settings
             )
 
+    def flow_fill(
+        self,
+        start,
+        end,
+        colors,
+        size=24,
+        *,
+        pitch=None,
+        brush="filbert",
+        feather=0,
+        layer=None,
+        seed=0,
+        **settings,
+    ):
+        """Paint from one open rail toward a second, following both curves.
+
+        Supply two paths running in the same direction and a palette across the band.
+        Each row is a separately editable stroke clipped to the joined outline.
+        """
+        a, u = _rail(start)
+        b, v = _rail(end)
+        if isinstance(colors, str) or not 1 <= len(colors) <= 256:
+            raise ValueError("provide a list of 1 to 256 colors")
+        palette = np.array([rgba(c) for c in colors], dtype=float)
+        diameter = float(size)
+        step = diameter * 0.38 if pitch is None else float(pitch)
+        if not 0.01 <= diameter <= 4096 or not 0.25 <= step <= 65536:
+            raise ValueError("invalid diameter or pitch")
+        # The union keeps both rails' corners even when their point counts differ.
+        t = np.union1d(u, v)
+
+        def at(xy, knots):
+            return np.stack([np.interp(t, knots, c) for c in xy.T], axis=1)
+
+        first = at(a, u)
+        delta = at(b, v) - first
+        span = float(np.linalg.norm(delta, axis=1).max())
+        count = max(1, math.ceil(span / step))
+        if count > 16384 or count * len(t) > 1_000_000:
+            raise ValueError("too many samples, increase pitch or simplify rails")
+        mask = self.lasso(np.vstack([a, b[::-1]]), feather=feather)
+        if not mask.any():
+            return []
+        rows = (np.arange(count) + 0.5) / count
+        paths = first + rows[:, None, None] * delta
+        stops = np.linspace(0, 1, len(palette))
+        shades = np.stack([np.interp(rows, stops, c) for c in palette.T], axis=1)
+        with self.selection(mask):
+            return self.strokes(
+                paths,
+                np.rint(shades).astype("u1"),
+                diameter,
+                brush=brush,
+                layer=layer,
+                seed=seed,
+                **settings,
+            )
+
     @contextmanager
     def selection(self, mask):
         """Limit new marks to an 8-bit mask, L image or box (x0,y0,x1,y1)."""
@@ -479,6 +613,50 @@ class Drawing(Document):
             return replace(moved, selection=masks[mask])
 
         self._modify(ids, change, "Transform marks")
+
+    def push(self, ids, center, delta, radius):
+        """Locally push editable paths and their saved masks. Diameter is unchanged."""
+        center, delta = np.array(point(center)), np.array(point(delta))
+        radius = float(radius)
+        # Maximum slope of (1-r²)² is 8/(3 sqrt(3)). Keep the map one-to-one.
+        if not 0.25 <= radius <= 32768 or not 0 < np.linalg.norm(delta) <= radius * 0.5:
+            raise ValueError(
+                "radius must be 0.25..32768, drag must be positive and at most half the radius"
+            )
+        masks = {}
+
+        def change(mark):
+            if mark.kind == "polygon":
+                path = mark.args[0]
+                pts = _push_points((*path, path[0]), center, delta, radius)
+                if pts is not None:
+                    vertices = tuple(map(point, pts[:-1]))
+                    mark = replace(mark, args=(vertices, mark.args[1]), bbox=rect(vertices, 1))
+            elif mark.brush:
+                info = mark.info()
+                pts = _push_points(info["points"], center, delta, radius)
+                if pts is not None:
+                    mark = stroke_op(
+                        pts,
+                        brush=mark.brush,
+                        color_value=info["color"],
+                        size=info["size"],
+                        seed=info["seed"],
+                        identity=mark.id,
+                        lock=mark.lock,
+                        selection=mark.selection,
+                    )
+            else:
+                raise TypeError("push expects strokes and polygons only")
+            if mark.selection is not None:
+                if mark.selection not in masks:
+                    masks[mark.selection] = _push_mask(
+                        mark.selection, self.size, center, delta, radius
+                    )
+                mark = replace(mark, selection=masks[mark.selection])
+            return mark
+
+        self._modify(ids, change, "Push paths")
 
     def delete(self, ids):
         ids = [ids] if isinstance(ids, str) else list(ids)

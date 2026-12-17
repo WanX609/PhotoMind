@@ -22,6 +22,7 @@ PAINT = frozenset(
         "stroke",
         "strokes",
         "brush_fill",
+        "flow_fill",
         "bezier",
         "erase",
         "fill",
@@ -43,6 +44,7 @@ ACTIONS = PAINT | frozenset(
         "tag",
         "update",
         "transform",
+        "push",
         "duplicate",
         "delete",
     ]
@@ -67,7 +69,7 @@ def reference():
         "brushes": sorted(PRESETS),
         "units": "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
         "A single path may also be an absolute M/L/Q/C/Z contour. "
-        "Add frame from preview to stroke, strokes, erase, brush_fill or polygon for local positions. "
+        "Add frame from preview to stroke, strokes, erase, brush_fill, flow_fill or polygon for local positions. "
         "Diameters always use canvas pixels. Colors: CSS or [r,g,b,a] bytes.",
         "layer_options": [
             "name",
@@ -195,11 +197,17 @@ def _execute(doc, actions, files, base, *, batch=False):
             if LOCAL_PATHS.get(op) == "path" and isinstance(fields.get("path"), str):
                 fields["path"] = sample_path(fields["path"])
             if "frame" in fields:
-                if op not in LOCAL_PATHS:
+                if op not in LOCAL_PATHS and op != "flow_fill":
                     raise ValueError("frame requires a drawing action with a path")
                 convert = _mapper(doc, fields.pop("frame"), base)
-                arg = LOCAL_PATHS[op]
-                if op == "strokes":
+                arg = LOCAL_PATHS.get(op)
+                if op == "flow_fill":
+                    for edge in ("start", "end"):
+                        pts = fields[edge]
+                        if isinstance(pts, str):
+                            pts = sample_path(pts)
+                        fields[edge] = [convert(p) for p in pts]
+                elif op == "strokes":
                     fields[arg] = [[convert(p) for p in path] for path in fields[arg]]
                 else:
                     fields[arg] = [convert(p) for p in fields[arg]]
@@ -209,6 +217,7 @@ def _execute(doc, actions, files, base, *, batch=False):
                     "strokes",
                     "bezier",
                     "brush_fill",
+                    "flow_fill",
                     "erase",
                     "update",
                 }:
