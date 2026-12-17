@@ -70,6 +70,13 @@ def build(root):
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
     @app.tool(annotations=read, structured_output=False)
+    def try_brushes(project: str, recipe: dict[str, Any], base: str | None = None):
+        """Compare on independent drafts. recipe takes path, color, size, brushes (1..6
+        names or objects with brush and settings), optional box, max_side, layer, seed."""
+        metadata, png = files.try_brushes(project, recipe, base=base)
+        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+
+    @app.tool(annotations=read, structured_output=False)
     def preview_selection(
         project: str,
         query: dict[str, Any],

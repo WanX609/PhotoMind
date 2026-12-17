@@ -44,7 +44,14 @@ async def session_round_trip(folder: Path):
             if failure:
                 assert result.content[0].text
                 return result.content[0].text
-            if name in {"preview", "preview_edit", "review", "focus", "preview_selection"}:
+            if name in {
+                "preview",
+                "preview_edit",
+                "review",
+                "focus",
+                "preview_selection",
+                "try_brushes",
+            }:
                 meta, image = result.content
                 assert image.type == "image" and image.mimeType == "image/png"
                 png = Image.open(io.BytesIO(base64.b64decode(image.data, validate=True)))
@@ -103,6 +110,19 @@ async def session_round_trip(folder: Path):
             base=rev,
         )
         assert selection["ids"] == [mark] and sheet.width > 20
+        tips, grid = await call(
+            "try_brushes",
+            project=project,
+            base=rev,
+            recipe={
+                "path": [[35, 20], [45, 20]],
+                "color": "blue",
+                "size": 5,
+                "brushes": ["fan", "relief_stroke"],
+                "box": crop,
+            },
+        )
+        assert tips["revision"] == rev and grid.width > 40
         await call(
             "preview_selection", project=project, query={"box": crop}, base=initial, failure=True
         )

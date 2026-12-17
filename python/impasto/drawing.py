@@ -6,7 +6,7 @@ import itertools
 import math
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 
 import numpy as np
@@ -285,6 +285,7 @@ class Drawing(Document):
         stops,
         *,
         inside=None,
+        box=None,
         layer=None,
         radial=False,
         aspect=1,
@@ -293,7 +294,8 @@ class Drawing(Document):
         smooth=False,
     ):
         """One editable multi-stop gradient. inside freezes a layer or mark's alpha and
-        defaults to painting on its layer. Radial aspect is perpendicular / axial radius."""
+        defaults to painting on its layer. Box further clips to [left,top,right,bottom).
+        Radial aspect is perpendicular / axial radius."""
         a, b = point(start), point(end)
         if np.array_equal(np.float32(a), np.float32(b)):
             raise ValueError("shade endpoints must differ")
@@ -311,11 +313,12 @@ class Drawing(Document):
             args += (True,)
         if layer is not None:
             layer = self.layer_id(layer)
-        if inside is None:
-            return self._shape("shade", self._renderer.full, args, layer)
-        key, mask = self._inside_mask(inside)
-        with self.selection(mask):
-            return self._shape("shade", self._renderer.full, args, layer or key)
+        with self.selection(_box(box, self.size)) if box is not None else nullcontext():
+            if inside is None:
+                return self._shape("shade", self._renderer.full, args, layer)
+            key, mask = self._inside_mask(inside)
+            with self.selection(mask):
+                return self._shape("shade", self._renderer.full, args, layer or key)
 
     def _inside_mask(self, inside):
         if not isinstance(inside, str):
@@ -578,6 +581,36 @@ class Drawing(Document):
             )
         )
         return self._add(target.id, ops, "Impasto")
+
+    def relief_stroke(
+        self,
+        path,
+        color,
+        size=32,
+        *,
+        secondary=None,
+        height=3.0,
+        light=(-1, -1, 1),
+        ridges=7,
+        opacity=1.0,
+        seed=0,
+        layer=None,
+    ) -> str:
+        """Shade a local height field along an open XY or SVG path.
+
+        Size and height are in pixels. Light points toward the source (right,
+        down, toward viewer). Secondary loads the opposite edge. Returns a
+        single transformable raster ID. Lighting is baked per stroke, so redraw
+        to relight. Neighboring strokes do not share height.
+        """
+        from .relief import render_relief
+
+        spine, _ = _rail(path)
+        colors = rgba(color), rgba(color if secondary is None else secondary)
+        pixels, origin = render_relief(
+            spine, float(size), colors, float(height), light, ridges, float(opacity), seed
+        )
+        return self.write(pixels, origin, layer=layer)
 
     def broken_stroke(
         self,

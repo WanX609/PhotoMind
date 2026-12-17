@@ -30,6 +30,8 @@ PAINT = frozenset(
         "broken_stroke",
         "ribbon",
         "impasto",
+        "relief_stroke",
+        "follow_stroke",
         "bezier",
         "erase",
         "fill",
@@ -73,6 +75,7 @@ LOCAL_PATHS = {
     "broken_stroke": "path",
     "ribbon": "path",
     "impasto": "path",
+    "relief_stroke": "path",
 }
 
 
@@ -193,7 +196,7 @@ def _reference(value, names):
 
 
 def _resolve(fields, names, doc):
-    for field in ("parent", "layer", "ids", "above", "below", "inside"):
+    for field in ("parent", "layer", "ids", "above", "below", "inside", "source"):
         if field not in fields:
             continue
         value = fields[field]
@@ -372,6 +375,15 @@ class Workspace:
 
     def find(self, project, **query):
         return asdict(self.open(project).find(**query))
+
+    def try_brushes(self, project, recipe, *, base=None):
+        doc = self.open(project)
+        if base is not None:
+            _require_head(doc, base)
+        sheet = doc.try_brushes(**recipe)
+        data = io.BytesIO()
+        sheet.save(data, "PNG", compress_level=3)
+        return {"revision": doc.version, "brushes": recipe["brushes"]}, data.getvalue()
 
     def preview_selection(
         self, project, query, *, indices=None, variants=(), max_side=384, base=None

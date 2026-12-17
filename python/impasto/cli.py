@@ -101,6 +101,13 @@ def parser():
     preview.add_argument("--overwrite", action="store_true")
     box(preview)
     observation(preview)
+    trial = command("try-brushes", "compare brush recipes on the current canvas")
+    trial.add_argument("output", type=Path)
+    trial.add_argument(
+        "--recipe", type=json.loads, required=True, help="try_brushes arguments as JSON"
+    )
+    trial.add_argument("--base")
+    trial.add_argument("--overwrite", action="store_true")
     selection = command("preview-selection", "number find results and compare transform variants")
     selection.add_argument("output", type=Path)
     selection.add_argument("--query", type=json.loads, required=True, help="find arguments as JSON")
@@ -263,7 +270,14 @@ def invoke(command, args):
         if command == "apply":
             return ws.apply(**args, **data)
         args.update(data)
-    if command in ("preview", "preview-edit", "review", "focus", "preview-selection"):
+    if command in (
+        "preview",
+        "preview-edit",
+        "review",
+        "focus",
+        "preview-selection",
+        "try-brushes",
+    ):
         if command == "review" and not args["revisions"]:
             args["revisions"] = None
         output = ws.path(args.pop("output"), {"png"})
@@ -274,6 +288,7 @@ def invoke(command, args):
             "review": ws.review,
             "focus": ws.focus,
             "preview-selection": ws.preview_selection,
+            "try-brushes": ws.try_brushes,
         }[command]
         meta, png = make(**args)
         publish(output, lambda stream: stream.write(png), overwrite)

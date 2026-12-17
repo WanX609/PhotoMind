@@ -17,6 +17,10 @@ c.save("art.impasto")
 - 查询。盒子左上右下，右下不含。 `q=c.find((10,10,100,100),layers="light",size=[1,9]); print(q)` 看笔触与色块，q.ids 与显示行对应，可按 color、tolerance、opacity、shape、brush 筛选。visible=True 逐笔试去，较慢。默认一页12项，offset=q.next 翻页，None 为结尾。c.inspect(id) 取细节。
 - 选中预览。`c.preview_selection(q,box=(10,10,100,100),indices=[0],variants=[dict(translate=(4,0))]).save("check.png")` 看原图、编号高亮、试移。可省略 indices 或 variants，最多16项、4个方案，不改原稿。
 - 渐变端点控制颜色，默认覆盖全层。只画下半幅水面可用 `c.gradient((0,320),(0,640),"#cc9966","#263547",box=(0,320,960,640))`，范围与当前选区相交。用 `c.operations("Water",details=True)` 查看包括渐变在内的操作。
+- 试笔。编辑块外 `c.try_brushes([(20,60),(160,42)],"#f2d69b",24,["fan","palette_knife","wet_push","relief_stroke"],box=(0,0,200,110)).save("tips.png")` 同底图试画，不落盘到工程。扇形、刮刀、湿推也可直接用 stroke。
+- 有厚度的笔触。`c.relief_stroke([(20,60),(160,42)],"#eac578",24,height=3,light=(-1,-1,1))` 用局部高度计算照明，生成独立透明位图，能移动删除，改光需重画。沿已有笔迹或多边形画新笔用 `c.follow_stroke(id,"#fffada",3,offset=-2,span=(.1,.8),brush="silk")`，按弧长截段，向右画时负偏移朝上。
+- wet_push 拖动同层已有颜料，透明空层无色可推。try_brushes 可传包含 brush 和设置的字典，裁切框只影响预览。relief_stroke 各笔高度独立，light 为朝向光源的向量，x 右 y 下 z 朝观察者，z 必须为正。
+- 多色渐变 shade 也支持 box，可与 inside 同时用，取交集。
 - 表格的 shape 列可以直接用于筛选，例如 `c.find(shape="polygon")` 查多边形。
 - 改稿。c.update(id,path=新点列) 原位换笔触或多边形，笔触可传 preserve_channels=True 保留压力等。c.recolor 改渐变。c.delete(ids,detach=True) 同时解除被删对象标签。c.transform(ids,translate=(3,0)) 整体移动，c.push(ids,center,delta,radius) 局部推移。f=c.focus(box) 只选完整路径，f.image() 同框对照，f.trial((4,0)) 返回试稿。
 - 查看。c.image(box).save("crop.png")，c.edit_report(v) 返回改到的图层和实际像素变化，c.review_versions().save("pair.png") 看多稿。

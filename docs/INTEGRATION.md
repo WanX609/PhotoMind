@@ -1,5 +1,11 @@
 # 在命令行和 MCP 中接入现有 Agent
 
+## 在现有画面试笔
+
+CLI 运行 `impasto try-brushes art.impasto tips.png --recipe '{"path":[[20,60],[160,42]],"size":24,"color":"#eac578","brushes":["fan","wet_push","palette_knife",{"brush":"relief_stroke","height":4}],"box":[0,0,200,110]}'`。MCP 工具 `try_brushes` 接收相同的 recipe 和可选 base。每个方案都从原版本独立开始，box 只裁切观察范围。试笔不会提交。
+
+apply 支持 `{"op":"follow_stroke","source":"$edge","offset":2,"span":[0.2,0.8],"color":"white","size":3}`。edge 是前一步笔触或多边形的别名。也可使用现有 ID。结果为独立新笔触。使用 `{"op":"relief_stroke","path":[[20,60],[160,42]],"color":"#eac578","size":24,"height":3,"light":[-1,-1,1]}` 时，每笔的局部高度单独计算，光影随独立位图保存，可变换或删除。改光需重绘。
+
 ## 选中预览与厚涂
 
 在 CLI 用 `impasto preview-selection art.impasto check.png --query '{"box":[10,10,180,180],"limit":6}' --indices 0 --variants '[{"translate":[4,0]}]'`。MCP 工具 `preview_selection` 接收同样的 query、indices 和 variants，直接返回元数据及图片。query 为 find 的查询参数，编号对应原页行号。沿用此前的编号时将 revision 传入 base，工程有更新时会拒绝。最多选 16 项、比较 4 个独立变换。编号展示源路径，遮挡和笔宽可使实际覆盖不同。

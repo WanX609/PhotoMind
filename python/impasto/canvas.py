@@ -13,6 +13,7 @@ from .drawing import Drawing, _box
 from .exporting import publish
 from .focus import Focus
 from .model import Block, Page, point
+from .paint_tools import brush_sheet, parallel_path
 from .render import pixels
 from .search import find_marks
 from .selection_preview import selection_sheet
@@ -281,6 +282,22 @@ class Canvas(Drawing):
             limit,
             offset,
         )
+
+    def follow_stroke(self, source, color, size=5, *, offset=0, span=(0, 1), **settings):
+        """Paint along an existing stroke or polygon ID on the active or specified layer.
+        Span uses fractions of arc length. Positive offset goes down on a rightward path.
+        Returns a new independent stroke ID. Use brush and settings as in stroke()."""
+        return self.stroke(
+            parallel_path(self.inspect(source), offset, span), color, size, **settings
+        )
+
+    def try_brushes(
+        self, path, color, size, brushes, *, box=None, max_side=256, layer=None, seed=0
+    ):
+        """Return a PIL comparison on the unmodified painting outside edit blocks.
+        Up to six brush names or dicts with brush and settings. Supports impasto and
+        relief_stroke too. Box crops observation only. Use canvas coordinates."""
+        return brush_sheet(self, path, color, size, brushes, box, max_side, layer, seed)
 
     def preview_selection(self, q, box=None, *, indices=None, variants=(), max_side=384):
         """Compare the original, numbered geometry and up to four independent drafts.

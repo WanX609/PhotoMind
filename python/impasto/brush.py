@@ -269,7 +269,64 @@ def _dry_knife():
     )
 
 
+def _fan():
+    """Splayed tufts with a curved outer edge and individually split ends."""
+    y, x = np.mgrid[-1:1:160j, -1:1:120j]
+    rng = np.random.default_rng(49)
+    tip = np.zeros_like(x)
+    for lane in np.linspace(-1, 1, 21):
+        end = 0.87 - 0.41 * lane**2 + rng.uniform(-0.09, 0.09)
+        spread = (x + 1) / (end + 1)
+        center = lane * (0.09 + 0.86 * spread)
+        for _ in range(4):
+            strand = center + spread * rng.uniform(-0.046, 0.046)
+            width = rng.uniform(0.008, 0.022)
+            contact = np.clip((end + rng.uniform(-0.16, 0) - x) * 20, 0, 1)
+            contact *= np.clip((x + 0.95) * 2, 0, 1)
+            tip = np.maximum(tip, contact * np.exp(-(((y - strand) / width) ** 2)))
+    return Brush.from_tip(
+        np.rint(255 * tip).astype("u1"),
+        follow=True,
+        flow=0.51,
+        grain=0.23,
+        spacing=0.16,
+        pressure_size=0.45,
+        pressure_flow=0.67,
+        depletion=0.38,
+    )
+
+
 PRESETS = {
+    "fan": _fan(),
+    "wet_push": Brush(
+        shape="fiber",
+        follow=True,
+        aspect=0.79,
+        bristles=42,
+        wet=1,
+        pickup=0.08,
+        flow=0.58,
+        spacing=0.09,
+        hardness=0.74,
+        pressure_size=0.42,
+        pressure_flow=0.7,
+    ),
+    "palette_knife": Brush(
+        shape="flat",
+        angle=68,
+        follow=True,
+        aspect=0.24,
+        hardness=0.99,
+        flow=0.94,
+        spacing=0.043,
+        pressure_size=0.36,
+        pressure_flow=0.6,
+        wet=0.19,
+        pickup=0.12,
+        pigment=0.86,
+        depletion=0.36,
+        grain=0.14,
+    ),
     "loaded_oil": Brush(
         shape="fiber",
         follow=True,
