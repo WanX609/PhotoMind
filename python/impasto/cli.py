@@ -85,6 +85,13 @@ def parser():
     preview.add_argument("--overwrite", action="store_true")
     box(preview)
     observation(preview)
+    focus = command("focus", "overview, detail, and removal preview of enclosed paths")
+    focus.add_argument("output", type=Path)
+    focus.add_argument("--size", type=int, default=256)
+    focus.add_argument("--layers", nargs="+")
+    focus.add_argument("--overwrite", action="store_true")
+    focus.add_argument("--box", type=int, nargs=4, required=True)
+    page(focus)
     review = command("review", "compare 2 to 6 revisions in a PNG, HEAD means current")
     review.add_argument("output", type=Path)
     review.add_argument("revisions", nargs="*", help="default: latest edits on the active branch")
@@ -227,14 +234,17 @@ def invoke(command, args):
         if command == "apply":
             return ws.apply(**args, **data)
         args.update(data)
-    if command in ("preview", "preview-edit", "review"):
+    if command in ("preview", "preview-edit", "review", "focus"):
         if command == "review" and not args["revisions"]:
             args["revisions"] = None
         output = ws.path(args.pop("output"), {"png"})
         overwrite = args.pop("overwrite")
-        make = {"preview": ws.preview, "preview-edit": ws.preview_edit, "review": ws.review}[
-            command
-        ]
+        make = {
+            "preview": ws.preview,
+            "preview-edit": ws.preview_edit,
+            "review": ws.review,
+            "focus": ws.focus,
+        }[command]
         meta, png = make(**args)
         publish(output, lambda stream: stream.write(png), overwrite)
         return {**meta, "output": str(output)}

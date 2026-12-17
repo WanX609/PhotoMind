@@ -14,6 +14,7 @@ from .brush import PRESETS, Brush
 from .canvas import Canvas, _box
 from .document import ConflictError
 from .exporting import FORMATS
+from .focus import Focus
 from .geometry import path as sample_path
 from .guide import painting_guide
 from .model import point
@@ -120,6 +121,11 @@ def reference(*topics):
         "batch_actions": sorted(PAINT),
         "batch_options": ["layer", "replace", "request_id", "overwrite"],
         "tag_selection": {"op": "transform", "ids": {"tag": "Highlight"}, "translate": [8, -2]},
+        "box_selection": {
+            "op": "transform",
+            "ids": {"box": [20, 20, 60, 60], "layers": ["Light"]},
+            "translate": [8, -2],
+        },
         "example": {
             "base": "REVISION_FROM_INFO",
             "label": "Highlight",
@@ -189,6 +195,12 @@ def _resolve(fields, names, doc):
             continue
         value = fields[field]
         if field == "ids" and isinstance(value, dict):
+            if value.get("box") is not None and set(value) <= {"box", "layers"}:
+                chosen, _ = Focus.select(doc, _box(value["box"], doc.size), value.get("layers"))
+                if not chosen:
+                    raise ValueError("box contains no complete editable paths")
+                fields[field] = list(chosen)
+                continue
             if set(value) != {"tag"} or not isinstance(value["tag"], str):
                 raise ValueError('select tagged operations with ids={"tag":"name"}')
             tags = doc.tags()
@@ -383,6 +395,24 @@ class Workspace:
         self, project, *, box=None, size=None, layer=None, revision=None, without=None, only=None
     ):
         return self._preview(self.open(project), box, size, layer, revision, without, only)
+
+    def focus(self, project, box, *, layers=None, size=256, limit=32, offset=0):
+        """Overview, detail and knockout. Use selector as ids without copying every ID."""
+        _page(limit, offset)
+        doc = self.open(project)
+        f = doc.focus(box, layers=layers)
+        data = io.BytesIO()
+        f.image(size=size).save(data, "PNG", compress_level=3)
+        end = offset + limit
+        return {
+            "revision": f.version,
+            "selector": {"box": f.box, **({"layers": layers} if layers is not None else {})},
+            "center": f.center,
+            "count": len(f.ids),
+            "groups": f.groups,
+            "ids": list(f.ids[offset:end]),
+            "next": end if end < len(f.ids) else None,
+        }, data.getvalue()
 
     def review(self, project, revisions=None, *, box=None, size=320):
         """Return one strip with a reusable local coordinate frame per panel."""

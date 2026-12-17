@@ -1,5 +1,19 @@
 # 在命令行和 MCP 中接入现有 Agent
 
+## 框选与试移
+
+`impasto focus art.impasto area.png --box 20 20 120 100 --layers ink --limit 8` 或 MCP 的 `focus` 会返回全图、原局部和临时隐藏所选路径后的局部。图中红框仅标示位置。元数据含 revision、中心、按图层分组的索引范围、分页 ID 和完整 selector。分页只影响 ID 列表。图层可用唯一名称或 ID，指定组不会展开子层。
+
+把返回的 revision 作为 base，把 selector 原样放在 preview-edit 或 apply 的首个动作的 ids 中。例如：
+
+```json
+[{"op":"transform","ids":{"box":[20,20,120,100],"layers":["ink"]},"translate":[5,-2]}]
+```
+
+选择器按动作执行时的画布求值。连续动作要保持同一批对象时，使用具体 ID 或标签。旋转和缩放时可将返回的 center 用作 origin。Python 试稿参见[改稿速查](QUICK_EDIT.md)。
+
+选取可见、未锁定绘画层内所有顶点或中心线采样点都在框内的多边形与笔触。排除右边和下边，忽略笔径。可能选中被覆盖、被蒙版隐藏的路径，也可能漏掉跨界路径。湿混、擦除、滤镜和笔径可能使框外画面变化，提交前可用 preview-edit 检查。
+
 提供三种入口。已有 Python 环境时可直接 `from impasto import Canvas`，绘画循环、数值运算与大量取色都在一个进程中完成。有终端的 Agent 可以执行 `impasto`，支持 MCP 的客户端也能在会话里直接收到图片。三者共用原生工程、修订号、图层和操作 ID。无需安装 Skill 或启动模型服务。
 
 如希望 Agent 在开始时看到少量绘画建议，可单独提供[可选 Skill](../extras/impasto-paint/SKILL.md)。它只列出常用入口，安装包不会向客户端写入提示或配置。

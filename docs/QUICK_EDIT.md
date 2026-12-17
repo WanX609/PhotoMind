@@ -1,0 +1,17 @@
+# Impasto 改稿速查
+
+```python
+from impasto import Canvas, reference
+c = Canvas.open("art.impasto")
+print([(l["name"],l["count"]) for l in c.layers()])
+print(reference("stroke", "shade"))  # 按需查询方法签名或笔刷
+```
+
+坐标是画布像素，盒子为左上右下，右下不含。颜色支持 #rrggbb。以下操作自由组合。
+
+- 观察局部和图层。 `c.image(box=(20,20,120,100),max_side=256).save("detail.png")`。图层可用唯一名字。 `c.operations("ink",box=(20,20,120,100),limit=5)` 返回包围盒相交候选。 `c.inspect(id)` 有 points 等详细参数。
+- 改色和笔径。 `c.update(ids,color="#886655",size=3)`，多边形只支持改色。渐变和局部光影用 `c.recolor`。 `c.delete(ids)` 删除对象。
+- 补画。 `c.activate("ink")` 后 `c.stroke([(25,30),(56,38)],"#952a44",3,brush="silk",opacity=.6)`。另有 polygon、shade、ribbon、broken_stroke、flow_fill。 `with c.inside("ink",feather=1):` 可限定新增笔触。
+- 框选。 `f=c.focus((20,20,120,100))` 可指定 `layers=["ink"]`。 `print(f.groups)` 查看各层在 f.ids 中的切片 [start:stop]。 `f.image().save("area.png")` 显示全图、局部、临时隐藏所选后的局部。只选完整落框的笔触中心线和多边形，可能包含遮挡对象。
+- 试改。 `d=f.trial((5,-2), scale=(.95,.95), angle=0)` 围绕框中心变换，可传 `ids=f.ids[:2]` 选子集，或 `d=f.trial((4,0),radius=22,origin=(50,52))` 局部推移。 `f.image(d).save("try.png")` 对比，采用则 `c=d`。也可直接用 c.transform、c.push、c.mesh。
+- 图层属性用 c.configure，整体调色用 c.adjustment。多笔可以放在 `with c.edit("说明"):`。保存用 `c.save("art.impasto")`，预览用 `c.export("out.png")`，历史对照用 `c.review_versions().save("past.png")`。

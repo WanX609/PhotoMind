@@ -11,6 +11,7 @@ from PIL import Image
 from .document import ConflictError, mask_bytes
 from .drawing import Drawing
 from .exporting import publish
+from .focus import Focus
 from .model import Block, Page, point
 from .render import pixels
 
@@ -252,6 +253,14 @@ def _view_size(box, size):
 
 class Canvas(Drawing):
     """A layered, headless painting. Call summary() for compact, queryable state."""
+
+    def focus(self, box, *, layers=None):
+        """Select fully enclosed stroke centerlines and polygons across editable layers.
+        f.ids, f.groups, f.image(), d=f.trial((dx,dy)), f.image(d). Bounds exclude right/bottom.
+        """
+        if box is None:
+            raise ValueError("supply a focus box")
+        return Focus(self, _box(box, self.size), layers)
 
     def checkpoint(self, project, preview=None, *, max_side=640, box=None):
         """Save committed work, then atomically publish a small PNG for visual review."""
