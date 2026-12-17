@@ -1,0 +1,15 @@
+{
+  "presets": {
+    "palette_knife": "flat",
+    "fan": "scumble",
+    "wet_push": "smudge"
+  },
+  "counts": {
+    "palette_knife": 4623
+  },
+  "change": {
+    "pixels_16": 59909,
+    "percent_16": 9.75,
+    "mean_peak": 5.71
+  }
+}

@@ -68,9 +68,9 @@ def swap_oils(source, evidence):
     return {"swapped": dict(counts), "change": impact(original, after)}
 
 
-def audit(root, experiments, exe):
-    evidence = experiments / "evidence/quarry"
-    finals = experiments / "finals/quarry"
+def audit(root, experiments, exe, *, study="quarry"):
+    evidence = experiments / "evidence" / study
+    finals = experiments / "finals" / study
     for d in (evidence, finals):
         d.mkdir(parents=True, exist_ok=True)
     report = {}
@@ -105,7 +105,6 @@ def audit(root, experiments, exe):
         shutil.copyfile(source.with_suffix(".png"), finals / (tag + ".png"))
         print(tag, info["marks_by_kind"], info.get("wet_strokes"), flush=True)
     sheet.save(evidence / "comparison.png")
-    swatches(evidence)
     third = Image.new("RGB", (1088, 240), "#dedbd9")
     for i, name in enumerate(report):
         with Image.open(root / name / "03.png") as img:
@@ -113,6 +112,10 @@ def audit(root, experiments, exe):
                 img.convert("RGB").resize((360, 240), Image.Resampling.LANCZOS), (364 * i, 0)
             )
     third.save(evidence / "landscape.png")
+    (evidence / "audit.json").write_text(json.dumps(report, indent=2) + "\n", "utf8")
+    if study != "quarry":
+        return
+    swatches(evidence)
     swap = swap_oils(root / "impasto/06.impasto", evidence)
     crops = Image.new("RGB", (964, 608), "#dedbd9")
     for col, source in enumerate([evidence / "legacy-oil.png", finals / "impasto.png"]):
@@ -122,7 +125,6 @@ def audit(root, experiments, exe):
     crops.save(evidence / "oil-detail.png")
     (evidence / "swap.json").write_text(json.dumps(swap, indent=2) + "\n", "utf8")
     print(swap)
-    (evidence / "audit.json").write_text(json.dumps(report, indent=2) + "\n", "utf8")
 
 
 if __name__ == "__main__":

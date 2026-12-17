@@ -1,0 +1,499 @@
+{
+  "baseline": [
+    {
+      "revision": "b235ebb710754fa282dfdc8a08381645",
+      "revisions": 1,
+      "layers": 1,
+      "adjustment_layers": 0,
+      "marks": 0,
+      "bytes": 24576,
+      "marks_by_kind": {},
+      "tips": {},
+      "wet_strokes": 0
+    },
+    {
+      "revision": "a07fa187ddcf4de4a625d954e797ca91",
+      "revisions": 2,
+      "layers": 3,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 614400,
+        "percent_16": 100.0,
+        "mean_peak": 255.0
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 1185,
+      "marks": 1185,
+      "bytes": 749568,
+      "marks_by_kind": {
+        "stroke": 1182,
+        "gradient": 1,
+        "shade": 2
+      },
+      "tips": {
+        "fiber": 1182
+      },
+      "wet_strokes": 1182,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "16791834f15340a4806a593a20fe4c9a",
+      "revisions": 3,
+      "layers": 4,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 307537,
+        "percent_16": 50.05,
+        "mean_peak": 28.56
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 1608,
+      "marks": 2793,
+      "bytes": 1798144,
+      "marks_by_kind": {
+        "stroke": 2787,
+        "shade": 4,
+        "gradient": 1,
+        "polygon": 1
+      },
+      "tips": {
+        "fiber": 2787
+      },
+      "wet_strokes": 2787,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "211531f5b3f54553b41940da65337e5f",
+      "revisions": 4,
+      "layers": 7,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 47138,
+        "percent_16": 7.67,
+        "mean_peak": 7.53
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 933,
+      "marks": 3726,
+      "bytes": 2080768,
+      "marks_by_kind": {
+        "stroke": 3709,
+        "shade": 5,
+        "polygon": 11,
+        "gradient": 1
+      },
+      "tips": {
+        "fiber": 3417,
+        "round": 292
+      },
+      "wet_strokes": 3417,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "90c2f8e8cbd94298b00ebc83ad064817",
+      "revisions": 5,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 95957,
+        "percent_16": 15.62,
+        "mean_peak": 11.24
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 9377,
+      "marks": 13103,
+      "bytes": 9625600,
+      "marks_by_kind": {
+        "stroke": 13086,
+        "shade": 5,
+        "polygon": 11,
+        "gradient": 1
+      },
+      "tips": {
+        "fiber": 11219,
+        "tip": 635,
+        "round": 1232
+      },
+      "wet_strokes": 8399,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "4dc01b714342468bb7ce5ed0e541000f",
+      "revisions": 6,
+      "layers": 11,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 212476,
+        "percent_16": 34.58,
+        "mean_peak": 29.26
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 12242,
+      "marks": 25345,
+      "bytes": 16560128,
+      "marks_by_kind": {
+        "stroke": 25328,
+        "polygon": 11,
+        "shade": 5,
+        "gradient": 1
+      },
+      "tips": {
+        "round": 2352,
+        "fiber": 22341,
+        "tip": 635
+      },
+      "wet_strokes": 16161,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "411765289a65451b9f8095d99649ea26",
+      "revisions": 7,
+      "layers": 14,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 91076,
+        "percent_16": 14.82,
+        "mean_peak": 8.28
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 5576,
+      "marks": 30921,
+      "bytes": 20885504,
+      "marks_by_kind": {
+        "stroke": 30899,
+        "shade": 10,
+        "polygon": 11,
+        "gradient": 1
+      },
+      "tips": {
+        "round": 2936,
+        "fiber": 26981,
+        "tip": 982
+      },
+      "wet_strokes": 19010,
+      "geometry_changed": 0
+    }
+  ],
+  "impasto": [
+    {
+      "revision": "bb99ada6a8b34a9b9c226a90e778f442",
+      "revisions": 1,
+      "layers": 1,
+      "adjustment_layers": 0,
+      "marks": 0,
+      "bytes": 24576,
+      "marks_by_kind": {},
+      "tips": {},
+      "wet_strokes": 0
+    },
+    {
+      "revision": "b6a8764044e141a6b0f67750f458367d",
+      "revisions": 2,
+      "layers": 3,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 614400,
+        "percent_16": 100.0,
+        "mean_peak": 255.0
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 1233,
+      "marks": 1233,
+      "bytes": 536576,
+      "marks_by_kind": {
+        "stroke": 1230,
+        "gradient": 1,
+        "shade": 2
+      },
+      "tips": {
+        "flat": 1020,
+        "fiber": 210
+      },
+      "wet_strokes": 1230,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "cf744957e4c848a68c5ffd98096e81bd",
+      "revisions": 3,
+      "layers": 4,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 354106,
+        "percent_16": 57.63,
+        "mean_peak": 37.55
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 1013,
+      "marks": 2246,
+      "bytes": 1081344,
+      "marks_by_kind": {
+        "stroke": 2240,
+        "shade": 4,
+        "gradient": 1,
+        "polygon": 1
+      },
+      "tips": {
+        "fiber": 557,
+        "flat": 1683
+      },
+      "wet_strokes": 2240,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "6acdd2c9a8c9454f9d7b142111eefa93",
+      "revisions": 4,
+      "layers": 7,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 83151,
+        "percent_16": 13.53,
+        "mean_peak": 12.92
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 717,
+      "marks": 2963,
+      "bytes": 1179648,
+      "marks_by_kind": {
+        "stroke": 2945,
+        "polygon": 12,
+        "shade": 5,
+        "gradient": 1
+      },
+      "tips": {
+        "fiber": 941,
+        "flat": 2004
+      },
+      "wet_strokes": 2945,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "043835df52a44c33a0b9070bff9e2a65",
+      "revisions": 5,
+      "layers": 10,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 135924,
+        "percent_16": 22.12,
+        "mean_peak": 14.45
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 4087,
+      "marks": 7050,
+      "bytes": 2838528,
+      "marks_by_kind": {
+        "stroke": 6575,
+        "raster": 456,
+        "gradient": 1,
+        "polygon": 13,
+        "shade": 5
+      },
+      "tips": {
+        "fiber": 3444,
+        "flat": 3131
+      },
+      "wet_strokes": 6575,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "96e9e6817dbb47ddb87731d9f4366c1d",
+      "revisions": 6,
+      "layers": 12,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 232074,
+        "percent_16": 37.77,
+        "mean_peak": 22.91
+      },
+      "regions_percent": {},
+      "previous_missing": 19,
+      "added": 3015,
+      "marks": 10046,
+      "bytes": 4919296,
+      "marks_by_kind": {
+        "stroke": 9159,
+        "raster": 868,
+        "gradient": 1,
+        "polygon": 13,
+        "shade": 5
+      },
+      "tips": {
+        "fiber": 5448,
+        "flat": 3711
+      },
+      "wet_strokes": 9159,
+      "geometry_changed": 0
+    },
+    {
+      "revision": "7348957722944c95842963363a186086",
+      "revisions": 7,
+      "layers": 15,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 221384,
+        "percent_16": 36.03,
+        "mean_peak": 21.32
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 3773,
+      "marks": 13819,
+      "bytes": 6828032,
+      "marks_by_kind": {
+        "stroke": 12748,
+        "raster": 1051,
+        "gradient": 1,
+        "polygon": 13,
+        "shade": 6
+      },
+      "tips": {
+        "fiber": 8125,
+        "flat": 4623
+      },
+      "wet_strokes": 12748,
+      "geometry_changed": 0
+    }
+  ],
+  "klad": [
+    {
+      "layers": 2,
+      "marks_by_kind": {
+        "vector_nodes": 0,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "marks": 0,
+      "bytes": 664
+    },
+    {
+      "layers": 2,
+      "marks_by_kind": {
+        "vector_nodes": 0,
+        "strokes": 1652,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 614400,
+        "percent_16": 100.0,
+        "mean_peak": 255.0
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 1652,
+      "marks": 1652,
+      "bytes": 108758,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 4,
+      "marks_by_kind": {
+        "vector_nodes": 0,
+        "strokes": 3711,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 274511,
+        "percent_16": 44.68,
+        "mean_peak": 25.6
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 2059,
+      "marks": 3711,
+      "bytes": 213885,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 5,
+      "marks_by_kind": {
+        "vector_nodes": 0,
+        "strokes": 10055,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 272225,
+        "percent_16": 44.31,
+        "mean_peak": 31.27
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 6344,
+      "marks": 10055,
+      "bytes": 511321,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 6,
+      "marks_by_kind": {
+        "vector_nodes": 0,
+        "strokes": 13955,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 272644,
+        "percent_16": 44.38,
+        "mean_peak": 23.45
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 3900,
+      "marks": 13955,
+      "bytes": 793387,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 7,
+      "marks_by_kind": {
+        "vector_nodes": 0,
+        "strokes": 22247,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 97827,
+        "percent_16": 15.92,
+        "mean_peak": 11.97
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 8292,
+      "marks": 22247,
+      "bytes": 1130285,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 9,
+      "marks_by_kind": {
+        "vector_nodes": 0,
+        "strokes": 30351,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 179310,
+        "percent_16": 29.18,
+        "mean_peak": 18.0
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 8104,
+      "marks": 30351,
+      "bytes": 1456819,
+      "geometry_changed": 0
+    }
+  ]
+}
