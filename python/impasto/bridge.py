@@ -29,6 +29,7 @@ PAINT = frozenset(
         "blend_edge",
         "broken_stroke",
         "ribbon",
+        "impasto",
         "bezier",
         "erase",
         "fill",
@@ -71,6 +72,7 @@ LOCAL_PATHS = {
     "blend_edge": "path",
     "broken_stroke": "path",
     "ribbon": "path",
+    "impasto": "path",
 }
 
 
@@ -106,7 +108,7 @@ def reference(*topics):
         "brushes": sorted(PRESETS),
         "units": "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
         "A single path may also be an absolute M/L/Q/C/Z contour. "
-        "Add frame from preview to stroke, strokes, broken_stroke, ribbon, erase, blend_edge, brush_fill, flow_fill or polygon for local positions. "
+        "Add frame from preview to stroke, strokes, broken_stroke, ribbon, impasto, erase, blend_edge, brush_fill, flow_fill or polygon for local positions. "
         "Diameters always use canvas pixels. Colors: CSS or [r,g,b,a] bytes.",
         "layer_options": [
             "name",
@@ -370,6 +372,20 @@ class Workspace:
 
     def find(self, project, **query):
         return asdict(self.open(project).find(**query))
+
+    def preview_selection(
+        self, project, query, *, indices=None, variants=(), max_side=384, base=None
+    ):
+        doc = self.open(project)
+        if base is not None:
+            _require_head(doc, base)
+        matches = doc.find(**query)
+        sheet = doc.preview_selection(
+            matches, box=query.get("box"), indices=indices, variants=variants, max_side=max_side
+        )
+        data = io.BytesIO()
+        sheet.save(data, "PNG", compress_level=3)
+        return asdict(matches), data.getvalue()
 
     def operations(
         self, project, *, layer=None, box=None, batch=None, limit=32, offset=0, details=False

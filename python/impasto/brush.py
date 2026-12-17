@@ -247,7 +247,62 @@ def _satin():
     )
 
 
+def _dry_knife():
+    """A slanted blade with missing paint and a bead along one edge."""
+    y, x = np.mgrid[-1:1:128j, -1:1:64j]
+    rng = np.random.default_rng(27)
+    load = rng.uniform(0.05, 1, (32, 1)).repeat(4, axis=0)
+    load *= rng.uniform(0.1, 1, (128, 1))
+    load[:5] = 1
+    blade = np.clip((0.34 + load * 0.28 - abs(x - 0.32 * y)) * 10, 0, 1)
+    tip = np.rint(255 * blade * load).astype("u1")
+    return Brush.from_tip(
+        tip,
+        follow=True,
+        spacing=0.085,
+        flow=0.61,
+        grain=0.92,
+        pressure_size=0.32,
+        pressure_flow=0.82,
+        depletion=0.81,
+        variation=0.18,
+    )
+
+
 PRESETS = {
+    "loaded_oil": Brush(
+        shape="fiber",
+        follow=True,
+        bristles=38,
+        hardness=0.96,
+        spacing=0.072,
+        flow=0.81,
+        grain=0.12,
+        variation=0.09,
+        wet=0.15,
+        pickup=0.21,
+        pigment=0.9,
+        depletion=0.29,
+        pressure_size=0.71,
+        pressure_flow=0.52,
+    ),
+    "wet_oil": Brush(
+        shape="fiber",
+        follow=True,
+        bristles=24,
+        hardness=0.68,
+        spacing=0.065,
+        flow=0.43,
+        grain=0.08,
+        variation=0.045,
+        wet=0.76,
+        pickup=0.14,
+        pigment=0.96,
+        depletion=0.34,
+        pressure_size=0.55,
+        pressure_flow=0.66,
+    ),
+    "dry_knife": _dry_knife(),
     "gouache": Brush(
         shape="fiber",
         follow=True,

@@ -15,6 +15,7 @@ from .focus import Focus
 from .model import Block, Page, point
 from .render import pixels
 from .search import find_marks
+from .selection_preview import selection_sheet
 
 
 def _box(box, size):
@@ -291,6 +292,17 @@ class Canvas(Drawing):
             limit,
             offset,
         )
+
+    def preview_selection(self, q, box=None, *, indices=None, variants=(), max_side=384):
+        """Compare the original, numbered geometry and up to four independent drafts.
+
+        q is a current find() result. Choose 1..16 zero-based rows via indices (default
+        all). Each variant is a dict of transform keywords, e.g. [{"translate": (4, 0)}].
+        Numbers identify source paths, even if masked or covered. All panels share the
+        same canvas box (default full canvas). Returns a detached Pillow RGBA image.
+        """
+        self._idle()
+        return selection_sheet(self, q, _box(box, self.size), indices, variants, max_side)
 
     def focus(self, box, *, layers=None, shading=False):
         """Select fully enclosed stroke centerlines and polygons across editable layers.

@@ -44,7 +44,7 @@ async def session_round_trip(folder: Path):
             if failure:
                 assert result.content[0].text
                 return result.content[0].text
-            if name in {"preview", "preview_edit", "review", "focus"}:
+            if name in {"preview", "preview_edit", "review", "focus", "preview_selection"}:
                 meta, image = result.content
                 assert image.type == "image" and image.mimeType == "image/png"
                 png = Image.open(io.BytesIO(base64.b64decode(image.data, validate=True)))
@@ -94,6 +94,18 @@ async def session_round_trip(folder: Path):
         area, panels = await call("focus", project=project, box=crop, layers=["萤火"], size=32)
         assert area["ids"] == [mark] and panels.width == 104
         assert area["revision"] == rev
+        selection, sheet = await call(
+            "preview_selection",
+            project=project,
+            query={"box": crop},
+            indices=[0],
+            variants=[{"translate": [2, 0]}],
+            base=rev,
+        )
+        assert selection["ids"] == [mark] and sheet.width > 20
+        await call(
+            "preview_selection", project=project, query={"box": crop}, base=initial, failure=True
+        )
         comparison, strip = await call(
             "review", project=project, revisions=[initial, "HEAD"], box=crop
         )

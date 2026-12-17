@@ -70,6 +70,28 @@ def build(root):
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
     @app.tool(annotations=read, structured_output=False)
+    def preview_selection(
+        project: str,
+        query: dict[str, Any],
+        indices: list[int] | None = None,
+        variants: list[dict[str, Any]] | None = None,
+        max_side: int = 384,
+        base: str | None = None,
+    ):
+        """Find and number up to 16 marks in a PNG. query takes find arguments except project.
+        Optional zero-based indices select rows. Compare up to 4 independent transform dictionaries.
+        Pass the previous revision as base when reusing indices."""
+        metadata, png = files.preview_selection(
+            project,
+            query,
+            indices=indices,
+            variants=variants if variants is not None else (),
+            max_side=max_side,
+            base=base,
+        )
+        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+
+    @app.tool(annotations=read, structured_output=False)
     def focus(
         project: str,
         box: list[int],

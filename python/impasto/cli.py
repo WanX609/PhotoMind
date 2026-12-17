@@ -101,6 +101,16 @@ def parser():
     preview.add_argument("--overwrite", action="store_true")
     box(preview)
     observation(preview)
+    selection = command("preview-selection", "number find results and compare transform variants")
+    selection.add_argument("output", type=Path)
+    selection.add_argument("--query", type=json.loads, required=True, help="find arguments as JSON")
+    selection.add_argument("--indices", type=int, nargs="+")
+    selection.add_argument(
+        "--variants", type=json.loads, default=[], help="JSON array of transforms"
+    )
+    selection.add_argument("--base")
+    selection.add_argument("--max-side", type=int, default=384)
+    selection.add_argument("--overwrite", action="store_true")
     focus = command("focus", "overview, detail, and removal preview of enclosed paths")
     focus.add_argument("output", type=Path)
     focus.add_argument("--size", type=int, default=256)
@@ -253,7 +263,7 @@ def invoke(command, args):
         if command == "apply":
             return ws.apply(**args, **data)
         args.update(data)
-    if command in ("preview", "preview-edit", "review", "focus"):
+    if command in ("preview", "preview-edit", "review", "focus", "preview-selection"):
         if command == "review" and not args["revisions"]:
             args["revisions"] = None
         output = ws.path(args.pop("output"), {"png"})
@@ -263,6 +273,7 @@ def invoke(command, args):
             "preview-edit": ws.preview_edit,
             "review": ws.review,
             "focus": ws.focus,
+            "preview-selection": ws.preview_selection,
         }[command]
         meta, png = make(**args)
         publish(output, lambda stream: stream.write(png), overwrite)

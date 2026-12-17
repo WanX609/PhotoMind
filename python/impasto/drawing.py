@@ -472,6 +472,99 @@ class Drawing(Document):
         with self.selection(mask):
             return paint(layer or key)
 
+    def impasto(
+        self,
+        path,
+        color,
+        size=32,
+        *,
+        secondary=None,
+        relief=0.65,
+        ridges=4,
+        layer=None,
+        seed=0,
+        **settings,
+    ) -> list[str]:
+        """Drag loaded oil along an open XY or SVG path. Return the body ID followed
+        by editable shadow/highlight pairs. A second RGB color loads the opposite
+        edge. Relief (0..1) controls painted contrast, not physical height.
+        Brush settings customize the body. Opacity and mode also apply to the ridges.
+        """
+        spine, knots = _rail(path)
+        size = float(size)
+        if type(ridges) is not int or not 0 <= ridges <= 12 or not 0 <= relief <= 1:
+            raise ValueError("ridges must be 0..12, relief 0..1")
+        target = self._target(layer)
+        body = Brush.preset("loaded_oil", secondary=secondary, **settings)
+        base = rgba(color)
+        lock, mask = target.alpha_lock, self._selection
+        ops = stroke_array(spine[None], body, size, base, seed, lock, mask)
+        if not ridges or not relief:
+            return self._add(target.id, ops, "Impasto")
+
+        length = np.linalg.norm(np.diff(spine, axis=0), axis=1).sum()
+        n = max(17, len(spine), math.ceil(length / 4))
+        if n * ridges * 2 > 500000:
+            raise ValueError("too many impasto samples")
+        rng = np.random.default_rng(seed)
+        # Stagger the ends so that the paint breaks up as the brush lifts.
+        u = np.linspace(0, 1, n)
+        start = rng.uniform(0, 0.12, (ridges, 1))
+        end = rng.uniform(0.74, 1, (ridges, 1))
+        t = start + (end - start) * u
+        xy = np.stack([np.interp(t, knots, c) for c in spine.T], axis=2)
+        normal = np.gradient(xy, axis=1)[:, :, ::-1] * [-1, 1]
+        normal /= np.maximum(1e-10, np.linalg.norm(normal, axis=2, keepdims=True))
+        width = size * body.aspect
+        if body.taper:
+            width *= np.sqrt(np.minimum(1, np.minimum(t, 1 - t) / body.taper))
+        lanes = (np.arange(ridges) + rng.uniform(0.15, 0.85, ridges)) / ridges
+        phase = rng.uniform(0, 2 * np.pi, (ridges, 1))
+        bend = np.sin(phase + u * 6)
+        offset = 0.88 * (lanes[:, None] - 0.5) + 0.018 * bend
+        pressure = np.sqrt(np.sin(np.pi * u)) * (0.76 + 0.24 * np.cos(phase + u * 11))
+        thickness = size * rng.uniform(0.055, 0.13, ridges) * min(1, 5 / ridges)
+        paths = np.empty((ridges, 2, n, 3))
+        shades = np.empty((ridges, 2, 4), dtype="u1")
+        rgb = np.array(base[:3], dtype=float)
+        if body.secondary:
+            # Match the renderer's linear-light interpolation across the loaded tip.
+            codes = np.arange(256)
+            s = codes / 255
+            linear = np.where(s <= 0.04045, s / 12.92, ((s + 0.055) / 1.055) ** 2.4)
+            first, second = linear[[base[:3], body.secondary]]
+            mix = (0.5 + 0.88 * (lanes[:, None] - 0.5)) * (1 - body.wet)
+            rgb = np.interp(first + mix * (second - first), linear, codes)
+        for i, (shift, value) in enumerate(((0.32, rgb * 0.44), (-0.28, rgb * 0.48 + 132))):
+            distance = width * offset + shift * pressure * thickness[:, None]
+            paths[:, i, :, :2] = xy + distance[:, :, None] * normal
+            paths[:, i, :, 2] = pressure
+            shades[:, i, :3] = np.rint(value)
+            shades[:, i, 3] = base[3]
+        edge = Brush(
+            mode=body.mode,
+            opacity=body.opacity * relief,
+            hardness=0.56,
+            pressure_flow=0.85,
+            spacing=0.19,
+            flow=0.46,
+            grain=0.33,
+            depletion=0.48,
+        )
+        sizes = np.maximum(0.1, thickness[:, None] * [1.25, 0.72])
+        ops.extend(
+            stroke_array(
+                paths.reshape(-1, n, 3),
+                edge,
+                sizes.ravel(),
+                shades.reshape(-1, 4),
+                (seed + 1) & 0xFFFFFFFF,
+                lock,
+                mask,
+            )
+        )
+        return self._add(target.id, ops, "Impasto")
+
     def broken_stroke(
         self,
         path,

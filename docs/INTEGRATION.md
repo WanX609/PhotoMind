@@ -1,5 +1,11 @@
 # 在命令行和 MCP 中接入现有 Agent
 
+## 选中预览与厚涂
+
+在 CLI 用 `impasto preview-selection art.impasto check.png --query '{"box":[10,10,180,180],"limit":6}' --indices 0 --variants '[{"translate":[4,0]}]'`。MCP 工具 `preview_selection` 接收同样的 query、indices 和 variants，直接返回元数据及图片。query 为 find 的查询参数，编号对应原页行号。沿用此前的编号时将 revision 传入 base，工程有更新时会拒绝。最多选 16 项、比较 4 个独立变换。编号展示源路径，遮挡和笔宽可使实际覆盖不同。
+
+apply 支持动作 `{"op":"impasto","path":[[16,22],[80,30]],"color":"#b45624","secondary":"#ffd675","size":24,"ridges":3,"as":"paint"}`。后续动作可用 `"$paint"` 一起移动这些笔触。普通 stroke 也能用 loaded_oil、wet_oil、dry_knife。
+
 ## 查询旧笔
 
 `impasto find art.impasto --box 20 20 120 100 --color "#886655" --tolerance 12 --limit 8` 和 MCP 的 `find` 返回 revision、columns、rows、对应的 ids、checked 和下一页偏移 next。用 `--visible` 逐个验证本页候选对框内合成的影响，空页也可能有下一页。详见 [SDK](SDK.md)。
