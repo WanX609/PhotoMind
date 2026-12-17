@@ -6,6 +6,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|林中小径 · 计划与实画、换人改窗|[六轮](reports/FOREST_PATH.md)|[forestpath](finals/forestpath/)|[计划对照](evidence/forestpath/layout.png)|
 |涌浪 · 单笔高度与刮刀对照|[六轮](reports/BREAKERS.md) · [构图观察](reports/WORLD_WITHOUT_REFERENCES.md)|[breakers](finals/breakers/)|[对比](evidence/breakers/comparison.png)|
 |雨后采石场 · 厚涂与换笔对照|[六轮](reports/QUARRY.md) · [无参考绘画随笔](reports/WORLD_WITHOUT_REFERENCES.md)|[quarry](finals/quarry/)|[对比](evidence/quarry/comparison.png)|
 |夜车 · Astra 从空白画人物与换人改稿|[六轮](reports/NIGHTTRAIN.md)|[nighttrain](finals/nighttrain/)|[对比](evidence/nighttrain/comparison.png)|
