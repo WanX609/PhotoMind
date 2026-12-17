@@ -1,0 +1,873 @@
+{
+  "paint-impasto": [
+    {
+      "revision": "a146f50e8080410b915d820c77ec8f18",
+      "revisions": 2,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "marks": 9,
+      "bytes": 40960,
+      "marks_by_kind": {
+        "polygon": 9
+      },
+      "brush_properties": {}
+    },
+    {
+      "revision": "eb5a7aa3dff247699d7f5f57176b1351",
+      "revisions": 12,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 197270,
+        "percent_16": 38.53,
+        "mean_peak": 21.47
+      },
+      "regions_percent": {
+        "face": 57.16,
+        "eyes": 40.74,
+        "hair": 6.17,
+        "clothing": 1.47
+      },
+      "previous_missing": 0,
+      "added": 130,
+      "marks": 139,
+      "bytes": 266240,
+      "marks_by_kind": {
+        "polygon": 10,
+        "gradient": 9,
+        "shade": 2,
+        "stroke": 118
+      },
+      "brush_properties": {
+        "fiber": 69,
+        "pigment": 14
+      },
+      "script": {
+        "methods": [
+          "flow_fill",
+          "shade"
+        ],
+        "brush_names": [
+          "gouache"
+        ],
+        "sha256": "428d3f3636ec9c0ea2781f006c9a916b783730283de2ae86cc9e8f88b0373945",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "502de6bf809240ee9959a171fe3010ad",
+      "revisions": 21,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 140334,
+        "percent_16": 27.41,
+        "mean_peak": 11.34
+      },
+      "regions_percent": {
+        "face": 25.86,
+        "eyes": 28.45,
+        "hair": 7.14,
+        "clothing": 42.03
+      },
+      "previous_missing": 0,
+      "added": 189,
+      "marks": 328,
+      "bytes": 413696,
+      "marks_by_kind": {
+        "polygon": 32,
+        "gradient": 17,
+        "shade": 2,
+        "stroke": 277
+      },
+      "brush_properties": {
+        "fiber": 123,
+        "pigment": 31
+      },
+      "script": {
+        "methods": [],
+        "brush_names": [
+          "gouache"
+        ],
+        "sha256": "8ea356a3bde7529ada0b273652a8d2f639b25e15af271cb272e33b08318e3cf4",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "ec1ce6e6d29942cea30299618e07fcd3",
+      "revisions": 24,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 18575,
+        "percent_16": 3.63,
+        "mean_peak": 1.75
+      },
+      "regions_percent": {
+        "face": 0.39,
+        "eyes": 0.0,
+        "hair": 19.12,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 301,
+      "marks": 629,
+      "bytes": 679936,
+      "marks_by_kind": {
+        "polygon": 32,
+        "gradient": 17,
+        "shade": 2,
+        "stroke": 578
+      },
+      "brush_properties": {
+        "fiber": 393,
+        "pigment": 31,
+        "fiber_21": 208
+      },
+      "script": {
+        "methods": [
+          "broken_stroke",
+          "ribbon"
+        ],
+        "brush_names": [
+          "silk"
+        ],
+        "sha256": "34d7c1c935ef1b1d8893658fb0bebbd2c8bfd6a9370b2e6356469100b6743892",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "ec586183eaef44f6b9c88a29a1e8df1e",
+      "revisions": 29,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 71794,
+        "percent_16": 14.02,
+        "mean_peak": 5.75
+      },
+      "regions_percent": {
+        "face": 0.11,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 43.9
+      },
+      "previous_missing": 0,
+      "added": 445,
+      "marks": 1074,
+      "bytes": 1052672,
+      "marks_by_kind": {
+        "polygon": 36,
+        "gradient": 20,
+        "shade": 2,
+        "stroke": 1016
+      },
+      "brush_properties": {
+        "fiber": 738,
+        "pigment": 35,
+        "fiber_21": 352
+      },
+      "script": {
+        "methods": [
+          "broken_stroke",
+          "ribbon"
+        ],
+        "brush_names": [
+          "gouache",
+          "silk"
+        ],
+        "sha256": "c3c862acbdb40312df25406d5277169384693ac904e08ee15816889e7237b913",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "d84198d971f748209c82505e06565bbc",
+      "revisions": 31,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 24182,
+        "percent_16": 4.72,
+        "mean_peak": 2.32
+      },
+      "regions_percent": {
+        "face": 41.34,
+        "eyes": 52.11,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 182,
+      "marks": 1256,
+      "bytes": 1241088,
+      "marks_by_kind": {
+        "polygon": 59,
+        "gradient": 29,
+        "shade": 2,
+        "stroke": 1166
+      },
+      "brush_properties": {
+        "fiber": 760,
+        "pigment": 48,
+        "fiber_21": 352
+      },
+      "script": {
+        "methods": [],
+        "brush_names": [
+          "gouache"
+        ],
+        "sha256": "e1a0c74b1087b560074d923ba92b37958316a16820ea2479dd8af4491d74cf1c",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "5c60034b8e594fbead0f070d52ebb3dc",
+      "revisions": 40,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 37877,
+        "percent_16": 7.4,
+        "mean_peak": 3.55
+      },
+      "regions_percent": {
+        "face": 0.94,
+        "eyes": 1.75,
+        "hair": 0.46,
+        "clothing": 1.33
+      },
+      "previous_missing": 5,
+      "added": 255,
+      "marks": 1506,
+      "bytes": 1478656,
+      "marks_by_kind": {
+        "polygon": 54,
+        "gradient": 31,
+        "shade": 4,
+        "stroke": 1417
+      },
+      "brush_properties": {
+        "fiber": 944,
+        "pigment": 48,
+        "fiber_21": 408
+      },
+      "without_fiber_21": {
+        "pixels_16": 20921,
+        "percent_16": 4.09,
+        "mean_peak": 1.76
+      },
+      "round_instead_of_fiber_21": {
+        "pixels_16": 4755,
+        "percent_16": 0.93,
+        "mean_peak": 0.66
+      },
+      "pigment_effect": {
+        "pixels_16": 0,
+        "percent_16": 0.0,
+        "mean_peak": 0.01,
+        "count": 2424,
+        "peak": 7
+      },
+      "script": {
+        "methods": [
+          "broken_stroke",
+          "flow_fill",
+          "shade"
+        ],
+        "brush_names": [
+          "silk"
+        ],
+        "sha256": "87ce92712e8451de3819554aa4f8ea172ac250642fff717e4e588f5425dcf9b4",
+        "modified_after_snapshot": false
+      }
+    }
+  ],
+  "paint-klad": [
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "marks": 9,
+      "bytes": 25667
+    },
+    {
+      "layers": 12,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 149,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 241317,
+        "percent_16": 47.13,
+        "mean_peak": 17.36
+      },
+      "regions_percent": {
+        "face": 47.25,
+        "eyes": 47.98,
+        "hair": 4.9,
+        "clothing": 32.21
+      },
+      "previous_missing": 0,
+      "added": 149,
+      "marks": 158,
+      "bytes": 57199
+    },
+    {
+      "layers": 14,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 282,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 4514,
+        "percent_16": 0.88,
+        "mean_peak": 0.66
+      },
+      "regions_percent": {
+        "face": 9.78,
+        "eyes": 15.53,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 13,
+      "added": 146,
+      "marks": 291,
+      "bytes": 71293
+    },
+    {
+      "layers": 16,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 447,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 15137,
+        "percent_16": 2.96,
+        "mean_peak": 2.04
+      },
+      "regions_percent": {
+        "face": 1.14,
+        "eyes": 1.42,
+        "hair": 3.82,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 165,
+      "marks": 456,
+      "bytes": 95027
+    },
+    {
+      "layers": 19,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 735,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 22395,
+        "percent_16": 4.37,
+        "mean_peak": 1.82
+      },
+      "regions_percent": {
+        "face": 0.0,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 12.94
+      },
+      "previous_missing": 0,
+      "added": 288,
+      "marks": 744,
+      "bytes": 119265
+    },
+    {
+      "layers": 21,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 912,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 7266,
+        "percent_16": 1.42,
+        "mean_peak": 0.92
+      },
+      "regions_percent": {
+        "face": 15.83,
+        "eyes": 21.18,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 177,
+      "marks": 921,
+      "bytes": 131787
+    },
+    {
+      "layers": 23,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 964,
+        "fills": 0
+      },
+      "adjustment_layers": 2,
+      "change": {
+        "pixels_16": 850,
+        "percent_16": 0.17,
+        "mean_peak": 4.23
+      },
+      "regions_percent": {
+        "face": 0.0,
+        "eyes": 0.0,
+        "hair": 0.59,
+        "clothing": 0.51
+      },
+      "previous_missing": 0,
+      "added": 52,
+      "marks": 973,
+      "bytes": 189618
+    }
+  ],
+  "anime-impasto": [
+    {
+      "revision": "a146f50e8080410b915d820c77ec8f18",
+      "revisions": 2,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "marks": 9,
+      "bytes": 40960,
+      "marks_by_kind": {
+        "polygon": 9
+      },
+      "brush_properties": {}
+    },
+    {
+      "revision": "8147d7e2ea8d4f479f44de4915accdc0",
+      "revisions": 3,
+      "layers": 10,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 337899,
+        "percent_16": 66.0,
+        "mean_peak": 24.59
+      },
+      "regions_percent": {
+        "face": 74.35,
+        "eyes": 63.1,
+        "hair": 49.21,
+        "clothing": 49.83
+      },
+      "previous_missing": 0,
+      "added": 40,
+      "marks": 49,
+      "bytes": 266240,
+      "marks_by_kind": {
+        "polygon": 10,
+        "gradient": 1,
+        "shade": 33,
+        "stroke": 5
+      },
+      "brush_properties": {},
+      "script": {
+        "methods": [
+          "shade"
+        ],
+        "brush_names": [],
+        "sha256": "cf848c00b15408e28491ef910182fef609903e712d65ef0881312a302838c7ee",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "4e5ff3c7efe94edc86393b77802e98e1",
+      "revisions": 5,
+      "layers": 13,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 35399,
+        "percent_16": 6.91,
+        "mean_peak": 2.75
+      },
+      "regions_percent": {
+        "face": 71.89,
+        "eyes": 85.16,
+        "hair": 2.38,
+        "clothing": 0.0
+      },
+      "previous_missing": 4,
+      "added": 94,
+      "marks": 139,
+      "bytes": 389120,
+      "marks_by_kind": {
+        "polygon": 29,
+        "gradient": 3,
+        "shade": 44,
+        "stroke": 63
+      },
+      "brush_properties": {},
+      "script": {
+        "methods": [
+          "shade"
+        ],
+        "brush_names": [],
+        "sha256": "855b9d97e4680bdc38840422a88c794f3bf15cd833a9c3770c5eab0aaa34c9c6",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "ac7d36a3a50f4c319a39442c670854b8",
+      "revisions": 8,
+      "layers": 14,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 16276,
+        "percent_16": 3.18,
+        "mean_peak": 1.94
+      },
+      "regions_percent": {
+        "face": 1.12,
+        "eyes": 0.26,
+        "hair": 10.91,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 197,
+      "marks": 336,
+      "bytes": 1081344,
+      "marks_by_kind": {
+        "polygon": 29,
+        "gradient": 3,
+        "shade": 46,
+        "stroke": 258
+      },
+      "brush_properties": {
+        "fiber": 131,
+        "fiber_21": 131
+      },
+      "script": {
+        "methods": [
+          "broken_stroke",
+          "ribbon",
+          "shade",
+          "silhouette"
+        ],
+        "brush_names": [
+          "silk"
+        ],
+        "sha256": "3158ebc4e9507f7d7455eabf92d4e460aa87a8abfa76ca166855971d599ff733",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "0f9eb64c2a8846aa89542e3c584c82e7",
+      "revisions": 13,
+      "layers": 16,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 24553,
+        "percent_16": 4.8,
+        "mean_peak": 2.33
+      },
+      "regions_percent": {
+        "face": 0.0,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 18.93
+      },
+      "previous_missing": 0,
+      "added": 536,
+      "marks": 872,
+      "bytes": 2822144,
+      "marks_by_kind": {
+        "polygon": 39,
+        "gradient": 28,
+        "shade": 46,
+        "stroke": 759
+      },
+      "brush_properties": {
+        "fiber": 533,
+        "fiber_21": 533
+      },
+      "script": {
+        "methods": [
+          "broken_stroke",
+          "ribbon",
+          "silhouette"
+        ],
+        "brush_names": [
+          "silk"
+        ],
+        "sha256": "ff77ad99723526df56771e58a5fcc849c4e11614237ff85cf8832127b8e6a139",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "dc8cf1d0d5ce4d819b8402b43555e35e",
+      "revisions": 15,
+      "layers": 18,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 2393,
+        "percent_16": 0.47,
+        "mean_peak": 0.22
+      },
+      "regions_percent": {
+        "face": 4.62,
+        "eyes": 9.49,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 3,
+      "added": 29,
+      "marks": 898,
+      "bytes": 2928640,
+      "marks_by_kind": {
+        "polygon": 46,
+        "gradient": 30,
+        "shade": 46,
+        "stroke": 776
+      },
+      "brush_properties": {
+        "fiber": 540,
+        "fiber_21": 540
+      },
+      "script": {
+        "methods": [
+          "ribbon",
+          "shade",
+          "silhouette"
+        ],
+        "brush_names": [
+          "silk"
+        ],
+        "sha256": "dcfd706c7f4e987c507351956b2e21b339a8e90e9a8560a1217657850ef2c1bd",
+        "modified_after_snapshot": false
+      }
+    },
+    {
+      "revision": "b12ec343277946df89531042785354a6",
+      "revisions": 17,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 464,
+        "percent_16": 0.09,
+        "mean_peak": 0.69
+      },
+      "regions_percent": {
+        "face": 0.0,
+        "eyes": 0.0,
+        "hair": 0.16,
+        "clothing": 0.07
+      },
+      "previous_missing": 0,
+      "added": 41,
+      "marks": 939,
+      "bytes": 3112960,
+      "marks_by_kind": {
+        "polygon": 46,
+        "gradient": 30,
+        "shade": 50,
+        "stroke": 813
+      },
+      "brush_properties": {
+        "fiber": 541,
+        "fiber_21": 541
+      },
+      "without_fiber_21": {
+        "pixels_16": 12275,
+        "percent_16": 2.4,
+        "mean_peak": 1.05
+      },
+      "round_instead_of_fiber_21": {
+        "pixels_16": 3012,
+        "percent_16": 0.59,
+        "mean_peak": 0.35
+      },
+      "script": {
+        "methods": [
+          "ribbon",
+          "shade",
+          "silhouette"
+        ],
+        "brush_names": [
+          "silk"
+        ],
+        "sha256": "d4a4384639c3c08a7dc0ef48e298313861b7cfaed339925f8b612f73a4e03a29",
+        "modified_after_snapshot": false
+      }
+    }
+  ],
+  "anime-klad": [
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "marks": 9,
+      "bytes": 25667
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 34,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 237070,
+        "percent_16": 46.3,
+        "mean_peak": 19.92
+      },
+      "regions_percent": {
+        "face": 36.92,
+        "eyes": 43.45,
+        "hair": 6.75,
+        "clothing": 18.57
+      },
+      "previous_missing": 0,
+      "added": 25,
+      "marks": 34,
+      "bytes": 68079
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 88,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 6880,
+        "percent_16": 1.34,
+        "mean_peak": 1.48
+      },
+      "regions_percent": {
+        "face": 16.5,
+        "eyes": 34.86,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 54,
+      "marks": 88,
+      "bytes": 118144
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 141,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 15773,
+        "percent_16": 3.08,
+        "mean_peak": 1.77
+      },
+      "regions_percent": {
+        "face": 0.28,
+        "eyes": 0.17,
+        "hair": 21.57,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 53,
+      "marks": 141,
+      "bytes": 209851
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 206,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 58149,
+        "percent_16": 11.36,
+        "mean_peak": 4.01
+      },
+      "regions_percent": {
+        "face": 0.0,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 41.92
+      },
+      "previous_missing": 0,
+      "added": 65,
+      "marks": 206,
+      "bytes": 333526
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 214,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 2824,
+        "percent_16": 0.55,
+        "mean_peak": 0.51
+      },
+      "regions_percent": {
+        "face": 5.09,
+        "eyes": 9.64,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 8,
+      "marks": 214,
+      "bytes": 351608
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 229,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 8837,
+        "percent_16": 1.73,
+        "mean_peak": 1.44
+      },
+      "regions_percent": {
+        "face": 2.07,
+        "eyes": 1.21,
+        "hair": 0.06,
+        "clothing": 2.15
+      },
+      "previous_missing": 0,
+      "added": 15,
+      "marks": 229,
+      "bytes": 391158
+    }
+  ],
+  "baseline": {
+    "pixels_16": 2322,
+    "percent_16": 0.45,
+    "mean_peak": 0.15
+  }
+}

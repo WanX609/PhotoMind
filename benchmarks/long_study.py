@@ -57,9 +57,15 @@ def validate(name, source, exe, previous, *, size=(800, 520), regions=REGIONS):
                     for k in ("strokes", "fills"):
                         counts[k] += len(data[k])
                         ids.update(m["address"] for m in data[k])
+                elif layer["kind"] == "adjust":
+                    assert layer["adjust"] and not layer.get("cels")
                 else:
                     assert layer["kind"] == "paint" and not layer["cels"], layer["kind"]
         info = {"layers": len(layers), "marks_by_kind": counts}
+    info["adjustment_layers"] = sum(
+        bool(layer.get("adjustment")) if name == "impasto" else layer["kind"] == "adjust"
+        for layer in layers
+    )
     assert image.shape == (size[1], size[0], 4)
     np.testing.assert_array_equal(image, read(source.with_suffix(".png")))
     if previous:

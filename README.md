@@ -23,6 +23,8 @@
 
 运行 `python examples/koi.py --layered` 可在 `.artifacts/koi/` 下另建一份原生工程、PNG、PSD 和 OpenRaster。用 `impasto view gallery/koi.impasto` 回看各阶段。
 
+[《迎风》人物插画实验](docs/WINDWARD.md) · 对照 Impasto 和 Klad 的厚涂与日系六轮改稿，查看终稿、五官细节和同路径换笔尖的效果。
+
 ## 快速改稿
 
 [《晚灯》第二次六轮实验](docs/AFTERLIGHT.md)记录了新渐变、断续笔触和原位调色的使用情况，另附同一批笔触在新旧笔尖下的局部对照。[光色与笔触 API](docs/SDK.md#光色和笔触)
