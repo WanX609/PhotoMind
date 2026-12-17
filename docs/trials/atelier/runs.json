@@ -232,16 +232,16 @@
     },
     {
       "engine": "impasto0",
-      "seconds": 490.842,
+      "seconds": 541.081,
       "model": [
         "deepseek-v4.1-flash"
       ],
-      "end": "step/start",
-      "steps": 27,
-      "inputTokens": 38062,
-      "outputTokens": 36714,
-      "totalTokens": 1477144,
-      "cacheReadTokens": 1402368,
+      "end": "turn/end",
+      "steps": 28,
+      "inputTokens": 38253,
+      "outputTokens": 37592,
+      "totalTokens": 1555909,
+      "cacheReadTokens": 1480064,
       "tools": 36,
       "images": 11
     }
