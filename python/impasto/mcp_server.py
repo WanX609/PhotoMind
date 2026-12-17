@@ -35,9 +35,10 @@ def build(root):
     new = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
 
     @app.tool(annotations=read)
-    def painting_reference() -> dict[str, Any]:
-        """List action parameters, built-in brushes, coordinate units and a working edit example."""
-        return reference()
+    def painting_reference(topics: list[str] | None = None) -> dict[str, Any]:
+        """Look up just the requested methods and brushes, or list all actions and a sample.
+        Only methods marked action=true are accepted inside apply."""
+        return reference(*(topics or []))
 
     @app.tool(annotations=new)
     def create(

@@ -1,6 +1,7 @@
 """Impasto: a programmable, headless painting studio."""
 
 from . import geometry
+from .bridge import reference
 from .brush import PRESETS, Brush, Conversion, import_myb
 from .canvas import Canvas, Snapshot, View
 from .document import ConflictError
@@ -22,4 +23,5 @@ __all__ = [
     "geometry",
     "import_myb",
     "painting_guide",
+    "reference",
 ]

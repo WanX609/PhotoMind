@@ -2,6 +2,8 @@
 
 让已有的 Agent 用 Python 逐笔画画。可以先取色、写一个过程生成一万笔，再对着局部预览精修一笔。每笔、图层、资源和撤销历史都能保存。无需 GPU、图形界面、模型密钥或绘画 Skill。
 
+按需查用法可直接运行 `impasto reference stroke gouache ribbon` 或在 Python 中调用 `impasto.reference("stroke", "gouache", "ribbon")`，只返回所选方法和笔刷参数。见[沿形体排笔](docs/SDK.md#沿形体排笔)。
+
 **0.8 开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [命令行和 MCP](docs/INTEGRATION.md) · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。[查看整体验收结果](docs/ACCEPTANCE.md)。当前开发仓库为私密仓库。
 
 | 板绘 · [海岬](gallery/headland.impasto) | 油画 · [蓝釉与柑橘](gallery/citrus.impasto) | 日系插画 · [末班渡轮](gallery/summer.impasto) |
@@ -52,6 +54,7 @@ c.checkpoint("art.impasto")  # 写入工程，另存 art.preview.png 观察
 
 | 用途 | Python SDK |
 |---|---|
+| 只在已有形体里落笔 | `with c.inside("衣领", feather=2):` 内正常作画，自动切换目标层，向内羽化，结束后恢复之前的绘画层。也可传单个对象 ID。 |
 | 沿发束、折痕或受光面排笔 | `ids = c.ribbon("M30 40 C50 20 95 68 120 112", [0,28,18,0], ["#342642","#a98184","#30273e"], count=9, brush="silk", seed=3)`，沿路径变宽，颜色横跨笔束，可选 `inside=底形ID`，每笔可改。 |
 | 薄厚与混色 | `c.stroke([(60,20,.3),(80,48,1),(112,66,.25)], "#eaad83", 26, brush="gouache", wet=.32, pigment=.8)` 同层湿混，pigment 越高越压低混色亮度。 |
 | 快速检查刚才的改稿 | `info, strip = c.review_changes()` 后 `strip.save("check.png")`，并排看上版、当前、差异，自动裁切。可选 `box=(左,上,右,下)`。 |

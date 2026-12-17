@@ -308,6 +308,32 @@ class Drawing(Document):
             raise ValueError("empty silhouette")
         return key, mask
 
+    @contextmanager
+    def inside(self, source, *, layer=None, feather=0):
+        """Paint through a frozen layer or mark silhouette, restoring the prior target on exit.
+        An optional inward feather preserves zero coverage outside the silhouette."""
+        self._ordinary()
+        if not 0 <= feather <= 256:
+            raise ValueError("feather must be in [0,256]")
+        key, mask = self._inside_mask(source)
+        target = self._target(key if layer is None else layer)
+        if feather:
+            support = Image.fromarray(mask).point([0] + [255] * 255)
+            blur = np.asarray(support.filter(ImageFilter.GaussianBlur(feather)))
+            # Keep the blurred contour entirely on the inside, including antialiased edges.
+            weight = np.maximum(blur.astype("i2") * 2 - 255, 0).astype("u2")
+            mask = ((mask * weight + 127) // 255).astype("u1")
+            if not mask.any():
+                raise ValueError("feather removed the silhouette, decrease the radius")
+        previous = self.active
+        with self._change("Paint inside " + target.name), self.selection(mask):
+            self._state.active = target.id
+            try:
+                yield self
+            finally:
+                if previous in self._state.nodes:
+                    self._state.active = previous
+
     def recolor(self, ids, stops=None, *, smooth=None):
         """Replace gradient colors in place, preserving selection, geometry and stacking."""
         if stops is None and smooth is None:

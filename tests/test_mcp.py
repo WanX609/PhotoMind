@@ -53,6 +53,8 @@ async def session_round_trip(folder: Path):
             return result.structuredContent or json.loads(result.content[0].text)
 
         ref = await call("painting_reference")
+        selected = await call("painting_reference", topics=["ribbon", "silk"])
+        assert set(selected) == {"ribbon", "silk"} and selected["ribbon"]["action"]
         assert "stroke" in ref["actions"] and "ink" in ref["brushes"]
         await call("create", failure=True, project="../outside.impasto", width=5, height=5)
         init = await call(

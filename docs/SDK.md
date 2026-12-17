@@ -15,6 +15,35 @@
 
 ## 光色和笔触
 
+想只查某个工具，可在 Python 里调用 `impasto.reference("ribbon", "gouache", "inside")`，得到参数签名、用途、是否支持动作列表和笔刷的实际设置。CLI 用 `impasto reference ribbon gouache inside`，MCP 的 `painting_reference` 接受可选的 `topics` 名称列表。
+
+### 沿形体排笔
+
+只需一条中心线就能画一束顺着形体转弯的笔触。下面的笔束从窄到宽再收尖，横向颜色从暗到亮再转暗。所有笔触都有自己的路径、压力、随机种子和 ID。
+
+```python
+from impasto import Canvas
+
+c = Canvas(320, 240)
+c.layer("布料")
+c.ellipse(160, 120, 145, 90, "#4d293f")
+with c.inside("布料", feather=2):
+    folds = c.ribbon("M25 100 C88 15 178 227 300 120",
+                     [0, 45, 60, 35, 0],
+                     ["#4e2843", "#b64e50", "#ec936e", "#8f354d"],
+                     brush="gouache", count=12, seed=19)
+    c.update(folds[7], color="#ffbd8c")
+info, strip = c.review_changes()
+```
+
+- `width` 是沿中心线等弧长分布的整束标称宽度，单位像素。可传单个数，也可传 1 至 256 个宽度值。实际覆盖还受笔尖、收锋和压力影响。横向调色板在从左往右走笔时由上到下排列。急转弯处外侧笔线可能交叉，可减小宽度或拆成两段。
+- `count` 控制独立笔触数，`irregularity` 控制小幅横向偏移与笔压差异，范围 0 至 1。只给单次排笔加遮罩也可直接传 `inside=对象ID或层名`。适用于 CLI 和 MCP 的 `ribbon` 动作。
+- Python 的 `with c.inside(source, layer=None, feather=0):` 取来源层或单个对象的透明度快照，叠加已有选区，临时激活目标层。默认在来源层落笔。羽化仅向内，过窄形状会消失。退出后自动恢复之前的目标。它约束新增笔触，不限制 `update` 或 `delete`。独立调用产生一次可撤销修改，也可放进已有的 `edit` 中。
+- `silk` 适合收尖的细笔，`gouache` 带同层湿混。在 `0 < wet < 1` 且笔尖沾到已有颜色时，`pigment` 控制从线性光混合到先开平方再混合、最后平方的过渡。它是压低混色亮度的近似，未模拟光谱。默认值为 0，旧工程不变。新增笔刷设置需要重新构建原生模块。
+- `c.review_changes()` 默认比较当前修订与其直接父版本。处于 `edit` 中时，比较进入事务前与当前预览。也可以显式传入起始版本。
+
+### 渐变与调色
+
 用 `c.shade(start, end, stops)` 创建一个可调色对象。色标可写成等距颜色列表，或从 0 到 1 严格递增的 2 至 256 个位置与颜色对。颜色用 CSS 或 RGB、RGBA 字节，内部在预乘透明度的线性光空间插值。普通渐变在两端外延续端点颜色，光晕请把末端透明度设成 0。
 
 ```python

@@ -2,7 +2,7 @@ import json
 
 import numpy as np
 import pytest
-from impasto import Brush, Canvas
+from impasto import Brush, Canvas, reference
 from impasto.bridge import Workspace
 
 
@@ -99,3 +99,41 @@ def test_automatic_comparison_uses_parent_not_last_inserted_revision():
         assert 0 < c.review_changes()[0]["count"] < 200
     assert c.review_changes()[0]["before"] == v
     assert c.review_changes(after=first)[0]["count"] == 2500
+
+
+def test_inside_switches_and_restores_active_and_feathers_inward():
+    c = Canvas(100, 100)
+    src = c.layer("shape")
+    key = c.polygon([(20, 20), (80, 20), (80, 80), (20, 80)], "#11223366")
+    top = c.layer("light")
+    before = c.version
+    with c.selection((0, 0, 65, 100)), c.inside(key, layer="light", feather=4):
+        assert c.active == top
+        c.fill("white")
+    assert c.sample(19, 50, layer=top)[3] == 0
+    assert 0 < c.sample(20, 50, layer=top)[3] < 102
+    assert c.sample(50, 50, layer=top)[3] == 102
+    assert c.sample(66, 50, layer=top)[3] == 0
+    assert c.undo() == before
+    with pytest.raises(RuntimeError), c.inside("shape"):
+        assert c.active == src
+        c.fill("red")
+        raise RuntimeError("cancel")
+    assert c.version == before and c.active == top
+    with c.inside("shape"):
+        c.stroke([(50, 50)], "red", 50)
+    assert c.active == top
+    c.fill("green")
+    assert c.sample(1, 1, layer=top)[3] == 255
+
+
+def test_reference_topics_are_small_and_bound_to_real_methods():
+    result = reference("stroke", "gouache", "ribbon", "inside")
+    assert result["stroke"]["action"] and not result["inside"]["action"]
+    assert result["gouache"]["brush"]["pigment"] == Brush.preset("gouache").pigment
+    assert "count=9" in result["ribbon"]["signature"]
+    assert len(json.dumps(result)) < len(json.dumps(reference()))
+    with pytest.raises(ValueError):
+        reference("_node")
+    with pytest.raises(ValueError):
+        reference("missing")

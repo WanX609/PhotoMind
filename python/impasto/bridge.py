@@ -72,8 +72,27 @@ LOCAL_PATHS = {
 }
 
 
-def reference():
+def reference(*topics):
     """Generate action names and keyword signatures from the same SDK that will run them."""
+    if topics:
+        details = {}
+        for name in topics:
+            if not isinstance(name, str) or name.startswith("_"):
+                raise ValueError("expected a public method or brush name")
+            entry = {}
+            if name in PRESETS:
+                entry["brush"] = json.loads(PRESETS[name].settings())
+            fn = getattr(Canvas, name, None)
+            if inspect.isfunction(fn) or inspect.ismethod(fn):
+                sig = inspect.signature(fn)
+                params = [p for p in sig.parameters.values() if p.name != "self"]
+                entry["signature"] = name + str(sig.replace(parameters=params))
+                entry["action"] = name in ACTIONS
+                entry["help"] = inspect.getdoc(fn) or ""
+            if not entry:
+                raise ValueError(f"unknown method or brush: {name}")
+            details[name] = entry
+        return details
     actions = {}
     for name in sorted(ACTIONS):
         sig = inspect.signature(getattr(Canvas, name))
@@ -85,7 +104,7 @@ def reference():
         "brushes": sorted(PRESETS),
         "units": "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
         "A single path may also be an absolute M/L/Q/C/Z contour. "
-        "Add frame from preview to stroke, strokes, erase, blend_edge, brush_fill, flow_fill or polygon for local positions. "
+        "Add frame from preview to stroke, strokes, broken_stroke, ribbon, erase, blend_edge, brush_fill, flow_fill or polygon for local positions. "
         "Diameters always use canvas pixels. Colors: CSS or [r,g,b,a] bytes.",
         "layer_options": [
             "name",
@@ -97,7 +116,7 @@ def reference():
             "mask",
             "alpha_lock",
         ],
-        "brush_options": json.loads(Brush().settings()),
+        "brush_options": {**json.loads(Brush().settings()), "pigment": 0},
         "batch_actions": sorted(PAINT),
         "batch_options": ["layer", "replace", "request_id", "overwrite"],
         "tag_selection": {"op": "transform", "ids": {"tag": "Highlight"}, "translate": [8, -2]},

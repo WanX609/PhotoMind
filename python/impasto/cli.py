@@ -50,7 +50,9 @@ def parser():
         group.add_argument("--input", metavar="FILE", help="UTF-8 actions JSON, '-' reads stdin")
         group.add_argument("--json", metavar="JSON", help="inline JSON array or object")
 
-    menus.add_parser("reference", help="list actions, brush names and a request example")
+    menus.add_parser(
+        "reference", help="list actions or look up selected methods and brushes"
+    ).add_argument("topics", nargs="*")
     menus.add_parser("guide", help="show the enabled local painting guide")
     create = command("new", "create a transparent project and optionally draw initial actions")
     create.add_argument("width", type=int)
@@ -188,7 +190,7 @@ def _read_actions(args):
 def invoke(command, args):
     ws = Workspace()
     if command == "reference":
-        return reference()
+        return reference(*args["topics"])
     if command == "guide":
         return {"painting_guide": painting_guide()}
     if command == "mcp":
