@@ -564,6 +564,8 @@ class Drawing(Document):
         op = block[j]
         item = dict(layer=layer, batch=block.id, **op.info())
         item.update(op.summary(endpoints=False))
+        if op.selection is not None:
+            item["selection_bounds"] = Image.frombytes("L", self.size, op.selection).getbbox()
         if "points" not in item:
             item["points"] = np.array(op.coordinates(), dtype=float).reshape(-1, 2)
         return item
@@ -583,6 +585,25 @@ class Drawing(Document):
         with self._change(label):
             for k, i, new in changes:
                 self._node(k).blocks[i] = new
+
+    def constrain(self, ids, mask):
+        """Intersect existing mark selections with a mask without replacing the marks."""
+        if mask is None:
+            raise ValueError("supply a mask or box")
+        cache = {}
+
+        def intersect(mark):
+            if mark.selection not in cache:
+                if mark.selection is None:
+                    cache[None] = self._selection
+                else:
+                    old = np.frombuffer(mark.selection, "u1").reshape(self.size[::-1])
+                    with self.selection(old):
+                        cache[mark.selection] = self._selection
+            return replace(mark, selection=cache[mark.selection])
+
+        with self.selection(mask):
+            self._modify(ids, intersect, "Constrain marks")
 
     def update(
         self,

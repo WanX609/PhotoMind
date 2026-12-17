@@ -25,6 +25,8 @@
 
 画室右上角的「提示词」可编辑、复制、恢复默认和保存。默认不附加到 Agent 参考信息。见[画室设置](docs/VIEWER.md#绘画提示词)和[分层改稿实验](docs/REVISION_TRIAL.md)。
 
+[《晚灯》六轮对照](docs/LONG_TRIAL.md) · [连续改稿 API](docs/SDK.md#连续改稿)。用 `c.activate("远山")` 复用层，`c.layer("天光", below="远山")` 插入新层。改前记下 `v = c.version`，改后用 `info, strip = c.review_changes(v)` 看前后与差异。误删可在草稿上用 `d.restore_layer_content("远山", v)` 恢复该层的全部绘制内容。
+
 ```python
 from impasto import Canvas
 

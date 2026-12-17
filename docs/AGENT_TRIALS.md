@@ -1,5 +1,7 @@
 # 现有 Agent 能否直接用 Impasto 作画
 
+[《晚灯》六轮改稿](LONG_TRIAL.md)记录同一底稿在 Impasto 和 Klad 中逐轮演变、用量和单层恢复实验。
+
 [分层改稿与提示词试验](REVISION_TRIAL.md)对照无提示、长提示和短提示，检查跨层高光、风铃平移和撤销。
 
 [限时同题创作](FORM_TRIAL.md)对照旧版、新版与 Klad，记录时间、实际 token、套索和排笔的主动使用情况。

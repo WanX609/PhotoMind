@@ -67,6 +67,22 @@ def test_restore_only_content(tmp_path):
     np.testing.assert_array_equal(c.read(), d.read())
 
 
+def test_constrain_keeps_soft_coverage_and_ids():
+    c = Canvas(32, 32)
+    with c.selection((0, 0, 24, 16)):
+        mark = c.fill("red")
+    second = c.fill("blue")
+    c.tag("tint", mark)
+    c.constrain([mark, second], (8, 8, 32, 32))
+    assert c.inspect(mark)["selection_bounds"] == (8, 8, 24, 16)
+    assert c.inspect(second)["selection_bounds"] == (8, 8, 32, 32)
+    c.constrain(mark, np.full((32, 32), 128, dtype="u1"))
+    assert c.snapshot(only=mark).sample(9, 9)[3] == 128
+    assert c.sample(2, 2)[3] == 0
+    c.undo()
+    assert c.snapshot(only=mark).sample(9, 9)[3] == 255
+
+
 def test_review_preserves_one_pixel():
     c = Canvas(513, 280)
     old = c.version
