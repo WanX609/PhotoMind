@@ -1,0 +1,132 @@
+"""Bounded metadata search. Exact per-mark replay is explicit and page-limited."""
+
+from dataclasses import dataclass
+from itertools import islice
+from math import isfinite
+
+from .brush import Brush
+from .focus import editable_layers
+from .model import color as rgba
+
+
+@dataclass(frozen=True, repr=False)
+class Matches:
+    revision: str
+    ids: tuple
+    rows: tuple
+    next: int | None
+    checked: int
+    columns: tuple
+
+    def __repr__(self):
+        return (
+            f"# {' '.join(self.columns)} (checked={self.checked}, next={self.next})\n"
+            + "\n".join(f"{i} {row}" for i, row in enumerate(self.rows))
+        )
+
+
+def _range(name, pair, maximum):
+    if pair is None:
+        return None
+    if (
+        not isinstance(pair, (list, tuple))
+        or len(pair) != 2
+        or not all(type(v) in (float, int) and isfinite(v) for v in pair)
+        or not 0 <= pair[0] <= pair[1] <= maximum
+    ):
+        raise ValueError(f"{name} must be [min,max] within 0..{maximum}")
+    return pair
+
+
+def find_marks(
+    canvas, box, layers, kind, color, tolerance, size, opacity, shape, brush, visible, limit, offset
+):
+    if (
+        type(visible) is not bool
+        or type(limit) is not int
+        or not 1 <= limit <= (32 if visible else 512)
+        or type(offset) is not int
+        or offset < 0
+    ):
+        raise ValueError(
+            "visible must be boolean, offset nonnegative and limit 1..512 (1..32 with visible)"
+        )
+    if kind not in (None, "stroke", "polygon") or shape not in (
+        None,
+        "round",
+        "flat",
+        "bristle",
+        "fiber",
+        "tip",
+    ):
+        raise ValueError("unknown kind or tip shape")
+    if type(tolerance) is not int or not 0 <= tolerance <= 255 or (tolerance and color is None):
+        raise ValueError("RGB tolerance needs a color and must be 0..255")
+    size = _range("size", size, float("inf"))
+    opacity = _range("opacity", opacity, 1)
+    target = rgba(color)[:3] if color is not None else None
+    preset = Brush.preset(brush) if brush is not None else None
+    if visible:
+        canvas._idle()
+
+    def candidates():
+        for layer in reversed(list(editable_layers(canvas, layers))):
+            for block in reversed(canvas._node(layer["id"]).blocks):
+                for page in reversed(block.pages):
+                    for op in reversed(list(page.within(box))):
+                        if op.kind not in ("stroke", "polygon") or (kind and kind != op.kind):
+                            continue
+                        tip = op.brush
+                        if shape and (not tip or tip.shape != shape):
+                            continue
+                        if preset and (
+                            not tip or tip.with_settings(opacity=preset.opacity) != preset
+                        ):
+                            continue
+                        info = op.summary(endpoints=False)
+                        diameter = info.get("size")
+                        if size and (diameter is None or not size[0] <= diameter <= size[1]):
+                            continue
+                        r, g, b, a = info["color"]
+                        if (
+                            target
+                            and max(abs(x - y) for x, y in zip(target, (r, g, b), strict=True))
+                            > tolerance
+                        ):
+                            continue
+                        alpha = a / 255 * (tip.opacity if tip else 1)
+                        if opacity and not opacity[0] <= alpha <= opacity[1]:
+                            continue
+                        yield (
+                            op.id,
+                            (
+                                layer["name"],
+                                op.bbox,
+                                f"#{r:02x}{g:02x}{b:02x}",
+                                round(alpha, 4),
+                                round(diameter, 3) if tip else None,
+                                tip.shape if tip else "polygon",
+                            ),
+                        )
+
+    page = list(islice(candidates(), offset, offset + limit + 1))
+    end = offset + limit if len(page) > limit else None
+    current = canvas.snapshot() if visible and page else None
+    ids, rows = [], []
+    for key, row in page[:limit]:
+        if visible:
+            delta = current.changes(canvas.snapshot(without=key), box)
+            if not delta["count"]:
+                continue
+            row += (delta["count"], delta["max_delta"])
+        ids.append(key)
+        rows.append(row)
+    columns = ("layer", "bounds", "rgb", "alpha", "size", "shape")
+    return Matches(
+        canvas.version,
+        tuple(ids),
+        tuple(rows),
+        end,
+        min(len(page), limit),
+        columns + (("pixels", "peak") if visible else ()),
+    )

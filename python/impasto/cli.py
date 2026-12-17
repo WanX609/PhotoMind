@@ -76,6 +76,22 @@ def parser():
     )
     box(ops)
     page(ops)
+    find = command("find", "filter editable strokes and polygons across layers, topmost first")
+    box(find)
+    page(find, 12)
+    find.add_argument("--layers", nargs="+")
+    find.add_argument("--kind", choices=("stroke", "polygon"))
+    find.add_argument("--color", help="match original RGB, ignoring alpha")
+    find.add_argument("--tolerance", type=int, default=0)
+    find.add_argument("--size", nargs=2, type=float, metavar=("MIN", "MAX"))
+    find.add_argument("--opacity", nargs=2, type=float, metavar=("MIN", "MAX"))
+    find.add_argument("--shape")
+    find.add_argument("--brush")
+    find.add_argument(
+        "--visible",
+        action="store_true",
+        help="test omitting each candidate on this page, at most 32",
+    )
     detail = command("inspect", "inspect one operation and its path")
     detail.add_argument("id")
     page(detail, 64)
@@ -262,6 +278,7 @@ def invoke(command, args):
         "info": ws.info,
         "tags": ws.tags,
         "ops": ws.operations,
+        "find": ws.find,
         "inspect": ws.inspect,
         "history": ws.history,
         "sample": ws.sample,

@@ -127,6 +127,10 @@ async def session_round_trip(folder: Path):
         assert pixel["rgba"] == [[255, 255, 0, 255]]
         ops = await call("operations", project=project, box=[40, 20, 41, 21])
         assert ops["operations"][0]["id"] == mark
+        found = await call(
+            "find", project=project, box=[40, 20, 41, 21], color="yellow", visible=True
+        )
+        assert found["ids"] == [mark] and found["rows"][0][-2:] == [1, 255]
         detail = await call("inspect_mark", project=project, id=mark)
         assert detail["points"][0][:2] == [40, 20]
         probed = await call("probe", project=project, x=40, y=20)

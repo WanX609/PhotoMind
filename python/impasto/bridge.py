@@ -6,6 +6,7 @@ import inspect
 import io
 import json
 import re
+from dataclasses import asdict
 from pathlib import Path, PureWindowsPath
 
 import numpy as np
@@ -366,6 +367,9 @@ class Workspace:
                 raise ValueError(f"unknown tag {name!r}")
             tags = {name: tags[name]}
         return {"revision": doc.version, "tags": tags}
+
+    def find(self, project, **query):
+        return asdict(self.open(project).find(**query))
 
     def operations(
         self, project, *, layer=None, box=None, batch=None, limit=32, offset=0, details=False

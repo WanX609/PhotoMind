@@ -116,6 +116,41 @@ def build(root):
         )
 
     @app.tool(annotations=read)
+    def find(
+        project: str,
+        box: list[int] | None = None,
+        layers: list[str] | None = None,
+        kind: Literal["stroke", "polygon"] | None = None,
+        color: str | None = None,
+        tolerance: int = 0,
+        size: list[float] | None = None,
+        opacity: list[float] | None = None,
+        shape: str | None = None,
+        brush: str | None = None,
+        visible: bool = False,
+        limit: int = 12,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """Compact editable paths, topmost first. IDs align with rows. Size and opacity use [min,max].
+        Match original RGB, brush preset except opacity, or tip shape. Visible tests omission on this
+        candidate page only (limit <=32). Follow next even on empty results."""
+        return files.find(
+            project,
+            box=box,
+            layers=layers,
+            kind=kind,
+            color=color,
+            tolerance=tolerance,
+            size=size,
+            opacity=opacity,
+            shape=shape,
+            brush=brush,
+            visible=visible,
+            limit=limit,
+            offset=offset,
+        )
+
+    @app.tool(annotations=read)
     def operations(
         project: str,
         layer: str | None = None,

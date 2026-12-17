@@ -75,7 +75,16 @@ c.broken_stroke([(92, 68), (120, 53), (159, 47)], "#fff1b6", 4, length=16, sprea
 
 ### 检查平移后的细节
 
+<!-- quick links -->
+[绘画速查](QUICK_PAINT.md) · [改稿速查](QUICK_EDIT.md)
+
 `operations(layer, details=True)` 返回点数、首尾坐标、选区标记及适用的颜色和笔宽，无需展开全部采样。`inspect(id)["points"][:, :2]` 统一读取笔迹中心线、多边形顶点、渐变两端或位图的原点、右上、左下三个定位点。滤镜返回空点列。原有 `args` 与笔触的七列采样仍可用。
+
+`q=c.find(box,layers="ink",size=[1,8],limit=12)` 由上往下找可编辑层的笔迹和多边形，省略 box 查全图。默认按包围盒相交筛选，包含跨界和被遮挡的对象。可组合 kind、原色 color（各 RGB 通道容差 tolerance）、直径 size、源 alpha 乘笔刷不透明度 opacity（均为闭区间）、笔尖 shape、预设 brush（忽略笔刷不透明度，其他参数须一致）。`print(q)` 用行号代替长 ID，`q.ids[i]` 对应 `q.rows[i]`。
+
+`visible=True` 会逐个临时移除候选并重渲染，返回合成后框内有差异的项、变化像素数及最大通道差。不搜索包围盒外通过滤镜间接影响框内的笔。每次最多检查 32 个候选，普通查询最多 512 个。q.checked 是本页检查数。保持同一版本和条件，以 `offset=q.next` 继续直到 next 为 None。
+
+`c.update(id,path=points)` 原位换多边形或笔触路径，保留 ID。笔触指定 `preserve_channels=True` 时按采样序号比例插值旧压力、时间、倾角和旋转，显式输入的通道优先。默认按新路径初始化。删除有标签引用的对象须用 `c.delete(ids,detach=True)`，同步移除相应引用和因此变空的标签，可一起撤销。
 
 ```python
 from impasto import Canvas

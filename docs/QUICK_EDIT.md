@@ -16,7 +16,8 @@ print(reference("stroke", "shade"))  # 按需查询方法签名或笔刷
 需要连同渐变一起移动时，给 focus 加 `shading=True`。只检查两个控制点是否都在框内，渐变可能影响框外。可用 transform 变换它们，局部 push 和 mesh 仅支持笔触与多边形。
 
 - 观察局部和图层。 `c.image(box=(20,20,120,100),max_side=256).save("detail.png")`。图层可用唯一名字。 `c.operations("ink",box=(20,20,120,100),limit=5)` 返回包围盒相交候选。 `c.inspect(id)` 有 points 等详细参数。
-- 改色和笔径。 `c.update(ids,color="#886655",size=3)`，多边形只支持改色。渐变和局部光影用 `c.recolor`。 `c.delete(ids)` 删除对象。
+- 找旧笔。 `q=c.find((20,20,120,100),color="#886655",tolerance=12)`，用 `print(q)` 看简表，再取 `q.ids[0]` 等对应 ID。可加 `visible=True` 仅保留移除后框内像素会变的对象。即使结果为空也要看 q.next 是否还有下一页。
+- 改色和笔径。 `c.update(ids,color="#886655",size=3)`，多边形没有笔径。渐变和局部光影用 `c.recolor`。用 `c.update(id,path=points)` 替换多边形或笔迹，笔迹可加 `preserve_channels=True`。用 `c.delete(ids)` 删除对象，有标签引用时显式传 `detach=True` 同步清理。
 - 补画。 `c.activate("ink")` 后 `c.stroke([(25,30),(56,38)],"#952a44",3,brush="silk",opacity=.6)`。另有 polygon、shade、ribbon、broken_stroke、flow_fill。 `with c.inside("ink",feather=1):` 可限定新增笔触。
 - 框选。 `f=c.focus((20,20,120,100))` 可指定 `layers=["ink"]`。 `print(f.groups)` 查看各层在 f.ids 中的切片 [start:stop]。 `f.image().save("area.png")` 显示全图、局部、临时隐藏所选后的局部。只选完整落框的笔触中心线和多边形，可能包含遮挡对象。
 - 试改。 `d=f.trial((5,-2), scale=(.95,.95), angle=0)` 围绕框中心变换，可传 `ids=f.ids[:2]` 选子集，或 `d=f.trial((4,0),radius=22,origin=(50,52))` 局部推移。 `f.image(d).save("try.png")` 对比，采用则 `c=d`。也可直接用 c.transform、c.push、c.mesh。

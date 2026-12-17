@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import math
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 
@@ -20,6 +20,25 @@ from .geometry import path as sample_path
 from .mesh import Mesh
 from .model import Op, point, rect, stroke_array, stroke_op, uid
 from .model import color as rgba
+
+
+def _vertices(path):
+    vertices = tuple(map(point, path))
+    if len(vertices) < 3:
+        raise ValueError("a polygon needs at least three vertices")
+    return vertices
+
+
+def _with_channels(path, old):
+    xy = np.asarray(path, dtype="<f4")
+    if xy.ndim != 2 or xy.shape[1] != 2 or not 1 <= len(xy) <= 1_000_000:
+        raise ValueError("preserve_channels requires 1..1,000,000 XY pairs")
+    if len(xy) == len(old):
+        old[:, :2] = xy
+        return old
+    source = np.arange(len(old))
+    target = np.linspace(0, len(old) - 1, len(xy))
+    return np.column_stack((xy, *(np.interp(target, source, ch) for ch in old[:, 2:].T)))
 
 
 def _palette(stops):
@@ -357,9 +376,7 @@ class Drawing(Document):
         return self.gradient((0, 0), (1, 0), color, color, layer=layer)
 
     def polygon(self, path, color, *, layer=None):
-        vertices = tuple(map(point, path))
-        if len(vertices) < 3:
-            raise ValueError("a polygon needs at least three vertices")
+        vertices = _vertices(path)
         return self._shape("polygon", rect(vertices, 1), (vertices, rgba(color)), layer)
 
     def ellipse(self, cx, cy, rx, ry, color, *, steps=96, layer=None):
@@ -814,7 +831,7 @@ class Drawing(Document):
             item["points"] = np.array(op.coordinates(), dtype=float).reshape(-1, 2)
         return item
 
-    def _modify(self, ids, fn, label):
+    def _modify(self, ids, fn, label, *, detach=False):
         self._ordinary()
         ids = tuple(dict.fromkeys([ids] if isinstance(ids, str) else ids))
         if not ids:
@@ -827,6 +844,15 @@ class Drawing(Document):
             block = self._node(k, write=True).blocks[i]
             changes.append((k, i, block.modify(indices, fn)))
         with self._change(label):
+            if detach:
+                removed = set(ids)
+                for name, refs in self.tags().items():
+                    if removed.intersection(refs):
+                        remaining = tuple(key for key in refs if key not in removed)
+                        if remaining:
+                            self._state.tags[name] = remaining
+                        else:
+                            del self._state.tags[name]
             for k, i, new in changes:
                 self._node(k).blocks[i] = new
 
@@ -856,6 +882,7 @@ class Drawing(Document):
         color=None,
         size=None,
         path=None,
+        preserve_channels=False,
         brush=None,
         seed=None,
         pressure=None,
@@ -864,21 +891,42 @@ class Drawing(Document):
         rotation=None,
         **settings,
     ):
-        """Modify one or several strokes in place, retaining their IDs."""
+        """Edit strokes or polygon paths/colors in place. Paths accept absolute M/L/Q/C/Z.
+
+        For XY stroke replacements, preserve_channels interpolates recorded dynamics
+        by normalized sample index. Explicit pressure/time/tilt/rotation take precedence.
+        """
+        if type(preserve_channels) is not bool:
+            raise TypeError("preserve_channels must be a boolean")
+        if isinstance(path, str):
+            path = sample_path(path)
+        elif isinstance(path, Iterator):
+            path = list(path)
 
         def change(mark):
             if (
                 mark.kind == "polygon"
-                and color is not None
-                and size is path is brush is seed is pressure is time is tilt is rotation is None
+                and (color is not None or path is not None)
+                and size is brush is seed is pressure is time is tilt is rotation is None
+                and not preserve_channels
                 and not settings
             ):
-                return replace(mark, args=(mark.args[0], rgba(color)))
+                vertices, fill = mark.args
+                if path is not None:
+                    vertices = _vertices(path)
+                return replace(
+                    mark,
+                    args=(vertices, fill if color is None else rgba(color)),
+                    bbox=mark.bbox if path is None else rect(vertices, 1),
+                )
             if not mark.brush:
-                raise TypeError("update expects strokes (or polygon color)")
+                raise TypeError("update expects strokes or polygon path/color edits")
             info = mark.info()
+            points = info["points"] if path is None else path
+            if preserve_channels and path is not None:
+                points = _with_channels(path, info["points"])
             return stroke_op(
-                info["points"] if path is None else path,
+                points,
                 color_value=info["color"] if color is None else rgba(color),
                 size=info["size"] if size is None else size,
                 brush=_brush(mark.brush if brush is None else brush, settings),
@@ -1018,10 +1066,14 @@ class Drawing(Document):
 
         self._modify(ids, change, label)
 
-    def delete(self, ids):
+    def delete(self, ids, *, detach=False):
+        """Remove marks. Opt into detach to remove their tag references in the same edit."""
+        if type(detach) is not bool:
+            raise TypeError("detach must be a boolean")
         ids = [ids] if isinstance(ids, str) else list(ids)
-        self._check_refs(set(ids))
-        self._modify(ids, lambda _: None, "Remove marks")
+        if not detach:
+            self._check_refs(set(ids))
+        self._modify(ids, lambda _: None, "Remove marks", detach=detach)
 
     def duplicate(self, ids: Iterable[str], *, layer=None) -> list[str]:
         target = self._target(layer)

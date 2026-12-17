@@ -6,6 +6,26 @@ from PIL import Image, ImageDraw
 from .document import ConflictError
 
 
+def editable_layers(canvas, layers):
+    if isinstance(layers, str):
+        layers = [layers]
+    wanted = None if layers is None else {canvas.layer_id(k) for k in layers}
+    blocked = set()
+    for layer in canvas.layers():
+        key = layer["id"]
+        if (
+            layer["parent"] in blocked
+            or layer["locked"]
+            or not layer["visible"]
+            or not layer["opacity"]
+        ):
+            blocked.add(key)
+        elif (
+            not layer["group"] and not layer.get("adjustment") and (wanted is None or key in wanted)
+        ):
+            yield layer
+
+
 class Focus:
     def __init__(self, canvas, box, layers, shading):
         canvas._idle()
@@ -24,28 +44,10 @@ class Focus:
             raise ValueError("shading must be a boolean")
         kinds = ("stroke", "polygon", "shade", "gradient") if shading else ("stroke", "polygon")
         x, y, r, b = box
-        if isinstance(layers, str):
-            layers = [layers]
-        wanted = None if layers is None else {canvas.layer_id(k) for k in layers}
-        blocked = set()
         groups = []
         ids = []
-        for layer in canvas.layers():
+        for layer in editable_layers(canvas, layers):
             key = layer["id"]
-            if (
-                layer["parent"] in blocked
-                or layer["locked"]
-                or not layer["visible"]
-                or not layer["opacity"]
-            ):
-                blocked.add(key)
-                continue
-            if (
-                layer["group"]
-                or layer.get("adjustment")
-                or (wanted is not None and key not in wanted)
-            ):
-                continue
             start = len(ids)
             partial = 0
             for block in canvas._node(key).blocks:

@@ -1,5 +1,9 @@
 # 在命令行和 MCP 中接入现有 Agent
 
+## 查询旧笔
+
+`impasto find art.impasto --box 20 20 120 100 --color "#886655" --tolerance 12 --limit 8` 和 MCP 的 `find` 返回 revision、columns、rows、对应的 ids、checked 和下一页偏移 next。用 `--visible` 逐个验证本页候选对框内合成的影响，空页也可能有下一页。详见 [SDK](SDK.md)。
+
 ## 框选与试移
 
 可选的 CLI `--shading` 或 Python、MCP 的 `shading=True` 会把两个控制点都位于框内的渐变和局部光影一起选中。它们的覆盖可能远大于选框，可以做仿射变换，不支持 push 或 mesh。默认关闭。
