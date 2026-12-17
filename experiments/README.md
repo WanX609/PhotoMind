@@ -6,6 +6,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|迎风 · Astra 与精简版对照|[五轮](reports/VISION.md)|[vision](finals/vision/)|[对比](evidence/vision/comparison.png)|
 |迎风 · Flash 接手续画|[五轮](reports/SECOND_LOOK.md)|[secondlook](finals/secondlook/)|[对比](evidence/secondlook/faces.png)|
 |迎风 · 人物插画|[六轮](reports/WINDWARD.md)|[windward](finals/windward/)|[对比](evidence/windward/finals.png)|
 |晚灯 · 第二次|[六轮](reports/AFTERLIGHT.md)|[afterlight](finals/afterlight/)|[记录](evidence/afterlight/)|

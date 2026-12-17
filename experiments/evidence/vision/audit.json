@@ -1,0 +1,1125 @@
+{
+  "paint-basic": [
+    {
+      "revision": "5c60034b8e594fbead0f070d52ebb3dc",
+      "revisions": 40,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "marks": 1506,
+      "bytes": 1478656
+    },
+    {
+      "revision": "5b522dca6cc84dae85c22e240f9da763",
+      "revisions": 61,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 437,
+        "percent_16": 0.09,
+        "mean_peak": 0.04
+      },
+      "regions_percent": {
+        "face": 1.07,
+        "eyes": 2.98,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 20,
+      "marks": 1526,
+      "bytes": 1581056,
+      "geometry_changed": [],
+      "script_methods": []
+    },
+    {
+      "revision": "450bc2e523374dcfb80a52d936ad9125",
+      "revisions": 75,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 1384,
+        "percent_16": 0.27,
+        "mean_peak": 0.11
+      },
+      "regions_percent": {
+        "face": 3.38,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 13,
+      "marks": 1539,
+      "bytes": 1630208,
+      "geometry_changed": [],
+      "script_methods": []
+    },
+    {
+      "revision": "7125ec2a280146c09d64f630234cbf0d",
+      "revisions": 99,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 2803,
+        "percent_16": 0.55,
+        "mean_peak": 0.24
+      },
+      "regions_percent": {
+        "face": 6.85,
+        "eyes": 2.05,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 23,
+      "marks": 1562,
+      "bytes": 1732608,
+      "geometry_changed": [],
+      "script_methods": []
+    },
+    {
+      "revision": "7155abcda2ac4ddc9c19fe95a92ba7fd",
+      "revisions": 130,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 14033,
+        "percent_16": 2.74,
+        "mean_peak": 1.13
+      },
+      "regions_percent": {
+        "face": 0.55,
+        "eyes": 0.46,
+        "hair": 23.39,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 29,
+      "marks": 1591,
+      "bytes": 1867776,
+      "geometry_changed": [],
+      "script_methods": []
+    },
+    {
+      "revision": "680fa11026a04448bbe75da61a39470c",
+      "revisions": 149,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 4966,
+        "percent_16": 0.97,
+        "mean_peak": 0.81
+      },
+      "regions_percent": {
+        "face": 0.93,
+        "eyes": 0.01,
+        "hair": 7.78,
+        "clothing": 0.05
+      },
+      "previous_missing": 0,
+      "added": 15,
+      "marks": 1606,
+      "bytes": 1929216,
+      "geometry_changed": [],
+      "script_methods": [],
+      "from_start": {
+        "pixels_16": 16515,
+        "percent_16": 3.23,
+        "mean_peak": 1.79
+      }
+    }
+  ],
+  "paint-impasto": [
+    {
+      "revision": "5c60034b8e594fbead0f070d52ebb3dc",
+      "revisions": 40,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "marks": 1506,
+      "bytes": 1478656
+    },
+    {
+      "revision": "853276298fec4bc7a3ee8147513aa4c7",
+      "revisions": 50,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 914,
+        "percent_16": 0.18,
+        "mean_peak": 0.09
+      },
+      "regions_percent": {
+        "face": 2.23,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 7,
+      "marks": 1513,
+      "bytes": 1572864,
+      "geometry_changed": [
+        "012f9a66096f481e852431977949cf65",
+        "0579fd52b66c425e94edb74ab0fee18e",
+        "12e32a4cd43847d29c43694b5e2cbb35",
+        "189ac9b35ff344b3829123bd911ed58b",
+        "1a8406113a97417ba38cd99316974326",
+        "1b2110a234cc4c36a2ef2e5d149a1437",
+        "3468748f1d69443f840efba7df07058e",
+        "446f1c85d38a4aeb8bd87f3a2b6b6957",
+        "47f219cdf1c3427998ba47ff0c7d8f8f",
+        "715cbeae60054ee6b693baba6e2b9ca9",
+        "73e7a4e064cd44f5b5759a0ffa7f7870",
+        "750862809ea845e29980f298a816cf11",
+        "7a47995fcc93456996cb505d3fc31bc1",
+        "897a2bc3de5e46a8b4d15581d0ee6b95",
+        "8ce845a581ea46f386d061ac713c3117",
+        "9cf3df05ee9647dbac329d2cdaab791e",
+        "9e5fff826eed4f32a9aba1a297293c0b",
+        "bfb2026b13a049f9a31e144c0339761d",
+        "d5815038587f4a7db04effacf1da66e5",
+        "df04379341004881bd60c1c022b27391",
+        "ef40b774959948a98da2715d66ed4efb",
+        "f8c274ebca0041038d95a5edec6706ce",
+        "f9ed7423924f4585906c7fc163164414",
+        "fa5d778ad97248a88962edab1b53c012",
+        "fdba426ebccf499f9a284037ce8c92e6",
+        "fea5c1dfb9694057a00c80440376af4a"
+      ],
+      "script_methods": [
+        "focus",
+        "push"
+      ]
+    },
+    {
+      "revision": "438d11cd76c5475cae929edfbb265c0e",
+      "revisions": 61,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 794,
+        "percent_16": 0.16,
+        "mean_peak": 0.08
+      },
+      "regions_percent": {
+        "face": 1.94,
+        "eyes": 1.04,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 9,
+      "marks": 1522,
+      "bytes": 1716224,
+      "geometry_changed": [
+        "1a4804c65a9a4a7ebb4593b6ec0cb799",
+        "24d6c720712f41a9ba0dc99c4a27d8b4",
+        "3663225891f648b699abe08868aaacc9",
+        "4df97f7e9a4a47df8c123bbd6a4faf34",
+        "4ee9d9a2202b4a08aebb52db7e6655cb",
+        "5b7876b5731d4a8aaeeeb332c6cefde9",
+        "7070fc65827d45908cab41dc361c3407",
+        "7fbeaf1d67414c2486971692cf7c6fc3",
+        "871cb98f248f447a91542de557d4ce19",
+        "a531eddf741d42ae909203c4b251520d",
+        "c0e41a555e534162a827a83f2c8d0c7a",
+        "cc80904b30064d0e81f8cee2668b394d",
+        "d77b4e13f3e54acabb83f0b7b4b35b29",
+        "df4c4daef71a437e8d714f051aae456a",
+        "ef4d81d8dab041618df00590d85b94e3",
+        "f4c64573b19b4fa99cd689a5c078c895",
+        "fff5dd9c30c74dbfa78b83b2afb3fa64"
+      ],
+      "script_methods": [
+        "focus",
+        "push"
+      ]
+    },
+    {
+      "revision": "73babaa3494a4edcb26984fdb24e60aa",
+      "revisions": 77,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 917,
+        "percent_16": 0.18,
+        "mean_peak": 0.09
+      },
+      "regions_percent": {
+        "face": 2.24,
+        "eyes": 6.26,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 12,
+      "marks": 1534,
+      "bytes": 2088960,
+      "geometry_changed": [
+        "0335cb67c0a94cd2a9c049e20b65cdb1",
+        "049c4d80912043d29f89e1bfe39e89b4",
+        "0809150db12747ac9b4b730d783c6a7c",
+        "082d7f90f1b1497f9c02feb8cd4385ce",
+        "09ae057335d24098b5f77b1b1699b32a",
+        "0ae1eb6ddad7465184fafe8795e14e94",
+        "0c2f65cefc30405cb19f1bc0741c438e",
+        "0cec49cb09d54105b4a38027bc2d1794",
+        "0f17852ab3e94f139e1c160b17e5060b",
+        "155060ea2ee84c339064cc03285f603d",
+        "16a5a5bb6f834600a3484e26e331ff11",
+        "16e7fadda9ab42b2b2306bd4e512e6c3",
+        "17c34c88169d4d20ad6bd3b8b577ee19",
+        "1839a785680644f490aa1d015aae3f60",
+        "19560bf5d91f4cf2b1109f5394927732",
+        "19bdaaed4a0e4192b0c10257febe2c44",
+        "19d3afb25e16435f8349ed3ab88e51b1",
+        "1a0efb78fcda4d73bbbbd84564d727e2",
+        "1ad1efb3b68642bd903a233682a2cf43",
+        "1babdbe0539a49aa9101799308382ef8",
+        "20dc25e0ed744924b0df9913d9c1266e",
+        "21ff63c6ac1946d997b40262546f9789",
+        "2228c695ac3e4af28474794c50efbf80",
+        "23a03785eca04df0a69c1e838c0605a1",
+        "255cdf2d90fb4832aef0c8986933cb1f",
+        "28ce2ef8d7464efd8981e473851357c8",
+        "2bba023e7cc041718e2d38228385d208",
+        "2cd42c0060fc4e0a8a8f2199cfc31d31",
+        "2d2efdf7653c40bf9165b6d5519779c9",
+        "2e207882d4ad4744871628519237b610",
+        "2e5ba2b58c7348539e543e718752392b",
+        "2f79995fead3463a832e5e15b8284e62",
+        "2fe15a777f764c07bd6a62137e5c7d7b",
+        "30678206105446f4a010039aaf00df10",
+        "349a5fcf838649f4b73685481866e76a",
+        "384a47b2f4dd414a9aed3e369acd9e87",
+        "3a145a10c5dd4e0cb36859d433769257",
+        "3c0057d310bd451e8fbd3d5267bd7658",
+        "3cf378ac71014bf8b8181b818ac7d88b",
+        "3db156008f4e47ff8a829108ebe5e45d",
+        "40ac97201c064ce0b013b53032072dc3",
+        "42060ac3e1184d0d95565ee5648b43ee",
+        "470451d353654ca8855dfb035443cd58",
+        "48e1ccb7baf9425a91d563b228a12312",
+        "4b4f3c23622246a6b24dbe1bcbb07d55",
+        "4c9db0c52cad4838a203780c2dde8904",
+        "4e87dddfbb634c1c95bba766c4c0bff6",
+        "51aa818803164ad9ac74c248cca91cc8",
+        "542775ce0a7640e390317146670644bb",
+        "55091a36d04a40c4b9d9e70fe2ee845b",
+        "5538b243f0214b82839299ad8163c24d",
+        "567a6866765c4384922e3532873557d5",
+        "58ebd36940324e74bac4a070f4d224b0",
+        "5c062b2f013044179517093f515e2dec",
+        "5ddf0513ebd14b5b8a886cceaddddccc",
+        "5f2e9e534c3447baaac05b26bd7940ab",
+        "60451424b27441f296371418fb20290b",
+        "62a6bf2c8e514fe198e19de4f424bd87",
+        "62b93e49a7f54459a854614125dc3ae9",
+        "641ac69eb317485c92f981c2e48fb9e4",
+        "6781ca68e59d475281d82c5235fd779f",
+        "67e38822b8dd41e1a191beec6eec3eca",
+        "68166dc357464426ab95bd0d1c3f32cb",
+        "685afd2389184696823235bb0c031c37",
+        "6bb0003965764a36a7eb052f92a6f8d4",
+        "6cb27d15c6ad4edfb0bba70e87e6867d",
+        "6e23e7545eef457f9e8af82c4668b677",
+        "6e6fd77fec1f4f05b03a8287b21e18e6",
+        "6e828864ce1a4df7b68abfa2dafad1de",
+        "6edcce3211ee460a850ab666a0955de1",
+        "710cf630f0de430f94da23f66d6d05e9",
+        "75326f36e9a940e7911cd7a693b8e534",
+        "75b344bfb64d4bdeb4a0772db727544b",
+        "766634a1db734b7282e14533ada8a0b5",
+        "774c29c22c3b49a58fecffc1c26c6e2a",
+        "77f377af80e54793a5b7ddcb4368ebac",
+        "7a3a4006f6af493485803a676636718e",
+        "7a6ef76f714d4917904939f1353eed86",
+        "7aa136a3d56247efa17dc5d87e2afc52",
+        "7b54330acdf9496d99feea8f1a8e98ff",
+        "7b86bf93c46f4dd4b5c18ddd1af41602",
+        "7f1fee943f144dda94d2a1506b74d168",
+        "7f29c49fed71464e9828becec3205a2b",
+        "804194b0b970474aba1a0db404299e0c",
+        "81350e8aa87d4a87bbea9b00aeb4e83c",
+        "814c0d4f19ea402b99ade30d10b73cd4",
+        "8184e07d99004395aba9a7e8fdf62076",
+        "8355acd0c407490c98cf0dda7a8fb3d7",
+        "8487420b961e4d0b81c2b93b1dda5639",
+        "8d8a66df59104d0ab686033423d359c3",
+        "8e7bfcb0724349408ae59e562ee28e99",
+        "8fa54321e729423d9f9cd25d7ead689a",
+        "9029b81da1454f8d9775499433fe8bbf",
+        "918541b013e0455db59273a46334971d",
+        "919a6c23d3a04a95a8fbc01791930398",
+        "91bac46423444b3bb0618dcca6342e3c",
+        "94c0f574c9394f2d9ed8de9abcf35371",
+        "94fa7db8b43f4782b87b5b3f45a0b733",
+        "960c06bc03cd41bc90959fa6217333aa",
+        "96bcf6b0d2804b85ae772d282d6ccde1",
+        "99f6be11a8e8428cb5d32781c506e8e1",
+        "9e34632a42664cecbbddcbff69054a24",
+        "a251d24e40904a26b8a085345161d50c",
+        "a262f88744ec4d158ae6b44d31a05312",
+        "a2a15c0fb7374d7680d269c6ad3c780b",
+        "a40e27104ee644f28ba5d5ff891107d3",
+        "ad0a7dbbb7ab49cf9c6a290ca30e966a",
+        "af97096351034a049f280759dd853046",
+        "afc7cba760a84218a338d25ebc96b3a8",
+        "b0d248cfcc51458ba13dc88b3230716f",
+        "b1487c3115c644ffb4fd55793ec58013",
+        "b3c7ec212d874e06a9cd02e7f9405f6c",
+        "b50da6656728466ba477d8d2eb42e670",
+        "baef0e87ef5d4ac699b5f94b9368d04d",
+        "bb71bb331155425ab59b1705dfefc827",
+        "be6aeaa8afae408ab4e24faeeeca50b3",
+        "c03ad296761748c9b7a91e7794a67b9b",
+        "c13a4bea37274fc6bdf6999036886926",
+        "c52b0f3f9d7043cfa056d879cd6a3891",
+        "c9a51df0ff05456b848f8f3402cfd6a2",
+        "cc155f1363794a019628e8c1cf2e514e",
+        "ccaa4649352b432cb81c9bbe9b93ebc7",
+        "d07ced4280074ab292c417b8bf3c079d",
+        "d59617c740c84bd5b2dd31d2e0a01672",
+        "d7aea4d6416f40439f663c8c1bc2caec",
+        "d9f291cea45d41dfa306faa016846f49",
+        "da313f2fe48c4f7ebff474d19d7bdbf0",
+        "daf5995bab9c4cb283b096cd24a85226",
+        "db7d3c8b7ad147aaae9987a484e494e2",
+        "dc52aa8b19e141308e8fe5e42c2f161d",
+        "de771b86afff42ff94954fcf492f3cb5",
+        "e3f0a1b6d2534671a2374cd665ae8b85",
+        "e813c17bb10448848b3de482ab80eefe",
+        "e9c54c11951144ac81d5df55767e3b2a",
+        "e9edc9e8400d4fa9acbf46a23ad485d0",
+        "eb1d5fc01d204f798d84e288b6214403",
+        "eb58d737c309405f84965db4a803dde4",
+        "eec8982e99274dbea9435a45d62dada8",
+        "f1464bb25ee74d41b341e4dd2f94843c",
+        "f18a900e11344a7f98154f8ba32d8cf6",
+        "f327a6932116484c83e20c8627d64280",
+        "f424ac2334784b04b4dd5897caf6aff6",
+        "f466216a1d544e1c8346d13f9dbeab31",
+        "f481c97d0c2b40db867572291a90e1e1",
+        "f5a72b6e14d64af8a36bb6e36a74381e",
+        "f95dfc2c48514ea7abd463b30107c9f4",
+        "fadfad508cce47509371e4eb1503e7e3",
+        "fed73328517c434ea8a0ae46b49230fe"
+      ],
+      "script_methods": [
+        "focus",
+        "push"
+      ]
+    },
+    {
+      "revision": "3bc332d241014687a9c455dc0483af82",
+      "revisions": 79,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 5530,
+        "percent_16": 1.08,
+        "mean_peak": 0.45
+      },
+      "regions_percent": {
+        "face": 12.81,
+        "eyes": 13.0,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 19,
+      "marks": 1553,
+      "bytes": 2117632,
+      "geometry_changed": [],
+      "script_methods": [
+        "inside"
+      ]
+    },
+    {
+      "revision": "cb1c6231e6bf427d8bb199e388309d23",
+      "revisions": 95,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 3327,
+        "percent_16": 0.65,
+        "mean_peak": 0.39
+      },
+      "regions_percent": {
+        "face": 2.24,
+        "eyes": 5.49,
+        "hair": 3.06,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 13,
+      "marks": 1566,
+      "bytes": 2174976,
+      "geometry_changed": [],
+      "script_methods": [
+        "operations",
+        "recolor"
+      ],
+      "from_start": {
+        "pixels_16": 9449,
+        "percent_16": 1.85,
+        "mean_peak": 0.93
+      }
+    }
+  ],
+  "paint-klad": [
+    {
+      "layers": 23,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 964,
+        "fills": 0
+      },
+      "adjustment_layers": 2,
+      "marks": 973,
+      "bytes": 189618
+    },
+    {
+      "layers": 23,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 985,
+        "fills": 0
+      },
+      "adjustment_layers": 2,
+      "change": {
+        "pixels_16": 615,
+        "percent_16": 0.12,
+        "mean_peak": 0.08
+      },
+      "regions_percent": {
+        "face": 1.5,
+        "eyes": 4.2,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 21,
+      "marks": 994,
+      "bytes": 196133,
+      "geometry_changed": []
+    },
+    {
+      "layers": 23,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 998,
+        "fills": 0
+      },
+      "adjustment_layers": 2,
+      "change": {
+        "pixels_16": 710,
+        "percent_16": 0.14,
+        "mean_peak": 0.06
+      },
+      "regions_percent": {
+        "face": 1.74,
+        "eyes": 0.22,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 13,
+      "marks": 1007,
+      "bytes": 202958,
+      "geometry_changed": []
+    },
+    {
+      "layers": 23,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 1011,
+        "fills": 0
+      },
+      "adjustment_layers": 2,
+      "change": {
+        "pixels_16": 693,
+        "percent_16": 0.14,
+        "mean_peak": 0.09
+      },
+      "regions_percent": {
+        "face": 1.69,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 13,
+      "marks": 1020,
+      "bytes": 210343,
+      "geometry_changed": []
+    },
+    {
+      "layers": 24,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 1020,
+        "fills": 0
+      },
+      "adjustment_layers": 2,
+      "change": {
+        "pixels_16": 3845,
+        "percent_16": 0.75,
+        "mean_peak": 0.54
+      },
+      "regions_percent": {
+        "face": 4.25,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 9,
+      "marks": 1029,
+      "bytes": 216083,
+      "geometry_changed": []
+    },
+    {
+      "layers": 24,
+      "marks_by_kind": {
+        "vector_nodes": 9,
+        "strokes": 1036,
+        "fills": 0
+      },
+      "adjustment_layers": 2,
+      "change": {
+        "pixels_16": 8563,
+        "percent_16": 1.67,
+        "mean_peak": 0.8
+      },
+      "regions_percent": {
+        "face": 4.16,
+        "eyes": 0.93,
+        "hair": 6.3,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 16,
+      "marks": 1045,
+      "bytes": 231589,
+      "geometry_changed": [],
+      "from_start": {
+        "pixels_16": 10973,
+        "percent_16": 2.14,
+        "mean_peak": 1.22
+      }
+    }
+  ],
+  "anime-basic": [
+    {
+      "revision": "b12ec343277946df89531042785354a6",
+      "revisions": 17,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "marks": 939,
+      "bytes": 3112960
+    },
+    {
+      "revision": "d5102b06343c44c6b8c50c224f2337b5",
+      "revisions": 25,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 911,
+        "percent_16": 0.18,
+        "mean_peak": 0.07
+      },
+      "regions_percent": {
+        "face": 2.21,
+        "eyes": 0.07,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 8,
+      "added": 5,
+      "marks": 936,
+      "bytes": 3272704,
+      "geometry_changed": [],
+      "script_methods": []
+    },
+    {
+      "revision": "d0438344943c42518896abe30e6fcf61",
+      "revisions": 36,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 1280,
+        "percent_16": 0.25,
+        "mean_peak": 0.13
+      },
+      "regions_percent": {
+        "face": 3.13,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 10,
+      "added": 8,
+      "marks": 934,
+      "bytes": 3473408,
+      "geometry_changed": [],
+      "script_methods": [
+        "transform"
+      ]
+    },
+    {
+      "revision": "23207af6a64a400cad6ec39512e35316",
+      "revisions": 63,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 1027,
+        "percent_16": 0.2,
+        "mean_peak": 0.16
+      },
+      "regions_percent": {
+        "face": 2.51,
+        "eyes": 3.99,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 26,
+      "marks": 960,
+      "bytes": 3997696,
+      "geometry_changed": [],
+      "script_methods": []
+    },
+    {
+      "revision": "8b2990f599294e1cacf15f389615b40e",
+      "revisions": 94,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 11388,
+        "percent_16": 2.22,
+        "mean_peak": 1.78
+      },
+      "regions_percent": {
+        "face": 0.84,
+        "eyes": 1.05,
+        "hair": 13.99,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 30,
+      "marks": 990,
+      "bytes": 4792320,
+      "geometry_changed": [],
+      "script_methods": []
+    },
+    {
+      "revision": "d0a499c23c924bc49d3e571748218c03",
+      "revisions": 127,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 11632,
+        "percent_16": 2.27,
+        "mean_peak": 1.15
+      },
+      "regions_percent": {
+        "face": 0.45,
+        "eyes": 0.55,
+        "hair": 21.01,
+        "clothing": 0.0
+      },
+      "previous_missing": 8,
+      "added": 20,
+      "marks": 1002,
+      "bytes": 5722112,
+      "geometry_changed": [],
+      "script_methods": [
+        "operations",
+        "update"
+      ],
+      "from_start": {
+        "pixels_16": 15679,
+        "percent_16": 3.06,
+        "mean_peak": 2.04
+      }
+    }
+  ],
+  "anime-impasto": [
+    {
+      "revision": "b12ec343277946df89531042785354a6",
+      "revisions": 17,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "marks": 939,
+      "bytes": 3112960
+    },
+    {
+      "revision": "228cb2a9e242414eb0cf1a0a7d891109",
+      "revisions": 28,
+      "layers": 21,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 1331,
+        "percent_16": 0.26,
+        "mean_peak": 0.13
+      },
+      "regions_percent": {
+        "face": 3.24,
+        "eyes": 4.05,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 8,
+      "marks": 947,
+      "bytes": 3330048,
+      "geometry_changed": [],
+      "script_methods": [
+        "recolor",
+        "update"
+      ]
+    },
+    {
+      "revision": "d98860c33c9e45ff914a7ec34fef9c41",
+      "revisions": 38,
+      "layers": 22,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 829,
+        "percent_16": 0.16,
+        "mean_peak": 0.09
+      },
+      "regions_percent": {
+        "face": 2.03,
+        "eyes": 0.0,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 5,
+      "marks": 952,
+      "bytes": 3547136,
+      "geometry_changed": [
+        "0f963c6aba144828a970e5fabaa15d59",
+        "1e51272e08794280b048b88d2801321e",
+        "6c648e2f0fa241889b8e1abbb2d823ad",
+        "89ae239d612c4c7498852046822b669e",
+        "9844004e3f9649a394114ac015591fcc",
+        "a563a07b8839487a918587840f8705ce",
+        "b208e40f0e214d7094ab106acb4fc079"
+      ],
+      "script_methods": [
+        "inspect",
+        "push",
+        "recolor",
+        "transform"
+      ]
+    },
+    {
+      "revision": "e11d63bdb8234965aff8e558df10eb7c",
+      "revisions": 65,
+      "layers": 23,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 3239,
+        "percent_16": 0.63,
+        "mean_peak": 0.56
+      },
+      "regions_percent": {
+        "face": 7.91,
+        "eyes": 18.63,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 24,
+      "marks": 976,
+      "bytes": 4132864,
+      "geometry_changed": [
+        "0152538d09884c3f9844ea47dc0aa3e3",
+        "01faab0fe2144c2fa7c68e5911e3a504",
+        "04c0c84c8c9843fda8ba4e026f580691",
+        "06c1562abddb4e6d8cf76462d38c5671",
+        "0993823708b04174934ea9a698e97934",
+        "0f625063387b4717b071b1516eee41ab",
+        "0fc1ca4c19c84ee580f37699f077f6a9",
+        "179330384e834fb7a955f7fb1275058e",
+        "1bbf389e6c5942e5ba0d76b035a24699",
+        "1eeaa5d548164c5b82bccf864bd9ca86",
+        "2b71023bf80b4c23b2781bc6f9439185",
+        "2bba5a6006a843869bb0c0efaac5c914",
+        "2fbbe9b971c445f9aa24be78761950ea",
+        "31c7fecb14d243c3b51d821f9a865df3",
+        "32ccf96ba00f408781335e410e8e5c8a",
+        "333d1d49fd9c499097e830b2af08b7d7",
+        "3912eb9bb0564880b0fc975fbf4ded99",
+        "3a67db6c511b4897aa2536608ddc6753",
+        "3bf8796778414baca080bc0e53fa4820",
+        "47040517e4774af39dab314bfc79f51d",
+        "47077e7c7b824a879757e6a385635397",
+        "4e90561509c140fc9991f84f9d22110b",
+        "58aa122eba6b4a6aa8e9f8c08544a51e",
+        "59afd2b6487f4cbd84c33431ae605244",
+        "5a30c21ea3d4409bb23025ac9f546e8b",
+        "5b57d85a1655440b98eedbf7983b8da6",
+        "6046734fea2f45b080bbd0f1ea3e40e2",
+        "60b615d53c344df681df3b53077d2f20",
+        "60e3e154e68b4ad7b922163999bd4dd4",
+        "625d76e8369747dfb446cefd460ca256",
+        "65a4b84163464922889ac1cad07e8e98",
+        "6bd4812350cd4dc99aaff454752a23f9",
+        "6e8c371c8ca043fba28ddfac29463547",
+        "6f75eb3504434a0b9ce78f9983aa766a",
+        "7494d8224b4c4597993ed25baef9b28a",
+        "7b2f4b85c5f14ea49639bfcb9e74a252",
+        "7dd4c2dab9f04360844cb38a03d1dce7",
+        "956b348ba4ed4f2aba38f98849be771d",
+        "97430482034e43fabbe8c06c99c9cfdc",
+        "979f0e1268ac4acbbb7286dc2febb5b9",
+        "992bce8a6aee4a80b615cb40035fdb4b",
+        "9ed2e486da37486bb07b6eb68c122071",
+        "a117ae09a6e24cc6a1dea8e62fc844e9",
+        "a261621fb63a49929cd25a24e94ee412",
+        "a2660739c45340cb9fd89d7c1d74d47b",
+        "a569d70b7ed04159893eb51624281862",
+        "a7d215f4f46a4235b8cf9fe6f78a49f8",
+        "ac8bff5d0da245d9b61e5a6ddf2a7ec3",
+        "b28d4fed0af94f338a529e0f8815022a",
+        "c01c2650d5ce4514abebe21b6de62213",
+        "c1b9989b57d240a88de62c02babc4487",
+        "c1bca4ad922948ff8f66080d3aa8fcd2",
+        "c368d854b5af4c9d8b15beab14d4370e",
+        "c43df2503ceb4950ab50e2304dd558be",
+        "c4b5f30246e44d8eb354d93586d99cc7",
+        "c5aa224609ef4f339f0dc1d23ccda6d7",
+        "cdd8a69e95414cb78ada448c25475829",
+        "d7e04c872afd4dc3aa4299fad43ff7ef",
+        "d8b956532c7643e691647df3baf5d567",
+        "e06954ab87e344eda7d6aeeb38b2d7d2",
+        "e686c258be304d4ebbb725bc6286e07a",
+        "e6f8a7fae33345fa960e72bdca26860e",
+        "ec204fdcc1fd4c6aa9c3b3d23e6189bf",
+        "efb91b2d5425496da61bb28d3e8d41c6",
+        "f1cb200b57094211bc1ebf93a0c7fdbe",
+        "f1e6ec2d968b4445887cf4e77f7f46b2",
+        "f360b65214a04cef8e99baedce938bdc",
+        "f7540e1cbcab4832833836502f645ba0",
+        "f94e4ad6e78e4d2aae91a0008015ccb2",
+        "fa14ff00d4274a5883ceed26609999f7"
+      ],
+      "script_methods": [
+        "transform"
+      ]
+    },
+    {
+      "revision": "91bbb406a36c4735a0f738ef0f67d15c",
+      "revisions": 91,
+      "layers": 24,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 2789,
+        "percent_16": 0.54,
+        "mean_peak": 0.28
+      },
+      "regions_percent": {
+        "face": 0.47,
+        "eyes": 0.3,
+        "hair": 2.24,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 25,
+      "marks": 1001,
+      "bytes": 4816896,
+      "geometry_changed": [],
+      "script_methods": []
+    },
+    {
+      "revision": "f1b5b50353d943e8a0b1474785a1cf6b",
+      "revisions": 115,
+      "layers": 25,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 27673,
+        "percent_16": 5.4,
+        "mean_peak": 3.19
+      },
+      "regions_percent": {
+        "face": 2.53,
+        "eyes": 0.23,
+        "hair": 31.89,
+        "clothing": 1.31
+      },
+      "previous_missing": 0,
+      "added": 23,
+      "marks": 1024,
+      "bytes": 5419008,
+      "geometry_changed": [],
+      "script_methods": [],
+      "from_start": {
+        "pixels_16": 34821,
+        "percent_16": 6.8,
+        "mean_peak": 4.19
+      }
+    }
+  ],
+  "anime-klad": [
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 229,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "marks": 229,
+      "bytes": 391158
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 239,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 330,
+        "percent_16": 0.06,
+        "mean_peak": 0.04
+      },
+      "regions_percent": {
+        "face": 0.81,
+        "eyes": 1.75,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 10,
+      "marks": 239,
+      "bytes": 397132,
+      "geometry_changed": [
+        "n57",
+        "n64",
+        "n65",
+        "n66"
+      ]
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 245,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 4343,
+        "percent_16": 0.85,
+        "mean_peak": 0.42
+      },
+      "regions_percent": {
+        "face": 10.61,
+        "eyes": 12.8,
+        "hair": 0.0,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 6,
+      "marks": 245,
+      "bytes": 403112,
+      "geometry_changed": [
+        "n73",
+        "n74",
+        "n84",
+        "n85",
+        "n86",
+        "n87",
+        "n88"
+      ]
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 256,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 4792,
+        "percent_16": 0.94,
+        "mean_peak": 0.87
+      },
+      "regions_percent": {
+        "face": 5.07,
+        "eyes": 4.02,
+        "hair": 0.65,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 11,
+      "marks": 256,
+      "bytes": 406085,
+      "geometry_changed": []
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 271,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 11893,
+        "percent_16": 2.32,
+        "mean_peak": 2.11
+      },
+      "regions_percent": {
+        "face": 2.4,
+        "eyes": 0.59,
+        "hair": 9.44,
+        "clothing": 0.0
+      },
+      "previous_missing": 0,
+      "added": 15,
+      "marks": 271,
+      "bytes": 409908,
+      "geometry_changed": []
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 285,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 16957,
+        "percent_16": 3.31,
+        "mean_peak": 1.38
+      },
+      "regions_percent": {
+        "face": 0.0,
+        "eyes": 0.0,
+        "hair": 1.87,
+        "clothing": 14.59
+      },
+      "previous_missing": 0,
+      "added": 14,
+      "marks": 285,
+      "bytes": 413508,
+      "geometry_changed": [
+        "n267"
+      ],
+      "from_start": {
+        "pixels_16": 30482,
+        "percent_16": 5.95,
+        "mean_peak": 3.98
+      }
+    }
+  ]
+}

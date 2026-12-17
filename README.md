@@ -1,5 +1,7 @@
 # Impasto
 
+[最新实验 · Astra 和 Flash 接手相同人物稿](experiments/reports/VISION.md) · [查看六张成稿](experiments/evidence/vision/comparison.png)
+
 [绘画实验索引](experiments/README.md) · [工程](experiments/projects/) · [实验报告](experiments/reports/) · [成稿 PNG](experiments/finals/) · [过程与数据](experiments/evidence/)
 
 让已有的 Agent 用 Python 逐笔画画。可以先取色、写一个过程生成一万笔，再对着局部预览精修一笔。每笔、图层、资源和撤销历史都能保存。无需 GPU、图形界面、模型密钥或绘画 Skill。

@@ -1,0 +1,138 @@
+{
+  "brief": "接手迎风半身像，STYLE，目标是让人物更自然生动，达到更好的商业完成度，保留原有身份、画风和构图。640×800。先view_image 00.png。在同一份art原生工程上持续精修5轮，逐轮看图后自主决定当前最值得改善的地方，不要预写。每轮在r1.py至r5.py开头写一行注释记录从图中发现的问题和拟改进处。每轮小改一次，运行后用同一Python运行record.py 1（依次到5，不修改record.py）留稿，view_image 01.png（依次到05.png），如需进一步修正放下一轮。最后一句话总结得失。\n节约token，软目标整场非缓存输入30000输出15000，不限时间。复用公共代码，每轮脚本尽量小于25行，避免大输出，只按需查很短的说明，避免重复试画。仅限本目录，不读上级、不联网、不委派，不用外部绘图或生成图、不写像素、不扁平化。",
+  "notes": "Six fresh independent Codex sessions. Method mentions are lexical matches in calls, including failed attempts. Output includes reasoning tokens. Session overhead included. Native files are audited separately.",
+  "sessions": {
+    "paint-impasto": {
+      "model": "gpt-6.3-astra",
+      "seconds": 165.2,
+      "uncached_input": 36909,
+      "output": 3286,
+      "cache_read": 383568,
+      "images": 6,
+      "method_mentions": [
+        "edit_report",
+        "focus",
+        "inside",
+        "inspect",
+        "operations",
+        "push",
+        "recolor",
+        "shade",
+        "stroke"
+      ],
+      "script_headers": [
+        "唇线僵直、右嘴角下垂，提起两端，补足上唇厚度和下唇反光。",
+        "鼻底暗边拖到远侧面颊，鼻梁和鼻翼连成折线，收窄鼻尖并重塑明暗。",
+        "笑意停在嘴上，略抬下睑，调整眉尾和睫缘的疏密，补眼神光。",
+        "颊部平且偏黄，右侧方块暗影和下颌边缘太硬，用偏红的风吹肤色和暖反光过渡。",
+        "左眉被反光冲淡，发顶与刘海大片暗色显得厚重，恢复眉色并增加逆光碎发与风向。"
+      ]
+    },
+    "paint-klad": {
+      "model": "gpt-6.3-astra",
+      "seconds": 167.1,
+      "uncached_input": 10781,
+      "output": 3060,
+      "cache_read": 386962,
+      "images": 6,
+      "method_mentions": [],
+      "script_headers": [
+        "眼神发木，眼白灰暗。压实上睑暗部并补天空倒影和下缘琥珀色。",
+        "鼻梁一条斜线硬切到鼻尖，鼻翼漂浮。用暖灰重铺侧面，补鼻底和转折光。",
+        "唇缘像空心描线，表情紧绷。暖红塑形，压深唇缝，留一线齿光。",
+        "颈部单色让下巴像贴片，颧面欠血色。加下颌投影、围巾反光和迎风红晕。",
+        "颈影过齐、颧光似贴纸，发际僵直。减淡硬边，补迎风碎发和冷光。"
+      ]
+    },
+    "anime-impasto": {
+      "model": "gpt-6.3-astra",
+      "seconds": 162.7,
+      "uncached_input": 12439,
+      "output": 3306,
+      "cache_read": 392155,
+      "images": 6,
+      "method_mentions": [
+        "delete",
+        "edit_report",
+        "inspect",
+        "operations",
+        "push",
+        "recolor",
+        "shade",
+        "stroke",
+        "transform",
+        "update"
+      ],
+      "script_headers": [
+        "鼻线落在发际，鼻尖和唇中线相距过远。收回鼻部，用半透明暖影建立体积。",
+        "唇线平直且唇影偏沉，轻提两侧嘴角，缩薄唇形，补下唇反光和笑窝。",
+        "眼睛睁得过圆，缺少笑意。略压眼高，增加暖颊色、眼下碎光和上睫毛。",
+        "刘海轮廓整块，鬓发与风向缺少呼应。顺着发旋添弧形分束与迎风飞丝。",
+        "左上天空有暖光，头发与围巾受光边仍显平。用暖色轮廓光和断续反光统一光向。"
+      ]
+    },
+    "anime-klad": {
+      "model": "gpt-6.3-astra",
+      "seconds": 166.7,
+      "uncached_input": 16469,
+      "output": 3838,
+      "cache_read": 450055,
+      "images": 6,
+      "method_mentions": [],
+      "script_headers": [
+        "近眼高光被睫毛截断，眼尾浮空，重接眼尾并加琥珀反光。",
+        "粗眉和下压嘴角让表情发僵，放松眉头，添一点迎风浅笑和暖色。",
+        "腮红过于团状，耳前有矩形接痕，减淡红晕并让鬓发在风里分束。",
+        "右颊接缝仍露出，发顶轮廓像硬壳，补鬓角厚度与迎光的飞发、发束反射。",
+        "围巾和肩头太平，补受光折边与交叠投影，收细发顶光带并解开发尾交叉。"
+      ]
+    },
+    "paint-basic": {
+      "model": "gpt-6.3-astra",
+      "seconds": 171.2,
+      "uncached_input": 9412,
+      "output": 3383,
+      "cache_read": 412221,
+      "images": 6,
+      "method_mentions": [
+        "edit_report",
+        "inspect",
+        "operations",
+        "shade",
+        "stroke"
+      ],
+      "script_headers": [
+        "上眼睑单薄，虹膜和眼白分离，压暗睑下并补几笔睫毛与水线。",
+        "嘴角向下折，唇中缝像直线；抬起右侧，补唇腹反光和下唇投影。",
+        "鼻底暗线横贯左颊，鼻梁双线生硬；用风吹红的暖色连接两颊，重新塑造鼻尖明暗。",
+        "右侧刘海是一大片实色，缺少受风走向；叠加冷紫反光、分束暗部与掠过额前的细发。",
+        "刘海亮条太齐且转折偏硬；降低局部对比，用夕阳勾出向风一侧碎发和颊沿。"
+      ]
+    },
+    "anime-basic": {
+      "model": "gpt-6.3-astra",
+      "seconds": 181.6,
+      "uncached_input": 12682,
+      "output": 3468,
+      "cache_read": 518278,
+      "images": 6,
+      "method_mentions": [
+        "delete",
+        "edit_report",
+        "inspect",
+        "operations",
+        "shade",
+        "stroke",
+        "transform",
+        "update"
+      ],
+      "script_headers": [
+        "鼻尖陷进左侧头发，移回眼间偏左，重新勾鼻翼和受光面。",
+        "唇线偏左、嘴角下垂显得紧张，顺面中线重画浅笑。",
+        "嘴角已有笑意，但眼尾被刘海压住、颊部灰平，提亮下睑并加暖色晕染。",
+        "发顶与后发成块，风向只在轮廓可见，沿发流加长弧、逆光和飞丝。",
+        "顶部发光像等距梳齿，沿发束拆成错落的紫金色反光，弱化外圈亮边。"
+      ]
+    }
+  }
+}

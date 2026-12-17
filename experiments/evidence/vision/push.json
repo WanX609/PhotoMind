@@ -1,0 +1,16 @@
+{
+  "paint": {
+    "pushes": 6,
+    "marks": 204,
+    "pixels_16": 1195,
+    "percent_16": 0.23,
+    "mean_peak": 0.13
+  },
+  "anime": {
+    "pushes": 2,
+    "marks": 7,
+    "pixels_16": 241,
+    "percent_16": 0.05,
+    "mean_peak": 0.02
+  }
+}

@@ -1,5 +1,7 @@
 # 现有 Agent 能否直接用 Impasto 作画
 
+[Astra 接手《迎风》](VISION.md)对照 Flash、Klad 和精简版 Impasto，另做同稿撤销局部推移的验证。
+
 [《迎风》再改五轮](SECOND_LOOK.md)检查已有路径的几何变化、补笔和返工成本。
 
 [《迎风》人物插画六轮改稿](WINDWARD.md)比较两种风格的画质、工具选择与会话成本。
