@@ -126,6 +126,8 @@ class _Writer:
         layers = []
         for n in state.nodes.values():
             node = {k: getattr(n, k) for k in LAYER_ATTRS}
+            if n.adjustment is None:
+                node.pop("adjustment")
             node["mask"] = self.asset(n.mask)
             node["blocks"] = [self.ref("block", block, self.encode_block) for block in n.blocks]
             layers.append(self.put("layer", _json(node)))
@@ -203,6 +205,19 @@ class _Reader:
         node["mask"] = self.mask(node["mask"])
         if node["mode"] not in MODES or not 0 <= node["opacity"] <= 1:
             raise ValueError("invalid layer metadata")
+        if node.get("adjustment") is not None:
+            kind, amount = node["adjustment"]
+            if (
+                kind not in ("brightness", "saturation", "contrast", "sharpness", "blur")
+                or not 0 <= amount <= (256 if kind == "blur" else 10)
+                or node["children"] is not None
+                or node["blocks"]
+                or node["mode"] != "normal"
+                or node["clip"]
+                or node["alpha_lock"]
+            ):
+                raise ValueError("invalid adjustment layer")
+            node["adjustment"] = (kind, amount)
         return Layer(**node)
 
     def state(self, key):
@@ -219,7 +234,12 @@ class _Reader:
                 raise ValueError("invalid layer tree")
             visited.add(cur)
             todo.extend(nodes[cur].children or [])
-        if visited != nodes.keys() or active not in nodes or nodes[active].children is not None:
+        if (
+            visited != nodes.keys()
+            or active not in nodes
+            or nodes[active].children is not None
+            or nodes[active].adjustment is not None
+        ):
             raise ValueError("incomplete layer graph")
         return State(roots, nodes, active, {k: tuple(v) for k, v in tags.items()})
 

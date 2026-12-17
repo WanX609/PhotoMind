@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 from .document import ConflictError, mask_bytes
 from .drawing import Drawing
+from .exporting import publish
 from .model import Block, Page, point
 from .render import pixels
 
@@ -250,6 +252,44 @@ def _view_size(box, size):
 
 class Canvas(Drawing):
     """A layered, headless painting. Call summary() for compact, queryable state."""
+
+    def checkpoint(self, project, preview=None, *, max_side=640, box=None):
+        """Save committed work, then atomically publish a small PNG for visual review."""
+        self._idle()
+        path = Path(project)
+        dest = Path(preview) if preview is not None else path.with_suffix(".preview.png")
+        if (
+            path.suffix.lower() != ".impasto"
+            or dest.suffix.lower() != ".png"
+            or path.resolve() == dest.resolve()
+        ):
+            raise ValueError("use separate .impasto and .png paths")
+        if type(max_side) is not int or not 1 <= max_side <= 8192:
+            raise ValueError("max_side must be 1..8192")
+        area = _box(box, self.size)
+        self.save(path)
+        im = self.image(area, max_side=max_side)
+        publish(dest, lambda file: im.save(file, format="PNG", compress_level=1), True)
+        return {"revision": self.version, "box": area, "size": im.size, "preview": str(dest)}
+
+    def review_layer(self, layer, box=None, *, max_side=384):
+        """Return one strip: composite, isolated layer, composite with that layer hidden."""
+        self._check_owner()
+        key = self._layer_key(layer)
+        if type(max_side) is not int or not 1 <= max_side <= 2048:
+            raise ValueError("max_side must be 1..2048")
+        area = _box(box, self.size)
+        frame = self.image(area, max_side=max_side)
+        w, h = frame.size
+        sheet = Image.new("RGBA", (w * 3 + 8, h), "#28292d")
+        sheet.paste(frame)
+        sheet.paste(self.image(area, layer=key, max_side=max_side), (w + 4, 0))
+        hidden = self._display_state().clone()
+        hidden.nodes[key].visible = False
+        surface = self._renderer.draw(hidden)
+        shot = Snapshot(surface, self.version, self.size, self._renderer.parallel)
+        sheet.paste(shot.image(area, max_side=max_side), (2 * w + 8, 0))
+        return sheet
 
     def draft(self):
         """Try edits in a detached session, sharing immutable history and cached tiles.

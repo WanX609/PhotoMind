@@ -120,6 +120,17 @@ dialog strong { font-size:16px }
 dl { display:grid; grid-template-columns:1fr 120px; line-height:2.4; margin:0 }
 dd { margin:0; text-align:right; color:var(--accent) }
 dialog p { font-size:12px; color:var(--soft); line-height:1.7 }
+#guideDialog { width:540px; max-height:92dvh }
+#guideText { display:block; width:100%; font:inherit; line-height:1.8; padding:12px 14px; color:var(--ink); background:var(--bg); border:1px solid #51545e; border-radius:7px; resize:vertical; min-height:120px; user-select:text }
+#guideText:focus-visible { outline:1px solid var(--accent) }
+.guideRow { display:flex; align-items:center; gap:7px; margin-top:9px }
+#guideEnabled { accent-color:var(--accent); margin:0; width:16px; height:16px }
+#guideCount,#guideDefault,#guideMessage { color:var(--soft); font-size:12px }
+#guideDefault { padding-left:0 }
+#guideCopy { border:1px solid #51545e }
+#guideSave { color:#27190e; background:var(--accent); font-weight:600 }
+#guideSave:hover { background:#ffc18f }
+@media(max-width:540px) { #guideButton i {display:none} #guideButton {padding:4px} #guideDialog {padding:14px} #guideText {height:36dvh} }
 @media(max-width:1020px) { aside {width:254px} #tabs {gap:14px} .row {padding-right:9px; gap:6px} }
 @media(max-width:800px) {
   header {height:50px; gap:3px; padding:0 10px}

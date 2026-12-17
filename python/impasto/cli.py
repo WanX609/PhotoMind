@@ -10,6 +10,7 @@ from pathlib import Path
 from . import ConflictError, ExportError, Viewer, __version__
 from .bridge import Workspace, reference
 from .exporting import FORMATS, publish
+from .guide import painting_guide
 
 
 def parser():
@@ -50,6 +51,7 @@ def parser():
         group.add_argument("--json", metavar="JSON", help="inline JSON array or object")
 
     menus.add_parser("reference", help="list actions, brush names and a request example")
+    menus.add_parser("guide", help="show the enabled local painting guide")
     create = command("new", "create a transparent project and optionally draw initial actions")
     create.add_argument("width", type=int)
     create.add_argument("height", type=int)
@@ -181,6 +183,8 @@ def invoke(command, args):
     ws = Workspace()
     if command == "reference":
         return reference()
+    if command == "guide":
+        return {"painting_guide": painting_guide()}
     if command == "mcp":
         from .mcp_server import serve
 

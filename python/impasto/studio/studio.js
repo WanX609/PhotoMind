@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const stage = $("stage"), paper = $("paper"), art = $("art"), prior = $("prior");
 const slider = $("timeline"), aside = document.querySelector("aside");
 const icons = {
+  notes:"M14 5l5 5M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15zM13 20h8",
   split: "M12 2v20M8 5H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4M16 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4",
   panel: "M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4v16",
   expand:"M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6",
@@ -22,6 +23,7 @@ const icons = {
   lock:"M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3",
   reset:"M3 5v6h6M4 10a8 8 0 1 1 .5 6",
   group:"M3 6a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v10H3z",
+  adjust:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18v18M16 5v14M19 8v8",
   clip:"M6 5v8h12m-5-5 5 5-5 5",
 };
 function icon(name) {
@@ -127,9 +129,10 @@ function rows(s) {
       refresh();
     };
     button.ondblclick = e => e.stopPropagation();
-    const mini = element("div","mini" + (l.group ? " group" : ""));
+    const mini = element("div","mini" + (l.group || l.adjustment ? " group" : ""));
     mini.style.marginLeft = Math.min(depth,3)*10 + "px";
-    if (l.group) mini.append(icon("group"));
+    if (l.adjustment) mini.append(icon("adjust"));
+    else if (l.group) mini.append(icon("group"));
     else if (index < 96) {
       const cell = element("div","cell");
       cell.style.backgroundPosition = "center -" + (index*33) + "px";
@@ -138,7 +141,9 @@ function rows(s) {
     const details = element("div","details");
     const name = element("strong","",l.name);
     name.title = l.name;
-    details.append(name,element("small","",l.group ? "图层组" : number(l.count)+" 个操作"));
+    const summary = l.adjustment ? "调整层 · " + l.adjustment.join(" ") :
+      l.group ? "图层组" : number(l.count)+" 个操作";
+    details.append(name,element("small","",summary));
     row.append(button,mini,details);
     if (l.clip) row.append(icon("clip"));
     if (l.locked) row.append(icon("lock"));
@@ -148,6 +153,7 @@ function rows(s) {
       updateInspector();
     };
     row.ondblclick = () => {
+      if (l.adjustment) return toast("调整层作用于下方画面，点击眼睛对比效果");
       solo = solo === l.id ? "" : l.id;
       toast(solo ? "仅查看 " + l.name : "已恢复合成画面");
       refresh();
@@ -463,6 +469,73 @@ $("checker").onclick = () => press($("checker"),!paper.classList.toggle("matte")
 $("layersTab").onclick = () => {selectTab("layers"); updateInspector();};
 $("historyTab").onclick = () => {selectTab("history"); updateInspector();};
 $("help").onclick = () => $("shortcuts").showModal();
+const guideDialog = $("guideDialog"), guideText = $("guideText"), guideEnabled = $("guideEnabled");
+let guideConfig, guideDraft, guideBusy = false;
+function updateGuide() {
+  const count = Array.from(guideText.value).length;
+  $("guideCount").textContent = guideConfig ? count + " / " + guideConfig.limit : "";
+  const invalid = guideBusy || !guideConfig || !guideText.value.trim() || count > guideConfig.limit;
+  $("guideCopy").disabled = $("guideSave").disabled = !!invalid;
+  guideText.disabled = guideEnabled.disabled = $("guideDefault").disabled = guideBusy || !guideConfig;
+  $("guideClose").disabled = guideBusy;
+  $("guideMessage").textContent = !guideConfig ? "读取中…" :
+    invalid && !guideBusy ? "请检查字数" : guideBusy ? "保存中…" :
+    guideText.value !== guideConfig.text || guideEnabled.checked !== guideConfig.enabled ? "尚未保存" : "";
+}
+guideText.oninput = guideEnabled.onchange = updateGuide;
+$("guideButton").onclick = async () => {
+  guideDialog.showModal();
+  if (guideDraft) return;
+  guideText.value = "";
+  guideConfig = null;
+  guideBusy = true;
+  updateGuide();
+  try {
+    const response = await fetch("guide");
+    if (!response.ok) throw Error();
+    guideConfig = await response.json();
+    guideText.value = guideConfig.text;
+    guideEnabled.checked = guideConfig.enabled;
+  } catch {
+    guideConfig = null;
+  } finally {
+    guideBusy = false;
+    updateGuide();
+    if (!guideConfig) $("guideMessage").textContent = "读取失败，请检查本机设置";
+  }
+};
+guideDialog.oncancel = e => { if (guideBusy) e.preventDefault(); };
+guideDialog.onclose = () => {
+  guideDraft = guideConfig && (guideText.value !== guideConfig.text || guideEnabled.checked !== guideConfig.enabled);
+};
+$("guideClose").onclick = () => guideDialog.close();
+$("guideDefault").onclick = () => { guideText.value = guideConfig.default; updateGuide(); };
+$("guideCopy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(guideText.value);
+    $("guideMessage").textContent = "已复制";
+  } catch {
+    guideText.select();
+    $("guideMessage").textContent = "已选中，请手动复制";
+  }
+};
+$("guideSave").onclick = async () => {
+  guideBusy = true;
+  updateGuide();
+  try {
+    const response = await fetch("guide", {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:guideText.value, enabled:guideEnabled.checked})});
+    if (!response.ok) throw Error();
+    Object.assign(guideConfig, await response.json());
+    guideBusy = false;
+    updateGuide();
+    $("guideMessage").textContent = "已保存到本机";
+  } catch {
+    guideBusy = false;
+    updateGuide();
+    $("guideMessage").textContent = "保存失败，请重试";
+  }
+};
 $("closeHelp").onclick = () => $("shortcuts").close();
 $("side").onclick = () => {
   aside.hidden = !aside.hidden; $("side").setAttribute("aria-expanded",String(!aside.hidden));
@@ -483,7 +556,7 @@ const shortcuts = {"0":"fit","1":"actual","+":"plus","=":"plus","-":"minus","f":
   "c":"compare","g":"checker","l":"follow"," ":"play","arrowleft":"prev","arrowright":"next",
   "?":"help","tab":"side"};
 document.addEventListener("keydown",e=>{
-  if (e.ctrlKey || e.altKey || e.metaKey || $("shortcuts").open) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || $("shortcuts").open || guideDialog.open) return;
   const key=e.key.toLowerCase();
   if (key==="escape") {
     if (comparing) $("compare").click();

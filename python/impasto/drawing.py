@@ -16,6 +16,7 @@ from .brush import Brush
 from .document import Document, mask_bytes
 from .geometry import cubic, ellipse, transform
 from .geometry import path as sample_path
+from .mesh import Mesh
 from .model import Op, point, rect, stroke_array, stroke_op, uid
 from .model import color as rgba
 
@@ -322,7 +323,23 @@ class Drawing(Document):
                 raise TypeError("tune expects filter IDs")
             return replace(mark, args=self._filter_args(mark.args[0], amount))
 
+        if isinstance(ids, str) and ids in self._state.nodes:
+            self._ordinary()
+            node = self._node(ids, write=True)
+            if node.adjustment is None:
+                raise TypeError("tune expects an adjustment layer or filter IDs")
+            effect = self._filter_args(node.adjustment[0], amount)
+            with self._change("Tune adjustment"):
+                self._node(ids).adjustment = effect
+            return
         self._modify(ids, change, "Tune filters")
+
+    def adjustment(self, name, kind, amount, *, parent=None, opacity=1, mask=None):
+        """Add a live effect on the stack below, leaving the paint target unchanged."""
+        effect = self._filter_args(kind, amount)
+        return self._new_node(
+            name, parent, False, {"opacity": opacity, "mask": mask}, effect=effect
+        )
 
     def filter(self, kind, amount, *, layer=None):
         """Append a removable 8-bit display-space adjustment or blur to this layer."""
@@ -612,6 +629,27 @@ class Drawing(Document):
 
         self._modify(ids, change, "Edit marks")
 
+    def _layer_key(self, layer):
+        if not isinstance(layer, str) or not layer:
+            raise ValueError("supply a layer ID or unique name")
+        if layer in self._state.nodes:
+            return layer
+        matches = [k for k, n in self._state.nodes.items() if n.name == layer]
+        if len(matches) != 1:
+            raise ValueError("unknown or ambiguous layer name, supply its ID")
+        return matches[0]
+
+    def transform_layer(
+        self, layer, *, ids=(), translate=(0, 0), scale=(1, 1), angle=0, origin=(0, 0)
+    ):
+        """Transform all marks on one paint layer and optional extra IDs. Layer masks stay fixed."""
+        self._check_owner()
+        self._ordinary()
+        node = self._node(self._layer_key(layer), write=True, paint=True)
+        marks = [op.id for block in node.blocks for op in block]
+        marks.extend([ids] if isinstance(ids, str) else ids)
+        self.transform(marks, translate=translate, scale=scale, angle=angle, origin=origin)
+
     def transform(
         self, ids, *, translate=(0, 0), scale=(1, 1), angle=0, origin=(0, 0), move_selection=True
     ):
@@ -679,18 +717,31 @@ class Drawing(Document):
             raise ValueError(
                 "radius must be 0.25..32768, drag must be positive and at most half the radius"
             )
+        self._deform(
+            ids,
+            lambda pts: _push_points(pts, center, delta, radius),
+            lambda data, size: _push_mask(data, size, center, delta, radius),
+            "Push paths",
+        )
+
+    def mesh(self, ids, box, offsets):
+        """Displace a grid of control points over paths. Outer pins are fixed."""
+        warp = Mesh(box, offsets)
+        self._deform(ids, warp.path, warp.mask, "Warp paths")
+
+    def _deform(self, ids, deform, warp_mask, label):
         masks = {}
 
         def change(mark):
             if mark.kind == "polygon":
                 path = mark.args[0]
-                pts = _push_points((*path, path[0]), center, delta, radius)
+                pts = deform((*path, path[0]))
                 if pts is not None:
                     vertices = tuple(map(point, pts[:-1]))
                     mark = replace(mark, args=(vertices, mark.args[1]), bbox=rect(vertices, 1))
             elif mark.brush:
                 info = mark.info()
-                pts = _push_points(info["points"], center, delta, radius)
+                pts = deform(info["points"])
                 if pts is not None:
                     mark = stroke_op(
                         pts,
@@ -703,16 +754,14 @@ class Drawing(Document):
                         selection=mark.selection,
                     )
             else:
-                raise TypeError("push expects strokes and polygons only")
+                raise TypeError("deformation expects strokes and polygons only")
             if mark.selection is not None:
                 if mark.selection not in masks:
-                    masks[mark.selection] = _push_mask(
-                        mark.selection, self.size, center, delta, radius
-                    )
+                    masks[mark.selection] = warp_mask(mark.selection, self.size)
                 mark = replace(mark, selection=masks[mark.selection])
             return mark
 
-        self._modify(ids, change, "Push paths")
+        self._modify(ids, change, label)
 
     def delete(self, ids):
         ids = [ids] if isinstance(ids, str) else list(ids)

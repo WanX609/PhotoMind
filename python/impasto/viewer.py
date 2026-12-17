@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 
+from . import guide
 from .model import Revision, State
 from .render import Renderer, pixels
 
@@ -61,6 +62,7 @@ class _Frame:
                         "visible": n.visible,
                         "opacity": n.opacity,
                         "group": n.children is not None,
+                        **({"adjustment": n.adjustment} if n.adjustment else {}),
                         "mode": n.mode,
                         "locked": n.locked,
                         "clip": n.clip,
@@ -234,6 +236,27 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    def do_POST(self):
+        view = self.server.viewer
+        if self.path != view._prefix + "guide":
+            return self.reply(405, {"error": "read only"})
+        if (
+            self.headers.get("Host") != view.host
+            or self.headers.get("Origin") != view.origin
+            or self.headers.get_content_type() != "application/json"
+        ):
+            return self.reply(403, {"error": "invalid session"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 32768:
+                raise ValueError("invalid length")
+            data = json.loads(self.rfile.read(length).decode("utf8"))
+            return self.reply(200, guide.save_settings(data))
+        except (ValueError, RecursionError):
+            return self.reply(400, {"error": "invalid guide"})
+        except OSError:
+            return self.reply(500, {"error": "cannot save guide"})
+
     def do_GET(self):
         view = self.server.viewer
         url = urlsplit(self.path)
@@ -244,6 +267,13 @@ class _Handler(BaseHTTPRequestHandler):
         ):
             return self.reply(404, {"error": "unknown session"})
         route = url.path[len(view._prefix) :]
+        if route == "guide":
+            try:
+                return self.reply(
+                    200, {**guide.settings(), "default": guide.DEFAULT, "limit": guide.LIMIT}
+                )
+            except (ValueError, OSError, RecursionError):
+                return self.reply(500, {"error": "cannot read guide"})
         if route in _ASSETS:
             file, mime = _ASSETS[route]
             return self.reply(200, (Path(__file__).with_name("studio") / file).read_bytes(), mime)

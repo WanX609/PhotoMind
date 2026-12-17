@@ -273,6 +273,8 @@ class Document:
         if key not in self._state.nodes:
             raise KeyError(f"unknown layer {key!r}")
         node = self._state.nodes[key]
+        if paint and node.adjustment is not None:
+            raise ValueError("an adjustment is not a paint layer")
         if paint and node.children is not None:
             raise ValueError("choose a paint layer instead of a group")
         if write:
@@ -291,14 +293,14 @@ class Document:
             raise ValueError("parent is not a group")
         return children
 
-    def _new_node(self, name, parent, group, props):
+    def _new_node(self, name, parent, group, props, *, effect=None):
         self._ordinary()
         with self._change("New " + str(name)):
             children = self._children(parent, write=True)
-            node = Layer(uid(), str(name), [] if group else None)
+            node = Layer(uid(), str(name), [] if group else None, adjustment=effect)
             self._state.nodes[node.id] = node
             children.append(node.id)
-            if not group:
+            if not group and effect is None:
                 self._state.active = node.id
             if props:
                 self.configure(node.id, **props)
@@ -344,6 +346,12 @@ class Document:
                 self._node(parent, write=True)
             if node.children is not None and props.get("alpha_lock"):
                 raise ValueError("alpha_lock applies to paint layers")
+            if node.adjustment and (
+                props.get("clip")
+                or props.get("alpha_lock")
+                or props.get("mode", "normal") != "normal"
+            ):
+                raise ValueError("adjustment layers use normal mode without clipping or alpha lock")
             for k, v in props.items():
                 setattr(node, k, v)
 
@@ -375,7 +383,7 @@ class Document:
             keep = [
                 n.id
                 for n in self._state.nodes.values()
-                if n.id not in removed and n.children is None
+                if n.id not in removed and n.children is None and n.adjustment is None
             ]
             if not keep:
                 raise ValueError("cannot remove the last paint layer")
@@ -400,6 +408,7 @@ class Document:
                         "parent": parent,
                         "name": n.name,
                         "group": n.children is not None,
+                        **({"adjustment": n.adjustment} if n.adjustment else {}),
                         "visible": n.visible,
                         "locked": n.locked,
                         "mode": n.mode,

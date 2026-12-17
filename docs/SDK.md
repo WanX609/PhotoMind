@@ -152,6 +152,14 @@ v = v.refresh()
 - `c.blend_edge(path, size=16, reach=8, pitch=4, strength=.6, pickup=.22)` 沿同层两色交界线交替向两侧做短距离湿混。路径用开放点列或 M/L/Q/C 数据。reach 是单侧距离，pitch 是间距，pickup 越高越快换成当地颜色。只会采样目标层，透明空层不会混到下方颜色。返回普通笔触 ID。
 - `f = c.filter("contrast", 1.1)` 后可用 `c.tune(f, 1.04)` 在原位置调参。保留 ID 和原选区，后续高光不会被一起调色。它只作用于该图层此前的内容，不支持跨层调整。
 
+## 分阶段保存、观察和改稿
+
+- 每轮用 `with c.edit("调整手部轮廓"):` 记录一条可撤销历史。退出后 `c.checkpoint("art.impasto")` 保存工程，再原子更新同目录的 `art.preview.png`。可指定第二参数为预览 PNG 路径、`max_side=640` 和局部 `box`。预览写入失败不撤销已经保存的工程，最终全尺寸成图用 `c.export("art.png")`。
+- `c.review_layer("黄梨", box=(320,270,620,550)).save("review.png")` 并排返回合成图、单层、隐藏该层后的合成。用 `c.transform_layer("黄梨", translate=(0,14), ids=[glint])` 一次平移绘画层所有对象与额外选定的高光。接受图层 ID 或唯一层名，不自动判断相关性。图层蒙版固定；遇到滤镜等不可变换的内容时整次失败。
+- `c.mesh(ids, box=(0,0,120,120), offsets=grid)` 用 3×3 至 32×32 的位移网格调整笔触、多边形和随笔选区。grid 按行列给出每点的 (dx,dy)，外圈固定为零。过陡的位移会被拒绝，可改为多次小幅移动。长线会补点，保留笔径和 ID，撤销可还原。位图和渐变不支持。
+- `a = c.adjustment("色调","saturation",.8,opacity=.7)` 在当前根栈顶增加实时调整层，不改变绘画目标。可指定 `parent` 限制在某组，或用 `mask` 限制范围。支持与 filter 相同的五种效果，用 `c.tune(a,.95)` 调参，`c.configure(a,visible=False)` 隐藏。仅对同栈下方的合成生效，不能作为剪贴底层。单独观察调整层是透明画布。含调整层的工程需要新版读取，PSD/ORA 严格导出会提示冲突，`policy="merge"` 烘焙受影响的下方图层。效果在 8 位显示空间处理，大画布采样可能需要重新合成。
+- `brush="scumble"` 用低流量、较软的鬃毛边缘轻擦底色，适合断续的反光、薄雾和物体转面。
+
 ## 分层与图像操作
 
 - `group(name,parent=...)` 与 `layer(name,parent=...)` 返回 ID，只有新建绘画层时自动切换目标。`activate(id)` 切换目标，`move_layer(id,parent=None,index=0)` 移到底部，`remove_layer(id)` 连同子层一起移除。

@@ -23,6 +23,7 @@
     <h1 id="title">绘画工作台</h1>
     <span id="live" class="status" role="status">连接中</span>
     <div class="grow"></div>
+    <button id="guideButton" aria-haspopup="dialog" title="编辑绘画提示词"><i data-icon="notes"></i><span>提示词</span></button>
     <button id="compare" title="左右对比上一版 (C)" aria-label="对比上一版" aria-pressed="false"><i data-icon="split"></i><span>对比</span></button>
     <button id="side" class="square" title="图层和历史 (Tab)" aria-label="切换侧边栏" aria-expanded="true"><i data-icon="panel"></i></button>
     <button id="fullscreen" class="square" title="全屏 (F)" aria-label="全屏"><i data-icon="expand"></i></button>
@@ -86,6 +87,15 @@
       <div id="inspector"><i data-icon="lock"></i><span id="info">只读预览</span></div>
     </aside>
   </main>
+  <dialog id="guideDialog" aria-labelledby="guideTitle">
+    <div class="section-title"><strong id="guideTitle">绘画提示词</strong><span class="grow"></span><button id="guideClose" class="square" aria-label="关闭提示词"><i data-icon="close"></i></button></div>
+    <p>给 Agent 的绘画建议。可以直接复制到对话里，也可以保存为本机偏好。</p>
+    <textarea id="guideText" rows="9" aria-label="提示词内容" spellcheck="false"></textarea>
+    <div class="guideRow"><button id="guideDefault">恢复默认</button><span class="grow"></span><span id="guideCount" class="numbers"></span></div>
+    <label class="guideRow"><input id="guideEnabled" type="checkbox">随本机绘画参考提供给 Agent</label>
+    <p>开启后，CLI、MCP 和 Python 可读取此内容。适用于本机当前用户的所有工程，不会自动发送或修改画作。</p>
+    <div class="guideRow"><span id="guideMessage" role="status"></span><span class="grow"></span><button id="guideCopy">复制</button><button id="guideSave">保存设置</button></div>
+  </dialog>
   <dialog id="shortcuts">
     <div class="section-title"><strong>观看快捷键</strong><span class="grow"></span><button id="closeHelp" class="square" aria-label="关闭"><i data-icon="close"></i></button></div>
     <dl>

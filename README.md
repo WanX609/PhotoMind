@@ -21,6 +21,25 @@
 
 运行 `python examples/koi.py --layered` 可在 `.artifacts/koi/` 下另建一份原生工程、PNG、PSD 和 OpenRaster。用 `impasto view gallery/koi.impasto` 回看各阶段。
 
+## 快速改稿
+
+```python
+from impasto import Canvas
+
+c = Canvas(800, 640)  # 改稿用 Canvas.open("art.impasto")
+c.fill("#244360")  # 仅新画打底
+print([(l["name"], l["id"], l["count"]) for l in c.layers()])
+# 改稿可按唯一层名或 ID 操作
+# c.review_layer("风铃").save("check.png")  # 全图、单层、隐藏该层
+# c.transform_layer("风铃", translate=(-30,0))  # 同移其他层的笔触可加 ids=[...]
+with c.edit("调整亮部"):
+    c.layer("反光")
+    c.stroke([(35, 52), (60, 45)], "#ffebba", 6, brush="oil")
+c.checkpoint("art.impasto")  # 写入工程，另存 art.preview.png 观察
+```
+
+用 `c.operations(layer_id, box=(x0,y0,x1,y1))` 查候选操作，用 `c.inspect(id)` 看细节。`c.transform(ids, translate=(dx,dy))` 移动多笔，`c.image(without=ids)` 预演移除。用 `c.undo()` 回退，`c.save("art.impasto")` 保存，`c.export("art.png")` 输出全图。Python 可读 `impasto.painting_guide()`，CLI 可用 `impasto guide`，未启用则为空。
+
 ## 局部绘制与改稿
 
 画面局部的可选操作见下表。路径可以用来自同一轮廓的坐标点，尺寸单位为画布像素。

@@ -15,6 +15,7 @@ from .canvas import Canvas, _box
 from .document import ConflictError
 from .exporting import FORMATS
 from .geometry import path as sample_path
+from .guide import painting_guide
 from .model import point
 
 PAINT = frozenset(
@@ -38,6 +39,7 @@ ACTIONS = PAINT | frozenset(
     [
         "layer",
         "group",
+        "adjustment",
         "configure",
         "activate",
         "move_layer",
@@ -45,7 +47,9 @@ ACTIONS = PAINT | frozenset(
         "tag",
         "update",
         "transform",
+        "transform_layer",
         "push",
+        "mesh",
         "tune",
         "duplicate",
         "delete",
@@ -67,7 +71,9 @@ def reference():
     for name in sorted(ACTIONS):
         sig = inspect.signature(getattr(Canvas, name))
         actions[name] = str(sig.replace(parameters=list(sig.parameters.values())[1:]))
+    guide = painting_guide()
     return {
+        **({"painting_guide": guide} if guide else {}),
         "actions": actions,
         "brushes": sorted(PRESETS),
         "units": "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
@@ -226,7 +232,10 @@ def _execute(doc, actions, files, base, *, batch=False):
                 }:
                     raise ValueError("use a brush_file instead of a preset on a stroke")
                 fields["brush"] = Brush.load(files.path(fields.pop("brush_file"), {"brush"}))
-            if op in {"configure", "layer", "group"} and fields.get("mask") is not None:
+            if (
+                op in {"configure", "layer", "group", "adjustment"}
+                and fields.get("mask") is not None
+            ):
                 values = np.asarray(fields["mask"])
                 if values.dtype.kind in "iu" and (values >= 0).all() and (values <= 255).all():
                     fields["mask"] = values.astype("u1")

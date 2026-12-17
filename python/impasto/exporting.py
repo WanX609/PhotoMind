@@ -92,6 +92,8 @@ class Plan:
         if not layered:
             self.report["omitted"].append("editable layers")
         w, h = self.size
+        if layer is not None and self.source.nodes[layer].adjustment:
+            self.issue("an adjustment has no isolated pixels, export its group or the canvas")
         if fmt == "JPEG":
             self.report["omitted"].append("transparency")
             self.report["background"] = self.matte
@@ -149,7 +151,9 @@ class Plan:
         for idx, key in enumerate(ids):
             n = self.tree.nodes[key]
             reason = None
-            if n.mode == "erase":
+            if n.adjustment:
+                reason = "a live adjustment depends on the layers below"
+            elif n.mode == "erase":
                 reason = "an erase layer depends on the layers below"
             elif n.clip and (idx == 0 or self.fmt == "ORA"):
                 reason = "clipping needs its base and a compatible clipping stack"

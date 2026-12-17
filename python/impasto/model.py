@@ -248,6 +248,7 @@ class Layer:
     alpha_lock: bool = False
     mask: bytes | None = None
     blocks: list[Block] = field(default_factory=list)
+    adjustment: tuple[str, float] | None = None
 
     def clone(self):
         return replace(

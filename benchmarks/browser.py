@@ -6,6 +6,8 @@ import argparse
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from impasto import Canvas
@@ -60,6 +62,36 @@ def verify_comparison(browser, errors):
         page.close()
 
 
+def verify_guide(page, out):
+    with TemporaryDirectory() as tmp, patch.dict(os.environ, {"IMPASTO_CONFIG_DIR": tmp}):
+        page.locator("#guideButton").click()
+        page.wait_for_selector("#guideText:enabled")
+        text = page.locator("#guideText")
+        original = text.input_value()
+        assert "分层" in original
+        page.screenshot(path=out / "guide.png")
+        text.fill("分层改稿")
+        text.press("End")
+        text.press("Space")
+        text.press("c")
+        assert text.input_value() == "分层改稿 c"
+        page.locator("#guideEnabled").check()
+        page.locator("#guideSave").click()
+        page.wait_for_function(
+            "() => document.getElementById('guideMessage').textContent.includes('已保存')"
+        )
+        page.reload()
+        page.wait_for_selector("#stage[data-status=committed]")
+        page.locator("#guideButton").click()
+        page.wait_for_selector("#guideText:enabled")
+        assert text.input_value() == "分层改稿 c"
+        assert page.locator("#guideEnabled").is_checked()
+        page.locator("#guideDefault").click()
+        assert text.input_value() == original
+        page.keyboard.press("Escape")
+        assert not page.locator("#guideDialog").is_visible()
+
+
 def run(chrome, out):
     out.mkdir(exist_ok=True, parents=True)
     doc = Canvas.open("gallery/headland.impasto")
@@ -103,6 +135,9 @@ def run(chrome, out):
         page.locator("#overview").evaluate("img => img.decode()")
         assert page.locator("#layers .row").count() == len(doc.layers())
         page.screenshot(path=out / "studio.png")
+        verify_guide(page, out)
+        page.reload()
+        page.wait_for_selector("#stage[data-status=committed]")
         stage = page.locator("#stage")
         bounds = stage.bounding_box()
         center = {"x": bounds["width"] / 2, "y": bounds["height"] / 2}
@@ -156,6 +191,11 @@ def run(chrome, out):
         assert page.locator("#stage").get_attribute("data-revision") == version
         assert page.evaluate("document.body.scrollWidth <= innerWidth")
         page.screenshot(path=out / "phone.png")
+        page.locator("#guideButton").click()
+        page.wait_for_selector("#guideText:enabled")
+        assert page.evaluate("document.getElementById('guideDialog').scrollWidth <= innerWidth")
+        page.screenshot(path=out / "guide-phone.png")
+        page.locator("#guideClose").click()
         page.locator("#side").click()
         assert page.locator("aside").is_visible()
         result = {

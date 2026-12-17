@@ -19,8 +19,8 @@ def pixels(surface, box, linear=False, parallel=True):
     return np.frombuffer(data, dtype="<f4" if linear else "u1").reshape((b - y, r - x, 4))
 
 
-def apply_filter(surface, box, op, parallel):
-    kind, amount = op.args
+def apply_filter(surface, box, effect, parallel):
+    kind, amount = effect
     buf = pixels(surface, box, False, parallel)
     im = Image.fromarray(buf)
     if kind == "blur":
@@ -136,7 +136,7 @@ class Renderer:
                 elif kind == "raster":
                     paste_raster(s, op)
                 elif kind == "filter":
-                    apply_filter(s, self.full, op, self.parallel)
+                    apply_filter(s, self.full, op.args, self.parallel)
                 else:
                     raise ValueError(f"unknown operation: {kind}")
                 if old is not None:
@@ -223,6 +223,9 @@ class Renderer:
                 return image.one(*point) if point is not None else image.fork()
         self.composite = None
 
+        if point is not None and any(n.adjustment for n in state.nodes.values()):
+            return self.draw(state, source, committed=committed).one(*point)
+
         def render_layer(node):
             raw = self.layer(node) if node.children is None else stack(node.children)
             mask = node.mask or b""
@@ -245,6 +248,21 @@ class Renderer:
                 i += 1
                 if node.clip or not node.visible:
                     # An orphaned clip, including one whose base is hidden, contributes nothing.
+                    continue
+                if node.adjustment:
+                    if not node.opacity:
+                        continue
+                    old = combined.fork()
+                    apply_filter(combined, self.full, node.adjustment, self.parallel)
+                    if node.mask is not None or node.opacity < 1:
+                        if node.mask is None:
+                            mask = bytes([round(node.opacity * 255)]) * (
+                                self.size[0] * self.size[1]
+                            )
+                        else:
+                            lut = bytes(round(i * node.opacity) for i in range(256))
+                            mask = node.mask.translate(lut)
+                        combined.restrict(old, mask, self.parallel)
                     continue
                 base = render_layer(node)
                 if i < len(ids) and state.nodes[ids[i]].clip:

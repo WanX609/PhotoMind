@@ -245,6 +245,22 @@ def _satin():
 
 
 PRESETS = {
+    "scumble": Brush(
+        shape="bristle",
+        follow=True,
+        aspect=0.58,
+        hardness=0.31,
+        bristles=69,
+        spacing=0.11,
+        grain=0.70,
+        flow=0.39,
+        opacity=0.68,
+        depletion=0.48,
+        variation=0.12,
+        taper=0.11,
+        pressure_flow=0.6,
+        pressure_size=0.42,
+    ),
     "satin": _satin(),
     "glaze": Brush(
         hardness=0,

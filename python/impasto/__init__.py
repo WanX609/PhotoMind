@@ -5,6 +5,7 @@ from .brush import PRESETS, Brush, Conversion, import_myb
 from .canvas import Canvas, Snapshot, View
 from .document import ConflictError
 from .exporting import ExportError
+from .guide import painting_guide
 from .viewer import Viewer
 
 __version__ = "0.8.0"
@@ -20,4 +21,5 @@ __all__ = [
     "Viewer",
     "geometry",
     "import_myb",
+    "painting_guide",
 ]
