@@ -318,17 +318,24 @@ class Workspace:
         item["next"] = offset + limit if len(points) > offset + limit else None
         return {"revision": doc.version, **item}
 
-    def preview(self, project, *, box=None, size=None, layer=None, revision=None, without=None):
-        return self._preview(self.open(project), box, size, layer, revision, without)
+    def preview(
+        self, project, *, box=None, size=None, layer=None, revision=None, without=None, only=None
+    ):
+        return self._preview(self.open(project), box, size, layer, revision, without, only)
 
     @staticmethod
-    def _preview(doc, box, size, layer=None, revision=None, without=None):
+    def _preview(doc, box, size, layer=None, revision=None, without=None, only=None):
         if size is not None and (type(size) is not int or not 1 <= size <= 4096):
             raise ValueError("preview size must be 1..4096")
         box = _box(box, doc.size)
         longest = max(box[2] - box[0], box[3] - box[1])
         view = doc.view(
-            box, size=size or min(768, longest), layer=layer, revision=revision, without=without
+            box,
+            size=size or min(768, longest),
+            layer=layer,
+            revision=revision,
+            without=without,
+            only=only,
         )
         frame = {"revision": view.version, "box": view.box, "size": view.size}
         data = io.BytesIO()
@@ -340,10 +347,13 @@ class Workspace:
             "layer": layer,
             "canvas": doc.size,
             "scale": view.scale,
+            **({"only": only} if only is not None else {}),
             "without": without or [],
         }, data.getvalue()
 
-    def sample(self, project, points, *, layer=None, revision=None, without=None, frame=None):
+    def sample(
+        self, project, points, *, layer=None, revision=None, without=None, frame=None, only=None
+    ):
         if not 1 <= len(points) <= 4096:
             raise ValueError("sample between 1 and 4096 points")
         doc = self.open(project)
@@ -353,7 +363,7 @@ class Workspace:
             if any(not (0 <= p[0] < w and 0 <= p[1] < h) for p in points):
                 raise ValueError("sample outside frame")
             points = [convert(p) for p in points]
-        opts = {"layer": layer, "revision": revision, "without": without}
+        opts = {"layer": layer, "revision": revision, "without": without, "only": only}
         if len(points) == 1:
             x, y = points[0]
             colors = [doc.sample(x, y, **opts)]

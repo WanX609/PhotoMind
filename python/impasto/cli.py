@@ -38,6 +38,7 @@ def parser():
         p.add_argument("--layer", help="isolate a layer or group ID")
         p.add_argument("--revision", help="inspect a saved revision")
         p.add_argument("--without", nargs="+", help="temporarily omit operation IDs")
+        p.add_argument("--only", nargs="+", help="render only these operation IDs")
 
     def page(p, limit=32):
         p.add_argument("--limit", type=int, default=limit)

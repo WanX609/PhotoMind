@@ -225,7 +225,36 @@ class Brush:
         return cls.unpack(Path(path).read_bytes())
 
 
+def _satin():
+    """A soft belly with a loaded edge and continuous fine strands along the stroke."""
+    y, x = np.mgrid[-1:1:96j, -1:1:48j]
+    belly = np.clip(1 - x * x - y * y, 0, 1)
+    ridge = np.exp(-(((y + 0.47) / 0.16) ** 2))
+    fibers = 0.88 + 0.08 * np.cos(44 * y) + 0.04 * np.cos(71 * y)
+    tip = np.rint(255 * belly * (0.40 + 0.58 * ridge) * fibers).astype("u1")
+    return Brush.from_tip(
+        tip,
+        follow=True,
+        spacing=0.065,
+        flow=0.26,
+        taper=0.16,
+        pressure_size=0.7,
+        pressure_flow=0.45,
+        depletion=0.24,
+    )
+
+
 PRESETS = {
+    "satin": _satin(),
+    "glaze": Brush(
+        hardness=0,
+        flow=0.09,
+        opacity=0.36,
+        spacing=0.065,
+        taper=0.14,
+        pressure_size=0.35,
+        pressure_flow=0.85,
+    ),
     "round": Brush(),
     "soft": Brush(hardness=0.03, flow=0.21, spacing=0.14, pressure_flow=0.72),
     "airbrush": Brush(hardness=0, flow=0.075, spacing=0.07, pressure_size=0.2, pressure_flow=1),

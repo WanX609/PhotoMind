@@ -148,6 +148,7 @@ def test_move_comparison_crops_without_wrap_and_keeps_peak():
 
 def test_cli_move_report(tmp_path, monkeypatch, capsys):
     import json
+
     from impasto.cli import main
 
     monkeypatch.chdir(tmp_path)
@@ -159,6 +160,11 @@ def test_cli_move_report(tmp_path, monkeypatch, capsys):
     c.save("m.impasto")
     assert main(["ops", "m.impasto", "--details"]) == 0
     assert json.loads(capsys.readouterr().out)["operations"][0]["has_selection"]
+    assert main(["preview", "m.impasto", "only.png", "--only", key]) == 0
+    assert json.loads(capsys.readouterr().out)["only"] == [key]
+    assert main(["sample", "m.impasto", "55", "15", "--only", key]) == 0
+    assert json.loads(capsys.readouterr().out)["rgba"] == [[255, 215, 0, 255]]
+    np.testing.assert_array_equal(np.asarray(c.image(only=key)), c.read())
     assert (
         main(
             [
@@ -178,3 +184,21 @@ def test_cli_move_report(tmp_path, monkeypatch, capsys):
         == 0
     )
     assert json.loads(capsys.readouterr().out)["count"] == 0
+
+
+@pytest.mark.parametrize("name", ["satin", "glaze"])
+def test_fabric_and_glaze_are_portable(name, tmp_path):
+    c = Canvas(192, 96)
+    key = c.stroke([(20, 48, 0.5), (96, 48, 1), (172, 48, 0.5)], "red", 48, brush=name)
+    original = c.read()
+    alpha = original[:, 96, 3]
+    assert len(np.unique(alpha)) > 8
+    if name == "glaze":
+        assert 0 < alpha.max() <= 92
+    else:
+        assert alpha[:48].max() > alpha[48:].max()
+    path = tmp_path / "tip.impasto"
+    c.save(path)
+    saved = Canvas.open(path)
+    assert saved.inspect(key)["brush"] == c.inspect(key)["brush"]
+    np.testing.assert_array_equal(saved.read(), original)

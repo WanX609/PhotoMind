@@ -41,7 +41,24 @@ MCP 等待上限约 300 秒，后台会话可能继续。Impasto 换色按时落
 
 ![平移后选区留在原地与随笔触移动](trials/harbor/detail.png)
 
-**建议**。优先解决携带选区的笔触平移时丢失纹理的问题，再复测。保留模型自选分层和语义判断。不同首稿、图层布局、接口、资料与网络时延共同影响耗时，单轮结果不足以证明某种工具普遍占优。
+## 修复后复测
+
+上面的结果来自原版。修复后默认带走绘制时保存的选区，旧行为可用 `move_selection=False` 复现。用同一个模型和换色工程重新开一次会话，沿用平移题原文和文件限制，只更换工作目录、SDK 与 README。没有给出操作 ID、绘画脚本或上次会话。模型使用了 `details`、`only`、`changes` 和 `transform`。本次 MCP 调用设置 298 秒上限，原调用设置 360 秒，客户端约 300 秒停止等待。
+
+| Impasto 平移 | PNG 落盘 | 会话秒数 | 工具调用 | 输入（不含缓存） | 缓存读取 | 输出 |
+|---|---:|---:|---:|---:|---:|---:|
+| 原版 | 226.132 秒，试稿 | 341.663，中断 | 31 | 133,306 | 2,793,216 | 12,970 |
+| 修复后 | 66.945 秒，正式交付 | 87.563，完成 | 19 | 41,204 | 521,728 | 9,406 |
+
+工具次数按 DSH 的 tool/call 事件统计。只复测了一次，不能区分模型波动、文档、接口和运行环境各自的贡献。本次未重跑 Klad。
+
+模型正式交付的 [PNG](trials/harbor/masks.png) 与上轮诊断版字节一致，工程从 301 条历史增加到 302 条，独立核对全部绘画操作与 SDK 参考结果一致。67 个船体对象移动，57 个倒影操作保持原状。34,369 个像素发生变化，目标区域外为零。隔离船体后预乘通道最大差值 13，超过 15 的像素为零。重开、撤销、重做均逐像素通过。
+
+### 另做的笔刷试验
+
+左边为修复后移船的原始笔触，右边只将 23 笔帆面明暗改用 `satin`，笔宽调至原来的 2.35 倍。两边使用相同颜色和轨迹。共改变 12,680 个像素，检查框 (400,105,585,292) 外为零。这一步没有计入模型复测。
+
+![原笔触与加宽后的 satin](trials/harbor/folds-pair.png)
 
 ## 复核
 
@@ -49,4 +66,6 @@ MCP 等待上限约 300 秒，后台会话可能继续。Impasto 换色按时落
 
 ```powershell
 python benchmarks/harbor.py .artifacts/harbor/replay --klad .artifacts/harbor/klad/klad.exe
+python benchmarks/harbor.py .artifacts/harbor/replay --retouch .artifacts/harbor/new.png
+python examples/harbor_brushes.py .artifacts/harbor/new-brushes --project .artifacts/harbor/new.impasto
 ```

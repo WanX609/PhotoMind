@@ -286,7 +286,7 @@ class Canvas(Drawing):
         return state, committed
 
     def snapshot(self, *, layer=None, revision=None, without=None, only=None):
-        """Observe a fixed state. Omit selected marks for a non-destructive comparison.
+        """Observe a fixed state. Use only=ids to replay just those marks in layer order.
 
         `without` only changes this read. Subsequent wet strokes, filters, masks and occlusion
         are evaluated normally. An omitted mark can have no effect on the final image.
@@ -315,20 +315,24 @@ class Canvas(Drawing):
         surface = self._renderer.draw(state, layer, committed=committed)
         return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
 
-    def view(self, box=None, *, size=None, layer=None, revision=None, without=None):
+    def view(self, box=None, *, size=None, layer=None, revision=None, without=None, only=None):
         """Observe a canvas box. Size is (width,height) or the desired longest side."""
         box = _box(box, self.size)
-        snap = self.snapshot(layer=layer, revision=revision, without=without)
+        snap = self.snapshot(layer=layer, revision=revision, without=without, only=only)
         return View(self, snap, box, _view_size(box, size))
 
     def read(self, box=None, *, linear=False, layer=None, revision=None):
         return self.snapshot(layer=layer, revision=revision).read(box, linear=linear)
 
-    def sample(self, x, y, *, layer=None, revision=None, without=None):
+    def sample(self, x, y, *, layer=None, revision=None, without=None, only=None):
         """Read one composited pixel, optionally omitting marks or sampling a past revision."""
         x, y = map(math.floor, point((x, y)))
         if not (0 <= x < self.width and 0 <= y < self.height):
             raise ValueError("sample outside canvas")
+        if only is not None:
+            return self.snapshot(layer=layer, revision=revision, without=without, only=only).sample(
+                x, y
+            )
         state, committed = self._observation(revision, without)
         single = self._renderer.draw(state, layer, point=(x, y), committed=committed)
         return tuple(single.sample(0, 0))
@@ -389,8 +393,10 @@ class Canvas(Drawing):
         with self.selection(mask):
             return self.polygon([(l, t), (r, t), (r, b), (l, b)], color, layer=layer)
 
-    def image(self, box=None, *, layer=None, revision=None, max_side=None):
-        return self.snapshot(layer=layer, revision=revision).image(box, max_side=max_side)
+    def image(self, box=None, *, layer=None, revision=None, max_side=None, only=None, without=None):
+        return self.snapshot(layer=layer, revision=revision, only=only, without=without).image(
+            box, max_side=max_side
+        )
 
     def export_info(
         self, format="png", *, revision=None, layer=None, policy="strict", background=None

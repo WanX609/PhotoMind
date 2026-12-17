@@ -59,11 +59,12 @@ def build(root):
         layer: str | None = None,
         revision: str | None = None,
         without: list[str] | None = None,
+        only: list[str] | None = None,
     ):
         """Return a PNG and its frame. Crop [left,top,right,bottom), set longest side (1..4096),
-        isolate a layer, inspect a revision or temporarily omit operation IDs."""
+        isolate a layer, inspect a revision or isolate/omit marks with only/without."""
         metadata, png = files.preview(
-            project, box=box, size=size, layer=layer, revision=revision, without=without
+            project, box=box, size=size, layer=layer, revision=revision, without=without, only=only
         )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
@@ -75,10 +76,11 @@ def build(root):
         revision: str | None = None,
         without: list[str] | None = None,
         frame: dict[str, Any] | None = None,
+        only: list[str] | None = None,
     ) -> dict[str, Any]:
         """Sample 1..4096 [x,y] points as original RGBA8. A preview frame maps local coordinates."""
         return files.sample(
-            project, points, layer=layer, revision=revision, without=without, frame=frame
+            project, points, layer=layer, revision=revision, without=without, frame=frame, only=only
         )
 
     @app.tool(annotations=read)

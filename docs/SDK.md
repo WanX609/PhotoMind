@@ -29,7 +29,7 @@ assert before.changes(c.snapshot(), within=(40, 20, 190, 160))["outside"] == 0
 
 `only` 只重放指定操作，保留原图层结构和绘制顺序。它与 `without` 互斥。省略底色、剪贴底层或湿混来源可能改变效果，仍应另外比较全图。`translate` 将旧快照按整数像素平移后与新快照比较，空白处补透明，越界裁切，采用预乘 RGBA8 以减弱近透明边缘的色差。省略时按直通 RGBA8 比较。仅统计差值大于 `tolerance` 的像素，默认 0。`max_delta` 始终报告实际峰值。示例阈值可按画面调整。
 
-CLI 可用 `ops --details` 和 `diff --before REV --only ID1 ID2 --translate -48 0 --tolerance 15`，MCP 的 `operations` 和 `changes` 支持同名参数。
+CLI 可用 `ops --details` 和 `diff --before REV --only ID1 ID2 --translate -48 0 --tolerance 15`，MCP 的 `operations` 和 `changes` 支持同名参数。SDK 的 `image`、`view`、`sample` 和 CLI、MCP 的预览与取色也支持 `only`。取色时重新传入 ID，预览坐标框只负责定位。
 
 ### 从一个像素找到可改的笔触
 
@@ -67,6 +67,10 @@ assert c.version == base.version
 ## 画笔
 
 `stroke` 和 `strokes` 接受内置笔刷名称或不可变的 `Brush`。`PRESETS` 提供 `round`、`soft`、`airbrush`、`ink`、`pencil`、`flat`、`filbert`、`dry`、`oil`、`smudge`、`blender`、`scatter`、`eraser`。见[笔刷图谱](../gallery/brushes.png)。
+
+另有两支内置笔刷。`satin` 使用带偏心亮脊的柔边笔尖，随走笔方向转动，适合布料折光。用 `secondary` 给另一侧加色。反向落笔会交换亮暗侧。`glaze` 单笔不透明度上限为 36%，适合分笔叠加天空和阴影。运行 `python examples/harbor_brushes.py .artifacts/new-swatches` 生成下图。从上到下为 filbert、satin、glaze，左列单色，右列双色。
+
+![三种笔刷的同轨迹对照](trials/harbor/swatches.png)
 
 ```python
 import numpy as np
