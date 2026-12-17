@@ -4,7 +4,6 @@ import argparse
 import json
 import shutil
 import tempfile
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -73,32 +72,22 @@ def shift_test(project, output=None):
     # paint_boat_shadow emits 57 marks, then the rigging, sails, mast, flag, hull and fittings.
     boat = ops[57:]
 
-    def move_mask(op):
-        if op.selection is None:
-            return op
-        old = np.frombuffer(op.selection, dtype=np.uint8).reshape(480, 720)
-        new = np.zeros_like(old)
-        new[:, :-48] = old[:, 48:]
-        return replace(op, selection=new.tobytes())
-
     if output:
         with c.edit("Move hull and attached details with sail masks"):
             c.transform(boat, translate=(-48, 0))
-            c._modify(boat, move_mask, "Shift saved masks")
         c.export(output)
         return c.read()
     c.delete(ops[:57])
     original = c.read(layer=layer)
     assert not original[:, :48].any()
     expected = np.roll(original, -48, axis=1)
+    fixed = c.draft()
+    fixed.transform(boat, translate=(-48, 0), move_selection=False)
     c.transform(boat, translate=(-48, 0))
-
-    def measure():
-        return shift_error(c.read(layer=layer), expected)
-
-    before = measure()
-    c._modify(boat, move_mask, "Shift saved masks")
-    return {"transform": before, "also_move_mask": measure()}
+    return {
+        "transform": shift_error(fixed.read(layer=layer), expected),
+        "also_move_mask": shift_error(c.read(layer=layer), expected),
+    }
 
 
 def check_impasto(projects):
@@ -119,7 +108,7 @@ def check_impasto(projects):
     recolored = changes(first, second)
     changes2 = changes(second, last)
     replay = red.draft()
-    replay.transform([m.id for m in second[57:]], translate=(-48, 0))
+    replay.transform([m.id for m in second[57:]], translate=(-48, 0), move_selection=False)
     ref = original.draft()
     with ref.edit("Replay the submitted colors only"):
         for i in recolored:

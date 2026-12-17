@@ -46,6 +46,43 @@ def _move_raster(mark, move):
     return replace(mark, args=(a, (w, h), flag, b, d), bbox=rect((a, b, d, end)))
 
 
+def _warp_selection(mask, size, translate, scale, angle, origin):
+    """Map output pixel centres back to the saved canvas mask, outside is transparent."""
+    tx, ty = translate
+    sx, sy = scale
+    ox, oy = origin
+    if sx == 0 or sy == 0:
+        raise ValueError("selection transform is singular")
+    if sx == sy == 1 and angle % 360 == 0 and tx.is_integer() and ty.is_integer():
+        if not tx and not ty:
+            return mask
+        dx, dy = int(tx), int(ty)
+        w, h = size
+        dest = np.zeros((h, w), dtype="u1")
+        if abs(dx) < w and abs(dy) < h:
+            x, y = max(0, dx), max(0, dy)
+            r, b = min(w, w + dx), min(h, h + dy)
+            dest[y:b, x:r] = np.frombuffer(mask, "u1").reshape(h, w)[
+                y - dy : b - dy, x - dx : r - dx
+            ]
+        return dest.tobytes()
+    theta = math.radians(math.fmod(angle, 360))
+    cos, sin = math.cos(theta), math.sin(theta)
+    if angle % 90 == 0:
+        cos, sin = round(cos), round(sin)
+    a, b, d, e = cos / sx, sin / sx, -sin / sy, cos / sy
+    inverse = (a, b, ox - a * (ox + tx) - b * (oy + ty), d, e, oy - d * (ox + tx) - e * (oy + ty))
+    if not all(map(math.isfinite, inverse)):
+        raise ValueError("invalid selection transform")
+    return (
+        Image.frombytes("L", size, mask)
+        .transform(
+            size, Image.Transform.AFFINE, inverse, resample=Image.Resampling.BILINEAR, fillcolor=0
+        )
+        .tobytes()
+    )
+
+
 class Drawing(Document):
     def stroke(
         self,
@@ -286,10 +323,15 @@ class Drawing(Document):
 
         self._modify(ids, change, "Edit marks")
 
-    def transform(self, ids, *, translate=(0, 0), scale=(1, 1), angle=0, origin=(0, 0)):
-        """Transform geometry in canvas space. Stroke diameter remains in canvas pixels."""
+    def transform(
+        self, ids, *, translate=(0, 0), scale=(1, 1), angle=0, origin=(0, 0), move_selection=True
+    ):
+        """Move geometry and saved selections together. Stroke diameter stays in canvas pixels."""
+        if type(move_selection) is not bool:
+            raise TypeError("move_selection must be a boolean")
+        masks = {}
 
-        def change(mark):
+        def geometry(mark):
             def move(path):
                 return transform(path, translate=translate, scale=scale, angle=angle, origin=origin)
 
@@ -320,6 +362,22 @@ class Drawing(Document):
                 lock=mark.lock,
                 selection=mark.selection,
             )
+
+        def change(mark):
+            moved = geometry(mark)
+            mask = mark.selection
+            if not move_selection or mask is None:
+                return moved
+            if mask not in masks:
+                masks[mask] = _warp_selection(
+                    mask,
+                    self.size,
+                    tuple(map(float, translate)),
+                    tuple(map(float, scale)),
+                    float(angle),
+                    tuple(map(float, origin)),
+                )
+            return replace(moved, selection=masks[mask])
 
         self._modify(ids, change, "Transform marks")
 

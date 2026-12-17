@@ -84,7 +84,8 @@ c.export("ribbon.png")
 - 层和笔触都可用 `normal`、`multiply`、`screen`、`overlay`、`darken`、`lighten`、`add`、`difference`、`soft_light`、`erase`。组按隔离方式合成。没有 Photoshop 的穿透组及全部混合选项。
 - `with c.selection((x0,y0,x1,y1)):` 或带灰度蒙版限制新操作。嵌套时相乘，原始选区会随操作保存。`c.flood(x,y,color,tolerance=0,source=snapshot)` 以各 RGBA8 通道与种子点的最大容差选取四连通区域。默认读当前合成，可传隔离层快照。`s.region(x,y,tolerance=...)` 只返回选区。
 - `fill`、`gradient(start,end,color1,color2,radial=False)`、`polygon`、`ellipse` 产生可寻址操作。`c.write(array,xy,replace=False)` 接受 Pillow 图像或 RGB/A 字节数组。默认叠加，`replace=True` 会用源透明像素覆盖目标。`paste` 是叠加写入。`filter(kind, amount)` 在当前层追加可删除的亮度、饱和度、对比度、锐化或模糊效果，对应 `brightness`、`saturation`、`contrast`、`sharpness`、`blur`，目前在 8 位显示空间计算。
-- `inspect(id)` 返回笔刷与点列副本。`update` 可改笔触或色块颜色。`transform(ids, translate=(dx,dy), scale=(sx,sy), angle=deg, origin=(x,y))` 先缩放、再旋转和移动。轨迹直径不跟随缩放，笔触原有选区固定在画布上。位图保留源像素，按组合变换重新采样。`duplicate(ids,layer=...)` 返回新 ID，`delete(ids)` 删除操作。
+- `inspect(id)` 返回对象详情。`update` 可改笔触或色块颜色。`transform(ids, translate=(dx,dy), scale=(sx,sy), angle=deg, origin=(x,y))` 先缩放、再旋转和移动。轨迹直径不跟随缩放。位图保留源像素，按组合变换重新采样。`duplicate(ids,layer=...)` 返回新 ID，`delete(ids)` 删除操作。
+- 变换默认带走对象绘制时保存的选区。要沿用旧版固定在画布上的裁切效果，传 `move_selection=False`。整数平移保留选区字节，其他变换双线性采样。每次变换会裁掉画布外的选区，需要恢复时请撤销。当前临时选区与图层蒙版不动。纸纹、湿混等依赖画布位置或底色的效果仍可能变化。
 - `operations(layer,box=...,batch=...,limit=...,offset=...)` 按绘制顺序查找，包围框是保守候选，不能证明对最终像素有贡献。`tag(name,ids)` 可关联不同层的操作，用空列表解除引用。未解除的引用会阻止删除或替换。
 
 ## 重跑与保存
