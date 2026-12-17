@@ -150,3 +150,75 @@ def test_layer_names_follow_revision_and_reject_ambiguity(tmp_path):
         c.fill("red", layer="night")
     with pytest.raises(ValueError, match="ambiguous"):
         c.read(layer="night")
+
+
+def test_smooth_falloff_preserves_stops_and_tapers_to_transparent(tmp_path):
+    c = Canvas(201, 11)
+    key = c.shade(
+        (0.5, 5.5),
+        (200.5, 5.5),
+        [(0, "#ffffff"), (0.5, "#ffaa0080"), (1, "#00000000")],
+        radial=True,
+    )
+    original = c.read()
+    c.recolor(key, smooth=True)
+    soft = c.read()
+    np.testing.assert_array_equal(original[5, ::100], soft[5, ::100])
+    assert soft[5, 199, 3] < original[5, 199, 3]
+    assert (np.diff(soft[5, :, 3].astype(int)) <= 0).all()
+    assert c.inspect(key)["smooth"]
+    path = tmp_path / "glow.impasto"
+    c.save(path)
+    d = Canvas.open(path)
+    np.testing.assert_array_equal(soft, d.read())
+    d.recolor(key, smooth=False)
+    np.testing.assert_array_equal(original, d.read())
+
+
+def test_shade_mask_matches_unmasked_then_restrict():
+    rng = np.random.default_rng(5)
+    c = Canvas(79, 83, tile_size=16)
+    mask = np.zeros((83, 79), dtype="u1")
+    mask[3:51, 21:75] = rng.integers(0, 256, (48, 54), dtype="u1")
+    c.fill("#34aabb7f")
+
+    def premult(doc):
+        pixels = doc.read(linear=True).copy()
+        pixels[:, :, :3] *= pixels[:, :, 3:]
+        return pixels
+
+    before = premult(c)
+    opts = {
+        "start": (11, 12),
+        "end": (49, 62),
+        "stops": ["#bb1188", "#48babb60"],
+        "grain": 0.18,
+        "smooth": True,
+    }
+    d = c.draft()
+    d.shade(**opts)
+    with c.selection(mask):
+        c.shade(**opts)
+    expected = before + (premult(d) - before) * (mask[:, :, None].astype("f4") / 255)
+    np.testing.assert_allclose(premult(c), expected, atol=1e-6)
+    with c.selection(np.zeros_like(mask)):
+        c.shade(**opts)
+    np.testing.assert_allclose(premult(c), expected, atol=1e-6)
+
+
+def test_legacy_bristles_and_filtered_variant_keep_their_own_replay(tmp_path):
+    c = Canvas(200, 80)
+    m = c.stroke([(18, 10), (180, 70)], "white", 21, brush="oil", shape="bristle", seed=77)
+    old = c.read()
+    c.update(m, shape="fiber")
+    filtered = c.read()
+    assert not np.array_equal(old, filtered)
+    path = tmp_path / "tips.impasto"
+    c.save(path)
+    d = Canvas.open(path)
+    np.testing.assert_array_equal(d.read(), filtered)
+    d.undo()
+    np.testing.assert_array_equal(d.read(), old)
+    assert d.inspect(m)["brush"].shape == "bristle"
+    d.redo()
+    assert d.inspect(m)["brush"].shape == "fiber"

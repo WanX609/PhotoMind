@@ -6,10 +6,34 @@
 
 - `c.inspect(mark)` 的 `bounds` 是绘制范围，带选区时另有 `selection_bounds` 表示非零选区外框。要收紧旧笔触或渐变，用 `c.constrain(mark, c.silhouette("山体", only=base_shape))`。新旧遮罩相乘，保留对象 ID 和标签，支持撤销。
 
-- 复用图层用 `c.activate("远山")`。新建用 `c.layer("天光", below="远山")` 或 `above=`，继承锚点所在组。普通新层放在整组剪贴层上方，不拆开剪贴关系。重名时用 ID。其他只接受 ID 的接口可传 `c.layer_id("远山")`。
+- 复用图层用 `c.activate("远山")`。新建用 `c.layer("天光", below="远山")` 或 `above=`，继承锚点所在组。普通新层放在整组剪贴层上方，不拆开剪贴关系。绘制、批次、观察、导出和图层操作中的 `layer=` 可以传唯一层名。历史读取按当时名称查找。跨改名、重名时传 ID。
 - `with c.selection(c.silhouette("远山", only=base_shape)):` 内铺渐变，只覆盖指定底形的独立渲染透明度。省略 `only` 取整层，`revision=` 可取旧版。选区是固定快照，不跟随之后的改动。
 - 动笔前记下 `v = c.version`，改后用 `info, strip = c.review_changes(v)`，再用 `strip.save("review.png")` 看前后与差异。默认按全图统计、自动裁切到变化附近。显式 `box=` 限制统计与画面，`after=` 可指定结束版本。右图保留每个缩略格内最大的 RGBA 字节差，黑色表示没有超过 `tolerance`。差异大小不能判断好坏。
 - `d = c.draft()` 后用 `d.restore_layer_content("远山", v, base=d.version)` 从同 ID 旧层替换**整层绘制内容**。保留当前名称、蒙版、属性与层序，其他层不回退。会覆盖这一层之后的补笔，建议先在草稿比较。锁定或会丢失被标签引用的对象时拒绝。也可在 CLI/MCP 的动作列表中使用。
+
+- `c.review_versions([a, b, None], box=(0,0,320,240)).save("compare.png")` 按给定顺序看 2 至 6 个版本，保持相同构图和裁切。`None` 对应当前画面。一次返回一张图，不替 Agent 决定保留哪版。
+
+## 光色和笔触
+
+用 `c.shade(start, end, stops)` 创建一个可调色对象。色标可写成等距颜色列表，或从 0 到 1 严格递增的 2 至 256 个位置与颜色对。颜色用 CSS 或 RGB、RGBA 字节，内部在预乘透明度的线性光空间插值。普通渐变在两端外延续端点颜色，光晕请把末端透明度设成 0。
+
+```python
+from impasto import Canvas
+
+c = Canvas(320, 200)
+body = c.ellipse(160, 100, 100, 72, "#664456")
+s = c.shade((90, 46), (184, 150), [(0, "#ffdf96"), (.48, "#bd5549"), (1, "#52284c")],
+            inside=body, grain=.08, seed=7)
+g = c.shade((108, 66), (174, 68), ["#fff9dda0", "#ffd18d00"],
+            radial=True, aspect=.43, smooth=True, inside=body)
+c.recolor(s, ["#ffecaf", "#dc775c", "#512c4c"])
+c.broken_stroke([(92, 68), (120, 53), (159, 47)], "#fff1b6", 4, length=16, spread=2)
+```
+
+- `inside` 接受单个绘制对象 ID、图层 ID 或唯一层名，取当下独立渲染的透明度，叠加当前选区。默认在来源层顶端追加，可用 `layer=` 指向另一绘画层。它会覆盖同层重叠内容，蒙版也不会跟随后续形状变动。省略时使用当前绘画层及选区，无选区时影响全画布。
+- 径向模式以起点为中心，终点指定半径方向和长度，`aspect` 是垂直半径与该半径之比。可用 `c.recolor(g, smooth=True)` 原位软化光晕边缘，采用逐通道单调分段三次插值，两端斜率为零。默认分段线性。`grain` 从 0 到 1 调亮度颗粒，锚定画布。旧双色渐变也可用 `recolor` 转成新对象，保留 ID 和原有层序。
+- `broken_stroke` 沿一条开放路径落下多笔，`length` 控制平均分段长度，`spread` 控制横向偏移，单位均为像素。返回独立的笔触 ID，可单独移动、删除或换笔。CLI/MCP 的动作列表也支持 `shade`、`recolor`、`broken_stroke`，`inside` 可引用同次操作的 `$别名`。
+- 新建的 `oil`、`filbert`、`dry` 默认用 `shape="fiber"`。它按笔宽限制刷毛密度，平滑毛束之间的载色变化，给笔印间距加入可复现的扰动。旧工程保留原有笔尖，旧脚本如需旧采样可显式传 `shape="bristle"`。新渐变与新笔尖需要更新后的原生模块，老版本无法读取这些新操作。
 
 ## 坐标、颜色与读回
 

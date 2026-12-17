@@ -246,7 +246,18 @@ class Drawing(Document):
         )
 
     def shade(
-        self, start, end, stops, *, inside=None, layer=None, radial=False, aspect=1, grain=0, seed=0
+        self,
+        start,
+        end,
+        stops,
+        *,
+        inside=None,
+        layer=None,
+        radial=False,
+        aspect=1,
+        grain=0,
+        seed=0,
+        smooth=False,
     ):
         """One editable multi-stop gradient. inside freezes a layer or mark's alpha and
         defaults to painting on its layer. Radial aspect is perpendicular / axial radius."""
@@ -263,6 +274,8 @@ class Drawing(Document):
         if not radial and aspect != 1:
             raise ValueError("aspect requires radial=True")
         args = (a, b, _palette(stops), bool(radial), float(aspect), float(grain), seed)
+        if smooth:
+            args += (True,)
         if layer is not None:
             layer = self.layer_id(layer)
         if inside is None:
@@ -291,18 +304,22 @@ class Drawing(Document):
         with self.selection(mask):
             return self._shape("shade", self._renderer.full, args, layer or key)
 
-    def recolor(self, ids, stops):
+    def recolor(self, ids, stops=None, *, smooth=None):
         """Replace gradient colors in place, preserving selection, geometry and stacking."""
-        palette = _palette(stops)
+        if stops is None and smooth is None:
+            raise ValueError("supply stops or smooth")
+        palette = _palette(stops) if stops is not None else None
 
         def change(op):
             if op.kind == "gradient":
-                return replace(
-                    op, kind="shade", args=(*op.args[:2], palette, op.args[4], 1.0, 0.0, 0)
-                )
-            if op.kind != "shade":
+                args = (*op.args[:2], _palette(op.args[2:4]), op.args[4], 1.0, 0.0, 0)
+            elif op.kind == "shade":
+                args = op.args
+            else:
                 raise TypeError("recolor requires a shade or gradient")
-            return replace(op, args=(*op.args[:2], palette, *op.args[3:]))
+            use_smooth = (len(args) > 7 and args[7]) if smooth is None else smooth
+            args = (*args[:2], palette or args[2], *args[3:7])
+            return replace(op, kind="shade", args=args + ((True,) if use_smooth else ()))
 
         self._modify(ids, change, "Recolor shading")
 

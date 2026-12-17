@@ -261,8 +261,14 @@ impl Surface {
         aspect: f32,
         grain: f32,
         seed: u32,
+        smooth: bool,
         lock: bool,
+        mask: &[u8],
     ) -> PyResult<()> {
+        check(
+            mask.is_empty() || mask.len() == self.w * self.h,
+            "invalid shade mask",
+        )?;
         check(coords(a) && coords(b) && a != b, "invalid shade endpoints")?;
         check(
             (2..=256).contains(&stops.len())
@@ -276,7 +282,11 @@ impl Surface {
             "invalid shade options",
         )?;
         let palette: Vec<_> = stops.iter().map(|(t, rgba)| (*t, unpack(rgba))).collect();
-        py.allow_threads(|| self.shade_pixels(a, b, &palette, radial, aspect, grain, seed, lock));
+        py.allow_threads(|| {
+            self.shade_pixels(
+                a, b, &palette, radial, aspect, grain, seed, smooth, lock, mask,
+            )
+        });
         Ok(())
     }
     fn fill_path(

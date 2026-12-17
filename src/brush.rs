@@ -9,6 +9,7 @@ pub enum Shape {
     Round,
     Flat,
     Bristle,
+    Fiber,
     Tip,
 }
 
@@ -109,6 +110,17 @@ fn hash(mut x: u32) -> u32 {
 fn random(v: u32) -> f32 {
     (hash(v) >> 8) as f32 * (1. / 16777216.)
 }
+
+// Smoothly varying bundles sampled in brush space. Limit the bundle frequency
+// to the diameter of this stroke so thin bristles cannot alias into a grid.
+fn fiber_load(seed: u32, coord: f32) -> f32 {
+    let i = coord.floor();
+    let f = coord - i;
+    let phase = (i as i32 as u32).wrapping_mul(7919);
+    let a = random(seed ^ phase);
+    let b = random(seed ^ phase.wrapping_add(7919));
+    a + (b - a) * (f * f * (3. - 2. * f))
+}
 fn distance(a: Point, b: Point) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
@@ -183,8 +195,13 @@ impl Stroke<'_> {
             let t = travel.min(self.length - travel).max(0.) / (self.length * b.taper);
             diam *= t.min(1.).sqrt();
         }
-        let step = (diam * b.spacing).max(0.35);
         let base = self.seed.wrapping_add(self.count.wrapping_mul(37));
+        let spacing = if b.shape == Shape::Fiber {
+            b.spacing * (0.72 + 0.56 * random(base.wrapping_add(173)))
+        } else {
+            b.spacing
+        };
+        let step = (diam * spacing).max(0.35);
         self.count += 1;
         if diam < 0.01 || pressure <= 0. || self.opacity == 0. {
             return step;
@@ -253,6 +270,8 @@ impl Stroke<'_> {
                 }
             }
             let pixel_edge = (0.5 / half_y).min(1.);
+            let fibers = (self.size * b.aspect * 0.67).clamp(1., b.bristles as f32);
+            let resolved = (2. * half_y / fibers).min(1.);
             let grain = b.grain;
             let coverage = &mut self.coverage;
             let alpha = self.opacity;
@@ -285,6 +304,12 @@ impl Stroke<'_> {
                         let strand = ((v + 1.) * 0.5 * b.bristles as f32) as i32 as u32;
                         let load = random(self.seed ^ strand.wrapping_mul(7919));
                         strength *= (load * 1.6 - 0.28).clamp(0., 1.);
+                    } else if b.shape == Shape::Fiber {
+                        let at = (v + 1.) * 0.5 * fibers;
+                        let fine = fiber_load(self.seed, at);
+                        let coarse = fiber_load(self.seed ^ 0xfade, at * 0.31);
+                        let load = (1.56 * fine + 0.48 * coarse - 0.46).clamp(0.04, 1.);
+                        strength *= 0.56 + resolved * (load - 0.56);
                     }
                     let mut alpha = alpha;
                     if !self.texture.is_empty() {
@@ -302,7 +327,12 @@ impl Stroke<'_> {
                             ((x + j) as u32).wrapping_mul(2654435761)
                                 ^ (y as u32).wrapping_mul(668265263),
                         );
-                        strength *= 1. - grain * paper;
+                        if b.shape == Shape::Fiber {
+                            // The same paper grain should not disappear as imprints overlap.
+                            alpha *= 1. - grain * paper * paper;
+                        } else {
+                            strength *= 1. - grain * paper;
+                        }
                     }
                     let mut a = (strength * flow * r.min(0.5) * 2.).clamp(0., 1.);
                     if a <= 0. {
@@ -407,7 +437,10 @@ pub fn run(
             length,
             carried: CLEAR,
             count: 0,
-            coverage: if opacity < 1. || !texture.is_empty() {
+            coverage: if opacity < 1.
+                || !texture.is_empty()
+                || (b.shape == Shape::Fiber && b.grain > 0.)
+            {
                 Coverage::new(x1 - x0, y1 - y0)
             } else {
                 Coverage::new(0, 0)

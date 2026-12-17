@@ -128,11 +128,14 @@ class Renderer:
                 continue
             for op in group:
                 self.stats["operations"] += 1
+                if kind == "shade":
+                    s.shade(
+                        *op.args[:7], len(op.args) > 7 and op.args[7], lock, op.selection or b""
+                    )
+                    continue
                 old = s.fork() if op.selection is not None else None
                 if kind == "gradient":
                     s.ramp(*op.args, lock)
-                elif kind == "shade":
-                    s.shade(*op.args, lock)
                 elif kind == "polygon":
                     s.fill_path(*op.args, lock)
                 elif kind == "raster":

@@ -6,6 +6,27 @@ use std::sync::Arc;
 pub type Rect = (usize, usize, usize, usize); // x0,y0,x1,y1; high ends exclusive
 pub(crate) type Tile = Option<Arc<Vec<Pixel>>>;
 
+// Monotone cubic interpolation. Zero endpoint slopes join a constant outside color
+// without a visible rim. A turn or flat channel at an interior knot stays flat there.
+fn shade_slopes(stops: &[(f32, Pixel)]) -> Vec<Pixel> {
+    let mut slopes = vec![CLEAR; stops.len()];
+    for (i, tri) in stops.windows(3).enumerate() {
+        slopes[i + 1] = std::array::from_fn(|k| {
+            let slope = |a: usize, b: usize| {
+                (tri[b].1[k] as f64 - tri[a].1[k] as f64) / (tri[b].0 as f64 - tri[a].0 as f64)
+            };
+            let (l, r) = (slope(0, 1), slope(1, 2));
+            if l * r <= 0. {
+                0.
+            } else {
+                // Only the narrowest subnormal intervals can exceed the f32 range.
+                (2. * l * r / (l + r)).clamp(-(f32::MAX as f64), f32::MAX as f64) as f32
+            }
+        });
+    }
+    slopes
+}
+
 #[pyclass(module = "impasto._native")]
 #[derive(Clone)]
 pub struct Surface {
@@ -234,13 +255,41 @@ impl Surface {
         aspect: f32,
         grain: f32,
         seed: u32,
+        smooth: bool,
         lock: bool,
+        mask: &[u8],
     ) {
+        let slopes = smooth.then(|| shade_slopes(stops));
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let norm = 1.0 / (dx * dx + dy * dy).max(1e-10);
-        self.visit(self.clip, |x, y, row| {
+        let w = self.w;
+        let mut bounds = self.clip;
+        if !mask.is_empty() {
+            let (left, top, right, bottom) = self.clip;
+            bounds = (right, bottom, left, top);
+            for y in top..bottom {
+                let row = &mask[y * w + left..y * w + right];
+                if let Some(first) = row.iter().position(|&v| v != 0) {
+                    bounds.0 = bounds.0.min(left + first);
+                    bounds.1 = bounds.1.min(y);
+                    bounds.2 = bounds
+                        .2
+                        .max(left + row.iter().rposition(|&v| v != 0).unwrap() + 1);
+                    bounds.3 = y + 1;
+                }
+            }
+        }
+        self.visit(bounds, |x, y, row| {
             let v = y as f32 + 0.5 - a.1;
             for (i, p) in row.iter_mut().enumerate() {
+                let coverage = if mask.is_empty() {
+                    255
+                } else {
+                    mask[y * w + x + i]
+                };
+                if coverage == 0 {
+                    continue;
+                }
                 let u = (x + i) as f32 + 0.5 - a.0;
                 let along = (u * dx + v * dy) * norm;
                 let t = if radial {
@@ -253,7 +302,22 @@ impl Surface {
                 let hi = stops.partition_point(|s| s.0 < t).max(1);
                 let (lo, c0) = stops[hi - 1];
                 let (end, c1) = stops[hi];
-                let mut color = lerp(c0, c1, (t - lo) / (end - lo));
+                let width = end - lo;
+                let s = (t - lo) / width;
+                let mut color = if let Some(m) = &slopes {
+                    let mut c = lerp(c0, c1, s * s * (3. - 2. * s));
+                    for (k, ch) in c.iter_mut().enumerate() {
+                        *ch += s * (1. - s) * width * ((1. - s) * m[hi - 1][k] - s * m[hi][k]);
+                    }
+                    let alpha = c[3].clamp(0., 1.);
+                    c[3] = alpha;
+                    for ch in &mut c[..3] {
+                        *ch = ch.clamp(0., alpha);
+                    }
+                    c
+                } else {
+                    lerp(c0, c1, s)
+                };
                 if grain > 0. {
                     // Canvas coordinates keep noise identical across tiles and partial redraws.
                     let mut h = seed ^ (y as u32).wrapping_mul(0x9e3779b9) ^ (x + i) as u32;
@@ -265,7 +329,12 @@ impl Surface {
                         *c = (*c * gain).min(alpha);
                     }
                 }
-                *p = blend(*p, color, Mode::Normal, lock);
+                let painted = blend(*p, color, Mode::Normal, lock);
+                *p = if coverage == 255 {
+                    painted
+                } else {
+                    lerp(*p, painted, coverage as f32 / 255.)
+                };
             }
         });
     }

@@ -141,3 +141,19 @@ def test_cli_preview_edit_does_not_write_project(tmp_path, capsys):
     assert main(["apply", *args, "--within", "3", "4", "13", "14"]) == 3
     assert "outside" in json.loads(capsys.readouterr().err)["message"]
     assert file.read_bytes() == old
+
+
+def test_cli_review_named_panels(tmp_path, capsys):
+    path = tmp_path / "panel.impasto"
+    ws = Workspace()
+    first = ws.create(path, 80, 120)["revision"]
+    last = ws.apply(path, first, [{"op": "fill", "color": "red"}])["revision"]
+    png = tmp_path / "compare.png"
+    assert main(["review", str(path), str(png), first, "HEAD", "--size", "60"]) == 0
+    meta = json.loads(capsys.readouterr().out)
+    with Image.open(png) as im:
+        assert im.size == (84, 60)
+        assert im.getpixel((64, 30)) == (255, 0, 0, 255)
+    frame = meta["panels"][1]["frame"]
+    assert frame["revision"] == last
+    assert ws.sample(path, [(20, 30)], frame=frame)["rgba"][0] == (255, 0, 0, 255)

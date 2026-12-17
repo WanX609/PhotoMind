@@ -83,6 +83,12 @@ def parser():
     preview.add_argument("--overwrite", action="store_true")
     box(preview)
     observation(preview)
+    review = command("review", "compare 2 to 6 revisions in a PNG, HEAD means current")
+    review.add_argument("output", type=Path)
+    review.add_argument("revisions", nargs="+")
+    review.add_argument("--size", type=int, default=320, help="longest side per panel, up to 2048")
+    review.add_argument("--overwrite", action="store_true")
+    box(review)
     sample = command("sample", "read original RGBA bytes at x y [x y ...]")
     sample.add_argument("points", type=float, nargs="+", metavar="COORD")
     sample.add_argument("--frame", type=json.loads, help="JSON frame from preview")
@@ -219,10 +225,12 @@ def invoke(command, args):
         if command == "apply":
             return ws.apply(**args, **data)
         args.update(data)
-    if command in ("preview", "preview-edit"):
+    if command in ("preview", "preview-edit", "review"):
         output = ws.path(args.pop("output"), {"png"})
         overwrite = args.pop("overwrite")
-        make = ws.preview if command == "preview" else ws.preview_edit
+        make = {"preview": ws.preview, "preview-edit": ws.preview_edit, "review": ws.review}[
+            command
+        ]
         meta, png = make(**args)
         publish(output, lambda stream: stream.write(png), overwrite)
         return {**meta, "output": str(output)}

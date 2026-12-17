@@ -6,6 +6,8 @@
 
 ## 命令行入门
 
+连续改稿时，`impasto review art.impasto compare.png REV1 REV2 HEAD --size 320` 将 2 到 6 个版本按顺序排成一张图。REV1 和 REV2 替换为历史记录里的版本 ID，HEAD 指当前稿。可加 `--box 0 0 300 200`。MCP 调用 `review` 传同样的 `revisions` 列表。把整张图的横坐标减去对应的 `panels[i].left`，再使用该项的 `frame` 取色或落笔。历史稿的坐标框不能直接改写当前稿。
+
 以下示例在 Windows 项目根目录执行。已激活环境时可以直接用 `impasto`，其他平台可用 `python -m impasto`。每段示例用新建的目录，反复试验不会改到之前的画。
 
 ```powershell

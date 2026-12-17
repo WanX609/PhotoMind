@@ -131,6 +131,7 @@ class Op:
                 aspect=self.args[4],
                 grain=self.args[5],
                 seed=self.args[6],
+                smooth=len(self.args) > 7 and self.args[7],
             )
         return result
 

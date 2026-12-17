@@ -362,6 +362,25 @@ class Workspace:
     ):
         return self._preview(self.open(project), box, size, layer, revision, without, only)
 
+    def review(self, project, revisions, *, box=None, size=320):
+        """Return one strip with a reusable local coordinate frame per panel."""
+        doc = self.open(project)
+        area = _box(box, doc.size)
+        if not isinstance(revisions, list) or not 2 <= len(revisions) <= 6:
+            raise ValueError("choose 2 to 6 revisions")
+        versions = [doc.version if v == "HEAD" else v for v in revisions]
+        for v in versions:
+            _revision(v)
+        strip = doc.review_versions(versions, box=area, max_side=size)
+        w = (strip.width + 4) // len(versions) - 4
+        panels = [
+            {"left": i * (w + 4), "frame": {"revision": v, "box": area, "size": (w, strip.height)}}
+            for i, v in enumerate(versions)
+        ]
+        data = io.BytesIO()
+        strip.save(data, "PNG", compress_level=3)
+        return {"head": doc.version, "panels": panels}, data.getvalue()
+
     @staticmethod
     def _preview(doc, box, size, layer=None, revision=None, without=None, only=None):
         if size is not None and (type(size) is not int or not 1 <= size <= 4096):

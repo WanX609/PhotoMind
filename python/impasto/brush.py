@@ -89,7 +89,7 @@ class Brush:
     }
 
     def __post_init__(self):
-        if self.shape not in ("round", "flat", "bristle", "tip") or self.mode not in MODES:
+        if self.shape not in ("round", "flat", "bristle", "fiber", "tip") or self.mode not in MODES:
             raise ValueError(f"invalid brush shape or blend mode: {self.shape}, {self.mode}")
         if not isinstance(self.follow, bool) or not all(
             isinstance(data, bytes) for data in (self.tip, self.texture)
@@ -278,7 +278,7 @@ PRESETS = {
     "pencil": Brush(grain=0.88, flow=0.58, pressure_flow=0.8, spacing=0.24, tilt=0.7, jitter=0.07),
     "flat": Brush(shape="flat", aspect=0.39, angle=24, spacing=0.08, hardness=0.89),
     "filbert": Brush(
-        shape="bristle",
+        shape="fiber",
         follow=True,
         aspect=0.74,
         flow=0.77,
@@ -290,7 +290,7 @@ PRESETS = {
         depletion=0.44,
     ),
     "dry": Brush(
-        shape="bristle",
+        shape="fiber",
         follow=True,
         aspect=0.61,
         flow=0.62,
@@ -302,7 +302,7 @@ PRESETS = {
         variation=0.23,
     ),
     "oil": Brush(
-        shape="bristle",
+        shape="fiber",
         follow=True,
         aspect=0.8,
         hardness=0.93,
