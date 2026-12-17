@@ -384,10 +384,12 @@ class Workspace:
     ):
         return self._preview(self.open(project), box, size, layer, revision, without, only)
 
-    def review(self, project, revisions, *, box=None, size=320):
+    def review(self, project, revisions=None, *, box=None, size=320):
         """Return one strip with a reusable local coordinate frame per panel."""
         doc = self.open(project)
         area = _box(box, doc.size)
+        if revisions is None:
+            revisions = doc.recent_versions()
         if not isinstance(revisions, list) or not 2 <= len(revisions) <= 6:
             raise ValueError("choose 2 to 6 revisions")
         versions = [doc.version if v == "HEAD" else v for v in revisions]

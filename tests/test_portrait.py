@@ -137,3 +137,34 @@ def test_reference_topics_are_small_and_bound_to_real_methods():
         reference("_node")
     with pytest.raises(ValueError):
         reference("missing")
+
+
+def test_recent_versions_ignore_target_and_tag_changes_without_losing_history(tmp_path):
+    c = Canvas(30, 40)
+    c.configure(name="back")
+    c.layer("front")
+    empty = c.version
+    ink = c.fill("red")
+    c.activate("back")
+    c.tag("red", ink)
+    c.activate("front")
+    current = c.version
+    assert c.recent_versions(2) == [empty, current]
+    assert c.review_changes()[0]["count"] == 1200
+    with c.edit("accent"):
+        c.stroke([(14, 14)], "blue", 12)
+        assert c.review_versions().size == (98, 40)
+    last = c.version
+    c.undo()
+    c.fill("green")
+    assert last not in c.recent_versions(10)
+    path = tmp_path / "recent.impasto"
+    c.save(path)
+    saved = Canvas.open(path)
+    assert saved.history() == c.history()
+    assert saved.recent_versions() == [empty, current, c.version]
+    report, _ = Workspace(tmp_path).review(path.name)
+    assert [p["frame"]["revision"] for p in report["panels"]] == saved.recent_versions()
+    assert saved.undo() == current
+    saved.undo()
+    assert saved.active == saved.layer_id("back")

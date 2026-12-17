@@ -87,7 +87,7 @@ def parser():
     observation(preview)
     review = command("review", "compare 2 to 6 revisions in a PNG, HEAD means current")
     review.add_argument("output", type=Path)
-    review.add_argument("revisions", nargs="+")
+    review.add_argument("revisions", nargs="*", help="default: latest edits on the active branch")
     review.add_argument("--size", type=int, default=320, help="longest side per panel, up to 2048")
     review.add_argument("--overwrite", action="store_true")
     box(review)
@@ -228,6 +228,8 @@ def invoke(command, args):
             return ws.apply(**args, **data)
         args.update(data)
     if command in ("preview", "preview-edit", "review"):
+        if command == "review" and not args["revisions"]:
+            args["revisions"] = None
         output = ws.path(args.pop("output"), {"png"})
         overwrite = args.pop("overwrite")
         make = {"preview": ws.preview, "preview-edit": ws.preview_edit, "review": ws.review}[

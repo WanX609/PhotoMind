@@ -70,8 +70,13 @@ def build(root):
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
     @app.tool(annotations=read, structured_output=False)
-    def review(project: str, revisions: list[str], box: list[int] | None = None, size: int = 320):
-        """Compare 2 to 6 revisions left-to-right in one PNG. HEAD means current.
+    def review(
+        project: str,
+        revisions: list[str] | None = None,
+        box: list[int] | None = None,
+        size: int = 320,
+    ):
+        """Compare recent edits or 2 to 6 explicit revisions left-to-right. HEAD means current.
         Subtract panel.left from image x to use that panel's frame with sample or apply."""
         metadata, png = files.review(project, revisions, box=box, size=size)
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]

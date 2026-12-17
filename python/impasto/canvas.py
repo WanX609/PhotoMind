@@ -291,8 +291,26 @@ class Canvas(Drawing):
         sheet.paste(shot.image(area, max_side=max_side), (2 * w + 8, 0))
         return sheet
 
-    def review_versions(self, revisions, *, box=None, max_side=320):
+    def recent_versions(self, limit=3, *, revision=None):
+        """Committed IDs on this branch, oldest first, skipping target and tag changes."""
+        self._check_owner()
+        if type(limit) is not int or limit < 1:
+            raise ValueError("limit must be positive")
+        cur = self._history[self.version if revision is None else revision]
+        versions = [cur.id]
+        while cur.parent is not None and len(versions) < limit:
+            parent = self._history[cur.parent]
+            if parent.state.roots != cur.state.roots or parent.state.nodes != cur.state.nodes:
+                versions.append(parent.id)
+            cur = parent
+        return versions[::-1]
+
+    def review_versions(self, revisions=None, *, box=None, max_side=320):
         """Compare two to six versions in order at the same crop. None means current."""
+        if revisions is None:
+            revisions = self.recent_versions(2 if self._in_edit else 3)
+            if self._in_edit:
+                revisions.append(None)
         if isinstance(revisions, str) or not 2 <= len(revisions) <= 6:
             raise ValueError("choose 2 to 6 revisions")
         if type(max_side) is not int or not 1 <= max_side <= 2048:
@@ -315,7 +333,8 @@ class Canvas(Drawing):
             if after is None and self._in_edit:
                 before = self.version
             else:
-                before = self._history[self.version if after is None else after].parent
+                recent = self.recent_versions(2, revision=after)
+                before = recent[0] if len(recent) > 1 else None
             if before is None:
                 raise ValueError("no previous revision to compare")
         a, b = self.snapshot(revision=before), self.snapshot(revision=after)
