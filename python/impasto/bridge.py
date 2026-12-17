@@ -419,6 +419,7 @@ class Workspace:
             "center": f.center,
             "count": len(f.ids),
             "groups": f.groups,
+            "nearby": f.nearby,
             "ids": list(f.ids[offset:end]),
             "next": end if end < len(f.ids) else None,
         }, data.getvalue()

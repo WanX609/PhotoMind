@@ -769,7 +769,8 @@ class Drawing(Document):
             self._selection = previous
 
     def operations(self, layer=None, *, box=None, batch=None, limit=None, offset=0, details=False):
-        """Query candidates, not pixel attribution. Boxes can include brush padding."""
+        """Query candidate bounds including brush padding. Use focus(box) for enclosed paths
+        across layers, an omission preview and a detached transform trial."""
         if layer is not None:
             layer = self.layer_id(layer)
         node = self._node(layer, paint=True)

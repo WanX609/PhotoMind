@@ -27,6 +27,8 @@
 
 ## 快速改稿
 
+[《迎风》再改五轮](docs/SECOND_LOOK.md) · 观察 Agent 是否会主动修正人物结构，查看前后对照和单独移动鼻尖的试稿。
+
 [一页改稿速查](docs/QUICK_EDIT.md) · 用 `f=c.focus((20,20,120,100))` 框选完整路径，`f.image()` 同时看全图、局部和隐藏选中对象后的局部。用 `d=f.trial((5,-2))` 在独立副本试移，`f.image(d)` 看效果。也可用 [CLI 和 MCP](docs/INTEGRATION.md#框选与试移)。
 
 [《晚灯》第二次六轮实验](docs/AFTERLIGHT.md)记录了新渐变、断续笔触和原位调色的使用情况，另附同一批笔触在新旧笔尖下的局部对照。[光色与笔触 API](docs/SDK.md#光色和笔触)

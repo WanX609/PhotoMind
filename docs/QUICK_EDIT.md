@@ -1,5 +1,7 @@
 # Impasto 改稿速查
 
+落笔前记下 `v=c.version`。保存前用 `print(c.edit_report(v))` 核对实际改到的层、笔数净变化及合成像素的变化范围和最大通道差。也可以用 `c.checkpoint("art.impasto",before=v)` 一起保存并拿到报告。图层列表反映整个工程的节点变化，像素统计可限制在 box 内。零变化可能意味着被遮挡，报告不会自动替你换层。
+
 ```python
 from impasto import Canvas, reference
 c = Canvas.open("art.impasto")
@@ -8,6 +10,8 @@ print(reference("stroke", "shade"))  # 按需查询方法签名或笔刷
 ```
 
 坐标是画布像素，盒子为左上右下，右下不含。颜色支持 #rrggbb。以下操作自由组合。
+
+框选为空时查看 `f.nearby`。它按层列出包围盒相交但未完整落框的候选数，可以扩大框或按层用 operations 细查。笔刷留白也可能命中。这些候选不参与试移。
 
 需要连同渐变一起移动时，给 focus 加 `shading=True`。只检查两个控制点是否都在框内，渐变可能影响框外。可用 transform 变换它们，局部 push 和 mesh 仅支持笔触与多边形。
 

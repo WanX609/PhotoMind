@@ -7,6 +7,27 @@ from impasto.bridge import Workspace
 from impasto.cli import main
 
 
+def test_edit_report_occlusion_and_checkpoint(tmp_path):
+    c = Canvas(64, 64)
+    low = c.layer("under")
+    c.layer("cover")
+    c.fill("blue")
+    before = c.version
+    c.stroke([(24, 24)], "white", 9, layer=low)
+    result = c.edit_report(before)
+    assert result["pixels"] == {"count": 0, "bounds": None, "max_delta": 0}
+    assert result["layers"] == [{"id": low, "name": "under", "marks_delta": 1, "removed": False}]
+    c.stroke([(24, 24)], "white", 9)
+    assert c.edit_report(before, box=(0, 0, 4, 4))["pixels"]["count"] == 0
+    file = tmp_path / "out.impasto"
+    with pytest.raises(KeyError):
+        c.checkpoint(file, before="unknown")
+    assert not file.exists()
+    report = c.checkpoint(file, before=before)["changes"]
+    assert report["pixels"]["count"] > 0 and len(report["layers"]) == 2
+    assert Canvas.open(file).edit_report(before) == report
+
+
 def test_include_shading_opt_in(tmp_path):
     c = Canvas(100, 80)
     a = c.stroke([(20, 20)], "red", 5)
@@ -53,6 +74,11 @@ def test_focus_paths_and_scoped_draft(tmp_path):
     f = c.focus(box)
     assert f.ids == (a, b)
     assert [g["start"] for g in f.groups] == [0, 1]
+    assert f.nearby == [{"layer": base, "name": "under", "candidates": 2}]
+    empty = c.focus((11, 9, 14, 17))
+    assert not empty.ids and empty.nearby
+    with pytest.raises(ValueError):
+        empty.trial((1, 0))
     assert c.focus(box, layers=base).ids == (a,)
     before = c.read()
     d = f.trial((6, 0), ids=b)

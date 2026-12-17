@@ -258,12 +258,33 @@ class Canvas(Drawing):
         """Select fully enclosed stroke centerlines and polygons across editable layers.
         f.ids, f.groups, f.image(), d=f.trial((dx,dy)), f.image(d). Bounds exclude right/bottom.
         shading=True adds gradients with both handles inside. Their coverage may extend outside.
+        f.nearby counts overlapping bounds excluded by containment, grouped by layer.
         """
         if box is None:
             raise ValueError("supply a focus box")
         return Focus(self, _box(box, self.size), layers, shading)
 
-    def checkpoint(self, project, preview=None, *, max_side=640, box=None):
+    def edit_report(self, before, *, box=None, tolerance=0):
+        """Compare a committed baseline with current paint. Show changed layers even if occluded."""
+        self._check_owner()
+        old = self._history[before].state.nodes
+        new = self._display_state().nodes
+        layers = []
+        for key in sorted(old.keys() | new.keys()):
+            a, b = old.get(key), new.get(key)
+            if a != b:
+                layers.append(
+                    {
+                        "id": key,
+                        "name": (b if b is not None else a).name,
+                        "marks_delta": (b.count if b else 0) - (a.count if a else 0),
+                        "removed": b is None,
+                    }
+                )
+        pixels = self.snapshot(revision=before).changes(self.snapshot(), box, tolerance=tolerance)
+        return {"layers": layers, "pixels": pixels}
+
+    def checkpoint(self, project, preview=None, *, max_side=640, box=None, before=None):
         """Save committed work, then atomically publish a small PNG for visual review."""
         self._idle()
         path = Path(project)
@@ -277,10 +298,17 @@ class Canvas(Drawing):
         if type(max_side) is not int or not 1 <= max_side <= 8192:
             raise ValueError("max_side must be 1..8192")
         area = _box(box, self.size)
+        extra = {} if before is None else {"changes": self.edit_report(before, box=area)}
         self.save(path)
         im = self.image(area, max_side=max_side)
         publish(dest, lambda file: im.save(file, format="PNG", compress_level=1), True)
-        return {"revision": self.version, "box": area, "size": im.size, "preview": str(dest)}
+        return {
+            "revision": self.version,
+            "box": area,
+            "size": im.size,
+            "preview": str(dest),
+            **extra,
+        }
 
     def review_layer(self, layer, box=None, *, max_side=384):
         """Return one strip: composite, isolated layer, composite with that layer hidden."""
@@ -547,6 +575,7 @@ class Canvas(Drawing):
             return self.polygon([(l, t), (r, t), (r, b), (l, b)], color, layer=layer)
 
     def image(self, box=None, *, layer=None, revision=None, max_side=None, only=None, without=None):
+        """Render a crop or full image. For overview, detail and editable paths use focus(box)."""
         return self.snapshot(layer=layer, revision=revision, only=only, without=without).image(
             box, max_side=max_side
         )

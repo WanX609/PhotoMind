@@ -15,10 +15,11 @@ class Focus:
         self.box = box
         x, y, r, b = box
         self.center = ((x + r) / 2, (y + b) / 2)
-        self.ids, self.groups = self.select(canvas, box, layers, shading)
+        self.nearby = []
+        self.ids, self.groups = self.select(canvas, box, layers, shading, self.nearby)
 
     @staticmethod
-    def select(canvas, box, layers, shading):
+    def select(canvas, box, layers, shading, nearby=None):
         if type(shading) is not bool:
             raise ValueError("shading must be a boolean")
         kinds = ("stroke", "polygon", "shade", "gradient") if shading else ("stroke", "polygon")
@@ -46,6 +47,7 @@ class Focus:
             ):
                 continue
             start = len(ids)
+            partial = 0
             for block in canvas._node(key).blocks:
                 for page in block.pages:
                     for op in page.within(box):
@@ -54,6 +56,10 @@ class Focus:
                         pts = np.asarray(op.coordinates())[:, :2]
                         if np.all(pts >= (x, y)) and np.all(pts < (r, b)):
                             ids.append(op.id)
+                        else:
+                            partial += 1
+            if partial and nearby is not None:
+                nearby.append({"layer": key, "name": layer["name"], "candidates": partial})
             if len(ids) > start:
                 groups.append(
                     {"layer": key, "name": layer["name"], "start": start, "stop": len(ids)}
