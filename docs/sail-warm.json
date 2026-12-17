@@ -1,0 +1,130 @@
+{
+  "fresh": false,
+  "klad": "klad 1.0.4 (v1.0.4)",
+  "runs": [
+    {
+      "engine": "sdk",
+      "round": 0,
+      "ms": 554.94,
+      "previews_ms": 98.44,
+      "changed": 1351
+    },
+    {
+      "engine": "plain",
+      "round": 0,
+      "ms": 257.59,
+      "previews_ms": 47.14,
+      "changed": 1350
+    },
+    {
+      "engine": "klad",
+      "round": 0,
+      "ms": 592.97,
+      "previews_ms": 384.9,
+      "changed": 1349
+    },
+    {
+      "engine": "klad-full",
+      "round": 0,
+      "ms": 872.17,
+      "previews_ms": 665.85,
+      "changed": 1349
+    },
+    {
+      "engine": "plain",
+      "round": 1,
+      "ms": 265.77,
+      "previews_ms": 45.54,
+      "changed": 1350
+    },
+    {
+      "engine": "klad",
+      "round": 1,
+      "ms": 615.13,
+      "previews_ms": 389.53,
+      "changed": 1349
+    },
+    {
+      "engine": "klad-full",
+      "round": 1,
+      "ms": 907.2,
+      "previews_ms": 698.22,
+      "changed": 1349
+    },
+    {
+      "engine": "sdk",
+      "round": 1,
+      "ms": 518.65,
+      "previews_ms": 90.43,
+      "changed": 1351
+    },
+    {
+      "engine": "klad",
+      "round": 2,
+      "ms": 609.01,
+      "previews_ms": 388.17,
+      "changed": 1349
+    },
+    {
+      "engine": "klad-full",
+      "round": 2,
+      "ms": 903.99,
+      "previews_ms": 683.75,
+      "changed": 1349
+    },
+    {
+      "engine": "sdk",
+      "round": 2,
+      "ms": 485.12,
+      "previews_ms": 81.39,
+      "changed": 1351
+    },
+    {
+      "engine": "plain",
+      "round": 2,
+      "ms": 254.64,
+      "previews_ms": 47.33,
+      "changed": 1350
+    },
+    {
+      "engine": "klad-full",
+      "round": 3,
+      "ms": 872.4,
+      "previews_ms": 658.34,
+      "changed": 1349
+    },
+    {
+      "engine": "sdk",
+      "round": 3,
+      "ms": 522.58,
+      "previews_ms": 108.55,
+      "changed": 1351
+    },
+    {
+      "engine": "plain",
+      "round": 3,
+      "ms": 256.99,
+      "previews_ms": 50.08,
+      "changed": 1350
+    },
+    {
+      "engine": "klad",
+      "round": 3,
+      "ms": 567.01,
+      "previews_ms": 363.09,
+      "changed": 1349
+    }
+  ],
+  "median_previews_ms": {
+    "sdk": 94.435,
+    "plain": 47.235,
+    "klad": 386.53499999999997,
+    "klad-full": 674.8
+  },
+  "median_ms": {
+    "sdk": 520.615,
+    "plain": 257.28999999999996,
+    "klad": 600.99,
+    "klad-full": 888.1949999999999
+  }
+}
