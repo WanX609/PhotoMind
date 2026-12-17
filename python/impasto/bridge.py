@@ -23,6 +23,7 @@ PAINT = frozenset(
         "strokes",
         "brush_fill",
         "flow_fill",
+        "blend_edge",
         "bezier",
         "erase",
         "fill",
@@ -45,6 +46,7 @@ ACTIONS = PAINT | frozenset(
         "update",
         "transform",
         "push",
+        "tune",
         "duplicate",
         "delete",
     ]
@@ -55,6 +57,7 @@ LOCAL_PATHS = {
     "erase": "path",
     "polygon": "path",
     "brush_fill": "path",
+    "blend_edge": "path",
 }
 
 
@@ -69,7 +72,7 @@ def reference():
         "brushes": sorted(PRESETS),
         "units": "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
         "A single path may also be an absolute M/L/Q/C/Z contour. "
-        "Add frame from preview to stroke, strokes, erase, brush_fill, flow_fill or polygon for local positions. "
+        "Add frame from preview to stroke, strokes, erase, blend_edge, brush_fill, flow_fill or polygon for local positions. "
         "Diameters always use canvas pixels. Colors: CSS or [r,g,b,a] bytes.",
         "layer_options": [
             "name",

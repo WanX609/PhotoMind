@@ -21,7 +21,7 @@
 
 运行 `python examples/koi.py --layered` 可在 `.artifacts/koi/` 下另建一份原生工程、PNG、PSD 和 OpenRaster。用 `impasto view gallery/koi.impasto` 回看各阶段。
 
-## 安装和打开
+## 局部绘制与改稿
 
 画面局部的可选操作见下表。路径可以用来自同一轮廓的坐标点，尺寸单位为画布像素。
 
@@ -29,6 +29,11 @@
 |---|---|
 | 沿两条同向开放曲线铺色，保留每一笔 | `ids = c.flow_fill("M20 20 Q0 60 20 100", "M75 20 Q120 60 75 100", ["#153050","#afdcff","#295381"], 12, brush="oil", pitch=3)` |
 | 观察局部，再看改稿前后 | 改前 `v = c.view((0,0,120,120), size=256)`，改后 `v.compare().save("check.png")`，用 `v = v.refresh()` 继续在新画面操作 |
+| 沿同层色块交界线湿混 | `ids = c.blend_edge([(45,20),(55,80)], 16, strength=.5)` |
+| 推动笔触与多边形，连同保存的选区 | `c.push(ids, center=(50,50), delta=(5,2), radius=25)`，位移不超过半径一半 |
+| 原位调节图层内的滤镜 | `f = c.filter("saturation", .85)`，随后可用 `c.tune(f, .95)` |
+
+## 安装和打开
 
 从源码构建需要 Python 3.10 以上、近期稳定版 Rust 和平台链接器。Windows 需要 MSVC 的 C++ 构建工具。以下命令在项目根目录执行。
 

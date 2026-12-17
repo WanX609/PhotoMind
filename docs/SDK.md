@@ -147,6 +147,9 @@ v = v.refresh()
 - `push(ids, center, delta, radius)` 对笔触中心线、多边形和随笔保存的选区一起做局部推移，保留 ID、压力和笔径。拖动距离最多为半径的一半，较大位移可以分次做。保存的选区会重新采样，画布外的选区会裁掉。笔刷覆盖、湿混及后续合成可能影响圈外像素。位图、渐变、滤镜和图层蒙版不参与变形。撤销可恢复原始数据。
 - CLI/MCP 的 `flow_fill` 接受 `frame`，两条轨道的位置按预览换算。`push` 使用原画布坐标，只能在普通编辑中调用。
 
+- `c.blend_edge(path, size=16, reach=8, pitch=4, strength=.6, pickup=.22)` 沿同层两色交界线交替向两侧做短距离湿混。路径用开放点列或 M/L/Q/C 数据。reach 是单侧距离，pitch 是间距，pickup 越高越快换成当地颜色。只会采样目标层，透明空层不会混到下方颜色。返回普通笔触 ID。
+- `f = c.filter("contrast", 1.1)` 后可用 `c.tune(f, 1.04)` 在原位置调参。保留 ID 和原选区，后续高光不会被一起调色。它只作用于该图层此前的内容，不支持跨层调整。
+
 ## 分层与图像操作
 
 - `group(name,parent=...)` 与 `layer(name,parent=...)` 返回 ID，只有新建绘画层时自动切换目标。`activate(id)` 切换目标，`move_layer(id,parent=None,index=0)` 移到底部，`remove_layer(id)` 连同子层一起移除。

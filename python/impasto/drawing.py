@@ -265,15 +265,71 @@ class Drawing(Document):
     def copy(self, box=None, *, layer=None):
         return self.read(box, layer=layer).copy()
 
-    def filter(self, kind, amount, *, layer=None):
-        """Append a removable 8-bit display-space adjustment or blur to this layer."""
+    def blend_edge(
+        self,
+        path,
+        size=16,
+        *,
+        reach=None,
+        pitch=None,
+        strength=0.6,
+        pickup=0.22,
+        layer=None,
+        seed=0,
+    ):
+        """Soften a seam with alternating short wet strokes across it on the same layer."""
+        diameter = float(size)
+        reach = diameter * 0.55 if reach is None else float(reach)
+        pitch = diameter * 0.3 if pitch is None else float(pitch)
+        if not 0.01 <= diameter <= 4096 or not 0 < reach <= 4096 or not 0.25 <= pitch <= 65536:
+            raise ValueError("invalid size, reach or pitch")
+        pts, knots = _rail(path)
+        length = np.linalg.norm(np.diff(pts, axis=0), axis=1).sum()
+        count = max(1, math.ceil(length / pitch))
+        if count > 16384:
+            raise ValueError("too many strokes, increase pitch")
+        t = (np.arange(count) + 0.5) / count
+        centers = np.stack([np.interp(t, knots, ch) for ch in pts.T], axis=1)
+        tangent = np.diff(pts, axis=0)[np.searchsorted(knots, t) - 1]
+        normals = tangent[:, ::-1] * [-1, 1]
+        normals *= reach / np.linalg.norm(normals, axis=1)[:, None]
+        normals[1::2] *= -1
+        paths = np.stack([centers - normals, centers + normals], axis=1)
+        return self.strokes(
+            paths,
+            "white",
+            diameter,
+            brush="blender",
+            opacity=strength,
+            pickup=pickup,
+            layer=layer,
+            seed=seed,
+        )
+
+    @staticmethod
+    def _filter_args(kind, amount):
         if kind not in ("brightness", "saturation", "contrast", "sharpness", "blur"):
             raise ValueError("unknown filter")
         if not 0 <= float(amount) <= (256 if kind == "blur" else 10):
             raise ValueError("invalid filter amount")
+        return kind, float(amount)
+
+    def tune(self, ids, amount):
+        """Change an existing adjustment in place, preserving its mask and later strokes."""
+
+        def change(mark):
+            if mark.kind != "filter":
+                raise TypeError("tune expects filter IDs")
+            return replace(mark, args=self._filter_args(mark.args[0], amount))
+
+        self._modify(ids, change, "Tune filters")
+
+    def filter(self, kind, amount, *, layer=None):
+        """Append a removable 8-bit display-space adjustment or blur to this layer."""
+        args = self._filter_args(kind, amount)
         if self._target(layer).alpha_lock and kind == "blur":
             raise ValueError("unlock alpha before blurring")
-        return self._shape("filter", self._renderer.full, (kind, float(amount)), layer)
+        return self._shape("filter", self._renderer.full, args, layer)
 
     def lasso(self, path, *, feather=0):
         """Return a reusable 8-bit selection from a closed contour. Does not add a mark."""
