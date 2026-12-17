@@ -1,0 +1,14 @@
+{
+  "fiber_count": 665,
+  "radial_count": 7,
+  "stroke_delta": {
+    "pixels_16": 16544,
+    "percent_16": 3.98,
+    "mean_peak": 2.19
+  },
+  "light_delta": {
+    "pixels_16": 102,
+    "percent_16": 0.02,
+    "mean_peak": 1.16
+  }
+}
