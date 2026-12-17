@@ -14,12 +14,14 @@ from .brush import PRESETS, Brush
 from .canvas import Canvas, _box
 from .document import ConflictError
 from .exporting import FORMATS
+from .geometry import path as sample_path
 from .model import point
 
 PAINT = frozenset(
     [
         "stroke",
         "strokes",
+        "brush_fill",
         "bezier",
         "erase",
         "fill",
@@ -45,7 +47,13 @@ ACTIONS = PAINT | frozenset(
         "delete",
     ]
 )
-LOCAL_PATHS = {"stroke": "path", "strokes": "paths", "erase": "path", "polygon": "path"}
+LOCAL_PATHS = {
+    "stroke": "path",
+    "strokes": "paths",
+    "erase": "path",
+    "polygon": "path",
+    "brush_fill": "path",
+}
 
 
 def reference():
@@ -58,7 +66,8 @@ def reference():
         "actions": actions,
         "brushes": sorted(PRESETS),
         "units": "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
-        "Add frame from preview to a stroke, strokes, erase or polygon action for local positions. "
+        "A single path may also be an absolute M/L/Q/C/Z contour. "
+        "Add frame from preview to stroke, strokes, erase, brush_fill or polygon for local positions. "
         "Diameters always use canvas pixels. Colors: CSS or [r,g,b,a] bytes.",
         "layer_options": [
             "name",
@@ -183,9 +192,11 @@ def _execute(doc, actions, files, base, *, batch=False):
             raise ValueError(f"actions[{index}] invalid or duplicate alias")
         try:
             _resolve(fields, refs, doc)
+            if LOCAL_PATHS.get(op) == "path" and isinstance(fields.get("path"), str):
+                fields["path"] = sample_path(fields["path"])
             if "frame" in fields:
                 if op not in LOCAL_PATHS:
-                    raise ValueError("frame only applies to stroke, strokes, erase and polygon")
+                    raise ValueError("frame requires a drawing action with a path")
                 convert = _mapper(doc, fields.pop("frame"), base)
                 arg = LOCAL_PATHS[op]
                 if op == "strokes":
@@ -197,6 +208,7 @@ def _execute(doc, actions, files, base, *, batch=False):
                     "stroke",
                     "strokes",
                     "bezier",
+                    "brush_fill",
                     "erase",
                     "update",
                 }:

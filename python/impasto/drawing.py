@@ -9,8 +9,9 @@ from contextlib import contextmanager
 from dataclasses import replace
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
+from ._native import Surface
 from .brush import Brush
 from .document import Document, mask_bytes
 from .geometry import cubic, ellipse, transform
@@ -197,6 +198,97 @@ class Drawing(Document):
         if self._target(layer).alpha_lock and kind == "blur":
             raise ValueError("unlock alpha before blurring")
         return self._shape("filter", self._renderer.full, (kind, float(amount)), layer)
+
+    def lasso(self, path, *, feather=0):
+        """Return a reusable 8-bit selection from a closed contour. Does not add a mark."""
+        self._check_owner()
+        vertices = tuple(map(point, path))
+        if len(vertices) < 3:
+            raise ValueError("lasso needs at least three vertices")
+        radius = float(feather)
+        if not 0 <= radius <= 256:
+            raise ValueError("feather must be in [0,256]")
+        x, y, r, b = rect(vertices)
+        x, y, r, b = max(x, 0), max(y, 0), min(r, self.width), min(b, self.height)
+        mask = Image.new("L", self.size)
+        if r > x and b > y:
+            surface = Surface(*self._renderer.size)
+            surface.fill_path(vertices, (255, 255, 255, 255), False)
+            for top in range(y, b, 256):
+                bottom = min(top + 256, b)
+                data = surface.read((x, top, r, bottom), False, self._renderer.parallel)
+                mask.paste(Image.frombytes("L", (r - x, bottom - top), data[3::4]), (x, top))
+        if radius:
+            mask = mask.filter(ImageFilter.GaussianBlur(radius))
+        return np.asarray(mask)
+
+    def brush_fill(
+        self,
+        path,
+        color,
+        size=24,
+        *,
+        brush="filbert",
+        direction=0,
+        pitch=None,
+        end_color=None,
+        feather=0,
+        bend=0,
+        layer=None,
+        seed=0,
+        **settings,
+    ):
+        """Paint parallel editable strokes through a lasso. Pitch is row spacing in pixels."""
+        diameter = float(size)
+        step = diameter * 0.38 if pitch is None else float(pitch)
+        if not 0.01 <= diameter <= 4096 or not 0.25 <= step <= 65536:
+            raise ValueError("invalid diameter or pitch")
+        theta = math.radians(float(direction))
+        if not math.isfinite(theta):
+            raise ValueError("direction must be finite")
+        mask = self.lasso(path, feather=feather)
+        rows = np.flatnonzero(mask.any(axis=1))
+        cols = np.flatnonzero(mask.any(axis=0))
+        if not len(rows):
+            return []
+        along = np.array([math.cos(theta), math.sin(theta)])
+        across = np.array([-along[1], along[0]])
+        corners = np.array(
+            [(x, y) for x in (cols[0], cols[-1] + 1) for y in (rows[0], rows[-1] + 1)]
+        )
+        u = corners @ along
+        bend = float(bend)
+        if not math.isfinite(bend) or abs(bend) > 65536:
+            raise ValueError("invalid bend")
+        # Bound the swept lanes in the brush frame. Tighten to the occupied pixels
+        # rather than extending a diagonal row all the way to each empty corner.
+        mid = (u.min() + u.max()) / 2
+        half = np.ptp(u) / 2 + diameter
+        low, high = math.inf, -math.inf
+        for top in range(int(rows[0]), int(rows[-1]) + 1, 64):
+            yy, xx = np.nonzero(mask[top : top + 64, cols[0] : cols[-1] + 1])
+            if not len(xx):
+                continue
+            xx, yy = xx + cols[0] + 0.5, yy + top + 0.5
+            rel = (xx * along[0] + yy * along[1] - mid) / half
+            lane = xx * across[0] + yy * across[1] - bend * (1 - rel * rel)
+            low, high = min(low, float(lane.min())), max(high, float(lane.max()))
+        count = max(1, math.ceil((high - low + 1) / step))
+        if count > 16384:
+            raise ValueError("too many strokes, increase pitch")
+        centers = (low + high) / 2 + (np.arange(count) - (count - 1) / 2) * step
+        t = np.linspace(-1, 1, 17 if bend else 2)
+        axis = mid + t * half
+        paths = (centers[:, None] + bend * (1 - t * t))[:, :, None] * across + axis[
+            None, :, None
+        ] * along
+        colors = rgba(color)
+        if end_color is not None:
+            colors = np.rint(np.linspace(colors, rgba(end_color), count)).astype("u1")
+        with self.selection(mask):
+            return self.strokes(
+                paths, colors, diameter, brush=brush, layer=layer, seed=seed, **settings
+            )
 
     @contextmanager
     def selection(self, mask):

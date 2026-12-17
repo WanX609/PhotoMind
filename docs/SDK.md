@@ -31,6 +31,29 @@ assert before.changes(c.snapshot(), within=(40, 20, 190, 160))["outside"] == 0
 
 CLI 可用 `ops --details` 和 `diff --before REV --only ID1 ID2 --translate -48 0 --tolerance 15`，MCP 的 `operations` 和 `changes` 支持同名参数。SDK 的 `image`、`view`、`sample` 和 CLI、MCP 的预览与取色也支持 `only`。取色时重新传入 ID，预览坐标框只负责定位。
 
+### 用同一条轮廓勾线、选区和排笔
+
+`geometry.path` 将单段绝对坐标 M、L、Q、C、Z 转为点列。曲线每段默认 16 步，可以传 `steps`。不解析 SVG 文件、相对命令、弧线或多个子路径。点列可以用于笔触、套索或平涂。工程只保存落笔结果。
+
+```python
+from impasto import Canvas, geometry
+
+c = Canvas(320, 260)
+edge = geometry.path("M160 25 C118 20 140 88 90 126 Q40 223 152 232 C270 238 243 152 209 112 Q182 78 179 38 Z")
+rows = c.brush_fill(edge, "#833420", 22, end_color="#ffee80",
+                    direction=67, bend=23, pitch=5, brush="oil", seed=8)
+with c.selection(c.lasso(edge)):
+    c.stroke([(153, 66), (133, 110), (99, 147)], "#fff3b9", 27, brush="satin")
+c.stroke(edge, "#632c14", 2, brush="pencil")
+assert all(m["kind"] == "stroke" for m in c.operations())
+c.export("fruit.png")
+```
+
+- `c.lasso(path, feather=0)` 自动闭合轮廓，按奇偶规则返回与画布等大的只读 uint8 蒙版，不向历史写入操作。可传给 `selection` 或图层蒙版。羽化半径为 0 到 256 像素，非零时边界向两侧扩散。
+- CLI 和 MCP 的 `stroke`、`erase`、`polygon`、`brush_fill` 可直接给 `path` 传上述路径字符串。Python SDK 先用 `geometry.path` 转为点列。
+- `c.brush_fill(path, color, size=24, ...)` 沿 `direction`（从右向下顺时针角度）逐行绘制。`pitch` 为相邻行间距，默认笔径的 38%，最小 0.25 像素。正的 `bend` 使行中点向行进方向的右侧弯曲，单位是像素。`end_color` 在各行之间按 RGBA 字节插值，缺省用单色。`angle` 仍表示笔尖角度。最多 16,384 行。
+- 返回按落笔顺序排列的稳定 ID，支持批次、单笔修改和一次撤销。JSON 操作也支持 `brush_fill` 和预览框。图形轮廓只作选区，工程没有额外底色块。干笔、透明度或大间距会露底，羽化边缘可随反复叠色加深，湿混仍会读周边颜色。希望单色完全覆盖时直接用 `polygon`。
+
 ### 从一个像素找到可改的笔触
 
 只需比较一个像素时，用 `c.sample(x,y,without=id)` 观察拿掉该笔后的颜色。也可传多笔 ID 或指定 `revision=旧版本`。试去只影响这次读取，不改变工程。`python examples/trace_eye.py` 展示了无需预先知道标签的做法。

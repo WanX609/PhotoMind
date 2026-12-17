@@ -82,6 +82,7 @@ c.save("breeze.impasto")
 
 - `c.stroke(path, color, size, brush="ink")` 返回稳定 ID。点列是 `(x, y)` 或 `(x, y, pressure)`，压力为 0 到 1。单个点也能盖印。颜色用 CSS 字符串或 RGB(A) 整数。尺寸为直径，单位是画布像素。
 - 画布料折光可试 `brush="satin"`，大面积薄涂可试 `brush="glaze"`。[同轨迹笔刷对照](docs/trials/harbor/swatches.png)
+- 勾轮廓可以用 `geometry.path("M20 40 Q60 5 90 50 L40 80 Z")`，返回坐标点列。硬边色块用 `polygon`，想保留可修改的排笔可用 `ids = c.brush_fill(path, "#8b431e", 22, end_color="#f5d05a", brush="oil", direction=65, bend=18, pitch=5)`。也可以用 `with c.selection(c.lasso(path, feather=2)):` 在轮廓内自由落笔。[完整示例](docs/SDK.md#用同一条轮廓勾线选区和排笔)
 - `c.strokes(paths, colors, sizes, brush="filbert", seed=7)` 接受 `N × P × 2/3/4/6/7` 数组，每笔 P 个点。颜色和尺寸可以统一或逐笔提供。返回 N 个 ID。不同长度的轨迹可在 `with c.batch("名字"):` 中循环调用 `stroke`。
 - `c.fill(color)` 铺底，`c.ellipse(cx,cy,rx,ry,color)` 画椭圆，`c.polygon(points,color)` 画封闭色块。`c.flood(x,y,color,tolerance=0)` 按连通像素填色。`c.erase(path,size)` 擦去目标层内容。
 - `c.sample(x,y)` 取当前合成色，返回 `(r,g,b,a)` 四个 0 至 255 的整数，`c.sample_many(points)` 将 N × 2 坐标转为只读 N × 4 数组。`fixed = c.snapshot()` 固定底图，`fixed.read((x0,y0,x1,y1))` 返回只读 H × W × 4 的 RGBA8 数组。右下边界不包含在区域内。用 `layer=图层ID` 隔离图层。

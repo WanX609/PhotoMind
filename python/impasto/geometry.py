@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import re
 from bisect import bisect_left
 from collections.abc import Iterable, Sequence
 from numbers import Real
@@ -121,6 +122,54 @@ def cubic(
     for index in range(1, segments):
         points.append(_bezier_at(start, control1, control2, end, index / segments))
     points.append(end)
+    return points
+
+
+_TOKEN = re.compile(r"[MLCQZ]|[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[^,\s]")
+
+
+def path(data: str, *, steps: int = 16) -> list[Point]:
+    """Sample one absolute M/L/Q/C/Z contour as points, for either a brush or a fill."""
+    if not isinstance(data, str):
+        raise TypeError("path data must be a string")
+    steps = _count(steps, "steps", 1, MAX_OUTPUT_POINTS - 1)
+    tokens = (m.group() for m in _TOKEN.finditer(data))
+    if next(tokens, None) != "M":
+        raise ValueError("start a single absolute contour with M")
+
+    def xy(first=None):
+        try:
+            x = next(tokens) if first is None else first
+            return _finite_point(float(x), float(next(tokens)), "path")
+        except (ValueError, StopIteration) as exc:
+            raise ValueError("expected a finite coordinate pair in M/L/Q/C/Z path") from exc
+
+    points = [xy()]
+    command = "L"
+    for token in tokens:
+        if token == "Z":
+            if next(tokens, None) is not None:
+                raise ValueError("Z must end the contour")
+            if points[-1] != points[0]:
+                if len(points) >= MAX_OUTPUT_POINTS:
+                    raise ValueError("too many path points")
+                points.append(points[0])
+            break
+        if token in ("L", "Q", "C"):
+            command = token
+            token = None
+        if len(points) + (1 if command == "L" else steps) > MAX_OUTPUT_POINTS:
+            raise ValueError("too many path points")
+        first = xy(token)
+        if command == "L":
+            points.append(first)
+        elif command == "C":
+            points.extend(cubic(points[-1], first, xy(), xy(), steps)[1:])
+        else:
+            end = xy()
+            a = _blend(points[-1], first, 1 / 3, 2 / 3, "quadratic")
+            b = _blend(end, first, 1 / 3, 2 / 3, "quadratic")
+            points.extend(cubic(points[-1], a, b, end, steps)[1:])
     return points
 
 
