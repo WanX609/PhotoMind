@@ -19,6 +19,7 @@ import impasto
 import numpy as np
 import psutil
 from impasto import Canvas
+from PIL import Image
 
 MIB = 1024**2
 
@@ -146,6 +147,35 @@ def detail():
         row[f"{name}_hash"] = digest(pixels)
         assert row[f"{name}_outside"] == 0
     assert row["selection_hash"] == row["repeat_hash"]
+    return row
+
+
+def overpaint_limit():
+    """Drive the real planner to its cap on a fully opaque study, then replay the artwork."""
+    row = {}
+    path = Path(__file__).resolve().parents[1] / "experiments/finals/six-scenes/beacon-old.png"
+    with Image.open(path) as image:
+        c = Canvas(*image.size)
+        source = np.asarray(image.convert("RGBA"))
+    c.paste(source)
+    assert digest(c.read()) == digest(source)
+    ids = timed(row, "plan_and_record_ms", c.overpaint, sizes=[3], budget=100_000, seed=29)
+    row["marks"] = len(ids)
+    assert len(ids) == 100_000
+    result = timed(row, "render_ms", c.snapshot)
+    row["hash"] = digest(result.read(linear=True))
+    row["paint_calls"] = c.render_stats()["paint_calls"]
+    with tempfile.TemporaryDirectory() as folder:
+        dest = Path(folder) / "overpaint.impasto"
+        timed(row, "save_ms", c.save, dest)
+        row["file_bytes"] = dest.stat().st_size
+        reopened = timed(row, "open_ms", Canvas.open, dest)
+        assert reopened.inspect(ids[50_000])["kind"] == "stroke"
+        reopened.undo()
+        assert digest(reopened.read()) == digest(source)
+        reopened.redo()
+        replay = timed(row, "redo_render_ms", reopened.snapshot)
+        assert digest(replay.read(linear=True)) == row["hash"]
     return row
 
 
@@ -303,6 +333,7 @@ CASES = {
     "100k": lambda: scale(100000),
     "selected": selected,
     "detail": detail,
+    "overpaint-100k": overpaint_limit,
     "trial": trial,
     "feedback": feedback,
     "feedback-10k": lambda: feedback(10000),

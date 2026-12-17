@@ -99,6 +99,8 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 
 `impasto 命令 --help` 列出各参数。正常结果以 UTF-8 JSON 输出，命令行解析错误退出码为 2，修订或覆盖冲突为 3，其他运行错误为 1，运行错误写入 stderr。`apply` 还支持 `--json` 和直接从标准输入读取 UTF-8 JSON。Windows PowerShell 5 管道可能转换非 ASCII 字符，中文优先使用 UTF-8 文件和 `--input`。
 
+在 Windows 上，Agent 通过管道接收 Python 的 `print` 时，解释器可能仍按系统代码页输出。若接收方使用 UTF-8，启动脚本时可加 `python -X utf8`，或在当前 PowerShell 会话设置 `$env:PYTHONUTF8 = "1"`。SDK 导入时保留宿主进程自己的编码设置。
+
 ## 用同一个请求完成多步绘画
 
 `actions` 为按顺序执行的列表，`op` 对应 `reference` 列出的 SDK 方法，其余字段为具名实参。用 `as` 保存本次调用中的新 ID，后续通过 `layer`、`parent` 或 `ids` 引用 `$名字`。别名仅在这一组有效，长期引用用返回的 ID 或 `tag`。一次失败整组回滚。超过 32 个返回值时压缩回执，可通过 `ops` 分页找回每笔。允许使用内置笔刷或 `"brush_file":"paint.brush"`，自制和转换见 [SDK](SDK.md)。

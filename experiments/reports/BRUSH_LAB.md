@@ -42,6 +42,16 @@ Windows 11，i9-14900HX，Python 3.12.14，Release 构建，Rayon 8 线程。各
 
 同一选区的短笔共享原生调用，逐笔执行湿混和遮罩，保留中间状态。前后选区线性像素、十万笔改稿和替换后的像素摘要均相同。十万笔的多项小幅差别可能来自波动，主要变化落在带选区的渲染。另有定向测试验证零笔压不额外分配空图块，水彩沉积按自定义纸纹强度限制。
 
+### 自动铺满十万笔的成本
+
+上表的十万笔直接传入两点轨迹。另用[灯塔原图](../finals/six-scenes/beacon-old.png)驱动覆画规划，单档直径 3 像素，预设 loaded_oil，种子 29，笔数上限 100,000。三次均用满预算。每次都核对重开后可按 ID 查看中间一笔，撤销还原原图，重做后线性像素与第一次渲染一致。三次独立进程的成图摘要一致。[原始数据](../evidence/brush-lab/overpaint-limit.json)
+
+|规划和记录|首次渲染|存盘|重开|重做后渲染|文件大小|进程峰值|
+|---:|---:|---:|---:|---:|---:|---:|
+|897.179 ms|886.580 ms|500.241 ms|442.452 ms|889.609 ms|14,991,360 字节|258.7 MiB|
+
+各列为中位数，取样时底稿已渲染。该例侧重笔数上限，实际耗时还受笔径、轨迹长度、画布范围和湿混影响。
+
 ### 已经选中了局部，还要再报一次坐标吗？
 
 在铺满单色的 1024² 画布上选中 50×50 的区域，使用油画笔、15/7/3 像素三档、上限 480 笔、种子 9。对照组把同一个矩形再传给 box。计时从已有合成缓存到写入笔触为止，不含后续渲染与落盘。各三次独立进程的中位数。
@@ -81,5 +91,5 @@ Windows 11，i9-14900HX，Python 3.12.14，Release 构建，Rayon 8 线程。各
 $env:RAYON_NUM_THREADS = "8"
 python benchmarks/brush_lab.py --klad Klad程序路径 --work .artifacts/studies/brush-lab/repeat --dest .artifacts/studies/brush-lab/results
 python benchmarks/brush_cli.py --klad Klad程序路径
-python benchmarks/run.py --cases selected detail 100k trial --rounds 3
+python benchmarks/run.py --cases selected detail 100k overpaint-100k trial --rounds 3
 ```

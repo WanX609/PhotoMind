@@ -1,6 +1,6 @@
 # 没指定油画笔触，画师还会用 paintover 吗？
 
-[放大与底稿叠看](../gallery.html#neutral) · [明确要求油画笔触的上一组](PROMPT_TEST.md) · [自由创作](SIX_SCENES.md)
+[放大与底稿叠看](../gallery.html#neutral) · [Impasto 同题与两组汇总](QUIET_FINISH.md) · [明确要求油画笔触的上一组](PROMPT_TEST.md) · [自由创作](SIX_SCENES.md)
 
 ![上排灯塔，下排铜壶，左为底稿，中为只查命令，右为另读技法指南](../evidence/last-pass/overview.png)
 

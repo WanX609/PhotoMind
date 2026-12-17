@@ -13,6 +13,7 @@
 |六题 · 旧版、新版、Klad|[18 份三轮画稿](reports/SIX_SCENES.md)|[six-scenes](finals/six-scenes/)|[总览](evidence/six-scenes/overview.png)|
 |同一 PNG · 自动铺笔与成本|[引擎与试稿](reports/BRUSH_LAB.md)|[brush-lab](finals/brush-lab/)|[四列对比](evidence/brush-lab/matched.png)|
 |一轮油画收尾 · 风格提示|[八次收尾](reports/PROMPT_TEST.md)|[prompt-test](finals/prompt-test/)|[四组同稿](evidence/prompt-test/overview.png)|
+|自由收尾 · 去掉油画要求|[Impasto 与两组汇总](reports/QUIET_FINISH.md)|[quiet-finish](finals/quiet-finish/)|[灯室与壶口](evidence/quiet-finish/details.png)|
 |自由收尾 · 去掉油画要求|[Klad 提示追试](reports/LAST_PASS.md)|[last-pass](finals/last-pass/)|[同稿对照](evidence/last-pass/overview.png)|
 |技法接力 · 云杉和倒影|[工具箱](reports/FIELD_KIT.md)|[field-kit](finals/field-kit/)|[三组接力](evidence/field-kit/overview.png)|
 |雨后街角 · 语言、词序、计划|[八幅构图](reports/BEARINGS.md)|[bearings](finals/bearings/)|[构图](evidence/bearings/overview.png)|

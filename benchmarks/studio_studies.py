@@ -14,7 +14,14 @@ from sail_compare import read, run_cli
 
 SCENES = ("beacon", "valley", "street", "lake", "still", "arch")
 FINISH = ("beacon", "still")
+DETAIL_BOXES = {"beacon": (124, 73, 406, 261), "still": (328, 80, 610, 268)}
 EDITIONS = ("old", "new", "klad")
+FINISH_SOURCES = {
+    "prompt-test": (("i", "old"), ("k", "klad")),
+    "last-pass": (("", "klad"),),
+    "quiet-finish": (("", "old"),),
+}
+ARCHIVE = Path(__file__).resolve().parents[1] / "experiments"
 
 
 def sheet(images, columns, path, width):
@@ -133,19 +140,19 @@ def audit(root, dest, study, exe):
             json.dumps(progress, indent=2, ensure_ascii=False) + "\n", "utf8"
         )
     else:
-        neutral = study == "last-pass"
+        # A fresh --dest need not contain its own copy of the three-round originals.
+        source = dest if (dest / "evidence/six-scenes/audit.json").is_file() else ARCHIVE
+        records = json.loads((source / "evidence/six-scenes/audit.json").read_text("utf8"))
         for scene in FINISH:
-            for engine in ("",) if neutral else ("i", "k"):
-                paths = [root / f"{scene}-{engine}{x}" for x in "ab"]
+            for prefix, edition in FINISH_SOURCES[study]:
+                paths = [root / f"{scene}-{prefix}{x}" for x in "ab"]
                 src = read(paths[0] / "input.png")
                 np.testing.assert_array_equal(src, read(paths[1] / "input.png"))
-                base = scene + ("-old" if engine == "i" else "-klad")
-                recorded = json.loads((dest / "evidence/six-scenes/audit.json").read_text("utf8"))[
-                    base
-                ]
-                key = "display_sha256" if neutral else "rgba_sha256"
+                base = f"{scene}-{edition}"
+                recorded = records[base]
+                key = "rgba_sha256" if study == "prompt-test" else "display_sha256"
                 assert hashlib.sha256(src.tobytes()).hexdigest() == recorded[key]
-                shown = read(dest / "finals/six-scenes" / f"{base}.png")
+                shown = read(source / "finals/six-scenes" / f"{base}.png")
                 assert hashlib.sha256(shown.tobytes()).hexdigest() == recorded["display_sha256"]
                 overview.append(Image.fromarray(shown))
                 for folder in paths:
@@ -153,20 +160,36 @@ def audit(root, dest, study, exe):
                     row["input_sha256"] = hashlib.sha256(src.tobytes()).hexdigest()
                     row["changed_pixels"] = int(np.any(shown != image, axis=2).sum())
                     assert row["changed_pixels"] > 0
+                    if study == "quiet-finish":
+                        c = Canvas.open(folder / "art.impasto")
+                        c.undo()
+                        np.testing.assert_array_equal(c.read(), src)
+                        c.redo()
+                        np.testing.assert_array_equal(c.read(), image)
+                        row["undo_redo_verified"] = True
+                        row["added_strokes"] = row["strokes"] - recorded["strokes"]
+                        row["added_layers"] = row["layers"] - recorded["layers"]
+                        delta = np.abs(image.astype("i2") - shown).max(axis=2)
+                        row["changed_gt_8"] = int(np.count_nonzero(delta > 8))
                     result[folder.name] = row
                     pic = Image.fromarray(image)
                     pic.save(finals / f"{folder.name}.png")
                     overview.append(pic)
         sheet(overview, 3, evidence / "overview.png", 486)
+        if study == "quiet-finish":
+            details = [frame.crop(DETAIL_BOXES[FINISH[i // 3]]) for i, frame in enumerate(overview)]
+            sheet(details, 3, evidence / "details.png", 470)
     (evidence / "audit.json").write_text(json.dumps(result, indent=2) + "\n", "utf8")
     print(study, len(result), "reopened and matched")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("study", choices=["six-scenes", "prompt-test", "last-pass"])
+    parser.add_argument("study", choices=["six-scenes", *FINISH_SOURCES])
     parser.add_argument("root", type=Path, help="directory containing the unpacked study")
-    parser.add_argument("--klad", type=Path, required=True)
-    parser.add_argument("--dest", type=Path, default=Path("experiments"))
+    parser.add_argument("--klad", type=Path)
+    parser.add_argument("--dest", type=Path, default=ARCHIVE)
     args = parser.parse_args()
-    audit(args.root, args.dest, args.study, args.klad.resolve(strict=True))
+    if args.study != "quiet-finish" and args.klad is None:
+        parser.error("--klad is required for studies with Klad projects")
+    audit(args.root, args.dest, args.study, args.klad.resolve(strict=True) if args.klad else None)

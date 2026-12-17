@@ -41,6 +41,7 @@ def test_offline_gallery_viewer():
         page.goto(url)
         for w, h in ((1440, 945), (320, 568)):
             page.set_viewport_size({"width": w, "height": h})
+            assert page.locator("nav").evaluate("n=>n.scrollWidth<=n.clientWidth")
             for tab in page.locator("nav a").all():
                 tab.click()
                 page.wait_for_function(
@@ -66,6 +67,7 @@ def test_offline_gallery_viewer():
             page.keyboard.press("Escape")
             page.locator("#blind").click()
             assert order == images.evaluate_all("imgs=>imgs.map(i=>i.src)")
+            assert page.locator("nav").evaluate("n=>n.scrollWidth<=n.clientWidth")
             page.locator("figure .flag").first.click()
             page.locator("#reset").click()
             page.locator('nav a[href="#brush"]').click()

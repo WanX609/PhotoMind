@@ -1,6 +1,6 @@
 # 一段风格指导会让画师改用自动铺笔吗？
 
-[滑动比较原稿与收尾](../gallery.html#prompt) · [去掉油画要求的追试](LAST_PASS.md) · [六题自由创作](SIX_SCENES.md) · [Klad 工具与文档](../../docs/KLAD_STUDY.md)
+[滑动比较原稿与收尾](../gallery.html#prompt) · [去掉油画要求的追试](QUIET_FINISH.md) · [六题自由创作](SIX_SCENES.md) · [Klad 工具与文档](../../docs/KLAD_STUDY.md)
 
 ![左为起点，中为只查接口，右为多读一段收尾说明。上两行灯塔、下两行静物，各为 Impasto 后接 Klad](../evidence/prompt-test/overview.png)
 

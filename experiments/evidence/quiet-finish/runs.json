@@ -1,0 +1,60 @@
+{
+  "quiet-beacon-a": {
+    "cache_read": 174400,
+    "calls": 6,
+    "images": 2,
+    "mentions": [
+      "index",
+      "broken_stroke",
+      "filbert"
+    ],
+    "model": "gpt-6.3-astra",
+    "output": 1350,
+    "seconds": 70.8,
+    "uncached_input": 5445
+  },
+  "quiet-beacon-b": {
+    "cache_read": 203262,
+    "calls": 7,
+    "images": 2,
+    "mentions": [
+      "index",
+      "guide:oil",
+      "loaded_oil",
+      "relief_stroke"
+    ],
+    "model": "gpt-6.3-astra",
+    "output": 1572,
+    "seconds": 75.7,
+    "uncached_input": 6118
+  },
+  "quiet-still-a": {
+    "cache_read": 174991,
+    "calls": 6,
+    "images": 2,
+    "mentions": [
+      "index"
+    ],
+    "model": "gpt-6.3-astra",
+    "output": 1403,
+    "seconds": 53.5,
+    "uncached_input": 5680
+  },
+  "quiet-still-b": {
+    "cache_read": 229042,
+    "calls": 8,
+    "images": 2,
+    "mentions": [
+      "index",
+      "guide:oil",
+      "filbert",
+      "loaded_oil",
+      "relief_stroke",
+      "overpaint"
+    ],
+    "model": "gpt-6.3-astra",
+    "output": 1561,
+    "seconds": 99.2,
+    "uncached_input": 6421
+  }
+}

@@ -1,6 +1,6 @@
 # Impasto
 
-[打开离线对照画廊](experiments/gallery.html) · [六个题材，18 张三轮画作](experiments/reports/SIX_SCENES.md) · [同图自动铺笔](experiments/reports/BRUSH_LAB.md) · [油画提示对照](experiments/reports/PROMPT_TEST.md) · [技法接力](experiments/reports/FIELD_KIT.md)
+[打开离线对照画廊](experiments/gallery.html) · [六个题材，18 张三轮画作](experiments/reports/SIX_SCENES.md) · [同图自动铺笔](experiments/reports/BRUSH_LAB.md) · [两种目标下的 16 次收尾](experiments/reports/QUIET_FINISH.md) · [技法接力](experiments/reports/FIELD_KIT.md)
 
 [林中改光](experiments/reports/DAYBREAK.md) · [Klad 覆画对照](experiments/reports/FOREST_PATH.md) · [绘画速查](docs/QUICK_PAINT.md) · [工具清单](docs/TOOLS.md) · [自建工具](docs/KIT.md) · [实验归档指南](experiments/GUIDE.md)
 
@@ -102,7 +102,7 @@ Windows 双击[打开画室.cmd](打开画室.cmd)看《海岬》，或把工程
 
 ![查看画面、图层和历史](docs/studio.png)
 
-有终端的 Agent 可以直接执行 `impasto reference`。在支持 MCP 的客户端中可按[接入说明](docs/INTEGRATION.md)配置 15 个工具。需要简短绘画提示时再选用[可选 Skill](extras/impasto-paint/SKILL.md)。安装 Impasto 不会修改客户端或自动加载 Skill。
+有终端的 Agent 可以直接执行 `impasto reference index`。在支持 MCP 的客户端中按[接入说明](docs/INTEGRATION.md)配置后，默认提供 8 个工具，用 `--full` 可以展开到 23 个。需要简短绘画提示时再选用[可选 Skill](extras/impasto-paint/SKILL.md)。安装 Impasto 不会修改客户端或自动加载 Skill。
 
 ## 离线画册
 
