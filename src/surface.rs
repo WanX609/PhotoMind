@@ -88,6 +88,45 @@ impl Surface {
             }
         }
     }
+    pub fn mix_selection(&mut self, before: &Self, mask: &[u8], parallel: bool) {
+        let (t, w, h, cols) = (self.side, self.w, self.h, self.cols);
+        let restrict_tile = |(i, tile): (usize, &mut Tile)| {
+            let old = &before.tiles[i];
+            if tile.is_none() && old.is_none() {
+                return;
+            }
+            if let (Some(a), Some(b)) = (&tile, &old) {
+                if Arc::ptr_eq(a, b) {
+                    return;
+                }
+            }
+            let x0 = (i % cols) * t;
+            let y0 = (i / cols) * t;
+            let dst = Arc::make_mut(tile.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])));
+            for y in 0..t.min(h - y0) {
+                for x in 0..t.min(w - x0) {
+                    let j = y * t + x;
+                    let alpha = mask[(y0 + y) * w + x0 + x];
+                    if alpha != 255 {
+                        dst[j] = lerp(
+                            old.as_ref().map_or(CLEAR, |a| a[j]),
+                            dst[j],
+                            alpha as f32 / 255.,
+                        );
+                    }
+                }
+            }
+        };
+        if parallel && self.tiles.len() > 8 {
+            self.tiles
+                .par_iter_mut()
+                .enumerate()
+                .for_each(restrict_tile);
+        } else {
+            self.tiles.iter_mut().enumerate().for_each(restrict_tile);
+        }
+    }
+
     pub fn pixels_into(&self, rect: Rect, linear: bool, parallel: bool, out: &mut [u8]) {
         let (x0, y0, x1, y1) = rect;
         let stride = if linear { 16 } else { 4 };

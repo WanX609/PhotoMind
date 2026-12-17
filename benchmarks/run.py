@@ -104,6 +104,21 @@ def scale(n):
     return row
 
 
+def selected():
+    """Many wet, short strokes through one feathered selection."""
+    c = Canvas(1024, 1024)
+    c.gradient((0, 0), c.size, "#7ecebd", "#524278")
+    y, x = np.ogrid[-512:512, -512:512]
+    mask = np.clip(480 - np.hypot(x, y), 0, 255).astype("u1")
+    with c.selection(mask):
+        ids = c.strokes(paths(10000), "#ffd23f", 5, brush="oil", seed=21)
+    row = {"marks": len(ids)}
+    state = timed(row, "render_ms", c.snapshot)
+    row["paint_calls"] = c.render_stats()["paint_calls"]
+    row["hash"] = digest(state.read(linear=True))
+    return row
+
+
 def large(d, tile, parallel, full=False):
     row = {}
     c = Canvas(d, d, tile_size=tile, parallel=parallel, cache_mb=1600)
@@ -229,6 +244,7 @@ CASES = {
     "1k": lambda: scale(1000),
     "10k": lambda: scale(10000),
     "100k": lambda: scale(100000),
+    "selected": selected,
     "feedback": feedback,
     "feedback-10k": lambda: feedback(10000),
     "crown": crown,

@@ -62,8 +62,9 @@ def pages(blocks):
 
 
 def _draw_key(op):
-    # A feathered selection must be applied after each stroke, not after the entire batch.
-    return (op.kind, op.brush, op.lock, op.id if op.selection is not None else None)
+    # Shared immutable masks can cross the native boundary once. Compare identity
+    # to avoid scanning whole canvas buffers for adjacent independently made masks.
+    return (op.kind, op.brush, op.lock, id(op.selection))
 
 
 def _changed(before, after):
@@ -116,15 +117,12 @@ class Renderer:
         for (kind, brush, lock, _), group in groupby(ops, key=_draw_key):
             if kind == "stroke":
                 marks = list(group)
-                old = s.fork() if marks[0].selection is not None else None
                 records = b"".join(op.data for op in marks)
                 self.stats["dabs"] += s.paint(
-                    brush.settings(), records, brush.tip, lock, brush.texture
+                    brush.settings(), records, brush.tip, lock, brush.texture, marks[0].selection
                 )
                 self.stats["operations"] += len(marks)
                 self.stats["paint_calls"] += 1
-                if old is not None:
-                    s.restrict(old, marks[0].selection, self.parallel)
                 continue
             for op in group:
                 self.stats["operations"] += 1

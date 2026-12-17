@@ -39,6 +39,8 @@ pub struct Brush {
     pub wet: f32,
     #[serde(default)]
     pub pigment: f32,
+    #[serde(default)]
+    pub pooling: f32,
     pub pickup: f32,
     pub depletion: f32,
     pub variation: f32,
@@ -64,6 +66,7 @@ impl Brush {
             self.grain,
             self.wet,
             self.pigment,
+            self.pooling,
             self.pickup,
             self.depletion,
             self.variation,
@@ -189,6 +192,39 @@ struct Stroke<'a> {
 }
 
 impl Stroke<'_> {
+    // A wash dries once per path, not once per imprint. Put some of its original
+    // pigment back into the partially covered fringe. Interior overlaps stay thin.
+    fn settle(&self, s: &mut Surface) {
+        let b = self.brush;
+        if b.pooling == 0. || b.wet == 1. {
+            return;
+        }
+        let mut deposit = |left: usize, top: usize, stride: usize, data: &[f32]| {
+            let area = (left, top, left + stride, top + data.len() / stride);
+            s.visit(area, |x, y, row| {
+                let offset = (y - top) * stride + x - left;
+                for (pixel, &density) in row.iter_mut().zip(&data[offset..]) {
+                    let edge = 4. * density * (1. - density);
+                    if edge > 0. {
+                        let amount = self.opacity * b.pooling * 0.65 * edge;
+                        *pixel = blend(*pixel, scale(self.rgb, amount), b.mode, self.lock);
+                    }
+                }
+            });
+        };
+        let (x, y) = self.origin;
+        match &self.coverage {
+            Coverage::Dense { data, stride } => deposit(x, y, *stride, data),
+            Coverage::Sparse { blocks, cols } => {
+                for (i, block) in blocks.iter().enumerate() {
+                    if let Some(data) = block {
+                        deposit(x + (i % cols) * BLOCK, y + (i / cols) * BLOCK, BLOCK, data);
+                    }
+                }
+            }
+        }
+    }
+
     fn dab(&mut self, s: &mut Surface, p: Point, heading: f32, speed: f32, travel: f32) -> f32 {
         let b = self.brush;
         let pressure = p[2].powf(b.pressure_gamma);
@@ -288,7 +324,11 @@ impl Stroke<'_> {
             let resolved = (2. * half_y / fibers).min(1.);
             let grain = b.grain;
             let coverage = &mut self.coverage;
-            let alpha = self.opacity;
+            let alpha = if b.pooling > 0. && b.wet != 1. {
+                self.opacity * (1. - 0.5 * b.pooling)
+            } else {
+                self.opacity
+            };
             s.visit(bounds, |x, y, row| {
                 let dy = y as f32 + 0.5 - cy;
                 for (j, pix) in row.iter_mut().enumerate() {
@@ -381,8 +421,13 @@ pub fn run(
     tip: &[u8],
     lock: bool,
     texture: &[u8],
+    selection: Option<&[u8]>,
 ) -> Result<usize, String> {
     b.validate(tip, texture)?;
+    if selection.is_some_and(|mask| mask.len() != s.w * s.h) {
+        return Err("invalid selection".into());
+    }
+    let mut scratch: Vec<Pixel> = Vec::new();
     let secondary = b
         .secondary
         .map(|[r, g, b]| [decode(r), decode(g), decode(b), 1.]);
@@ -438,6 +483,19 @@ pub fn run(
         if x0 >= x1 || y0 >= y1 || opacity == 0. {
             continue;
         }
+        // A feathered mask is applied after EACH stroke, including wet pickup.
+        // For small marks reuse a local buffer in tile visitation order. Bound its
+        // size for long diagonals by falling back to the sparse copy-on-write path.
+        let area = (x0, y0, x1, y1);
+        let mut before = None;
+        if selection.is_some() {
+            if (x1 - x0) * (y1 - y0) > 65536 {
+                before = Some(s.clone());
+            } else {
+                scratch.clear();
+                s.visit(area, |_, _, row| scratch.extend_from_slice(row));
+            }
+        }
         let mut stroke = Stroke {
             brush: b,
             tip,
@@ -452,6 +510,7 @@ pub fn run(
             carried: CLEAR,
             count: 0,
             coverage: if opacity < 1.
+                || b.pooling > 0.
                 || !texture.is_empty()
                 || (b.shape == Shape::Fiber && b.grain > 0.)
             {
@@ -491,6 +550,24 @@ pub fn run(
             }
             a = end;
         }
+        stroke.settle(s);
+        if let Some(mask) = selection {
+            if let Some(prior) = before {
+                s.mix_selection(&prior, mask, false);
+            } else {
+                let width = s.w;
+                let mut offset = 0;
+                s.visit(area, |x, y, row| {
+                    let weights = &mask[y * width + x..];
+                    for (j, pix) in row.iter_mut().enumerate() {
+                        if weights[j] != 255 {
+                            *pix = lerp(scratch[offset + j], *pix, weights[j] as f32 / 255.);
+                        }
+                    }
+                    offset += row.len();
+                });
+            }
+        }
         dabs += stroke.count as usize;
     }
     Ok(dabs)
@@ -503,6 +580,7 @@ mod tests {
         Brush {
             shape: Shape::Bristle,
             pigment: 0.,
+            pooling: 0.,
             mode: Mode::Normal,
             opacity: 0.65,
             flow: 0.32,
@@ -558,7 +636,7 @@ mod tests {
                 false,
                 false,
             );
-            assert!(run(&mut s, &test_brush(), &example(), &[], false, &[]).unwrap() > 50);
+            assert!(run(&mut s, &test_brush(), &example(), &[], false, &[], None).unwrap() > 50);
             let mut out = vec![0; 128 * 128 * 16];
             s.pixels_into(s.clip, true, false, &mut out);
             out
@@ -568,6 +646,15 @@ mod tests {
     #[test]
     fn rejects_truncated_record() {
         let mut s = Surface::empty(8, 8, 16);
-        assert!(run(&mut s, &test_brush(), &example()[..24], &[], false, &[]).is_err());
+        assert!(run(
+            &mut s,
+            &test_brush(),
+            &example()[..24],
+            &[],
+            false,
+            &[],
+            None
+        )
+        .is_err());
     }
 }

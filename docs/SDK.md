@@ -1,17 +1,26 @@
 # Python SDK · 0.8
 
+## 纸面、积色和风格笔记
+
+用 `print(reference("guides"))` 列出笔记，用 `print(reference("guide:watercolor"))` 只读取一条。在画室里可以关闭或修改它。也可调用 `impasto.painting_guide("graphite")`。见[提示词编辑器](VIEWER.md#绘画提示词)。
+
+`wash` 预设在整笔结束后按局部累计覆盖率给薄涂边缘加色。把 `pooling` 从 0 调到 1 可以加强这种效果。可叠加使用 wet 和 pickup，纯推色 wet=1 不沉积新色。它近似纸上干边，不随时间扩散。可用 `charcoal` 的宽侧锋扫暗面，`pencil` 画细线，两者均可使用压感。旧画笔的 pooling 缺省为 0。使用新参数的画笔需要新版引擎读取。
+
 ## 从底稿沿色块铺笔
 
 ```python
 from impasto import Canvas, reference
 
-c = Canvas.open("gallery/headland.impasto")
+c = Canvas(640, 400)
+c.gradient((0, 0), (0, 400), "#18456b", "#ffcb8b")
+c.ellipse(430, 146, 48, 48, "#fff3b5")
+c.polygon([(0, 190), (380, 310), (640, 268), (640, 400), (0, 400)], "#264346")
 print(reference("guide:oil"))
 ids = c.overpaint(sizes=[38, 18, 7], budget=4000, protect=.7, seed=5)
 if ids:
     c.configure(opacity=.85)
     c.update(ids[-1], color="#f8dda2")
-    c.save("headland-brushed.impasto", feedback="preview").save("brushed.png")
+    c.save("sunset.impasto", feedback="preview").save("brushed.png")
 ```
 
 默认读取调用瞬间的合成结果，新建并激活顶层 Overpaint。返回逐笔 ID，空白区域返回空列表且不新增图层。一次调用对应一个撤销步骤，也可在 `edit` 内和其他动作一起提交。依赖底稿，不能放进可重试的单层 batch。CLI 和 MCP 可用 apply 中的 `{"op":"overpaint","budget":2000,"as":"marks"}`。大批量返回只列首尾 ID 和总数，后续同批动作仍可引用 `$marks`。

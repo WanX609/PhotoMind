@@ -73,6 +73,7 @@ class Brush:
     texture_height: int = 0
     texture: bytes = field(default=b"", repr=False)
     pigment: float = 0
+    pooling: float = 0
 
     _ranges: ClassVar[dict] = {
         "spacing": (0.01, 8),
@@ -187,6 +188,8 @@ class Brush:
         skip = {"tip", "texture"}
         if self.pigment == 0:
             skip.add("pigment")
+        if self.pooling == 0:
+            skip.add("pooling")
         if not self.texture:
             skip.update(("texture_width", "texture_height"))
         if self.secondary is None:
@@ -297,6 +300,35 @@ def _fan():
 
 
 PRESETS = {
+    "wash": Brush(
+        opacity=0.61,
+        flow=0.42,
+        spacing=0.105,
+        hardness=0.46,
+        grain=0.27,
+        pressure_size=0.45,
+        pressure_flow=0.5,
+        pooling=0.86,
+        wet=0.18,
+        pigment=0.7,
+        pickup=0.23,
+        depletion=0.16,
+    ),
+    "charcoal": Brush(
+        shape="flat",
+        angle=52,
+        aspect=0.42,
+        tilt=0.82,
+        hardness=0.63,
+        opacity=0.78,
+        grain=0.96,
+        flow=0.32,
+        spacing=0.23,
+        jitter=0.23,
+        pressure_size=0.73,
+        pressure_flow=0.71,
+        depletion=0.36,
+    ),
     "fan": _fan(),
     "wet_push": Brush(
         shape="fiber",

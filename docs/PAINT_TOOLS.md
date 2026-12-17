@@ -2,6 +2,10 @@
 
 [最短示例](QUICK_PAINT.md) · [MCP 入口](TOOLS.md)
 
+风格和技法可用 `reference("guides")` 看目录，按需读一条，如 `reference("guide:watercolor")`。基础铺色后可用 [overpaint](SDK.md#从底稿沿色块铺笔) 自动顺色块铺笔。
+
+水彩试 `c.stroke([(20,60),(120,80)], "#26699a", 40, brush="wash", pooling=.85)`。积色作用于一次提笔后的整条轨迹。大面积侧锋可用 charcoal，单线可用 pencil。
+
 按需看图、试画、修改（在 edit 外调用）：
 
 - `c.look((30,40,160,190),(310,80,490,240),grid=40).save("areas.png")` 一张图看全局与放大局部，最多四框。坐标用原画布像素，网格可省略。

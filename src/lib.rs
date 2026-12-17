@@ -5,7 +5,6 @@ mod surface;
 
 use color::{rgba, unpack, Mode, CLEAR};
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
-use rayon::prelude::*;
 use surface::{Rect, Surface};
 
 fn check(ok: bool, reason: &str) -> PyResult<()> {
@@ -179,6 +178,8 @@ impl Surface {
         py.allow_threads(|| self.warp(data, size, clip, inverse, replace, lock));
         Ok(())
     }
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature=(settings, records, tip, lock, texture, selection=None))]
     fn paint(
         &mut self,
         py: Python<'_>,
@@ -187,10 +188,11 @@ impl Surface {
         tip: &[u8],
         lock: bool,
         texture: &[u8],
+        selection: Option<&[u8]>,
     ) -> PyResult<usize> {
         let brush: brush::Brush =
             serde_json::from_str(settings).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        py.allow_threads(|| brush::run(self, &brush, records, tip, lock, texture))
+        py.allow_threads(|| brush::run(self, &brush, records, tip, lock, texture, selection))
             .map_err(PyValueError::new_err)
     }
     #[pyo3(signature=(source,opacity,mode,parallel,clip=false))]
@@ -315,46 +317,7 @@ impl Surface {
             compatible(self, before) && mask.len() == self.w * self.h,
             "invalid selection",
         )?;
-        let (t, w, h, cols) = (self.side, self.w, self.h, self.cols);
-        py.allow_threads(|| {
-            let restrict_tile = |(i, tile): (usize, &mut surface::Tile)| {
-                let old = &before.tiles[i];
-                if tile.is_none() && old.is_none() {
-                    return;
-                }
-                if let (Some(a), Some(b)) = (&tile, &old) {
-                    if std::sync::Arc::ptr_eq(a, b) {
-                        return;
-                    }
-                }
-                let x0 = (i % cols) * t;
-                let y0 = (i / cols) * t;
-                let dst = std::sync::Arc::make_mut(
-                    tile.get_or_insert_with(|| std::sync::Arc::new(vec![CLEAR; t * t])),
-                );
-                for y in 0..t.min(h - y0) {
-                    for x in 0..t.min(w - x0) {
-                        let j = y * t + x;
-                        let alpha = mask[(y0 + y) * w + x0 + x];
-                        if alpha != 255 {
-                            dst[j] = color::lerp(
-                                old.as_ref().map_or(CLEAR, |a| a[j]),
-                                dst[j],
-                                alpha as f32 / 255.,
-                            );
-                        }
-                    }
-                }
-            };
-            if parallel && self.tiles.len() > 8 {
-                self.tiles
-                    .par_iter_mut()
-                    .enumerate()
-                    .for_each(restrict_tile);
-            } else {
-                self.tiles.iter_mut().enumerate().for_each(restrict_tile);
-            }
-        });
+        py.allow_threads(|| self.mix_selection(before, mask, parallel));
         Ok(())
     }
 }

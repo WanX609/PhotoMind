@@ -127,6 +127,7 @@ def reference(*topics):
         **({"painting_guide": guide} if guide else {}),
         "actions": actions,
         "brushes": sorted(PRESETS),
+        "guides": "Use topics guides for the index or guide:oil for one optional note.",
         "units": "Canvas pixels. Paths are [[x,y],...] or [[x,y,pressure_0_to_1],...]. "
         "A single path may also be an absolute M/L/Q/C/Z contour. "
         "Add frame from preview to stroke, strokes, broken_stroke, ribbon, impasto, erase, blend_edge, brush_fill, flow_fill or polygon for local positions. "
@@ -141,7 +142,7 @@ def reference(*topics):
             "mask",
             "alpha_lock",
         ],
-        "brush_options": {**json.loads(Brush().settings()), "pigment": 0},
+        "brush_options": {**json.loads(Brush().settings()), "pigment": 0, "pooling": 0},
         "batch_actions": sorted(PAINT),
         "batch_options": ["layer", "replace", "request_id", "overwrite"],
         "tag_selection": {"op": "transform", "ids": {"tag": "Highlight"}, "translate": [8, -2]},
