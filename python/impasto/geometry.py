@@ -137,12 +137,21 @@ def path(data: str, *, steps: int = 16) -> list[Point]:
     if next(tokens, None) != "M":
         raise ValueError("start a single absolute contour with M")
 
-    def xy(first=None):
+    def coordinate(token):
+        if token == "M":
+            raise ValueError("second M starts another contour. Use a separate path")
+        if token and token.isalpha() and token not in ("L", "Q", "C", "Z"):
+            raise ValueError(f"unsupported command {token!r}. Use absolute M/L/Q/C/Z")
+        if token is None or token.isalpha():
+            raise ValueError("expected a coordinate pair in M/L/Q/C/Z path")
         try:
-            x = next(tokens) if first is None else first
-            return _finite_point(float(x), float(next(tokens)), "path")
-        except (ValueError, StopIteration) as exc:
-            raise ValueError("expected a finite coordinate pair in M/L/Q/C/Z path") from exc
+            return float(token)
+        except ValueError as exc:
+            raise ValueError(f"invalid path coordinate {token!r}") from exc
+
+    def xy(first=None):
+        x = coordinate(next(tokens, None) if first is None else first)
+        return _finite_point(x, coordinate(next(tokens, None)), "path")
 
     points = [xy()]
     command = "L"

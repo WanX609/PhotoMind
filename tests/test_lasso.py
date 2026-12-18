@@ -23,6 +23,20 @@ def test_one_contour_drives_both_strokes_and_lasso():
         geometry.path("M1 1 L1 2 Q1 1 2 3", steps=99999)
 
 
+@pytest.mark.parametrize(
+    "data,reason",
+    [
+        ("M107 61 C92 74 78 47 63 61 S38 65 30 61", "unsupported command 'S'"),
+        ("M135 15 L119 58 M109 25 L149 38", "second M.*separate path"),
+        ("M0 0 L3", "coordinate pair"),
+        ("M0 0 L3 ?", "invalid path coordinate"),
+    ],
+)
+def test_path_reports_the_failing_token(data, reason):
+    with pytest.raises(ValueError, match=reason):
+        geometry.path(data)
+
+
 def test_lasso_matches_native_edges_and_composes():
     c = Canvas(128, 110)
     start = c.version

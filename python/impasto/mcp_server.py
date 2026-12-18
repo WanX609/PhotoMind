@@ -78,9 +78,9 @@ def build(root, *, full=False):
     app = PaintingMCP(
         "Impasto",
         instructions=(
-            "Relative .impasto paths. Pass info or preview revision as base to apply. "
-            "Use canvas pixels, or attach a preview frame to a path for local coordinates. "
-            "Ask painting_reference for syntax, trials or revisions. Prefer Python for dense marks."
+            "Relative .impasto files. apply base = info/preview revision. "
+            "Paths: canvas points or one absolute M/L/Q/C/Z contour per mark. "
+            "Attach preview frame for local coordinates."
         ),
         log_level="WARNING",
     )
@@ -98,7 +98,7 @@ def build(root, *, full=False):
 
     @expose(annotations=read)
     def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
-        """Look up actions, brushes, trials, revisions, guides or guide:oil."""
+        """Ask by op/brush name, or actions, brushes, trials, revisions, guides, guide:oil."""
         return reference(*(topics or [])) if topics or full else compact_reference()
 
     @expose(annotations=new)
@@ -110,7 +110,7 @@ def build(root, *, full=False):
 
     @expose(annotations=read)
     def info(project: str, tags: bool = False, recent: int = 0) -> dict[str, Any]:
-        """Revision, size, layers. tags for full IDs, recent for last 0..32 painting revisions."""
+        """Revision, size, layers. tags for IDs, recent for 0..32 revisions."""
         return files.info(project, tags=tags, recent=recent)
 
     @expose(annotations=read, structured_output=False)
@@ -274,7 +274,7 @@ def build(root, *, full=False):
         offset: int = 0,
         since: str | None = None,
     ) -> dict[str, Any]:
-        """Source paths by RGB color or hue (±15°). since: new/changed. Follow next even on empty visible pages."""
+        """Pair ids[i] with rows[i]. RGB or hue (±15°). since: new/changed. Follow next even if empty."""
         return files.find(
             project,
             box=box,
@@ -423,7 +423,7 @@ def build(root, *, full=False):
         within: list[int] | None = None,
         feedback: Literal["preview", "changes", "look"] | None = None,
     ) -> dict[str, Any]:
-        """Atomic actions e.g. [{"op":"stroke","path":[[5,2]],"color":"blue","size":8}]. Use as then $name. within guards pixels. For staging/accepting options see trials."""
+        """Atomic [{"op":"layer","name":"Sky"},{"op":"stroke","path":[[5,2]],"color":"blue","size":8}]. polygon(path,color), update(ids,color). as → $name. within guards pixels. See trials."""
         if isinstance(actions, dict):
             if any(x is not None for x in (within, batch, feedback)):
                 raise ValueError("stage/accept does not take within, batch or feedback")

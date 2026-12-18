@@ -30,7 +30,7 @@ def test_default_session_chooses_and_restores(tmp_path):
                 )
                 assert bool(result.isError) == fail, str(result.content)[:200]
                 if fail:
-                    return
+                    return result.content[0].text
                 assert sum(item.type == "image" for item in result.content) == images
                 metadata = json.loads(result.content[0].text)
                 if result.structuredContent is not None:
@@ -78,6 +78,20 @@ def test_default_session_chooses_and_restores(tmp_path):
                 "preview", revision=base, actions=[{"op": "find", "box": [0, 0, 1, 1]}], fail=True
             )
             await call("apply", base=base, actions=recipe, fail=True)
+            for path, hint in (
+                ("M10 3 L15 12 M7 6 L18 9", "second M"),
+                ("M1 2 C3 4 5 6 7 8 S10 4 14 2", "unsupported command 'S'"),
+            ):
+                error = await call(
+                    "apply",
+                    base=base,
+                    actions=[
+                        {"op": "layer", "name": "Kite"},
+                        {"op": "stroke", "path": path},
+                    ],
+                    fail=True,
+                )
+                assert "actions[1]" in error and hint in error
             assert (tmp_path / p).read_bytes() == frozen
             choices = {
                 "stage": "lights.impasto",
