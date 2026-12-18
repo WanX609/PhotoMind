@@ -107,6 +107,29 @@ class TechniqueBook:
         publish(path, lambda out: out.write(data), overwrite=overwrite)
         return self.describe(name)
 
+    def capture(self, name, canvas, mark, *, description=""):
+        """Save the procedural brush of one mark. Positions and selections stay private."""
+        stroke = canvas.inspect(mark)
+        if stroke["kind"] != "stroke":
+            raise ValueError("select an actual brush stroke")
+        tip = stroke["brush"]
+        if tip.tip or tip.texture:
+            raise ValueError("use Brush.save to keep a bitmap tip or texture")
+        action = {
+            "op": "stroke",
+            "path": "@path",
+            "size": "@size",
+            "color": "@color",
+            "seed": "@seed",
+            **json.loads(tip.settings()),
+        }
+        defaults = {
+            "color": "#" + bytes(stroke["color"]).hex(),
+            "size": stroke["size"],
+            "seed": stroke["seed"],
+        }
+        return self.save(name, [action], description=description, defaults=defaults)
+
     def describe(self, name, *, source=False):
         """List parameters without expanding large paths or actions by default."""
         spec, names, digest = self._read(name)

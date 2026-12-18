@@ -41,6 +41,14 @@ internal sealed partial class MainForm
         return Wire.Success(true);
     }
 
+    private string Signal(int doc, string phase)
+    {
+        string file=Path.Combine(profile,"handoff.json");
+        File.WriteAllText(file+".tmp",Wire.Json(new { phase,path=paths[doc],pid=Environment.ProcessId }));
+        File.Move(file+".tmp",file,true);
+        return Wire.Success(true);
+    }
+
     private async Task RunChecks()
     {
         try
@@ -49,6 +57,8 @@ internal sealed partial class MainForm
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("PhotoMind.smoke.js");
             using var reader=new StreamReader(stream!);
             string script=await reader.ReadToEndAsync();
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_HANDOFF")=="1")
+                await Web.ExecuteScriptAsync("window.__handoff=true");
             await Web.ExecuteScriptAsync(script);
             while (clock.Elapsed.TotalSeconds<180)
             {

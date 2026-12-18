@@ -1,6 +1,7 @@
 """Build the local Windows app from the project's trusted CPython environment."""
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -168,7 +169,7 @@ def assets(refresh):
         if (
             not refresh
             and stamp.exists()
-            and stamp.read_text() == digest
+            and stamp.read_text() == "chunked-1:" + digest
             and all((dest / file).is_file() for file in ["art.webp", "thumb.webp", "replay.json"])
         ):
             continue
@@ -181,8 +182,14 @@ def assets(refresh):
                 doc.image(layer=layer["id"], max_side=86).save(
                     dest / f"{i}.webp", "WEBP", lossless=True, method=0
                 )
-        (dest / "replay.json").write_text(replay(source, cache, refresh), encoding="utf8")
-        stamp.write_text(digest, encoding="ascii")
+        tape = json.loads(replay(source, cache, refresh))
+        for i, chunk in enumerate(tape["chunks"]):
+            file = f"marks-{i}.bin"
+            (dest / file).write_bytes(base64.b64decode(chunk[1], validate=True))
+            chunk[1] = key + "/" + file
+        tape["external"] = True
+        (dest / "replay.json").write_text(json.dumps(tape, separators=(",", ":")), encoding="utf8")
+        stamp.write_text("chunked-1:" + digest, encoding="ascii")
     (GALLERY / "samples.json").write_text(json.dumps(table), encoding="utf8")
     (WEB / "samples.js").write_text(
         f"const samples={json.dumps(visible, ensure_ascii=False)},replays={json.dumps(tracks)};\n",
@@ -194,7 +201,7 @@ def ui():
     page = (UI / "template.html").read_text(encoding="utf8")
     page = page.replace(
         "style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none';",
-        "style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none';",
+        "style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none';",
     )
     page = page.replace(
         "<style>{{studio.css}}</style>",
@@ -206,9 +213,9 @@ def ui():
         + "\n".join(f'<script src="{f}"></script>' for f in files)
         + "\n</body></html>\n"
     )
-    for file in ["studio.css", "icons.js", "studio.js"]:
+    for file in ["studio.css", "icons.js", "player.js", "studio.js"]:
         copy(UI / file, WEB / file)
-    for file in ["desktop.js", "desktop.css"]:
+    for file in ["desktop.js", "desktop.css", "replay-worker.js"]:
         copy(HERE / file, WEB / file)
     (WEB / "index.html").write_text(page, encoding="utf8")
 

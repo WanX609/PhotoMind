@@ -25,13 +25,26 @@ globalThis.photoMind=(()=>{
    }catch(e){waiting.delete(id);reject(e)}
   })
  }
- port.addEventListener('message',({data:{id,result}})=>{
+ port.addEventListener('message',e=>resolvePacket(e.data))
+ port.addEventListener('sharedbufferreceived',e=>{
+  const buffer=e.getBuffer(),packet=e.additionalData
+  try{
+   const [w,h]=packet.result.data.image
+   const image=new ImageData(new Uint8ClampedArray(buffer),w,h)
+   const canvas=surface(w,h)
+   canvas.getContext('2d').putImageData(image,0,0)
+   packet.result.data.image=canvas
+  }catch(error){packet.result={ok:false,error:error.message}}
+  finally{port.releaseBuffer(buffer)}
+  resolvePacket(packet)
+ })
+ function resolvePacket({id,result}){
   const entry=waiting.get(id)
   if(!entry)return
   waiting.delete(id)
   if(result.ok)entry.resolve(result.data)
   else entry.reject(Object.assign(new Error(result.error),{type:result.type}))
- })
+ }
  function during(label,task){
   const op=Promise.resolve().then(task)
   pendingOps.add(op)
@@ -85,11 +98,12 @@ globalThis.photoMind=(()=>{
    if(l.thumb)return pic(l.thumb)
    return previous.get(l.id)?.c||surface(1,1)
   })
-  const full=sample?pic(sample.key+'/art.webp'):data.image?pic(data.image):preview
+  const full=sample?pic(sample.key+'/art.webp'):data.image||preview
   const [pixels,images]=await Promise.all([full,Promise.all(layerImages)])
   if(p.closed)return
   if(!p.frame||w!==p.w||h!==p.h){p.frame=surface(w,h);p.fit=true}
-  if(pixels)updatePixels(p,pixels,data.box)
+  if(pixels instanceof HTMLCanvasElement&&!data.box)p.frame=pixels
+  else if(pixels)updatePixels(p,pixels,data.box)
   const depths=new Map()
   const layers=data.layers.map((l,i)=>{
    const depth=l.parent?(depths.get(l.parent)||0)+1:0
@@ -98,7 +112,7 @@ globalThis.photoMind=(()=>{
    return {id:old?.id||++seq,ref:l.id,parent:l.parent,depth,c:images[i],name:l.name,
     visible:l.visible,mode:l.mode==='normal'?'source-over':l.mode,locked:l.locked,
     alpha:Math.round(l.opacity*100),count:l.count,group:l.group,adjustment:l.adjustment,
-    masked:l.mask,clip:l.clip,x:0,y:0}
+    masked:l.mask,clip:l.clip,pen:l.pen,x:0,y:0}
   })
   const selected=layers.find(l=>l.ref===data.select)||layers.find(l=>l.id===p.sel)||
      layers.find(l=>l.ref===data.active)||layers.at(-1)
@@ -237,7 +251,7 @@ globalThis.photoMind=(()=>{
   if(p.panel||p.checking||p.replaying){toast(p.panel?'请先结束试画':'正在读取工程');return}
   if(l.group||l.adjustment){toast('请选择一个绘画图层');return}
   const g=gesture={native:true,p,l,t,x,y,dx:0,dy:0,path:[[x,y,pressure(e)]],
-   width:brush,opacity:alpha/100,tip,color:fg,clip:p.rect?.slice()}
+   width:brush,opacity:alpha/100,tip,color:fg,clip:p.rect?.slice(),recipe:t==='pen'?p.pen:null}
   if(t!=='move')trace($('#art').getContext('2d'),g)
  }
  function move(e,g,x,y){
@@ -260,9 +274,10 @@ globalThis.photoMind=(()=>{
   }
   const path=g.path.every(q=>q[2]===1)?g.path.map(q=>q.slice(0,2)):g.path
   p.ink.push(g)
-  const args={path,brush:tips[g.tip],size:g.width,opacity:g.opacity,color:g.color}
+  const args=g.recipe?{...g.recipe.fields,path,size:g.width,opacity:g.opacity,color:g.color+g.recipe.alpha}:
+   {path,brush:tips[g.tip],size:g.width,opacity:g.opacity,color:g.color}
   const selection=clip?[clip[0],clip[1],clip[0]+clip[2],clip[1]+clip[3]]:null
-  return edit(p,l,t==='eraser'?'erase':'stroke',t==='eraser'?'橡皮擦':g.tip,args,{selection},g)
+  return edit(p,l,t==='eraser'?'erase':'stroke',t==='eraser'?'橡皮擦':(g.recipe?.name||g.tip),args,{selection},g)
  }
  async function saveProject(p,as=false){
   if(p.panel||gesture){toast('请先结束当前绘制或试画');return}
@@ -291,7 +306,7 @@ globalThis.photoMind=(()=>{
   send('close',p).catch(printError)
   if(current===p)activate(tabs.find(q=>q.id===p.returnTo)||tabs[Math.min(at,tabs.length-1)])
   else{renderHead();if(isSession(current))home()}
-  p.frame=null;p.layers=null
+  p.frame.width=p.frame.height=1;p.frame=null;p.layers=null
  }
  function leaving(p){
   if(p.panel)hidePanel(p)
@@ -334,7 +349,7 @@ globalThis.photoMind=(()=>{
  async function showFrame(cmd,p,canvas,args,valid){
   const data=await send(cmd,p,args)
   if(!valid())return
-  const frame=await pic(data.image)
+  const frame=data.image
   if(!valid())return
   if(canvas.width!==frame.width||canvas.height!==frame.height){
    canvas.width=frame.width;canvas.height=frame.height
@@ -342,6 +357,32 @@ globalThis.photoMind=(()=>{
   const ctx=canvas.getContext('2d')
   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(frame,0,0)
   return data.label
+ }
+ function galleryPlayer(tape,canvas){
+  const worker=new Worker('replay-worker.js')
+  let seq=0,request
+  worker.postMessage({tape})
+  worker.onmessage=({data:{id,label,frame,error,loaded}})=>{
+   try{
+    if(request?.id!==id||!request.valid())return
+    if(error){request.reject(Error(error));return}
+    if(loaded!=null)canvas.dataset.loaded=loaded
+    if(canvas.width!==frame.width||canvas.height!==frame.height){
+     canvas.width=frame.width;canvas.height=frame.height
+    }
+    const ctx=canvas.getContext('2d')
+    ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(frame,0,0)
+    request.resolve(label)
+   }finally{frame?.close()}
+  }
+  worker.onerror=e=>request?.reject(Error(e.message))
+  const seek=(index,valid)=>new Promise((resolve,reject)=>{
+   request?.resolve()
+   request={id:++seq,resolve,reject,valid}
+   worker.postMessage({index,id:request.id})
+  })
+  seek.dispose=()=>{request?.resolve();request=null;worker.terminate()}
+  return seek
  }
  const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index},valid)
  const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision},valid)
@@ -510,6 +551,40 @@ globalThis.photoMind=(()=>{
    $('#techName').select()
   }catch(e){refreshButtons(p,e.message)}
  }
+ function captureBrush(p){
+  const l=selected()
+  if(!l.pen)return
+  modal('从最后一笔提取画笔',input('techName','技法名称','画笔-'+l.pen.slice(0,6),'text','maxlength="64" autofocus')+
+    input('techDesc','说明','取自「'+l.name.slice(0,60)+'」','text','maxlength="160"')+
+    '<p>保留画笔参数、颜色、笔径和随机种子。复用时可以换一条新路径。</p><p id="techError" role="status"></p>',ok('writeBrush','存入技法库'))
+  $('#techName').select()
+ }
+ async function writeBrush(p){
+  try{
+   await send('captureBrush',p,{name:$('#techName').value.trim(),description:$('#techDesc').value.trim(),mark:selected().pen})
+   dialog.close();showPanel(p,'library')
+  }catch(e){
+   if($('#techError'))$('#techError').textContent=e.type==='FileExistsError'?'已有同名技法，请换一个名称。':e.message
+  }
+ }
+ function isPen(r){
+  if(r.actions.length!==1)return false
+  const a=r.actions[0]
+  return a.op==='stroke'&&a.path==='@path'&&a.color==='@color'&&a.size==='@size'&&a.seed==='@seed'&&
+   /^#[a-f0-9]{8}$/i.test(r.defaults.color)&&Number.isFinite(r.defaults.size)&&Number.isInteger(r.defaults.seed)&&
+   !('layer' in a)&&!('as' in a)
+ }
+ function takeBrush(p){
+  const r=p.recipe
+  if(!r||!isPen(r))return
+  const fields={...r.actions[0],seed:r.defaults.seed}
+  for(const key of ['op','color','size','path'])delete fields[key]
+  const opacity=clamp(Math.round(100*(fields.opacity??1)),1,100)
+  p.pen={name:r.name,fields,alpha:r.defaults.color.slice(7)}
+  hidePanel(p);brush=clamp(Math.round(r.defaults.size),1,500)
+  alpha=opacity;tool='pen';setFG(r.defaults.color.slice(0,7));renderOptions()
+  toast('已选中「'+r.name+'」，在画布上落笔即可')
+ }
  async function writeRecipe(p){
   try{
    const params=autoParams(p),action={op:'overpaint'},defaults={}
@@ -530,7 +605,7 @@ globalThis.photoMind=(()=>{
    const {list,root}=await send('listRecipes',p,{query,offset})
    if(!node.isConnected||p.panelSeq!==ticket)return
    p.matches=list
-   node.innerHTML=`<p class="folderName" title="${esc(root)}">${esc(root)}</p>`+
+   node.innerHTML=(selected()?.pen?'<button class="savePen" data-act="captureBrush">'+icon('pen',15)+'从当前图层最后一笔提取画笔</button>':'')+`<p class="folderName" title="${esc(root)}">${esc(root)}</p>`+
     (list.length?list.map((r,i)=>`<button class="recipeRow" data-act="chooseRecipe:${i}"><span>${esc(r.name)}</span>
     <small>${esc(r.description||r.required.join(' · ')||'绘画技法')}</small></button>`).join(''):
     `<p>${query?'没有匹配的技法。':'还没有保存技法。在「自动铺笔」里设置笔刷后，点「存为技法」。'}</p>`)+
@@ -557,7 +632,7 @@ globalThis.photoMind=(()=>{
    return `<label for="arg${i}">${caption}<input id="arg${i}" ${markup} value="${esc(old)}" placeholder="${r.required.includes(arg)?'必填，支持 JSON 数组':'默认值'}"></label>`
   })
   $('#techBody').innerHTML=`<button data-act="library" class="backLib">${icon('back',15)}全部技法</button>
-   <h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><div class="recipeFields">${fields.join('')}</div>
+   <h3>${esc(r.name)}</h3><p>${esc(r.description)}</p>${isPen(r)?'<button class="primary usePen" data-act="takeBrush">在画布上使用这支笔</button>':''}<div class="recipeFields">${fields.join('')}</div>
    <details><summary>查看 ${r.actions.length} 个动作</summary><pre>${esc(JSON.stringify(r.actions,null,2))}</pre></details>`
   $('#techBody').scrollTop=0;refreshButtons(p)
  }
@@ -582,7 +657,7 @@ globalThis.photoMind=(()=>{
    const body=p.recipe?{recipe:recipeArgs(p.recipe),label:p.recipe.name}:{options:autoParams(p)}
    resetTrial(p);p.calculating=true;refreshButtons(p,'正在绘制独立草稿…')
    const result=await send('preview',p,body)
-   const image=await pic(result.image)
+   const image=result.image
    if(p.panelSeq!==ticket||p!==current||!p.panel){
     if(!p.closed)send('discard',p,{ticket:result.ticket}).catch(()=>{})
     return
@@ -637,6 +712,9 @@ globalThis.photoMind=(()=>{
    case 'applyTrial':applyTrial(p);break
    case 'savePreset':presetDialog(p);break
    case 'writeRecipe':writeRecipe(p);break
+   case 'captureBrush':captureBrush(p);break
+   case 'writeBrush':writeBrush(p);break
+   case 'takeBrush':takeBrush(p);break
    case 'handoff':handoff(p);break
    case 'saveShare':dialog.close();saveProject(p).then(ok=>{if(ok&&current===p&&!dirty(p))handoff(p)});break
    case 'save':case 'saveAs':dialog.close();saveProject(p,a==='saveAs');break
@@ -689,7 +767,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  })
  return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,begin,move,finish,
-  options,layerTitle,properties,reorder,property,menu:menuItems,status,showMark,historyFrame,endReplay,recents,
+  options,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
   config,handle,showPanel,trial,applyTrial,poll,folder,
   inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating))}
 })()

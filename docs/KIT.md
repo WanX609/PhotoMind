@@ -23,6 +23,14 @@ MCP 仍用现有工具。以下三步可跨会话。
 2. `painting_reference` 按需查询 `techniques`（示例和前 12 条摘要）、`techniques:雾`（搜索）或 `technique:fog`（读取完整定义）。CLI 可用 `impasto technique fog --input 画法.json` 保存动作数组或带 actions 的对象，用 `impasto reference techniques:雾` 搜索。CLI 的工作区是当前目录，MCP 用启动时指定的根目录。
 3. 把 `{"op":"use","name":"fog","params":{"path":[[40,30],[220,60]]},"as":"fog1"}` 放入 `preview` 试画或 `apply` 提交。可选 `revision` 是技法摘要中的指纹，避免文件变化后误用。同批可以用 `$fog1` 给整组笔迹打标签，支持一次撤销。
 
+如果眼前已经有一笔想复用，SDK 可以直接用 `book.capture("foam", c, mark)`。MCP 调 `create` 即可，不用先读出笔刷参数。
+
+```json
+{"project":"techniques/foam.json","actions":{"from":{"project":"wave.impasto","revision":"源工程当前版本","id":"笔迹编号"},"description":"浪尖泡沫"}}
+```
+
+把示例里的版本和编号替换为源工程返回的值。仅提取该笔的画笔、颜色、大小、随机种子等参数，复用时提供新的 `path`。不保存原路径、像素和工程引用。桌面版也能在技法库中保存当前层最后一笔的设置，两个入口共用工作区内的文件。
+
 `@参数` 必须占据整个值。每个文件最多 128 KiB，包含 1 到 64 个绘画动作（含 overpaint）。不执行代码，不支持嵌套、外部笔刷文件和依赖预览的 frame。实际笔刷参数和坐标在试画或执行时校验。只有 SDK 可显式传 `overwrite=True`。需要数学运算和循环时，使用下面的本地 Python Kit。
 
 ## 把技法存成 Python 工具

@@ -117,7 +117,7 @@ if __name__ == "__main__":
     ) + "]"
     OUT.mkdir(exist_ok=True)
     page = (HERE / "template.html").read_text(encoding="utf8")
-    for name in ["studio.css", "icons.js", "studio.js"]:
+    for name in ["studio.css", "icons.js", "player.js", "studio.js"]:
         source = (HERE / name).read_text(encoding="utf8")
         page = page.replace("{{" + name + "}}", source)
     (OUT / "PhotoMind.html").write_text(page.replace("{{samples}}", data).replace("{{replays}}", replays), encoding="utf8")

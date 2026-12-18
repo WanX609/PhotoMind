@@ -61,6 +61,19 @@
   const original=inspect()
   act('undo');await p.queue;assert(p.layers.at(-1).count===5,'undo')
   act('redo');await p.queue;assert(p.layers.at(-1).count===6,'redo')
+  step("extract a pen")
+  act('library');await wait(()=>$('.savePen'),'capture ink')
+  act('captureBrush');$('#techName').value='朱砂';act('writeBrush')
+  await wait(()=>!dialog.open&&$('.recipeRow'),'saved brush')
+  act('chooseRecipe:0');await wait(()=>$('.usePen'),'use as brush')
+  act('takeBrush')
+  assert(p.pen?.name==='朱砂'&&!p.panel,'pen was selected')
+  v.setPointerCapture=()=>{}
+  event('pointerdown',70,34);event('pointermove',320,70);event('pointerup',320,70)
+  v.setPointerCapture=grab;await p.queue
+  assert(p.layers.at(-1).count===7,'stroke from saved pen')
+  act('undo');await p.queue
+  act('tip');act('brush:0')
   step("native preview")
   act('paintPanel');$('#budget').value=240;act('tryTrial')
   await wait(()=>p.trial,'oil preview '+$('#techMessage').textContent)
@@ -71,7 +84,9 @@
   await wait(()=>!dialog.open,'save recipe')
   act('cancelTrial');assert(!p.trial&&!p.panel,'cancel preview')
   act('library')
-  await wait(()=>$('.recipeRow'),'library')
+  await wait(()=>$$('.recipeRow').length===2,'library')
+  $('#findRecipe').value='海风';$('#findRecipe').dispatchEvent(new Event('input',{bubbles:true}))
+  await wait(()=>$$('.recipeRow').length===1&&$('.recipeRow').textContent.includes('海风'),'find saved recipe')
   act('chooseRecipe:0')
   await wait(()=>p.recipe,'recipe')
   act('tryTrial');await wait(()=>p.trial,'recipe preview')
@@ -111,10 +126,12 @@
   await measure('opened')
   const t1=performance.now()
   await desktop.play(sample)
-  await wait(()=>$('#replay[open]')&&+$('#seek').value>=2,'sample play')
+  await wait(()=>$('#replay[open]')&&+$('#replay output').dataset.step>=2,'sample play')
   $('#toggleReplay').click()
   log.replay_ms=Math.round(performance.now()-t1)
   log.track=+$('#seek').max
+  log.initialChunks=+$('#replay canvas').dataset.loaded
+  assert(log.initialChunks>0 && log.initialChunks<=2,'gallery should load only the first chunks')
   assert(log.track>=58159,'sample track')
   $('#seek').value=36000;$('#seek').dispatchEvent(new Event('input'))
   await wait(()=>+$('#replay output').dataset.step===36000,'seek',45000)
@@ -137,6 +154,30 @@
   await measure('settled')
   await delay(4200)
   await measure('idle')
+  assert(log.idle.worker===null,'idle engine failed to retire')
+  const reopened=await desktop.open('open')
+  assert(reopened.revision===revision,'reopen after idle worker exit')
+  if(window.__handoff){
+   step("Agent updates the same native file")
+   await desktop.send("signal",reopened,{phase:"ready"})
+   await wait(()=>reopened.layers.some(l=>l.name==="Agent · 海鸥"),"external save",35000)
+   assert(!dirty(reopened)&&reopened.revision!==revision,"clean project reload")
+   log.agentRevision=reopened.revision
+   log.agentColor=Array.from($('#art').getContext("2d").getImageData(40,49,1,1).data)
+   step("concurrent conflict")
+   await desktop.edit(reopened,selected(),"add","手工修改",{name:"手工修改"})
+   await desktop.edit(reopened,selected(),"stroke","手工补笔",{path:[[90,200],[170,215]],size:12,color:"#126fa1"})
+   const local=reopened.revision
+   await desktop.send("signal",reopened,{phase:"dirty"})
+   await wait(()=>reopened.external,"concurrent warning",30000)
+   assert(reopened.revision===local&&dirty(reopened),"uncommitted changes must survive refresh")
+   assert(!await desktop.saveProject(reopened),"stale save succeeded")
+   assert(dirty(reopened),"failed save reset dirty state")
+   reopened.name="手工副本"
+   assert(await desktop.saveProject(reopened,true),"save as after conflict")
+   log.copyPath=reopened.path
+  }
+  closeTab(reopened.id)
   step("done")
   assert(!log.errors.length,'runtime errors')
   log.ok=true

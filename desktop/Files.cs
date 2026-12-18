@@ -67,6 +67,7 @@ internal sealed partial class MainForm
 
     private async Task<string> Dispatch(string cmd,int doc,JsonElement body,string? dropped)
     {
+        if (check && cmd=="signal") return Signal(doc,body.Field("phase"));
         if (check && cmd=="capture") return await CapturePage(body.Field("name"));
         if (check && cmd=="measure") return Measure();
         if (cmd=="hello") return Wire.Success(new {
@@ -101,7 +102,7 @@ internal sealed partial class MainForm
         // No path from page data is forwarded as a filesystem argument.
         if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or
             "warm" or "sync" or "status" or "reload" or "edit" or "navigate" or
-            "listRecipes" or "readRecipe" or "saveRecipe" or "preview" or "discard" or
+            "listRecipes" or "readRecipe" or "captureBrush" or "saveRecipe" or "preview" or "discard" or
             "adopt" or "timeline" or "frame" or "historyFrame" or "endReplay")
             return await engine.Request(cmd,doc,body);
         return Wire.Failure("未识别的本地操作");

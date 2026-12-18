@@ -41,6 +41,7 @@ internal sealed partial class MainForm : Form
     private readonly Dictionary<int,string> paths = [];
     private readonly List<string> recent = [];
     private readonly string? initial;
+    private int idleTicket;
     private bool approvedClose;
     private bool closing;
     private bool ready;
@@ -55,7 +56,7 @@ internal sealed partial class MainForm : Form
         this.workspace = workspace;
         this.initial = initial;
         this.check = check;
-        engine = new EngineProcess(workspace);
+        engine = new EngineProcess(workspace,bytes=>Web.Environment.CreateSharedBuffer(bytes));
         Text = "PhotoMind";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(246,246,246);
@@ -149,6 +150,20 @@ internal sealed partial class MainForm : Form
         closing=false;
     }
 
+    private async Task ReleaseIdle(int ticket)
+    {
+        await Task.Delay(1700);
+        if (IsDisposed || ticket!=idleTicket || !engine.Idle) return;
+        await queue.WaitAsync();
+        try
+        {
+            if (IsDisposed || ticket!=idleTicket || !engine.Idle) return;
+            Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Low;
+            await engine.Retire();
+        }
+        finally { queue.Release(); }
+    }
+
     private async void Receive(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (e.Source != Page || Web.Source != Page) return;
@@ -165,11 +180,21 @@ internal sealed partial class MainForm : Form
             int doc=data.GetProperty("doc").GetInt32();
             string cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
+            if (cmd is "new" or "open" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion")
+            {
+                idleTicket++;
+                Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;
+            }
             answer=await Dispatch(cmd,doc,body,dropped);
+            if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "recent"))
+                _=ReleaseIdle(++idleTicket);
         }
         catch (Exception ex) { answer=Wire.Failure(ex.Message); }
-        finally { queue.Release(); }
-        if (!IsDisposed && Web.Source==Page)
-            Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");
+        using var frame=engine.TakePixels();
+        queue.Release();
+        if (IsDisposed || Web.Source!=Page) return;
+        string packet="{\"id\":"+id+",\"result\":"+answer+"}";
+        if (frame==null) Web.PostWebMessageAsJson(packet);
+        else Web.PostSharedBufferToScript(frame,CoreWebView2SharedBufferAccess.ReadOnly,packet);
     }
 }

@@ -3,17 +3,20 @@
 import base64
 import io
 import json
+import struct
 
 import numpy as np
 import pytest
 from impasto import Canvas, ConflictError
 from PIL import Image
 
-from desktop.engine import Studio
+from desktop.engine import Studio, write_reply
 from desktop.playback import Timeline
 
 
 def rgba(uri):
+    if isinstance(uri, Image.Image):
+        return np.asarray(uri)
     with Image.open(io.BytesIO(base64.b64decode(uri.split(",")[1]))) as im:
         return np.array(im.convert("RGBA"))
 
@@ -28,7 +31,15 @@ def desk(tmp_path):
 def call(app, cmd, doc="a", dest=None, **params):
     payload = {"base": app.sessions[doc].doc.version, **params}
     result = app.request(cmd, doc, payload, dest)
-    json.dumps(result, allow_nan=False)
+    pipe = io.BytesIO()
+    write_reply(pipe, {"ok": True, "data": result})
+    data = pipe.getvalue()
+    meta, size = struct.unpack("<II", data[:8])
+    assert len(data) == 8 + meta + size
+    body = json.loads(data[8 : 8 + meta])["data"]
+    if size:
+        assert body["image"] == list(result["image"].size)
+        assert data[8 + meta :] == result["image"].tobytes()
     return result
 
 

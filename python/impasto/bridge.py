@@ -136,6 +136,12 @@ def reference(*topics, root=None):
                     "help": "techniques:word to search, technique:mist for source. Optional revision pins a recipe.",
                 }
                 if not query:
+                    details[name]["capture"] = {
+                        "project": "techniques/sky.json",
+                        "actions": {
+                            "from": {"project": "art.impasto", "revision": "REV", "id": "stroke-id"}
+                        },
+                    }
                     details[name]["create"] = {
                         "project": "techniques/mist.json",
                         "actions": {
@@ -537,6 +543,20 @@ class Workspace:
         ):
             if width is not None or height is not None or box is not None:
                 raise ValueError("omit canvas dimensions and box for a technique")
+            name = project[len("techniques/") : -5]
+            if isinstance(actions, dict) and "from" in actions:
+                source = actions["from"]
+                if (
+                    actions.keys() - {"from", "description"}
+                    or not isinstance(source, dict)
+                    or set(source) != {"project", "id", "revision"}
+                ):
+                    raise ValueError("capture requires from={project, revision, id}")
+                doc = self.open(source["project"])
+                _require_head(doc, source["revision"])
+                return self.techniques.capture(
+                    name, doc, source["id"], description=actions.get("description", "")
+                )
             spec = {"actions": actions} if isinstance(actions, list) else actions
             if (
                 not isinstance(spec, dict)
@@ -544,7 +564,7 @@ class Workspace:
                 or spec.keys() - {"actions", "description", "defaults"}
             ):
                 raise ValueError("expected technique actions, optional description and defaults")
-            return self.techniques.save(project[len("techniques/") : -5], **spec)
+            return self.techniques.save(name, **spec)
         path = self.path(project)
         if type(width) is not int or type(height) is not int:
             raise ValueError("width and height must be integer pixels")

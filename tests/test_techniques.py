@@ -157,3 +157,45 @@ def test_mcp_round_trip_scoped_to_root(tmp_path):
         assert "mist" not in json.dumps(await call("painting_reference"))
 
     asyncio.run(run())
+
+
+def test_capture_working_brush_from_an_id_without_copying_pixels_or_path(tmp_path):
+    ws = Workspace(tmp_path)
+    src = Canvas(171, 95)
+    path = [[22, 14, 0.13], [36, 24, 1], [91, 38, 0.6], [121, 79, 0.21]]
+    mark = src.stroke(
+        path,
+        "#60adc5d5",
+        19,
+        brush="loaded_oil",
+        angle=26,
+        opacity=0.78,
+        seed=27,
+        secondary="#cc8877",
+    )
+    src.save(tmp_path / "wave.impasto")
+    origin = {"project": "wave.impasto", "revision": src.version, "id": mark}
+    saved = ws.create("techniques/foam.json", actions={"from": origin, "description": "sea foam"})
+    assert saved["required"] == ["path"]
+    spec = ws.techniques.describe("foam", source=True)
+    assert spec["actions"][0]["path"] == "@path"
+    assert mark not in json.dumps(spec)
+    dst = Canvas(171, 95)
+    id2 = ws.techniques.use(dst, "foam", {"path": path})[0]
+    assert id2 != mark
+    assert dst.inspect(id2)["brush"] == src.inspect(mark)["brush"]
+    np.testing.assert_array_equal(dst.read(), src.read())
+    with pytest.raises(ValueError):
+        ws.create("techniques/invalid.json", actions={"from": origin, "overwrite": True})
+    from impasto import ConflictError
+
+    with pytest.raises(ConflictError):
+        ws.create("techniques/stale.json", actions={"from": origin | {"revision": "old"}})
+    assert not (tmp_path / "techniques" / "stale.json").exists()
+
+
+def test_capture_rejects_non_strokes(tmp_path):
+    c = Canvas(128, 128)
+    mark = c.fill("white")
+    with pytest.raises(ValueError, match="brush stroke"):
+        TechniqueBook(tmp_path).capture("not_a_pen", c, mark)

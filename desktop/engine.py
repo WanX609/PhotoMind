@@ -1,6 +1,6 @@
 """Single-owner native editor. Only the Windows host can supply file paths.
 
-Requests and responses are local JSON lines. Keep native layers, history, masks
+Requests are local JSON lines. Replies are length-prefixed JSON with optional RGBA bytes. Keep native layers, history, masks
 and mark IDs alive in the worker; only display pixels cross into the WebView.
 """
 
@@ -10,6 +10,7 @@ import argparse
 import base64
 import io
 import json
+import struct
 import sys
 from contextlib import nullcontext
 from pathlib import Path
@@ -167,9 +168,16 @@ class Session:
         doc = self.doc
         chain = branch(doc)
         history = [{"label": doc._history[k].label, "revision": k} for k in chain + doc._redo[::-1]]
+        layers = doc.layers()
+        for node in layers:
+            marks = doc._state.nodes[node["id"]].blocks
+            if marks and marks[-1].pages and marks[-1].pages[-1].ops:
+                last = marks[-1].pages[-1].ops[-1]
+                if last.kind == "stroke":
+                    node["pen"] = last.id
         return {
             "size": doc.size,
-            "layers": doc.layers(),
+            "layers": layers,
             "active": doc.active,
             "history": history,
             "index": len(chain) - 1,
@@ -200,7 +208,7 @@ class Session:
                 layer["thumb"] = _png(doc.image(layer=ref, max_side=86))
         self.thumbs = keys
         if paint:
-            result.update(image=_png(doc.image(box)), box=box)
+            result.update(image=doc.image(box), box=box)
         return result
 
     def edit(self, body):
@@ -307,7 +315,7 @@ class Session:
             mark_count = len(ids)
         if not mark_count:
             raise ValueError("这里没有可画的内容，请检查可见图层和选区")
-        result = {"marks": mark_count, "image": _png(draft.image()), "ticket": draft.version}
+        result = {"marks": mark_count, "image": draft.image(), "ticket": draft.version}
         self.trial = draft
         return result
 
@@ -428,6 +436,11 @@ class Studio:
         if cmd == "warm":
             s.doc.snapshot()
             return {}
+        if cmd == "captureBrush":
+            book = TechniqueBook(s.path.parent if s.path else self.workspace)
+            return book.capture(
+                body["name"], s.doc, body["mark"], description=body.get("description", "")
+            )
         if cmd == "edit":
             return s.edit(body)
         if cmd == "navigate":
@@ -463,10 +476,27 @@ class Studio:
             if not s.timeline or s.timeline.revision != s.doc.version:
                 raise ConflictError("回放已关闭，请重新打开")
             label, image = s.timeline.frame(body["index"])
-            return {"label": label, "image": _png(image)}
+            return {"label": label, "image": image}
         if cmd == "historyFrame":
-            return {"image": _png(s.doc.image(revision=body["revision"], max_side=1152))}
+            return {"image": s.doc.image(revision=body["revision"], max_side=1152)}
         raise ValueError("未知的编辑请求")
+
+
+def write_reply(stream, result):
+    """Only small thumbnails use data URLs. Send a straight-alpha display buffer separately."""
+    payload = result.get("data")
+    image = payload.get("image") if payload else None
+    if image is not None:
+        if image.mode != "RGBA":
+            raise ValueError("expected RGBA pixels")
+        result = {**result, "data": {**payload, "image": image.size}}
+    meta = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+    pixels = image.tobytes() if image is not None else b""
+    stream.write(struct.pack("<II", len(meta), len(pixels)))
+    stream.write(meta)
+    if pixels:
+        stream.write(pixels)
+    stream.flush()
 
 
 def run():
@@ -491,10 +521,8 @@ def run():
             if isinstance(exc, ExportError):
                 message = "该格式无法完整保留这些图层，请保留原工程或改用 PNG。" + message
             result = {"ok": False, "error": message[:480], "type": type(exc).__name__}
-        print(
-            json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
-            flush=True,
-        )
+        write_reply(sys.stdout.buffer, result)
+        del result
 
 
 if __name__ == "__main__":

@@ -229,83 +229,6 @@ function jump(index){
  Object.assign(p,{index,w:rec.w,h:rec.h,sel:rec.sel,layers:rec.layers.map(l=>({...l})),rect:null})
  renderHead();refresh()
 }
-// Each operation stores the XOR of the before/after RGBA rectangle. The same
-// bytes undo a step, so stepping back never needs to re-render a whole layer.
-function markPlayer(tape,canvas){
- const {width,height,chunks}=tape
- const image=new ImageData(width,height),pixels=new Uint32Array(image.data.buffer)
- const ctx=canvas.getContext('2d'),cache=new Map(),checkpoints=new Map()
- let cursor=0,kind=0
- function locate(index){
-  let lo=0,hi=chunks.length-1
-  while(lo<hi){
-   const mid=(lo+hi)>>1
-   if(chunks[mid][0]<=index)lo=mid+1
-   else hi=mid
-  }
-  return lo
- }
- async function load(id){
-  const [end,body]=chunks[id],first=id?chunks[id-1][0]:0
-  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(body):Uint8Array.from(atob(body),c=>c.charCodeAt(0))
-  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
-  const view=new DataView(await new Response(stream).arrayBuffer()),marks=[]
-  let pos=0
-  for(let j=first;j<end;j++){
-   const type=view.getUint8(pos),x=view.getUint16(pos+1,true),y=view.getUint16(pos+3,true)
-   const w=view.getUint16(pos+5,true),h=view.getUint16(pos+7,true)
-   marks.push({type,x,y,w,h,offset:pos+9})
-   pos+=9+w*h*4
-  }
-  return {first,end,marks,view}
- }
- function block(id){
-  if(!cache.has(id)){
-   if(cache.size>=4)cache.delete(cache.keys().next().value)
-   cache.set(id,load(id))
-  }
-  return cache.get(id)
- }
- function apply(mark,view){
-  let offset=mark.offset
-  for(let row=0;row<mark.h;row++){
-   let pos=(mark.y+row)*width+mark.x
-   for(let col=0;col<mark.w;col++,offset+=4)pixels[pos++]^=view.getUint32(offset,true)
-  }
- }
- return async (target,valid)=>{
-  if(!valid())return
-  if(target<Math.abs(target-cursor)){cursor=0;pixels.fill(0);kind=0}
-  for(const [step,saved] of checkpoints){
-   if(Math.abs(step-target)<Math.abs(cursor-target)){
-    cursor=step;pixels.set(saved.pixels);kind=saved.kind
-   }
-  }
-  while(cursor!==target){
-   const forward=cursor<target,id=locate(forward?cursor:cursor-1)
-   const {first,end,marks,view}=await block(id)
-   if(!valid())return
-   while(cursor!==target&&(forward?cursor<end:cursor>first)){
-    const mark=marks[(forward?cursor:cursor-1)-first]
-    apply(mark,view)
-    cursor+=forward?1:-1
-    if(forward)kind=mark.type
-   }
-   if(forward&&cursor===end&&cursor%4096===0&&!checkpoints.has(cursor)){
-    checkpoints.set(cursor,{pixels:pixels.slice(),kind})
-   }
-  }
-  if(cursor){
-   const {first,marks}=await block(locate(cursor-1))
-   if(!valid())return
-   kind=marks[cursor-1-first].type
-  }else kind=0
-  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
-  ctx.putImageData(image,0,0)
-  return ['起稿','笔触','形状','渐变','调整'][kind]
- }
-}
-
 function replay(preferEdits=false,original=replays[current.sample]){
  const p=current,edits=p.history.length>1
  if(!original&&!edits){toast('还没有可回放的编辑。画几笔后再试试。');return}
@@ -331,7 +254,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
   place(player,r.x,r.y,r.width,r.height)
  })
  resize.observe(stage)
- const showMark=original&&(original.native?desktop.showMark(p,canvas):markPlayer(original,canvas))
+ const showMark=original&&(original.native?desktop.showMark(p,canvas):original.external?desktop.galleryPlayer(original,canvas):markPlayer(original,canvas))
  const counter=player.querySelector('output'),prev=$('#prevMark'),next=$('#nextMark')
  let running=false,clock,token=0
  function pause(){
@@ -395,7 +318,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
    e.preventDefault();step(e.key==='ArrowRight'?1:-1)
   }
  }
- player.onclose=()=>{pause();token++;resize.disconnect();player.remove();if(original?.native)desktop.endReplay(p)}
+ player.onclose=()=>{pause();token++;resize.disconnect();player.remove();showMark?.dispose?.();canvas.width=canvas.height=1;if(original?.native)desktop.endReplay(p)}
  if(edits&&(preferEdits||!original))track.value='edits'
  player.showModal();start()
 }
@@ -416,7 +339,7 @@ function selected(){return current.layers.find(l=>l.id===current.sel)}
 function renderOptions(){
  const p=current
  $('.options').innerHTML=`${['pen','eraser'].includes(tool)?`<button class="toolset" data-act="tip" title="选择画笔">${icon(tool,18)}${toolList[tool][0]}${icon('down',12)}</button>`:`<div class="toolset">${icon(tool,18)}${toolList[tool][0]}</div>`}<div class="line"></div>`+
- (['pen','eraser'].includes(tool)?`<button class="brushSize" data-act="tip"><i class="brushDot"></i>${tip}${icon('down',12)}</button>
+ (['pen','eraser'].includes(tool)?`<button class="brushSize" data-act="tip"><i class="brushDot"></i><span class="tipName">${esc(p.pen&&tool==='pen'?p.pen.name:tip)}</span>${icon('down',12)}</button>
  <label>大小<button class="brushSize" data-act="size"><span id="brushLabel">${brush} px</span>${icon('down',12)}</button></label><div class="line"></div>
  <label>不透明度<input id="alpha" type="range" min="1" max="100" value="${alpha}"><span id="alphaVal">${alpha}%</span></label>`:
  tool==='text'?`<label>字号<input type="number" id="fontSize" min="6" max="500" style="width:68px" value="${fontSize}"> px</label><span class="tip">单击画布输入文字</span>`:
@@ -890,7 +813,7 @@ function run(action,el){
   case 'fit':p.fit=true;layout();break
   case 'size':menu(el,`<div class="sectionTitle">画笔大小</div><div class="row" style="padding:8px"><input type="range" id="sizeSlider" min="1" max="500" value="${brush}"><input id="sizeInput" type="number" min="1" max="500" style="width:64px" value="${brush}"></div>`);break
   case 'tip':brushMenu(el);break
-  case 'brush':tip=brushes[+arg];renderOptions();break
+  case 'brush':p.pen=null;tip=brushes[+arg];renderOptions();break
   case 'color':case 'props':topPane=a;renderColors();break
   case 'layers':case 'history':pane=a;renderLayers();break
   case 'add':addLayer(layer('图层 '+(p.layers.length+1),surface(p.w,p.h)));change('新建图层');$('.stack').scrollTop=0;break

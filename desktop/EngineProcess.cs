@@ -1,4 +1,7 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Diagnostics;
+using Microsoft.Web.WebView2.Core;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -20,9 +23,13 @@ internal static class Wire
             ? part.GetString()! : "";
 }
 
-internal sealed class EngineProcess(string workspace) : IDisposable
+internal sealed class EngineProcess(string workspace, Func<ulong,CoreWebView2SharedBuffer> allocate) : IDisposable
 {
     private Process? child;
+    private CoreWebView2SharedBuffer? pixels;
+    private readonly HashSet<int> active = [];
+    public bool Idle => active.Count == 0;
+    public CoreWebView2SharedBuffer? TakePixels() => Interlocked.Exchange(ref pixels,null);
     private string lastError = "";
     public static readonly string Python = Path.Combine(AppContext.BaseDirectory, "runtime", "python.exe");
     public int? ProcessId => child?.Id;
@@ -58,17 +65,80 @@ internal sealed class EngineProcess(string workspace) : IDisposable
     // The caller serializes requests, including each document's undo/redo order.
     public async Task<string> Request(string cmd, int doc, JsonElement body, string? path = null)
     {
+        if (child==null && cmd is "close" or "discard" or "endReplay") return Wire.Success(new{});
         child ??= Start();
         if (child.HasExited) throw new IOException("本地绘画进程已结束，请重新启动 PhotoMind。" + lastError);
         var request = Wire.Json(new { cmd, doc, body, path });
         await child.StandardInput.WriteLineAsync(request);
         await child.StandardInput.FlushAsync();
-        return await child.StandardOutput.ReadLineAsync() ??
-            throw new IOException("本地绘画进程未返回结果。" + lastError);
+        var stream=child.StandardOutput.BaseStream;
+        var header=new byte[8];
+        await stream.ReadExactlyAsync(header);
+        int textBytes=BinaryPrimitives.ReadInt32LittleEndian(header);
+        int rgbaBytes=BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(4));
+        if (textBytes is <=0 or >64000000 || rgbaBytes is <0 or >64000000 || rgbaBytes%4!=0)
+            throw new InvalidDataException("本地引擎返回的显示数据无效");
+        var meta=ArrayPool<byte>.Shared.Rent(textBytes);
+        string response;
+        try
+        {
+            await stream.ReadExactlyAsync(meta.AsMemory(0,textBytes));
+            response=Encoding.UTF8.GetString(meta,0,textBytes);
+        }
+        finally { ArrayPool<byte>.Shared.Return(meta); }
+        if (rgbaBytes>0)
+        {
+            var region=allocate((ulong)rgbaBytes);
+            try
+            {
+                using var destination=region.OpenStream();
+                await CopyPixels(stream,destination,rgbaBytes);
+                pixels=region;
+            }
+            catch { region.Dispose(); throw; }
+        }
+        if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+        {
+            if (cmd=="close") active.Remove(doc);
+            if (cmd is "new" or "open" or "sample" or "copyRegion" or "paste") active.Add(doc);
+        }
+        return response;
+    }
+
+    private static async Task CopyPixels(Stream input, Stream destination, int count)
+    {
+        byte[] scratch=ArrayPool<byte>.Shared.Rent(Math.Min(count, 256*1024));
+        try
+        {
+            while (count>0)
+            {
+                int n=Math.Min(count,scratch.Length);
+                await input.ReadExactlyAsync(scratch.AsMemory(0,n)).ConfigureAwait(false);
+                destination.Write(scratch,0,n);
+                count-=n;
+            }
+        }
+        finally { ArrayPool<byte>.Shared.Return(scratch); }
+    }
+
+    // Keep a short grace period for tab switching. Closing stdin lets Python
+    // finish normally without stalling the window's message loop.
+    public async Task Retire()
+    {
+        if (!Idle || child is null) return;
+        var old=child;
+        child=null;
+        try
+        {
+            old.StandardInput.Close();
+            await old.WaitForExitAsync();
+        }
+        finally { old.Dispose(); }
     }
 
     public void Dispose()
     {
+        TakePixels()?.Dispose();
         if (child is null) return;
         try
         {
