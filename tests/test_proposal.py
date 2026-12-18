@@ -115,3 +115,19 @@ def test_technique_search_returns_no_unrelated_example(work):
     data = reference("techniques:my", root=ws.root)["techniques:my"]
     assert data.keys() == {"found"} and data["found"][0]["name"] == "my_brush"
     assert "mist" not in json.dumps(data)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"within": [0, 0, 200, 40]},
+        {"box": [32, 7, 16, 30]},
+        {"box": [0, 0, 64, 64], "feedback": "look"},
+    ],
+)
+def test_bad_region_is_rejected_before_painting(work, monkeypatch, options):
+    ws, name, base = work
+    monkeypatch.setattr(ws, "_apply", lambda *args: pytest.fail("painting already started"))
+    with pytest.raises(ValueError, match="box"):
+        ws.apply(name, base, brush(), **options)
+    assert ws.open(name).version == base

@@ -926,6 +926,8 @@ class Workspace:
         box=None,
     ):
         path = self.path(project)
+        if box is not None and feedback is not None:
+            raise ValueError("choose box or feedback")
         if isinstance(actions, dict) and actions.keys() == {"accept"}:
             trial = self._proposal
             if not trial or actions["accept"] != trial.key or path != trial.path:
@@ -953,6 +955,11 @@ class Workspace:
             self._proposal = None
             return result
         doc = Canvas.open(path)
+        # Reject a bad guard or crop before running a potentially large paint pass.
+        if within is not None:
+            within = _box(within, doc.size)
+        if box is not None:
+            box = _box(box, doc.size)
         result = self._apply(doc, base, actions, label, batch)
         if result.get("batch", {}).get("replayed"):
             return result
@@ -960,7 +967,8 @@ class Workspace:
 
     def _publish_edit(self, doc, path, base, result, within, feedback, box, trial=None):
         if within is not None:
-            within = _box(within, doc.size)
+            if trial:
+                within = _box(within, doc.size)
             if trial and within == trial.box:
                 delta = trial.delta
             else:
@@ -970,8 +978,6 @@ class Workspace:
                 raise ConflictError(f"{delta['outside']} pixels changed outside the requested box")
             result["changes"] = delta
         if box is not None:
-            if feedback is not None:
-                raise ValueError("choose box or feedback")
             return self._save_crop(doc, path, box, result)
         image = doc.save(
             path, feedback=feedback, since=base if feedback in ("changes", "look") else None
