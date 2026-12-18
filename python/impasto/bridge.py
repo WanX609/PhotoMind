@@ -55,6 +55,8 @@ ACTIONS = PAINT | frozenset(
         "move_layer",
         "remove_layer",
         "restore_layer_content",
+        "restore_marks",
+        "restore_region",
         "recolor",
         "tag",
         "update",

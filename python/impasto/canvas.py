@@ -369,12 +369,14 @@ class Canvas(Drawing):
         visible=False,
         limit=12,
         offset=0,
+        since=None,
     ):
         """Compact editable strokes and polygons, topmost first. Print results, edit q.ids.
         Set kind='shade' or 'gradient' to search by start point and first color instead.
         size/opacity are inclusive [min,max]. color matches source RGB. visible replays just
         this candidate page; follow q.next even on an empty page. brush matches a preset
-        except for opacity. shape accepts a tip shape or 'polygon' as shown in rows."""
+        except for opacity. shape accepts a tip shape or 'polygon' as shown in rows.
+        since=revision only returns new or modified source marks at their current bounds."""
         self._check_owner()
         return find_marks(
             self,
@@ -390,7 +392,35 @@ class Canvas(Drawing):
             visible,
             limit,
             offset,
+            None if since is None else self._history[since].state,
         )
+
+    def restore_region(self, layer, revision, box=None):
+        """Append old raw layer pixels (including transparency) in a box or active selection.
+
+        Returns a removable raster ID, or None for an empty selection. The layer's current
+        opacity, mask, blend and clipping still apply. Use restore_marks for editable paths.
+        """
+        self._check_owner()
+        self._ordinary()
+        if layer is None or (box is None and self._selection is None):
+            raise ValueError("supply a paint layer and box or selection")
+        target = self._target(layer)
+        if target.alpha_lock:
+            raise ValueError("unlock alpha before restoring transparency")
+        prior = self._history[revision].state.nodes.get(target.id)
+        if prior is None:
+            raise ValueError("layer did not exist in that revision")
+        x, y, r, b = _box(box, self.size)
+        if self._selection is not None:
+            mask = np.frombuffer(self._selection, "u1").reshape(self.size[::-1])
+            bounds = _mask_bounds(mask[y:b, x:r])
+            if bounds is None:
+                return None
+            l, t, u, v = bounds
+            x, y, r, b = x + l, y + t, x + u, y + v
+        data = pixels(self._renderer.layer(prior), (x, y, r, b), parallel=self._renderer.parallel)
+        return self.write(data, (x, y), layer=target.id, replace=True)
 
     def follow_stroke(self, source, color, size=5, *, offset=0, span=(0, 1), **settings):
         """Paint along an existing stroke or polygon ID on the active or specified layer.
@@ -716,8 +746,11 @@ class Canvas(Drawing):
         snap = self.snapshot(layer=layer, revision=revision, without=without, only=only)
         return View(self, snap, box, _view_size(box, size))
 
-    def read(self, box=None, *, linear=False, layer=None, revision=None):
-        return self.snapshot(layer=layer, revision=revision).read(box, linear=linear)
+    def read(self, box=None, *, linear=False, layer=None, revision=None, only=None, without=None):
+        """Read RGBA pixels with the same filtering options as image() and sample()."""
+        return self.snapshot(layer=layer, revision=revision, only=only, without=without).read(
+            box, linear=linear
+        )
 
     def sample(self, x, y, *, layer=None, revision=None, without=None, only=None):
         """Read one composited pixel, optionally omitting marks or sampling a past revision."""

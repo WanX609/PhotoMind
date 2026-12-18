@@ -38,8 +38,29 @@ def _range(name, pair, maximum):
     return pair
 
 
+def _changed_pages(node, previous):
+    # A local edit can share thousands of immutable pages with its parent. Index
+    # only the unshared old pages, including pages whose offsets changed on deletion.
+    current = {page for block in node.blocks for page in block.pages}
+    prior = {page for block in previous.blocks for page in block.pages} if previous else set()
+    return current - prior, {op.id: op for page in prior - current for op in page.ops}
+
+
 def find_marks(
-    canvas, box, layers, kind, color, tolerance, size, opacity, shape, brush, visible, limit, offset
+    canvas,
+    box,
+    layers,
+    kind,
+    color,
+    tolerance,
+    size,
+    opacity,
+    shape,
+    brush,
+    visible,
+    limit,
+    offset,
+    since=None,
 ):
     if (
         type(visible) is not bool
@@ -76,10 +97,17 @@ def find_marks(
 
     def candidates():
         for layer in reversed(list(editable_layers(canvas, layers))):
-            for block in reversed(canvas._node(layer["id"]).blocks):
+            node = canvas._node(layer["id"])
+            if since is not None:
+                pages, old = _changed_pages(node, since.nodes.get(node.id))
+            for block in reversed(node.blocks):
                 for page in reversed(block.pages):
+                    if since is not None and page not in pages:
+                        continue
                     for op in reversed(list(page.within(box))):
                         if op.kind not in kinds or (kind and kind != op.kind):
+                            continue
+                        if since is not None and op == old.get(op.id):
                             continue
                         if lighting:
                             x, y = op.args[0]

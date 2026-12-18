@@ -507,13 +507,13 @@ class Document:
                         return node.id, i, (j, at)
         raise KeyError(f"unknown operation {key!r}")
 
-    def _locations(self, keys):
+    def _locations(self, keys, *, state=None, missing=False):
         """Walk pages once for large selections without a document-wide mutable index."""
-        if len(keys) < 4:
+        if state is None and not missing and len(keys) < 4:
             return {key: self._locate(key) for key in keys}
         wanted = set(keys)
         found = {}
-        for node in self._state.nodes.values():
+        for node in (self._state if state is None else state).nodes.values():
             for i, block in enumerate(node.blocks):
                 for j, page in enumerate(block.pages):
                     for key in wanted.intersection(page.lookup.keys()):
@@ -521,6 +521,8 @@ class Document:
                         wanted.remove(key)
                     if not wanted:
                         return found
+        if not wanted or missing:
+            return found
         raise KeyError(f"unknown operation {next(iter(wanted))!r}")
 
     def batches(self, layer=None):

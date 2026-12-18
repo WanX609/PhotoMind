@@ -61,7 +61,9 @@ c.save("sky.impasto")
 - 复用图层用 `c.activate("远山")`。新建用 `c.layer("天光", below="远山")` 或 `above=`，继承锚点所在组。普通新层放在整组剪贴层上方，不拆开剪贴关系。绘制、批次、观察、导出和图层操作中的 `layer=` 可以传唯一层名。历史读取按当时名称查找。跨改名、重名时传 ID。
 - `with c.selection(c.silhouette("远山", only=base_shape)):` 内铺渐变，只覆盖指定底形的独立渲染透明度。省略 `only` 取整层，`revision=` 可取旧版。选区是固定快照，不跟随之后的改动。
 - 动笔前记下 `v = c.version`，改后用 `info, strip = c.review_changes(v)`，再用 `strip.save("review.png")` 看前后与差异。默认按全图统计、自动裁切到变化附近。显式 `box=` 限制统计与画面，`after=` 可指定结束版本。右图保留每个缩略格内最大的 RGBA 字节差，黑色表示没有超过 `tolerance`。差异大小不能判断好坏。
-- `d = c.draft()` 后用 `d.restore_layer_content("远山", v, base=d.version)` 从同 ID 旧层替换**整层绘制内容**。保留当前名称、蒙版、属性与层序，其他层不回退。会覆盖这一层之后的补笔，建议先在草稿比较。锁定或会丢失被标签引用的对象时拒绝。也可在 CLI/MCP 的动作列表中使用。
+- 只取回若干旧笔时用 `c.restore_marks(ids, v)`。按 ID 恢复旧几何、颜色、选区与笔刷，保留当前层次、标签和其余笔迹。当前已删除或旧版找不到的 ID 会使整次操作失败。显式加 `remove_new=True` 可以删除所选 ID 中后来新增且没有标签引用的笔。湿笔、遮挡或之后的滤镜仍会影响合成结果。
+- 只取回一块外观时用 `patch = c.restore_region("远山", v, box)`。从同 ID 图层读原始 RGBA8，按当前选区覆盖，透明也能替换。可在 `with c.selection(mask):` 中省略框。空选区返回 None。补片是新的像素操作，可单独删除。当前蒙版、混合模式和不透明度仍生效，需先解除透明度锁定。不能跨工程使用版本 ID。
+- `d = c.draft()` 后用 `d.restore_layer_content("远山", v, base=d.version)` 从同 ID 旧层替换**整层绘制内容**。保留当前名称、蒙版、属性与层序，其他层不回退。会覆盖这一层之后的补笔，建议先在草稿比较。锁定或会丢失被标签引用的对象时拒绝。三种恢复均可在 CLI/MCP 的动作列表中使用。
 
 - `c.review_versions([a, b, None], box=(0,0,320,240)).save("compare.png")` 按给定顺序看 2 至 6 个版本，保持相同构图和裁切。`None` 对应当前画面。一次返回一张图，不替 Agent 决定保留哪版。
 
@@ -133,6 +135,8 @@ c.broken_stroke([(92, 68), (120, 53), (159, 47)], "#fff1b6", 4, length=16, sprea
 `operations(layer, details=True)` 返回点数、首尾坐标、选区标记及适用的颜色和笔宽，无需展开全部采样。`inspect(id)["points"][:, :2]` 统一读取笔迹中心线、多边形顶点、渐变两端或位图的原点、右上、左下三个定位点。滤镜返回空点列。原有 `args` 与笔触的七列采样仍可用。
 
 `q=c.find(box,layers="ink",size=[1,8],limit=12)` 由上往下找可编辑层的笔迹和多边形，省略 box 查全图。默认按包围盒相交筛选，包含跨界和被遮挡的对象。可组合 kind、原色 color（各 RGB 通道容差 tolerance）、直径 size、源 alpha 乘笔刷不透明度 opacity（均为闭区间）、笔尖 shape、预设 brush（忽略笔刷不透明度，其他参数须一致）。`print(q)` 用行号代替长 ID，`q.ids[i]` 对应 `q.rows[i]`。
+
+加 `since=v` 只查相对旧稿新画或改过参数的对象，按**当前**位置查。已删除、仅图层属性改变的笔不会列出。可用 `c.read(only=ids)` 或 `c.read(without=ids)` 单独核对。
 
 `visible=True` 会逐个临时移除候选并重渲染，返回合成后框内有差异的项、变化像素数及最大通道差。不搜索包围盒外通过滤镜间接影响框内的笔。每次最多检查 32 个候选，普通查询最多 512 个。q.checked 是本页检查数。保持同一版本和条件，以 `offset=q.next` 继续直到 next 为 None。
 

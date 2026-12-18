@@ -996,6 +996,27 @@ class Drawing(Document):
             for k, i, new in changes:
                 self._node(k).blocks[i] = new
 
+    def restore_marks(self, ids, revision, *, remove_new=False):
+        """Restore the recorded operations by ID, keeping current order, layers and tags.
+
+        Each ID must still exist. IDs absent in the old revision are errors unless
+        remove_new=True, which removes only those IDs and respects tag protections.
+        This restores source marks, not the effects of their surroundings.
+        """
+        self._check_owner()
+        self._ordinary()
+        if type(remove_new) is not bool:
+            raise TypeError("remove_new must be a boolean")
+        keys = tuple(dict.fromkeys([ids] if isinstance(ids, str) else ids))
+        old = self._history[revision].state
+        locations = self._locations(keys, state=old, missing=remove_new)
+        saved = {
+            key: old.nodes[layer].blocks[block][offset]
+            for key, (layer, block, offset) in locations.items()
+        }
+        self._check_refs(set(keys).difference(saved))
+        self._modify(keys, lambda mark: saved.get(mark.id), "Restore marks")
+
     def constrain(self, ids, mask):
         """Intersect existing mark selections with a mask without replacing the marks."""
         if mask is None:
