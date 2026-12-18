@@ -61,14 +61,14 @@ button.primary:hover:not(:disabled){background:var(--white);color:black}
 .export{height:29px;font-size:12px;padding:0 13px}
 #page{height:calc(100dvh - 45px)}
 .home{display:flex;align-items:center;flex-direction:column;justify-content:safe center;overflow-y:auto;padding:32px 36px}
-.landing{width:min(1060px,100%);margin:auto 0}
+.landing{width:min(920px,100%);margin:auto 0;padding-top:clamp(0px,calc(12vh - 74px),64px)}
 .brand{gap:10px;justify-content:center;margin:0 0 24px;color:var(--white);font-size:40px;line-height:1.12;letter-spacing:-2px;font-weight:700;font-family:"Segoe UI Variable Display","Segoe UI",Arial,sans-serif}
 .brand .logo{width:45px}
-.composer{display:flex;align-items:center;gap:10px;padding:10px 11px;border:1px solid #787878;background:var(--raised);border-radius:9px;transition:border-color .15s}
+.composer{width:min(720px,100%);margin-inline:auto;padding:16px 14px 12px;border:1px solid var(--outline);background:var(--raised);border-radius:9px;transition:border-color .15s}
 :root[data-theme=light] .composer{border-color:var(--line);box-shadow:0 2px 7px #0000000d,0 0 0 1px #0000000a}
 .composer:focus-within{outline:1px solid var(--ink);outline-offset:-1px}
-.composer textarea{display:block;flex:1;min-width:0;padding:1px 0;height:25px;min-height:25px;font-size:15px;line-height:23px;letter-spacing:.15px}
-.composer .controls{gap:3px;color:var(--soft);flex:none}
+.composer textarea{display:block;width:100%;padding:1px 4px;height:52px;min-height:52px;font-size:15px;line-height:23px;letter-spacing:.15px}
+.composer .controls{margin-top:10px;gap:5px;color:var(--soft)}
 .composer .controls .send{width:31px;height:31px;border-radius:6px;margin-left:6px}
 .controls button:not(.primary){padding:5px;gap:4px;color:var(--soft);font-size:12.5px}
 .controls .square{width:31px;height:31px}
@@ -78,7 +78,7 @@ button.send{width:33px;height:33px;border-radius:50%}
 .actions button{padding:7px 12px;color:var(--ink);gap:9px}
 .actions .line{height:13px;background:var(--line);margin:0}
 kbd{font:11px "Segoe UI",sans-serif;color:var(--dim);letter-spacing:.2px;margin-left:3px}
-.shelf{margin:clamp(38px,6.5vh,68px) 0 0}
+.shelf{margin:clamp(50px,13vh,156px) 0 0}
 .shelf .bar{margin-bottom:10px}
 .shelf .bar>b{font-weight:600;font-size:14px;color:var(--ink)}
 .shelf .square{width:27px;height:27px;color:var(--dim)}
@@ -216,10 +216,6 @@ button.primary:hover:not(:disabled){opacity:.87}
 .brand span{font-style:italic;line-height:1.2;padding-right:5px}
 .blankThumb{aspect-ratio:2.25;border-radius:5px}
 .list .sample img,.list .blankThumb{aspect-ratio:1.59}
-@media(max-width:740px){
- .composer{flex-wrap:wrap;gap:5px}
- .composer .controls{flex-basis:100%;justify-content:flex-end}
-}
 
 .sample .detail{color:var(--text)}
 .gallery.list .blankThumb{width:66px}

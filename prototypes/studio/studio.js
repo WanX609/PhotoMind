@@ -14,8 +14,9 @@ const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catc
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
 hideBar=read('hideBar')==='true'
 showSide=read('showSide',String(showSide))==='true'
-let provider=read('provider','本地演示')
-const agents=['本地演示','Codex','Claude Code','DSH','自定义 API']
+const agents=['离线模式','Codex','Claude Code','DSH','自定义 API']
+let provider=read('provider')
+if(!agents.includes(provider))provider=agents[0]
 const baseGuide='先用 info 查看已有 .impasto 工程。有新建需求时，按用户指定的尺寸调用 create，例如 {"project":"art.impasto","width":1600,"height":1000}。使用相对路径，保留已有原笔和分层。\n\n用 apply 提交修改，base 取 info 或 preview 的 revision。观察和试稿方式由你选择。交付原生工程，并用 export 另存 PNG。'
 const sizes=[['自动',1600,1000],['横向  16:9',1920,1080],['方形  1:1',1080,1080],['竖向  3:4',1200,1600],['横向  4:3',1600,1200]]
 const blend={'source-over':'正常',multiply:'正片叠底',screen:'滤色',overlay:'叠加',darken:'变暗',lighten:'变亮',difference:'差值'}
@@ -56,7 +57,7 @@ function renderHead(){
  head.innerHTML=`<button class="appBtn" data-act="menu" title="PhotoMind 菜单" aria-label="PhotoMind 菜单">${logo}${icon('down',12)}</button><div class="line"></div>
  <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
  ${btn('new','plus','新建或打开','square',20)}<i class="spacer"></i>
- <button class="connection" data-act="agents" title="Agent 连接设置">${icon('link',16)}<span>${provider==='本地演示'?'连接 Agent':esc(provider)+' · 未连接'}</span></button>
+ <button class="connection" data-act="agents" title="Agent 连接设置">${icon('link',16)}<span>${provider==='离线模式'?'连接 Agent':esc(provider)+' · 未连接'}</span></button>
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?'切换浅色':'切换深色','square',18)}
  ${btn('settings','gear','设置','square',18)}
  ${current.layers?`<div class="line"></div><button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
@@ -128,11 +129,11 @@ function home(){
   if(!opened.some(x=>x.sample===i))latest.push({...samples[i],act:'sample:'+i,pos:[22,45,42,35][i]})
  })
  page.innerHTML=`<div class="landing"><h1 class="brand">${logo}<span>PhotoMind</span></h1>
- <div class="composer">${btn('attach','paperclip','添加图像','square',18)}<textarea id="prompt" rows="1" aria-label="创作指令" placeholder="描述你的想法，或拖入图片…" maxlength="2500">${esc(current.draft)}</textarea>
- <div class="controls">
+ <div class="composer"><textarea id="prompt" rows="1" aria-label="创作指令" placeholder="描述你的想法，或拖入图片…" maxlength="2500">${esc(current.draft)}</textarea>
+ <div class="controls">${btn('attach','paperclip','添加图像','square',18)}
  <button data-act="provider">${icon('box',16)}${esc(provider)}${icon('down',12)}</button>
  <button data-act="ratio">${icon('ratio',16)}${sizes[current.ratio][0]}${icon('down',12)}</button>
- ${btn('submit','up','发送创作指令  Enter','send square primary',18)}</div></div>
+ <i class="spacer"></i>${btn('submit','up','发送创作指令  Enter','send square primary',18)}</div></div>
  <section class="shelf"><div class="bar"><b>最近工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
  <div class="gallery ${list?'list':''}">${latest.slice(0,list?latest.length:4).map(s=>`<button class="sample" data-act="${s.act}">${s.thumb?`<img src="${s.thumb}" style="object-position:50% ${s.pos}%" alt="">`:'<div class="checker blankThumb"></div>'}<span class="detail"><span class="cut">${esc(s.title)}</span><small>${s.size.join(' × ')}</small></span></button>`).join('')}</div>
  </section></div>`
@@ -660,7 +661,7 @@ function run(action,el){
   case 'ratioSet':p.ratio=+arg;home();break
 
   case 'menu':menu(el,item('brief','file','工程约定')+item('help','command','快捷键'));break
-  case 'provider':menu(el,'<div class="sectionTitle">首选连接 · 原型</div>'+agents.map((s,i)=>item('agent:'+i,i?i===4?'api':'terminal':'box',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','管理连接'));break
+  case 'provider':menu(el,'<div class="sectionTitle">离线模式支持建画布和快捷操作。<br>此预览仅保存连接偏好，未接入模型。</div>'+agents.map((s,i)=>item('agent:'+i,i?i===4?'api':'terminal':'box',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','管理连接'));break
   case 'settings':connection();break
   case 'help':case 'agents':case 'brief':connection(a);break
   case 'section':connection(arg);break
