@@ -60,23 +60,27 @@ button.primary:hover:not(:disabled){background:var(--white);color:black}
 .connection .dot{width:6px;height:6px;border:1px solid var(--dim);border-radius:50%}
 .export{height:29px;font-size:12px;padding:0 13px}
 #page{height:calc(100dvh - 45px)}
-.home{display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:0 36px 32px}
-/* Keep the composer centered at 44% of the viewport, independent of recent projects. */
+.home{display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:0 36px;container:session / inline-size;font-size:16px}
+/* Size the session column against the available workspace, independently of editor UI. */
 .landing{
- --column:clamp(672px,min(52.5vw,96dvh),1100px);
- width:min(var(--column),100%);container-type:inline-size;
- padding-top:max(42px,calc(44dvh - 46px - var(--column) * .1875))
+ display:grid;grid-template-rows:1fr auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);
+ width:min(40em,100%);height:100%;container-type:inline-size;
 }
-.brand{gap:.26em;justify-content:center;margin:0 0 3.87cqw;color:var(--white);font-size:5.06cqw;line-height:1.15;letter-spacing:-.047em;font-weight:700;font-family:"Segoe UI Variable Display","Segoe UI",Arial,sans-serif}
+@container session (min-width:53.5em){.landing{width:48em}}
+@container session (min-width:90em){.landing{font-size:18.5px}}
+@container session (min-width:120em){.landing{font-size:20px}}
+@media(max-height:900px){.landing{font-size:16px}}
+@media(max-height:760px){.landing{width:min(40em,100%)}}
+.brand{align-self:end;gap:.26em;justify-content:center;margin:0 0 3.87cqw;color:var(--white);font-size:5.06cqw;line-height:1.15;letter-spacing:-.047em;font-weight:700;font-family:"Segoe UI Variable Display","Segoe UI",Arial,sans-serif}
 .brand .logo{width:1.12em}
 .composer{padding:2.38cqw 1.79cqw 1.64cqw;border:1px solid var(--outline);background:var(--raised);border-radius:min(3.125cqw,29px);box-shadow:0 3px 12px #0000000a,0 1px 3px #00000008;transition:border-color .15s}
 :root[data-theme=light] .composer{border-color:#dedede}
 .home .composer:focus-within{border-color:var(--dim)}
-.composer textarea{display:block;width:100%;padding:1px 1cqw;min-height:7.74cqw;max-height:16.67cqw;font-size:min(2.38cqw,21px);line-height:1.5}
+.composer textarea{display:block;width:100%;padding:1px 1cqw;min-height:7.74cqw;max-height:16.67cqw;font-size:1em;line-height:1.5}
 .composer textarea::placeholder{color:var(--dim)}
 .composer .controls{margin-top:1.04cqw;gap:.6cqw;color:var(--soft)}
 .composer .controls .send{width:4.91cqw;height:4.91cqw;border-radius:50%;margin-left:5px}
-.controls button:not(.primary){height:4.61cqw;padding:0 1.19cqw;gap:.9cqw;color:var(--soft);font-size:min(1.94cqw,17px);border-radius:3cqw}
+.controls button:not(.primary){height:4.61cqw;padding:0 1.19cqw;gap:.9cqw;color:var(--soft);font-size:.85em;border-radius:3cqw}
 .controls button[data-act=attach]{padding:0;color:var(--text)}
 .controls .square{width:4.61cqw;height:4.61cqw}
 .landing .square svg{width:56%;height:56%}
@@ -88,13 +92,13 @@ button.send{width:33px;height:33px;border-radius:50%}
 .actions button{padding:7px 12px;color:var(--ink);gap:9px}
 .actions .line{height:13px;background:var(--line);margin:0}
 kbd{font:11px "Segoe UI",sans-serif;color:var(--dim);letter-spacing:.2px;margin-left:3px}
-.shelf{margin:clamp(46px,14vh,230px) 0 0}
+.shelf{align-self:start;margin:clamp(32px,calc(20vh - 110px),150px) 0 0;padding-bottom:24px}
 .shelf .bar{margin-bottom:1.49cqw}
-.shelf .bar>b{font-weight:600;font-size:min(2.08cqw,19px);color:var(--ink)}
+.shelf .bar>b{font-weight:600;font-size:.94em;color:var(--ink)}
 .shelf .square{width:4cqw;height:4cqw;color:var(--dim)}
 .shelf .square.active{color:var(--white);background:var(--field)}
 .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:1.79cqw}
-.sample{font-size:min(1.94cqw,17px);min-width:0;display:flex;align-items:stretch;flex-direction:column;gap:8px;text-align:left;border-radius:0;padding:0}
+.sample{font-size:.85em;min-width:0;display:flex;align-items:stretch;flex-direction:column;gap:8px;text-align:left;border-radius:0;padding:0}
 .sample:hover:not(:disabled){background:none}
 .sample img{display:block;object-fit:cover;width:100%;aspect-ratio:16/9;border-radius:5px;outline:1px solid #7773;outline-offset:-1px;transition:filter .2s,outline-color .2s}
 .sample:hover img{outline-color:#ffffff80;filter:brightness(1.06)}
