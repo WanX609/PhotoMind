@@ -106,7 +106,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    }
    if(dirty(p)||p.closed)throw Error('画布已有新修改，请重新确认任务。')
    Object.assign(p,{running:true,runState:{},lastRun:null,liveSerial:0,runText:text})
-   mount(p);renderHead()
+   mount(p);renderHead();if(current===p)renderStatus()
    const info=await send('agentStart',p,{text,fresh,layer,box:clip(p),attach,guide})
    p.resumed=info.resume
    setText(p,'')
@@ -117,7 +117,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    warn(e)
   }finally{
    p.preparing=false
-   if(!p.running){running=null;mount(p);renderHead();desktop.poll()}
+   if(!p.running){running=null;mount(p);renderHead();if(current===p)renderStatus();desktop.poll()}
   }
  }
  async function steer(p){
@@ -141,8 +141,10 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   while(p.running){
    const visible=current===p&&!document.hidden
    try{
-    const data=await send('agentState',p,{since:p.liveSerial,pixels:visible},null,
-     ()=>current===p&&p.running?p.liveFrame||null:false)
+    // If the frame cannot be transferred, keep the turn and stop control alive.
+    const pixels=visible&&!p.showOriginal&&!failures
+    const data=await send('agentState',p,{since:p.liveSerial,pixels},null,
+     ()=>current===p&&p.running&&!p.showOriginal?p.liveFrame||null:false)
     failures=0
     const state=data.state
     if(state.rejected&&p.runState?.rejected!==state.rejected){
@@ -186,7 +188,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    if(current===p)toast('未写回工程，点任务状态查看副本。')
   }finally{
    releaseFrame(p.liveFrame)
-   Object.assign(p,{running:false,finishing:false,liveFrame:null,liveCount:0,runText:''})
+   Object.assign(p,{running:false,finishing:false,liveFrame:null,liveCount:0,showOriginal:false,runText:''})
    running=null
    mount(p);repaint(p)
    if(current===p){thumbnail(p);rememberPreview(p)}
@@ -195,6 +197,10 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
  }
  function handle(a,p){
   if(!p.native)return false
+  if(a==='agentCompare'){
+   if(p.liveFrame){p.showOriginal=!p.showOriginal;paint();renderStatus()}
+   return true
+  }
   if(a==='agentManual'){
    if($('#taskText'))setText(p,$('#taskText').value)
    dialog.close();handoff(p);return true

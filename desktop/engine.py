@@ -493,7 +493,7 @@ class Studio:
             if not s.path or s.trial or self._fresh(s)["changed"]:
                 raise ConflictError("请先保存并同步工程，已保留现有修改")
             if cmd == "agentInfo":
-                return {"document": s.doc._doc_id}
+                return {"document": s.doc._doc_id, "key": toolbox.agent_key(s)}
             if s.doc.version != s.saved:
                 raise ConflictError("请先保存工程")
             if cmd == "agentDraft":

@@ -496,6 +496,66 @@ def test_tool_controls_target_only_structurally_eligible_layers(desk):
     call(desk, "discard", ticket=trial["ticket"])
 
 
+def test_agent_tools_can_be_shared_selectively_without_crossing_project_boundaries(desk, tmp_path):
+    from impasto import TechniqueBook
+
+    line = [{"op": "stroke", "path": "@path", "color": "red", "size": 6}]
+    with pytest.raises(ValueError, match="先保存"):
+        call(desk, "saveRecipe", name="line", actions=line, scope="agent")
+    master = tmp_path / "画面.impasto"
+    call(desk, "save", dest=master)
+    key = call(desk, "agentInfo")["key"]
+    root = tmp_path / "Agent" / key
+    own = TechniqueBook(tmp_path)
+    own.save("wave", [{"op": "fill", "color": "navy"}])
+    assert call(desk, "toolCatalog")["agent"] == str(root)
+    assert not root.exists()
+    call(desk, "saveRecipe", name="line", actions=line, scope="agent")
+    book = TechniqueBook(root)
+    assert [row["name"] for row in book.catalog()] == ["line"]
+    wave = book.save("wave", line)
+    (root / "techniques" / "bad.json").write_text("not a technique", encoding="utf8")
+    other = Studio(tmp_path)
+    other.request("open", "a", path=master)
+    assert call(other, "agentInfo")["key"] == key
+    records = call(other, "toolCatalog")["saved"]
+    assert [(row["name"], row["scope"]) for row in records] == [
+        ("wave", "workspace"),
+        ("line", "agent"),
+        ("wave", "agent"),
+    ]
+    assert call(other, "readRecipe", scope="agent", name="wave")["revision"] == wave["revision"]
+    draw = {"name": "wave", "revision": wave["revision"], "params": {"path": [[4, 8], [40, 8]]}}
+    trial = call(other, "preview", scope="agent", recipe=draw)
+    assert rgba(trial["image"])[8, 20].tolist() == [255, 0, 0, 255]
+    call(other, "discard", ticket=trial["ticket"])
+    assert own.describe("wave", source=True)["actions"][0]["color"] == "navy"
+    assert Canvas.open(master).version == other.sessions["a"].doc.version
+    call(other, "save", dest=tmp_path / "画面2.impasto")
+    assert call(other, "agentInfo")["key"] != key
+    assert [x["scope"] for x in call(other, "toolCatalog")["saved"]] == ["workspace"]
+
+
+def test_agent_tool_catalog_does_not_follow_a_redirected_directory(desk, tmp_path):
+    call(desk, "save", dest=tmp_path / "sample.impasto")
+    key = call(desk, "agentInfo")["key"]
+    home = tmp_path / "Agent"
+    home.mkdir()
+    destination = tmp_path / "other"
+    destination.mkdir()
+    if home.drive:
+        # Windows junctions exercise the same redirect without requiring Developer Mode.
+        import _winapi
+
+        _winapi.CreateJunction(str(destination), str(home / key))
+    else:
+        (home / key).symlink_to(destination, target_is_directory=True)
+    assert call(desk, "toolCatalog")["ignored"] == ["agent"]
+    with pytest.raises(ValueError, match="链接"):
+        call(desk, "saveRecipe", name="x", actions=[{"op": "fill", "color": "red"}], scope="agent")
+    assert not (destination / "techniques").exists()
+
+
 def test_invalid_tool_data_stays_inert_and_cannot_replace_a_draft(desk, tmp_path):
     doc = desk.sessions["a"].doc
     prior = doc.version

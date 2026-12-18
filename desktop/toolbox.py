@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
@@ -25,7 +26,27 @@ LIBRARY = frozenset(
 OBSERVATIONS = ("sample", "palette", "probe", "find", "history", "summary", "try_brushes")
 
 
+def agent_key(session):
+    """A document and its location share a single identity for threads and recipes."""
+    if not session or not session.path:
+        raise ValueError("请先保存工程")
+    path = str(session.path)
+    if session.path.drive:
+        path = path.upper()
+    identity = path + "\0" + session.doc._doc_id
+    return hashlib.sha256(identity.encode("utf8")).hexdigest()[:24].upper()
+
+
+def agent_folder(workspace, session):
+    root = workspace / "Agent" / agent_key(session)
+    if root.resolve() != root:
+        raise ValueError("Agent 工具目录不可使用链接")
+    return root
+
+
 def book_for(workspace, session, scope=None):
+    if scope == "agent":
+        return TechniqueBook(agent_folder(workspace, session))
     if scope not in (None, "workspace", "project"):
         raise ValueError("未知的工具位置")
     folder = session.path.parent if session and session.path else None
@@ -41,6 +62,14 @@ def library(workspace, session, cmd, body, path):
         scopes = ["project", "workspace"] if project and project != workspace else ["workspace"]
         records = []
         ignored = []
+        agent = None
+        if project:
+            try:
+                agent = agent_folder(workspace, session)
+                if agent.is_dir():
+                    scopes.append("agent")
+            except (OSError, ValueError, RuntimeError):
+                ignored.append("agent")
         for origin in scopes:
             try:
                 book = book_for(workspace, session, origin)
@@ -54,6 +83,7 @@ def library(workspace, session, cmd, body, path):
             "saved": records,
             "ignored": ignored,
             "workspace": str(workspace),
+            "agent": str(agent) if agent else None,
             "project": str(project) if project and project != workspace else None,
             "actions": sorted(ACTIONS - {"use"}),
             "portable": sorted(PORTABLE),
@@ -69,6 +99,8 @@ def library(workspace, session, cmd, body, path):
         if source.suffix.lower() != ".json":
             raise ValueError("请选择 JSON 绘画工具")
         return {"name": source.stem, **TechniqueBook.read_file(source)}
+    if cmd == "saveRecipe" and scope == "agent":
+        agent_folder(workspace, session).mkdir(exist_ok=True, parents=True)
     book = book_for(workspace, session, scope)
     if cmd == "readRecipe":
         tool = book.describe(body["name"], source=True)

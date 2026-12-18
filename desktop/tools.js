@@ -201,7 +201,8 @@ globalThis.photoMindTools=(()=>{
  }
 
  const button=(op,label,sym='',cls='')=>`<button type="button" class="${cls}" data-tool="${op}">${sym?icon(sym,15):''}${label}</button>`
- const sourceName=scope=>scope==='project'?'工程工具':'个人工具'
+ const sources={workspace:'个人工具',project:'工程工具',agent:'本工程的 Agent'}
+ const sourceName=scope=>sources[scope]
  function builtin(op,meta,p){
   const observe=meta.observe.includes(op)
   const group=groups.find(g=>Object.hasOwn(g[2],op))||['其他','command']
@@ -379,7 +380,8 @@ globalThis.photoMindTools=(()=>{
   function specEditor(entry,init){
    serial++;chosen=entry;edited=true
    const scope=init.scope||entry?.scope|| (catalog.project?'project':'workspace')
-   const location=`<label>保存位置<select id="toolScope">${option('workspace','个人工具',scope)}${catalog.project?option('project','工程工具',scope):''}</select></label>`
+   const choices=Object.keys(sources).filter(k=>catalog[k]).map(k=>option(k,sourceName(k),scope))
+   const location=`<label>保存位置<select id="toolScope">${choices.join('')}</select></label>`
    body.innerHTML=`<main><div class="toolTitle">${icon('edit',20)}<h2>${init.title}</h2></div>
     <div class="toolFields">
      ${input('toolName','名称',init.name,'text','maxlength="64" required')}

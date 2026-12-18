@@ -259,10 +259,11 @@ function init(p,name,w,h,layers,cover='',desc='打开工程',brief=''){
  record(desc,p);p.saved=p.history[0]
  pane='layers';activate(p)
 }
-async function openSample(i){
- if(desktop)return desktop.openSample(i)
+async function openSample(i,brief=''){
+ if(desktop)return desktop.openSample(i,brief)
  const existing=opened.find(p=>p.sample===i)
  if(existing){
+  if(brief&&!existing.cmd)existing.cmd=brief
   if(!tabs.includes(existing))tabs.push(existing)
   activate(existing)
   return
@@ -271,7 +272,7 @@ async function openSample(i){
  p.name=s.title
  try{
   const layers=await Promise.all(s.layers.map(async ([name,url])=>layer(name,await pic(url))))
-  if(tabs.includes(p))init(p,s.title,...s.size,layers,s.thumb,'打开工程')
+  if(tabs.includes(p))init(p,s.title,...s.size,layers,s.thumb,'打开工程',brief)
  }catch{tabs.splice(tabs.indexOf(p),1);toast('工程未能读取')}
 }
 function valid(w,h){return Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w<=8192&&h<=8192&&w*h<=16000000}
@@ -914,7 +915,7 @@ function settingsPage(){
  }else{
   const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
     '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['临时取色','Alt + 单击'],['默认前景色和背景色','D'],['平移画布','空格 + 拖动'],['放大 / 缩小','Ctrl + / Ctrl −'],['取消本次操作','Esc'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
-  if(desktop)keys['编辑器'].push(['选画笔','画布上单击右键'],['试画与原图对比','\\'])
+  if(desktop)keys['编辑器'].push(['选画笔','画布上单击右键'],['试画或实时预览与原稿对比','\\'])
  if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['工具库','Ctrl K'])
   keys['常用'].push(['打开设置','Ctrl ,'])
   content=Object.entries(keys).map(([title,items])=>'<h3>'+title+'</h3>'+items.map(([label,key])=>`<div class="prefrow">${label}<kbd>${key}</kbd></div>`).join('')).join('')
@@ -1025,10 +1026,17 @@ function submit(){
    return
   }
   const i=samples.findIndex(s=>text.includes(s.title))
-  if(i>=0&&/打开|查看/.test(text))return openSample(i)
+  if(i>=0&&/^(?:请)?(?:打开|查看)/.test(text)){
+   const rest=text.split(samples[i].title).slice(1).join('').replace(/[\s」”》"，,。！!]/g,'')
+   return openSample(i,rest?text:'')
+  }
   const size=text.match(/(\d{1,5})\s*[xX×*]\s*(\d{1,5})/),preset=sizes[p.ratio]
-  const name=text.match(/(?:叫作?|命名为?|名为)\s*[“「"]?([^”」"，,。 ]+)/)?.[1]||'未命名工程'
-  create(name,...(size?[+size[1],+size[2]]:preset.slice(1)),text.includes('透明')?'透明':text.includes('黑色')?'黑色':'白色',/^(?:请)?(?:创建|新建|建立|打开)(?!.*(?:画一|绘制|帮我画))/.test(text)?'':text)
+  const name=text.match(/(?:叫作?|命名为?|名为)\s*[“「"]?([^”」"，,。；;\s]+)[”」"]?/)
+  // Consume only unambiguous canvas setup. Keep the complete instruction for the Agent.
+  const setup=text.replace(name?.[0]||'','').replace(size?.[0]||'','').replace(/[\s，,。！!]/g,'')
+  const blank=/^(?:请)?(?:创建|新建|建立|打开)(?:一[个张幅]|空白|画布|画板|项目|工程|透明|黑色|白色|背景|像素|px|的)*$/i.test(setup)
+  const color=text.match(/(透明|黑色|白色)(?:的)?(?:画布|背景|底色)|(?:背景|底色)(?:为|是|用)?(透明|黑色|白色)/)
+  create(name?.[1]||'未命名工程',...(size?[+size[1],+size[2]]:preset.slice(1)),color?.[1]||color?.[2]||'白色',blank?'':text)
  }else{
   if(p.running)return desktop.creation.steer(p)
   const kind={'新建图层':'add','去色':'gray','水平翻转':'mirror','适应窗口':'fit','撤销':'undo','重做':'redo','导出':'export','导出 PNG':'export','复制图层':'duplicate'}[text]
@@ -1269,9 +1277,12 @@ document.addEventListener('keydown',e=>{
   if(!space){space=true;$('#viewport').updateCursor()}
   return
  }
- if(k==='\\'&&current.trial){
+ if(k==='\\'&&(current.trial||current.liveFrame)){
   e.preventDefault()
-  if(!e.repeat&&!current.accepting)$('#techCompare input').click()
+  if(!e.repeat&&!current.accepting){
+   if(current.liveFrame)run('agentCompare')
+   else $('#techCompare input').click()
+  }
   return
  }
  if(k==='d'){bg='#ffffff';setFG('#000000');return}

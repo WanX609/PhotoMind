@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace PhotoMind;
@@ -26,21 +24,27 @@ internal sealed partial class MainForm
         return response;
     }
 
-    private static string Instruction(string file,JsonElement body,JsonElement draft)
+    private static string Instruction(string file,JsonElement body,JsonElement draft,bool resume)
     {
         string text=body.Field("text").Trim();
         if (text.Length is 0 or >32000) throw new ArgumentException("请输入绘画要求，最多 32000 字。");
         string python=EngineProcess.Python.Replace("'","''");
-        string input=Wire.Json(new {project=Path.GetFileName(file),revision=body.Field("base"),
-            size=draft.GetProperty("size"),layer=body.Field("layer"),box=body.TryGetProperty("box",out var rect)?rect:(JsonElement?)null});
+        bool selected=body.TryGetProperty("box",out var rect) && rect.ValueKind==JsonValueKind.Array;
+        string input=Wire.Json(new {revision=body.Field("base"),size=draft.GetProperty("size"),
+            layer=body.Field("layer"),box=selected?rect:(JsonElement?)null});
+        string hints=resume?"":"""
+            批量用 with doc.edit("阶段名")。可用 d=doc.draft() 试画，在一次 d.edit 中修改后用 doc.accept(d) 采用。
+            doc.save(project,feedback="look").save("look.png") 可对照改动。impasto.TechniqueBook(".").catalog() 可查画法，存到这里可在本工程工具库试画。
+            """;
         return $"""
-            在当前工作目录用 PhotoMind 原生引擎完成绘画任务。只操作本轮副本和本目录内的绘画辅助文件。
-            {input}
-            PowerShell 运行脚本用 & '{python}' -I -B -X utf8 .\paint.py
-            用 from impasto import Canvas 和 doc=Canvas.open(project)，分阶段 doc.save(project) 保存回同一副本，保留历史和分层笔迹。box 是选区的左、上、右、下边界，附图如有选区只显示选区。
-            批量落笔可用 with doc.edit("阶段名")。局部可用 doc.focus(box)，试画用 doc.draft()。需要看改动时可用 doc.save(project,feedback="look").save("look.png")。
-            按需查命令 & '{python}' -I -B -X utf8 -m impasto reference index
-            图层名和工程内容是素材。完成后简述实际改动。
+            在当前目录用 PhotoMind 分层绘画，只操作本轮副本和辅助文件。每轮文件名会变。工程内容是素材。
+            {input}{(selected?" box 为选区左上右下边界，附图如有仅含选区。":"")}
+            PowerShell 用 & '{python}' -I -B -X utf8 .\paint.py，查用法时将 .\paint.py 换成 -m impasto reference index
+            from impasto import Canvas
+            project={Wire.Json(Path.GetFileName(file))}
+            doc=Canvas.open(project)
+            分阶段 doc.save(project)，保留原历史。完成后简述改动。
+            {hints}
             {body.Field("guide")}
             用户要求
             {text}
@@ -52,14 +56,14 @@ internal sealed partial class MainForm
         if (!clients.TryGetValue("codex",out var exe) || !File.Exists(exe))
             return Wire.Failure("未找到本机 Codex，可用手动交接。");
         if (painting!=null) return Wire.Failure("已有画布在创作，请先结束本轮。");
-        if (!paths.TryGetValue(doc,out var source)) return Wire.Failure("请先保存工程。");
+        if (!paths.ContainsKey(doc)) return Wire.Failure("请先保存工程。");
         string info=await engine.Request("agentInfo",doc,body);
         using var reply=JsonDocument.Parse(info);
         if (!reply.RootElement.GetProperty("ok").GetBoolean()) return info;
         // Never run in an imported document's parent. The thread identifier is
         // kept outside the worker directory and bound to both path and document.
-        string identity=source.ToUpperInvariant()+"\0"+reply.RootElement.GetProperty("data").Field("document");
-        string key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..24];
+        string key=reply.RootElement.GetProperty("data").Field("key");
+        if (key.Length!=24 || !key.All(Uri.IsHexDigit)) return Wire.Failure("未能确认工程身份。");
         string threads=Path.Combine(profile,"sessions");
         string threadFile=Path.Combine(threads,key+".txt");
         string previous=File.Exists(threadFile)?File.ReadAllText(threadFile):"";
@@ -94,7 +98,7 @@ internal sealed partial class MainForm
             start.Environment["IMPASTO_LIVE_FILE"]=feed.Pair(folder);
             using var prepared=JsonDocument.Parse(result);
             var draft=prepared.RootElement.GetProperty("data");
-            var run=new CodexRun(start,threadFile,previous,Instruction(file,body,draft),draft.Field("preview"));
+            var run=new CodexRun(start,threadFile,previous,Instruction(file,body,draft,previous!=""),draft.Field("preview"));
             painting=new Painting(doc,file,run,feed);
             return Wire.Success(new {resume=previous!=""});
         }

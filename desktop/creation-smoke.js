@@ -27,11 +27,24 @@
  try{
   await wait(()=>desktop.canLaunch('Codex')&&$('#prompt'),'installed Codex',11000)
   provider='Codex';method='cli'
+  log.steps.push('local setup')
+  type('#prompt','创建 108 × 84 透明画布，命名为海报')
+  await wait(()=>current.native&&current.name==='海报','blank canvas',10000)
+  assert(!current.cmd&&!dialog.open&&current.layers.length===1,'local request triggered a model')
+  desktop.close(current,true)
+  const editSample='打开海岬灯塔，在海面上加一艘帆船。'
+  type('#prompt',editSample)
+  await wait(()=>dialog.open&&$('#taskText'),'sample instructions',16000)
+  assert(current.sample===0&&$('#taskText').value===editSample&&!current.path,'lost sample request')
+  click('dismiss')
+  desktop.close(current,true)
   log.steps.push('confirm')
-  type('#prompt','请画一片海，384 × 256，命名为「水面」。')
+  const prompt='请新建 384 × 256 的工程，命名为「水面」，请画一片海，海面有黑色的礁石。'
+  type('#prompt',prompt)
   await wait(()=>dialog.open&&$('#taskText'),'confirmation',5000)
   const p=current
   assert(!p.path&&!p.running&&p.w===384&&p.h===256,'unexpected pre-confirm save')
+  assert($('#taskText').value===prompt&&getColor()[0]===255,'lost instruction or wrong background')
   assert(!$('#taskPreview').checked&&!$('#taskGuide').checked,'unexpected blank canvas attachment')
   await capture('creation-confirm')
   const base=p.revision
@@ -48,6 +61,11 @@
   log.preview=getColor()
   assert(log.preview[0]===30&&p.revision===base,'preview must not change original')
   assert($('.agentbox').scrollWidth<=$('.agentbox').clientWidth+1,'command overflow')
+  log.steps.push('compare')
+  click('agentCompare')
+  assert(getColor()[0]===255&&p.revision===base,'show source without changing history')
+  $('#viewport').dispatchEvent(new KeyboardEvent('keydown',{key:'\\',bubbles:true,cancelable:true}))
+  assert(!p.showOriginal&&getColor()[0]===30,'return to live preview')
   log.steps.push('switch')
   activate(tabs[0]);assert(isSession(current),'switch out')
   activate(p);assert(p.running&&$('.stopTask')&&!$('.stopTask').hidden,'switch back')
@@ -66,6 +84,19 @@
   assert(isSession(current),'return home')
   const next=await desktop.open('recentOpen',{path},{path})
   assert(next.revision===before,'reopen')
+  log.steps.push('shared technique')
+  click('toolShelf')
+  await wait(()=>$('#toolDetail h2')?.textContent==='SeaLight','Agent technique',7000)
+  assert($('#toolList').textContent.includes('本工程的 Agent'),'show origin')
+  await capture('creation-tools')
+  $('#toolDetail [data-tool=derive]').click()
+  assert($('#toolScope').value==='agent','derive tool scope')
+  $('#toolScope').value='workspace'
+  $('#toolName').value='SeaLightCopy'
+  $('#toolDetail [data-tool=save]').click()
+  await wait(()=>$('#toolDetail h2')?.textContent==='SeaLightCopy','save to personal tools',7000)
+  click('dismiss')
+  assert(next.revision===before,'tool library edited painting')
   log.steps.push('resume')
   next.rect=[10,24,144,88]
   type('#cmd','继续修改第二版，在选区里补一朵云。')
@@ -77,12 +108,13 @@
   await started(next)
   assert(next.resumed,'missing thread')
   await frame(next)
+  click('agentCompare')
   log.steps.push('interrupt')
   click('agentStop')
   await wait(()=>!next.running,'interrupt',19000)
   log.second=snapshot(next)
   assert(next.lastRun.title==='已停止'&&next.revision!==before,'interrupted checkpoint')
-  assert(next.layers.at(-1).name==='Cloud'&&!dirty(next),'saved interrupted paint')
+  assert(next.layers.at(-1).name==='Cloud'&&!dirty(next)&&!next.showOriginal&&!next.liveFrame,'saved interrupted paint')
   const revision=next.revision
   log.steps.push('no-op')
   type('#cmd','观察即可，不需要修改。')

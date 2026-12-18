@@ -69,6 +69,18 @@ class Fixture(BaseHTTPRequestHandler):
         ) + len(outputs)
         print(f"Test response {stage}", flush=True)
         self.server.stages.add(stage)
+        if stage in (0, 3):
+            turn = next(
+                part["text"]
+                for row in request["input"]
+                if row.get("role") == "user"
+                for part in row["content"]
+                if file in part.get("text", "")
+            )
+            assert f'project="{file}"' in turn and "doc.save(project)" in turn
+            assert ("TechniqueBook" in turn) == (stage == 0)
+            assert ("box 为选区" in turn) == (stage == 3)
+            self.server.prompt_lengths[stage] = len(turn)
         images = [
             part["image_url"]
             for row in request["input"]
@@ -121,12 +133,21 @@ class Fixture(BaseHTTPRequestHandler):
                 time.sleep(0.8)
             elif stage == 1:
                 self.server.steered = "再加一笔亮色" in transcript
-                edit = "c.layer('Light');c.stroke([(90,150),(280,170)],'gold',14)"
+                edit = (
+                    "c.layer('Light');d=c.draft();d.stroke([(90,150),(280,170)],'gold',14);"
+                    "c.accept(d);"
+                    "from impasto import TechniqueBook;"
+                    "TechniqueBook('.').save('SeaLight',[dict(op='stroke',path='@path',color='gold',size=14)])"
+                )
             elif stage == 6:
                 edit = "c.layer('Foam');c.stroke([(178,190),(209,205)],'white',8)"
             else:
                 self.server.resumed = "继续修改第二版" in transcript and "请画一片海" in transcript
-                edit = "c.layer('Cloud');c.stroke([(120,40),(205,44)],'white',24)"
+                edit = (
+                    "from impasto import TechniqueBook;"
+                    "assert [x['name'] for x in TechniqueBook('.').catalog()]==['SeaLight'];"
+                    "c.layer('Cloud');c.stroke([(120,40),(205,44)],'white',24)"
+                )
             python = str(APP / "runtime" / "python.exe").replace("'", "''")
             script = (
                 f"from impasto import Canvas;p='{file}';c=Canvas.open(p);"
@@ -163,6 +184,7 @@ class Fixture(BaseHTTPRequestHandler):
 def check():
     with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
         server.stages = set()
+        server.prompt_lengths = {}
         server.external = False
         server.failed = server.steered = server.resumed = server.fresh = server.crop = False
         server.closed = threading.Event()
@@ -191,6 +213,8 @@ def check():
         print(report["steps"], flush=True)
         assert result.returncode == 0 and report["ok"], report
         assert server.stages == set(range(8)) and not server.failed and server.external
+        print(f"Input characters by stage {server.prompt_lengths}")
+        assert server.prompt_lengths[3] < server.prompt_lengths[0]
         assert server.steered and server.resumed and server.fresh, vars(server).keys()
         assert server.crop, "Expected a 144 × 88 crop of the saved version"
         original = Path(report["path"])

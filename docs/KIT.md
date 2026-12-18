@@ -4,6 +4,8 @@
 
 桌面版按 **Ctrl K** 打开[工具库](../desktop/README.md#工具库)。可直接导入[鎏金勾线.json](../examples/techniques/鎏金勾线.json)。手动安装、SDK、CLI 和 MCP 共用 `impasto.technique.1` 这一种文件格式。个人和工程目录可以有同名工具，预览和导出都会核对所选来源及版本。
 
+在桌面里发起 Codex 创作时，工作目录按工程身份和路径隔离。Agent 在这个目录用 `TechniqueBook(".")` 保存的画法，会显示在当前工程工具库的「本工程的 Agent」下。可试画、导出，或另存到个人工具。反过来，用户也可以把某一项个人工具另存到「本工程的 Agent」，再让 Agent 用 `TechniqueBook(".").catalog()` 发现并复用。只收录经过校验的技法文件，脚本不会加入工具库。
+
 发布者可以从一个可信的 Python 函数开始。下面的例子在主笔旁沿原路径再画一道高光。
 
 ```python

@@ -89,7 +89,7 @@ globalThis.photoMind=(()=>{
   if(c.width!==p.w||c.height!==p.h){c.width=p.w;c.height=p.h}
   const ctx=c.getContext('2d')
   ctx.clearRect(0,0,p.w,p.h)
-  if(p.liveFrame){ctx.drawImage(p.liveFrame,0,0,p.w,p.h);return}
+  if(p.liveFrame&&!p.showOriginal){ctx.drawImage(p.liveFrame,0,0,p.w,p.h);return}
   ctx.drawImage(p.trial&&p.showTrial?p.trial.image:p.frame,0,0)
   for(const stroke of p.ink)trace(ctx,stroke)
   if(gesture?.native&&gesture.p===p&&gesture.t!=='move')trace(ctx,gesture)
@@ -186,11 +186,18 @@ globalThis.photoMind=(()=>{
  function create(name,w,h,color,brief){
   return open('new',{width:w,height:h,background:color==='透明'?null:color==='白色'?'white':'black'},{title:name,brief,submit:!!brief})
  }
- function openSample(i){
+ function openSample(i,brief=''){
   const prior=tabs.find(q=>q.sample===i)
-  if(prior){activate(prior);return Promise.resolve(prior)}
+  if(prior){
+   activate(prior)
+   if(brief){
+    if(prior.cmd||prior.running)toast('画布里已有指令，新的要求保留在主会话。')
+    else{prior.cmd=brief;$('#cmd').value=brief;creation.offer(prior)}
+   }
+   return Promise.resolve(prior)
+  }
   const s=samples[i]
-  return open('sample',{name:s.key},{title:s.title,sample:i})
+  return open('sample',{name:s.key},{title:s.title,sample:i,brief,submit:!!brief})
  }
  async function files(list){
   for(const file of list){
@@ -199,7 +206,7 @@ globalThis.photoMind=(()=>{
      const data=await createImageBitmap(file)
      if(!valid(data.width,data.height))throw Error('图像过大')
      const pixels=surface(data.width,data.height,data).toDataURL();data.close()
-     await open('paste',{image:pixels},{title:'粘贴图像'});continue
+     await open('paste',{image:pixels},{title:'粘贴图像',brief:current.draft});continue
     }catch(e){printError(e);continue}
    }
    await open('drop',{},{file,brief:current.draft})
@@ -511,7 +518,11 @@ globalThis.photoMind=(()=>{
  const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index},valid)
  const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision},valid)
  function status(p){
-  if(p.running)return p.liveFrame?'实时预览 · '+p.liveCount.toLocaleString('zh-CN')+' 个绘制动作':'等待画面更新'
+  if(p.running){
+   if(!p.liveFrame)return '等待画面更新'
+   const label=p.showOriginal?'原稿 · 返回实时预览':p.liveCount.toLocaleString('zh-CN')+' 个绘制动作 · 对比原稿'
+   return `<button data-act="agentCompare" title="切换原稿与实时预览  \\" aria-pressed="${!!p.showOriginal}">${label}</button>`
+  }
   if(p.external)return '<button class="external" data-act="resolve">磁盘版本已变化</button>'
   if(p.pending)return '正在处理…'
   return `${p.layers.reduce((n,l)=>n+l.count,0).toLocaleString('zh-CN')} 个绘制动作　·　${p.index+1} / ${p.history.length} 版本`
