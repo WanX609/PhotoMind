@@ -127,6 +127,9 @@ globalThis.photoMindLive=(()=>{
   try{
    const result=await desktop.send(cmd,null,{
     ...params,since:p?.version||0,pixels:!!(p&&visible&&p===current&&!p.paused)
+   },null,data=>{
+    if(ticket!==epoch||p!==liveTab||!p||p.paused||current!==p)return false
+    return p.target===data.shot?.id?p.image:null
    })
    if(ticket===epoch)accept(result)
   }catch(err){
@@ -146,6 +149,7 @@ globalThis.photoMindLive=(()=>{
   }
  }
  function reset(p){
+  if(p.image){p.image.width=1;p.image.height=1}
   p.image=null;p.shot=null;p.version=0;p.paused=false;p.fit=true;p.dx=p.dy=0
  }
  function follow(target){

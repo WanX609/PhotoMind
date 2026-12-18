@@ -15,10 +15,10 @@ globalThis.photoMind=(()=>{
  const formats=['png','psd','ora','jpg','webp','tiff']
  const printError=e=>toast(e.message||String(e))
  const idle=p=>!p.pending&&!p.checking&&!p.replaying&&!gesture
- function send(cmd,p,body={},file=null){
+ function send(cmd,p,body={},file=null,pixelTarget=null){
   const id=++counter,packet={id,cmd,doc:p?.id||0,body:{base:p?.revision,...body}}
   return new Promise((resolve,reject)=>{
-   waiting.set(id,{resolve,reject})
+   waiting.set(id,{resolve,reject,pixelTarget})
    try{
     if(file)port.postMessageWithAdditionalObjects(packet,[file])
     else port.postMessage(packet)
@@ -29,11 +29,17 @@ globalThis.photoMind=(()=>{
  port.addEventListener('sharedbufferreceived',e=>{
   const buffer=e.getBuffer(),packet=e.additionalData
   try{
-   const [w,h]=packet.result.data.image
-   const image=new ImageData(new Uint8ClampedArray(buffer),w,h)
-   const canvas=surface(w,h)
-   canvas.getContext('2d').putImageData(image,0,0)
-   packet.result.data.image=canvas
+   // Only current replay or live frames can reuse a canvas. Copy the shared
+   // memory synchronously before releasing it, and skip superseded requests.
+   const data=packet.result.data,[w,h]=data.image
+   const target=waiting.get(packet.id)?.pixelTarget?.(data)
+   if(target===false)data.image=null
+   else{
+    const canvas=target||surface(w,h)
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buffer),w,h),0,0)
+    data.image=canvas
+   }
   }catch(error){packet.result={ok:false,error:error.message}}
   finally{port.releaseBuffer(buffer)}
   resolvePacket(packet)
@@ -84,6 +90,9 @@ globalThis.photoMind=(()=>{
   for(const stroke of p.ink)trace(ctx,stroke)
   if(gesture?.native&&gesture.p===p&&gesture.t!=='move')trace(ctx,gesture)
  }
+ function releaseFrame(canvas){
+  if(canvas instanceof HTMLCanvasElement){canvas.width=1;canvas.height=1}
+ }
  function updatePixels(p,image,box){
   const [x,y]=box||[0,0],ctx=p.frame.getContext('2d')
   ctx.clearRect(x,y,image.width,image.height)
@@ -100,10 +109,17 @@ globalThis.photoMind=(()=>{
   })
   const full=sample?pic(sample.key+'/art.webp'):data.image||preview
   const [pixels,images]=await Promise.all([full,Promise.all(layerImages)])
-  if(p.closed)return
-  if(!p.frame||w!==p.w||h!==p.h){p.frame=surface(w,h);p.fit=true}
-  if(pixels instanceof HTMLCanvasElement&&!data.box)p.frame=pixels
-  else if(pixels)updatePixels(p,pixels,data.box)
+  if(p.closed){releaseFrame(pixels);return}
+  const resized=!p.frame||w!==p.w||h!==p.h
+  if(resized)p.fit=true
+  if(pixels!==p.frame){
+   const replace=pixels instanceof HTMLCanvasElement&&!data.box
+   if(resized||replace){
+    releaseFrame(p.frame)
+    p.frame=replace?pixels:surface(w,h)
+   }
+   if(pixels&&!replace)updatePixels(p,pixels,data.box)
+  }
   const depths=new Map()
   const layers=data.layers.map((l,i)=>{
    const depth=l.parent?(depths.get(l.parent)||0)+1:0
@@ -367,7 +383,7 @@ globalThis.photoMind=(()=>{
   send('close',p).catch(printError)
   if(current===p)activate(tabs.find(q=>q.id===p.returnTo)||tabs[Math.min(at,tabs.length-1)])
   else{renderHead();if(isSession(current))home()}
-  p.frame.width=p.frame.height=1;p.frame=null;p.layers=null
+  releaseFrame(p.frame);p.frame=null;p.layers=null
  }
  function leaving(p){
   if(p.panel)hidePanel(p)
@@ -417,19 +433,12 @@ globalThis.photoMind=(()=>{
   const pending=pendingFrames.get(canvas)
   if(pending)await pending.catch(()=>{})
   if(!valid())return
-  const task=send(cmd,p,args)
+  const task=send(cmd,p,args,null,()=>valid()?canvas:false)
   pendingFrames.set(canvas,task)
   let data
   try{data=await task}
   finally{if(pendingFrames.get(canvas)===task)pendingFrames.delete(canvas)}
-  if(!valid())return
-  const frame=data.image
-  if(canvas.width!==frame.width||canvas.height!==frame.height){
-   canvas.width=frame.width;canvas.height=frame.height
-  }
-  const ctx=canvas.getContext('2d')
-  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(frame,0,0)
-  return data.label
+  if(valid())return data.label
  }
  function galleryPlayer(tape,canvas){
   const worker=new Worker('replay-worker.js')
@@ -639,6 +648,7 @@ globalThis.photoMind=(()=>{
   if(!p.trial)return
   const trial=p.trial
   p.trial=null;p.showTrial=false
+  if(trial.image!==p.frame)releaseFrame(trial.image)
   send('discard',p,{ticket:trial.ticket}).catch(()=>{})
   if(current===p)draw(p,$('#art'))
  }
@@ -746,6 +756,7 @@ globalThis.photoMind=(()=>{
    const result=await send('preview',p,body)
    const image=result.image
    if(p.panelSeq!==ticket||p!==current||!p.panel){
+    releaseFrame(image)
     if(!p.closed)send('discard',p,{ticket:result.ticket}).catch(()=>{})
     return
    }
