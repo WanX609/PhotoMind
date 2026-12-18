@@ -303,3 +303,34 @@ def export(
         raise ValueError("cannot replace an editable project with an export")
     publish(path, lambda output: plan.write(output, quality), overwrite)
     return plan.report
+
+
+def deliver(doc, folder, *, policy="strict"):
+    """Publish a PSD, its exact reference render and editable history as one new folder."""
+    import os
+    import shutil
+
+    from .storage import save
+
+    plan = Plan(doc, "psd", doc.version, None, policy, None)
+    if not plan.report["ready"]:
+        raise ExportError(plan.report)
+    target = Path(folder)
+    if not target.name or target.name == ".." or os.path.lexists(target):
+        raise FileExistsError(f"choose a new delivery folder: {target}")
+    # Inherit the destination's permissions. Never put a new owner or the staging
+    # filename in this canvas's autosave, version guard or live viewer.
+    stage = target.with_name(f".photomind-{uid()}.tmp")
+    stage.mkdir()
+    names = {ext: f"{target.name}.{ext}" for ext in ("psd", "png", "impasto")}
+    try:
+        publish(stage / names["psd"], lambda f: plan.write(f, 95), False)
+        publish(stage / names["png"], lambda f: plan.composite().save(f, "PNG"), False)
+        save(doc.draft(), stage / names["impasto"])
+        if os.path.lexists(target):
+            raise FileExistsError(f"delivery folder already exists: {target}")
+        stage.rename(target)
+    except BaseException:
+        shutil.rmtree(stage, ignore_errors=True)
+        raise
+    return {"revision": plan.revision, "files": names, "psd": plan.report}

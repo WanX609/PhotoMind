@@ -337,7 +337,13 @@
   for (const fmt of ['psd','png','ora','webp','tiff','jpg']) {
    act('export');act('deliver:'+fmt);await p.queue
   }
-  assert(!dirty(p)&&p.revision===revision,'export modified canvas')
+  const savedPath=p.path
+  act('export');act('deliver:bundle');await p.queue
+  const destination=$('.deliveryPath')?.textContent
+  assert(destination&&destination===await desktop.send('openBundle',p),'delivery location')
+  if($('[data-act=openPSD]'))assert((await desktop.send('openPSD',p)).endsWith(p.name+'.psd'),'open in Photoshop')
+  act('dismiss')
+  assert(!dirty(p)&&p.revision===revision&&savedPath===p.path,'export modified canvas')
   act('handoff')
   const shortBrief=$('#copyText').value
   assert(shortBrief.includes('-m impasto info')&&shortBrief.includes(p.path)&&$('#shareMcp').hidden,'CLI project handoff')

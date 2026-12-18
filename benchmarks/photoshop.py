@@ -74,9 +74,13 @@ def run():
     out = Path(".artifacts/photoshop") / uuid4().hex[:10]
     tutorial = runpy.run_path("examples/canopy.py")
     doc = tutorial["run"](out)
-    doc.export(out / "canopy.psd")
+    delivery = out / "canopy"
+    doc.deliver(delivery, revision=doc.version)
+    np.testing.assert_array_equal(image(delivery / "canopy.png"), doc.read())
+    native = type(doc).open(delivery / "canopy.impasto")
+    assert native.version == doc.version and native.history() == doc.history()
     target = out / "verify.psd"
-    shutil.copyfile(out / "canopy.psd", target)
+    shutil.copyfile(delivery / "canopy.psd", target)
     checksum = hashlib.sha256(target.read_bytes()).hexdigest()
     print(f"Testing only {target}", flush=True)
     result = run_editor(out)

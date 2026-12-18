@@ -615,3 +615,23 @@ def test_tool_brush_cannot_draw_to_other_layers_or_execute_unrelated_actions(des
                 },
             )
         assert doc.version == rev and doc.operations() == []
+
+
+def test_desktop_preflights_effects_before_delivery_and_rechecks_version(desk, tmp_path):
+    doc = desk.sessions["a"].doc
+    doc.layer("孔隙", mode="erase")
+    doc.stroke([(32, 25)], "black", 11)
+    before = doc.version
+    plan = call(desk, "preflight", format="psd")
+    assert plan["flattened"] and plan["merged_layers"][0]["affected"][-1]["name"] == "孔隙"
+    folder = tmp_path / "移交"
+    with pytest.raises(ValueError):
+        call(desk, "deliver", dest=folder)
+    doc.layer("点睛")
+    with pytest.raises(ConflictError):
+        call(desk, "deliver", dest=folder, policy="merge", base=before)
+    assert not folder.exists()
+    result = call(desk, "deliver", dest=folder, policy="merge")
+    assert result["count"] == 2 and result["folder"] == str(folder)
+    assert desk.sessions["a"].path is None
+    assert Canvas.open(folder / "移交.impasto").version == doc.version

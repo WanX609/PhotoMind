@@ -404,18 +404,40 @@ globalThis.photoMind=(()=>{
   $('#side').append(p.panel)
   p.panel.querySelector('#techBody').scrollTop=p.panel.scrollOffset||0
  }
- async function exportFile(p,format){
+ function exportFile(p,format,approval){
   dialog.close()
+  const bundle=format==='bundle',fmt=bundle?'psd':format
   return enqueue(p,async()=>{
-   const data=await send('export',p,{name:p.name,format})
-   if(data)toast('已导出 · '+data.file)
+   if(approval&&approval!==p.revision)throw Error('画面已变化，请重新导出。')
+   if(!approval&&(fmt==='psd'||fmt==='ora')){
+    const report=await send('preflight',p,{format:fmt})
+    if(current!==p||p.closed)return
+    if(!report.ready){
+     modal('无法导出 '+fmt.toUpperCase(),report.issues.map(i=>`<p>${esc(i.name||'')} ${esc(i.reason)}</p>`).join(''))
+     return
+    }
+    if(report.merged_layers.length){
+     const groups=report.merged_layers.map(g=>`<li>${g.affected.map(l=>esc(l.name)).join('、')}</li>`).join('')
+     const result=report.flattened?'将合并为一张平面图。':`导出后保留 ${report.layer_count} 个图层及组。`
+     modal('导出时合并部分图层？',`<p>${fmt.toUpperCase()} 无法单独保留下列图层的合成效果。${result}原生工程不受影响。</p><ol class="mergeList">${groups}</ol>`,
+      ok('confirmMerge:'+format,'合并并导出'))
+     dialog.dataset.revision=p.revision
+     return
+    }
+   }
+   const data=await send(bundle?'deliver':'export',p,{name:p.name,format:fmt,policy:approval?'merge':'strict'})
+   if(!data)return
+   if(!bundle||current!==p){toast('已导出 · '+(data.file||data.folder));return}
+   modal('已交付 Photoshop',`<p class="deliveryPath">${esc(data.folder)}</p>
+    <p>PSD · ${data.count} 个图层及组<br>PNG · 核对原画颜色<br>原生工程 · 保留笔迹和历史</p>
+    <div class="actions"><button data-act="openBundle">打开文件夹</button>${host.photoshop?ok('openPSD','在 Photoshop 中打开'):''}</div>`)
   })
  }
  function showExport(p){
   const details=['透明背景','保留支持的图层','分层工程','白色背景','透明背景','合成图像']
-  modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px · sRGB · 8 位</p>`+
-   names.map((n,i)=>`<button class="menuitem" data-act="deliver:${formats[i]}">${icon(i===1||i===2?'layers':'image')}${n}<i class="spacer"></i><small>${details[i]}</small></button>`).join('')+
-   '<p>按 Ctrl S 保存 .impasto 原生工程，保留笔迹和历史记录。</p>')
+  modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px · sRGB · 8 位</p>
+   <button class="menuitem" data-act="deliver:bundle">${icon('folder')}交付 Photoshop<i class="spacer"></i><small>PSD、PNG 和原生工程</small></button><hr>`+
+   names.map((n,i)=>`<button class="menuitem" data-act="deliver:${formats[i]}">${icon(i===1||i===2?'layers':'image')}${n}<i class="spacer"></i><small>${details[i]}</small></button>`).join(''))
  }
 
  async function play(p,edits=false){
@@ -933,6 +955,8 @@ globalThis.photoMind=(()=>{
    case 'play':play(p,arg==='edits');break
    case 'export':showExport(p);break
    case 'deliver':exportFile(p,arg);break
+   case 'confirmMerge':exportFile(p,arg,dialog.dataset.revision);break
+   case 'openBundle':case 'openPSD':send(a,p).then(()=>dialog.close()).catch(printError);break
    case 'add':pane='layers';edit(p,l,'add','新建图层',{name:'图层 '+(p.layers.length+1)});break
    case 'duplicate':edit(p,l,'duplicate','复制图层');break
    case 'delete':

@@ -6,7 +6,7 @@ from xml.etree import ElementTree as ET
 
 import numpy as np
 import pytest
-from impasto import Canvas, ExportError
+from impasto import Canvas, ConflictError, ExportError
 from PIL import Image
 from psd_tools import PSDImage
 from psd_tools.constants import BlendMode
@@ -208,3 +208,82 @@ def test_preflight_guards_and_interrupted_encoding(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == [dest]
     assert not Canvas(30001, 1).export_info("psd")["ready"]
     assert not Canvas(16384, 1).export_info("webp")["ready"]
+
+
+def test_delivery_stays_on_one_head_and_never_reassigns_the_project(tmp_path, monkeypatch):
+    from impasto.exporting import Plan
+
+    c = Canvas(94, 80)
+    c.fill("white")
+    c.layer("灯")
+    mark = c.stroke([(20, 40), (33, 51)], "gold", 19)
+    owner = tmp_path / "source.impasto"
+    c.autosave(owner)
+    future = c.fill("red")
+    latest = c.version
+    c.undo()
+    revision = c.version
+    owners = c._file_versions.copy()
+    folder = tmp_path / "样稿 1"
+    with pytest.raises(ConflictError):
+        c.deliver(folder, revision=latest)
+    assert not folder.exists()
+    reads = []
+    read = Plan._read
+
+    def count(plan, surface):
+        reads.append(surface)
+        return read(plan, surface)
+
+    monkeypatch.setattr(Plan, "_read", count)
+    receipt = c.deliver(folder, revision=revision)
+    assert len(reads) == 1
+    assert receipt["revision"] == receipt["psd"]["revision"] == revision
+    assert c._file_versions == owners and c._live_path == owner
+    assert set(receipt["files"].values()) == {p.name for p in folder.iterdir()}
+    project = Canvas.open(folder / "样稿 1.impasto")
+    assert project.version == revision and project.history() == c.history()
+    assert project.inspect(mark) == c.inspect(mark)
+    psd = PSDImage.open(folder / "样稿 1.psd")
+    assert [n.name for n in psd] == ["Paint", "灯"]
+    assert_same(psd.topil(), c.read())
+    with Image.open(folder / "样稿 1.png") as im:
+        assert_same(im, c.read())
+    assert project.redo() == latest and project.inspect(future)
+    with pytest.raises(FileExistsError):
+        c.deliver(folder)
+    c.fill("blue")
+    assert Canvas.open(owner).version == c.version
+    assert Canvas.open(folder / "样稿 1.impasto").version == revision
+
+
+def test_bundle_never_publishes_partial_output_and_preserves_unmerged_history(
+    tmp_path, monkeypatch
+):
+    from impasto import storage
+
+    c = Canvas(84, 52)
+    c.fill("teal")
+    c.layer("擦去", mode="erase")
+    c.stroke([(5, 6), (24, 44)], "black", 20)
+    c.layer("金色")
+    c.stroke([(40, 30)], "gold", 7)
+    folder = tmp_path / "ship"
+    with pytest.raises(ExportError) as exc:
+        c.deliver(folder)
+    assert exc.value.report["merged_layers"][0]["affected"][1]["name"] == "擦去"
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    with monkeypatch.context() as m:
+        m.setattr(storage, "save", fail)
+        with pytest.raises(OSError, match="disk full"):
+            c.deliver(folder, policy="merge")
+    assert not list(tmp_path.iterdir())
+    result = c.deliver(folder, policy="merge")
+    assert result["psd"]["layer_count"] == 2
+    assert len(PSDImage.open(folder / "ship.psd")) == 2
+    native = Canvas.open(folder / "ship.impasto")
+    assert native.layers() == c.layers() and native.version == c.version
+    assert len(native.layers()) == 3

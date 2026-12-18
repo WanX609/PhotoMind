@@ -986,6 +986,15 @@ class Canvas(Drawing):
             window, max_side=max_side
         )
 
+    def deliver(self, folder, *, revision=None, policy="strict"):
+        """Write PSD, PNG and native history for the current revision to a new folder."""
+        from .exporting import deliver
+
+        self._idle()
+        if revision is not None and revision != self.version:
+            raise ConflictError("delivery requires the current revision")
+        return deliver(self, folder, policy=policy)
+
     def export_info(
         self, format="png", *, revision=None, layer=None, policy="strict", background=None
     ):

@@ -484,6 +484,11 @@ class Studio:
             s.saved = s.doc.version
             s.stamp = _fingerprint(dest)
             return s.info()
+        if cmd == "preflight":
+            return s.doc.export_info(body["format"], policy="merge")
+        if cmd == "deliver":
+            result = s.doc.deliver(path, policy=body.get("policy", "strict"))
+            return {"folder": str(path), "count": result["psd"]["layer_count"]}
         if cmd == "export":
             if not path:
                 raise ValueError("请选择导出位置")
@@ -491,7 +496,7 @@ class Studio:
             options = {}
             if dest.suffix.lower() in (".jpg", ".jpeg"):
                 options["background"] = "white"
-            s.doc.export(dest, **options)
+            s.doc.export(dest, policy=body.get("policy", "strict"), **options)
             return {"file": dest.name}
         if cmd == "timeline":
             s.timeline = Timeline(s.doc)

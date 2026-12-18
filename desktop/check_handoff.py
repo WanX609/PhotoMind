@@ -88,7 +88,16 @@ def check_exports(project):
         assert image.mode == "RGB" and image.format == "JPEG"
         difference = np.asarray(image, dtype=np.int16) - expected[:, :, :3]
         assert np.abs(difference).mean() < 3.0
-    print("Six exports re-read, lossless pixels and PSD/ORA layer names confirmed", flush=True)
+    bundle = project.with_suffix("") / project.name
+    native = Canvas.open(bundle)
+    assert native.version == doc.version and native.history() == doc.history()
+    np.testing.assert_array_equal(native.read(), expected)
+    with Image.open(bundle.with_suffix(".png")) as image:
+        compare(image)
+    layered = PSDImage.open(bundle.with_suffix(".psd"))
+    compare(layered.topil())
+    assert [layer.name for layer in layered] == labels
+    print("Six exports and Photoshop delivery verified, including native history", flush=True)
 
 
 async def check(process):

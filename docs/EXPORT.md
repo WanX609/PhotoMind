@@ -4,6 +4,18 @@
 
 继续逐笔修改请交付 `.impasto`。给 Photoshop 或其他绘图软件接手时，一并交付分层 PSD 和用来核对外观的 PNG。可直接试用同一版的[原生工程](../gallery/canopy.impasto)、[分层 PSD](../gallery/canopy.psd)与[合成图](../gallery/canopy.png)。
 
+## 一次交付给 Photoshop
+
+桌面版在「导出 → 交付 Photoshop」选一个存放位置。程序新建同名文件夹，重名时自动加序号。里面有同一版的分层 PSD、用来核色的 PNG 和可继续改稿的 `.impasto`。交付不会切换正在编辑的工程，也不会替你保存对原工程的修改。原生工程含历史版本，发给外部人员前请确认是否要分享这些内容。
+
+```powershell
+impasto export gallery/koi.impasto Lotus --bundle
+```
+
+SDK 使用 `doc.deliver("Lotus", revision=doc.version)`。MCP 在 `export` 中传 `bundle=true`。输出为新目录，三种入口都遵守 PSD 合并策略。程序只读一次合成画面，三个文件全部写完才发布目录。CLI 和 SDK 不覆盖已有目录。指定的版本必须是当前版本。导出旧版或单独图层时用下方的单文件接口。
+
+## 单文件导出
+
 ```python
 from impasto import Canvas
 

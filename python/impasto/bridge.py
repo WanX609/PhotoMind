@@ -537,7 +537,7 @@ class Workspace:
             path = (self.root / path).resolve()
             if not path.is_relative_to(self.root) or (path.exists() and path.stat().st_nlink > 1):
                 raise ValueError("path leaves the workspace or has multiple hard links")
-        if path.suffix[1:].lower() not in extensions:
+        if extensions is not None and path.suffix[1:].lower() not in extensions:
             raise ValueError(f"expected a file of type {', '.join(sorted(extensions))}")
         return path
 
@@ -1059,7 +1059,20 @@ class Workspace:
     def preflight(self, project, format, **options):
         return self.open(project).export_info(format, **options)
 
-    def export(self, project, output, *, overwrite=False, **options):
+    def export(self, project, output, *, overwrite=False, bundle=False, **options):
+        if bundle:
+            if (
+                overwrite
+                or options.get("layer") is not None
+                or options.get("background") is not None
+                or options.get("quality", 95) != 95
+            ):
+                raise ValueError("a bundle needs a new folder, full project and no JPEG options")
+            folder = self.path(output, extensions=None)
+            result = self.open(project).deliver(
+                folder, revision=options.get("revision"), policy=options.get("policy", "strict")
+            )
+            return {**result, "output": str(output)}
         path = self.path(output, FORMATS)
         info = self.open(project).export(path, overwrite=overwrite, **options)
         return {**info, "output": str(output), "bytes": path.stat().st_size}

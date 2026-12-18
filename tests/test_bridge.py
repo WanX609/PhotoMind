@@ -277,3 +277,16 @@ def test_cli_uses_utf8_json_and_conflict_exit_codes(tmp_path):
     receipt = cli("export", f, str(img), "--overwrite")
     assert receipt["bytes"] == img.stat().st_size
     assert Path(f).is_file()
+
+
+def test_bundle_stays_in_workspace_and_never_overwrites(ws):
+    with pytest.raises(ValueError):
+        ws.export("a.impasto", "../outside", bundle=True)
+    for options in ({"layer": "Paint"}, {"overwrite": True}, {"background": "red"}):
+        with pytest.raises(ValueError):
+            ws.export("a.impasto", "edit", bundle=True, **options)
+    saved = ws.export("a.impasto", "edit", bundle=True)
+    assert saved["output"] == "edit"
+    assert ws.info("edit/edit.impasto")["revision"] == saved["revision"]
+    with pytest.raises(FileExistsError):
+        ws.export("a.impasto", "edit", bundle=True)

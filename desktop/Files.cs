@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.Win32;
 
 namespace PhotoMind;
 
@@ -9,7 +11,8 @@ internal sealed partial class MainForm
     private const string Drafts = "*.photomind.json;*.impasto-ui.json";
     private const string Filters = "所有支持的文件|*.impasto;" + Images + ";" + Drafts + "|" + Native +
         "|图像|" + Images + "|分层草稿|" + Drafts;
-    private const string Deliveries = "PNG 图像|*.png|Photoshop 分层文档|*.psd|OpenRaster 分层文档|*.ora|JPEG 图像（白底）|*.jpg|WebP 图像|*.webp|TIFF 图像|*.tiff";
+    private static readonly string[] Deliveries = ["PNG 图像|*.png", "Photoshop 分层文档|*.psd",
+        "OpenRaster 分层文档|*.ora", "JPEG 图像（白底）|*.jpg", "WebP 图像|*.webp", "TIFF 图像|*.tiff"];
     private static readonly string[] Formats = ["png","psd","ora","jpg","webp","tiff"];
 
     private string? PickTool(bool save, string name)
@@ -42,11 +45,20 @@ internal sealed partial class MainForm
         return dialog.ShowDialog(this)==DialogResult.OK?dialog.FileName:null;
     }
 
+    private static string SafeName(string rawName)
+    {
+        string name = Path.GetFileName(rawName);
+        foreach (char c in Path.GetInvalidFileNameChars()) name=name.Replace(c,'_');
+        name = name.Trim().TrimEnd(' ','.');
+        if (string.IsNullOrWhiteSpace(name)) return "未命名工程";
+        if (System.Text.RegularExpressions.Regex.IsMatch(name, @"(?i)^(con|nul|prn|aux|conin\$|conout\$|(?:lpt|com)[1-9¹²³]) *(\.|$)"))
+            name="_"+name;
+        return name;
+    }
+
     private string? PickSave(string rawName, string? extension)
     {
-        string name = Path.GetFileNameWithoutExtension(rawName);
-        foreach (char c in Path.GetInvalidFileNameChars()) name=name.Replace(c,'_');
-        if (string.IsNullOrWhiteSpace(name) || name is "." or "..") name="未命名工程";
+        string name = SafeName(rawName);
         int index=Array.IndexOf(Formats,extension);
         if (extension != null && index<0) throw new ArgumentException("不支持此导出格式");
         if (check) return Path.Combine(workspace, name+"."+(extension??"impasto"));
@@ -54,16 +66,68 @@ internal sealed partial class MainForm
         using var dialog=new SaveFileDialog
         {
             Title=extension==null?"保存原生工程 · 请选择新文件名":"导出图像",
-            Filter=extension==null?Native:Deliveries, FilterIndex=index<0?1:index+1,
+            Filter=extension==null?Native:Deliveries[index],
             OverwritePrompt=extension!=null, FileName=name, DefaultExt=extension??"impasto",
             RestoreDirectory=true,InitialDirectory=workspace,AddExtension=true
         };
         while (dialog.ShowDialog(this)==DialogResult.OK)
         {
-            if (extension!=null || !File.Exists(dialog.FileName)) return dialog.FileName;
+            if (extension!=null)
+            {
+                if (Path.GetExtension(dialog.FileName).Equals("."+extension,StringComparison.OrdinalIgnoreCase))
+                    return dialog.FileName;
+                MessageBox.Show(this,"请使用 ."+extension+" 扩展名。要更换格式，请返回导出菜单。","导出");
+                continue;
+            }
+            if (!File.Exists(dialog.FileName)) return dialog.FileName;
             MessageBox.Show(this,"此名称已有工程，请输入新名称。若需改稿，请先打开已有工程。","另存为");
         }
         return null;
+    }
+
+    private readonly Dictionary<int,string> deliveries = [];
+    private static string? Photoshop()
+    {
+        string? path = (Registry.GetValue(
+            @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Photoshop.exe",
+            "", null) as string)?.Trim('"');
+        return path != null && Path.IsPathFullyQualified(path) &&
+            Path.GetFileName(path).Equals("Photoshop.exe",StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(path) ? path : null;
+    }
+
+    private async Task<string> Deliver(int doc,JsonElement body)
+    {
+        string parent=workspace;
+        if (!check)
+        {
+            using var dialog=new FolderBrowserDialog {
+                Description="选择交付位置，PhotoMind 将在此新建文件夹", UseDescriptionForTitle=true,
+                InitialDirectory=Directory.Exists(workspace)?workspace:""
+            };
+            if (dialog.ShowDialog(this)!=DialogResult.OK) return Wire.Success(null!);
+            parent=dialog.SelectedPath;
+        }
+        string name=SafeName(body.Field("name"));
+        string dest=Path.Combine(parent,name);
+        for (int i=2;Path.Exists(dest);i++) dest=Path.Combine(parent,$"{name} ({i})");
+        string response=await engine.Request("deliver",doc,body,dest);
+        if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+            deliveries[doc]=Path.Combine(dest,Path.GetFileName(dest)+".psd");
+        return response;
+    }
+
+    private string OpenDelivery(int doc,bool inEditor)
+    {
+        if (!deliveries.TryGetValue(doc,out string? psd) || !File.Exists(psd))
+            return Wire.Failure("找不到刚导出的文件。");
+        string? exe=inEditor?Photoshop():Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
+        if (exe==null) return Wire.Failure("找不到 Photoshop，请从文件夹打开。");
+        var start=new ProcessStartInfo(exe){UseShellExecute=false};
+        start.ArgumentList.Add(inEditor?psd:Path.GetDirectoryName(psd)!);
+        if (check) return Wire.Success(start.ArgumentList[0]);
+        using var child=Process.Start(start);
+        return Wire.Success(true);
     }
 
     private object[] Recent() => recent.Select((path,index)=>(object)new {
@@ -90,7 +154,7 @@ internal sealed partial class MainForm
         if (check && cmd=="capture") return await CapturePage(body.Field("name"));
         if (check && cmd=="measure") return Measure();
         if (cmd=="hello") return Wire.Success(new {
-            workspace, python=EngineProcess.Python, clients=clients.Keys, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
+            workspace, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
         });
         if (cmd=="openClient") return OpenClient(doc,body);
         if (cmd is "liveState" or "liveSelect" or "liveEnable" or "livePair") return ReadLive(cmd,body);
@@ -117,6 +181,8 @@ internal sealed partial class MainForm
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;
         }
+        if (cmd=="deliver") return await Deliver(doc,body);
+        if (cmd is "openPSD" or "openBundle") return OpenDelivery(doc,cmd=="openPSD");
         if (cmd is "save" or "saveAs" or "export")
         {
             string? path=cmd=="save" && paths.TryGetValue(doc,out string? existing)
@@ -126,10 +192,10 @@ internal sealed partial class MainForm
             if (cmd!="export" && response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,path);
             return response;
         }
-        if (cmd=="close") paths.Remove(doc);
+        if (cmd=="close") { paths.Remove(doc); deliveries.Remove(doc); }
         // No path from page data is forwarded as a filesystem argument.
         if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or
-            "warm" or "sync" or "status" or "reload" or "edit" or "navigate" or
+            "warm" or "sync" or "preflight" or "status" or "reload" or "edit" or "navigate" or
             "toolCatalog" or "toolTargets" or "inspectTool" or "prepareTool" or
             "readRecipe" or "extractBrush" or "saveRecipe" or "preview" or "discard" or
             "adopt" or "timeline" or "frame" or "historyFrame" or "endReplay")

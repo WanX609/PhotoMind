@@ -155,3 +155,6 @@
  .desktop .options .toolset[data-act=tip] { display:none }
  .desktop .options .tip { overflow:hidden; text-overflow:ellipsis }
 }
+
+.deliveryPath,.mergeList {user-select:text;overflow-wrap:anywhere}
+.mergeList {max-height:35vh;overflow:auto;padding-left:24px;line-height:1.7}

@@ -549,8 +549,9 @@ def build(root, *, full=False):
         background: str | None = None,
         quality: int = 95,
         overwrite: bool = False,
+        bundle: bool = False,
     ) -> dict[str, Any]:
-        """Write PNG, WebP, JPEG, TIFF, PSD or ORA. For transparent JPEG set background."""
+        """Write PNG/WebP/JPEG/TIFF/PSD/ORA. Bundle to a new folder for PSD + PNG + project."""
         return files.export(
             project,
             output,
@@ -560,6 +561,7 @@ def build(root, *, full=False):
             background=background,
             quality=quality,
             overwrite=overwrite,
+            bundle=bundle,
         )
 
     return app

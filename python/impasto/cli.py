@@ -233,6 +233,11 @@ def parser():
             out.add_argument("format", choices=sorted(FORMATS))
         else:
             out.add_argument("output", help="filename ending in " + ", ".join(FORMATS))
+            out.add_argument(
+                "--bundle",
+                action="store_true",
+                help="output a new folder with PSD, PNG and project",
+            )
             out.add_argument("--overwrite", action="store_true")
             out.add_argument("--quality", type=int, default=95, help="JPEG quality")
         out.add_argument("--revision")
