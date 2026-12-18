@@ -171,6 +171,7 @@ internal sealed partial class MainForm : Form
         if (e.Source != Page || Web.Source != Page) return;
         int id=0;
         string answer;
+        bool released=false;
         string? dropped=e.AdditionalObjects?.OfType<CoreWebView2File>().FirstOrDefault()?.Path;
         var raw=e.WebMessageAsJson;
         await queue.WaitAsync();
@@ -182,6 +183,17 @@ internal sealed partial class MainForm : Form
             int doc=data.GetProperty("doc").GetInt32();
             string cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
+            if (cmd=="connections")
+            {
+                // An explicit model lookup must not block painting or take its frame buffer.
+                queue.Release();
+                released=true;
+                try { answer=await Connections(body); }
+                catch (Exception) { answer=Wire.Failure("无法读取或保存本机配置，请检查 Windows 账户和文件权限。"); }
+                if (!IsDisposed && Web.Source==Page)
+                    Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");
+                return;
+            }
             if (cmd is "new" or "open" or "liveOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion")
             {
                 idleTicket++;
@@ -191,7 +203,8 @@ internal sealed partial class MainForm : Form
             if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "recent" or "liveState" or "liveSelect" or "liveEnable"))
                 _=ReleaseIdle(++idleTicket);
         }
-        catch (Exception ex) { answer=Wire.Failure(ex.Message); }
+        catch (Exception ex) when (!released) { answer=Wire.Failure(ex.Message); }
+        catch (Exception) when (released) { return; }
         using var frame=Interlocked.Exchange(ref livePixels,null)??engine.TakePixels();
         queue.Release();
         if (IsDisposed || Web.Source!=Page) return;

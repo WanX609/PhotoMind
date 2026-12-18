@@ -664,8 +664,117 @@ function effect(kind){
  }
 }
 
+// Desktop stores secrets in the Windows account. Standalone HTML keeps metadata only.
+async function apiRequest(op,data={}){
+ if(desktop)return desktop.send('connections',null,{op,...data})
+ const rows=JSON.parse(read('apiProfiles','[]'))
+ const i=rows.findIndex(x=>x.id===data.id)
+ if(data.id&&i<0)throw Error('配置已变更，请重新打开设置。')
+ if(op==='save'){
+  const {name,url,model}=data
+  if(rows.some(x=>x.id!==data.id&&x.name.toLowerCase()===name.toLowerCase()))throw Error('此名称已使用，请换一个名称。')
+  const row={id:data.id||crypto.randomUUID(),name,url,model,hasKey:false}
+  if(i<0)rows.push(row);else rows[i]=row
+ }
+ if(op==='default'&&i>=0)rows.unshift(...rows.splice(i,1))
+ if(op==='delete'&&i>=0)rows.splice(i,1)
+ if(op!=='list')localStorage.setItem('photomind.ui.apiProfiles',JSON.stringify(rows))
+ return rows
+}
+async function renderConnections(){
+ const host=$('#apiList')
+ try{
+  const rows=await apiRequest('list')
+  if(!host.isConnected)return
+  const legacy=read('url')||read('model')
+  host.innerHTML=rows.map((r,i)=>`<div class="prefrow visual apiItem">
+   <div><div class="row"><strong class="cut">${esc(r.name)}</strong>${i?'':'<small class="apiBadge">默认</small>'}</div>
+   <small class="cut">${esc(r.model)} · ${esc(r.url)}</small></div>
+   <div class="row">${i?'<button class="chip" data-use>设为默认</button>':''}
+   <button data-edit>编辑</button><button class="square" title="删除" aria-label="删除配置" data-delete>${icon('trash',16)}</button></div>
+  </div>`).join('')||'<div class="apiEmpty">还没有 API 配置。添加后可以在这里编辑名称、地址和模型。</div>'
+  if(legacy)host.insertAdjacentHTML('beforeend','<button class="chip" id="importDraft">继续填写旧版草稿</button>')
+  if(legacy)$('#importDraft').onclick=()=>editConnection({url:read('url'),model:read('model'),legacy:true})
+  $$('.apiItem').forEach((el,i)=>{
+   const r=rows[i]
+   el.querySelector('[data-edit]').onclick=()=>editConnection(r)
+   const use=el.querySelector('[data-use]')
+   if(use)use.onclick=async()=>{
+    try{await apiRequest('default',{id:r.id});await renderConnections()}catch(e){toast(e.message)}
+   }
+   el.querySelector('[data-delete]').onclick=()=>{
+    modal('删除配置',`<p>删除「${esc(r.name)}」和保存在本机的密钥？此操作无法撤销。</p>`,ok('confirmApi','删除'))
+    $('[data-act=confirmApi]').onclick=async()=>{
+     try{await apiRequest('delete',{id:r.id});dialog.close();await renderConnections()}catch(e){toast(e.message)}
+    }
+   }
+  })
+ }catch(e){host.textContent=e.message}
+}
+function editConnection(r={}){
+ modal(r.id?'编辑 API 配置':'添加 API 配置',
+  input('apiName','配置名称',r.name||'','text','autofocus maxlength="64" placeholder="例如，工作室"')+
+  input('apiUrl','基础地址',r.url||'','url','placeholder="https://api.openai.com/v1" autocomplete="off"')+
+  (desktop?input('apiKey','API 密钥','','password',`autocomplete="new-password" placeholder="${r.hasKey?'已保存，留空保持不变':'本地服务可留空'}"`)+
+   (r.hasKey?'<label class="row clearKey"><input type="checkbox" id="clearKey">移除已保存的密钥</label>':''):'')+
+  '<div class="apiModel">'+input('apiModel','模型 ID',r.model||'','text','maxlength="256" placeholder="输入模型 ID"')+
+  (desktop?'<button type="button" class="chip" id="getModels">获取模型</button>':'')+'</div>'+
+  '<select id="modelChoices" aria-label="可用模型" hidden></select><p id="apiMessage" role="status"></p>',
+  ok('storeApi','保存'))
+ const form=$('#apiName'),key=$('#apiKey'),clear=$('#clearKey'),message=$('#apiMessage')
+ const picker=$('#modelChoices'),model=$('#apiModel'),fetch=$('#getModels'),submit=$('[data-act=storeApi]')
+ const hint=desktop?'保存只写入本机。获取模型会向上方地址发送密钥，读取 /models。':'网页版仅保存名称、地址和模型。请在桌面版配置密钥。'
+ message.textContent=hint
+ function reset(){
+  picker.hidden=true
+  message.textContent=hint
+  if(clear){key.disabled=clear.checked;if(clear.checked)key.value=''}
+ }
+ if(clear)clear.onchange=reset
+ if(key)key.oninput=reset
+ $('#apiUrl').oninput=reset
+ dialog.addEventListener('close',()=>{if(key)key.value=''},{once:true})
+ picker.onchange=()=>{if(picker.value)model.value=picker.value}
+ async function perform(list){
+  const raw=$('#apiUrl').value.trim().replace(/\/+$/,'')
+  let parsed
+  try{parsed=new URL(raw)}catch{}
+  if(!parsed||parsed.username||parsed.password||parsed.search||parsed.hash||
+   !(parsed.protocol==='https:'||parsed.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(parsed.hostname))){
+   message.textContent='请输入 HTTPS 基础地址或本机 HTTP 地址，不含凭据、查询参数或片段。';return
+  }
+  const data={id:r.id||'',name:form.value.trim(),url:raw,model:model.value.trim(),key:key?.value.trim()||''}
+  if(!list&&(!data.name||!data.model)){message.textContent='请填写配置名称和模型 ID。';return}
+  if(r.hasKey&&!data.key&&!clear.checked){
+   if(data.url!==r.url){message.textContent='地址已更改，请重新输入密钥或移除旧密钥。';return}
+   data.keyMode='keep'
+  }
+  const controls=Array.from(dialog.querySelectorAll('input:not(:disabled),select,#getModels,[data-act=storeApi]'))
+  controls.forEach(n=>n.disabled=true)
+  message.textContent=list?'正在获取模型…':'正在保存…'
+  try{
+   const result=await apiRequest(list?'models':'save',data)
+   if(!list){
+    if(r.legacy){save('url','');save('model','')}
+    if(form.isConnected&&dialog.open)dialog.close()
+    if($('#apiList'))await renderConnections()
+    toast('配置已保存');return
+   }
+   if(!form.isConnected||!dialog.open)return
+   picker.replaceChildren(new Option('选择模型（'+result.length+'）',''),...result.map(s=>new Option(s,s)))
+   picker.hidden=false
+   if(result.includes(model.value))picker.value=model.value
+   else if(result.length===1)picker.value=model.value=result[0]
+   message.textContent='已连接。可以选择模型或手动填写 ID。'
+  }catch(e){message.textContent=e.message}
+  finally{controls.forEach(n=>n.disabled=false)}
+ }
+ submit.onclick=()=>perform(false)
+ if(fetch)fetch.onclick=()=>perform(true)
+}
+
 const pages={
- appearance:['sun','外观'],agents:['link','Agent 连接'],
+ appearance:['sun','外观'],agents:['link','Agent 连接'],api:['api','API 配置'],
  brief:['file','工程约定'],help:['command','快捷键']
 }
 function settingsPage(){
@@ -689,18 +798,20 @@ function settingsPage(){
   const automatic=desktop?.canLaunch(provider)
   content=`<p class="subtitle">把绘画任务交给你正在使用的 Agent。</p>
    <h3>首选 Agent</h3>
-   <div class="prefrow visual"><div>客户端<small>${automatic?'可从已保存的工程打开本机客户端。':provider?'复制指令到客户端，在有终端权限的会话中使用。':'可直接复制指令，也可以选择常用客户端。'}</small></div>
+   <div class="prefrow visual"><div>客户端<small>${automatic?'可从已保存的工程打开本机客户端。':method==='cli'?'在已有会话中使用 CLI，需要终端权限。':'在客户端中配置 MCP。'}</small></div>
    <select id="prefAgent" aria-label="首选 Agent"><option value="">不指定</option>${agents.map(name=>`<option ${provider===name?'selected':''}>${name}</option>`).join('')}</select></div>
    <div class="prefrow visual"><div>接入方式<small>在「交给 Agent」中可以临时切换。</small></div>
-   <select id="prefMethod" aria-label="接入方式"><option value="cli">命令行 · CLI</option><option value="mcp" ${method==='mcp'?'selected':''}>MCP</option></select></div>
-   <h3>${method==='cli'?'命令行':'MCP 配置'}</h3>
+   <select id="prefMethod" aria-label="接入方式"><option value="cli">CLI</option><option value="mcp" ${method==='mcp'?'selected':''}>MCP</option></select></div>
+   <h3>${method==='cli'?'CLI':'MCP 配置'}</h3>
    <p>${method==='cli'?(desktop?'把下面的说明和绘画要求一起发给 Agent。使用随附的绘画引擎，无需启动服务。':'网页预览使用示例命令，需要先安装 impasto。'):'用于持续调用绘画工具和反复试画。'+(desktop&&client==='codex'?'Codex 使用 TOML。':'通用 JSON 模板，按客户端要求导入。')}</p>
    <textarea id="config" class="field" readonly aria-label="接入说明">${esc(method==='cli'?cli:config)}</textarea>
    <div class="row"><i class="spacer"></i><button class="chip" data-act="copyConfig">${icon('copy',15)}${method==='cli'?'复制说明':'复制配置'}</button></div>
-   <details class="agentConfig"><summary>自定义 API 草稿</summary>`+
-   input('apiUrl','API 地址',p.url,'url','placeholder="https://example.com/v1"')+
-   input('model','模型名称',p.model,'text','placeholder="model-id"')+
-   '<p>仅在本机保存地址和模型名称，暂不发起 API 请求。请勿填写密钥。</p>'+ok('saveAgent','保存草稿')+'</details>'
+   <button data-act="section:api" class="apiJump">管理 API 配置 ${icon('right',14)}</button>`
+ }else if(tab==='api'){
+  content=`<p class="subtitle">管理兼容 OpenAI 的服务。配置仅保存在本机。</p>
+   <div class="apiTitle row"><h3>我的配置</h3><i class="spacer"></i><button class="primary" id="addApi">${icon('plus',15)}添加配置</button></div>
+   <section id="apiList"></section>
+   <p class="apiHint">${desktop?'密钥由 Windows 当前账户加密。可获取模型列表，暂不自动发送绘画任务。':'网页预览只保存配置资料。密钥和模型列表请在桌面版管理。'}</p>`
  }else if(tab==='brief'){
   content=`<p class="subtitle">给外部 Agent 的工程说明。按需复制，保存在本机，不会自动发送。</p>
     <h3>创建、接手与交付</h3><textarea class="field" id="guide" aria-label="工程约定" maxlength="5000">${esc(p.guide)}</textarea>
@@ -720,7 +831,7 @@ function settingsPage(){
  <small>应用</small>${nav}<p id="noSetting" hidden>没有匹配的设置</p></nav>
  <section class="prefBody"><div class="prefContent"><h2>${pages[tab][1]}</h2>${content}</div></section></div>`
  const search=$('#findSetting')
- const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层',agents:'CLI 命令行 MCP API 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作'}
+ const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作'}
  search.oninput=()=>{
   const buttons=$$('.prefLayout nav [data-act^="section:"]')
   for(const b of buttons)b.hidden=!(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase().includes(search.value.trim().toLowerCase())
@@ -734,10 +845,11 @@ function settingsPage(){
   $('#prefAgent').onchange=e=>chooseProvider(e.target.value)
   $('#prefMethod').onchange=e=>{method=e.target.value;save('method',method);settingsPage()}
  }
- for(const key of ['guide','apiUrl','model']){
-  const input=$('#'+key)
-  if(input)input.oninput=()=>{p[key==='apiUrl'?'url':key]=input.value;input.setCustomValidity('')}
+ if(tab==='api'){
+  $('#addApi').onclick=()=>editConnection()
+  renderConnections()
  }
+ if(tab==='brief')$('#guide').oninput=()=>{p.guide=$('#guide').value}
  if(tab==='appearance')bindVisualSettings()
 
 }
@@ -745,7 +857,7 @@ function connection(section='appearance'){
  dialog.close()
  let p=tabs.find(t=>t.kind==='settings')
  if(!p){
-  p={id:++seq,name:'设置',kind:'settings',guide:read('guide',baseGuide),url:read('url'),model:read('model')}
+  p={id:++seq,name:'设置',kind:'settings',guide:read('guide',baseGuide)}
   tabs.push(p)
  }
  if(current!==p)p.returnTo=current.id
@@ -905,11 +1017,6 @@ function run(action,el){
   case 'toggleTheme':setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');break
   case 'theme':setTheme(arg);break
   case 'agent':chooseProvider(agents[+arg]);break
-  case 'saveAgent':{
-    const url=p.url.trim()
-    if(url){try{let u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash)throw Error()}catch{$('#apiUrl').setCustomValidity('请使用无凭据的 HTTP 或 HTTPS 地址');$('#apiUrl').reportValidity();return}}
-    save('url',url);save('model',p.model);toast('草稿已保存到本机');break
-  }
   case 'defaultGuide':p.guide=$('#guide').value=baseGuide;break
   case 'saveGuide':save('guide',p.guide);toast('已保存到本机');break
   case 'copyGuide':case 'copyConfig':case 'copyText':{

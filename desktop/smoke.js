@@ -43,6 +43,44 @@
   assert($('#config').value.includes('mcpServers'),'MCP optional')
   change('#prefAgent','')
   change('#prefMethod','cli')
+  step('API profiles')
+  act('section:api')
+  await wait(()=>$('.apiEmpty'),'empty settings')
+  $('#addApi').click()
+  $('#apiName').value='本地工作室'
+  $('#apiUrl').value='http://127.0.0.1:'+(window.__modelsPort||1234)+'/v1'
+  $('#apiKey').value='fixture-only-key'
+  $('#apiModel').value='studio-model'
+  if(window.__modelsPort){
+   $('#getModels').click()
+   await wait(()=>!$('#modelChoices').hidden,'model discovery')
+   assert($('#modelChoices').value==='studio-model','model selection')
+  }
+  act('storeApi')
+  await wait(()=>$('.apiItem'),'API saved')
+  const [record]=await apiRequest('list')
+  assert(record.hasKey&&!JSON.stringify(record).includes('fixture-only-key'),'redacted key')
+  $('[data-edit]').click()
+  assert(!$('#apiKey').value,'never echo keys')
+  $('#apiName').value='插画工作室'
+  await capture('api-editor')
+  act('storeApi')
+  await wait(()=>$('.apiItem strong')?.textContent==='插画工作室','rename')
+  const [renamed]=await apiRequest('list')
+  assert(renamed.id===record.id&&renamed.hasKey,'rename preserves key')
+  let rejected=false
+  try{await apiRequest('save',{...renamed,keyMode:'keep',url:'https://example.com/v1'})}catch{rejected=true}
+  assert(rejected,'prevent moving a stored key')
+  if(window.__modelsPort)assert((await apiRequest('models',{...renamed,keyMode:'keep'}))[0]==='studio-model','stored authentication')
+  await apiRequest('save',{name:'备用服务',url:'https://example.com/v1',model:'second'})
+  await renderConnections()
+  $('[data-use]').click()
+  await wait(()=>$('.apiItem strong')?.textContent==='备用服务','default')
+  await capture('api-list')
+  $('[data-delete]').click()
+  act('confirmApi')
+  await wait(()=>$$('.apiItem').length===1,'delete')
+  assert($('.apiItem strong').textContent==='插画工作室','default fallback')
   closeTab(current.id)
   step("new")
   act('new');act('blank')

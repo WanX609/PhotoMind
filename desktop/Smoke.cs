@@ -72,6 +72,8 @@ internal sealed partial class MainForm
                 watch?"PhotoMind.live-smoke.js":"PhotoMind.smoke.js");
             using var reader=new StreamReader(stream!);
             string script=await reader.ReadToEndAsync();
+            if (ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_MODELS_PORT"),out var port))
+                await Web.ExecuteScriptAsync($"window.__modelsPort={port}");
             if (watch && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PAIR")=="1")
                 await Web.ExecuteScriptAsync("window.__pairOnly=true");
             if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_HANDOFF")=="1")

@@ -35,13 +35,21 @@
 
 **工作文件夹连接**　仅在主动选择时建立，使用当次的 `IMPASTO_LIVE_FILE` 路径。能读该文件夹的人可能看到临时预览，请选可信的本机目录。临时文件保存最近一帧，使用 [Windows 关闭时删除](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew) 处理。关闭观看标签或退出程序即可断开，新连接需要重新复制说明。请让 Agent 把工程直接保存到所选目录，方便从观看页打开。
 
+## API 配置
+
+「设置 → API 配置」支持添加、改名、编辑、设为默认和删除。填写配置名称、兼容 OpenAI 的基础地址（如 `https://api.openai.com/v1`）、密钥和模型 ID。也可使用本机回环地址和无需密钥的本地服务。旧版草稿可在此继续填写。第一条为默认配置，删除默认后自动选择下一条。
+
+保存本身不联网。仅「获取模型」会向指定地址追加 `/models` 并发送 GET 请求，使用填写的密钥或当前配置已保存的密钥。不会跟随重定向。请只使用可信的服务地址，改地址时需重新输入或移除原密钥。模型列表不代表推理可用。当前提供配置管理和模型发现，未接入自动绘画循环。
+
+桌面版用 [Windows DPAPI](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata?view=windowsdesktop-9.0) 按当前账户保护 `%LOCALAPPDATA%\PhotoMind\connections.dat`，不向前端回传已存密钥。网页预览只在浏览器保存非密钥资料。交互参考 [Open WebUI 的兼容服务配置](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/)。
+
 ## 把一支笔或一次试验交给 Agent
 
 - 画完一笔，在「技法库」点「从当前图层最后一笔提取画笔」。保留颜色、笔径、参数和种子，复用时更换路径。当前支持可独立保存的程序笔刷，外部纹理资源不随配方打包。画笔菜单也能找回本标签最近选过的自存画笔。
 - 在「自动铺笔」点「存为技法」，给常用组合命名。保存过的工程在同目录的 `techniques` 下用 JSON 存放技法，未保存工程使用默认工作目录。只分享工程时，请按需一起复制这个文件夹。Agent 可以按词检索、查看参数、按原笔编号提取、试用和采用。见[技法格式和入口](../docs/KIT.md)。
 - 保存工程后点「交给 Agent」，或在画布下方输入任务并回车。默认带上工程名、当前版本和选中层编号。框选后还会带上可直接给 `preview` 的 `box` 坐标，若要限制写入范围，`apply` 可以用同一组坐标作 `within`。需要带上设置里的完整说明时点「附加工程约定」。展开「交接原文」可检查将要复制的完整内容。MCP 的根目录是**工程所在文件夹**，同一目录里的其他文件也在工具的工作范围内。建议给每个独立项目使用自己的文件夹。外部客户端自身的权限由该客户端管理。
 - 按 Ctrl + 逗号打开设置。进入「Agent 连接」选择首选客户端和接入方式，默认走 CLI。复制给 Agent 的指令包含随附引擎的 PowerShell 命令。已保存的工程附绝对路径，打开前核对版本。客户端需要有权运行该命令并访问工程。手绘、建画布和快捷操作随时可用。
-- 检测到本机 Codex、Claude Code 或 Google Antigravity CLI 时可复制并打开，由用户粘贴、确认并发送。Antigravity 识别 Windows 用户或系统 Path 中以 `Antigravity\cli\bin` 结尾的安装目录。Cursor、Gemini CLI、GitHub Copilot、DeepSeek Harness 和 OpenCode 通过复制说明交接。选择未检测到的客户端不会改开其他应用。自定义 API 只保存草稿。
+- 检测到本机 Codex、Claude Code 或 Google Antigravity CLI 时可复制并打开，由用户粘贴、确认并发送。Antigravity 识别 Windows 用户或系统 Path 中以 `Antigravity\cli\bin` 结尾的安装目录。Cursor、Gemini CLI、GitHub Copilot、DeepSeek Harness 和 OpenCode 等能运行终端命令的会话也可使用 CLI。将交接内容粘贴到已有会话，由客户端执行其中的 PowerShell 命令。选择未检测到的客户端不会改开其他应用。
 - 需要跨调用复用试画时可选 MCP。Codex 或 Claude Code 能在启动时附上本次配置，其他客户端需按各自要求导入。使用 CLI 不自动添加 MCP 服务，不改变已有的全局设置。桌面自测只核对启动参数，不发送模型请求。参见 [Codex CLI](https://developers.openai.com/codex/cli/reference/)、[Codex MCP](https://developers.openai.com/codex/mcp/) 和 [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)。
 - 编辑器中可见、空闲且没有本地修改的工程约每 1.8 秒检查一次磁盘版本。Agent 保存后会更新画布。试画、回放、后台标签和手头的未保存修改不会被自动替换。若双方都改过，另存本地副本再重新读取磁盘版本。保存前的笔迹可在「实时绘画」里看。
 

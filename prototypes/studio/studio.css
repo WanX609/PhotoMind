@@ -260,7 +260,6 @@ button.primary:hover:not(:disabled){opacity:.87}
 .prefBody #guide{height:231px;font-size:14px;padding:14px;background:var(--surface);margin:0 0 9px}
 .prefBody kbd{font-size:13px;color:var(--soft)}
 .prefBody .chip{background:var(--field);font-size:12px}
-.prefBody .agentConfig{padding:10px 0 20px;border-bottom:1px solid var(--line)}
 .prefBody #config{font-family:Consolas,monospace;height:184px;margin-bottom:8px}
 .prefBody input[type=checkbox]{appearance:none;position:relative;background:var(--outline);height:20px;width:35px;border-radius:15px}
 .prefBody input[type=checkbox]:after{content:"";width:14px;height:14px;position:absolute;top:3px;left:3px;background:var(--inverse);border-radius:50%}
@@ -404,7 +403,21 @@ body:has(#page.preferences) #head{display:none}
 .prefBody .prefrow,.prefBody .prefrow>div{font-size:14px}
 .prefBody .visual{min-height:68px}
 .prefLayout :is(h2,h3,p,small,div,span,label,kbd,textarea,input,summary,button){user-select:text}
-.prefBody .agentConfig{margin-top:25px;border-top:1px solid var(--line)}
-.agentConfig summary{cursor:pointer;padding:8px 0}
 .prefBody #config{height:148px;padding:12px;resize:vertical}
 #techBody select{width:100%}
+
+.apiJump{margin-top:22px;padding:8px 0}
+.apiTitle{margin-top:34px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.apiTitle h3{margin:0}
+.apiTitle button{border-radius:18px;padding-inline:15px}
+.apiItem>div:first-child{min-width:0}
+.apiItem>div:last-child{flex:none}
+.apiItem .apiBadge{font-size:12px;margin:0;background:var(--field);padding:2px 9px;border-radius:14px}
+.apiEmpty{padding:24px 0;color:var(--soft)}
+.apiHint{padding:13px 0;color:var(--dim)}
+#dialog .clearKey{display:flex;align-items:center;gap:8px}
+#dialog .clearKey input{width:auto}
+.apiModel{display:flex;align-items:flex-end;gap:9px}
+.apiModel button{height:42px}
+#modelChoices{margin-top:10px}
+#apiMessage{user-select:text;min-height:40px;margin-bottom:0}

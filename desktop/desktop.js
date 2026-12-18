@@ -533,7 +533,7 @@ globalThis.photoMind=(()=>{
   const agent=provider==='Codex'||(!provider&&target==='codex')?'codex':'json'
   const launch=target?ok('openClient:'+target,'复制并打开 '+clientNames[target]):''
   modal('交给 Agent',`<p>工作目录 · ${esc(folder(p))}</p>
-   <label class="row">接入方式<select id="shareMethod"><option value="cli">命令行 · CLI</option><option value="mcp">MCP</option></select></label>
+   <label class="row">接入方式<select id="shareMethod"><option value="cli">CLI</option><option value="mcp">MCP</option></select></label>
    <div class="briefHead"><label for="briefTask">编辑任务</label><i class="spacer"></i>${guide?'<button data-act="appendGuide" aria-pressed="false">附加工程约定</button>':''}</div>
    <textarea class="field handoff" id="briefTask" placeholder="希望 Agent 修改哪些地方？">${esc(p.cmd||'')}</textarea>
    <details class="mcp" id="shareOriginal"><summary>交接原文 <span title="${esc(summary)}">${esc(summary)}</span></summary>
