@@ -10,6 +10,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|MCP 客户端、查笔与工程交接|[功能与定位](reports/NATIVE_LOOP.md)|合成探针|[两种 MCP 和 Klad 基线](evidence/native-loop/baseline.json)|
 |六题 · 旧版、新版、Klad|[18 份三轮画稿](reports/SIX_SCENES.md)|[six-scenes](finals/six-scenes/)|[总览](evidence/six-scenes/overview.png)|
 |同一 PNG · 自动铺笔与成本|[引擎与试稿](reports/BRUSH_LAB.md)|[brush-lab](finals/brush-lab/)|[四列对比](evidence/brush-lab/matched.png)|
 |一轮油画收尾 · 风格提示|[八次收尾](reports/PROMPT_TEST.md)|[prompt-test](finals/prompt-test/)|[四组同稿](evidence/prompt-test/overview.png)|
