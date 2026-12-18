@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from .document import ConflictError, mask_bytes
-from .drawing import Drawing, _box, _brush
+from .drawing import Drawing, _box, _brush, _coordinates
 from .exporting import publish
 from .focus import Focus
 from .model import Block, Page, point
@@ -230,7 +230,7 @@ class View:
     def _write(self, method, path, *args, **kwargs):
         if self._canvas._epoch != self._epoch or self.version != self._canvas.version:
             raise ConflictError("stale view. Observe again before drawing.")
-        coords = np.array(path, dtype=float, copy=True)
+        coords = np.array(_coordinates(path), dtype=float, copy=True)
         if coords.ndim != 2 or coords.shape[1] < 2:
             raise ValueError("expected path coordinates")
         coords[:, :2] = coords[:, :2] * self.scale + self.box[:2]
@@ -663,7 +663,8 @@ class Canvas(Drawing):
         return self.version
 
     def save(self, path, *, feedback=None, since=None, size=384):
-        """Save once. Optional preview, changes or look returns a detached PIL image.
+        """Save a native project and return None. Use export() to write an image.
+        Optional preview, changes or look returns a detached PIL image.
         A look compares with the parent by default, or shows the first canvas on its own."""
         self._idle()
         if feedback not in (None, "preview", "changes", "look") or (

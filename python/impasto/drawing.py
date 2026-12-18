@@ -34,8 +34,13 @@ def _box(box, size):
     return x, y, r, b
 
 
+def _coordinates(path):
+    """Resolve a single absolute contour without copying the usual array input."""
+    return sample_path(path) if isinstance(path, str) else path
+
+
 def _vertices(path):
-    vertices = tuple(map(point, path))
+    vertices = tuple(map(point, _coordinates(path)))
     if len(vertices) < 3:
         raise ValueError("a polygon needs at least three vertices")
     return vertices
@@ -135,9 +140,7 @@ def _warp_selection(mask, size, translate, scale, angle, origin):
 
 def _rail(points):
     """Parameterize an open boundary by normalized arc length."""
-    if isinstance(points, str):
-        points = sample_path(points)
-    xy = np.array([point(p) for p in points])
+    xy = np.array([point(p) for p in _coordinates(points)])
     if len(xy) < 2:
         raise ValueError("each rail needs two distinct points")
     lengths = np.linalg.norm(np.diff(xy, axis=0), axis=1)
@@ -226,12 +229,13 @@ class Drawing(Document):
     ) -> str:
         """Append one path in canvas pixels. Return its persistent ID.
 
-        Use pairs, x/y/pressure triples, or seven columns including seconds, tilt X/Y,
-        and rotation in degrees. Keyword inputs override columns. A single point stamps a tip.
+        Use an absolute M/L/Q/C/Z path, pairs, x/y/pressure triples, or seven columns
+        including seconds, tilt X/Y and rotation in degrees. Keyword inputs override
+        columns. A single point stamps a tip.
         """
         target = self._target(layer)
         op = stroke_op(
-            path,
+            _coordinates(path),
             brush=_brush(brush, settings),
             color_value=rgba(color),
             size=size,
@@ -758,7 +762,7 @@ class Drawing(Document):
     def lasso(self, path, *, feather=0):
         """Return a reusable 8-bit selection from a closed contour. Does not add a mark."""
         self._check_owner()
-        vertices = tuple(map(point, path))
+        vertices = tuple(map(point, _coordinates(path)))
         if len(vertices) < 3:
             raise ValueError("lasso needs at least three vertices")
         radius = float(feather)

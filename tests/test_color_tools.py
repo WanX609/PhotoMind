@@ -121,7 +121,7 @@ def test_brush_detail_replay_caps_and_tiling(name, key, tmp_path):
     np.testing.assert_array_equal(c.read(), data)
 
 
-def test_effortless_color_direction():
+def test_brush_detail_settings_require_a_compatible_shape():
     with pytest.raises(ValueError):
         Brush(relief=0.8)
     with pytest.raises(ValueError):

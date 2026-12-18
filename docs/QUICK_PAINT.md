@@ -2,16 +2,17 @@
 
 ```python
 from impasto import Canvas, reference
-c = Canvas.open("art.impasto")
+c = Canvas(864, 576)  # 续画用 Canvas.open("art.impasto")
 with c.edit("灯光"):
     c.layer("light")
     c.stroke([(20,40),(90,42)], "#ffc879", 8, brush="oil")
-c.save("art.impasto", feedback="changes").save("check.png")
+c.save("art.impasto")  # 保存可编辑工程，默认返回 None
+c.export("final.png")  # 图像另行导出
 ```
 
-渐变默认铺满图层，局部用 `box=(左,上,右,下)`。要原位保存就打开目标工程，另存请用新文件名。
+渐变默认铺满图层，局部用整数像素 `box=(左,上,右,下)`。单条路径可用点列或绝对坐标字符串，如 `"M10 20 Q50 4 80 40"`。要原位保存就打开目标工程，另存请用新文件名。
 
-画布像素坐标。feedback 可省略，preview 返回缩略图，changes 看差异，look 自动定位局部并看前后。已有图层用 c.activate(名字)，c.image() 看原图，c.find(box) 查笔，c.update 或 c.transform 改旧笔。
+想直接看改动，用 `c.save("art.impasto", feedback="look").save("check.png")` 替代普通保存。已有图层用 c.activate(名字)，c.image() 看原图，c.find(box) 查笔，c.update 或 c.transform 改旧笔。
 
 可选笔刷有 ridged_oil（油彩笔脊）、wet_oil（湿混）、dry_knife（干刮）、watercolor（水彩积边）、ink（净线）。用 `c.palette(box)` 取色。多方案对照、换色和恢复局部见 [改稿速查](QUICK_EDIT.md)。
 
