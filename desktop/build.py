@@ -13,6 +13,9 @@ from importlib.metadata import distribution
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+# Asset construction is not an external painting session.
+os.environ["IMPASTO_LIVE"] = "0"
+
 from impasto import Canvas
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
@@ -20,7 +23,11 @@ from packaging.utils import canonicalize_name
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 UI = ROOT / "prototypes" / "studio"
-OUT = ROOT / "dist" / "PhotoMind"
+OUT = (
+    ROOT
+    / "dist"
+    / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
+)
 RUNTIME = OUT / "runtime"
 WEB = OUT / "www"
 GALLERY = OUT / "gallery"
@@ -239,7 +246,7 @@ def ui():
         "<style>{{studio.css}}</style>",
         '<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="desktop.css">',
     )
-    files = ["samples.js", "icons.js", "tips.js", "desktop.js", "studio.js"]
+    files = ["samples.js", "icons.js", "tips.js", "desktop.js", "live.js", "studio.js"]
     page = (
         page[: page.index("<script>")]
         + "\n".join(f'<script src="{f}"></script>' for f in files)
@@ -247,7 +254,7 @@ def ui():
     )
     for file in ["studio.css", "icons.js", "player.js", "studio.js"]:
         copy(UI / file, WEB / file)
-    for file in ["desktop.js", "desktop.css", "replay-worker.js"]:
+    for file in ["desktop.js", "desktop.css", "live.js", "replay-worker.js"]:
         copy(HERE / file, WEB / file)
     (WEB / "index.html").write_text(page, encoding="utf8")
 

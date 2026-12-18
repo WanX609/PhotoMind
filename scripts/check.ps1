@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $savedEnvironment = @{}
 foreach ($name in @('VIRTUAL_ENV', 'PATH', 'RUSTUP_HOME', 'CARGO_HOME', 'PYO3_PYTHON',
-                    'PYTHONUTF8', 'CARGO_NET_OFFLINE', 'PIP_NO_INDEX', 'RAYON_NUM_THREADS')) {
+                    'PYTHONUTF8', 'CARGO_NET_OFFLINE', 'PIP_NO_INDEX', 'RAYON_NUM_THREADS', 'IMPASTO_LIVE')) {
     $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 Push-Location -LiteralPath $root
@@ -26,6 +26,7 @@ try {
         throw 'Create .venv and install the dev extra as described in README.md.'
     }
     $env:PYTHONUTF8 = '1'
+    $env:IMPASTO_LIVE = '0'
     if ($Offline) {
         $env:CARGO_NET_OFFLINE = 'true'
         $env:PIP_NO_INDEX = '1'

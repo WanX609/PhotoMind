@@ -902,6 +902,6 @@ globalThis.photoMind=(()=>{
  })
  return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,begin,move,finish,
   options,brushPreview,recentPens,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
-  config,configText,handoff,handle,showPanel,trial,applyTrial,poll,folder,
+  config,configText,handoff,handle,showPanel,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating))}
 })()

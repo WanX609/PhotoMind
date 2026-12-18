@@ -1,5 +1,5 @@
 'use strict'
-const desktop=globalThis.photoMind||null
+const desktop=globalThis.photoMind||null, liveUI=globalThis.photoMindLive||null
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s))
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), pad=n=>String(n).padStart(2,'0')
@@ -56,8 +56,9 @@ applyTheme()
 function renderHead(){
  const dark=document.documentElement.dataset.theme==='dark'
  head.innerHTML=`<button class="appBtn" data-act="menu" title="PhotoMind 菜单" aria-label="PhotoMind 菜单">${logo}${icon('down',12)}</button><div class="line"></div>
- <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
+ <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
  ${btn('new','plus','新建或打开','square',20)}<i class="spacer"></i>
+ ${liveUI?.button()||''}
  <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.native?'复制工程信息与 MCP 配置':'Agent 连接设置'}">${icon('link',16)}<span>${current.native?'交给 Agent':provider==='离线模式'?'连接 Agent':esc(provider)+' · 未连接'}</span></button>
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?'切换浅色':'切换深色','square',18)}
  ${btn('settings','gear','设置','square',18)}
@@ -100,12 +101,14 @@ function activate(p){
  renderHead()
  document.title=p.name+' · PhotoMind'
  if(p.kind==='settings')settingsPage()
+ else if(p.live)liveUI.mount(p)
  else if(p.layers)editor()
  else home()
 }
 function closeTab(id,force=false){
  const pos=tabs.findIndex(p=>p.id===+id),p=tabs[pos]
  if(!p||p.main)return
+ if(p.live)liveUI.stop(p)
  if(p.native)return desktop.close(p,force)
  if(dirty(p)&&!force)return modal('关闭「'+p.name+'」？','<p>未保存的编辑会丢失。你可以先导出 PNG 或下载分层草稿。</p>',ok('discard:'+id,'直接关闭'))
  tabs.splice(pos,1)
@@ -362,6 +365,7 @@ function renderStatus(){
  ${btn('bar','terminal','指令栏','square',15)}${btn('focus','expand','专注模式  Tab','square',14)}`
 }
 function layout(){
+ if(current?.live)return liveUI.layout(current)
  if(!$('#art'))return
  const p=current,v=$('#viewport'),c=$('#art'),margin=innerWidth<740?26:66
  if(p.fit){p.zoom=Math.max(.01,Math.min((v.clientWidth-margin)/p.w,(v.clientHeight-margin)/p.h));p.dx=p.dy=0}
@@ -780,6 +784,7 @@ async function files(items){
 function setTool(k){tool=k;renderOptions()}
 function run(action,el){
  const [a,arg]=action.split(':'),p=current,l=p.layers&&selected()
+ if(liveUI?.handle(a,arg,el,p))return
  if(desktop?.handle(a,arg,el,p,l))return
  switch(a){
   case 'new':menu(el,item('session','chat','新建会话','<kbd>Alt N</kbd>')+item('blank','canvas','新建画布','<kbd>Alt B</kbd>')+item('open','folder',desktop?'打开工程或图像':'打开图像或草稿','<kbd>Ctrl O</kbd>'));break
@@ -920,6 +925,7 @@ document.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey,tag=e.target.tagName
  if($('#replay'))return
  if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
+ if(current.live&&!pop.matches(':popover-open')&&liveUI.key(e,k))return
  if(k==='escape'){if(pop.matches(':popover-open'))closeMenu();else if(current.kind==='settings')closeTab(current.id);else if(current.layers){if(focus)run('focus');else run('clear')}return}
  if(k==='enter'&&['prompt','cmd'].includes(e.target.id)&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();return}
  if(k==='enter'&&e.target.dataset.tab){e.target.click();return}

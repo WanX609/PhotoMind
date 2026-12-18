@@ -498,7 +498,8 @@ class _Proposal:
 class Workspace:
     """Only the local CLI may omit the root. The MCP server always binds a directory."""
 
-    def __init__(self, root=None):
+    def __init__(self, root=None, *, source="Python"):
+        self._source = source
         self._proposal = None
         self.root = None if root is None else Path(root).resolve(strict=True)
         if self.root is not None and not self.root.is_dir():
@@ -536,7 +537,9 @@ class Workspace:
         return path
 
     def open(self, project):
-        return Canvas.open(self.path(project))
+        doc = Canvas.open(self.path(project))
+        doc._live_source = self._source
+        return doc
 
     @staticmethod
     def _save_crop(doc, path, box, receipt):
@@ -583,6 +586,8 @@ class Workspace:
         if type(width) is not int or type(height) is not int:
             raise ValueError("width and height must be integer pixels")
         doc = Canvas(width, height)
+        doc._live_path = path
+        doc._live_source = self._source
         receipt = {}
         if actions is not None:
             with doc.edit("First marks"):
@@ -872,6 +877,8 @@ class Workspace:
         """Leave disk untouched. An explicit try keeps one proposal in this workspace."""
         path = self.path(project)
         doc = Canvas.open(path)
+        doc._live_source = self._source
+        doc._live_trial = True
         _require_head(doc, base)
         keep = isinstance(actions, dict) and actions.keys() == {"try"}
         if keep:
@@ -955,6 +962,7 @@ class Workspace:
             self._proposal = None
             return result
         doc = Canvas.open(path)
+        doc._live_source = self._source
         # Reject a bad guard or crop before running a potentially large paint pass.
         if within is not None:
             within = _box(within, doc.size)
@@ -963,7 +971,13 @@ class Workspace:
         result = self._apply(doc, base, actions, label, batch)
         if result.get("batch", {}).get("replayed"):
             return result
-        return self._publish_edit(doc, path, base, result, within, feedback, box)
+        try:
+            return self._publish_edit(doc, path, base, result, within, feedback, box)
+        except Exception:
+            from .live import publish
+
+            publish(doc, "failed", failed_base=base)
+            raise
 
     def _publish_edit(self, doc, path, base, result, within, feedback, box, trial=None):
         if within is not None:
@@ -1021,6 +1035,7 @@ class Workspace:
     def navigate(self, project, action, base, *, revision=None, box=None):
         path = self.path(project)
         doc = Canvas.open(path)
+        doc._live_source = self._source
         _require_head(doc, base)
         if action == "restore" and revision:
             doc.restore(revision)

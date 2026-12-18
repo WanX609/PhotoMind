@@ -23,7 +23,11 @@ from PIL import Image
 from psd_tools import PSDImage
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "dist" / "PhotoMind"
+APP = (
+    ROOT
+    / "dist"
+    / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
+)
 CHECK = ROOT / ".artifacts" / "desktop-check"
 
 
@@ -93,6 +97,7 @@ async def check(process):
     params = StdioServerParameters(
         command=str(APP / "runtime" / "python.exe"),
         args=["-I", "-B", "-X", "utf8", "-m", "impasto", "mcp", "--root", str(project.parent)],
+        env={"IMPASTO_LIVE": "0"},
     )
     async with stdio_client(params) as pipes, ClientSession(*pipes) as client:
         await client.initialize()

@@ -271,7 +271,7 @@ def _read_actions(args):
 
 
 def invoke(command, args):
-    ws = Workspace()
+    ws = Workspace(source="CLI")
     if command == "reference":
         return reference(*args["topics"])
     if command == "technique":

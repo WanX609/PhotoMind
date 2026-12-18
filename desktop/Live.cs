@@ -1,0 +1,301 @@
+using System.Buffers.Binary;
+using System.IO.Pipes;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+
+namespace PhotoMind;
+
+// The UI owns the receiver. It never asks a drawing process to execute an
+// action, read a file or save a document. Only one selected image is retained.
+internal sealed class LiveFeed : IDisposable
+{
+    private sealed record Notice(string key, long seq, int[] size, string revision, string status,
+        string label, string path, bool saved, string source, string layer, int count);
+    private sealed class Row(int id, long client, Notice note)
+    {
+        internal readonly int Id=id;
+        internal long Client=client;
+        internal Notice Note=note;
+        internal long Changed=Environment.TickCount64;
+        internal bool Failed;
+    }
+    private sealed record ImageFrame(Row Row, Notice Note, long Serial, int[] Size, byte[] Pixels);
+
+    private readonly object gate = new();
+    private readonly List<Row> rows = [];
+    private readonly string folder;
+    private readonly CancellationTokenSource stop = new();
+    private readonly SemaphoreSlim slots = new(16);
+    private FileStream? marker;
+    private readonly string name = "PhotoMind-Live-" + Guid.NewGuid().ToString("N");
+    private int nextId, selected; // -1 waits for a fresh event, 0 browses without rendering
+    private long nextClient, serial;
+    private ImageFrame? last;
+    private string error = "";
+
+    public LiveFeed(string folder)
+    {
+        this.folder=folder;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            // The random file name is the entire rendezvous. No canvas data is
+            // written here. DeleteOnClose also handles a terminated app process.
+            var first = Server();
+            try
+            {
+                marker = new FileStream(Path.Combine(folder,name),FileMode.CreateNew,FileAccess.Write,
+                    FileShare.ReadWrite|FileShare.Delete,1,FileOptions.DeleteOnClose);
+            }
+            catch { first.Dispose(); throw; }
+            _=Task.Run(()=>Accept(first));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            error="本机实时预览启动失败，请检查用户目录权限后重新开启。";
+        }
+    }
+
+    private NamedPipeServerStream Server() => new(name,PipeDirection.InOut,
+        NamedPipeServerStream.MaxAllowedServerInstances,PipeTransmissionMode.Byte,
+        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,16384,1024);
+
+    private async Task Accept(NamedPipeServerStream first)
+    {
+        NamedPipeServerStream? pipe = first;
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                await slots.WaitAsync(stop.Token);
+                pipe ??= Server();
+                await pipe.WaitForConnectionAsync(stop.Token);
+                _=ReadClient(pipe,++nextClient);
+                pipe=null;
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException)
+        {
+            lock(gate)
+            {
+                error="实时连接已中断，关闭后重新开启即可重试。";
+                marker?.Dispose();
+            }
+        }
+        finally { pipe?.Dispose(); }
+    }
+
+    private static int ReadInt(byte[] bytes, int offset=0)
+        => BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset,4));
+
+    private static Notice Parse(byte[] raw)
+    {
+        var n = JsonSerializer.Deserialize<Notice>(raw) ?? throw new InvalidDataException();
+        static bool Identifier(string? value) => value is {Length:32} && value.All(char.IsAsciiHexDigit);
+        if (!Identifier(n.key) || !Identifier(n.revision) || n.seq<1 || n.count<0 ||
+            n.size is not [>0 and <=100000,>0 and <=100000] ||
+            n.label is not { Length:<=240 } || n.layer is not { Length:<=200 } ||
+            n.path is not { Length:<8192 } ||
+            n.source is not ("MCP" or "Python" or "CLI") ||
+            n.status is not ("preview" or "committed" or "saved" or "trial" or "rollback" or "failed" or "unsaved"))
+            throw new InvalidDataException("Invalid live frame");
+        // Stream names are data, never commands. Only an explicit Open click can
+        // load a saved local .impasto project. Reject UNC paths, devices and ADS.
+        var p=n.path;
+        if (p.Length>3 && char.IsAsciiLetter(p[0]) && p[1]==':' && p[2]=='\\' &&
+            !p.AsSpan(2).Contains(':') && p.EndsWith(".impasto",StringComparison.OrdinalIgnoreCase))
+            return n with {path=Path.GetFullPath(p)};
+        return n with {path="",saved=false};
+    }
+
+    private Row? Update(Notice news,long client)
+    {
+        // A persistent MCP client, or the next CLI process editing the same saved
+        // project, continues the existing stream. Concurrent writers stay separate.
+        var row=rows.FirstOrDefault(x=>x.Client==client && x.Note.key==news.key);
+        if (row==null && news.path.Length>0)
+            row=rows.FirstOrDefault(x=>x.Client==0 && x.Note.key==news.key &&
+                string.Equals(x.Note.path,news.path,StringComparison.OrdinalIgnoreCase));
+        if (row!=null && row.Client==client && news.seq<=row.Note.seq)
+            return row;
+        if (row==null)
+        {
+            if (rows.Count>=24)
+            {
+                int remove=rows.FindLastIndex(x=>x.Id!=selected && x.Client==0);
+                if (remove<0) remove=rows.FindLastIndex(x=>x.Id!=selected);
+                if (remove<0) return null;
+                rows.RemoveAt(remove);
+            }
+            row=new Row(++nextId,client,news);
+        }
+        else
+        {
+            rows.Remove(row);
+            row.Client=client;
+            row.Note=news;
+            row.Changed=Environment.TickCount64;
+            row.Failed=false;
+        }
+        rows.Insert(0,row);
+        if (selected==-1) selected=row.Id;
+        return row;
+    }
+
+    private async Task ReadClient(NamedPipeServerStream pipe,long client)
+    {
+        var cancel=stop.Token;
+        var prefix=new byte[8];
+        try
+        {
+            using (pipe)
+            {
+                while (!cancel.IsCancellationRequested)
+                {
+                    await pipe.ReadExactlyAsync(prefix.AsMemory(0,4),cancel);
+                    int length=ReadInt(prefix);
+                    if (length is <=0 or >32768) return;
+                    var header=new byte[length];
+                    await pipe.ReadExactlyAsync(header,cancel);
+                    var news=Parse(header);
+                    Row? row;
+                    bool send;
+                    lock(gate)
+                    {
+                        row=Update(news,client);
+                        send=row!=null && selected==row.Id && !row.Failed &&
+                            row.Note.seq==news.seq && !ReferenceEquals(last?.Note,row.Note);
+                    }
+                    await pipe.WriteAsync(new byte[]{send?(byte)1:(byte)0},cancel);
+                    if (!send || row==null) continue;
+                    await pipe.ReadExactlyAsync(prefix,cancel);
+                    int w=ReadInt(prefix),h=ReadInt(prefix,4);
+                    if (w==0 && h==0)
+                    {
+                        lock(gate) row.Failed=true;
+                        continue;
+                    }
+                    if (w is <1 or >1440 || h is <1 or >1440 || w>news.size[0] || h>news.size[1])
+                        return;
+                    var rgba=new byte[w*h*4];
+                    await pipe.ReadExactlyAsync(rgba,cancel);
+                    lock(gate)
+                    {
+                        if (row.Id==selected && row.Client==client && row.Note.seq==news.seq)
+                            last=new ImageFrame(row,row.Note,++serial,[w,h],rgba);
+                    }
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or JsonException or
+            OperationCanceledException or ObjectDisposedException or ArgumentException or NotSupportedException)
+        { /* One disconnected or malformed producer cannot affect the other sessions. */ }
+        finally
+        {
+            lock(gate)
+            {
+                foreach(var row in rows.Where(x=>x.Client==client)) row.Client=0;
+            }
+            slots.Release();
+        }
+    }
+
+    private static object Info(Row row, Notice n) => new {
+        id=row.Id, n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,
+        name=n.path.Length>0 ? Path.GetFileNameWithoutExtension(n.path) : "未命名画布",
+        path=n.path, saved=n.saved, connected=row.Client!=0, failed=row.Failed,
+        age=Math.Max(0,(Environment.TickCount64-row.Changed)/1000)
+    };
+
+    public string State(JsonElement request, bool select, out byte[]? pixels)
+    {
+        lock(gate)
+        {
+            if (select)
+            {
+                int id=request.GetProperty("select").GetInt32();
+                if (id < -1 || id>0 && !rows.Any(r=>r.Id==id))
+                    throw new ArgumentException("这幅画布已离开，请重新选择。");
+                if (selected!=id) last=null;
+                selected=id;
+            }
+            rows.RemoveAll(r=>r.Client==0 && r.Id!=selected &&
+                Environment.TickCount64-r.Changed>600000);
+            long since=request.TryGetProperty("since",out var item)?item.GetInt64():0;
+            var frame=last!=null && last.Serial!=since &&
+                request.TryGetProperty("pixels",out var want) && want.GetBoolean() ? last : null;
+            pixels=frame?.Pixels;
+            return Wire.Success(new {
+                enabled=true,error,selected,rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
+                shot=frame==null?null:Info(frame.Row,frame.Note),version=frame?.Serial,
+                image=frame?.Size
+            });
+        }
+    }
+
+    public string SavedFile(int id)
+    {
+        lock(gate)
+        {
+            var row=rows.FirstOrDefault(r=>r.Id==id);
+            if (row?.Note.saved==true && row.Note.path.Length>0) return row.Note.path;
+            throw new ArgumentException("这幅画还没有保存为原生工程。");
+        }
+    }
+
+    public void Dispose()
+    {
+        stop.Cancel();
+        lock(gate)
+        {
+            marker?.Dispose();
+            rows.Clear();
+            last=null;
+            selected=0;
+        }
+    }
+}
+
+internal sealed partial class MainForm
+{
+    private LiveFeed? live;
+    private CoreWebView2SharedBuffer? livePixels;
+    private string LiveSetting => Path.Combine(profile,"live.setting");
+    private string LiveFolder => Path.Combine(check?workspace:profile,"live");
+
+    private void StartLive()
+    {
+        if (check && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")!="1") return;
+        if (!check && File.Exists(LiveSetting))
+        {
+            try { if (File.ReadAllText(LiveSetting)=="off") return; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+        }
+        live=new LiveFeed(LiveFolder);
+    }
+
+    private string ReadLive(string command,JsonElement body)
+    {
+        if (command=="liveEnable")
+        {
+            bool enable=body.GetProperty("enabled").GetBoolean();
+            if (!check) File.WriteAllText(LiveSetting,enable?"on":"off");
+            if (!enable)
+            {
+                live?.Dispose();
+                live=null;
+            }
+            else live??=new LiveFeed(LiveFolder);
+        }
+        if (live==null) return Wire.Success(new {enabled=false,selected=0,rows=Array.Empty<object>()});
+        string result=live.State(body,command=="liveSelect",out byte[]? pixels);
+        if (pixels!=null)
+        {
+            livePixels=Web.Environment.CreateSharedBuffer((ulong)pixels.Length);
+            using var stream=livePixels.OpenStream();
+            stream.Write(pixels);
+        }
+        return result;
+    }
+}

@@ -59,7 +59,7 @@ def _compact_schema(value):
 def build(root, *, full=False):
     if root is None:
         raise ValueError("a workspace root is required")
-    files = Workspace(root)
+    files = Workspace(root, source="MCP")
     try:
         from mcp.server.fastmcp import FastMCP, Image
         from mcp.types import CallToolResult, TextContent, ToolAnnotations

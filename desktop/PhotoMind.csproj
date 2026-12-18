@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>PhotoMind.ico</ApplicationIcon>
-    <Version>0.10.0</Version>
+    <Version>0.11.0</Version>
     <Description>PhotoMind drawing studio</Description>
     <Company>PhotoMind</Company>
     <TargetFramework>net9.0-windows</TargetFramework>
@@ -17,6 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="smoke.js" />
+    <EmbeddedResource Include="live-smoke.js" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
   <Target Name="UseOnlyWinForms" BeforeTargets="ResolveAssemblyReferences">

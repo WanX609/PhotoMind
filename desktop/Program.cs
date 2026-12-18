@@ -66,7 +66,8 @@ internal sealed partial class MainForm : Form
         WindowState = FormWindowState.Maximized;
         Controls.Add(browser);
         FormClosing += ConfirmClose;
-        FormClosed += (_,_) => engine.Dispose();
+        FormClosed += (_,_) => { live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
+        StartLive();
         Shown += async (_,_) => await Init();
         if (!check && File.Exists(RecentFile))
         {
@@ -180,17 +181,17 @@ internal sealed partial class MainForm : Form
             int doc=data.GetProperty("doc").GetInt32();
             string cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
-            if (cmd is "new" or "open" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion")
+            if (cmd is "new" or "open" or "liveOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion")
             {
                 idleTicket++;
                 Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;
             }
             answer=await Dispatch(cmd,doc,body,dropped);
-            if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "recent"))
+            if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "recent" or "liveState" or "liveSelect" or "liveEnable"))
                 _=ReleaseIdle(++idleTicket);
         }
         catch (Exception ex) { answer=Wire.Failure(ex.Message); }
-        using var frame=engine.TakePixels();
+        using var frame=Interlocked.Exchange(ref livePixels,null)??engine.TakePixels();
         queue.Release();
         if (IsDisposed || Web.Source!=Page) return;
         string packet="{\"id\":"+id+",\"result\":"+answer+"}";

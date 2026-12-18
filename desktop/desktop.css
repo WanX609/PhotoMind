@@ -1,6 +1,7 @@
 /* Native menus and editor inspector. Shared colors follow the workspace theme. */
 .desktop #head>.spacer { app-region:drag; align-self:stretch }
-.desktop .tabs { max-width:calc(100% - 472px) }
+.desktop .tabs { max-width:calc(100% - 432px) }
+.desktop #head:has(.export) .tabs { max-width:calc(100% - 606px) }
 .desktop .options .paintButton { gap:6px; padding:5px 7px }
 .desktop .status .external { color:var(--white); text-decoration:underline; text-underline-offset:3px }
 .desktop #side .layer .cut>span { display:flex; align-items:center; gap:6px }
@@ -82,3 +83,55 @@
 .desktop .historySpace { position:relative; overflow-anchor:none }
 .desktop .historySpace>div { position:absolute; left:0; right:0 }
 .desktop .historySpace .historyrow { margin:0 6px; height:36px }
+
+/* The live tab uses the editor's neutral surround. All controls are outside the artwork. */
+:root { --live:#68c396 }
+:root[data-theme=light] { --live:#23744b }
+#head .liveButton { color:var(--soft); font-size:12px; padding:6px 9px }
+#head .liveButton b {
+ background:var(--live); color:var(--inverse); min-width:17px; height:17px; border-radius:9px;
+ font-size:11px; font-weight:600; line-height:17px; padding:0 5px;
+}
+#pop:has(.liveMenuBody) { width:316px }
+.liveMenuBody>button,.watchEntry { width:100%; min-height:35px; gap:10px; justify-content:flex-start }
+.liveMenuBody p { margin:0 10px 10px; color:var(--soft); font-size:12px; line-height:1.7 }
+.liveMenuBody small { color:var(--dim); font-size:11.5px }
+.liveRows { max-height:min(45dvh,370px); overflow:auto; overscroll-behavior:contain }
+.watchEntry { padding-block:8px; text-align:left }
+.watchEntry[data-act^="follow"]>svg:first-child { color:var(--live) }
+.watchTitle { display:flex; flex:1; flex-direction:column; gap:2px; min-width:0 }
+#dialog .liveInstructions { font-size:13px; height:clamp(152px,28vh,228px); resize:vertical; overflow-wrap:anywhere }
+.livePage { display:grid; grid-template-rows:41px minmax(0,1fr) 44px; grid-template-columns:minmax(0,1fr) }
+.liveTop,.liveBottom {
+ background:var(--panel); color:var(--soft); font-size:12px; gap:8px; padding:0 10px;
+ font-variant-numeric:tabular-nums;
+}
+.liveTop { border-bottom:1px solid var(--line) }
+.liveTop button:first-child { max-width:38%; min-width:0 }
+#liveName { font-size:13px; font-weight:550; color:var(--text) }
+.liveReadonly { display:inline-flex; gap:6px; align-items:center; white-space:nowrap; margin-right:6px }
+#liveSaved { background:var(--field); color:var(--white) }
+#liveStage { position:relative; overflow:hidden; background:var(--stage); outline:none; touch-action:none }
+#liveImage { position:absolute; box-shadow:0 3px 18px #0003; cursor:grab }
+#liveStage.panning,#liveStage.panning #liveImage { cursor:grabbing }
+#liveEmpty {
+ position:absolute; inset:0; display:grid; place-items:center; background:var(--bg);
+ color:var(--soft); text-align:center;
+}
+#liveEmpty>div { padding:0 26px 4vh; max-width:434px }
+#liveEmpty svg { margin:auto; color:var(--dim) }
+#liveEmpty h2 { color:var(--white); font-size:20px; font-weight:550; margin:14px 0 9px }
+#liveEmpty p { font-size:13px; margin:0 0 18px; line-height:1.75 }
+.liveBottom { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); border-top:1px solid var(--line) }
+.liveZoom { gap:2px; grid-column:1 }
+#liveScale { min-width:56px; font-size:12px }
+.liveTransport { grid-column:2; gap:14px; justify-content:center }
+#liveMode { display:flex; gap:7px; align-items:center }
+#liveMode::before { content:''; width:7px; height:7px; background:var(--dim); border-radius:50% }
+#liveMode.on::before { background:var(--live) }
+#livePause { background:var(--field); padding:6px 12px; color:var(--text) }
+#liveDetail { grid-column:3; text-align:right; padding-right:8px }
+@media(max-width:1030px){
+ .desktop #head:has(.export) .connection span { display:none }
+ .desktop #head:has(.export) .tabs { max-width:calc(100% - 520px) }
+}

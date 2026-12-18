@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from . import live
 from ._native import Surface
 from .brush import MODES
 from .model import Layer, Recording, Revision, State, uid
@@ -111,6 +112,10 @@ class Document:
         self._file_versions = {}
         self._viewers = set()
         self._edit_label = ""
+        self._live_source = "Python"
+        self._live_trial = False
+        self._live_muted = False
+        self._live_path = self._live_saved = None
 
     def viewer(self, **options):
         """Serve a live, read-only studio on localhost. Close it or use a with block."""
@@ -121,6 +126,8 @@ class Document:
     def _notify(self, status):
         # No rendering or network access on the writer. Retried producers are
         # evaluated against a historical input, which must never go live.
+        if live._ENABLED:
+            live.publish(self, status)
         if self._viewers and not (self._pending and self._pending[0].replayed):
             for viewer in tuple(self._viewers):
                 try:
@@ -695,13 +702,25 @@ class Document:
         from .storage import save
 
         self._idle()
-        save(self, Path(path))
+        try:
+            save(self, Path(path))
+        except Exception:
+            if live._ENABLED and self._auto is None:
+                live.publish(self, "save_failed")
+            raise
+        self._live_path = Path(path).resolve()
+        self._live_saved = self.version
+        if live._ENABLED:
+            live.publish(self, "saved")
 
     @classmethod
     def open(cls, path, *, parallel=True, cache_mb=512):
         from .storage import load
 
-        return load(cls, Path(path), parallel=parallel, cache_mb=cache_mb)
+        doc = load(cls, Path(path), parallel=parallel, cache_mb=cache_mb)
+        doc._live_path = next(iter(doc._file_versions))
+        doc._live_saved = doc.version
+        return doc
 
     def autosave(self, path=None):
         """Enable saving at commit/undo/redo boundaries, or disable with None."""

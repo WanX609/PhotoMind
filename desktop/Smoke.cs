@@ -43,6 +43,16 @@ internal sealed partial class MainForm
 
     private string Signal(int doc, string phase)
     {
+        if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1" &&
+            Regex.IsMatch(phase,@"^live-[a-z-]{1,30}$"))
+        {
+            if (phase=="live-disabled" && (live!=null || Directory.EnumerateFiles(LiveFolder).Any()))
+                return Wire.Failure("Discovery marker still present after opt-out");
+            string target=Path.Combine(profile,$"{phase}-{Environment.ProcessId}.json");
+            File.WriteAllText(target+".tmp",Wire.Json(new {phase,workspace,pid=Environment.ProcessId}));
+            File.Move(target+".tmp",target,true);
+            return Wire.Success(true);
+        }
         if (phase is not ("ready" or "dirty")) return Wire.Failure("Invalid handshake");
         // A separate per-process file for each phase avoids replacing a file
         // while a Windows test client holds an open read handle to it.
@@ -57,7 +67,9 @@ internal sealed partial class MainForm
         try
         {
             Directory.CreateDirectory(workspace);
-            using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("PhotoMind.smoke.js");
+            bool watch=Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1";
+            using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
+                watch?"PhotoMind.live-smoke.js":"PhotoMind.smoke.js");
             using var reader=new StreamReader(stream!);
             string script=await reader.ReadToEndAsync();
             if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_HANDOFF")=="1")

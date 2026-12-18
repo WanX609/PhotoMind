@@ -54,6 +54,7 @@ internal sealed class EngineProcess(string workspace, Func<ulong,CoreWebView2Sha
             "--workspace", workspace, "--gallery", Path.Combine(AppContext.BaseDirectory, "gallery")
         }) start.ArgumentList.Add(item);
         // Small edits do not need a second pool of BLAS workers in addition to the renderer.
+        start.Environment["IMPASTO_LIVE"] = "0"; // Local editing must not appear as another Agent.
         start.Environment["OPENBLAS_NUM_THREADS"] = "1";
         start.Environment["OMP_NUM_THREADS"] = "1";
         var process = Process.Start(start) ?? throw new IOException("无法启动本地绘画引擎。");

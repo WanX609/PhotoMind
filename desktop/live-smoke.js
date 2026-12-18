@@ -1,0 +1,121 @@
+// Runs only in a hidden --self-test WebView. Python and MCP use the real installed SDK.
+(async()=>{
+ window.__liveCheck=true
+ const log={ok:false,steps:[],errors:[]}
+ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+ const verify=(ok,msg)=>{if(!ok)throw Error(msg)}
+ const until=async(fn,msg,ms=23000)=>{
+  const end=performance.now()+ms
+  while(!await fn()){
+   if(performance.now()>end)throw Error(msg)
+   await pause(36)
+  }
+ }
+ const state=()=>desktop.send('liveState',null,{pixels:false})
+ const click=(name,root=document)=>{
+  const b=root.querySelector('[data-act="'+name+'"]')
+  verify(b&&!b.disabled&&!b.hidden,'cannot click '+name)
+  b.click()
+ }
+ const signal=async phase=>{
+  log.steps.push(phase)
+  await desktop.send('signal',null,{phase:'live-'+phase})
+ }
+ const capture=async name=>{await pause(160);await desktop.send('capture',null,{name:'live-'+name})}
+ const rgb=()=>Array.from($('#liveImage').getContext('2d').getImageData(160,190,1,1).data).join(',')
+ const shot=()=>current.shot
+ const showList=()=>click('liveMenu',head)
+ window.addEventListener('error',e=>log.errors.push(e.message))
+ window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
+ try{
+  await until(()=>desktop.enginePath()&&$$('.sample img').length===4,'home')
+  verify((await state()).enabled,'live must be on')
+  showList()
+  click('liveHow',pop)
+  verify($('#copyText').value.includes(desktop.enginePath()),'missing installed interpreter path')
+  click('dismiss',dialog)
+  showList();click('liveNext',pop)
+  await until(async()=>current.live&&(await state()).selected===-1,'waiting')
+  const watch=current
+  verify(!current.layers&&!dirty(current),'watching must not create a writable project')
+  await capture('waiting')
+  await signal('ready')
+  await until(()=>shot()?.status==='preview'&&shot().layer==='灯火'&&rgb()==='234,113,71,255','unsaved orange paint')
+  log.early=shot()
+  verify(shot().name==='码头'&&shot().source==='Python','SDK stream name')
+  verify(!$('#liveSaved').hidden&&$('#liveMode').classList.contains('on'),'read-only preview and open saved')
+  click('liveOne')
+  click('livePause')
+  verify(current.paused&&current.zoom===1,'freeze at 100%')
+  await signal('first')
+  await until(async()=> (await state()).rows[0]?.count>log.early.count,'second edit')
+  await pause(350)
+  verify(rgb()==='234,113,71,255'&&shot().count===log.early.count,'paused frame changed')
+  click('livePause')
+  await until(()=>rgb()==='35,94,162,255','resume after stroke')
+  verify(current.zoom===1,'zoom reset')
+  await signal('second')
+  await until(()=>shot().status==='preview'&&shot().label==='试一笔'&&rgb()==='30,41,59,255','batch preview')
+  await signal('batch')
+  await until(()=>shot().status==='rollback'&&rgb()==='35,94,162,255','rollback after failed batch')
+  await signal('rollback')
+  await until(()=>shot().status==='saved'&&shot().count===log.early.count+1,'saved frame')
+  log.after=await desktop.send('measure')
+  verify(!log.after.worker,'watch-only started a desktop engine')
+  click('liveOpen',$('.liveTop'))
+  await until(()=>current.native&&current.layers,'open actual saved project')
+  const editor=current
+  verify(!dirty(editor)&&editor.name==='码头'&&editor.revision===watch.shot.revision,'saved editor state')
+  await desktop.edit(editor,selected(),'stroke','本地修改',{path:[[80,94]],color:'teal',size:14})
+  const revision=editor.revision
+  verify(dirty(editor),'dirty editor')
+  await signal('editor')
+  await until(async()=> (await state()).rows.some(r=>r.source==='MCP'&&r.status==='trial'),'new MCP stream',39000)
+  await until(()=>Number($('.liveButton b').textContent)>=1&&!$('.liveButton b').hidden,'activity count')
+  verify(current===editor&&current.revision===revision,'external activity stole focus')
+  showList()
+  await until(()=>$$('#pop .watchEntry').some(b=>b.innerText.includes('MCP')),'list MCP')
+  await capture('list')
+  const choice=$$('#pop .watchEntry').find(b=>b.innerText.includes('MCP'))
+  verify(choice.innerText.includes('海岬灯塔'),'stream names')
+  choice.click()
+  await until(()=>current===watch&&shot()?.source==='MCP'&&shot().status==='trial','MCP trial canvas')
+  verify(shot().size[0]===1800&&current.image.width===1440&&current.image.height===960,'large preview scale')
+  verify(shot().layer==='海鸥'&&!current.paused,'MCP layer')
+  log.trial=shot()
+  click('liveFit')
+  applyTheme()
+  await capture('trial')
+  await signal('trial')
+  await until(()=>shot().status==='saved'&&shot().source==='MCP','MCP save')
+  log.saved=shot()
+  await capture('view')
+  click('toggleTheme',head)
+  await capture('dark')
+  click('toggleTheme',head)
+  await signal('accepted')
+  await until(()=>$('#liveMode').textContent==='连接已结束','source closed')
+  verify(current.image&&shot().status==='saved','final frame lost')
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+  verify(current===editor&&dirty(editor)&&editor.revision===revision,'lost local changes')
+  await until(async()=> (await state()).selected===0,'release watch')
+  showList();click('liveToggle',pop)
+  await until(async()=>!(await state()).enabled,'disabled')
+  verify(!(await state()).rows.length,'cleared sessions')
+  await signal('disabled')
+  showList()
+  await until(()=>$('#pop').innerText.includes('开启本机实时预览'),'disabled menu')
+  click('liveToggle',pop)
+  await until(async()=> (await state()).enabled,'restart live feed')
+  await signal('restart')
+  await until(async()=> (await state()).rows.some(r=>r.source==='Python'),'reconnect after opt-out')
+  verify(current===editor&&current.revision===revision,'reconnection stole focus')
+  verify(!log.errors.length,'runtime errors')
+  log.ok=true
+ }catch(e){
+  log.failure=String(e);log.stack=e.stack;log.message=$('#toast')?.textContent
+  log.mode=$('#liveMode')?.textContent
+  log.detail=$('#liveDetail')?.textContent
+  try{log.state=await state();await capture('failed')}catch{}
+ }finally{window.__report=log}
+})()
