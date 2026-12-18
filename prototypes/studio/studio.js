@@ -130,16 +130,19 @@ function home(){
  })
  page.innerHTML=`<div class="landing"><h1 class="brand">${logo}<span>PhotoMind</span></h1>
  <div class="composer"><textarea id="prompt" rows="1" aria-label="创作指令" placeholder="描述你的想法，或拖入图片…" maxlength="2500">${esc(current.draft)}</textarea>
- <div class="controls">${btn('attach','paperclip','添加图像','square',18)}
- <button data-act="provider">${icon('box',16)}${esc(provider)}${icon('down',12)}</button>
- <button data-act="ratio">${icon('ratio',16)}${sizes[current.ratio][0]}${icon('down',12)}</button>
- <i class="spacer"></i>${btn('submit','up','发送创作指令  Enter','send square primary',18)}</div></div>
+ <div class="controls">${btn('attach','plus','添加图像','square',20)}
+ <button data-act="ratio" title="画布比例">${icon('ratio',16)}${current.ratio?sizes[current.ratio][0]:'自动比例'}${icon('down',12)}</button>
+ <i class="spacer"></i>
+ <button data-act="provider" title="选择 Agent">${esc(provider)}${icon('down',12)}</button>
+ ${btn('submit','up','发送创作指令  Enter','send square primary',18)}</div></div>
  <section class="shelf"><div class="bar"><b>最近工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
  <div class="gallery ${list?'list':''}">${latest.slice(0,list?latest.length:4).map(s=>`<button class="sample" data-act="${s.act}">${s.thumb?`<img src="${s.thumb}" style="object-position:50% ${s.pos}%" alt="">`:'<div class="checker blankThumb"></div>'}<span class="detail"><span class="cut">${esc(s.title)}</span><small>${s.size.join(' × ')}</small></span></button>`).join('')}</div>
  </section></div>`
  const input=$('#prompt')
  input.oninput=()=>{
-  current.draft=input.value;input.style.height='auto'
+  current.draft=input.value
+  $('.composer .send').disabled=!input.value.trim()
+  input.style.height='auto'
   input.style.height=Math.min(112,input.scrollHeight)+'px'
  }
  input.oninput()
