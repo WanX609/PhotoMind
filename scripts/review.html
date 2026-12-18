@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>六轮画室 · Impasto</title>
+<style>
+:root{--paper:#f6f4ef;--ink:#232825;--muted:#666960;--rule:#d6d4ca;--accent:#a43821;--serif:Georgia,"Songti SC",SimSun,serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+button{cursor:pointer;border:0;padding:0;color:inherit;font:inherit;background:none}
+button:focus-visible{outline:3px solid #ec8745;outline-offset:4px}
+button:disabled{opacity:.36;cursor:default}
+header{border-bottom:1px solid var(--rule)}
+.wrap{width:min(93%,1800px);margin:auto}
+.top,.tabs,.buttons,.mode,.caption,.bar,.row,.center,.legend{display:flex;align-items:center;gap:14px}
+.top,.row,.caption,.bar,.legend{justify-content:space-between}
+.top{min-height:80px}
+.logo{display:flex;align-items:center;gap:10px;font:italic 700 29px var(--serif);letter-spacing:-1.2px}
+.logo i{display:block;width:20px;height:25px;background:#e6623f;border-radius:65% 18% 60% 38%;transform:skew(-16deg) rotate(8deg)}
+.tabs{gap:28px}
+.tabs button{padding:27px 0 23px;border-bottom:3px solid transparent;color:var(--muted)}
+.tabs button[aria-pressed=true]{color:var(--accent);border-bottom-color:currentColor;font-weight:600}
+.tabs button:hover,.star:hover,.star[aria-pressed=true]{color:var(--accent)}
+.outline,.reveal,.mode button{font-size:14px;line-height:1.4;padding:9px 17px;border-radius:4px;white-space:nowrap}
+.outline,.reveal{border:1px solid currentColor}
+.reveal,.mode button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.reveal:hover{background:#99422e}
+.row{margin:32px auto 23px;flex-wrap:wrap}
+h1,p,h2{margin:0}
+h1{font:600 clamp(30px,3.2vw,52px)/1.35 var(--serif);letter-spacing:.02em}
+.sub{color:var(--muted);font-size:14px;margin-top:8px}
+.mode{padding:3px;gap:1px;background:#e9e7df;border-radius:6px}
+.timeline{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.timeline button{padding:11px 15px 13px;text-align:left;color:var(--muted);border-top:2px solid var(--rule);display:flex;gap:14px;align-items:baseline}
+.timeline b{font:italic 23px var(--serif)}
+.timeline button[aria-current=step],.timeline button:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
+.timeline button[aria-current=step]{background:#efe7dd}
+.legend{padding:19px 0 17px;flex-wrap:wrap}
+#brief{font-weight:500;line-height:1.6}
+#brief strong{font-weight:600;color:var(--accent);margin-right:16px}
+.center{gap:8px;justify-content:center;flex-wrap:wrap}
+.arrow{border:1px solid var(--rule);border-radius:50%;width:37px;height:37px;font-size:21px}
+.arrow:not(:disabled):hover,.hold:not(:disabled):hover,.hold[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+.hold{user-select:none;touch-action:none;min-width:144px}
+#grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:clamp(10px,1.15vw,22px)}
+article{min-width:0}
+.open{display:block;width:100%;aspect-ratio:1.5;cursor:zoom-in;background:#e4e2da}
+.open img{display:block;width:100%;height:100%;object-fit:contain}
+.caption{padding-top:10px;min-height:42px}
+.name{font-weight:600}
+.name span{font:italic 22px var(--serif);margin-right:12px;color:var(--accent)}
+.star{color:var(--muted);font-size:14px;flex-shrink:0}
+footer{margin-top:34px;border-top:1px solid var(--rule);padding:20px 0 35px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+dialog{border:0;margin:0;padding:0;max-width:none;max-height:none;width:100%;height:100%;background:#151917;color:var(--paper)}
+body:has(dialog[open]){overflow:hidden}
+.stage{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:17px;height:100%;width:100%;padding:18px 3vw;--accent:#ffa681;--rule:#757b74}
+#close{font-size:26px;line-height:1.25;padding:4px 10px}
+#large{width:100%;height:100%;object-fit:contain;cursor:zoom-out;min-height:0}
+.stage .center{padding-bottom:8px}
+.stage button:hover{color:var(--accent)}
+#nextTrack{margin-left:16px}
+@media(max-width:940px){
+ .timeline button{padding:9px 6px;gap:7px;font-size:13px}
+ .timeline b{font-size:18px}
+ .tabs{gap:19px}
+ .outline,.reveal,.mode button{padding:8px 11px;font-size:13px}
+}
+@media(max-width:760px){
+ .top{flex-wrap:wrap;gap:10px;padding-top:16px}
+ .tabs{order:3;width:100%;justify-content:space-between}
+ .tabs button{padding:7px 0 12px}
+ .row{margin:18px auto}
+ .sub{font-size:13px}
+ #grid{grid-template-columns:1fr;gap:20px}
+ .timeline{gap:4px}
+ .timeline button{display:block;text-align:center;padding:8px 0;font-size:12px}
+ .timeline b{display:block;margin-bottom:3px}
+ .legend{gap:12px;padding:14px 0}
+ .legend .center{margin:auto}
+ #nextTrack{margin-left:0}
+ .caption{padding-top:4px}
+ .stage{gap:6px}
+}
+@media(max-width:420px){.hold{min-width:113px}.outline,.reveal{padding:8px}.stage .center{gap:5px}.arrow{width:32px;height:32px}.stage .hold{min-width:0}}
+</style>
+</head>
+<body>
+<header><div class="top wrap">
+  <div class="logo"><i></i>Impasto</div>
+  <nav class="tabs" id="scenes" aria-label="选择题材"></nav>
+  <button class="reveal" id="reveal">原位揭晓</button>
+</div></header>
+<main class="wrap">
+  <div class="row"><div><h1 id="title"></h1><p class="sub" id="hint"></p></div>
+    <div class="mode" id="modes" role="group" aria-label="起稿方式"></div>
+  </div>
+  <nav id="timeline" class="timeline" aria-label="绘制轮次"></nav>
+  <div class="legend"><p id="brief" aria-live="polite"></p><div class="center">
+    <button class="arrow prev" aria-label="上一稿">←</button>
+    <button class="hold outline">按住看上一稿</button>
+    <button class="arrow next" aria-label="下一稿">→</button>
+  </div></div>
+  <section id="grid" aria-label="同轮画作"></section>
+  <footer><p>点击画面放大　·　← → 切换轮次　·　按住 B 看上一稿　·　放大后 ↑ ↓ 切换画师</p><p id="summary"></p></footer>
+</main>
+<dialog aria-label="放大对照" id="viewer">
+  <div class="stage">
+    <div class="bar"><p id="caption"></p><button id="close" aria-label="关闭">×</button></div>
+    <img id="large" alt="">
+    <div class="center">
+      <button class="arrow prev" aria-label="上一稿">←</button>
+      <button class="hold outline">按住看上一稿</button>
+      <button class="arrow next" aria-label="下一稿">→</button>
+      <button id="nextTrack" class="outline">换画师</button>
+    </div>
+  </div>
+</dialog>
+<script type="application/json" id="data">__REVIEW_DATA__</script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const config=JSON.parse($("#data").textContent);
+const dialog=$("#viewer"), order=new Map(), marks=new Set();
+const stageNames=["起稿","铺陈","交接","改稿","深化","追改"];
+let scene=config.scenes[0], mode=config.modes[0], round=6, blind=true, focusIndex=0, holding=false;
+function button(parent,label,act,kind=""){
+ const b=document.createElement("button");
+ b.className=kind;b.textContent=label;b.onclick=act;parent.append(b);return b;
+}
+function tracks(){
+ const id=scene.id+"."+mode.id;
+ if(!order.has(id)){
+   const a=mode.tracks.slice();
+   for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];
+   }
+   order.set(id,a);
+ }
+ return order.get(id);
+}
+function trackTitle(i){
+ return blind?"画稿 "+String.fromCharCode(65+i):config.tracks[tracks()[i]].label;
+}
+function frame(i,n){return scene.frames[tracks()[i]][n-1]}
+function draw(){
+ const n=holding?round-1:round;
+ $$("#grid .name").forEach((label,i)=>{
+  if(blind)label.lastChild.textContent="第 "+n+" 稿";
+ });
+ $$(".hold").forEach(b=>{b.textContent=holding?"第 "+n+" 稿 · 松开返回":"按住看上一稿";b.setAttribute("aria-pressed",String(holding))});
+ $$("#grid img").forEach((img,i)=>{
+  img.src=frame(i,n);img.alt=scene.name+" · "+trackTitle(i)+" · 第 "+n+" 稿";
+ });
+ if(dialog.open){
+  $("#large").src=frame(focusIndex,n);
+  $("#large").alt=$("#caption").textContent=scene.name+"　/　"+trackTitle(focusIndex)+"　/　第 "+n+" 稿";
+ }
+}
+function hold(b){
+ holding=b && round>mode.start;
+ draw();
+}
+function render(){
+ holding=false;
+ const list=tracks();
+ $("#title").textContent=scene.name+" · "+config.title;
+ $("#hint").textContent=blind?mode.hint:mode.hint.split("。")[0]+"。画师按揭晓前的位置排列。";
+ $("#reveal").textContent=blind?"原位揭晓":"隐藏来源";
+ $("#reveal").setAttribute("aria-pressed",String(!blind));
+ $$("#scenes button").forEach((b,i)=>b.setAttribute("aria-pressed",String(scene===config.scenes[i])));
+ $$("#modes button").forEach((b,i)=>b.setAttribute("aria-pressed",String(mode===config.modes[i])));
+ $$("#timeline button").forEach((b,i)=>{
+  if(i+1===round)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");
+  b.disabled=i+1<mode.start;
+ });
+ $$(".prev,.hold").forEach(b=>b.disabled=round===mode.start);
+ $$(".next").forEach(b=>b.disabled=round===6);
+ const brief=$("#brief"), which=document.createElement("strong");
+ which.textContent="第 "+round+" 稿";
+ brief.replaceChildren(which,round<=3?(round===3?"交给新画师的底稿":"第一位画师独立创作"):scene.edits[round-4]);
+ const grid=$("#grid");
+ grid.style.setProperty("--n",list.length);
+ grid.replaceChildren();
+ list.forEach((key,i)=>{
+  const item=document.createElement("article");grid.append(item);
+  const open=button(item,"",()=>{focusIndex=i;dialog.showModal();draw()},"open");
+  open.setAttribute("aria-label","放大 "+trackTitle(i));
+  open.append(new Image());
+  const row=document.createElement("div");row.className="caption";item.append(row);
+  const name=document.createElement("p"), id=document.createElement("span");
+  name.className="name";id.textContent=String.fromCharCode(65+i);
+  name.append(id,blind?"第 "+round+" 稿":config.tracks[key].label);row.append(name);
+  const src=scene.id+"."+key+"."+round, on=marks.has(src);
+  const star=button(row,on?"★ 已标记":"☆ 标记",()=>{
+   if(on)marks.delete(src);else marks.add(src);render();
+   $$(".star")[i].focus({preventScroll:true});
+  },"star");
+  star.setAttribute("aria-pressed",String(on));star.setAttribute("aria-label","标记 "+trackTitle(i)+" 第 "+round+" 稿");
+ });
+ $("#summary").textContent="已标记 "+marks.size+" 张，刷新后清空";
+ draw();
+}
+function jump(n){
+ round=Math.max(mode.start,Math.min(n,6));render();
+}
+function swap(n){
+ focusIndex=(focusIndex+tracks().length+n)%tracks().length;draw();
+}
+for(const s of config.scenes)button($("#scenes"),s.name,()=>{scene=s;render()});
+for(const m of config.modes)button($("#modes"),m.name,()=>{mode=m;jump(round)});
+stageNames.forEach((name,i)=>{
+ const b=button($("#timeline"),"",()=>jump(i+1)), n=document.createElement("b");
+ n.textContent="0"+(i+1);b.append(n,name);
+});
+$("#reveal").onclick=()=>{blind=!blind;render()};
+$("#nextTrack").onclick=()=>swap(1);
+$("#close").onclick=$("#large").onclick=()=>dialog.close();
+dialog.onclose=()=>{holding=false;$("#large").removeAttribute("src");draw()};
+$$(".prev").forEach(b=>b.onclick=()=>jump(round-1));
+$$(".next").forEach(b=>b.onclick=()=>jump(round+1));
+$$(".hold").forEach(b=>{
+ b.onpointerdown=e=>{if(e.button===0){b.setPointerCapture(e.pointerId);hold(true)}};
+ b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>hold(false);
+ b.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();hold(true)}};
+ b.onkeyup=e=>{if(e.key===" "||e.key==="Enter")hold(false)};
+});
+window.addEventListener("keydown",e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey)return;
+ if(e.key.toLowerCase()==="b"){if(!e.repeat)hold(true);return}
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();jump(round+(e.key==="ArrowLeft"?-1:1))}
+ if(dialog.open&&(e.key==="ArrowUp"||e.key==="ArrowDown")){e.preventDefault();swap(e.key==="ArrowUp"?-1:1)}
+});
+window.addEventListener("keyup",e=>{if(e.key.toLowerCase()==="b")hold(false)});
+window.addEventListener("blur",()=>{if(holding)hold(false)});
+render();
+</script>
+</body>
+</html>

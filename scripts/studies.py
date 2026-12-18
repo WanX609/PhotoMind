@@ -1,6 +1,8 @@
 """Create an Impasto study or check the shared experiment archive."""
 
 import argparse
+import hashlib
+import io
 import json
 import re
 from pathlib import Path
@@ -60,6 +62,69 @@ def pack(root, slug, files):
         if failed:
             raise OSError("Failed ZIP verification: " + failed)
     return target
+
+
+def review(root, slug):
+    """Make a local comparison page from audited PNGs. Do not execute or extract projects."""
+    from PIL import Image
+
+    if not SLUG.fullmatch(slug):
+        raise ValueError("Invalid study name")
+    evidence = root / "experiments" / "evidence" / slug
+    config = json.loads((evidence / "review.json").read_text(encoding="utf8"))
+    audit = json.loads((evidence / "replay.json").read_text(encoding="utf8"))
+    package = json.loads((evidence / "package.json").read_text(encoding="utf8"))
+    path = root / "experiments" / "projects" / (slug + ".zip")
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        for part in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(part)
+    if digest.hexdigest() != package["sha256"]:
+        raise ValueError("Archive differs from the audited package")
+    output = root / ".artifacts" / "studies" / slug / "review"
+    frames = output / "frames"
+    if not frames.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Review directory must stay in the workspace")
+    frames.mkdir(parents=True, exist_ok=True)
+    written = set()
+    with ZipFile(path) as archive:
+        for scene in config["scenes"]:
+            scene["frames"] = {}
+            for key, track in config["tracks"].items():
+                paths = []
+                name = scene["id"] + "-" + key
+                steps = audit[name]["steps"]
+                if [s["step"] for s in steps] != list(range(1, 7)):
+                    raise ValueError(f"Expected six rounds for {name}")
+                for step in steps:
+                    number = step["step"]
+                    folder = (
+                        scene["id"] + "-" + track.get("base", key)
+                        if number <= 3
+                        else name + "/next"
+                    )
+                    data = archive.read(f"{folder}/{number:02}.png")
+                    with Image.open(io.BytesIO(data)) as im:
+                        if im.format != "PNG" or im.size != (864, 576):
+                            raise ValueError(f"Unexpected frame for {name}")
+                        signature = hashlib.sha256(im.convert("RGBA").tobytes()).hexdigest()
+                    if signature != step["rgba_sha256"]:
+                        raise ValueError(f"Frame differs from replay for {name} at {number}")
+                    target = frames / (signature + ".png")
+                    if target not in written:
+                        if target.is_symlink():
+                            raise ValueError("Invalid frame path")
+                        target.write_bytes(data)
+                        written.add(target)
+                    paths.append("frames/" + target.name)
+                scene["frames"][key] = paths
+    template = Path(__file__).with_name("review.html").read_text(encoding="utf8")
+    page = output / "index.html"
+    if page.is_symlink():
+        raise ValueError("Invalid review path")
+    payload = json.dumps(config, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+    page.write_text(template.replace("__REVIEW_DATA__", payload), encoding="utf8")
+    return page
 
 
 def gallery_links(html):
@@ -133,12 +198,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("new").add_argument("slug")
+    actions.add_parser("review").add_argument("slug")
     package = actions.add_parser("pack")
     package.add_argument("slug")
     package.add_argument("files", nargs="+")
     actions.add_parser("check")
     args = parser.parse_args()
-    if args.action == "pack":
+    if args.action == "review":
+        try:
+            print(review(ROOT, args.slug))
+        except (OSError, ValueError, KeyError) as error:
+            parser.error(str(error))
+    elif args.action == "pack":
         try:
             print(pack(ROOT, args.slug, args.files).relative_to(ROOT))
         except (OSError, ValueError) as error:

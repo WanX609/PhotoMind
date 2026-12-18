@@ -32,6 +32,12 @@ $py = ".\.venv\Scripts\python.exe"
 
 仓库自带的局部改稿检查把各次副本放在 `.artifacts/guard-eye/`，精修和追溯示例分别留在 `.artifacts/retouch/` 和 `.artifacts/trace/`。
 
+## 六轮原图同步对照
+
+本机有 `experiments/projects/long-studio.zip` 和 Pillow 时，可运行 `python scripts/studies.py review long-studio`。双击输出的 `.artifacts/studies/long-studio/review/index.html`，或把整个 review 目录放到另一台电脑上观看。打开页面无需 Python，不启动服务。左右键切换轮次，按住 B 暂看上一稿，放大后上下键换画师。
+
+目前这条命令适配本次 864×576 六轮实验。它使用本地 ZIP、`evidence/long-studio/review.json` 的对照分组、`package.json` 的压缩包摘要和 `replay.json` 的逐帧 RGBA 摘要。只读指定的 PNG，按内容去重，不解包或运行创作脚本。新实验可以沿用普通画廊。
+
 ## 本机历史资料
 
 早期工作目录保留原路径。已整理的散落文件在 `.artifacts/history/`，其中 `performance` 为测量结果，`gallery` 为画廊检查，`interchange` 为 PSD 和 ORA，`previews` 为预览，`koi` 为锦鲤脚本，`scripts` 为其他试验脚本，`packages` 为历史构建与源码压缩包。基准结果集中在 `.artifacts/benchmarks/`，锦鲤旧图在 `.artifacts/history/koi/`。
