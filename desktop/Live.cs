@@ -23,7 +23,6 @@ internal sealed partial class LiveFeed : IDisposable
 
     private readonly object gate = new();
     private readonly List<Row> rows = [];
-    private readonly string folder;
     private readonly CancellationTokenSource stop = new();
     private readonly SemaphoreSlim slots = new(16);
     private FileStream? marker;
@@ -35,7 +34,6 @@ internal sealed partial class LiveFeed : IDisposable
 
     public LiveFeed(string folder, bool watch=false)
     {
-        this.folder=folder;
         selected=watch?-1:0;
         try
         {
@@ -309,12 +307,17 @@ internal sealed partial class MainForm
         }
         if (live==null) return Wire.Success(new {enabled=false,selected=0,rows=Array.Empty<object>()});
         string result=live.State(body,command=="liveSelect",out byte[]? pixels);
+        SharePixels(pixels);
+        return result;
+    }
+
+    private void SharePixels(byte[]? pixels)
+    {
         if (pixels!=null)
         {
             livePixels=Web.Environment.CreateSharedBuffer((ulong)pixels.Length);
             using var stream=livePixels.OpenStream();
             stream.Write(pixels);
         }
-        return result;
     }
 }

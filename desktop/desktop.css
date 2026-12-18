@@ -158,3 +158,17 @@
 
 .deliveryPath,.mergeList {user-select:text;overflow-wrap:anywhere}
 .mergeList {max-height:35vh;overflow:auto;padding-left:24px;line-height:1.7}
+
+.desktop .agentbox #cmd {min-width:0}
+.taskBadge,.stopTask {color:var(--white);gap:6px;font-size:12px;white-space:nowrap}
+.taskBadge {padding:5px 7px}
+.taskBadge.working::before {content:"";width:7px;height:7px;background:var(--accent);border-radius:50%}
+.stopTask i {width:11px;height:11px;background:currentColor;border-radius:2px}
+.taskOptions {display:flex;gap:6px 16px;flex-wrap:wrap;margin:10px 0}
+#dialog .taskOptions label {display:flex;align-items:center;gap:6px;margin:0;cursor:pointer}
+#dialog .taskOptions input {accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+.agentReport {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;max-height:43vh;overflow:auto}
+.agentRunning :is(.rail,.options,#side) {pointer-events:none;opacity:.65}
+.agentRunning #viewport {cursor:grab!important}
+.agentRunning #cursor {display:none}
+.desktop .tab.painting::before {content:"";background:var(--accent);width:6px;height:6px;flex-shrink:0;border-radius:50%}

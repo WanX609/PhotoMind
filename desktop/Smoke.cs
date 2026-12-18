@@ -9,6 +9,33 @@ namespace PhotoMind;
 // Only --self-test loads this embedded scenario. It cannot load arbitrary scripts or paths.
 internal sealed partial class MainForm
 {
+    private void ConfigureTestAgent(ProcessStartInfo start)
+    {
+        if (!ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out ushort port) || port==0)
+            throw new InvalidOperationException("Ordinary self-tests never contact a model.");
+        string home=Path.Combine(workspace,"FixtureHome");
+        Directory.CreateDirectory(home);
+        File.WriteAllText(Path.Combine(home,"config.toml"),$"""
+            model="gpt-5.4"
+            model_provider="fixture"
+            [model_providers.fixture]
+            name="fixture"
+            base_url="http://127.0.0.1:{port}/v1"
+            wire_api="responses"
+            requires_openai_auth=false
+            supports_websockets=false
+            [analytics]
+            enabled=false
+            [windows]
+            sandbox="unelevated"
+            """);
+        foreach (var key in start.Environment.Keys.ToArray())
+            if (Regex.IsMatch(key,"OPENAI|CODEX|KEY|TOKEN|SECRET|AUTH|PROXY|AZURE|ANTHROPIC",RegexOptions.IgnoreCase))
+                start.Environment.Remove(key);
+        start.Environment["CODEX_HOME"]=home;
+        start.Environment["NO_PROXY"]="127.0.0.1,localhost";
+    }
+
     private string Measure()
     {
         long bytes=0;
@@ -68,8 +95,9 @@ internal sealed partial class MainForm
         {
             Directory.CreateDirectory(workspace);
             bool watch=Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1";
+            bool paintingTest=ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out _);
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
-                watch?"PhotoMind.live-smoke.js":"PhotoMind.smoke.js");
+                paintingTest?"PhotoMind.creation-smoke.js":watch?"PhotoMind.live-smoke.js":"PhotoMind.smoke.js");
             using var reader=new StreamReader(stream!);
             string script=await reader.ReadToEndAsync();
             if (ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_MODELS_PORT"),out var port))

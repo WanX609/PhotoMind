@@ -2,7 +2,7 @@
 
 [Windows 桌面版](desktop/README.md) · [山湖小屋同底稿铺笔](experiments/reports/BRUSHWORK.md) · [并排看图](experiments/gallery.html#brushwork)
 
-PhotoMind 可以手绘、试画、逐笔回放和导出。与 Agent 共用同一份 `.impasto` 工程和工作目录里的技法。Windows 构建输出在 `dist\PhotoMind\PhotoMind.exe`。单独使用引擎时无需安装桌面版。
+在 PhotoMind 主会话里输入绘画要求，使用本机 [Codex 直接创作](desktop/README.md#在画布里用-codex-创作)，或把工程交给其他 Agent。可以实时观察、补充要求、逐笔回放和跨会话改稿。「导出 → 交付 Photoshop」一次生成分层 PSD、核色 PNG 和保留笔迹历史的原生工程。Windows 入口在 `dist\PhotoMind\PhotoMind.exe`，单独使用引擎时无需安装桌面版。
 
 桌面版按 **Ctrl K** 打开[工具库](desktop/README.md#工具库)，可试画、查找并修改原笔迹、导入其他人或 Agent 制作的绘画工具。试试[鎏金勾线](examples/techniques/鎏金勾线.json)，也可[发布自己的笔刷](docs/KIT.md)。
 

@@ -333,7 +333,15 @@ def ui():
         "<style>{{studio.css}}</style>",
         '<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="tools.css">',
     )
-    files = ["samples.js", "icons.js", "tips.js", "desktop.js", "live.js", "studio.js"]
+    files = [
+        "samples.js",
+        "icons.js",
+        "tips.js",
+        "creation.js",
+        "desktop.js",
+        "live.js",
+        "studio.js",
+    ]
     page = (
         page[: page.index("<script>")]
         + "\n".join(f'<script src="{f}"></script>' for f in files)
@@ -343,6 +351,7 @@ def ui():
         copy(UI / file, WEB / file)
     for file in [
         "desktop.js",
+        "creation.js",
         "tools.js",
         "tools.css",
         "desktop.css",

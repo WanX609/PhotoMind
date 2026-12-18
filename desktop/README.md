@@ -4,6 +4,17 @@
 
 双击桌面上的 **PhotoMind**，或打开 `dist\PhotoMind\PhotoMind.exe`。可将一份工程或图像拖到程序图标上。运行时请保留整个目录。本机版仅构建了 Windows x64，依赖 .NET 9 Windows Desktop Runtime 和 Edge WebView2 Runtime。绘画、回放和文件保存都在本机完成。无需另开浏览器、启动服务或配置模型。
 
+## 在画布里用 Codex 创作
+
+1. 在「设置 → Agent 连接」选 **Codex** 和 **CLI**。本机需有已登录、支持 [App Server](https://developers.openai.com/codex/app-server/) 的 Codex。主会话可以直接写「画一片黄昏的海，1600 × 1000，命名为晚潮」。已有工程在画布下方输入修改要求。没有指定首选客户端时，检测到本机 Codex 也会提供这个入口。
+2. 确认要求后点「开始创作」。这一步使用本机 Codex 的账号和模型额度。空白画布默认不传预览，已有绘画可附长边最多 640 像素的合成图。框选时预览只包含选区，模型仍能读取和修改完整的工作副本。工程约定需手动勾选。
+3. 原画布显示最近收到的预览。可以平移、缩放、切换标签，或在下方输入补充要求并按回车。点进度文字查看反馈，点方形停止按钮中断任务。停止后接收最后一次写入副本的版本，尚未保存的预览不会写回。一次运行一个任务。
+4. 下次在同一个工程继续输入要求，默认续接上次会话，也可以勾选「开启新会话」。修改过原文件名、路径或换了文件身份后会重新开始。需要换客户端时选「手动交接」。其他客户端、MCP 和独立 API 配置的行为见下文。
+
+首次运行会保存工程，重名自动编号。每轮在 `文档\PhotoMind\Agent` 下的专用目录工作，脚本可以复用。写回前核对原稿、历史和画布尺寸。原稿同期有改动、旧版本被重写或工作副本损坏时，不覆盖原稿。点击任务状态里的「查看工作副本」可找到独立文件。意外退出后，在原工程的创作确认页也能看到未写回副本的入口。
+
+绘画引擎在本机运行。交给 Codex 的指令、勾选的预览和它读取的内容按其账号和模型配置处理。PhotoMind 不接管模型循环。仅在确认任务后启动客户端，要求限定工作目录，不自动批准额外权限。接收不到实时预览时，仍可在本轮结束后检查已保存的工程。
+
 ## 第一次试用
 
 1. 进入「海岬灯塔」，点右上角「回放」。空格暂停，左右方向键逐步查看，拖进度条定位，Esc 退出。切换「逐笔回放」和「工程历史」可以分别看落笔和整次修改。内置原作以副本打开。
@@ -59,10 +70,10 @@
 
 ## 把工程交给 Agent
 
-- 保存工程后点「交给 Agent」，或在画布下方输入任务并回车。默认带上工程名、当前版本和选中层编号。框选后还会带上可直接给 `preview` 的 `box` 坐标，若要限制写入范围，`apply` 可以用同一组坐标作 `within`。需要带上设置里的完整说明时点「附加工程约定」。展开「交接原文」可检查将要复制的完整内容。MCP 的根目录是**工程所在文件夹**，同一目录里的其他文件也在工具的工作范围内。建议给每个独立项目使用自己的文件夹。外部客户端自身的权限由该客户端管理。
+- 点「交给 Agent」，如果显示 Codex 创作确认页，在这里选择「手动交接」。交接前需要保存工程。默认带上工程名、当前版本和选中层编号。框选后还会带上可直接给 `preview` 的 `box` 坐标，若要限制写入范围，`apply` 可以用同一组坐标作 `within`。需要带上设置里的完整说明时点「附加工程约定」。展开「交接原文」可检查将要复制的完整内容。MCP 的根目录是**工程所在文件夹**，同一目录里的其他文件也在工具的工作范围内。建议给每个独立项目使用自己的文件夹。外部客户端自身的权限由该客户端管理。
 - 按 Ctrl + 逗号打开设置。进入「Agent 连接」选择首选客户端和接入方式，默认走 CLI。复制给 Agent 的指令包含随附引擎的 PowerShell 命令。已保存的工程附绝对路径，打开前核对版本。客户端需要有权运行该命令并访问工程。手绘、建画布和快捷操作随时可用。
 - 检测到本机 Codex、Claude Code 或 Google Antigravity CLI 时可复制并打开，由用户粘贴、确认并发送。Antigravity 识别 Windows 用户或系统 Path 中以 `Antigravity\cli\bin` 结尾的安装目录。Cursor、Gemini CLI、GitHub Copilot、DeepSeek Harness 和 OpenCode 等能运行终端命令的会话也可使用 CLI。将交接内容粘贴到已有会话，由客户端执行其中的 PowerShell 命令。选择未检测到的客户端不会改开其他应用。
-- 需要跨调用复用试画时可选 MCP。Codex 或 Claude Code 能在启动时附上本次配置，其他客户端需按各自要求导入。使用 CLI 不自动添加 MCP 服务，不改变已有的全局设置。桌面自测只核对启动参数，不发送模型请求。参见 [Codex CLI](https://developers.openai.com/codex/cli/reference/)、[Codex MCP](https://developers.openai.com/codex/mcp/) 和 [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)。
+- 需要跨调用复用试画时可选 MCP。Codex 或 Claude Code 能在启动时附上本次配置，其他客户端需按各自要求导入。使用 CLI 不自动添加 MCP 服务，不改变已有的全局设置。手动交接自测核对启动参数，不调用在线模型。参见 [Codex CLI](https://developers.openai.com/codex/cli/reference/)、[Codex MCP](https://developers.openai.com/codex/mcp/) 和 [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)。
 - 编辑器中可见、空闲且没有本地修改的工程约每 1.8 秒检查一次磁盘版本。Agent 保存后会更新画布。试画、回放、后台标签和手头的未保存修改不会被自动替换。若双方都改过，另存本地副本再重新读取磁盘版本。保存前的笔迹可在「实时绘画」里看。
 
 ## 数据与界面
@@ -92,6 +103,7 @@ WinForms 宿主使用 [WebView2 本地目录映射](https://learn.microsoft.com/
 ```powershell
 .\scripts\check.ps1 -Offline
 .\.venv\Scripts\python.exe desktop\check_handoff.py
+.\.venv\Scripts\python.exe desktop\check_creation.py
 .\.venv\Scripts\python.exe desktop\check_live.py
 .\.venv\Scripts\python.exe desktop\check_pair.py
 .\.venv\Scripts\python.exe -m benchmarks.desktop_edits --output .artifacts\desktop-check\engine.json
@@ -99,7 +111,7 @@ WinForms 宿主使用 [WebView2 本地目录映射](https://learn.microsoft.com/
 
 离线引擎检查要求依赖已缓存。`check_handoff.py` 在隔离目录启动实际窗口，检查手绘、试稿、保存、回放、六种导出、MCP 交接和并发冲突。`check_live.py` 验证外部 Python、MCP 和两次 CLI 调用的连续观看。`check_pair.py` 验证临时文件传输、保存和清理。要用两个不同的会话复测，在桌面账户下用 `--host` 启动它，在已有工作区写权限的另一会话中用 `--join PID` 连接。自测不改用户剪贴板。
 
-最后一项只测绘画进程。要测桌面端，在 PowerShell 运行以下命令。
+`check_creation.py` 需要本机 Codex。它在单独的用户配置和测试工程中连接本机模拟模型，执行随包绘画命令，验证选区、进度、补充要求、中断、续画、并发冲突与交付，不使用个人模型凭据。最后一项只测绘画进程。要测桌面端，在 PowerShell 运行以下命令。
 
 ```powershell
 $env:PHOTOMIND_TEST_PERF = '1'

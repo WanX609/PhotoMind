@@ -72,7 +72,7 @@ internal sealed partial class MainForm : Form
         }
         Controls.Add(browser);
         FormClosing += ConfirmClose;
-        FormClosed += (_,_) => { live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
+        FormClosed += (_,_) => { painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
         StartLive(watch);
         Shown += async (_,_) => await Init();
         if (!check && File.Exists(RecentFile))
@@ -148,7 +148,9 @@ internal sealed partial class MainForm : Form
             clean=await Web.ExecuteScriptAsync("!tabs.some(dirty) && !gesture && !desktop.inFlight()")=="true";
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
-        if (clean || MessageBox.Show(this,"仍有未保存或处理中的编辑。确认放弃并退出？","PhotoMind",
+        string question=painting==null?"仍有未保存或处理中的编辑。确认放弃并退出？":
+            "Codex 正在绘画。现在退出会中断任务，工作副本不会自动写回工程。确认退出？";
+        if (clean && painting==null || MessageBox.Show(this,question,"PhotoMind",
             MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
         {
             approvedClose=true;

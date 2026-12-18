@@ -124,8 +124,9 @@
    await capture('compact-editor')
    act('side')
   }
-  const v=$('#viewport'),r=v.getBoundingClientRect()
+  let v=$('#viewport')
   function event(kind,x,y,extra={}){
+   const r=v.getBoundingClientRect()
    v.dispatchEvent(new PointerEvent(kind,{pointerId:1,pointerType:'mouse',bubbles:true,
     clientX:r.left+p.left+x*p.zoom,clientY:r.top+p.top+y*p.zoom,button:0,...extra}))
   }
@@ -344,7 +345,25 @@
   if($('[data-act=openPSD]'))assert((await desktop.send('openPSD',p)).endsWith(p.name+'.psd'),'open in Photoshop')
   act('dismiss')
   assert(!dirty(p)&&p.revision===revision&&savedPath===p.path,'export modified canvas')
+  const merge=await desktop.create('合并预检',72,60,'白色')
+  await desktop.edit(merge,selected(),'configure','擦除层',{mode:'erase',name:'镂空'})
+  const mergeHead=merge.revision
+  for(const accept of [false,true]){
+   act('export');act('deliver:bundle');await merge.queue
+   assert($('.mergeList')?.textContent.includes('镂空')&&$('.mergeList').textContent.includes('背景'),'merge affected list')
+   if(accept){
+    act('confirmMerge:bundle');await merge.queue
+    assert($('.deliveryPath')?.textContent.endsWith('合并预检'),'cancel created no files')
+   }
+   act('dismiss')
+  }
+  assert(!merge.path&&merge.revision===mergeHead&&merge.layers.length===2,'merge modified native project')
+  desktop.close(merge,true)
+  assert(current===p,'return to original after merge test')
+  v=$('#viewport')
   act('handoff')
+  await wait(()=>dialog.open&&($('#taskText')||$('#copyText')),'choose manual handoff')
+  if($('#taskText'))act('agentManual')
   const shortBrief=$('#copyText').value
   assert(shortBrief.includes('-m impasto info')&&shortBrief.includes(p.path)&&$('#shareMcp').hidden,'CLI project handoff')
   if(log.agy)await desktop.send('openClient',p,{client:'agy',mcp:false,brief:shortBrief})
@@ -364,6 +383,8 @@
   $('#cmd').value='在框里补两只海鸥，保留水面的笔触。'
   $('#cmd').dispatchEvent(new Event('input'))
   submit()
+  await wait(()=>dialog.open&&($('#taskText')||$('#copyText')),'choose handoff mode')
+  if($('#taskText'))act('agentManual')
   const brief=$('#copyText').value
   log.view=JSON.parse(brief.split('\n')[1].slice('PhotoMind '.length))
   assert(brief.startsWith($('#cmd').value)&&brief.includes('within')&&log.view.box.join()==='96,20,186,82','region and instruction')

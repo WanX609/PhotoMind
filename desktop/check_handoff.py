@@ -97,7 +97,11 @@ def check_exports(project):
     layered = PSDImage.open(bundle.with_suffix(".psd"))
     compare(layered.topil())
     assert [layer.name for layer in layered] == labels
-    print("Six exports and Photoshop delivery verified, including native history", flush=True)
+    merged = project.parent / "合并预检" / "合并预检"
+    assert len(PSDImage.open(merged.with_suffix(".psd"))) == 1
+    native_layers = Canvas.open(merged.with_suffix(".impasto")).layers()
+    assert len(native_layers) == 2 and native_layers[-1]["mode"] == "erase"
+    print("Six exports, Photoshop delivery, approved merge and native history verified", flush=True)
 
 
 async def check(process):

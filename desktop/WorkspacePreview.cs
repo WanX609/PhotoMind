@@ -15,6 +15,30 @@ internal sealed partial class LiveFeed
     private long latestBeat;
     private Row? partner;
 
+    // A local agent owns a separate preview. It never changes the user's
+    // live-session selection or advertises another discovery endpoint.
+    private LiveFeed() { }
+    public static LiveFeed PrivatePreview() => new();
+
+    public (long version,int[]? image,int count) Frame(JsonElement request,string file,out byte[]? pixels)
+    {
+        lock (gate)
+        {
+            pixels=null;
+            if (request.GetProperty("pixels").GetBoolean())
+            {
+                ReadWorkspace();
+                if (last!=null && last.Serial!=request.GetProperty("since").GetInt64() &&
+                    string.Equals(last.Note.path,file,StringComparison.OrdinalIgnoreCase))
+                {
+                    pixels=last.Pixels;
+                    return (last.Serial,last.Size,last.Note.count);
+                }
+            }
+            return (0,null,0);
+        }
+    }
+
     public string Pair(string folder)
     {
         folder=Path.GetFullPath(folder);

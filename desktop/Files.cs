@@ -156,6 +156,12 @@ internal sealed partial class MainForm
         if (cmd=="hello") return Wire.Success(new {
             workspace, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
         });
+        if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
+            "reload" or "preview" or "adopt" or "agentSave" or "openClient"))
+            return Wire.Failure("正在创作，请先停止本轮。");
+        if (cmd is "agentSave" or "agentInfo" or "agentStart" or "agentSteer" or "agentStop"
+            or "agentState" or "agentFinish" or "agentRecovery")
+            return await PaintingCommand(cmd,doc,body);
         if (cmd=="openClient") return OpenClient(doc,body);
         if (cmd is "liveState" or "liveSelect" or "liveEnable" or "livePair") return ReadLive(cmd,body);
         if (cmd=="recent") return Wire.Success(Recent());
@@ -192,7 +198,7 @@ internal sealed partial class MainForm
             if (cmd!="export" && response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,path);
             return response;
         }
-        if (cmd=="close") { paths.Remove(doc); deliveries.Remove(doc); }
+        if (cmd=="close") { paths.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc); }
         // No path from page data is forwarded as a filesystem argument.
         if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or
             "warm" or "sync" or "preflight" or "status" or "reload" or "edit" or "navigate" or

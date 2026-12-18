@@ -128,11 +128,11 @@ applyTheme()
 function renderHead(){
  const dark=document.documentElement.dataset.theme==='dark'
  head.innerHTML=`<button class="appBtn" data-act="menu" title="PhotoMind 菜单" aria-label="PhotoMind 菜单">${logo}${icon('down',12)}</button><div class="line"></div>
- <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
+ <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${p.running?'painting':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
  ${btn('new','plus','新建或打开','square',20)}<i class="spacer"></i>
  ${desktop&&isSession(current)?`<button class="connection shelfShortcut" data-act="toolShelf" title="工具库  Ctrl K">${icon('grid',16)}<span>工具库</span></button>`:''}
  ${liveUI?.button()||''}
- <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.native?'复制工程信息与绘画指令':'Agent 连接设置'}">${icon('link',16)}<span>${current.native?'交给 Agent':'Agent 设置'}</span></button>
+ <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.running?'查看创作进度':current.native?'发起创作或交接工程':'Agent 连接设置'}">${icon('link',16)}<span>${current.running?'创作中':current.native?'交给 Agent':'Agent 设置'}</span></button>
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?'切换浅色':'切换深色','square',18)}
  ${btn('settings','gear','设置','square',18)}
  ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程">${icon('play',15)}回放</button>${current.native?btn('save','save','保存工程  Ctrl S'):''}<button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
@@ -413,6 +413,7 @@ function editor(){
  <aside id="side"><div id="colors"></div><div id="layers"></div></aside><footer class="status"></footer>`
  $('#cmd').oninput=e=>current.cmd=e.target.value
  bindViewport();if(current.native&&current.panel)desktop.mountPanel(current)
+ if(current.native)desktop.creation.mount(current)
  renderColors();refresh();$('#viewport').focus({preventScroll:true})
 }
 function refresh(){renderOptions();renderLayers();paint();renderStatus();layout()}
@@ -652,7 +653,7 @@ function bindViewport(){
   if(e.button>1||gesture)return
   v.focus({preventScroll:true});v.bounds=v.getBoundingClientRect()
   altHeld=e.altKey
-  const l=selected(),[x,y]=point(e),t=e.button===1?'hand':mode()
+  const l=selected(),[x,y]=point(e),t=e.button===1||p.running||p.preparing?'hand':mode()
   v.updateCursor()
   if(t==='zoom'){zoom(p.zoom*(e.altKey ? .8 : 1.25),hover[0]-v.bounds.width/2,hover[1]-v.bounds.height/2);return}
   if(t!=='hand'&&(x<0||x>=p.w||y<0||y>=p.h))return
@@ -896,7 +897,7 @@ function settingsPage(){
   const config=desktop?desktop.configText(project,client):JSON.stringify({mcpServers:{photomind:{command:'impasto',args:['mcp','--root','.']}}},null,2)
   const cli=desktop?desktop.cliBrief(project):'impasto --help'
   const automatic=desktop?.canLaunch(provider)
-  content=`<div class="prefrow visual"><div>首选 Agent${automatic?'<small>可直接打开</small>':''}</div>
+  content=`<div class="prefrow visual"><div>首选 Agent${automatic?'<small>'+(method==='cli'&&provider==='Codex'?'可在画布内创作':'可直接打开')+'</small>':''}</div>
    <select id="prefAgent" aria-label="首选 Agent"><option value="">不指定</option>${agents.map(name=>`<option ${provider===name?'selected':''}>${name}</option>`).join('')}</select></div>
    <div class="prefrow visual"><div>接入方式</div>
    <select id="prefMethod" aria-label="接入方式"><option value="cli">CLI</option><option value="mcp" ${method==='mcp'?'selected':''}>MCP</option></select></div>
@@ -1029,9 +1030,10 @@ function submit(){
   const name=text.match(/(?:叫作?|命名为?|名为)\s*[“「"]?([^”」"，,。 ]+)/)?.[1]||'未命名工程'
   create(name,...(size?[+size[1],+size[2]]:preset.slice(1)),text.includes('透明')?'透明':text.includes('黑色')?'黑色':'白色',/^(?:请)?(?:创建|新建|建立|打开)(?!.*(?:画一|绘制|帮我画))/.test(text)?'':text)
  }else{
+  if(p.running)return desktop.creation.steer(p)
   const kind={'新建图层':'add','去色':'gray','水平翻转':'mirror','适应窗口':'fit','撤销':'undo','重做':'redo','导出':'export','导出 PNG':'export','复制图层':'duplicate'}[text]
   if(kind){p.cmd='';$('#cmd').value='';run(kind);return}
-  if(p.native){desktop.handoff(p);return}
+  if(p.native){desktop.creation.offer(p);return}
   modal('指令草稿',`<p>没有连接外部 Agent。可以复制指令交给你的 Agent，或选一条本地快捷操作。</p><textarea id="copyText" class="field" readonly>${esc(text)}</textarea>`,'<button data-act="agents">连接设置</button>'+ok('copyText','复制指令'))
  }
 }

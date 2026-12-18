@@ -171,3 +171,11 @@ PSD 依据 [Adobe 文件格式说明](https://www.adobe.com/devnet-apps/photosho
 | [六题三轮](experiments/reports/SIX_SCENES.md) | 同模型、同题材、同软预算，从空白独立绘制。记录采用、返工、观察次数、时间与 token |
 | [油画收尾](experiments/reports/PROMPT_TEST.md)和[自由收尾](experiments/reports/QUIET_FINISH.md) | 各软件内部使用相同原稿，比较只查命令和加读一段说明时的选择 |
 | [同图自动铺笔](experiments/reports/BRUSH_LAB.md) | 一组对照相同输入的效果，另一组匹配实际笔数测 CLI 耗时。整场创作还包含模型等待和查阅资料 |
+
+## Windows 桌面发起创作
+
+绘画进程持有可编辑正本。用户确认任务后，宿主启动已安装的 Codex，在标准输入输出上按 [App Server 协议](https://developers.openai.com/codex/app-server/) 启动或恢复线程。模型自行安排工具和绘画步骤。宿主只处理本轮启动、补充要求、停止、进度和结果。会话编号按原生文档身份及路径隔离，保存在工作目录以外。网页不提供可执行程序或任意工作路径。
+
+每轮从核对过版本的 SQLite 读事务创建独立副本。原画布使用专用的临时预览通道，与手动选择的外部直播分离。临时图只用于观看。接收结果时校验文档身份、尺寸、原历史记录与笔序摘要，要求新版本源自本轮起点。桌面重用通过内容校验的笔迹页及其渲染缓存，合成新画面后沿用原工程的版本令牌提交。并发冲突保留两份文件，不自动合并。已有的单步试稿继续使用 `accept`。
+
+[Photoshop 交付](docs/EXPORT.md)在当前版本预检合并范围，PSD 与 PNG 复用一次合成。原生工程从独立快照保存，保留历史及试稿方案，三个文件成功后才发布目录。

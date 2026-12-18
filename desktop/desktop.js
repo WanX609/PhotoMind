@@ -89,6 +89,7 @@ globalThis.photoMind=(()=>{
   if(c.width!==p.w||c.height!==p.h){c.width=p.w;c.height=p.h}
   const ctx=c.getContext('2d')
   ctx.clearRect(0,0,p.w,p.h)
+  if(p.liveFrame){ctx.drawImage(p.liveFrame,0,0,p.w,p.h);return}
   ctx.drawImage(p.trial&&p.showTrial?p.trial.image:p.frame,0,0)
   for(const stroke of p.ink)trace(ctx,stroke)
   if(gesture?.native&&gesture.p===p&&gesture.t!=='move')trace(ctx,gesture)
@@ -174,7 +175,8 @@ globalThis.photoMind=(()=>{
    tabs.push(p);pane='layers';activate(p);thumbnail(p);renderHead()
    if(p.path){rememberPreview(p);await updateRecent()}
    if(data.cached)send('warm',p).catch(printError)
-   if(p.cmd)toast('指令已保留，可用右上角「交给 Agent」复制工程信息')
+   if(p.cmd&&options.submit)creation.offer(p)
+   else if(p.cmd)toast('指令已保留，可在画布下方发送。')
    return p
   }catch(e){
    if(!tabs.includes(p))send('close',p).catch(()=>{})
@@ -182,7 +184,7 @@ globalThis.photoMind=(()=>{
   }finally{opening--}
  }
  function create(name,w,h,color,brief){
-  return open('new',{width:w,height:h,background:color==='透明'?null:color==='白色'?'white':'black'},{title:name,brief})
+  return open('new',{width:w,height:h,background:color==='透明'?null:color==='白色'?'white':'black'},{title:name,brief,submit:!!brief})
  }
  function openSample(i){
   const prior=tabs.find(q=>q.sample===i)
@@ -227,6 +229,7 @@ globalThis.photoMind=(()=>{
   return work
  }
  function mutate(p,cmd,body,stroke=null){
+  if(p.running||p.preparing){toast('请先停止本轮创作。');return}
   if(p.panel){toast('请先采用或取消当前试画');return}
   return enqueue(p,async()=>{
    let received=false,region
@@ -359,10 +362,11 @@ globalThis.photoMind=(()=>{
   const args={path,brush:tips[g.tip],size:g.width,opacity:g.opacity,color:g.color}
   return edit(p,l,t==='eraser'?'erase':'stroke',t==='eraser'?'橡皮擦':g.tip,args,{selection},g)
  }
- async function saveProject(p,as=false){
+ async function saveProject(p,as=false,auto=false){
+  if(p.running)return
   if(p.panel||gesture){toast('请先结束当前绘制或试画');return}
   return enqueue(p,async()=>{
-   const result=await send(as?'saveAs':'save',p,{name:p.name})
+   const result=await send(auto?'agentSave':as?'saveAs':'save',p,{name:p.name})
    if(!result)return
    Object.assign(p,{saved:result.saved,path:result.path,name:basename(result.path),external:false})
    if(p===current){thumbnail(p);document.title=p.name+' · PhotoMind'}
@@ -373,6 +377,7 @@ globalThis.photoMind=(()=>{
   })
  }
  function close(p,force){
+  if(p.running||p.preparing){activate(p);toast('请先停止本轮创作，再关闭工程。');return}
   if(p.pending||p.checking){toast('编辑仍在处理，完成后即可关闭');return}
   if(!force&&p.panel&&(p.trial||p.calculating)){
    if(current!==p)activate(p)
@@ -419,7 +424,7 @@ globalThis.photoMind=(()=>{
     if(report.merged_layers.length){
      const groups=report.merged_layers.map(g=>`<li>${g.affected.map(l=>esc(l.name)).join('、')}</li>`).join('')
      const result=report.flattened?'将合并为一张平面图。':`导出后保留 ${report.layer_count} 个图层及组。`
-     modal('导出时合并部分图层？',`<p>${fmt.toUpperCase()} 无法单独保留下列图层的合成效果。${result}原生工程不受影响。</p><ol class="mergeList">${groups}</ol>`,
+     modal(report.flattened?'合并为单层后导出？':'导出时合并部分图层？',`<p>${fmt.toUpperCase()} 无法单独保留下列图层的合成效果。${result}原生工程不受影响。</p><ol class="mergeList">${groups}</ol>`,
       ok('confirmMerge:'+format,'合并并导出'))
      dialog.dataset.revision=p.revision
      return
@@ -428,7 +433,7 @@ globalThis.photoMind=(()=>{
    const data=await send(bundle?'deliver':'export',p,{name:p.name,format:fmt,policy:approval?'merge':'strict'})
    if(!data)return
    if(!bundle||current!==p){toast('已导出 · '+(data.file||data.folder));return}
-   modal('已交付 Photoshop',`<p class="deliveryPath">${esc(data.folder)}</p>
+   modal('Photoshop 文件已导出',`<p class="deliveryPath">${esc(data.folder)}</p>
     <p>PSD · ${data.count} 个图层及组<br>PNG · 核对原画颜色<br>原生工程 · 保留笔迹和历史</p>
     <div class="actions"><button data-act="openBundle">打开文件夹</button>${host.photoshop?ok('openPSD','在 Photoshop 中打开'):''}</div>`)
   })
@@ -506,6 +511,7 @@ globalThis.photoMind=(()=>{
  const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index},valid)
  const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision},valid)
  function status(p){
+  if(p.running)return p.liveFrame?'实时预览 · '+p.liveCount.toLocaleString('zh-CN')+' 个绘制动作':'等待画面更新'
   if(p.external)return '<button class="external" data-act="resolve">磁盘版本已变化</button>'
   if(p.pending)return '正在处理…'
   return `${p.layers.reduce((n,l)=>n+l.count,0).toLocaleString('zh-CN')} 个绘制动作　·　${p.index+1} / ${p.history.length} 版本`
@@ -532,7 +538,7 @@ globalThis.photoMind=(()=>{
  }
  async function poll(){
   const p=current
-  if(polling||document.hidden||!p.native||!p.path||p.panel||!idle(p)||$('#replay')||dialog.open)return
+  if(polling||p.running||p.preparing||document.hidden||!p.native||!p.path||p.panel||!idle(p)||$('#replay')||dialog.open)return
   polling=true
   try{
    const state=await send('status',p)
@@ -891,6 +897,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  }
  function handle(a,arg,el,p,l){
+  if(creation.handle(a,p))return true
   if(a==='toolShelf'){
    if(!idle(p)||p.calculating){toast('正在处理当前编辑');return true}
    browseTools(p,{initial:p.recipe?.id})
@@ -935,7 +942,7 @@ globalThis.photoMind=(()=>{
     try{takeBrush(p,p.recipe,photoMindTools.values($('.recipeFields')))}catch(e){refreshButtons(p,e.message)}
     break
    case 'pickSaved':selectPen(p,p.pens[+arg]);break
-   case 'handoff':handoff(p);break
+   case 'handoff':creation.offer(p);break
    case 'copyText':{
     const original=$('#shareOriginal')
     if(!original)return false
@@ -1000,8 +1007,9 @@ globalThis.photoMind=(()=>{
    document.addEventListener('visibilitychange',poll)
   }catch(e){printError(e)}
  })
- return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
+ const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview,handoff})
+ return {creation,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
-  inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating||p.trial))}
+  inFlight:()=>!!(creation.busy()||opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating||p.trial))}
 })()

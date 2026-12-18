@@ -18,6 +18,7 @@
   <ItemGroup>
     <EmbeddedResource Include="smoke.js" />
     <EmbeddedResource Include="live-smoke.js" />
+    <EmbeddedResource Include="creation-smoke.js" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
   <Target Name="UseOnlyWinForms" BeforeTargets="ResolveAssemblyReferences">
