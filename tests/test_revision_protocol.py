@@ -56,6 +56,26 @@ def test_default_session_chooses_and_restores(tmp_path):
             base = doc["revision"]
             key = doc["refs"]["main"]
             frozen = (tmp_path / p).read_bytes()
+            marked = await call(
+                "preview",
+                revision=base,
+                box=[0, 0, 80, 68],
+                images=1,
+                actions=[{"op": "find", "hue": "red"}],
+            )
+            assert marked["ids"] == [key]
+            assert (await call("preview", revision=base, actions=[{"op": "find", "hue": "blue"}]))[
+                "ids"
+            ] == []
+            recipe = topics["trials"]["swatches"]
+            proof = await call("preview", revision=base, actions=recipe, size=128, images=1)
+            assert proof["brushes"] == recipe[0]["brushes"]
+            await call("preview", revision="obsolete", actions=recipe, fail=True)
+            await call(
+                "preview", revision=base, actions=[{"op": "find", "box": [0, 0, 1, 1]}], fail=True
+            )
+            await call("apply", base=base, actions=recipe, fail=True)
+            assert (tmp_path / p).read_bytes() == frozen
             choices = {
                 "stage": "lights.impasto",
                 "choices": {
@@ -71,6 +91,15 @@ def test_default_session_chooses_and_restores(tmp_path):
             await call("apply", base=base, actions=select, fail=True)
             assert Canvas.open(tmp_path / p).sample(10, 9)[2] == 255
             assert Canvas.open(tmp_path / p).history()[-1]["label"] == "Lake · blue"
+            swap = {"accept": "lights.impasto", "choice": "green", "replace": "blue"}
+            await call("apply", base=base, actions=swap, fail=True)
+            green = await call("apply", base=accepted["revision"], actions=swap)
+            assert Canvas.open(tmp_path / p).sample(10, 9)[1] == 128
+            accepted = await call(
+                "apply",
+                base=green["revision"],
+                actions={**swap, "choice": "blue", "replace": "green"},
+            )
             same = await call("preview", since=accepted["revision"])
             assert same["unchanged"] and same["changes"]["count"] == 0
             report = await call("preview", since=base, images=1)
@@ -81,7 +110,10 @@ def test_default_session_chooses_and_restores(tmp_path):
             assert hit["ids"] == [key]
             assert (await call("find", hue="red"))["ids"] == []
             recent = await call("info", recent=2)
-            assert [r["revision"] for r in recent["recent"]] == [base, accepted["revision"]]
+            assert [r["revision"] for r in recent["recent"]] == [
+                green["revision"],
+                accepted["revision"],
+            ]
             restored = await call(
                 "apply",
                 base=accepted["revision"],

@@ -5,12 +5,13 @@
 |查最近几稿、看改动前后|`print(c.recent_versions(6))` 从旧到新。`c.look(since=v).save("check.png")` 自动定位局部|
 |试两种方案，换进程接着选|`c.try_edit({"a":fn1,"b":fn2},keep="options.impasto").save("pair.png")`。函数只接收画布、直接画。重开原稿后 `c.accept("options.impasto",choice="a")`，再保存|
 |只拿到候选工程|`d=Canvas.open("options.impasto")`，`print(d.summary()["choices"])` 看名字和版本。`d.review_versions().save("pair.png")` 依次显示底稿和各方案|
+|选稿后又在上面画了，想换另一稿|`c.accept("options.impasto",choice="a",replace="b")` 把 b 换成 a，保留独立顶层和无关层的修改。方案涉及的层又改过会报冲突|
 |找改过的笔|`q=c.find(box,since=v,limit=100)` 查新增或改过参数的对象，`print(q)` 核对后取 q.ids。还有下一页时用 offset=q.next|
 |找散在不同图层的红笔|`q=c.find(box,hue="red",limit=16)`。先看 `print(q)` 或 `c.preview_selection(q,box=box)` 确认范围。色相容差默认 ±15°，不含近灰色|
 |换色保留明暗|`c.tint(ids,"#259c99")`。保留每笔的原始灰度和透明度。`c.palette(box)` 取常用色|
 |取回旧稿的一部分|`c.restore_marks(ids,v)` 恢复还在的笔。加 remove_new=True 可删所选中后来新增的笔。或用 `c.restore_region("ink",v,box)` 盖回该层旧像素，含透明。整层用 restore_layer_content|
 
-落笔前记下 `v=c.version`。保存前用 `print(c.edit_report(v))` 核对实际改到的层、笔数净变化及合成像素的变化范围和最大通道差。也可以用 `c.checkpoint("art.impasto",before=v)` 一起保存并拿到报告。图层列表反映整个工程的节点变化，像素统计可限制在 box 内。零变化可能意味着被遮挡，报告不会自动替你换层。
+落笔前记下 `v=c.version`。保存前用 `print(c.edit_report(v))` 核对实际改到的层、笔数净变化及合成像素。也可以用 `c.checkpoint("art.impasto",before=v)` 一起保存并拿到报告。可把版本 v 换成另一个已打开的同尺寸画布，例如 `c.look(since=other)` 和 `c.edit_report(other,within=box)["pixels"]["outside"]`。图层按来源和内容比较，全透明改动也会列出。
 
 ```python
 from impasto import Canvas, reference

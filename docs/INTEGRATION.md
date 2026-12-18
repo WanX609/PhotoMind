@@ -4,6 +4,8 @@
 
 MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作，create 建稿，info 取版本，preview 看图，find 定位，apply 修改，navigate 撤销恢复，export 导出。无 topics 时只给名称索引，传 full=true 可取原有详细参考。原来直接调用专用工具的客户端可在启动参数加 `--full` 恢复全部 23 项。CLI、Python 方法不受此开关影响。[专用工具记录](TOOLS.md)
 
+默认的 preview 传当前 revision，actions 可以只放一个观察请求。用 `[{"op":"find","hue":"red","limit":12}]` 同时拿到编号局部图和候选 ID，按 preview 的 box 查，全页最多显示 16 个。空页只返回元数据，要留意 next。用 `[{"op":"try_brushes","path":"M20 30 Q60 10 110 60","color":"white","size":12,"brushes":["dry_knife","ridged_oil"]}]` 在当前底色上比较同一笔。内层 size 是笔径，外层 size 是面板最长边。两者不会写工程，也不放进 apply。
+
 修改后按需带图。MCP apply 加 `feedback="preview"` 返回缩略图，`feedback="changes"` 返回修改前、修改后和差异。CLI apply 对应 `--preview 新文件.png` 或 `--changes 新文件.png`。不指定时不额外渲染。重复请求命中 batch 缓存时只返回原回执。CLI 若提交后写图失败，回执中会有 feedback_error，请直接预览已提交版本。
 
 Python 用 `c.save("art.impasto", feedback="changes", since=v).save("pair.png")`，v 为本轮开始的版本，默认比较上一版本。试画与采用详见下节。自定义 Python 技法见 [Kit](KIT.md)。
@@ -21,6 +23,8 @@ MCP 的 `preview(since=版本)` 返回带定位框和局部的前后图，无可
 ```
 
 CLI 的 `stage-edit` 使用 `--json '{"actions":{"warm":[...],"cool":[...]}}'`，接受时加 `--choice warm`。完整 MCP 的 stage_edit 同样可以传一组具名动作列表，accept 传 choice。
+
+采用 warm 后若在独立的上层补画，改选 cool 时给默认 MCP 的 apply 传**当前**工程版本作 base 和 `{"accept":"options.impasto","choice":"cool","replace":"warm"}` 作 actions。CLI 用 `accept art.impasto options.impasto --base REV --choice cool --replace warm`。替换按层核对，保留无关层和独立顶层。遇到冲突先看当前稿，不会自动覆盖后来补画的同一层。
 
 默认 MCP 的 preview 可直接试画。传当前 revision、actions 和可选的 box、size，例如 `{"project":"art.impasto","revision":"当前版本","box":[0,0,160,160],"actions":[{"op":"overpaint","box":[24,24,90,90],"budget":180}]}`。返回试画 PNG、preview_only 和改动范围。外层 box 只裁观察窗口，内层 box 限定铺笔。试画时不混用 layer、only、without。普通预览仍可看历史版本。确认后用同一版号和动作调用 apply，若要原样保留候选，可用下方完整模式的 stage_edit 和 accept。
 

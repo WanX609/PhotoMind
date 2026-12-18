@@ -45,7 +45,14 @@ def _changed_pages(node, previous):
     # only the unshared old pages, including pages whose offsets changed on deletion.
     current = {page for block in node.blocks for page in block.pages}
     prior = {page for block in previous.blocks for page in block.pages} if previous else set()
-    return current - prior, {op.id: op for page in prior - current for op in page.ops}
+    # Across reopened files shared pages have a common digest but different identities.
+    added, removed = current - prior, prior - current
+    if added and removed:
+        shared = {p.digest for p in added if p.digest}.intersection(p.digest for p in removed)
+        if shared:
+            added = {p for p in added if p.digest not in shared}
+            removed = {p for p in removed if p.digest not in shared}
+    return added, {op.id: op for page in removed for op in page.ops}
 
 
 @lru_cache(maxsize=1024)

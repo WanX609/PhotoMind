@@ -10,7 +10,7 @@
       "navigate",
       "export"
     ],
-    "tool_chars": 4836,
+    "tool_chars": 4832,
     "instruction_chars": 237,
     "calls": [
       {
@@ -151,7 +151,7 @@
       "preflight",
       "export"
     ],
-    "tool_chars": 13405,
+    "tool_chars": 13438,
     "instruction_chars": 237,
     "calls": [
       {

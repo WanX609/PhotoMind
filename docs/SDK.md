@@ -68,10 +68,16 @@ c.try_edit({
 # 看图选稿后，可在另一进程中继续
 c = Canvas.open("art.impasto")
 c.accept("lights.impasto", choice="warm")
+with c.edit("加一层细节"):
+    c.layer("积雪")
+    c.stroke("M12 80 Q45 73 100 88", "white", 3)
+c.accept("lights.impasto", choice="cool", replace="warm")
 c.save("art.impasto")
 ```
 
 拼图按输入顺序编号，长名和非 ASCII 名可从 `image.info["choices"]` 读取。可以传 `label="车灯"`，历史中会带上总标题和方案名。交接时直接 `d=Canvas.open("lights.impasto")`，`d.summary()["choices"]` 按显示顺序给出方案名与版本 ID。`d.review_versions()` 可以重看底稿和各方案。候选工程的历史里各方案是同一版本的分支，打开时停在最后一个方案。接收时只把指定的完整编辑取回主稿，不重跑程序。主稿已更改会拒绝采用，撤销一次即可回到底稿。给回调的 d 用于绘画，回调自己写入的外部文件及全局随机源由调用者管理。
+
+已经选过方案再换稿时，用 `replace="之前选的名字"`。需要保留带有方案索引的候选文件。程序校验共同底稿和两方案有差别的完整图层，替换后保留与方案无关的改动和后来在顶端添加的独立层或组。涉及层上又有手工改动、原有图层树已调整、剪贴关系可能改变或后来新增的标签会失效时，拒绝整次替换。按层替换可能改变该层新建对象的 ID。可先在 `d=c.draft()` 上换稿并查看 `d.look(since=c.version)`。最终显示也取决于保留层的混合和遮挡。
 
 从[第一幅画](../README.md)开始。想看完整的“取底色、生成、重画、保住补笔、保存、重开”流程，可以直接运行 `python examples/canopy.py`。每次都在 `.artifacts/canopy` 下创建独立目录，输出疏密两张 PNG 和保留两种状态的原生工程。
 
@@ -86,6 +92,8 @@ c.save("art.impasto")
 `ridged_oil` 的 relief 参数在纤维笔尖横截面上按载色斜率模拟左上受光，和单独计算高度的 relief_stroke 不同。仍然是一条可以 update 的路径，不提供真实体积或跨笔高程。`watercolor` 用 wicking（圆笔）调节纸面吸收在边缘造成的不规则起伏，pooling 决定收笔后的边缘积色。没有模拟水流或干燥时间。两个新参数范围都是 0 到 1，默认零，沿用旧笔刷时省略，使用这两个参数的预设文件版本为 3，需 0.9 或更新的读取器。
 
 ### 观察和定位
+
+同尺寸的两个工程可直接对照。以另一个已打开的画布 `other` 作基准，`c.look(since=other)`、`c.find(since=other)` 和 `c.edit_report(other,within=box)` 分别回答哪里变了、目前哪些笔是新增或改过的、框外有多少像素不同。对同一工程分支，图层和笔迹用持久 ID 匹配，逐层比较属性、批次和原笔迹内容。重开文件不计入改动。相同外观若由不同 ID 画成，仍会列为源数据差异。仅调整顶层顺序时报告给出 `root_order_changed`。图层清单看整个工程，`box` 限制像素计数范围，`within` 将计数拆成框内和框外。
 
 保存时传 `c.save("art.impasto", feedback="look", since=v).save("review.png")` 可一次看到全图、改动位置和局部前后图。默认跟父版本比较。只看不存用 `c.look(since=v, size=320)`。图上标的是原画布坐标。灰度 `mode="gray"`、五档明暗 `"values"`、水平翻转 `"mirror"` 只改变预览，`grid=50` 标出坐标。面板最长边为 size，范围 1 到 2048。
 

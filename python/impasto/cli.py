@@ -205,6 +205,7 @@ def parser():
     accept.add_argument("candidate")
     accept.add_argument("--base", required=True)
     accept.add_argument("--choice", help="name from a staged set of trials")
+    accept.add_argument("--replace", help="previous choice to switch out, retaining new top layers")
     stage = command("stage-edit", "save a new candidate and before/after/difference PNG")
     stage.add_argument("candidate")
     stage.add_argument("output", type=Path)

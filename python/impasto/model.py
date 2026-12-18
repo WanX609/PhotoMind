@@ -266,6 +266,28 @@ class Layer:
             blocks=self.blocks.copy(),
         )
 
+    def matches(self, other):
+        """Compare all properties and original operations, including IDs, across sessions."""
+        if self == other:
+            return True
+        if (
+            other is None
+            or len(self.blocks) != len(other.blocks)
+            or replace(self, blocks=[]) != replace(other, blocks=[])
+        ):
+            return False
+        for x, y in zip(self.blocks, other.blocks, strict=True):
+            if x is y:
+                continue
+            if (x.id, x.name, x.modified, len(x.pages)) != (y.id, y.name, y.modified, len(y.pages)):
+                return False
+            for p, q in zip(x.pages, y.pages, strict=True):
+                if p is q or (p.digest and p.digest == q.digest):
+                    continue
+                if p.ops != q.ops:
+                    return False
+        return True
+
     @property
     def count(self):
         return sum(map(len, self.blocks))

@@ -114,12 +114,13 @@ def look(canvas, *boxes, size=384, grid=0, since=None, mode="color"):
     full = _box(None, canvas.size)
     details = [_box(box, canvas.size) for box in boxes]
     report = {"mode": mode}
-    previous = canvas.snapshot(revision=since) if since is not None else None
+    source, revision = canvas._baseline(since)
+    previous = source.snapshot(revision=revision) if since is not None else None
     current = canvas.snapshot()
     panels = [(current, full, "Full")]
     if previous is not None:
         delta, rects = previous._compare(current, full, details=not details)
-        report.update(since=since, changes=delta)
+        report.update(since=revision, changes=delta)
         if not details:
             details = [_pad(r, canvas.size) for r in _separate(rects)]
         title = f"{delta['count']:,} px" if delta["count"] else "Unchanged"

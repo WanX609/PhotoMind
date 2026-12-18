@@ -3,6 +3,7 @@
 from PIL import Image, ImageDraw
 
 from .canvas import _view_size
+from .document import ConflictError
 from .drawing import _box
 from .look import _panel
 
@@ -81,11 +82,12 @@ def compare(canvas, choices, box, size, keep, label):
 
 def select(canvas, candidate, choice):
     """Select a single direct child. Branches already present in the source aren't trials."""
-    from .document import ConflictError
-
     change = candidate._history[candidate.version]
     if candidate.size != canvas.size or change.parent != canvas.version:
-        raise ConflictError("trial is not a direct edit of the current revision")
+        raise ConflictError(
+            "trial is not a direct edit of the current revision. "
+            "To switch saved choices pass replace=the previous choice name."
+        )
     if change.id in candidate._choices.values():
         if choice is None:
             raise ValueError("multiple candidates, supply choice by name")
@@ -109,3 +111,65 @@ def select(canvas, candidate, choice):
     if len(matches) != 1:
         raise ValueError("choice must name a unique trial of this revision")
     return matches[0]
+
+
+def switch(canvas, candidate, previous, choice):
+    """Replace the differing layers only. Never infer membership from names, order or RGB."""
+    names = candidate._choices
+    if (
+        not isinstance(previous, str)
+        or not isinstance(choice, str)
+        or previous == choice
+        or previous not in names
+        or choice not in names
+    ):
+        raise ValueError("replace and choice must name two different saved trials")
+    prior = candidate._history[names[previous]]
+    target = candidate._history[names[choice]]
+    ancestor = canvas._history[canvas.version].parent
+    while ancestor is not None and ancestor != prior.parent:
+        ancestor = canvas._history[ancestor].parent
+    if ancestor is None or candidate.size != canvas.size:
+        raise ConflictError("trial base is not an ancestor of the current revision")
+
+    old, new, live = prior.state, target.state, canvas._state
+    # Only accept independent later roots above the entire original stack. A new
+    # clipping layer might silently end up clipped to a different base.
+    n = len(old.roots)
+    later = live.roots[n:]
+    if live.roots[:n] != old.roots or (later and live.nodes[later[0]].clip):
+        raise ConflictError("keep later additions in independent layers above the trial")
+    merged = new.clone()
+    for key, before in old.nodes.items():
+        current = live.nodes.get(key)
+        if current is None or current.children != before.children:
+            raise ConflictError(f"layer tree changed at {before.name!r}")
+        if before.matches(new.nodes.get(key)):
+            merged.nodes[key] = current.clone()
+        else:
+            canvas._node(key, write=True)
+            if not before.matches(current):
+                raise ConflictError(f"later changes on trial layer {before.name!r}")
+    merged.roots.extend(later)
+    for key, node in live.nodes.items():
+        if key not in old.nodes:
+            if key in merged.nodes:
+                raise ConflictError("trial layer ID already exists")
+            merged.nodes[key] = node.clone()
+    if live.active != old.active and live.active in merged.nodes:
+        merged.active = live.active
+
+    for tag in old.tags.keys() | live.tags.keys():
+        after = live.tags.get(tag)
+        if after == old.tags.get(tag):
+            continue
+        if new.tags.get(tag) != old.tags.get(tag) and new.tags.get(tag) != after:
+            raise ConflictError(f"later changes to trial tag {tag!r}")
+        if after is None:
+            merged.tags.pop(tag, None)
+        else:
+            merged.tags[tag] = after
+    refs = {key for ids in merged.tags.values() for key in ids}
+    if refs and refs.difference(canvas._locations(refs, state=merged, missing=True)):
+        raise ConflictError("a later tag references a mark removed by this choice")
+    return target.label, merged

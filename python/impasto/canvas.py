@@ -364,6 +364,15 @@ class Canvas(Drawing):
                 )
         return ids
 
+    def _baseline(self, before):
+        """Resolve an explicit revision or a separately opened, committed painting."""
+        if isinstance(before, Canvas):
+            before._idle()
+            if before.size != self.size:
+                raise ValueError("canvas sizes differ")
+            return before, before.version
+        return self, before
+
     def find(
         self,
         box=None,
@@ -388,8 +397,9 @@ class Canvas(Drawing):
         Alternatively hue="red" matches ±15° by default, excluding RGB spreads below 12.
         visible replays just this page. Follow q.next even on an empty page. brush matches a preset
         except for opacity. shape accepts a tip shape or 'polygon' as shown in rows.
-        since=revision only returns new or modified source marks at their current bounds."""
+        since=revision or another canvas returns new or modified marks at current bounds."""
         self._check_owner()
+        other, version = self._baseline(since)
         return find_marks(
             self,
             _box(box, self.size),
@@ -404,7 +414,7 @@ class Canvas(Drawing):
             visible,
             limit,
             offset,
-            None if since is None else self._history[since].state,
+            None if since is None else other._history[version].state,
             hue=hue,
         )
 
@@ -472,15 +482,17 @@ class Canvas(Drawing):
             raise ValueError("supply a focus box")
         return Focus(self, _box(box, self.size), layers, shading)
 
-    def edit_report(self, before, *, box=None, tolerance=0):
-        """Compare a committed baseline with current paint. Show changed layers even if occluded."""
+    def edit_report(self, before, *, box=None, tolerance=0, within=None):
+        """Compare a revision or another canvas. within also counts changes outside a box."""
         self._check_owner()
-        old = self._history[before].state.nodes
-        new = self._display_state().nodes
+        other, version = self._baseline(before)
+        initial = other._history[version].state
+        current = self._display_state()
+        old, new = initial.nodes, current.nodes
         layers = []
         for key in sorted(old.keys() | new.keys()):
             a, b = old.get(key), new.get(key)
-            if a != b:
+            if a is None or not a.matches(b):
                 layers.append(
                     {
                         "id": key,
@@ -489,8 +501,13 @@ class Canvas(Drawing):
                         "removed": b is None,
                     }
                 )
-        pixels = self.snapshot(revision=before).changes(self.snapshot(), box, tolerance=tolerance)
-        return {"layers": layers, "pixels": pixels}
+        pixels = other.snapshot(revision=version).changes(
+            self.snapshot(), box, tolerance=tolerance, within=within
+        )
+        result = {"layers": layers, "pixels": pixels}
+        if [k for k in initial.roots if k in new] != [k for k in current.roots if k in old]:
+            result["root_order_changed"] = True
+        return result
 
     def checkpoint(self, project, preview=None, *, max_side=640, box=None, before=None):
         """Save committed work, then atomically publish a small PNG for visual review."""
@@ -546,7 +563,12 @@ class Canvas(Drawing):
         versions = [cur.id]
         while cur.parent is not None and len(versions) < limit:
             parent = self._history[cur.parent]
-            if parent.state.roots != cur.state.roots or parent.state.nodes != cur.state.nodes:
+            a, b = parent.state, cur.state
+            if (
+                a.roots != b.roots
+                or a.nodes.keys() != b.nodes.keys()
+                or any(not x.matches(b.nodes[k]) for k, x in a.nodes.items())
+            ):
                 versions.append(parent.id)
             cur = parent
         return versions[::-1]
@@ -626,7 +648,7 @@ class Canvas(Drawing):
     def look(self, *boxes, size=384, grid=0, since=None, mode="color"):
         """Overview and up to four crops in canvas pixels. Modes: color, gray, values, mirror.
 
-        since=revision shows exact changed-pixel count and up to two before/after details.
+        since=revision or another canvas shows changed pixels and up to two details.
         Optionally supply your own boxes instead. Only the observation is transformed.
         """
         from .look import look
@@ -657,18 +679,27 @@ class Canvas(Drawing):
             d.save(keep)
         return image
 
-    def accept(self, project, *, choice=None, label=None):
-        """Adopt a direct child of the current head. For named trials, supply choice."""
-        from .trials import select
+    def accept(self, project, *, choice=None, label=None, replace=None):
+        """Adopt a direct child. To switch after painting on top, pass replace=old_name.
+
+        Switching checks every layer changed between the two choices. Later edits on
+        those layers conflict. Unrelated edits and independent new top layers survive.
+        """
+        from .trials import select, switch
 
         self._idle()
         candidate = project if isinstance(project, Canvas) else type(self).open(project)
         candidate._idle()
-        change = select(self, candidate, choice)
-        adopted = change.state.clone()
-        if candidate._history[change.parent].state is not self._state:
+        base = self.version
+        if replace is not None:
+            title, adopted = switch(self, candidate, replace, choice)
             adopted.share_pages(self._state)
-        with self.edit(change.label if label is None else label, base=change.parent):
+        else:
+            change = select(self, candidate, choice)
+            title, adopted = change.label, change.state.clone()
+            if candidate._history[change.parent].state is not self._state:
+                adopted.share_pages(self._state)
+        with self.edit(title if label is None else label, base=base):
             self._state = adopted
         return self.version
 

@@ -135,6 +135,17 @@ def reference(*topics):
             if name == "trials":
                 details[name] = {
                     "preview": "Pass actions and current revision for an unsaved trial.",
+                    "sheets": "Or pass just one recipe below as preview actions. Use preview box for the crop.",
+                    "numbered": [{"op": "find", "hue": "red", "limit": 12}],
+                    "swatches": [
+                        {
+                            "op": "try_brushes",
+                            "brushes": ["dry_knife", "ridged_oil"],
+                            "path": "M8 15 L90 30",
+                            "size": 12,
+                            "color": "white",
+                        }
+                    ],
                     "stage": "MCP apply with base and actions below. Use a fresh file for 2..4 choices.",
                     "actions": {
                         "stage": "options.impasto",
@@ -145,6 +156,12 @@ def reference(*topics):
                     },
                     "select": "Use the same base with apply and the following actions to accept one edit.",
                     "accept_actions": {"accept": "options.impasto", "choice": "warm"},
+                    "switch": "After adopting warm and painting on separate top layers, apply with current base and actions below.",
+                    "switch_actions": {
+                        "accept": "options.impasto",
+                        "choice": "cool",
+                        "replace": "warm",
+                    },
                 }
                 continue
             if name == "revisions":
@@ -470,12 +487,22 @@ class Workspace:
         return {"revision": doc.version, "brushes": recipe["brushes"]}, data.getvalue()
 
     def preview_selection(
-        self, project, query, *, indices=None, variants=(), max_side=384, base=None
+        self,
+        project,
+        query,
+        *,
+        indices=None,
+        variants=(),
+        max_side=384,
+        base=None,
+        allow_empty=False,
     ):
         doc = self.open(project)
         if base is not None:
             _require_head(doc, base)
         matches = doc.find(**query)
+        if allow_empty and not matches.ids:
+            return asdict(matches), None
         sheet = doc.preview_selection(
             matches, box=query.get("box"), indices=indices, variants=variants, max_side=max_side
         )
@@ -683,10 +710,10 @@ class Workspace:
             meta["choices"] = image.info["choices"]
         return meta, data.getvalue()
 
-    def accept(self, project, candidate, base, *, choice=None):
+    def accept(self, project, candidate, base, *, choice=None, replace=None):
         doc = self.open(project)
         _require_head(doc, base)
-        doc.accept(self.path(candidate), choice=choice)
+        doc.accept(self.path(candidate), choice=choice, replace=replace)
         doc.save(self.path(project))
         return doc.summary()
 

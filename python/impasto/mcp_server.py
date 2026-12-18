@@ -126,7 +126,7 @@ def build(root, *, full=False):
         since: str | None = None,
         mode: str | None = None,
     ):
-        """PNG + frame. Box [l,t,r,b). Try actions at current revision. Or get a sheet via since (omit unchanged PNG) or mode gray/values/mirror."""
+        """PNG + frame [l,t,r,b). Try actions at revision, including find or try_brushes. since skips unchanged PNG. mode gray/values/mirror."""
         if since is not None or mode is not None:
             if any(x is not None for x in (revision, layer, only, without, actions)):
                 raise ValueError(
@@ -145,7 +145,30 @@ def build(root, *, full=False):
         elif actions is not None:
             if not revision or any(x is not None for x in (layer, without, only)):
                 raise ValueError("trial actions need current revision, without layer/only/without")
-            metadata, png = files.preview_edit(project, revision, actions, box=box, size=size)
+            op = actions[0].get("op") if len(actions) == 1 else None
+            if op in ("find", "try_brushes"):
+                # Read-only recipes reuse the normal preview box and panel size.
+                fields = dict(actions[0])
+                del fields["op"]
+                if "box" in fields or "max_side" in fields:
+                    raise ValueError("pass preview box and size outside the recipe")
+                if op == "find":
+                    metadata, png = files.preview_selection(
+                        project,
+                        {**fields, "box": box},
+                        base=revision,
+                        max_side=384 if size is None else size,
+                        allow_empty=True,
+                    )
+                    if png is None:
+                        return [_json(metadata)]
+                else:
+                    fields["box"] = box
+                    if size is not None:
+                        fields["max_side"] = size
+                    metadata, png = files.try_brushes(project, fields, base=revision)
+            else:
+                metadata, png = files.preview_edit(project, revision, actions, box=box, size=size)
         else:
             metadata, png = files.preview(
                 project,
@@ -381,10 +404,14 @@ def build(root, *, full=False):
 
     @expose(annotations=write)
     def accept(
-        project: str, candidate: str, base: str, choice: str | None = None
+        project: str,
+        candidate: str,
+        base: str,
+        choice: str | None = None,
+        replace: str | None = None,
     ) -> dict[str, Any]:
         """Adopt a staged trial in one edit. Supply choice by name for multiple trials."""
-        return files.accept(project, candidate, base, choice=choice)
+        return files.accept(project, candidate, base, choice=choice, replace=replace)
 
     @expose(annotations=write)
     def apply(
@@ -400,10 +427,16 @@ def build(root, *, full=False):
         if isinstance(actions, dict):
             if any(x is not None for x in (within, batch, feedback)):
                 raise ValueError("stage/accept does not take within, batch or feedback")
-            if set(actions) == {"accept", "choice"}:
+            if set(actions) in ({"accept", "choice"}, {"accept", "choice", "replace"}):
                 if label != "Edit":
                     raise ValueError("name trials when staging choices")
-                return files.accept(project, actions["accept"], base, choice=actions["choice"])
+                return files.accept(
+                    project,
+                    actions["accept"],
+                    base,
+                    choice=actions["choice"],
+                    replace=actions.get("replace"),
+                )
             if set(actions) in ({"stage", "choices"}, {"stage", "choices", "box"}) and isinstance(
                 actions["choices"], dict
             ):
