@@ -18,6 +18,6 @@ c.export("final.png")  # 图像另行导出
 
 用 `reference("index")` 看名称，`print(reference("stroke","path","oil"))` 查签名、坐标和笔刷。试画用 `d=c.draft()`，在 d 上做一次编辑，看过 `d.image()` 后可用 `c.accept(d)` 采用。[按需工具](PAINT_TOOLS.md) · [复用自己的 Python 技法](KIT.md)
 
-`reference("guides")` 列出可选笔记，`reference("guide:oil")` 只读油画一条。想沿已有色块铺笔，可用 `c.overpaint(budget=2500)`。默认在独立层，记得在其上另建层补细节。
+`reference("guides")` 列出可选笔记，`reference("guide:oil")` 只读油画一条。想沿已有色块铺笔，可用 `c.overpaint(budget=2500, threshold=8)`。细笔优先补色差和空隙，`focus=(左,上,右,下)` 可只让最后一档画在重点区域。默认在独立层，记得在其上另建层补细节。
 
 Windows 管道里读中文笔记可直接用 `impasto guide oil`。通过 Python 打印时，若出现乱码，使用 `python -X utf8 -c "import impasto; print(impasto.painting_guide('oil'))"`。

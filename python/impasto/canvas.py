@@ -306,6 +306,8 @@ class Canvas(Drawing):
         direction=0,
         variation=0.055,
         protect=0.65,
+        threshold=None,
+        focus=None,
         seed=0,
         **settings,
     ) -> list[str]:
@@ -314,6 +316,8 @@ class Canvas(Drawing):
         stroke count. Box and selection clip paint. Direction in degrees for flat
         areas, variation controls colour jitter. Protect (0..1) retains fine accents.
         New layers use one adjustable mask, existing layers clip each mark.
+        threshold=8 spends smaller passes on residual RGB or coverage error (0..255).
+        focus=[left,top,right,bottom] clips only the finest pass.
         Returns mark IDs, empty if blank."""
         self._check_owner()
         self._ordinary()
@@ -335,6 +339,12 @@ class Canvas(Drawing):
             raise ValueError("sizes must be descending diameters in [1,512]")
         if not 0 <= variation <= 1 or not -36000 <= direction <= 36000 or not 0 <= protect <= 1:
             raise ValueError("invalid variation, direction or protect")
+        if threshold is not None and (
+            type(threshold) not in (float, int) or not 0 <= threshold <= 255
+        ):
+            raise ValueError("threshold must be in [0,255]")
+        if focus is not None:
+            focus = _box(focus, self.size)
         tip = _brush(brush, settings)
         x, y, r, b = _box(box, self.size)
         selected = None
@@ -345,12 +355,20 @@ class Canvas(Drawing):
                 return []
             left, top, right, bottom = bounds
             x, y, r, b = x + left, y + top, x + right, y + bottom
+        local_focus = None
+        if focus is not None:
+            left, top, right, bottom = focus
+            local_focus = max(left - x, 0), max(top - y, 0), min(right, r) - x, min(bottom, b) - y
         pixels = self.read((x, y, r, b), layer=source)
         alpha = coverage(pixels, protect)
         support = alpha
         if selected is not None:
             support = ((alpha.astype("u2") * selected[y:b, x:r] + 127) // 255).astype("u1")
-        if not support.any():
+        if local_focus is not None and len(sizes) == 1:
+            x0, y0, x1, y1 = local_focus
+            if x1 <= x0 or y1 <= y0 or not support[y0:y1, x0:x1].any():
+                return []
+        elif not support.any():
             return []
         mask = None
         weights = support if layer is None else alpha
@@ -374,20 +392,30 @@ class Canvas(Drawing):
                     name = f"Overpaint {i}"
                     i += 1
                 layer = self.layer(name, mask=mask)
-            for paths, colors, widths in plan(
-                pixels, support, sizes, budget, seed, direction, variation
+            for paths, colors, widths, fine in plan(
+                pixels,
+                support,
+                sizes,
+                budget,
+                seed,
+                direction,
+                variation,
+                painted=lambda: self.read((x, y, r, b), layer=layer),
+                threshold=threshold,
+                focus=local_focus,
             ):
                 paths[:, :, :2] += (x, y)
-                ids.extend(
-                    self.strokes(
-                        paths,
-                        colors,
-                        widths,
-                        brush=tip,
-                        layer=layer,
-                        seed=(seed + len(ids)) % 2**32,
+                with self.selection(focus) if fine else nullcontext():
+                    ids.extend(
+                        self.strokes(
+                            paths,
+                            colors,
+                            widths,
+                            brush=tip,
+                            layer=layer,
+                            seed=(seed + len(ids)) % 2**32,
+                        )
                     )
-                )
         return ids
 
     def _baseline(self, before):

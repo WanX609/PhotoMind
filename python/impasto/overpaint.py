@@ -107,7 +107,36 @@ def _trace(rng, field, centres, size, angles, edge):
     return paths
 
 
-def plan(pixels, support, sizes, budget, seed, direction, variation):
+def _prioritize(xy, source, painted, support, threshold):
+    """Rank sampled cells by visible RGB error or a hole in brush coverage.
+
+    Work only at candidate centres. Avoid a full-canvas float residual map per pass.
+    Existing paint of exactly the right colour but low alpha still benefits from
+    a thin second pass; true colour discontinuities get first priority.
+    """
+    wanted = _sample(source, xy)
+    got = _sample(painted, xy)
+    weight = _sample(support, xy)
+    alpha = np.minimum(weight, got[:, 3])
+    error = np.abs(wanted[:, :3] - got[:, :3]).max(axis=1) * (alpha / 255)
+    score = np.maximum(error, (weight - alpha) * 0.25)
+    eligible = np.flatnonzero(score > threshold)
+    return xy[eligible[np.argsort(-score[eligible], kind="stable")]]
+
+
+def plan(
+    pixels,
+    support,
+    sizes,
+    budget,
+    seed,
+    direction,
+    variation,
+    *,
+    painted=None,
+    threshold=None,
+    focus=None,
+):
     """Bound work per pass, reserving some of the stroke budget for small details."""
     rng = np.random.default_rng(seed)
     height, width = support.shape
@@ -117,13 +146,25 @@ def plan(pixels, support, sizes, budget, seed, direction, variation):
         if remaining == 0:
             break
         quota = max(1, remaining // (len(sizes) - i))
-        grid = _centres(rng, width, height, size, quota)
-        xy = grid[_sample(support, grid) > 0]
-        if len(xy) < quota and len(xy) * 4 < len(grid):
-            xy = _sparse_centres(rng, support, size, quota)
+        fine = i == len(sizes) - 1 and focus is not None
+        left, top, right, bottom = focus if fine else (0, 0, width, height)
+        if right <= left or bottom <= top:
+            continue
+        area = support[top:bottom, left:right]
+        grid = _centres(rng, right - left, bottom - top, size, quota)
+        xy = grid[_sample(area, grid) > 0]
+        if len(xy) < quota and len(xy) * 4 < len(grid) and area.any():
+            xy = _sparse_centres(rng, area, size, quota)
+        if not len(xy):
+            continue
+        xy += [left, top]
+        if i and threshold is not None:
+            xy = _prioritize(xy, pixels, painted(), support, threshold)[:quota]
+            if not len(xy):
+                continue
         field = np.asarray(image.filter(ImageFilter.GaussianBlur(size * 0.14)))
         angle, contrast, coherence = _orientation(field, xy, size * 0.46)
-        if i:
+        if i and threshold is None:
             # Spend finer passes on structure and local colour transitions.
             choice = rng.random(len(xy)) < np.minimum(1, contrast / 48)
             xy, angle, contrast, coherence = (v[choice] for v in (xy, angle, contrast, coherence))
@@ -140,5 +181,5 @@ def plan(pixels, support, sizes, budget, seed, direction, variation):
         colors = _sample(pixels, xy)[:, :3]
         tint = rng.uniform(-1, 1, (len(xy), 1)) * np.array([0.42, 0.04, -0.42])
         colors += 255 * variation * (rng.uniform(-1, 1, (len(xy), 1)) + tint)
-        yield paths, colors.clip(0, 255).round().astype("u1"), widths
+        yield paths, colors.clip(0, 255).round().astype("u1"), widths, fine
         remaining -= len(paths)
