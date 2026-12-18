@@ -1,0 +1,889 @@
+{
+  "median": {
+    "home.ms": 586,
+    "home.privateMiB": 216.4,
+    "new_ms": 1090,
+    "sample_ms": 321,
+    "replay_ms": 168,
+    "scrub_ms": 85,
+    "opened.privateMiB": 700.8,
+    "preview.privateMiB": 822.8,
+    "idle.privateMiB": 368.8,
+    "1920": 6.1,
+    "3840": 6.65,
+    "1800": 8.100000000000001
+  },
+  "earlier_transport": {
+    "autoMarks": 240,
+    "closed": {
+      "mb": {
+        "Browser": 40.1,
+        "Engine": 286.4,
+        "Gpu": 327.5,
+        "Main": 89.1,
+        "Renderer": 96.9,
+        "Utility": 19.6
+      },
+      "ms": 10281,
+      "privateMiB": 859.6,
+      "processes": 7,
+      "worker": true
+    },
+    "home": {
+      "mb": {
+        "Browser": 30.2,
+        "Gpu": 128.2,
+        "Main": 13.6,
+        "Renderer": 24.8,
+        "Utility": 19.4
+      },
+      "ms": 636,
+      "privateMiB": 216.3,
+      "processes": 6,
+      "worker": false
+    },
+    "idle": {
+      "mb": {
+        "Browser": 40.2,
+        "Engine": 286.4,
+        "Gpu": 311.1,
+        "Main": 89.1,
+        "Renderer": 91.3,
+        "Utility": 19.6
+      },
+      "ms": 15242,
+      "privateMiB": 837.8,
+      "processes": 7,
+      "worker": true
+    },
+    "new_ms": 1128,
+    "ok": true,
+    "opened": {
+      "mb": {
+        "Browser": 39.7,
+        "Engine": 246.8,
+        "Gpu": 287.9,
+        "Main": 25.4,
+        "Renderer": 57.2,
+        "Utility": 19.6
+      },
+      "ms": 6385,
+      "privateMiB": 676.5,
+      "processes": 7,
+      "worker": true
+    },
+    "preview": {
+      "mb": {
+        "Browser": 39.7,
+        "Engine": 333.5,
+        "Gpu": 326.3,
+        "Main": 85.8,
+        "Renderer": 94.3,
+        "Utility": 19.6
+      },
+      "ms": 9651,
+      "privateMiB": 899.1,
+      "processes": 7,
+      "worker": true
+    },
+    "replay_ms": 206,
+    "sample_ms": 320,
+    "settled": {
+      "mb": {
+        "Browser": 40.2,
+        "Engine": 286.4,
+        "Gpu": 324,
+        "Main": 89,
+        "Renderer": 91.4,
+        "Utility": 19.6
+      },
+      "ms": 11013,
+      "privateMiB": 850.6,
+      "processes": 7,
+      "worker": true
+    },
+    "stepsNative": 247,
+    "stroke_ms": [
+      10,
+      10,
+      14,
+      12,
+      11,
+      11
+    ],
+    "track": 58159,
+    "viewport": [
+      1707,
+      996,
+      1.5
+    ]
+  },
+  "before_ui_refresh": {
+    "autoMarks": 240,
+    "canLaunchCodex": true,
+    "closed": {
+      "mb": {
+        "Browser": 40.9,
+        "Engine": 68.9,
+        "Gpu": 354.5,
+        "Main": 22,
+        "Renderer": 71,
+        "Utility": 19.5
+      },
+      "ms": 11097,
+      "privateMiB": 576.8,
+      "processes": 7,
+      "worker": true
+    },
+    "editors": [
+      {
+        "height": 1080,
+        "layers": 2,
+        "times": [
+          7.2,
+          11.1,
+          9.4,
+          8.8,
+          8.3,
+          9,
+          10,
+          9,
+          9.7,
+          10.3,
+          9.4,
+          9,
+          9.3,
+          8.2,
+          8.6,
+          9.1,
+          9,
+          9.5,
+          9,
+          8.6
+        ],
+        "width": 1920
+      },
+      {
+        "height": 2160,
+        "layers": 2,
+        "times": [
+          11.5,
+          12.4,
+          8.9,
+          10.2,
+          8.7,
+          12.3,
+          14.3,
+          10,
+          10.7,
+          14,
+          10.1,
+          10.6,
+          10.9,
+          8.2,
+          10.9,
+          9.6,
+          10.3,
+          9.9,
+          10.3,
+          9.6
+        ],
+        "width": 3840
+      },
+      {
+        "height": 1200,
+        "layers": 13,
+        "times": [
+          11.9,
+          11.5,
+          12.3,
+          11.4,
+          11.8,
+          12.4,
+          12.4,
+          12.9,
+          11.5,
+          13.7,
+          15.6,
+          13.4,
+          12.5,
+          12,
+          12.1,
+          11.6,
+          10.8,
+          12,
+          14,
+          12.5
+        ],
+        "width": 1800
+      }
+    ],
+    "home": {
+      "mb": {
+        "Browser": 32.1,
+        "Gpu": 125.9,
+        "Main": 14.3,
+        "Renderer": 27.5,
+        "Utility": 19.3
+      },
+      "ms": 619,
+      "privateMiB": 219.1,
+      "processes": 6,
+      "worker": false
+    },
+    "idle": {
+      "mb": {
+        "Browser": 40.9,
+        "Gpu": 252.3,
+        "Main": 22,
+        "Renderer": 70.7,
+        "Utility": 19.5
+      },
+      "ms": 16051,
+      "privateMiB": 405.4,
+      "processes": 6,
+      "worker": false
+    },
+    "initialChunks": 1,
+    "new_ms": 1131,
+    "ok": true,
+    "opened": {
+      "mb": {
+        "Browser": 40.5,
+        "Engine": 246.3,
+        "Gpu": 325.6,
+        "Main": 23.2,
+        "Renderer": 67.4,
+        "Utility": 19.4
+      },
+      "ms": 7420,
+      "privateMiB": 722.4,
+      "processes": 7,
+      "worker": true
+    },
+    "preview": {
+      "mb": {
+        "Browser": 40.8,
+        "Engine": 331.9,
+        "Gpu": 368.5,
+        "Main": 23.8,
+        "Renderer": 70.3,
+        "Utility": 19.5
+      },
+      "ms": 10445,
+      "privateMiB": 854.9,
+      "processes": 7,
+      "worker": true
+    },
+    "replay_ms": 168,
+    "sample_ms": 329,
+    "scrub_ms": 85,
+    "settled": {
+      "mb": {
+        "Browser": 40.9,
+        "Engine": 68.9,
+        "Gpu": 348.7,
+        "Main": 22,
+        "Renderer": 71,
+        "Utility": 19.5
+      },
+      "ms": 11824,
+      "privateMiB": 570.9,
+      "processes": 7,
+      "worker": true
+    },
+    "stepsNative": 247,
+    "stroke_ms": [
+      10,
+      9,
+      9,
+      9,
+      9,
+      9
+    ],
+    "track": 58159,
+    "viewport": [
+      1707,
+      996,
+      1.5
+    ]
+  },
+  "runs": [
+    {
+      "autoMarks": 240,
+      "canLaunchCodex": true,
+      "closed": {
+        "mb": {
+          "Browser": 41.3,
+          "Engine": 68.8,
+          "Gpu": 309.8,
+          "Main": 20.8,
+          "Renderer": 65,
+          "Utility": 19.7
+        },
+        "ms": 11469,
+        "privateMiB": 525.2,
+        "processes": 7,
+        "worker": true
+      },
+      "editors": [
+        {
+          "height": 1080,
+          "layers": 2,
+          "times": [
+            6.2,
+            6,
+            5.7,
+            5.8,
+            6.1,
+            6.1,
+            6.4,
+            6.7,
+            5.9,
+            6.4,
+            6.5,
+            5.8,
+            6.3,
+            5.9,
+            6.3,
+            6.5,
+            6.6,
+            6.1,
+            6.5,
+            6.3
+          ],
+          "width": 1920
+        },
+        {
+          "height": 2160,
+          "layers": 2,
+          "times": [
+            7.4,
+            5.5,
+            5.2,
+            7.1,
+            7,
+            7.5,
+            7.2,
+            7.3,
+            5.4,
+            6.2,
+            7.6,
+            6.8,
+            7.2,
+            6.5,
+            6.8,
+            5.2,
+            7.1,
+            6.8,
+            5.7,
+            5.4
+          ],
+          "width": 3840
+        },
+        {
+          "height": 1200,
+          "layers": 13,
+          "times": [
+            6.4,
+            6.5,
+            6.6,
+            7.2,
+            6.6,
+            7,
+            7.6,
+            9.3,
+            7,
+            8.4,
+            7.9,
+            8.5,
+            8.4,
+            7.5,
+            9.5,
+            7.5,
+            7,
+            6.3,
+            6.5,
+            9.6
+          ],
+          "width": 1800
+        }
+      ],
+      "historyRows": 23,
+      "historySteps": 142,
+      "home": {
+        "mb": {
+          "Browser": 32,
+          "Gpu": 126,
+          "Main": 13.5,
+          "Renderer": 25.2,
+          "Utility": 19.6
+        },
+        "ms": 648,
+        "privateMiB": 216.4,
+        "processes": 6,
+        "worker": false
+      },
+      "idle": {
+        "mb": {
+          "Browser": 41.3,
+          "Gpu": 222.5,
+          "Main": 20.7,
+          "Renderer": 64.7,
+          "Utility": 19.7
+        },
+        "ms": 16423,
+        "privateMiB": 368.8,
+        "processes": 6,
+        "worker": false
+      },
+      "initialChunks": 1,
+      "new_ms": 1090,
+      "ok": true,
+      "opened": {
+        "mb": {
+          "Browser": 40.1,
+          "Engine": 246.2,
+          "Gpu": 322.2,
+          "Main": 22.5,
+          "Renderer": 59.3,
+          "Utility": 19.5
+        },
+        "ms": 7333,
+        "privateMiB": 709.8,
+        "processes": 7,
+        "worker": true
+      },
+      "preview": {
+        "mb": {
+          "Browser": 41.3,
+          "Engine": 329.3,
+          "Gpu": 323.9,
+          "Main": 22.2,
+          "Renderer": 64.2,
+          "Utility": 19.7
+        },
+        "ms": 10824,
+        "privateMiB": 800.7,
+        "processes": 7,
+        "worker": true
+      },
+      "replay_ms": 698,
+      "sample_ms": 321,
+      "scrub_ms": 84,
+      "settled": {
+        "mb": {
+          "Browser": 41.3,
+          "Engine": 68.8,
+          "Gpu": 309.8,
+          "Main": 20.7,
+          "Renderer": 65,
+          "Utility": 19.7
+        },
+        "ms": 12198,
+        "privateMiB": 525.1,
+        "processes": 7,
+        "worker": true
+      },
+      "stepsNative": 247,
+      "stroke_ms": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "track": 58159,
+      "viewport": [
+        1707,
+        996,
+        1.5
+      ]
+    },
+    {
+      "autoMarks": 240,
+      "canLaunchCodex": true,
+      "closed": {
+        "mb": {
+          "Browser": 41.1,
+          "Engine": 68.1,
+          "Gpu": 331.9,
+          "Main": 21.9,
+          "Renderer": 63.2,
+          "Utility": 19.5
+        },
+        "ms": 11894,
+        "privateMiB": 545.6,
+        "processes": 7,
+        "worker": true
+      },
+      "editors": [
+        {
+          "height": 1080,
+          "layers": 2,
+          "times": [
+            6.3,
+            6.1,
+            5.8,
+            5.7,
+            6,
+            6,
+            6,
+            5.9,
+            5.6,
+            6.8,
+            6.6,
+            6.1,
+            5.4,
+            5.3,
+            5.1,
+            5.7,
+            6.2,
+            6.1,
+            5.7,
+            6
+          ],
+          "width": 1920
+        },
+        {
+          "height": 2160,
+          "layers": 2,
+          "times": [
+            6.7,
+            7.1,
+            6.4,
+            7.2,
+            6.3,
+            5.7,
+            7.4,
+            7.2,
+            6.6,
+            6.8,
+            5.4,
+            5.1,
+            6.8,
+            6.4,
+            7,
+            5.3,
+            5.6,
+            6.8,
+            7.4,
+            5.3
+          ],
+          "width": 3840
+        },
+        {
+          "height": 1200,
+          "layers": 13,
+          "times": [
+            6.4,
+            6.4,
+            8.7,
+            10.1,
+            7.4,
+            9.2,
+            7.6,
+            7.3,
+            6.7,
+            10.6,
+            8.5,
+            13.9,
+            8.4,
+            7.8,
+            7.2,
+            10.9,
+            7.9,
+            9.3,
+            8.3,
+            6.8
+          ],
+          "width": 1800
+        }
+      ],
+      "historyRows": 23,
+      "historySteps": 142,
+      "home": {
+        "mb": {
+          "Browser": 32,
+          "Gpu": 126.1,
+          "Main": 13.9,
+          "Renderer": 25.2,
+          "Utility": 19.3
+        },
+        "ms": 586,
+        "privateMiB": 216.6,
+        "processes": 6,
+        "worker": false
+      },
+      "idle": {
+        "mb": {
+          "Browser": 41.1,
+          "Gpu": 221.6,
+          "Main": 22.4,
+          "Renderer": 63,
+          "Utility": 19.5
+        },
+        "ms": 16847,
+        "privateMiB": 367.6,
+        "processes": 6,
+        "worker": false
+      },
+      "initialChunks": 1,
+      "new_ms": 1109,
+      "ok": true,
+      "opened": {
+        "mb": {
+          "Browser": 41.2,
+          "Engine": 246.1,
+          "Gpu": 311.4,
+          "Main": 23.4,
+          "Renderer": 59.3,
+          "Utility": 19.3
+        },
+        "ms": 8047,
+        "privateMiB": 700.8,
+        "processes": 7,
+        "worker": true
+      },
+      "preview": {
+        "mb": {
+          "Browser": 41.1,
+          "Engine": 330.7,
+          "Gpu": 345.9,
+          "Main": 23.3,
+          "Renderer": 62.3,
+          "Utility": 19.5
+        },
+        "ms": 11256,
+        "privateMiB": 822.8,
+        "processes": 7,
+        "worker": true
+      },
+      "replay_ms": 166,
+      "sample_ms": 318,
+      "scrub_ms": 86,
+      "settled": {
+        "mb": {
+          "Browser": 41.1,
+          "Engine": 68.1,
+          "Gpu": 254.9,
+          "Main": 22.4,
+          "Renderer": 63,
+          "Utility": 19.5
+        },
+        "ms": 12624,
+        "privateMiB": 468.9,
+        "processes": 7,
+        "worker": true
+      },
+      "stepsNative": 247,
+      "stroke_ms": [
+        6,
+        5,
+        4,
+        5,
+        6,
+        7
+      ],
+      "track": 58159,
+      "viewport": [
+        1707,
+        996,
+        1.5
+      ]
+    },
+    {
+      "autoMarks": 240,
+      "canLaunchCodex": true,
+      "closed": {
+        "mb": {
+          "Browser": 41,
+          "Engine": 68.4,
+          "Gpu": 340.5,
+          "Main": 21.4,
+          "Renderer": 66.7,
+          "Utility": 19.6
+        },
+        "ms": 11616,
+        "privateMiB": 557.6,
+        "processes": 7,
+        "worker": true
+      },
+      "editors": [
+        {
+          "height": 1080,
+          "layers": 2,
+          "times": [
+            5.7,
+            6.1,
+            6,
+            6.3,
+            5.9,
+            5.9,
+            6.4,
+            6.7,
+            5.6,
+            6.3,
+            6.2,
+            5.9,
+            6.4,
+            6.2,
+            6.1,
+            5.5,
+            5.5,
+            5.9,
+            6.1,
+            6.4
+          ],
+          "width": 1920
+        },
+        {
+          "height": 2160,
+          "layers": 2,
+          "times": [
+            6.3,
+            7.1,
+            6.7,
+            5.4,
+            5,
+            6.6,
+            5.6,
+            6.7,
+            5.3,
+            5.4,
+            5.5,
+            5.6,
+            6.3,
+            5.9,
+            6.2,
+            6.5,
+            7.3,
+            7,
+            5.7,
+            5.2
+          ],
+          "width": 3840
+        },
+        {
+          "height": 1200,
+          "layers": 13,
+          "times": [
+            6.4,
+            7,
+            6.1,
+            7.2,
+            7.1,
+            9.9,
+            9.2,
+            7.4,
+            6.9,
+            8.6,
+            9.1,
+            8.8,
+            9.8,
+            8.2,
+            10,
+            8.1,
+            9.6,
+            9.9,
+            9.2,
+            9.5
+          ],
+          "width": 1800
+        }
+      ],
+      "historyRows": 23,
+      "historySteps": 142,
+      "home": {
+        "mb": {
+          "Browser": 31.7,
+          "Gpu": 114.2,
+          "Main": 13.8,
+          "Renderer": 27.7,
+          "Utility": 19.4
+        },
+        "ms": 555,
+        "privateMiB": 207,
+        "processes": 6,
+        "worker": false
+      },
+      "idle": {
+        "mb": {
+          "Browser": 41,
+          "Gpu": 313.3,
+          "Main": 22.6,
+          "Renderer": 66.4,
+          "Utility": 19.6
+        },
+        "ms": 16569,
+        "privateMiB": 462.8,
+        "processes": 6,
+        "worker": false
+      },
+      "initialChunks": 1,
+      "new_ms": 1087,
+      "ok": true,
+      "opened": {
+        "mb": {
+          "Browser": 39.8,
+          "Engine": 246.9,
+          "Gpu": 281.9,
+          "Main": 22.9,
+          "Renderer": 61.8,
+          "Utility": 19.4
+        },
+        "ms": 7999,
+        "privateMiB": 672.7,
+        "processes": 7,
+        "worker": true
+      },
+      "preview": {
+        "mb": {
+          "Browser": 41,
+          "Engine": 330.3,
+          "Gpu": 354.7,
+          "Main": 22.9,
+          "Renderer": 66,
+          "Utility": 19.6
+        },
+        "ms": 10969,
+        "privateMiB": 834.4,
+        "processes": 7,
+        "worker": true
+      },
+      "replay_ms": 168,
+      "sample_ms": 333,
+      "scrub_ms": 85,
+      "settled": {
+        "mb": {
+          "Browser": 41,
+          "Engine": 68.4,
+          "Gpu": 340.4,
+          "Main": 22.5,
+          "Renderer": 66.7,
+          "Utility": 19.6
+        },
+        "ms": 12343,
+        "privateMiB": 558.4,
+        "processes": 7,
+        "worker": true
+      },
+      "stepsNative": 247,
+      "stroke_ms": [
+        6,
+        5,
+        4,
+        6,
+        7,
+        6
+      ],
+      "track": 58159,
+      "viewport": [
+        1707,
+        996,
+        1.5
+      ]
+    }
+  ]
+}

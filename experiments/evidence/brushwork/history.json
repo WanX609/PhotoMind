@@ -1,0 +1,22 @@
+{
+  "0": {
+    "full_bytes": 1368,
+    "append_bytes": 1213
+  },
+  "200": {
+    "full_bytes": 14818,
+    "append_bytes": 1655
+  },
+  "1000": {
+    "full_bytes": 67394,
+    "append_bytes": 2224
+  },
+  "2000": {
+    "full_bytes": 132488,
+    "append_bytes": 2312
+  },
+  "4000": {
+    "full_bytes": 262514,
+    "append_bytes": 2332
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "edge": [
+    {
+      "marks": 7200,
+      "mae": 7.4227,
+      "sha": "5219f1bae5d99c29d9d9aa78ad9a78ef41bbf977ffc138721c37c6aa0e3677c8",
+      "paint_save_ms": 178.4,
+      "png_ms": 1082.6,
+      "total_ms": 1261.0
+    },
+    {
+      "marks": 7200,
+      "mae": 7.4227,
+      "sha": "5219f1bae5d99c29d9d9aa78ad9a78ef41bbf977ffc138721c37c6aa0e3677c8",
+      "paint_save_ms": 174.0,
+      "png_ms": 1096.5,
+      "total_ms": 1270.5
+    },
+    {
+      "marks": 7200,
+      "mae": 7.4227,
+      "sha": "5219f1bae5d99c29d9d9aa78ad9a78ef41bbf977ffc138721c37c6aa0e3677c8",
+      "paint_save_ms": 176.3,
+      "png_ms": 1093.8,
+      "total_ms": 1270.1
+    }
+  ],
+  "residual": [
+    {
+      "marks": 7200,
+      "mae": 6.5763,
+      "sha": "e92a8b2453946e2dfa7e27f1bf20963921efa8b9a609171b88a817b93f559b7c",
+      "paint_save_ms": 1231.3,
+      "png_ms": 237.3,
+      "total_ms": 1468.7
+    },
+    {
+      "marks": 7200,
+      "mae": 6.5763,
+      "sha": "e92a8b2453946e2dfa7e27f1bf20963921efa8b9a609171b88a817b93f559b7c",
+      "paint_save_ms": 1214.5,
+      "png_ms": 239.0,
+      "total_ms": 1453.5
+    },
+    {
+      "marks": 7200,
+      "mae": 6.5763,
+      "sha": "e92a8b2453946e2dfa7e27f1bf20963921efa8b9a609171b88a817b93f559b7c",
+      "paint_save_ms": 1190.3,
+      "png_ms": 248.1,
+      "total_ms": 1438.4
+    }
+  ],
+  "focus": [
+    {
+      "marks": 4965,
+      "mae": 7.4914,
+      "sha": "4e233a6bb2950af127d1e87cb39709fd6b5134879c7520bf47eedd0bda8a3342",
+      "paint_save_ms": 1178.6,
+      "png_ms": 137.1,
+      "total_ms": 1315.7
+    },
+    {
+      "marks": 4965,
+      "mae": 7.4914,
+      "sha": "4e233a6bb2950af127d1e87cb39709fd6b5134879c7520bf47eedd0bda8a3342",
+      "paint_save_ms": 1191.1,
+      "png_ms": 133.4,
+      "total_ms": 1324.5
+    },
+    {
+      "marks": 4965,
+      "mae": 7.4914,
+      "sha": "4e233a6bb2950af127d1e87cb39709fd6b5134879c7520bf47eedd0bda8a3342",
+      "paint_save_ms": 1162.1,
+      "png_ms": 136.6,
+      "total_ms": 1298.7
+    }
+  ],
+  "double": [
+    {
+      "marks": 14380,
+      "mae": 6.17,
+      "sha": "c25e895bd29a0fc449b7d292cc96098f7d4f70f30a5490c101a2b21fb13db79b",
+      "paint_save_ms": 1291.7,
+      "png_ms": 605.1,
+      "total_ms": 1896.8
+    },
+    {
+      "marks": 14380,
+      "mae": 6.17,
+      "sha": "c25e895bd29a0fc449b7d292cc96098f7d4f70f30a5490c101a2b21fb13db79b",
+      "paint_save_ms": 1342.7,
+      "png_ms": 611.1,
+      "total_ms": 1953.8
+    },
+    {
+      "marks": 14380,
+      "mae": 6.17,
+      "sha": "c25e895bd29a0fc449b7d292cc96098f7d4f70f30a5490c101a2b21fb13db79b",
+      "paint_save_ms": 1307.9,
+      "png_ms": 621.4,
+      "total_ms": 1929.3
+    }
+  ],
+  "klad6": [
+    {
+      "marks": 14380,
+      "mae": 9.0051,
+      "sha": "e692d066447e3685a0e4083bf6a75654511dbbb4e2d57a5f356cfdec0b40a6c0",
+      "paint_save_ms": 5857.9,
+      "png_ms": 809.3,
+      "total_ms": 6667.1
+    },
+    {
+      "marks": 14380,
+      "mae": 9.0051,
+      "sha": "e692d066447e3685a0e4083bf6a75654511dbbb4e2d57a5f356cfdec0b40a6c0",
+      "paint_save_ms": 5758.9,
+      "png_ms": 769.7,
+      "total_ms": 6528.6
+    },
+    {
+      "marks": 14380,
+      "mae": 9.0051,
+      "sha": "e692d066447e3685a0e4083bf6a75654511dbbb4e2d57a5f356cfdec0b40a6c0",
+      "paint_save_ms": 5712.8,
+      "png_ms": 741.9,
+      "total_ms": 6454.8
+    }
+  ],
+  "klad12": [
+    {
+      "marks": 7902,
+      "mae": 11.9508,
+      "sha": "5b842c1996d57dd44c8d677abf1335e90da604cee531913fc28ed85abd152c91",
+      "paint_save_ms": 3201.8,
+      "png_ms": 885.2,
+      "total_ms": 4087.0
+    },
+    {
+      "marks": 7902,
+      "mae": 11.9508,
+      "sha": "5b842c1996d57dd44c8d677abf1335e90da604cee531913fc28ed85abd152c91",
+      "paint_save_ms": 3001.9,
+      "png_ms": 841.4,
+      "total_ms": 3843.3
+    },
+    {
+      "marks": 7902,
+      "mae": 11.9508,
+      "sha": "5b842c1996d57dd44c8d677abf1335e90da604cee531913fc28ed85abd152c91",
+      "paint_save_ms": 2995.9,
+      "png_ms": 868.2,
+      "total_ms": 3864.1
+    }
+  ]
+}

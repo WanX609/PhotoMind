@@ -1,0 +1,82 @@
+{
+  "edge": {
+    "mae": 7.4227,
+    "max_error": 191,
+    "affected": 571003,
+    "marks": 7200,
+    "build_ms": 127.47,
+    "render_ms": 1027.5,
+    "isolated": {
+      "mae": 9.3624,
+      "max_error": 255,
+      "affected": 575294
+    },
+    "uncovered": 28450,
+    "sha": "5219f1bae5d99c29d9d9aa78ad9a78ef41bbf977ffc138721c37c6aa0e3677c8"
+  },
+  "residual": {
+    "mae": 6.5763,
+    "max_error": 174,
+    "affected": 573858,
+    "marks": 7200,
+    "build_ms": 1219.04,
+    "render_ms": 179.35,
+    "isolated": {
+      "mae": 7.947,
+      "max_error": 255,
+      "affected": 575052
+    },
+    "uncovered": 22110,
+    "sha": "e92a8b2453946e2dfa7e27f1bf20963921efa8b9a609171b88a817b93f559b7c"
+  },
+  "focus": {
+    "mae": 7.4914,
+    "max_error": 178,
+    "affected": 572151,
+    "marks": 4965,
+    "build_ms": 1170.22,
+    "render_ms": 69.64,
+    "isolated": {
+      "mae": 9.4457,
+      "max_error": 255,
+      "affected": 575296
+    },
+    "uncovered": 25985,
+    "sha": "4e233a6bb2950af127d1e87cb39709fd6b5134879c7520bf47eedd0bda8a3342"
+  },
+  "threshold16": {
+    "mae": 6.8648,
+    "max_error": 176,
+    "affected": 574008,
+    "marks": 6082,
+    "build_ms": 900.09,
+    "render_ms": 177.38,
+    "isolated": {
+      "mae": 8.1816,
+      "max_error": 255,
+      "affected": 575181
+    },
+    "uncovered": 22620,
+    "sha": "94fb4e65f0bbc9c40f81cfd410847d4d1f2e7c08b4cb03dea8f33fced023110c"
+  },
+  "threshold32": {
+    "mae": 7.5115,
+    "max_error": 186,
+    "affected": 572980,
+    "marks": 3428,
+    "build_ms": 748.24,
+    "render_ms": 88.07,
+    "isolated": {
+      "mae": 9.1487,
+      "max_error": 255,
+      "affected": 575331
+    },
+    "uncovered": 26346,
+    "sha": "70136d15d207566935624547990fc12e76bd4cff59087704442d7fbffec76b4e"
+  },
+  "klad": {
+    "mae": 9.0051,
+    "max_error": 211,
+    "affected": 570901
+  }
+}

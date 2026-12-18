@@ -148,6 +148,12 @@ body:has(dialog[open]){overflow:hidden}
 </dialog>
 <script type="application/json" id="studies">
 [
+  {"id":"brushwork","tab":"山湖铺笔","name":"同一张傍晚山湖，笔触落在哪里","desc":"第一幅是共用底稿。打开图片，用方向键切换画法。误差只衡量保留底稿颜色的程度。","link":"reports/BRUSHWORK.md",
+   "rows":[
+    {"name":"同为 14,380 笔","match":true,"images":[["底稿","evidence/brushwork/source.png"],["PhotoMind · 自适应","finals/brushwork/photomind.png"],["Klad · paintover","finals/brushwork/klad.png"]]},
+    {"name":"同为 7,200 笔","match":true,"images":[["底稿","evidence/brushwork/source.png"],["按边缘分配","evidence/brushwork/edge.png"],["按实际色差补笔","finals/brushwork/residual.png"]]},
+    {"name":"减少细笔","match":true,"images":[["底稿","evidence/brushwork/source.png"],["集中在小屋 · 4,965 笔","finals/brushwork/focus.png"],["阈值 32 · 3,428 笔","evidence/brushwork/threshold32.png"]]}
+   ]},
   {"id":"long","tab":"六轮接手","name":"换一位画师，接着画三轮","desc":"三套工具分别从空白画起。第三稿后换人，先改两轮，最后临时要求恢复旧稿的一部分。点开一张图，用左右键切换。","link":"reports/LONG_STUDIO.md","extra":["四组站钟 · 修改前后","evidence/long-studio/clocks.png"],
    "rows":[
     {"name":"暴风雪中的蒸汽火车站","images":[["Impasto 0.8","finals/long-studio/train-old.png"],["Impasto 0.9","finals/long-studio/train-new.png"],["Klad 1.0.4","finals/long-studio/train-klad.png"]],"process":["六轮过程 · 每行一位起稿画师和一位接手画师","evidence/long-studio/train-rounds.png"]},

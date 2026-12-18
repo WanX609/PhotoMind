@@ -1,4 +1,6 @@
-# PhotoMind · 桌面界面原型
+# PhotoMind · 离线网页原型
+
+需要保存原生工程、手绘、自动铺笔或与 Agent 接力时，请用 [Windows 桌面版](../../desktop/README.md)。
 
 在项目根目录运行以下命令，使用现有的 Python 环境、Impasto 和 Pillow。首次构建从 gallery 的四份本地工程渲染图层和回放帧并缓存到 .artifacts/studio-ui。引擎改动后可以加 `--refresh` 忽略缓存。
 
