@@ -2,6 +2,8 @@
 
 本次固定本机 CLI 1.0.4 和同版本的[主指南](https://github.com/klad-app/klad/blob/v1.0.4/docs/skill/SKILL.md)、[绘画指南](https://github.com/klad-app/klad/blob/v1.0.4/docs/skill/drawing/SKILL.md)、[像素画指南](https://github.com/klad-app/klad/blob/v1.0.4/docs/skill/pixel/SKILL.md)。版本以实验所用工具为准。三份文件在本机约 10 万、1.66 万、1.81 万字符。画师可以按需读，文件长度不等于实际输入。
 
+[渔船与风筝](../experiments/reports/BARE_CANVAS.md)把同一委托分别交给五项受限接口、默认八项、完整二十三项和 Klad 七项。四组都只修改了指定的五笔。完整组的三次写入和七张回图都能通过默认组重现。Klad 画师复用了笔迹地址，最后改色和看图共两次请求。
+
 ## 画师实际在哪一步省了力
 
 以本机 1.0.4 的编辑器、CLI、默认 MCP 和 Impasto 0.9 的实际操作为准。Klad 把绘画与动画编辑器里的能力交给 Agent。Impasto 从已有 Agent 的 Python 绘画程序出发，把可编辑的画、试稿、反馈与历史一起交给下一个会话。人可以在 Impasto 画室中看图、查色、对照历史和编辑提示词，目前不能在那里手绘。两者都能用代码生成大量笔触、查找和改写原有对象。

@@ -12,6 +12,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|工具减法 · 渔船与风筝|[四组对照与复测](reports/BARE_CANVAS.md)|[bare-canvas](finals/bare-canvas/)|[盲看](gallery.html?blind=1#bare) · [原笔核对](evidence/bare-canvas/audit.json)|
 |六轮创作 · 独立起稿与同稿接手|[12 份成稿](reports/LONG_STUDIO.md)|[long-studio](finals/long-studio/)|[过程与数据](evidence/long-studio/) · [盲看](gallery.html?blind=1#long) · [叠看底稿](gallery.html#matched)|
 |浮标换色 · 默认 MCP|[同一组 180 笔](reports/HARBOR_SIGNALS.md) · [复测](reports/HARBOR_SIGNALS.md#新画师复测)|[harbor-signals](finals/harbor-signals/)|[回执与复核](evidence/harbor-signals/) · [换色叠看](gallery.html#signals)|
 |换回暖光，留下手提箱|[首次漏改与复测](reports/NIGHT_SHIFT.md)|[night-shift](finals/night-shift/)|[逐笔核对](evidence/night-shift/) · [叠看](gallery.html#shift)|

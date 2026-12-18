@@ -150,6 +150,8 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 
 ## MCP 客户端配置
 
+自行编写客户端时，可在同一条 stdio 连接里连续调用 `info`、`preview` 和 `apply`。每次查笔都重启服务会重复支付启动成本。[同一幅画连续预览五次的测量](../experiments/reports/BARE_CANVAS.md#交付核验)包含客户端初始化和关闭。
+
 在项目根目录安装 `python -m pip install ".[mcp]"`，开发环境 `.[dev]` 已包含此项。在支持本地 stdio 的客户端中添加下面的配置。请将两条绝对路径改为实际程序和已存在的独立画作目录。
 
 ```json

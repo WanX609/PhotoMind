@@ -1,0 +1,262 @@
+{
+  "a": {
+    "marks": [
+      180,
+      296,
+      308,
+      308
+    ],
+    "layers": [
+      3,
+      8,
+      9,
+      9
+    ],
+    "original_edits": 0,
+    "boat_changed": 0,
+    "changed_colors": [
+      5,
+      5
+    ],
+    "inks": [
+      [
+        "(92, 240, 189, 255)"
+      ],
+      [
+        "(190, 136, 255, 255)"
+      ]
+    ],
+    "last_other_edits": 0,
+    "steps": [
+      {
+        "boat": 12568,
+        "outside": 0
+      },
+      {
+        "kite": 1871,
+        "buoy": 634,
+        "outside": 0
+      },
+      {
+        "buoy": 634,
+        "outside": 0
+      }
+    ],
+    "undo": true,
+    "redo": true,
+    "rgba": [
+      "2a29ef902735dc21f6285126a357a1d042fa3cc3cdfd820eb9839ab47e7f2086",
+      "a0732962fe5e8ff4156414af542fb34e146805f49ea4b7748a3c8455c24af0a7",
+      "662ca93c96745534af9a744cad18cf70561c336f73c4302cb98439f44c4d431a",
+      "6af327f728392ebf166c420ac6a092c9660e255147e28f5acb77157fbdbec197"
+    ]
+  },
+  "b": {
+    "marks": [
+      180,
+      279,
+      288,
+      288
+    ],
+    "layers": [
+      3,
+      8,
+      9,
+      9
+    ],
+    "original_edits": 0,
+    "boat_changed": 0,
+    "changed_colors": [
+      5,
+      5
+    ],
+    "inks": [
+      [
+        "(92, 240, 189, 255)"
+      ],
+      [
+        "(190, 136, 255, 255)"
+      ]
+    ],
+    "last_other_edits": 0,
+    "steps": [
+      {
+        "boat": 12948,
+        "outside": 0
+      },
+      {
+        "kite": 1380,
+        "buoy": 634,
+        "outside": 0
+      },
+      {
+        "buoy": 634,
+        "outside": 0
+      }
+    ],
+    "undo": true,
+    "redo": true,
+    "rgba": [
+      "2a29ef902735dc21f6285126a357a1d042fa3cc3cdfd820eb9839ab47e7f2086",
+      "dd738a7272401704c0cebe9f244a074d3d6002999fcbbdeebeb35a231eb29aa4",
+      "c3e48a727dad65b6a2f344c26527e0725faf631c009691501724941dbdbea276",
+      "e01730a916b02847976a29eed56e9558351e76839a1fc30f8d7f37850b44ea54"
+    ]
+  },
+  "c": {
+    "marks": [
+      180,
+      291,
+      302,
+      302
+    ],
+    "layers": [
+      3,
+      8,
+      9,
+      9
+    ],
+    "original_edits": 0,
+    "boat_changed": 0,
+    "changed_colors": [
+      5,
+      5
+    ],
+    "inks": [
+      [
+        "(92, 240, 189, 255)"
+      ],
+      [
+        "(190, 136, 255, 255)"
+      ]
+    ],
+    "last_other_edits": 0,
+    "steps": [
+      {
+        "boat": 13565,
+        "outside": 0
+      },
+      {
+        "kite": 1603,
+        "buoy": 634,
+        "outside": 0
+      },
+      {
+        "buoy": 634,
+        "outside": 0
+      }
+    ],
+    "undo": true,
+    "redo": true,
+    "rgba": [
+      "2a29ef902735dc21f6285126a357a1d042fa3cc3cdfd820eb9839ab47e7f2086",
+      "5ad7da8db0fb0157a0182caad320b0eea2a106a8913a3bef7abacb63ba9fae8b",
+      "1bc776a8594693aabc7eec9b519386c73fa4d66fb3ac748d75bbeb4526cadc1a",
+      "4456fed6baf83978bed1210f82dc8b91ec2ef4e38e1b1a981e2138bd8cace83a"
+    ]
+  },
+  "d": {
+    "marks": [
+      180,
+      304,
+      309,
+      309
+    ],
+    "layers": [
+      3,
+      9,
+      10,
+      10
+    ],
+    "original_edits": 0,
+    "boat_changed": 0,
+    "changed_colors": [
+      5,
+      5
+    ],
+    "inks": [
+      [
+        "#5cf0bdff"
+      ],
+      [
+        "#be88ffff"
+      ]
+    ],
+    "last_other_edits": 0,
+    "steps": [
+      {
+        "boat": 13954,
+        "outside": 0
+      },
+      {
+        "kite": 1840,
+        "buoy": 628,
+        "outside": 0
+      },
+      {
+        "buoy": 628,
+        "outside": 0
+      }
+    ],
+    "undo": true,
+    "redo": true,
+    "rgba": [
+      "1872957fa42b72c17299f86d15322d3b3c8e44e316229637fc3eb480532439ce",
+      "0661352bddaf2609ed5ed92b6b098428445714a5c5b9e4d7eff501fc922755ce",
+      "5900ddcfc7f492497d1e25cf38a0e17c4dcb48aebaf867bbe388399d2ebdb6b6",
+      "62976df880a8bcc4283d551633dd87825b9de62bf095cea7ec9464f4c88eb010"
+    ]
+  },
+  "e": {
+    "marks": [
+      180,
+      281,
+      292,
+      292
+    ],
+    "layers": [
+      3,
+      9,
+      10,
+      10
+    ],
+    "original_edits": 0,
+    "boat_changed": 0,
+    "changed_colors": [
+      5,
+      5
+    ],
+    "inks": [
+      [
+        "(92, 240, 189, 255)"
+      ],
+      [
+        "(190, 136, 255, 255)"
+      ]
+    ],
+    "last_other_edits": 0,
+    "steps": [
+      {
+        "boat": 12970,
+        "outside": 0
+      },
+      {
+        "kite": 1773,
+        "buoy": 634,
+        "outside": 0
+      },
+      {
+        "buoy": 634,
+        "outside": 0
+      }
+    ],
+    "undo": true,
+    "redo": true,
+    "rgba": [
+      "2a29ef902735dc21f6285126a357a1d042fa3cc3cdfd820eb9839ab47e7f2086",
+      "591dcdc422184be0b529a7a8d1b2b540695c38b7e557c917d67d85eff0a09453",
+      "27725e46c506ba4746a0ddd15e87a1b649105fc4b0af8fe68958c0acceaf7fb9",
+      "2b28b25b9d8018dc51dbc3284069032dd93b44007dc68ed80c2f50d1975f68cf"
+    ]
+  }
+}
