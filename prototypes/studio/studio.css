@@ -337,3 +337,52 @@ button.primary:hover:not(:disabled){opacity:.87}
 .visual .themeCard em:after{content:"";position:absolute;right:4px;top:5px;width:55%;height:2px;background:var(--accent);box-shadow:0 6px var(--hint)}
 .visual .themeCard i:after{font:9px/10px Arial;margin-left:4px}
 .prefBody .prefrow input:checked:after{background:white}
+
+/* Select pickers and command menus use the same surface, spacing and states. */
+:root{
+ --menu-bg:color-mix(in srgb,var(--bg),var(--white) 8%);
+ --menu-edge:color-mix(in srgb,var(--white) 11%,var(--menu-bg));
+ --menu-hover:color-mix(in srgb,var(--white) 7%,var(--menu-bg));
+ --menu-shadow:0 8px 26px var(--shadow),0 2px 5px #00000009
+}
+:root[data-theme=light]{--menu-bg:var(--raised);--menu-hover:var(--hover)}
+#pop{background:var(--menu-bg);border:1px solid var(--menu-edge);border-radius:16px;box-shadow:var(--menu-shadow);padding:6px}
+#pop :is(button,.menuitem){border-radius:10px}
+#pop>button,#pop .liveMenuBody>button,#pop .watchEntry{min-height:37px;padding-inline:11px;color:var(--white)}
+#pop button:hover:not(:disabled){background:var(--menu-hover)}
+@supports (appearance:base-select){
+ select,select::picker(select){appearance:base-select}
+ select,dialog select,.layerHead select,.transport select:enabled,.visual select,#techBody select{
+  border-radius:99px;align-items:center;gap:10px;padding-inline:11px;line-height:1.4;
+  border:1px solid var(--menu-edge);color:var(--white)
+ }
+ .visual select{min-width:184px;padding-inline:14px}
+ select::picker-icon{
+  content:"";display:block;flex:none;width:7px;height:7px;margin:-3px 3px 0 auto;
+  border:solid var(--soft);border-width:0 1.6px 1.6px 0;transform:rotate(45deg)
+ }
+ select:focus{box-shadow:none}
+ select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ select:open,.visual select:open,select:enabled:hover{background:var(--menu-bg);border-color:var(--outline)}
+ select::picker(select){
+  background:var(--menu-bg);color:var(--white);border:1px solid var(--menu-edge);
+  border-radius:16px;box-shadow:var(--menu-shadow);padding:6px;margin-block:4px;
+  width:max-content;min-width:max(146px,anchor-size(width));max-height:min(360px,55vh);
+  overflow:auto;scrollbar-width:thin;overscroll-behavior:contain
+ }
+ .visual select::picker(select){min-width:max(242px,anchor-size(width));inset-inline:auto anchor(right);position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline}
+ select option{
+  display:flex;align-items:center;justify-content:space-between;gap:22px;min-height:36px;
+  line-height:1.4;font-family:inherit;font-size:13px;font-weight:500;
+  padding:7px 12px;border-radius:10px;background:none;color:inherit;cursor:pointer
+ }
+ .visual option{font-size:14px;min-height:39px}
+ select option:checked{font-weight:600}
+ select option:disabled{opacity:.45;cursor:default}
+ select option:enabled:is(:hover,:focus-visible){background:var(--menu-hover);outline:none}
+ select option::checkmark{
+  content:"";order:1;width:6px;height:12px;border:solid currentColor;
+  border-width:0 2px 2px 0;transform:translateY(-2px) rotate(40deg);margin:0 3px 0 auto
+ }
+ #uiPreset option:disabled:not(:checked){display:none}
+}

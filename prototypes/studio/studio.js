@@ -994,7 +994,7 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey,tag=e.target.tagName
- if($('#replay'))return
+ if($('#replay')||tag==='OPTION'||tag==='SELECT'&&e.target.matches(':open'))return
  if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
  if(current.live&&!pop.matches(':popover-open')&&liveUI.key(e,k))return
  if(k==='escape'){if(pop.matches(':popover-open'))closeMenu();else if(current.kind==='settings')closeTab(current.id);else if(current.layers){if(focus)run('focus');else run('clear')}return}
