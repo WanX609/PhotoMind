@@ -39,3 +39,22 @@ MCP 工具由同一小型 Python 传输程序调起，逐次连接并将图片�
 Impasto 的说明提到 actions，画师据此查询却报错，然后分别查了 operations、recolor、update 等。现在按 `actions` 查询能直接看到改笔示例和动作列表，也能按 `brushes` 查笔名。实际用时与调用数均保留修复前的数据。
 
 画师临时试色时不需要新工程。新版允许把两组动作合到 `preview` 的 `choices` 里。[重放原始请求](../evidence/harbor-signals/paired.json)时，第一次发现单独预览和并排图的放大滤镜不同。统一之后，两张 768×480 的候选和[并排预览](../evidence/harbor-signals/paired.png)里的对应区域逐像素相同，主稿文件字节没变，未生成候选工程。两次回执共 808 字符，合并后 93 字符。新图带原稿和标题，共 2316×503 像素，面积大于原来两张候选之和。可传小一些的单格尺寸或只看局部。此项为程序重放，不能算画师主动采用。
+
+## 新画师复测
+
+重放后，另请一位新的 gpt-6.3-astra 画师从字节相同的 Impasto 初稿开始。两轮委托及可用资料的范围和首次相同，更新了实际程序及其默认工具说明。没有提示新入口。复用原有 Klad 结果，未重跑 Klad。
+
+这次画师自己查询 `actions`、`trials`，第一次就得到有效用法。它用一次 `preview` 拿到[原稿、湖蓝和金黄的并排图](../evidence/harbor-signals/retest-options.png)，先选金黄，再把两只鸟作为两个可编辑轮廓放在一个独立图层里。收到追改后选回湖蓝。三个正式提交都指定了允许改动的方框。第二轮只改到那五笔，666 个变化像素全部在目标框里。解压重开后，撤销并重做各一次都能复现对应留稿。
+
+|两轮合计|Impasto 初试|Impasto 复测|Klad 初试|
+|---|---:|---:|---:|
+|MCP 请求次数|20 + 4|11 + 4|20 + 10|
+|查询用法的 painting_reference 次数|6|2|不适用|
+|可见回图|6|4|7|
+|未缓存输入 token|12,503|10,125|10,927|
+|输出 token|2,182|1,787|2,165|
+|MCP 操作报错|1|0|0|
+
+同软件前后两次，未缓存输入少 19%，输出少 18%。第一轮和追改的合计时间从 139.0 秒变为 104.1 秒。两人选择的颜色相反，鸟的分层与绘制路径不同，不能把差额全算成接口收益。此次新增的证据限于**一位没被提醒的画师确实发现并使用了并排试色**。今后可以复用本题检查接口改动有没有增加接手负担。
+
+[复测步骤与用量](../evidence/harbor-signals/retest-runs.json) · [复测源笔迹与像素](../evidence/harbor-signals/retest.json) · [第一稿](../evidence/harbor-signals/impasto-retest-first.png) · [追改稿](../finals/harbor-signals/impasto-retest.png) · [本机工程包说明](../projects/README.md)

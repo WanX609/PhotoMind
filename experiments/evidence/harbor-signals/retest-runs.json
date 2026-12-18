@@ -1,0 +1,179 @@
+{
+  "retest": {
+    "model": "gpt-6.3-astra",
+    "uncached_input": 10125,
+    "cache_read": 358188,
+    "output": 1787,
+    "calls": 11,
+    "images": 4,
+    "active_seconds": 104.1,
+    "mcp_calls": 15,
+    "mcp_requests": 4154,
+    "mcp_text": 8068,
+    "mcp_images": 4,
+    "mcp_failures": 0,
+    "first_round_count": 11,
+    "trace": [
+      {
+        "tool": "info",
+        "request_chars": 25,
+        "text_chars": 776,
+        "error": false,
+        "images": 0,
+        "op": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 36,
+        "text_chars": 275,
+        "error": false,
+        "images": 1,
+        "op": []
+      },
+      {
+        "tool": "painting_reference",
+        "request_chars": 31,
+        "text_chars": 1582,
+        "error": false,
+        "images": 0,
+        "op": [],
+        "topics": [
+          "actions",
+          "trials"
+        ]
+      },
+      {
+        "tool": "find",
+        "request_chars": 61,
+        "text_chars": 601,
+        "error": false,
+        "images": 0,
+        "op": [],
+        "hue": "red"
+      },
+      {
+        "tool": "painting_reference",
+        "request_chars": 39,
+        "text_chars": 531,
+        "error": false,
+        "images": 0,
+        "op": [],
+        "topics": [
+          "layer",
+          "polygon",
+          "bezier"
+        ]
+      },
+      {
+        "tool": "find",
+        "request_chars": 61,
+        "text_chars": 601,
+        "error": false,
+        "images": 0,
+        "op": [],
+        "hue": "red"
+      },
+      {
+        "tool": "preview",
+        "request_chars": 558,
+        "text_chars": 93,
+        "error": false,
+        "images": 1,
+        "op": [
+          "choices"
+        ]
+      },
+      {
+        "tool": "find",
+        "request_chars": 61,
+        "text_chars": 601,
+        "error": false,
+        "images": 0,
+        "op": [],
+        "hue": "red"
+      },
+      {
+        "tool": "apply",
+        "request_chars": 370,
+        "text_chars": 210,
+        "error": false,
+        "images": 0,
+        "op": [
+          "update"
+        ],
+        "within": [
+          280,
+          170,
+          336,
+          258
+        ]
+      },
+      {
+        "tool": "apply",
+        "request_chars": 2351,
+        "text_chars": 307,
+        "error": false,
+        "images": 0,
+        "op": [
+          "layer",
+          "polygon",
+          "polygon"
+        ],
+        "within": [
+          78,
+          31,
+          174,
+          69
+        ]
+      },
+      {
+        "tool": "preview",
+        "request_chars": 37,
+        "text_chars": 246,
+        "error": false,
+        "images": 1,
+        "op": []
+      },
+      {
+        "tool": "find",
+        "request_chars": 81,
+        "text_chars": 601,
+        "error": false,
+        "images": 0,
+        "op": []
+      },
+      {
+        "tool": "apply",
+        "request_chars": 371,
+        "text_chars": 210,
+        "error": false,
+        "images": 0,
+        "op": [
+          "update"
+        ],
+        "within": [
+          280,
+          170,
+          336,
+          258
+        ]
+      },
+      {
+        "tool": "preview",
+        "request_chars": 36,
+        "text_chars": 275,
+        "error": false,
+        "images": 1,
+        "op": []
+      },
+      {
+        "tool": "info",
+        "request_chars": 36,
+        "text_chars": 1159,
+        "error": false,
+        "images": 0,
+        "op": []
+      }
+    ]
+  }
+}

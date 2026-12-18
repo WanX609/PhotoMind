@@ -13,7 +13,7 @@
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
 |六轮创作 · 独立起稿与同稿接手|[12 份成稿](reports/LONG_STUDIO.md)|[long-studio](finals/long-studio/)|[过程与数据](evidence/long-studio/) · [盲看](gallery.html?blind=1#long) · [叠看底稿](gallery.html#matched)|
-|浮标换色 · 默认 MCP|[同一组 180 笔](reports/HARBOR_SIGNALS.md)|[harbor-signals](finals/harbor-signals/)|[回执与复核](evidence/harbor-signals/) · [换色叠看](gallery.html#signals)|
+|浮标换色 · 默认 MCP|[同一组 180 笔](reports/HARBOR_SIGNALS.md) · [复测](reports/HARBOR_SIGNALS.md#新画师复测)|[harbor-signals](finals/harbor-signals/)|[回执与复核](evidence/harbor-signals/) · [换色叠看](gallery.html#signals)|
 |换回暖光，留下手提箱|[首次漏改与复测](reports/NIGHT_SHIFT.md)|[night-shift](finals/night-shift/)|[逐笔核对](evidence/night-shift/) · [叠看](gallery.html#shift)|
 |灯塔 · 看图前后选笔|[名称、描述、参数与笔迹](reports/BRUSH_CUES.md)|[brush-cues](finals/brush-cues/)|[真实笔迹](evidence/brush-cues/tips.png) · [盲看](gallery.html?blind=1#cues)|
 |从森林到自由创作 · 五幅接力|[技法库与空库](reports/STUDIO_KIT.md)|[studio-kit](finals/studio-kit/)|[十张并排](evidence/studio-kit/overview.png) · [采用记录](evidence/studio-kit/replay.json)|
