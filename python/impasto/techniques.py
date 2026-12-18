@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import re
+from functools import lru_cache
+from pathlib import Path
 
 from .files import publish
 
 _MAX_BYTES = 128 * 1024
 _NAME = re.compile(r"[\w-]{1,64}")
 _FORMAT = "impasto.technique.1"
+
+
+@lru_cache(maxsize=32)
+def _signature(op):
+    from .canvas import Canvas
+
+    return inspect.signature(getattr(Canvas, op))
 
 
 def _encode(value):
@@ -36,7 +46,7 @@ def _walk(value, slot, depth=0):
 
 
 def _check(spec):
-    from .bridge import PAINT
+    from .bridge import PORTABLE
 
     if (
         not isinstance(spec, dict)
@@ -49,14 +59,27 @@ def _check(spec):
         raise ValueError("description must fit on one line (160 characters)")
     if not isinstance(steps, list) or not 1 <= len(steps) <= 64:
         raise ValueError("expected 1..64 paint actions")
-    names = set()
-    for step in steps:
-        if not isinstance(step, dict) or step.get("op") not in PAINT | {"overpaint"}:
+    names, aliases = set(), set()
+    for index, step in enumerate(steps):
+        if (
+            not isinstance(step, dict)
+            or not isinstance(step.get("op"), str)
+            or step["op"] not in PORTABLE
+        ):
             raise ValueError("techniques accept only paint actions and overpaint")
         if "brush_file" in step or "frame" in step:
             raise ValueError("a technique cannot depend on a brush file or preview frame")
-        if "as" in step and (not isinstance(step["as"], str) or not step["as"].isidentifier()):
-            raise ValueError("expected a fixed alias")
+        if "as" in step:
+            alias = step["as"]
+            if not isinstance(alias, str) or not alias.isidentifier() or alias in aliases:
+                raise ValueError("expected a unique fixed alias")
+            aliases.add(alias)
+        try:
+            _signature(step["op"]).bind(
+                None, **{k: v for k, v in step.items() if k not in ("op", "as")}
+            )
+        except TypeError as error:
+            raise ValueError(f"actions[{index}] {step['op']}: {error}") from error
         _walk(step, names.add)
     if not isinstance(spec["defaults"], dict) or not spec["defaults"].keys() <= names:
         raise ValueError("defaults must match @parameters")
@@ -72,6 +95,10 @@ class TechniqueBook:
         self._files = Workspace(root)
         self._directory = self._files.root / "techniques"
 
+    @property
+    def root(self):
+        return self._files.root
+
     def _path(self, name):
         if not isinstance(name, str) or not _NAME.fullmatch(name):
             raise ValueError("use a technique name of 1..64 letters, digits, _ or -")
@@ -80,35 +107,70 @@ class TechniqueBook:
             raise ValueError("technique links are not allowed")
         return path
 
-    def _read(self, name):
-        path = self._path(name)
-        if not path.is_file():
-            raise ValueError(f"unknown technique {name!r}")
-        with path.open("rb") as f:
-            data = f.read(_MAX_BYTES + 1)
-        if len(data) > _MAX_BYTES:
-            raise ValueError("technique exceeds 128 KiB")
+    @staticmethod
+    def _decode(data):
+        if isinstance(data, str):
+            data = data.encode("utf8")
+        if not isinstance(data, bytes) or len(data) > _MAX_BYTES:
+            raise ValueError("expected a JSON technique up to 128 KiB")
         spec = json.loads(data)
         names = _check(spec)
         return spec, names, hashlib.sha256(_encode(spec)).hexdigest()[:16]
 
+    @staticmethod
+    def _bytes(path):
+        with Path(path).open("rb") as f:
+            return f.read(_MAX_BYTES + 1)
+
+    @classmethod
+    def read_file(cls, path):
+        """Check one explicitly selected file without installing or invoking it."""
+        return cls._decode(cls._bytes(path))[0]
+
+    def _read(self, name):
+        path = self._path(name)
+        if not path.is_file():
+            raise ValueError(f"unknown technique {name!r}")
+        return self._decode(self._bytes(path))
+
+    def dump(self, name, *, revision=None):
+        """Return the portable JSON, excluding filesystem paths and unrelated project data."""
+        spec, _, digest = self._read(name)
+        if revision is not None and revision != digest:
+            raise ValueError(f"technique {name!r} has changed")
+        return _encode(spec)
+
+    def _store(self, name, data, overwrite):
+        path = self._path(name)
+        spec, names, digest = self._decode(data)
+        encoded = _encode(spec)
+        path.parent.mkdir(exist_ok=True)
+        publish(path, lambda out: out.write(encoded), overwrite=overwrite)
+        return self._describe(name, spec, names, digest)
+
+    def install(self, name, data):
+        """Install a shared UTF-8 tool under a chosen name, without replacement."""
+        return self._store(name, data, False)
+
+    @staticmethod
+    def _data(actions, description, defaults):
+        return _encode(
+            {
+                "format": _FORMAT,
+                "actions": actions,
+                "description": description,
+                "defaults": {} if defaults is None else defaults,
+            }
+        )
+
     def save(self, name, actions, *, description="", defaults=None, overwrite=False):
         """Publish a JSON recipe. Only trusted SDK callers may opt in to replacement."""
-        path = self._path(name)
-        spec = {
-            "format": _FORMAT,
-            "actions": actions,
-            "description": description,
-            "defaults": {} if defaults is None else defaults,
-        }
-        data = _encode(spec)
-        _check(json.loads(data))
-        path.parent.mkdir(exist_ok=True)
-        publish(path, lambda out: out.write(data), overwrite=overwrite)
-        return self.describe(name)
+        return self._store(name, self._data(actions, description, defaults), overwrite)
 
-    def capture(self, name, canvas, mark, *, description=""):
-        """Save the procedural brush of one mark. Positions and selections stay private."""
+    @staticmethod
+    def brush_spec(canvas, mark):
+        """Extract a reusable brush without disclosing positions or selections."""
+
         stroke = canvas.inspect(mark)
         if stroke["kind"] != "stroke":
             raise ValueError("select an actual brush stroke")
@@ -128,11 +190,24 @@ class TechniqueBook:
             "size": stroke["size"],
             "seed": stroke["seed"],
         }
-        return self.save(name, [action], description=description, defaults=defaults)
+        return {"actions": [action], "defaults": defaults}
+
+    def capture(self, name, canvas, mark, *, description=""):
+        """Save the procedural brush of one mark."""
+        return self.save(name, description=description, **self.brush_spec(canvas, mark))
+
+    @classmethod
+    def prepare(cls, actions, *, defaults=None, description=""):
+        """Show an unsaved tool's controls, without installing or running it."""
+        spec, names, digest = cls._decode(cls._data(actions, description, defaults))
+        return cls._describe("", spec, names, digest, source=True)
 
     def describe(self, name, *, source=False):
         """List parameters without expanding large paths or actions by default."""
-        spec, names, digest = self._read(name)
+        return self._describe(name, *self._read(name), source=source)
+
+    @staticmethod
+    def _describe(name, spec, names, digest, *, source=False):
         result = {
             "name": name,
             "description": spec["description"],
@@ -172,6 +247,16 @@ class TechniqueBook:
         spec, names, digest = self._read(name)
         if revision is not None and revision != digest:
             raise ValueError(f"technique {name!r} has changed")
+        return self._resolve(spec, names, params)
+
+    @classmethod
+    def resolve(cls, actions, *, defaults=None, params=None):
+        """Validate and expand a draft with the same restrictions as an installed tool."""
+        spec, names, _ = cls._decode(cls._data(actions, "", defaults))
+        return cls._resolve(spec, names, params)
+
+    @staticmethod
+    def _resolve(spec, names, params):
         if params is None:
             params = {}
         if not isinstance(params, dict) or params.keys() - names:

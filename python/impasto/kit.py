@@ -1,7 +1,70 @@
 """Explicit, local collections of reusable painting functions."""
 
 import inspect
+import json
 from functools import wraps
+
+
+class _Parameter:
+    """A public parameter can be passed through, but never silently baked into a branch."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def _unsupported(self, *_):
+        raise TypeError(f"provide {self.name!r} in fixed to evaluate it when publishing")
+
+    __bool__ = __str__ = __eq__ = _unsupported
+
+
+class _Mark:
+    def __init__(self, step, index):
+        self.step, self.index = step, index
+
+    def _unsupported(self, *_):
+        raise TypeError("a recorded mark can only be passed to another paint action")
+
+    __bool__ = __str__ = __eq__ = _unsupported
+
+
+class _Recorder:
+    """Capture portable paint calls from explicitly invoked trusted code only."""
+
+    def __init__(self):
+        self.actions = []
+
+    def __getattr__(self, op):
+        from .bridge import PORTABLE
+        from .techniques import _signature
+
+        if op not in PORTABLE:
+            raise AttributeError(f"{op} cannot be published as a portable paint action")
+        signature = _signature(op)
+
+        def record(*args, **kwargs):
+            if len(self.actions) >= 64:
+                raise ValueError("a portable tool can contain at most 64 paint actions")
+            values = signature.bind(None, *args, **kwargs).arguments
+            values.pop("self")
+            for param in signature.parameters.values():
+                if param.kind == param.VAR_KEYWORD:
+                    values.update(values.pop(param.name, {}))
+            if "op" in values:
+                raise ValueError("the operation name is fixed")
+            # Snapshot mutable paths at the time of the call, as the canvas would.
+            step = json.loads(json.dumps({"op": op, **values}, default=self._value))
+            self.actions.append(step)
+            return _Mark(step, len(self.actions))
+
+        return record
+
+    @staticmethod
+    def _value(value):
+        if isinstance(value, _Mark):
+            return "$" + value.step.setdefault("as", f"mark{value.index}")
+        if isinstance(value, _Parameter):
+            return "@" + value.name
+        raise TypeError("portable tool arguments must be JSON values")
 
 
 class Kit:
@@ -35,6 +98,8 @@ class Kit:
         @wraps(fn)
         def paint(*args, **kwargs):
             canvas = sig.bind(*args, **kwargs).arguments[first.name]
+            if isinstance(canvas, _Recorder):
+                return fn(*args, **kwargs)
             with canvas._change(name):
                 return fn(*args, **kwargs)
 
@@ -77,3 +142,35 @@ class Kit:
     def call(self, name, /, *args, **kwargs):
         """Invoke the decorated function by name."""
         return self._tools[name](*args, **kwargs)
+
+    def publish(self, name, book, *, as_name=None, fixed=None, description=None):
+        """Run a trusted tool once, exporting only its parameterized painting calls.
+
+        The first argument receives a recorder. Remaining named arguments become
+        form fields. Bind computed values through fixed, e.g. fixed={"count": 4}.
+        """
+        fn = self._tools[name].__wrapped__
+        params = list(inspect.signature(fn).parameters.values())[1:]
+        fixed = {} if fixed is None else fixed
+        if not isinstance(fixed, dict) or not fixed.keys() <= {p.name for p in params}:
+            raise ValueError("fixed must name tool parameters")
+        arguments, defaults = {}, {}
+        for param in params:
+            if param.kind not in (param.KEYWORD_ONLY, param.POSITIONAL_OR_KEYWORD):
+                raise TypeError("publish tools with named parameters after the canvas")
+            if param.name in fixed:
+                arguments[param.name] = fixed[param.name]
+            else:
+                arguments[param.name] = _Parameter(param.name)
+                if param.default is not param.empty:
+                    defaults[param.name] = param.default
+        recorder = _Recorder()
+        fn(recorder, **arguments)
+        if description is None:
+            description = (inspect.getdoc(fn) or "").partition("\n")[0][:160]
+        return book.save(
+            name if as_name is None else as_name,
+            recorder.actions,
+            defaults=defaults,
+            description=description,
+        )

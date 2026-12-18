@@ -46,10 +46,10 @@ PAINT = frozenset(
         "filter",
     ]
 )
-ACTIONS = PAINT | frozenset(
+PORTABLE = PAINT | {"overpaint"}
+ACTIONS = PORTABLE | frozenset(
     [
         "use",
-        "overpaint",
         "layer",
         "group",
         "adjustment",
@@ -583,6 +583,8 @@ class Workspace:
                     name, doc, source["id"], description=actions.get("description", "")
                 )
             spec = {"actions": actions} if isinstance(actions, list) else actions
+            if isinstance(spec, dict) and "format" in spec:
+                return self.techniques.install(name, json.dumps(spec, ensure_ascii=False))
             if (
                 not isinstance(spec, dict)
                 or "actions" not in spec
