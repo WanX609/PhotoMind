@@ -39,5 +39,24 @@
     "mean_channel_delta": 7.3791,
     "max_delta": 180
   },
-  "move_outside_both_silhouettes": 0
+  "move_outside_both_silhouettes": 0,
+  "layered_save": {
+    "editor_version": "24.5.0",
+    "revision": "1da34a5fdd504c75b1e2d46848a6483c",
+    "history": 52,
+    "paint_layers": 23,
+    "groups": 3,
+    "masks": 4,
+    "hierarchy_preserved": true,
+    "source_preserved": true,
+    "eye_shift": [
+      1.99999999999994,
+      -1.0
+    ],
+    "masked_layer_opacity_percent": 54.9019607843137,
+    "changed_pixels": 71348,
+    "changed_outside_layers": 0,
+    "png_after_reopen_identical": true,
+    "editor_vs_reference_mean": 2.6255
+  }
 }

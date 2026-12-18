@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 
-def run_editor(folder):
+def run_editor(folder, exercise):
     import win32com.client
 
     # Absolute paths encoded as JS literals. Never reuse a previously opened file.
@@ -30,6 +30,22 @@ def run_editor(folder):
       try {
         app.displayDialogs = DialogModes.NO;
         doc = app.open(new File(root + "/verify.psd"));
+        EXERCISE
+      } finally {
+        try {
+          if (doc) doc.close(SaveOptions.DONOTSAVECHANGES);
+          if (previous) app.activeDocument = previous;
+        } finally {
+          app.displayDialogs = oldDialogs;
+        }
+      }
+    })()
+    """.replace("EXERCISE", exercise).replace("FOLDER", json.dumps(folder.resolve().as_posix()))
+    app = win32com.client.Dispatch("Photoshop.Application")
+    return app.DoJavaScript(script)
+
+
+TREE = r"""
         var tree = doc.layers.getByName("\u6811\u51a0");
         var trunk = doc.layers.getByName("\u6811\u5e72");
         var sky = doc.layers.getByName("\u80cc\u666f");
@@ -51,18 +67,32 @@ def run_editor(folder):
         png("hidden_after_move");
         return [app.version,doc.width.as("px"),doc.height.as("px"),names.join(","),moved,
                 movedY,trunk.visible,sky.visible].join("|");
-      } finally {
-        try {
-          if (doc) doc.close(SaveOptions.DONOTSAVECHANGES);
-          if (previous) app.activeDocument = previous;
-        } finally {
-          app.displayDialogs = oldDialogs;
-        }
-      }
-    })()
-    """.replace("FOLDER", json.dumps(folder.resolve().as_posix()))
-    app = win32com.client.Dispatch("Photoshop.Application")
-    return app.DoJavaScript(script)
+"""
+
+
+KOI = r"""
+        var koi = "\u4e4c\u91d1", iris = "\u773c \u00b7 \u70b9\u775b";
+        var scales = "\u53e0\u9cde \u00b7 \u7ec6\u91d1";
+        var fish = doc.layerSets.getByName(koi);
+        var eye = fish.artLayers.getByName(iris);
+        var x = eye.bounds[0].as("px"), y = eye.bounds[1].as("px");
+        png("before");
+        eye.translate(UnitValue(2,"px"),UnitValue(-1,"px"));
+        fish.artLayers.getByName(scales).opacity = 55;
+        png("retouched");
+        var save = new PhotoshopSaveOptions();
+        save.layers = true;
+        var edited = new File(root + "/retouched.psd");
+        doc.saveAs(edited,save,true,Extension.LOWERCASE);
+        doc.close(SaveOptions.DONOTSAVECHANGES);
+        doc = null;
+        doc = app.open(edited);
+        fish = doc.layerSets.getByName(koi);
+        eye = fish.artLayers.getByName(iris);
+        png("reopened");
+        return [app.version,eye.bounds[0].as("px")-x,eye.bounds[1].as("px")-y,
+                fish.artLayers.getByName(scales).opacity].join("|");
+"""
 
 
 def image(path):
@@ -83,7 +113,7 @@ def run():
     shutil.copyfile(delivery / "canopy.psd", target)
     checksum = hashlib.sha256(target.read_bytes()).hexdigest()
     print(f"Testing only {target}", flush=True)
-    result = run_editor(out)
+    result = run_editor(out, TREE)
     print(result, flush=True)
     version, w, h, names, motion, vertical, trunk, sky = result.split("|")
     assert hashlib.sha256(target.read_bytes()).hexdigest() == checksum
@@ -137,5 +167,75 @@ def run():
     return report
 
 
+def check_layered_save():
+    """Edit two children of one group in Photoshop, save a new PSD and open it again."""
+    from impasto import Canvas
+    from psd_tools import PSDImage
+
+    out = Path(".artifacts/photoshop") / uuid4().hex[:10]
+    out.mkdir(parents=True)
+    doc = Canvas.open("gallery/koi.impasto")
+    doc.deliver(out / "koi")
+    original = out / "koi" / "koi.psd"
+    target = out / "verify.psd"
+    shutil.copyfile(original, target)
+    checksum = hashlib.sha256(original.read_bytes()).digest()
+    version, dx, dy, opacity = run_editor(out, KOI).split("|")
+    assert hashlib.sha256(target.read_bytes()).digest() == checksum
+    assert (round(float(dx), 3), round(float(dy), 3)) == (2, -1)
+    assert abs(float(opacity) - 55) < 0.3
+    assert Canvas.open(out / "koi" / "koi.impasto").history() == doc.history()
+    reference = image(out / "koi" / "koi.png")
+    np.testing.assert_array_equal(reference, doc.read())
+
+    def hierarchy(psd):
+        return [
+            (item.parent.name, item.name, item.is_group(), item.has_mask(), item.visible)
+            for item in psd.descendants()
+        ]
+
+    source = PSDImage.open(original)
+    np.testing.assert_array_equal(
+        np.asarray(source.topil(apply_icc=False).convert("RGBA")), reference
+    )
+    edited = PSDImage.open(out / "retouched.psd")
+    rows = hierarchy(source)
+    assert rows == hierarchy(edited)
+    groups = sum(group for _, _, group, _, _ in rows)
+    masks = sum(mask for _, _, _, mask, _ in rows)
+    before = image(out / "before.png")
+    result = image(out / "retouched.png")
+    reopened = image(out / "reopened.png")
+    np.testing.assert_array_equal(result, reopened)
+    changed = np.any(before != reopened, axis=2)
+    expected = np.zeros_like(changed)
+    for psd in (source, edited):
+        for layer in psd.descendants():
+            if layer.parent.name == "乌金" and layer.name in {"叠鳞 · 细金", "眼 · 点睛"}:
+                l, t, r, b = layer.bbox
+                expected[t:b, l:r] = True
+    assert changed.any() and not (changed & ~expected).any()
+    report = {
+        "editor_version": version,
+        "revision": doc.version,
+        "history": len(doc.history()),
+        "paint_layers": len(rows) - groups,
+        "groups": groups,
+        "masks": masks,
+        "hierarchy_preserved": True,
+        "source_preserved": True,
+        "eye_shift": [float(dx), float(dy)],
+        "masked_layer_opacity_percent": float(opacity),
+        "changed_pixels": int(changed.sum()),
+        "changed_outside_layers": int((changed & ~expected).sum()),
+        "png_after_reopen_identical": True,
+        "editor_vs_reference_mean": round(float(np.abs(before.astype("i2") - reference).mean()), 4),
+    }
+    (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(out, report)
+    return report
+
+
 if __name__ == "__main__":
     run()
+    check_layered_save()
