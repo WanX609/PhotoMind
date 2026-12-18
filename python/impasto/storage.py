@@ -43,15 +43,23 @@ def _hash(kind, data):
     return h.hexdigest()
 
 
-def _read_blob(db, key, kind):
+def _packed(db, key, kind):
     row = db.execute("SELECT data FROM objects WHERE digest=? AND kind=?", (key, kind)).fetchone()
     if row is None:
         raise ValueError(f"missing {kind} resource {key}")
+    return row[0]
+
+
+def _unpack(packed, key, kind):
     z = zlib.decompressobj()
-    payload = z.decompress(row[0], MAX_BYTES)
+    payload = z.decompress(packed, MAX_BYTES)
     if not z.eof or z.unused_data or _hash(kind, payload) != key:
         raise ValueError(f"corrupt {kind} resource {key}")
     return payload
+
+
+def _read_blob(db, key, kind):
+    return _unpack(_packed(db, key, kind), key, kind)
 
 
 def _resources(entries):
@@ -149,11 +157,43 @@ class _Writer:
         return self.put("state", _json([state.roots, layers, state.active, state.tags]))
 
 
+class ReadCache:
+    """One resident client's verified immutable objects. Never holds a DB handle or cursor."""
+
+    def __init__(self, budget=96 * 1024**2):
+        self.budget = budget
+        self.identity = None
+        self.objects = {}
+        self.layers = {}
+
+    def bind(self, identity):
+        if self.identity != identity:
+            self.identity = identity
+            self.objects = {}
+            self.layers = {}
+
+    def finish(self, doc, verified):
+        # Promote only a completely verified graph. Keep decoded pages and rendered
+        # layers together or neither, so layer keys cannot pin an oversized project.
+        self.objects = verified or {}
+        if not verified:
+            self.layers = {}
+            return
+        cache = doc._renderer.cache
+        for key, entry in self.layers.items():
+            if key in doc._state.nodes:
+                cache[key] = entry
+        self.layers = cache
+
+
 class _Reader:
-    def __init__(self, db, size, reuse=None):
+    def __init__(self, db, size, reuse=None, resident=None):
         self.db = db
         self.size = size
         self.cache = {}
+        self.prior = resident.objects if resident else {}
+        self.remaining = resident.budget if resident else 0
+        self.verified = {} if self.remaining else None
         self.shared = {}
         if reuse is not None and reuse.size == size:
             self.shared = {
@@ -167,8 +207,40 @@ class _Reader:
     def get(self, kind, key, decode):
         idx = kind, key
         if idx not in self.cache:
-            self.cache[idx] = decode(_read_blob(self.db, key, kind))
+            if self.verified is not None and kind in ("page", "brush", "asset"):
+                self.cache[idx] = self._verified(idx, decode)
+            else:
+                self.cache[idx] = decode(_read_blob(self.db, key, kind))
         return self.cache[idx]
+
+    def _verified(self, idx, decode):
+        kind, key = idx
+        # Always read this transaction's bytes. A valid manifest, filename, mtime or
+        # revision alone would not detect a damaged page or a changed linked mask.
+        data = _packed(self.db, key, kind)
+        fingerprint = sha256(data).digest()
+        entry = self.prior.get(idx)
+        if entry is not None and entry[0] == fingerprint:
+            _, value, cost = entry
+            if kind == "page":
+                self._dependencies(value)
+        else:
+            raw = _unpack(data, key, kind)
+            value = decode(raw)
+            # Budget by decoded bytes plus an allowance for Python records and indexes.
+            cost = len(raw) + 512
+            if kind == "page":
+                cost += 640 * len(value.ops)
+        self.remaining -= cost
+        if self.remaining < 0:
+            self.verified = None
+        elif self.verified is not None:
+            self.verified[idx] = fingerprint, value, cost
+        return value
+
+    def _dependencies(self, page):
+        for kind, key in page.resources:
+            self.get(kind, key, Brush.unpack if kind == "brush" else bytes)
 
     def asset(self, key, expected):
         if key is None:
@@ -186,8 +258,7 @@ class _Reader:
         # in this file before reusing the immutable operations from the live canvas.
         if digest in self.shared:
             page = self.shared[digest]
-            for kind, key in page.resources:
-                self.get(kind, key, Brush.unpack if kind == "brush" else bytes)
+            self._dependencies(page)
             return page
         length = struct.unpack_from("<I", data)[0]
         start = 4 + length
@@ -371,7 +442,7 @@ def _persist(doc, path, token, *, created):
 
 
 def save(doc, path: Path):
-    from .exporting import FORMATS
+    from .files import FORMATS
 
     # Avoid putting SQLite under an image extension. Keep old, misnamed documents editable.
     suffix = path.suffix[1:].lower()
@@ -409,7 +480,7 @@ def save(doc, path: Path):
     return path
 
 
-def load(cls, path, *, reuse=None, **kwargs):
+def load(cls, path, *, reuse=None, resident=None, **kwargs):
     path = path.resolve(strict=True)
     # Opening read/write permits SQLite recovery of a hot rollback journal after a crash.
     with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
@@ -418,7 +489,9 @@ def load(cls, path, *, reuse=None, **kwargs):
         db.execute("BEGIN")
         token, m = _metadata(db)
         doc = cls(m["width"], m["height"], tile_size=m["tile"], **kwargs)
-        reader = _Reader(db, doc.size, reuse)
+        if resident is not None:
+            resident.bind((path, m["doc"], doc._renderer.size))
+        reader = _Reader(db, doc.size, reuse, resident)
         doc._history.clear()
         doc._doc_id = m["doc"]
         orders = m.get("paint_order", {})
@@ -468,4 +541,6 @@ def load(cls, path, *, reuse=None, **kwargs):
                 raise ValueError("bad redo cursor")
             prev = k
         doc._file_versions[path] = token
+        if resident is not None:
+            resident.finish(doc, reader.verified)
         return doc

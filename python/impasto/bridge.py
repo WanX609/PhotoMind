@@ -1,4 +1,4 @@
-"""Small CLI and MCP adapters. Only an explicitly retained preview uses session state."""
+"""Small CLI and MCP adapters. The project on disk is authoritative on every call."""
 
 from __future__ import annotations
 
@@ -498,9 +498,14 @@ class _Proposal:
 class Workspace:
     """Only the local CLI may omit the root. The MCP server always binds a directory."""
 
-    def __init__(self, root=None, *, source="Python"):
+    def __init__(self, root=None, *, source="Python", resident=False):
         self._source = source
         self._proposal = None
+        self._cache = None
+        if resident:
+            from .storage import ReadCache
+
+            self._cache = ReadCache()
         self.root = None if root is None else Path(root).resolve(strict=True)
         if self.root is not None and not self.root.is_dir():
             raise NotADirectoryError(str(root))
@@ -537,7 +542,10 @@ class Workspace:
         return path
 
     def open(self, project):
-        doc = Canvas.open(self.path(project))
+        return self._open(self.path(project))
+
+    def _open(self, path):
+        doc = Canvas.open(path, _resident=self._cache)
         doc._live_source = self._source
         return doc
 
@@ -742,13 +750,14 @@ class Workspace:
             raise ValueError("preview size must be 1..4096")
         box = _box(box, doc.size)
         longest = max(box[2] - box[0], box[3] - box[1])
-        view = doc.view(
+        view = doc._view(
             box,
             size=size or min(768, longest),
             layer=layer,
             revision=revision,
             without=without,
             only=only,
+            windowed=True,
         )
         frame = {"revision": view.version, "box": view.box, "size": view.size}
         data = io.BytesIO()
@@ -876,8 +885,7 @@ class Workspace:
     ):
         """Leave disk untouched. An explicit try keeps one proposal in this workspace."""
         path = self.path(project)
-        doc = Canvas.open(path)
-        doc._live_source = self._source
+        doc = self._open(path)
         doc._live_trial = True
         _require_head(doc, base)
         keep = isinstance(actions, dict) and actions.keys() == {"try"}
@@ -961,8 +969,7 @@ class Workspace:
                 raise
             self._proposal = None
             return result
-        doc = Canvas.open(path)
-        doc._live_source = self._source
+        doc = self._open(path)
         # Reject a bad guard or crop before running a potentially large paint pass.
         if within is not None:
             within = _box(within, doc.size)
@@ -1034,8 +1041,7 @@ class Workspace:
 
     def navigate(self, project, action, base, *, revision=None, box=None):
         path = self.path(project)
-        doc = Canvas.open(path)
-        doc._live_source = self._source
+        doc = self._open(path)
         _require_head(doc, base)
         if action == "restore" and revision:
             doc.restore(revision)

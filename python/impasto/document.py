@@ -716,10 +716,10 @@ class Document:
             live.publish(self, "saved")
 
     @classmethod
-    def open(cls, path, *, parallel=True, cache_mb=512):
+    def open(cls, path, *, parallel=True, cache_mb=512, _resident=None):
         from .storage import load
 
-        doc = load(cls, Path(path), parallel=parallel, cache_mb=cache_mb)
+        doc = load(cls, Path(path), parallel=parallel, cache_mb=cache_mb, resident=_resident)
         doc._live_path = next(iter(doc._file_versions))
         doc._live_saved = doc.version
         return doc

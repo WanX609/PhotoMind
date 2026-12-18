@@ -95,6 +95,7 @@ class Renderer:
     def reset_stats(self):
         self.stats = {
             "full": 0,
+            "windows": 0,
             "incremental": 0,
             "appends": 0,
             "cache_hits": 0,
@@ -146,6 +147,15 @@ class Renderer:
                     raise ValueError(f"unknown operation: {kind}")
                 if old is not None:
                     s.restrict(old, op.selection, self.parallel)
+
+    def _paint_region(self, surface, blocks, area, *, clear=False):
+        """Replay independent marks in document order, with their original coordinates."""
+        surface.set_clip(area)
+        if clear:
+            surface.clear()
+        self._paint(surface, (op for page in pages(blocks) for op in page.within(area)))
+        surface.set_clip(self.full)
+        return surface
 
     def _redraw(self, old, blocks):
         if old is not None:
@@ -204,26 +214,29 @@ class Renderer:
             if (r - x) * (b - y) < 0.65 * self.full[2] * self.full[3] and not any(
                 page.reads_neighbors for page in pages(blocks)
             ):
-                area = (x, y, r, b)
-                s = base.fork()
-                s.set_clip(area)
-                s.clear()
-                self._paint(s, (m for page in pages(blocks) for m in page.within(area)))
-                s.set_clip(self.full)
                 self.stats["incremental"] += 1
-                return s
+                return self._paint_region(base.fork(), blocks, (x, y, r, b), clear=True)
         self.stats["full"] += 1
         s = Surface(*self.size)
         self._paint(s, items(blocks))
         return s
 
-    def layer(self, node):
+    def layer(self, node, window=None):
         blocks = tuple(node.blocks)
+        # A cold crop does not need a full paint pass. Never put a partial surface in
+        # the layer cache: the next caller may ask for a different area or a snapshot.
+        if (
+            window is not None
+            and node.id not in self.cache
+            and not any(page.reads_neighbors for page in pages(blocks))
+        ):
+            self.stats["windows"] += 1
+            return self._paint_region(Surface(*self.size), blocks, window)
         s = self._redraw(self.cache.pop(node.id, None), blocks)
         self.cache[node.id] = (blocks, s)
         while self.cache and self.cached_bytes > self.budget:
             self.cache.popitem(last=False)
-        return s
+        return s.window_tiles(window) if window is not None else s
 
     def draw(self, state: State, source=None, point=None, *, committed=False, window=None):
         # Only a committed state is immutable. During an edit the same object can
@@ -233,11 +246,11 @@ class Renderer:
             if state is cached:
                 self.stats["composite_hits"] += 1
                 return image.one(*point) if point is not None else image.fork()
-        self.composite = None
+        if self.composite is not None and self.composite[0] is not state:
+            self.composite = None
 
-        # A layer is always replayed in full, including wet paint and filters.
-        # Restrict only the pointwise compositing step. Adjustment layers can
-        # depend on distant pixels (contrast, blur), so keep their full context.
+        # Wet paint and filters need their complete layer. Adjustment layers may
+        # depend on distant pixels in the stack (contrast, blur), so keep all layers.
         parallel = self.parallel
         if window is not None or point is not None:
             if any(n.adjustment for n in state.nodes.values()):
@@ -253,7 +266,7 @@ class Renderer:
                     parallel = False
 
         def render_layer(node):
-            raw = self.layer(node) if node.children is None else stack(node.children)
+            raw = self.layer(node, window) if node.children is None else stack(node.children)
             mask = node.mask or b""
             if point is not None:
                 if node.children is None:
@@ -261,8 +274,6 @@ class Renderer:
                 if mask:
                     offset = point[1] * self.size[0] + point[0]
                     mask = mask[offset : offset + 1]
-            elif window is not None and node.children is None:
-                raw = raw.window_tiles(window)
             if node.mask is not None or node.opacity != 1:
                 raw = raw.fork()
                 raw.mask(mask, node.opacity)

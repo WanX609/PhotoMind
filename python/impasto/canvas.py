@@ -856,7 +856,7 @@ class Canvas(Drawing):
         return self._snapshot(None, layer, revision, without, only)
 
     def _snapshot(self, window, layer, revision, without, only):
-        # Only read/image may consume a windowed result. A public snapshot or
+        # Only internal pixel reads may consume a windowed result. A public snapshot or
         # view can be sampled anywhere later, so it always retains all tiles.
         if only is not None and without is not None:
             raise ValueError("choose only or without")
@@ -887,8 +887,12 @@ class Canvas(Drawing):
     def view(self, box=None, *, size=None, layer=None, revision=None, without=None, only=None):
         """Observe a canvas box. Size is (width,height) or the desired longest side."""
         box = _box(box, self.size)
-        snap = self.snapshot(layer=layer, revision=revision, without=without, only=only)
-        return View(self, snap, box, _view_size(box, size))
+        return self._view(box, size, layer, revision, without, only, windowed=False)
+
+    def _view(self, box, size, layer, revision, without, only, *, windowed):
+        dimensions = _view_size(box, size)
+        snap = self._snapshot(box if windowed else None, layer, revision, without, only)
+        return View(self, snap, box, dimensions)
 
     def read(self, box=None, *, linear=False, layer=None, revision=None, only=None, without=None):
         """Read RGBA pixels with the same filtering options as image() and sample()."""
