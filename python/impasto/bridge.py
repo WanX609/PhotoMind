@@ -126,11 +126,23 @@ def reference(*topics):
         for name in topics:
             if not isinstance(name, str) or name.startswith("_"):
                 raise ValueError("expected a public method or brush name")
+            if name == "match":
+                details[name] = {
+                    "example": [
+                        {
+                            "op": "update",
+                            "ids": {"find": {"layers": ["Sky"], "hue": "red"}, "expect": 3},
+                            "color": "gold",
+                        }
+                    ],
+                    "rule": "All matches or rollback. expect defaults to 1, max 512. Same filters as find except visible/limit/offset. Uses the current edit so far.",
+                }
+                continue
             if name == "actions":
                 details[name] = {
                     "ops": sorted(ACTIONS),
                     "example": [{"op": "update", "ids": ["mark-id"], "color": "#27c8ef"}],
-                    "tips": "update for strokes/shapes, recolor for gradients, tint to keep value. Ask by op name.",
+                    "tips": "update strokes/shapes, recolor gradients, tint keeps value. Topic match: edit by filter.",
                 }
                 continue
             if name == "brushes":
@@ -298,12 +310,34 @@ def _reference(value, names):
     return value
 
 
+def _matched_ids(doc, selector):
+    """Select an exact set within this transaction, never a truncated page."""
+    query = selector["find"]
+    expected = selector.get("expect", 1)
+    if not isinstance(query, dict) or not query or selector.keys() - {"find", "expect"}:
+        raise ValueError("ids.find requires a nonempty query and optional expect")
+    if type(expected) is not int or not 1 <= expected <= 512:
+        raise ValueError("expect must be 1..512")
+    if {"visible", "limit", "offset"} & query.keys():
+        raise ValueError("ids.find does not take visible, limit or offset; use find to page")
+    matches = doc.find(**query, limit=expected)
+    if matches.next is not None or len(matches.ids) != expected:
+        found = f"more than {expected}" if matches.next is not None else len(matches.ids)
+        raise ValueError(
+            f"expected {expected} marks, found {found}; narrow ids.find or inspect with find"
+        )
+    return list(matches.ids)
+
+
 def _resolve(fields, names, doc):
     for field in ("parent", "layer", "ids", "above", "below", "inside", "source"):
         if field not in fields:
             continue
         value = fields[field]
         if field == "ids" and isinstance(value, dict):
+            if "find" in value:
+                fields[field] = _matched_ids(doc, value)
+                continue
             if value.get("box") is not None and set(value) <= {"box", "layers", "shading"}:
                 chosen, _ = Focus.select(
                     doc,
@@ -447,7 +481,18 @@ class Workspace:
     def open(self, project):
         return Canvas.open(self.path(project))
 
-    def create(self, project, width, height, actions=None):
+    @staticmethod
+    def _save_crop(doc, path, box, receipt):
+        # Validate and render before publishing. A bad crop must not commit an edit.
+        meta, png = Workspace._preview(doc, box, None)
+        result = {"revision": doc.version, "frame": meta["frame"], "png": png}
+        for field in ("refs", "batch", "changes"):
+            if receipt.get(field):
+                result[field] = receipt[field]
+        doc.save(path)
+        return result
+
+    def create(self, project, width, height, actions=None, *, box=None):
         path = self.path(project)
         if type(width) is not int or type(height) is not int:
             raise ValueError("width and height must be integer pixels")
@@ -456,6 +501,8 @@ class Workspace:
         if actions is not None:
             with doc.edit("First marks"):
                 receipt = _execute(doc, actions, self, doc.version)
+        if box is not None:
+            return self._save_crop(doc, path, box, receipt)
         doc.save(path)
         return {**doc.summary(), **receipt}
 
@@ -768,7 +815,16 @@ class Workspace:
         return metadata, png
 
     def apply(
-        self, project, base, actions, *, label="Edit", batch=None, within=None, feedback=None
+        self,
+        project,
+        base,
+        actions,
+        *,
+        label="Edit",
+        batch=None,
+        within=None,
+        feedback=None,
+        box=None,
     ):
         path = self.path(project)
         doc = Canvas.open(path)
@@ -783,6 +839,10 @@ class Workspace:
             if delta["outside"]:
                 raise ConflictError(f"{delta['outside']} pixels changed outside the requested box")
             result["changes"] = delta
+        if box is not None:
+            if feedback is not None:
+                raise ValueError("choose box or feedback")
+            return self._save_crop(doc, path, box, result)
         image = doc.save(
             path, feedback=feedback, since=base if feedback in ("changes", "look") else None
         )
@@ -822,7 +882,7 @@ class Workspace:
         doc = self.open(project)
         return {"revision": doc.version, "history": doc.history(limit)}
 
-    def navigate(self, project, action, base, *, revision=None):
+    def navigate(self, project, action, base, *, revision=None, box=None):
         path = self.path(project)
         doc = Canvas.open(path)
         _require_head(doc, base)
@@ -832,6 +892,8 @@ class Workspace:
             getattr(doc, action)()
         else:
             raise ValueError("use undo, redo, or restore with a revision")
+        if box is not None:
+            return self._save_crop(doc, path, box, {})
         doc.save(path)
         return doc.summary()
 

@@ -37,13 +37,19 @@ def _compact_schema(value):
             result[k] = {name: _compact_schema(schema) for name, schema in v.items()}
         elif (
             k == "anyOf"
-            and len(v) == 2
-            and v[1] == {"type": "null"}
-            and set(v[0]) <= {"type", "items"}
-            and isinstance(v[0].get("type"), str)
+            and all(
+                part.get("type") in {"array", "object", "string", "null"}
+                and set(_compact_schema(part)) <= {"type", "items"}
+                for part in v
+            )
+            and len({part["type"] for part in v}) == len(v)
         ):
-            result.update(_compact_schema(v[0]))
-            result["type"] = [v[0]["type"], "null"]
+            # JSON Schema's items applies only to arrays, so object/array/null
+            # alternatives can share it without changing the accepted values.
+            result["type"] = [part["type"] for part in v]
+            for part in v:
+                if "items" in part:
+                    result["items"] = _compact_schema(part["items"])
         else:
             result[k] = _compact_schema(v)
     return result
@@ -66,6 +72,8 @@ def build(root, *, full=False):
                 tool.inputSchema = _compact_schema(tool.inputSchema)
                 if tool.outputSchema is not None:
                     tool.outputSchema = _compact_schema(tool.outputSchema)
+                    if not full and tool.outputSchema == {"type": "object"}:
+                        tool.outputSchema = None
             return tools
 
         async def call_tool(self, name, arguments):
@@ -80,7 +88,7 @@ def build(root, *, full=False):
         instructions=(
             "Relative .impasto files. apply base = info/preview revision. "
             "Paths: canvas points or one absolute M/L/Q/C/Z contour per mark. "
-            "Attach preview frame for local coordinates."
+            "Use frame for local points. box on writes returns a PNG crop."
         ),
         log_level="WARNING",
     )
@@ -96,6 +104,18 @@ def build(root, *, full=False):
 
         return register
 
+    def with_crop(receipt):
+        png = receipt.pop("png", None)
+        if png is None:
+            return receipt
+        return CallToolResult(
+            content=[
+                TextContent(type="text", text=_json(receipt)),
+                Image(data=png, format="png").to_image_content(),
+            ],
+            structuredContent=receipt,
+        )
+
     @expose(annotations=read)
     def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
         """Ask by op/brush name, or actions, brushes, trials, revisions, guides, guide:oil."""
@@ -103,10 +123,14 @@ def build(root, *, full=False):
 
     @expose(annotations=new)
     def create(
-        project: str, width: int, height: int, actions: list[dict[str, Any]] | None = None
+        project: str,
+        width: int,
+        height: int,
+        actions: list[dict[str, Any]] | None = None,
+        box: list[int] | None = None,
     ) -> dict[str, Any]:
-        """Create a transparent project, optionally paint. No overwrite."""
-        return files.create(project, width, height, actions)
+        """New transparent project + optional actions. No overwrite."""
+        return with_crop(files.create(project, width, height, actions, box=box))
 
     @expose(annotations=read)
     def info(project: str, tags: bool = False, recent: int = 0) -> dict[str, Any]:
@@ -422,11 +446,12 @@ def build(root, *, full=False):
         batch: dict[str, Any] | None = None,
         within: list[int] | None = None,
         feedback: Literal["preview", "changes", "look"] | None = None,
+        box: list[int] | None = None,
     ) -> dict[str, Any]:
-        """Atomic [{"op":"layer","name":"Sky"},{"op":"stroke","path":[[5,2]],"color":"blue","size":8}]. polygon(path,color), update(ids,color). as → $name. within guards pixels. See trials."""
+        """Atomic [{"op":"stroke","path":[[5,2]],"color":"red","size":8}]. update ids by ID or {"find":{"hue":"red"},"expect":1}. as → $name. within guards pixels."""
         if isinstance(actions, dict):
-            if any(x is not None for x in (within, batch, feedback)):
-                raise ValueError("stage/accept does not take within, batch or feedback")
+            if any(x is not None for x in (within, batch, feedback, box)):
+                raise ValueError("stage/accept does not take within, batch, feedback or box")
             if set(actions) in ({"accept", "choice"}, {"accept", "choice", "replace"}):
                 if label != "Edit":
                     raise ValueError("name trials when staging choices")
@@ -457,8 +482,17 @@ def build(root, *, full=False):
                 )
             raise ValueError("pass an action list or see painting_reference topic trials")
         result = files.apply(
-            project, base, actions, label=label, batch=batch, within=within, feedback=feedback
+            project,
+            base,
+            actions,
+            label=label,
+            batch=batch,
+            within=within,
+            feedback=feedback,
+            box=box,
         )
+        if box is not None:
+            return with_crop(result)
         image = result.pop("image", None)
         if image is None or (feedback == "look" and not result["changes"]["count"]):
             return result
@@ -483,9 +517,10 @@ def build(root, *, full=False):
         action: Literal["undo", "redo", "restore"],
         base: str,
         revision: str | None = None,
+        box: list[int] | None = None,
     ) -> dict[str, Any]:
-        """Undo or redo from base. Restore needs a historical revision and creates a new head."""
-        return files.navigate(project, action, base, revision=revision)
+        """Undo/redo. Restore a revision as new head."""
+        return with_crop(files.navigate(project, action, base, revision=revision, box=box))
 
     @expose(annotations=read)
     def preflight(

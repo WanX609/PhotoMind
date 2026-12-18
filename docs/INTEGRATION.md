@@ -10,6 +10,18 @@ MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作
 
 Python 用 `c.save("art.impasto", feedback="changes", since=v).save("pair.png")`，v 为本轮开始的版本，默认比较上一版本。试画与采用详见下节。自定义 Python 技法见 [Kit](KIT.md)。
 
+## 边改边看
+
+MCP 的 `create`、`apply` 和 `navigate` 可以直接传 `box=[左,上,右,下]`。收到一张 PNG 和可继续使用的 revision、frame，已命名结果保留在 refs。最长边默认至多 768 像素。box 只裁观察窗口，限制实际修改范围要另传 within。与 feedback 二选一，暂存和采用仍按下节的调用方式。未传 box 时沿用原回执。重复批次无需再次绘图。
+
+若目标已经明确，可以在一条动作里查找并原位修改。下例会改「帆」层中命中指定矩形的三笔红色。匹配使用原笔颜色和候选边界框，笔触可能伸到框外。需要检查肉眼可见影响时先用 preview。
+
+```json
+[{"op":"update","ids":{"find":{"layers":["帆"],"hue":"red","box":[20,15,140,90]},"expect":3},"color":"#e7c571"}]
+```
+
+查询看到本次编辑先前动作产生的内容。expect 默认 1，支持 1 到 512。缺少、超出、条件错误都会中止整次修改。过滤项与 find 一致，除去 visible、limit 和 offset。可用 `painting_reference(topics=["match"])` 查看。CLI 动作同样支持这种写法。
+
 ## 看局部，存试稿，再采用
 
 默认 MCP 用 `info(recent=4)` 查当前分支最近几稿的版本与名称。命令行对应 `impasto info art.impasto --recent 4`。`find(since=版本)` 只找新增或改过参数的对象，CLI 用 `--since`。恢复时可按 ID 调 `restore_marks`，按一层的局部框调 `restore_region`，或按整层调 `restore_layer_content`。注意[旧笔和像素补片的差别](SDK.md)。

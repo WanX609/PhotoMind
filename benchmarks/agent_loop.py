@@ -100,6 +100,8 @@ async def protocol(root, name, exe):
                 }
             )
             if images:
+                if name == "inline":
+                    return json.loads(txt), images[0]
                 return images[0]
             if res.structuredContent is not None:
                 return res.structuredContent
@@ -126,6 +128,22 @@ async def protocol(root, name, exe):
             back = await call("look", drawing=p, region=REGION, scale=1)
             await call("run", command="redo", drawing=p)
             forward = await call("look", drawing=p, region=REGION, scale=1)
+        elif name == "inline":
+            art = root / "lamp.impasto"
+            view = {"project": art.name, "box": BOX}
+            receipt, initial = await call(
+                "create", **view, width=192, height=128, actions=list(marks())
+            )
+            change = [{"op": "update", "ids": {"find": {"box": BOX}}, "color": BLUE}]
+            frozen = art.read_bytes()
+            base = receipt["revision"]
+            _, proposal = await call("preview", **view, revision=base, actions=change)
+            assert frozen == art.read_bytes()
+            receipt, edited = await call("apply", **view, base=base, actions=change, within=BOX)
+            assert digest(edited) == digest(proposal)
+            row["temporary_preview_matches"] = True
+            rev, back = await call("navigate", **view, action="undo", base=receipt["revision"])
+            _, forward = await call("navigate", **view, action="redo", base=rev["revision"])
         else:
             art = root / "lamp.impasto"
             p = art.name
@@ -252,7 +270,7 @@ async def main():
     RUN.mkdir(parents=True, exist_ok=True)
     result = {}
     with TemporaryDirectory(dir=RUN) as tmp:
-        for name in ("core", "full", "klad"):
+        for name in ("core", "inline", "full", "klad"):
             r = await protocol(Path(tmp) / name, name, exe)
             result[name] = r
             print(
@@ -265,7 +283,12 @@ async def main():
             )
         result["sdk"] = sdk(Path(tmp) / "sdk")
         for field in ("initial", "edited"):
-            assert result["sdk"][field] == result["core"][field] == result["full"][field]
+            assert (
+                result["sdk"][field]
+                == result["core"][field]
+                == result["full"][field]
+                == result["inline"][field]
+            )
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", "utf8")
 

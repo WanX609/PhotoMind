@@ -4,6 +4,8 @@
 
 在 `preview` 传当前 revision 和 actions 即可临时试画。可比较多套候选、试笔或查看编号位置。要跨会话留稿，用 `apply` 暂存或采用候选。风格与技法按需查询，可在[画室](VIEWER.md#绘画提示词)编辑。CLI 或 Python 只看目录用 `impasto reference index` 或 `reference("index")`。只查动作或笔刷名可以指定 `actions` 或 `brushes`。
 
+需要一边修改一边看局部时，可以直接给 create、apply 或 navigate 传 box。目标明确时用 `ids={"find":{"hue":"red"},"expect":3}` 匹配三笔，多一笔或少一笔均回滚。见[边改边看](INTEGRATION.md#边改边看)。
+
 ## 按需启用
 
 启动 `impasto-mcp --root <目录> --full` 或 `python -m impasto mcp --root <目录> --full` 可恢复以下十五个入口。已有客户端若按名称调用它们，请在升级时加此参数。两种模式均可给 painting_reference 传 topics 查单项，或传 full=true 读长说明。读取说明不会注册工具。Python 和普通 CLI 仍保留原有能力。
