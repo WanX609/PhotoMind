@@ -207,6 +207,42 @@ async def protocol(root, name, exe):
     return row
 
 
+def sdk(root):
+    """Repeat the locating and editing task within a single model-written Python program."""
+    root.mkdir()
+    c = Canvas(192, 128)
+    with c.edit("draw"):
+        for op in marks():
+            op.pop("op")
+            c.stroke(**op)
+    art = root / "lamp.impasto"
+    c.save(art)
+    initial = digest(c.image(BOX))
+    (key,) = c.find(BOX).ids
+    before = c.snapshot()
+    d = c.draft()
+    d.update(key, color=BLUE)
+    proposal = digest(d.image(BOX))
+    assert d.version != c.version
+    c.accept(d)
+    assert before.changes(c.snapshot(), within=BOX)["outside"] == 0
+    edited = digest(c.image(BOX))
+    c.save(art)
+    c = Canvas.open(art)
+    c.undo()
+    assert digest(c.image(BOX)) == initial != edited == proposal
+    c.redo()
+    assert digest(c.image(BOX)) == edited
+    return {
+        "initial": initial,
+        "edited": edited,
+        "found": 1,
+        "temporary_preview_matches": True,
+        "undo_redo_identical": True,
+        "marks": len(c.operations()),
+    }
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--klad", type=Path, required=True)
@@ -227,6 +263,9 @@ async def main():
                 [(d, v.get("undo", v.get("revisions"))) for d, v in r["history"].items()],
                 flush=True,
             )
+        result["sdk"] = sdk(Path(tmp) / "sdk")
+        for field in ("initial", "edited"):
+            assert result["sdk"][field] == result["core"][field] == result["full"][field]
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", "utf8")
 

@@ -65,6 +65,9 @@ def parser():
         "info", "show revision, layer IDs, counts and tag IDs (use --tags for full lists)"
     )
     info.add_argument("--tags", action="store_true", help="include all referenced operation IDs")
+    info.add_argument(
+        "--recent", type=int, default=0, help="show up to 32 recent painting revisions"
+    )
     tags = command("tags", "look up operation IDs by tag, or list all tags and their members")
     tags.add_argument("name", nargs="?", help="optional exact tag name")
     history = command("history", "list recent saved revisions, including redo targets")
@@ -94,6 +97,7 @@ def parser():
     find.add_argument("--opacity", nargs=2, type=float, metavar=("MIN", "MAX"))
     find.add_argument("--shape")
     find.add_argument("--brush")
+    find.add_argument("--since", help="only new or modified paths since a revision")
     find.add_argument(
         "--visible",
         action="store_true",
@@ -170,6 +174,7 @@ def parser():
         extra='Use impasto reference for action names. Input can be {"base":"REV","actions":[{"op":"stroke","path":[[1,2]]}]} or an array with --base REV.',
     )
     edit.add_argument("--preview", type=Path, help="save a thumbnail PNG with this edit")
+    edit.add_argument("--look", type=Path, help="save overview with changed details")
     edit.add_argument(
         "--changes", type=Path, help="save a before/after/difference PNG with this edit"
     )
@@ -192,6 +197,8 @@ def parser():
     look.add_argument("--box", dest="boxes", type=int, nargs=4, action="append", default=[])
     look.add_argument("--size", type=int, default=384)
     look.add_argument("--grid", type=int, default=0)
+    look.add_argument("--since", help="compare visible pixels with this revision")
+    look.add_argument("--mode", choices=("color", "gray", "values", "mirror"), default="color")
     look.add_argument("--overwrite", action="store_true")
     accept = command("accept", "commit an exact staged result as one edit")
     accept.add_argument("candidate")
@@ -298,17 +305,19 @@ def invoke(command, args):
         if "base" not in data:
             raise ValueError("provide --base REV or include base in the request")
         if command == "apply":
-            preview, changes = args.pop("preview", None), args.pop("changes", None)
-            if preview is None and changes is None:
+            options = {key: args.pop(key, None) for key in ("preview", "changes", "look")}
+            outputs = [(key, path) for key, path in options.items() if path is not None]
+            if not outputs:
                 return ws.apply(**args, **data)
-            if preview is not None and changes is not None:
-                raise ValueError("choose --preview or --changes")
-            output = ws.path(preview or changes, {"png"})
+            if len(outputs) > 1:
+                raise ValueError("choose one of --preview, --changes, --look")
+            feedback, destination = outputs[0]
+            output = ws.path(destination, {"png"})
             if output.exists():
                 raise FileExistsError(output)
             if not output.parent.is_dir():
                 raise FileNotFoundError(output.parent)
-            result = ws.apply(**args, **data, feedback="changes" if changes else "preview")
+            result = ws.apply(**args, **data, feedback=feedback)
             image = result.pop("image", None)
             if image is not None:
                 try:

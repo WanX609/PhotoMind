@@ -15,6 +15,40 @@ CORE = frozenset(
 )
 
 
+def _json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _compact_schema(value):
+    """Remove generated titles and simplify nullable types without changing accepted data."""
+    if isinstance(value, list):
+        return [_compact_schema(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    result = {}
+    for k, v in value.items():
+        if (
+            k == "title"
+            or (k == "additionalProperties" and v is True)
+            or (k == "default" and v is None)
+        ):
+            continue
+        if k == "properties":
+            result[k] = {name: _compact_schema(schema) for name, schema in v.items()}
+        elif (
+            k == "anyOf"
+            and len(v) == 2
+            and v[1] == {"type": "null"}
+            and set(v[0]) <= {"type", "items"}
+            and isinstance(v[0].get("type"), str)
+        ):
+            result.update(_compact_schema(v[0]))
+            result["type"] = [v[0]["type"], "null"]
+        else:
+            result[k] = _compact_schema(v)
+    return result
+
+
 def build(root, *, full=False):
     if root is None:
         raise ValueError("a workspace root is required")
@@ -25,13 +59,28 @@ def build(root, *, full=False):
     except ImportError as error:
         raise RuntimeError('install the MCP extra with python -m pip install ".[mcp]"') from error
 
-    app = FastMCP(
+    class PaintingMCP(FastMCP):
+        async def list_tools(self):
+            tools = await super().list_tools()
+            for tool in tools:
+                tool.inputSchema = _compact_schema(tool.inputSchema)
+                if tool.outputSchema is not None:
+                    tool.outputSchema = _compact_schema(tool.outputSchema)
+            return tools
+
+        async def call_tool(self, name, arguments):
+            result = await super().call_tool(name, arguments)
+            # FastMCP emits a pretty-printed copy beside each structured response.
+            if isinstance(result, tuple) and len(result) == 2 and isinstance(result[1], dict):
+                return [TextContent(type="text", text=_json(result[1]))], result[1]
+            return result
+
+    app = PaintingMCP(
         "Impasto",
         instructions=(
-            "Work in relative .impasto files under the configured directory. Call info or preview "
-            "for a revision, then pass it as base to apply. Use reference for action syntax. "
-            "Stroke positions are canvas pixels unless you include the preview frame. "
-            "Use the Python SDK for high-volume procedural painting."
+            "Relative .impasto paths. Pass info or preview revision as base to apply. "
+            "Use canvas pixels, or attach a preview frame to a path for local coordinates. "
+            "Ask painting_reference for syntax, trials or revisions. Prefer Python for dense marks."
         ),
         log_level="WARNING",
     )
@@ -49,21 +98,20 @@ def build(root, *, full=False):
 
     @expose(annotations=read)
     def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
-        """Look up methods, brushes, guides (index), or guide:oil (one note).
-        Only action=true methods work in apply."""
+        """Look up actions, brushes, trials, revisions, guides or guide:oil."""
         return reference(*(topics or [])) if topics or full else compact_reference()
 
     @expose(annotations=new)
     def create(
         project: str, width: int, height: int, actions: list[dict[str, Any]] | None = None
     ) -> dict[str, Any]:
-        """Create a transparent .impasto, optionally with initial actions. Never replaces a file."""
+        """Create a transparent project, optionally paint. No overwrite."""
         return files.create(project, width, height, actions)
 
     @expose(annotations=read)
-    def info(project: str, tags: bool = False) -> dict[str, Any]:
-        """Get revision, canvas size, layers and tag_ids. tags=true returns full ID lists in tags."""
-        return files.info(project, tags=tags)
+    def info(project: str, tags: bool = False, recent: int = 0) -> dict[str, Any]:
+        """Revision, size, layers. tags for full IDs, recent for last 0..32 painting revisions."""
+        return files.info(project, tags=tags, recent=recent)
 
     @expose(annotations=read, structured_output=False)
     def preview(
@@ -75,10 +123,26 @@ def build(root, *, full=False):
         without: list[str] | None = None,
         only: list[str] | None = None,
         actions: list[dict[str, Any]] | None = None,
+        since: str | None = None,
+        mode: str | None = None,
     ):
-        """PNG + frame. Crop [left,top,right,bottom), set longest side (1..4096), layer, revision,
-        only/without IDs. Or pass actions with current revision to try an edit without saving."""
-        if actions is not None:
+        """PNG + frame. Box [l,t,r,b). Try actions at current revision. Or get a sheet via since (omit unchanged PNG) or mode gray/values/mirror."""
+        if since is not None or mode is not None:
+            if any(x is not None for x in (revision, layer, only, without, actions)):
+                raise ValueError(
+                    "a sheet compares the current canvas, omit filters, revision and actions"
+                )
+            metadata, png = files.look(
+                project,
+                boxes=[box] if box is not None else [],
+                size=size if size is not None else 384,
+                since=since,
+                mode=mode if mode is not None else "color",
+                skip_unchanged=mode is None and box is None,
+            )
+            if png is None:
+                return [_json(metadata)]
+        elif actions is not None:
             if not revision or any(x is not None for x in (layer, without, only)):
                 raise ValueError("trial actions need current revision, without layer/only/without")
             metadata, png = files.preview_edit(project, revision, actions, box=box, size=size)
@@ -92,14 +156,14 @@ def build(root, *, full=False):
                 without=without,
                 only=only,
             )
-        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+        return [_json(metadata), Image(data=png, format="png")]
 
     @expose(annotations=read, structured_output=False)
     def try_brushes(project: str, recipe: dict[str, Any], base: str | None = None):
         """Compare on independent drafts. recipe takes path, color, size, brushes (1..6
         names or objects with brush and settings), optional box, max_side, layer, seed."""
         metadata, png = files.try_brushes(project, recipe, base=base)
-        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+        return [_json(metadata), Image(data=png, format="png")]
 
     @expose(annotations=read, structured_output=False)
     def preview_selection(
@@ -121,7 +185,7 @@ def build(root, *, full=False):
             max_side=max_side,
             base=base,
         )
-        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+        return [_json(metadata), Image(data=png, format="png")]
 
     @expose(annotations=read, structured_output=False)
     def focus(
@@ -140,7 +204,7 @@ def build(root, *, full=False):
         metadata, png = files.focus(
             project, box, layers=layers, shading=shading, size=size, limit=limit, offset=offset
         )
-        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+        return [_json(metadata), Image(data=png, format="png")]
 
     @expose(annotations=read, structured_output=False)
     def review(
@@ -152,7 +216,7 @@ def build(root, *, full=False):
         """Compare recent edits or 2 to 6 explicit revisions left-to-right. HEAD means current.
         Subtract panel.left from image x to use that panel's frame with sample or apply."""
         metadata, png = files.review(project, revisions, box=box, size=size)
-        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+        return [_json(metadata), Image(data=png, format="png")]
 
     @expose(annotations=read)
     def sample(
@@ -184,11 +248,9 @@ def build(root, *, full=False):
         visible: bool = False,
         limit: int = 12,
         offset: int = 0,
+        since: str | None = None,
     ) -> dict[str, Any]:
-        """Compact editable paths, topmost first. IDs align with rows. Size and opacity use [min,max].
-        For kind shade or gradient, box and color match the start point and first color.
-        Match original RGB, brush preset except opacity, or tip shape. Visible tests omission on this
-        candidate page only (limit <=32). Follow next even on empty results."""
+        """Editable paths by source attributes. since filters new/changed marks. Follow next even if visible hides a whole page."""
         return files.find(
             project,
             box=box,
@@ -203,6 +265,7 @@ def build(root, *, full=False):
             visible=visible,
             limit=limit,
             offset=offset,
+            since=since,
         )
 
     @expose(annotations=read)
@@ -281,13 +344,22 @@ def build(root, *, full=False):
             box=box,
             size=size,
         )
-        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+        return [_json(metadata), Image(data=png, format="png")]
 
     @expose(annotations=read, structured_output=False)
-    def look(project: str, boxes: list[list[int]] | None = None, size: int = 384, grid: int = 0):
+    def look(
+        project: str,
+        boxes: list[list[int]] | None = None,
+        size: int = 384,
+        grid: int = 0,
+        since: str | None = None,
+        mode: str = "color",
+    ):
         """Overview plus up to four crops. Optional tick spacing in canvas pixels."""
-        metadata, png = files.look(project, boxes=boxes or [], size=size, grid=grid)
-        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+        metadata, png = files.look(
+            project, boxes=boxes or [], size=size, grid=grid, since=since, mode=mode
+        )
+        return [_json(metadata), Image(data=png, format="png")]
 
     @expose(annotations=new, structured_output=False)
     def stage_edit(
@@ -303,7 +375,7 @@ def build(root, *, full=False):
         metadata, png = files.stage_edit(
             project, candidate, base, actions, label=label, box=box, size=size
         )
-        return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
+        return [_json(metadata), Image(data=png, format="png")]
 
     @expose(annotations=write)
     def accept(
@@ -316,31 +388,43 @@ def build(root, *, full=False):
     def apply(
         project: str,
         base: str,
-        actions: list[dict[str, Any]],
+        actions: list[dict[str, Any]] | dict[str, Any],
         label: str = "Edit",
         batch: dict[str, Any] | None = None,
         within: list[int] | None = None,
-        feedback: Literal["preview", "changes"] | None = None,
+        feedback: Literal["preview", "changes", "look"] | None = None,
     ) -> dict[str, Any]:
-        """Optional feedback returns a thumbnail or before/after/difference with this commit.
-        Commit an atomic edit from a known revision. Example actions:
-        [{"op":"layer","name":"Sky"},{"op":"stroke","path":[[5,2],[80,9]],"color":"blue","size":8}].
-        Use "as":"name" then "$name" in ids/layer/parent. Include frame on a stroke to draw locally.
-        To target a whole tag use "ids":{"tag":"name"} on transform, update or duplicate.
-        Optional within=[left,top,right,bottom] refuses changes to visible pixels outside that box.
-        Set batch={} for a replaceable paint-only batch. Optional keys: layer, replace (batch ID),
-        request_id (safe retry), overwrite (explicitly discard manual batch changes)."""
+        """Atomic actions e.g. [{"op":"stroke","path":[[5,2]],"color":"blue","size":8}]. Use as then $name. within guards pixels. For staging/accepting options see trials."""
+        if isinstance(actions, dict):
+            if any(x is not None for x in (within, batch, feedback)) or label != "Edit":
+                raise ValueError("stage/accept needs only project, base and actions")
+            if set(actions) == {"accept", "choice"}:
+                return files.accept(project, actions["accept"], base, choice=actions["choice"])
+            if set(actions) in ({"stage", "choices"}, {"stage", "choices", "box"}) and isinstance(
+                actions["choices"], dict
+            ):
+                metadata, png = files.stage_edit(
+                    project, actions["stage"], base, actions["choices"], box=actions.get("box")
+                )
+                return CallToolResult(
+                    content=[
+                        TextContent(type="text", text=_json(metadata)),
+                        Image(data=png, format="png").to_image_content(),
+                    ],
+                    structuredContent=metadata,
+                )
+            raise ValueError("pass an action list or see painting_reference topic trials")
         result = files.apply(
             project, base, actions, label=label, batch=batch, within=within, feedback=feedback
         )
         image = result.pop("image", None)
-        if image is None:
+        if image is None or (feedback == "look" and not result["changes"]["count"]):
             return result
         output = io.BytesIO()
         image.save(output, "PNG")
         return CallToolResult(
             content=[
-                TextContent(type="text", text=json.dumps(result, ensure_ascii=False)),
+                TextContent(type="text", text=_json(result)),
                 Image(data=output.getvalue(), format="png").to_image_content(),
             ],
             structuredContent=result,
@@ -386,8 +470,7 @@ def build(root, *, full=False):
         quality: int = 95,
         overwrite: bool = False,
     ) -> dict[str, Any]:
-        """Write PNG, WebP, JPEG, TIFF, PSD or ORA by extension. No overwrite by default.
-        Preflight before explicitly merging unsupported effects. For transparent JPEGs set background."""
+        """Write PNG, WebP, JPEG, TIFF, PSD or ORA. For transparent JPEG set background."""
         return files.export(
             project,
             output,

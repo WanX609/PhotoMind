@@ -90,7 +90,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": sorted(PRESETS),
-        "help": "Topics: method, brush, guides (index), guide:oil (one note). full=true lists signatures.",
+        "help": "Topics: method, brush, path, trials, revisions, guides or guide:oil. full=true lists signatures.",
     }
 
 
@@ -130,6 +130,28 @@ def reference(*topics):
                 continue
             if name == "guides":
                 details[name] = guide_topics()
+                continue
+            if name == "trials":
+                details[name] = {
+                    "preview": "Pass actions and current revision for an unsaved trial.",
+                    "stage": "MCP apply with base and actions below. Use a fresh file for 2..4 choices.",
+                    "actions": {
+                        "stage": "options.impasto",
+                        "choices": {
+                            "warm": [{"op": "fill", "color": "orange"}],
+                            "cool": [{"op": "fill", "color": "navy"}],
+                        },
+                    },
+                    "select": "Use the same base with apply and the following actions to accept one edit.",
+                    "accept_actions": {"accept": "options.impasto", "choice": "warm"},
+                }
+                continue
+            if name == "revisions":
+                details[name] = {
+                    "read": "MCP info(recent=4) for revision IDs. preview(since=ID) shows changed areas. find(since=ID) finds current new or edited paths.",
+                    "write": "Use restore_marks for editable IDs, restore_region for raw layer pixels, restore_layer_content for a whole layer.",
+                    "check": "apply feedback=look for an overview with before/after crops, within=[l,t,r,b] to reject outside changes.",
+                }
                 continue
             if name.startswith("guide:"):
                 try:
@@ -403,9 +425,16 @@ class Workspace:
         doc.save(path)
         return {**doc.summary(), **receipt}
 
-    def info(self, project, *, tags=False):
+    def info(self, project, *, tags=False, recent=0):
         doc = self.open(project)
         result = doc.summary()
+        if type(recent) is not int or not 0 <= recent <= 32:
+            raise ValueError("recent must be in 0..32")
+        if recent:
+            result["recent"] = [
+                {"revision": key, "label": doc._history[key].label}
+                for key in doc.recent_versions(recent)
+            ]
         if tags:
             result["tags"] = doc.tags()
         elif result["tags"]:
@@ -606,11 +635,21 @@ class Workspace:
             **a.changes(b, box, translate=translate, tolerance=tolerance, within=within),
         }
 
-    def look(self, project, *, boxes=(), size=384, grid=0):
+    def look(
+        self, project, *, boxes=(), size=384, grid=0, since=None, mode="color", skip_unchanged=False
+    ):
         doc = self.open(project)
         data = io.BytesIO()
-        doc.look(*boxes, size=size, grid=grid).save(data, "PNG", compress_level=3)
-        return {"revision": doc.version, "boxes": boxes}, data.getvalue()
+        sheet = doc.look(*boxes, size=size, grid=grid, since=since, mode=mode)
+        report = sheet.info["impasto"]
+        meta = {"revision": doc.version, "boxes": report["boxes"], "mode": mode}
+        if since is not None:
+            meta.update(since=since, changes=report["changes"])
+            if skip_unchanged and not report["changes"]["count"]:
+                meta["unchanged"] = True
+                return meta, None
+        sheet.save(data, "PNG", compress_level=3)
+        return meta, data.getvalue()
 
     def stage_edit(
         self, project, candidate, base, actions, *, label="Trial", box=None, size=384, batch=None
@@ -682,8 +721,14 @@ class Workspace:
             if delta["outside"]:
                 raise ConflictError(f"{delta['outside']} pixels changed outside the requested box")
             result["changes"] = delta
-        image = doc.save(path, feedback=feedback, since=base if feedback == "changes" else None)
+        image = doc.save(
+            path, feedback=feedback, since=base if feedback in ("changes", "look") else None
+        )
         if image is not None:
+            if feedback == "look":
+                report = image.info["impasto"]
+                result.setdefault("changes", report["changes"])
+                result["boxes"] = report["boxes"]
             result["image"] = image
         return result
 

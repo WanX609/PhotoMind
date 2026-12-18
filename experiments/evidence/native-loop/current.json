@@ -1,0 +1,400 @@
+{
+  "core": {
+    "tool_names": [
+      "painting_reference",
+      "create",
+      "info",
+      "preview",
+      "find",
+      "apply",
+      "navigate",
+      "export"
+    ],
+    "tool_chars": 4822,
+    "instruction_chars": 237,
+    "calls": [
+      {
+        "tool": "create",
+        "request_chars": 2340,
+        "text_chars": 400,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 47,
+        "text_chars": 245,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "find",
+        "request_chars": 47,
+        "text_chars": 232,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 182,
+        "text_chars": 371,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "apply",
+        "request_chars": 181,
+        "text_chars": 207,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 47,
+        "text_chars": 245,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "navigate",
+        "request_chars": 84,
+        "text_chars": 366,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 47,
+        "text_chars": 245,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "navigate",
+        "request_chars": 84,
+        "text_chars": 367,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 47,
+        "text_chars": 245,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      }
+    ],
+    "temporary_preview_matches": true,
+    "undo_redo_identical": true,
+    "found": 1,
+    "initial": "9e80b376d28a81c8fe057f1df4714003e67b733709158064c5617c1074ece169",
+    "edited": "f0fa97d53e3cf1cd6d50bf2035b7e398a41a561a34671eaa213885d985686428",
+    "history": {
+      "original": {
+        "revisions": 3,
+        "undo": 2,
+        "undo_matches": true,
+        "pixels": "7b9f011a5331f2d565a78417994ccfcf7ac723f035eebce56a7c29e562a9eb85"
+      },
+      "whole_copy": {
+        "revisions": 3,
+        "undo": 2,
+        "undo_matches": true,
+        "pixels": "7b9f011a5331f2d565a78417994ccfcf7ac723f035eebce56a7c29e562a9eb85"
+      },
+      "save_as": {
+        "revisions": 3,
+        "undo": 2,
+        "undo_matches": true,
+        "pixels": "7b9f011a5331f2d565a78417994ccfcf7ac723f035eebce56a7c29e562a9eb85"
+      }
+    }
+  },
+  "full": {
+    "tool_names": [
+      "painting_reference",
+      "create",
+      "info",
+      "preview",
+      "try_brushes",
+      "preview_selection",
+      "focus",
+      "review",
+      "sample",
+      "find",
+      "operations",
+      "inspect_mark",
+      "probe",
+      "changes",
+      "preview_edit",
+      "look",
+      "stage_edit",
+      "accept",
+      "apply",
+      "history",
+      "navigate",
+      "preflight",
+      "export"
+    ],
+    "tool_chars": 13391,
+    "instruction_chars": 237,
+    "calls": [
+      {
+        "tool": "create",
+        "request_chars": 2340,
+        "text_chars": 400,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 47,
+        "text_chars": 245,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "find",
+        "request_chars": 47,
+        "text_chars": 232,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 182,
+        "text_chars": 371,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "apply",
+        "request_chars": 181,
+        "text_chars": 207,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 47,
+        "text_chars": 245,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "navigate",
+        "request_chars": 84,
+        "text_chars": 366,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 47,
+        "text_chars": 245,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "navigate",
+        "request_chars": 84,
+        "text_chars": 367,
+        "image_sizes": []
+      },
+      {
+        "tool": "preview",
+        "request_chars": 47,
+        "text_chars": 245,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      }
+    ],
+    "temporary_preview_matches": true,
+    "undo_redo_identical": true,
+    "found": 1,
+    "initial": "9e80b376d28a81c8fe057f1df4714003e67b733709158064c5617c1074ece169",
+    "edited": "f0fa97d53e3cf1cd6d50bf2035b7e398a41a561a34671eaa213885d985686428",
+    "history": {
+      "original": {
+        "revisions": 3,
+        "undo": 2,
+        "undo_matches": true,
+        "pixels": "7b9f011a5331f2d565a78417994ccfcf7ac723f035eebce56a7c29e562a9eb85"
+      },
+      "whole_copy": {
+        "revisions": 3,
+        "undo": 2,
+        "undo_matches": true,
+        "pixels": "7b9f011a5331f2d565a78417994ccfcf7ac723f035eebce56a7c29e562a9eb85"
+      },
+      "save_as": {
+        "revisions": 3,
+        "undo": 2,
+        "undo_matches": true,
+        "pixels": "7b9f011a5331f2d565a78417994ccfcf7ac723f035eebce56a7c29e562a9eb85"
+      }
+    }
+  },
+  "klad": {
+    "tool_names": [
+      "edit",
+      "look",
+      "new",
+      "note_done",
+      "open",
+      "read",
+      "run"
+    ],
+    "tool_chars": 5245,
+    "instruction_chars": 709,
+    "calls": [
+      {
+        "tool": "new",
+        "request_chars": 130,
+        "text_chars": 175,
+        "image_sizes": []
+      },
+      {
+        "tool": "edit",
+        "request_chars": 3215,
+        "text_chars": 125,
+        "image_sizes": []
+      },
+      {
+        "tool": "look",
+        "request_chars": 139,
+        "text_chars": 92,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "run",
+        "request_chars": 169,
+        "text_chars": 45,
+        "image_sizes": []
+      },
+      {
+        "tool": "run",
+        "request_chars": 154,
+        "text_chars": 19,
+        "image_sizes": []
+      },
+      {
+        "tool": "look",
+        "request_chars": 139,
+        "text_chars": 92,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "run",
+        "request_chars": 122,
+        "text_chars": 31,
+        "image_sizes": []
+      },
+      {
+        "tool": "look",
+        "request_chars": 139,
+        "text_chars": 92,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      },
+      {
+        "tool": "run",
+        "request_chars": 122,
+        "text_chars": 31,
+        "image_sizes": []
+      },
+      {
+        "tool": "look",
+        "request_chars": 139,
+        "text_chars": 92,
+        "image_sizes": [
+          [
+            115,
+            33
+          ]
+        ]
+      }
+    ],
+    "undo_redo_identical": true,
+    "found": 1,
+    "initial": "e1000dd2110bce67725e83248b58695c397105fab01b8b0cfa93950133aca2db",
+    "edited": "39fdc18038f26d8197136c3e0127b01ee4bb1b858c1a54865176f253e830cd8f",
+    "history": {
+      "original": {
+        "undo": 2,
+        "redo": 0,
+        "pixels": "c4be61c0f00c984b73415ebbf925dfbfd8a021aaf51d811eba3d222fad568174",
+        "undo_matches": true
+      },
+      "whole_copy": {
+        "undo": 2,
+        "redo": 0,
+        "pixels": "c4be61c0f00c984b73415ebbf925dfbfd8a021aaf51d811eba3d222fad568174",
+        "undo_matches": true
+      },
+      "without_cache": {
+        "undo": 0,
+        "redo": 0,
+        "pixels": "c4be61c0f00c984b73415ebbf925dfbfd8a021aaf51d811eba3d222fad568174"
+      },
+      "save_as": {
+        "undo": 0,
+        "redo": 0,
+        "pixels": "c4be61c0f00c984b73415ebbf925dfbfd8a021aaf51d811eba3d222fad568174"
+      }
+    }
+  },
+  "sdk": {
+    "initial": "9e80b376d28a81c8fe057f1df4714003e67b733709158064c5617c1074ece169",
+    "edited": "f0fa97d53e3cf1cd6d50bf2035b7e398a41a561a34671eaa213885d985686428",
+    "found": 1,
+    "temporary_preview_matches": true,
+    "undo_redo_identical": true,
+    "marks": 33
+  }
+}

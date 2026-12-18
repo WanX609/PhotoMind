@@ -10,6 +10,18 @@ Python 用 `c.save("art.impasto", feedback="changes", since=v).save("pair.png")`
 
 ## 看局部，存试稿，再采用
 
+默认 MCP 用 `info(recent=4)` 查当前分支最近几稿的版本与名称。命令行对应 `impasto info art.impasto --recent 4`。`find(since=版本)` 只找新增或改过参数的对象，CLI 用 `--since`。恢复时可按 ID 调 `restore_marks`，按一层的局部框调 `restore_region`，或按整层调 `restore_layer_content`。注意[旧笔和像素补片的差别](SDK.md)。
+
+MCP 的 `preview(since=版本)` 返回带定位框和局部的前后图，无可见变化只回计数。显式给 box 或 mode 时仍回图。mode 可选 color、gray、values 或 mirror。观察拼图没有可回写的 frame，要画局部坐标用普通 preview。MCP 在 apply 中加 `feedback="look"` 一次获得修改结果和此图，无变化时省略图片。命令行用 `impasto look art.impasto detail.png --since REV --mode gray` 或给 apply 加 `--look detail.png`，始终输出请求的文件。
+
+需要准确采用一个方案时，默认 MCP 连续两次调用 apply，传相同的 project 和 base。第一次把 actions 设为下方对象，输出一张比较图和独立候选工程，主稿不动。第二次把 actions 换成 `{"accept":"options.impasto","choice":"warm"}`。这两种操作不同时指定其他参数。用 `painting_reference(topics=["trials","revisions"])` 可按需取示例。
+
+```json
+{"stage":"options.impasto","choices":{"warm":[{"op":"stroke","path":[[40,30]],"size":8,"color":"orange"}],"cool":[{"op":"stroke","path":[[40,30]],"size":8,"color":"skyblue"}]}}
+```
+
+CLI 的 `stage-edit` 使用 `--json '{"actions":{"warm":[...],"cool":[...]}}'`，接受时加 `--choice warm`。完整 MCP 的 stage_edit 同样可以传一组具名动作列表，accept 传 choice。
+
 默认 MCP 的 preview 可直接试画。传当前 revision、actions 和可选的 box、size，例如 `{"project":"art.impasto","revision":"当前版本","box":[0,0,160,160],"actions":[{"op":"overpaint","box":[24,24,90,90],"budget":180}]}`。返回试画 PNG、preview_only 和改动范围。外层 box 只裁观察窗口，内层 box 限定铺笔。试画时不混用 layer、only、without。普通预览仍可看历史版本。确认后用同一版号和动作调用 apply，若要原样保留候选，可用下方完整模式的 stage_edit 和 accept。
 
 `impasto look art.impasto areas.png --box 40 50 120 140 --box 180 20 300 210 --grid 20` 用同一份快照展示原图和最多四个局部，刻度对应原画布像素。MCP 的 `look` 接收 boxes、size、grid。
