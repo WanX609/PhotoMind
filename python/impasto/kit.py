@@ -10,6 +10,12 @@ class Kit:
     def __init__(self):
         self._tools = {}
 
+    def __getattr__(self, name):
+        """Allow kit.pine(c, ...) for public techniques that do not shadow Kit methods."""
+        if not name.startswith("_") and name in self._tools:
+            return self._tools[name]
+        raise AttributeError(f"{type(self).__name__!r} has no technique {name!r}")
+
     def tool(self, fn):
         """Decorate a synchronous function whose first argument is the canvas."""
         name = fn.__name__

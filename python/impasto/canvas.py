@@ -748,7 +748,7 @@ class Canvas(Drawing):
         copy._renderer.composite = renderer.composite
         return copy
 
-    def _observation(self, revision, without):
+    def _observation(self, revision, without, source=None):
         self._check_owner()
         state = self._display_state() if revision is None else self._history[revision].state
         if without is None:
@@ -771,19 +771,31 @@ class Canvas(Drawing):
                             break
                 if not excluded:
                     break
-            if excluded:
-                raise KeyError(f"unknown operations {sorted(excluded)!r}")
+            # A real mark ID always wins over a coincidentally identical layer name.
+            for ref in excluded:
+                try:
+                    hidden = self.layer_id(ref, revision=revision)
+                except ValueError:
+                    raise KeyError(
+                        f"unknown mark or ambiguous layer {ref!r}, supply its ID"
+                    ) from None
+                if source == hidden:
+                    raise ValueError("cannot request a layer and omit it in the same observation")
+                state.nodes[hidden].visible = False
         return state, committed
 
     def snapshot(self, *, layer=None, revision=None, without=None, only=None):
         """Observe a fixed state. Use only=ids to replay just those marks in layer order.
 
-        `without` only changes this read. Subsequent wet strokes, filters, masks and occlusion
+        `without` omits marks or hides layers/groups by ID or unique name for this read.
+        Subsequent wet strokes, filters, masks and occlusion
         are evaluated normally. An omitted mark can have no effect on the final image.
         """
         if only is not None and without is not None:
             raise ValueError("choose only or without")
-        state, committed = self._observation(revision, without)
+        if layer is not None:
+            layer = self.layer_id(layer, revision=revision)
+        state, committed = self._observation(revision, without, layer)
         if only is not None:
             wanted = {only} if isinstance(only, str) else set(only)
             state, committed = state.clone(), False
@@ -802,8 +814,6 @@ class Canvas(Drawing):
                 node.blocks = [Block(tuple(keep))] if keep else []
             if wanted:
                 raise KeyError(f"unknown operations {sorted(wanted)!r}")
-        if layer is not None:
-            layer = self.layer_id(layer, revision=revision)
         surface = self._renderer.draw(state, layer, committed=committed)
         return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
 
@@ -828,9 +838,9 @@ class Canvas(Drawing):
             return self.snapshot(layer=layer, revision=revision, without=without, only=only).sample(
                 x, y
             )
-        state, committed = self._observation(revision, without)
         if layer is not None:
             layer = self.layer_id(layer, revision=revision)
+        state, committed = self._observation(revision, without, layer)
         single = self._renderer.draw(state, layer, point=(x, y), committed=committed)
         return tuple(single.sample(0, 0))
 

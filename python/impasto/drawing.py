@@ -23,6 +23,21 @@ from .model import color as rgba
 from .tones import tint_transform
 
 
+class _Inspection(dict):
+    """Compare the reported fields as values while keeping NumPy point indexing."""
+
+    def __eq__(self, other):
+        if not isinstance(other, dict):
+            return NotImplemented
+        return self.keys() == other.keys() and all(
+            np.array_equal(v, other[k]) if k == "points" else v == other[k] for k, v in self.items()
+        )
+
+    def __ne__(self, other):
+        equal = self.__eq__(other)
+        return NotImplemented if equal is NotImplemented else not equal
+
+
 def _box(box, size):
     if box is None:
         return (0, 0, *size)
@@ -405,12 +420,21 @@ class Drawing(Document):
     def fill(self, color, *, layer=None):
         return self.gradient((0, 0), (1, 0), color, color, layer=layer)
 
-    def polygon(self, path, color, *, layer=None):
+    def polygon(self, path, color, *, opacity=1, layer=None):
+        """Fill a contour. Opacity multiplies the supplied color's alpha."""
         vertices = _vertices(path)
-        return self._shape("polygon", rect(vertices, 1), (vertices, rgba(color)), layer)
+        if (
+            not isinstance(opacity, (int, float, np.integer, np.floating))
+            or isinstance(opacity, bool)
+            or not 0 <= opacity <= 1
+        ):
+            raise ValueError("opacity must be a number in 0..1")
+        r, g, b, a = rgba(color)
+        ink = (r, g, b, math.floor(a * float(opacity) + 0.5))
+        return self._shape("polygon", rect(vertices, 1), (vertices, ink), layer)
 
-    def ellipse(self, cx, cy, rx, ry, color, *, steps=96, layer=None):
-        return self.polygon(ellipse(cx, cy, rx, ry, steps), color, layer=layer)
+    def ellipse(self, cx, cy, rx, ry, color, *, steps=96, opacity=1, layer=None):
+        return self.polygon(ellipse(cx, cy, rx, ry, steps), color, opacity=opacity, layer=layer)
 
     def write(self, pixels, xy=(0, 0), *, layer=None, replace=False):
         """Paste straight sRGB uint8 data. replace=True also overwrites transparent pixels."""
@@ -973,10 +997,11 @@ class Drawing(Document):
         return result
 
     def inspect(self, op_id):
+        """Editable fields for one mark. Equality compares these fields, not hidden pixel data."""
         layer, i, j = self._locate(op_id)
         block = self._node(layer).blocks[i]
         op = block[j]
-        item = dict(layer=layer, batch=block.id, **op.info())
+        item = _Inspection(layer=layer, batch=block.id, **op.info())
         item.update(op.summary(endpoints=False))
         if op.selection is not None:
             item["selection_bounds"] = Image.frombytes("L", self.size, op.selection).getbbox()

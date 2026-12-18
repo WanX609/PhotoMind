@@ -4,6 +4,8 @@
 
 ## 先试用画师交接的两个工具
 
+可以直接写 `kit.spruce(c, 146, 146, 130, seed=73)`，和导入后调用 `spruce(c, ...)` 共用同一段绘制和撤销逻辑。若工具与 `names` 等已有方法重名，或名字以 `_` 开头，用 `kit.call("名字", c, ...)`。这个写法来自[五幅接力实验](../experiments/reports/STUDIO_KIT.md)中画师实际尝试的调用方式。
+
 [云杉和水面倒影](../examples/landscape_kit.py)来自[七个独立会话的接力](../experiments/reports/FIELD_KIT.md)。在仓库根目录运行以下片段。不传入脚本的用户仍可打开保存的作品、查看每一笔、撤销或继续修改。
 
 ```python

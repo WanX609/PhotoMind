@@ -100,6 +100,8 @@ c.save("art.impasto")
 检测按合成 RGBA8 精确计数，尝试沿超过 24 像素的水平或垂直空隙拆成两处。无可见变化标为 Unchanged。全幅变化只呈现前后两张。可用 `c.look(box1, box2, since=v)` 指定关心的局部，像素计数仍指整图。不比较时可给四个框。返回的 Pillow 图像在 `image.info["impasto"]` 中包含原始框、画面差异和面板在拼图中的范围。超 4 兆像素且缩小到不足四分之一面积时使用线性预乘色分块平均。精确读色用 `c.sample`。
 
 - `c.inspect(mark)` 的 `bounds` 是绘制范围，带选区时另有 `selection_bounds` 表示非零选区外框。要收紧旧笔触或渐变，用 `c.constrain(mark, c.silhouette("山体", only=base_shape))`。新旧遮罩相乘，保留对象 ID 和标签，支持撤销。
+- `c.ellipse(..., opacity=.5)` 和 `c.polygon(..., opacity=.5)` 将颜色自身的透明通道乘以 0.5 后存入对象。图层不透明度另算。
+- `c.inspect(mark) == old.inspect(mark)` 逐项比较报告字段，包含完整采样数组。位图内容和选区蒙版只凭这些字段可能无法区分。核对完整图层内容、ID 和合成像素请用 `c.edit_report(old)`。
 
 - 复用图层用 `c.activate("远山")`。新建用 `c.layer("天光", below="远山")` 或 `above=`，继承锚点所在组。普通新层放在整组剪贴层上方，不拆开剪贴关系。绘制、批次、观察、导出和图层操作中的 `layer=` 可以传唯一层名。历史读取按当时名称查找。跨改名、重名时传 ID。
 - `with c.selection(c.silhouette("远山", only=base_shape)):` 内铺渐变，只覆盖指定底形的独立渲染透明度。省略 `only` 取整层，`revision=` 可取旧版。选区是固定快照，不跟随之后的改动。
@@ -199,7 +201,9 @@ assert boat.changes(c.snapshot(only=ids), translate=(-48, 0), tolerance=15)["cou
 assert before.changes(c.snapshot(), within=(40, 20, 190, 160))["outside"] == 0
 ```
 
-`only` 只重放指定操作，保留原图层结构和绘制顺序。它与 `without` 互斥。省略底色、剪贴底层或湿混来源可能改变效果，仍应另外比较全图。`translate` 将旧快照按整数像素平移后与新快照比较，空白处补透明，越界裁切，采用预乘 RGBA8 以减弱近透明边缘的色差。省略时按直通 RGBA8 比较。仅统计差值大于 `tolerance` 的像素，默认 0。`max_delta` 始终报告实际峰值。示例阈值可按画面调整。
+`only` 只重放指定操作，保留原图层结构和绘制顺序。它与 `without` 互斥。`c.read(without=["提箱", mark])` 临时隐藏整个层或组并去掉一笔。按所看版本解析笔触 ID、图层 ID 或唯一层名，笔触 ID 优先。省略底色、剪贴底层或湿混来源可能改变效果，仍应另外比较全图。
+
+`translate` 将旧快照按整数像素平移后与新快照比较，空白处补透明，越界裁切，采用预乘 RGBA8 以减弱近透明边缘的色差。省略时按直通 RGBA8 比较。仅统计差值大于 `tolerance` 的像素，默认 0。`max_delta` 始终报告实际峰值。示例阈值可按画面调整。
 
 CLI 可用 `ops --details` 和 `diff --before REV --only ID1 ID2 --translate -48 0 --tolerance 15`，MCP 的 `operations` 和 `changes` 支持同名参数。SDK 的 `image`、`view`、`sample` 和 CLI、MCP 的预览与取色也支持 `only`。取色时重新传入 ID，预览坐标框只负责定位。
 
@@ -222,7 +226,7 @@ c.export("fruit.png")
 ```
 
 - `c.lasso(path, feather=0)` 自动闭合轮廓，按奇偶规则返回与画布等大的只读 uint8 蒙版，不向历史写入操作。可传给 `selection` 或图层蒙版。羽化半径为 0 到 256 像素，非零时边界向两侧扩散。
-- CLI 和 MCP 的 `stroke`、`erase`、`polygon`、`brush_fill` 可直接给 `path` 传上述路径字符串。Python SDK 先用 `geometry.path` 转为点列。
+- CLI、MCP 和 Python SDK 的 `stroke`、`erase`、`polygon`、`brush_fill` 可直接给 `path` 传上述路径字符串。需要自己处理点列时也可用 `geometry.path` 转换。
 - `c.brush_fill(path, color, size=24, ...)` 沿 `direction`（从右向下顺时针角度）逐行绘制。`pitch` 为相邻行间距，默认笔径的 38%，最小 0.25 像素。正的 `bend` 使行中点向行进方向的右侧弯曲，单位是像素。`end_color` 在各行之间按 RGBA 字节插值，缺省用单色。`angle` 仍表示笔尖角度。最多 16,384 行。
 - 返回按落笔顺序排列的稳定 ID，支持批次、单笔修改和一次撤销。JSON 操作也支持 `brush_fill` 和预览框。图形轮廓只作选区，工程没有额外底色块。干笔、透明度或大间距会露底，羽化边缘可随反复叠色加深，湿混仍会读周边颜色。希望单色完全覆盖时直接用 `polygon`。
 

@@ -3,6 +3,7 @@
 |想做的事|短写法|
 |---|---|
 |查最近几稿、看改动前后|`print(c.recent_versions(6))` 从旧到新。`c.look(since=v).save("check.png")` 自动定位局部|
+|藏起一层或几笔看底稿|`c.image(without="提箱").save("base.png")`。可混传图层名和笔触 ID，只影响这次观察|
 |试两种方案，换进程接着选|`c.try_edit({"a":fn1,"b":fn2},keep="options.impasto").save("pair.png")`。函数只接收画布、直接画。重开原稿后 `c.accept("options.impasto",choice="a")`，再保存|
 |只拿到候选工程|`d=Canvas.open("options.impasto")`，`print(d.summary()["choices"])` 看名字和版本。`d.review_versions().save("pair.png")` 依次显示底稿和各方案|
 |选稿后又在上面画了，想换另一稿|`c.accept("options.impasto",choice="a",replace="b")` 把 b 换成 a，保留独立顶层和无关层的修改。方案涉及的层又改过会报冲突|
