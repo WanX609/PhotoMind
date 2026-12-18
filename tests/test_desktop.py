@@ -96,7 +96,9 @@ def test_trial_cancel_commit_and_revision_check(desk, tmp_path):
     with pytest.raises(ConflictError):
         call(desk, "adopt", ticket=trial["ticket"])
     recipe = call(desk, "saveRecipe", name="油彩", actions=[{"op": "overpaint", **opt}])
-    assert call(desk, "listRecipes", query="油彩")["list"] == [recipe]
+    assert call(desk, "toolCatalog")["saved"] == [
+        {"scope": "workspace", "name": "油彩", "description": recipe["description"]}
+    ]
     rep = call(desk, "preview", recipe={"name": "油彩", "revision": recipe["revision"]})
     assert rep["image"] == trial["image"]
     done = call(desk, "adopt", ticket=rep["ticket"])
@@ -346,7 +348,7 @@ def test_human_library_matches_action_registry_and_indexes_by_scope(desk, tmp_pa
     assert set(catalog["portable"]) == PORTABLE
     assert catalog["project"] is None
     with pytest.raises(ValueError):
-        call(desk, "listRecipes", scope="project")
+        call(desk, "readRecipe", name="glow", scope="project")
     personal = TechniqueBook(tmp_path)
     personal.save("glow", [{"op": "fill", "color": "navy"}])
     root = tmp_path / "other"
@@ -361,7 +363,13 @@ def test_human_library_matches_action_registry_and_indexes_by_scope(desk, tmp_pa
 
     book = TechniqueBook(root)
     published = kit.publish("glow", book)
-    assert call(desk, "listRecipes", scope="project")["list"] == [published]
+    assert call(desk, "toolCatalog")["saved"] == [
+        {"scope": "project", "name": "glow", "description": published["description"]},
+        {"scope": "workspace", "name": "glow", "description": ""},
+    ]
+    assert (
+        call(desk, "readRecipe", name="glow", scope="project")["revision"] == published["revision"]
+    )
     info = call(desk, "readRecipe", name="glow", scope="workspace")
     assert info["actions"][0]["color"] == "navy"
     ref = {
@@ -413,7 +421,7 @@ def test_extract_import_and_try_without_installation(desk, tmp_path):
     paint(desk, "a")
     mark = doc.operations()[0]["id"]
     brush = call(desk, "extractBrush", mark=mark)
-    assert not call(desk, "listRecipes")["list"]
+    assert not call(desk, "toolCatalog")["saved"]
     saved = call(desk, "saveRecipe", name="brush", **brush)
     target = tmp_path / "shared.json"
     call(desk, "exportTool", dest=target, name="brush", revision=saved["revision"])
@@ -428,7 +436,11 @@ def test_extract_import_and_try_without_installation(desk, tmp_path):
     trial = call(desk, "preview", spec=clean, params={"path": [[5, 85], [168, 107]]})
     assert trial["marks"] == 1
     call(desk, "discard", ticket=trial["ticket"])
-    assert doc.version == prior and call(desk, "listRecipes")["list"] == [saved]
+    assert doc.version == prior
+    assert call(desk, "toolCatalog")["saved"] == [
+        {"scope": "workspace", "name": "brush", "description": saved["description"]}
+    ]
+    assert call(desk, "readRecipe", name="brush")["revision"] == saved["revision"]
     with pytest.raises(FileExistsError):
         call(desk, "saveRecipe", name="brush", **clean)
     assert call(desk, "saveRecipe", name="shared", **clean)["name"] == "shared"

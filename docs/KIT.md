@@ -1,5 +1,33 @@
 # 保存和复用画法
 
+## 让人也能用到 Agent 写的工具
+
+桌面版按 **Ctrl K** 打开[工具库](../desktop/README.md#工具库)。可直接导入[鎏金勾线.json](../examples/techniques/鎏金勾线.json)。手动安装、SDK、CLI 和 MCP 共用 `impasto.technique.1` 这一种文件格式。个人和工程目录可以有同名工具，预览和导出都会核对所选来源及版本。
+
+发布者可以从一个可信的 Python 函数开始。下面的例子在主笔旁沿原路径再画一道高光。
+
+```python
+from impasto import Kit, TechniqueBook
+
+kit = Kit()
+
+@kit.tool
+def gilded(c, path, color="#246777", size=24, *, highlight="#ffd27a"):
+    """沿笔触加一道金边。"""
+    mark = c.stroke(path, color, size, brush="ink")
+    c.follow_stroke(mark, highlight, 3, offset=-5, brush="ink")
+
+book = TechniqueBook(".")
+kit.publish("gilded", book, as_name="鎏金勾线")
+```
+
+在仓库根目录也可以运行 `python examples/publish_tool.py 工程所在目录`。对方打开同目录的工程，按 Ctrl K 搜索「鎏金」。要在另一个工作区安装导出的完整文件，请在目标目录运行 `impasto technique 金边 --input 路径/鎏金勾线.json`，或调用 `book.install("金边", data)`。可用 `book.dump("鎏金勾线", revision=指纹)` 取得可分享的字节。
+
+- `kit.publish` 会在**发布者的 Python 进程中实际调用一次函数**。只发布自己信任的代码。函数可以组合其他 Kit 画法。以命名参数传给画笔的值成为可调字段，说明取文档字符串第一行。需在 Python 中参与计算、循环或条件判断的参数应先绑定，例如 `fixed={"count": 4}`。发布后这些计算结果会固定下来。
+- 文件里只有参数与绘画动作。加载者不会运行 Python。在工具库中，试画使用独立草稿，采用后成为一次可撤销的修改。画法涉及读取工程、修改已有笔迹、创建图层或其他任意逻辑时，继续使用本地可信的 Python Kit。不能把这些动作放入共享文件。
+- 要出现「用作画笔」，首步需将路径、主色和笔径分别绑定到三个参数。主色默认值为 `#RRGGBB` 或 `#RRGGBBAA`，笔径为 1 到 500 像素，除路径外都给出默认值。支持 `stroke`、`impasto`、`relief_stroke` 和 `broken_stroke` 共用一条路径，也可用 `follow_stroke` 跟随本次生成的笔触。不要指定图层，落笔跟随桌面的当前图层和选区。选为画笔时会记住当时的设置，更新文件后需重新选择。复合笔刷的不透明度按比例作用到各笔。
+- 静态 JSON 格式适合分发绘画插件，使用现有的 `create`、`painting_reference`、`preview`、`apply` 即可。不会为每支笔新增一个 MCP 工具，也不需要额外的常驻服务。
+
 ## 共享技法库
 
 把常用动作保存为工作区下的 `techniques/名字.json`。名字限 1 到 64 个字母、汉字、数字、下划线或短横线。只在显式调用时展开动作。工程只保存画出的内容，删除技法也能改稿。
@@ -29,7 +57,7 @@ MCP 仍用现有工具。以下三步可跨会话。
 {"project":"techniques/foam.json","actions":{"from":{"project":"wave.impasto","revision":"源工程当前版本","id":"笔迹编号"},"description":"浪尖泡沫"}}
 ```
 
-把示例里的版本和编号替换为源工程返回的值。仅提取该笔的画笔、颜色、大小、随机种子等参数，复用时提供新的 `path`。不保存原路径、像素和工程引用。桌面版也能在技法库中保存当前层最后一笔的设置，两个入口共用工作区内的文件。
+把示例里的版本和编号替换为源工程返回的值。仅提取该笔的画笔、颜色、大小、随机种子等参数，复用时提供新的 `path`。不保存原路径、像素和工程引用。桌面版也能在工具库中保存当前层最后一笔的设置，两个入口共用工作区内的文件。
 
 `@参数` 必须占据整个值。每个文件最多 128 KiB，包含 1 到 64 个绘画动作（含 overpaint）。不执行代码，不支持嵌套、外部笔刷文件和依赖预览的 frame。实际笔刷参数和坐标在试画或执行时校验。只有 SDK 可显式传 `overwrite=True`。需要数学运算和循环时，使用下面的本地 Python Kit。
 

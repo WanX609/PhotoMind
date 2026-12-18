@@ -7,7 +7,16 @@
 .desktop .status .external { color:var(--white); text-decoration:underline; text-underline-offset:3px }
 .desktop #side .layer .cut>span { display:flex; align-items:center; gap:6px }
 .desktop #side .layer .cut>span svg { flex:none }
-.desktop .brushMenu { max-height:min(620px, 70vh); overflow:auto }
+.desktop #pop:has(.brushMenu) { width:330px }
+.desktop .brushMenu { width:auto;display:flex;flex-direction:column;max-height:min(614px,70vh) }
+.desktop .brushSearch { display:flex;align-items:center;gap:8px;padding:3px 10px 9px 4px;flex:none;border-bottom:1px solid var(--line) }
+.desktop .brushSearch input { flex:1;min-width:0;height:32px;background:var(--raised);border-radius:8px;padding:0 10px;border:1px solid var(--menu-edge) }
+.desktop .brushSearch input:focus { border-color:var(--accent);box-shadow:none }
+.desktop .brushSearch small { color:var(--soft);font-variant-numeric:tabular-nums }
+.desktop .brushList { padding-top:4px;min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain }
+.desktop .brushList h4,.desktop .brushList p { color:var(--soft);font-size:12px;font-weight:500;margin:10px 10px 5px }
+.desktop .brushList section button { grid-template-columns:minmax(64px,1fr) 152px 16px;min-height:45px }
+.desktop .brushList button span { white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
 .desktop .progressNote {
  position:fixed; z-index:25; pointer-events:none; left:50%; bottom:46px; transform:translateX(-50%);
  background:var(--raised); border:1px solid var(--outline); box-shadow:0 3px 14px #0001;
@@ -72,7 +81,6 @@
 .desktop .brushMenu img { display:block; pointer-events:none }
 .desktop .brushMenu :is(.savedPen,.penLibrary) { grid-template-columns:16px 1fr 16px; height:35px }
 .desktop .brushMenu .savedPen i { width:14px; height:14px; border:1px solid var(--line); border-radius:50% }
-.desktop .brushMenu .savedPen span { text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
 .desktop .historySpace { position:relative; overflow-anchor:none }
 .desktop .historySpace>div { position:absolute; left:0; right:0 }
 .desktop .historySpace .historyrow { margin:0 6px; height:36px }

@@ -7,7 +7,10 @@ globalThis.photoMind=(()=>{
  let counter=0,host={},recent=[],opening=0,busyCount=0,polling=false
  const pendingOps=new Set()
  const tips=desktopTips
- const brushPreview=name=>'<img src="brushes/'+tips[name]+'.webp" width="152" height="37" alt="">'
+ // The transient trail is a cheap pointer preview only. Match by brush ID,
+ // independent of the order or translated text of the preset menu.
+ const trails={round:'硬边圆笔',soft:'柔边圆笔',flat:'扁头笔',pencil:'铅笔',fan:'排刷',
+  palette_knife:'扁头笔',dry_knife:'扁头笔',eraser:'硬边圆笔',ink:'硬边圆笔',airbrush:'柔边圆笔'}
  const basename=path=>path.split(/[\\/]/).at(-1).replace(/\.impasto$/i,'')
  const folder=p=>p?.path?p.path.slice(0,p.path.lastIndexOf('\\')+1):host.workspace
  const clip=p=>p.rect&&[p.rect[0],p.rect[1],p.rect[0]+p.rect[2],p.rect[1]+p.rect[3]]
@@ -300,10 +303,10 @@ globalThis.photoMind=(()=>{
   ctx.save()
   if(g.clip){ctx.beginPath();ctx.rect(...g.clip);ctx.clip()}
   ctx.globalAlpha=g.opacity
-  if(g.t==='eraser')ctx.globalCompositeOperation='destination-out'
+  const id=g.recipe?'round':tips[g.tip],style=trails[id]||'干刷'
+  if(g.t==='eraser'||id==='eraser')ctx.globalCompositeOperation='destination-out'
   for(let i=from;i<g.path.length;i++){
    const [x,y,weight]=g.path[i],prev=g.path[i-1]||[x+.01,y]
-   const style=brushes.indexOf(g.tip)>=6?(g.tip==='刮刀'?'扁头笔':'干刷'):g.tip
    brushSegment(ctx,style,g.width*weight,g.color,prev[0],prev[1],x,y)
   }
   ctx.restore()
@@ -705,6 +708,47 @@ globalThis.photoMind=(()=>{
   return !!keys&&r.required.every(k=>k===keys.path)&&Number.isFinite(r.defaults[keys.size])&&
    /^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(r.defaults[keys.color])
  }
+ function brushPicker(el,p){
+  const selected=p.pen&&tool==='pen'?null:tip
+  const groups=new Map()
+  desktopBrushes.forEach(([name,key,group],i)=>{
+   if(!groups.has(group))groups.set(group,[])
+   const picked=name===selected
+   groups.get(group).push(`<button data-act="brush:${i}" data-keyword="${esc(key)}" class="${active(picked)}" aria-pressed="${picked}" title="${esc(key)}">
+    <span>${esc(name)}</span><img decoding="async" src="brushes/${encodeURIComponent(key)}.webp" width="152" height="37" alt="">${picked?icon('check',15):''}
+   </button>`)
+  })
+  const sections=[...groups].map(([label,rows])=>`<section><h4>${esc(label)}</h4>${rows.join('')}</section>`)
+  menu(el,`<div class="brushMenu">
+   <label class="brushSearch"><input type="search" placeholder="搜索画笔" aria-label="搜索画笔" autocomplete="off"><small>${brush} px</small></label>
+   <div class="brushList">${tool==='pen'?recentPens(p):''}${sections.join('')}<p hidden>没有匹配的画笔</p></div></div>`)
+  const list=$('.brushList'),input=$('.brushSearch input')
+  const rows=[...list.querySelectorAll('button:not(.penLibrary)')]
+  const search=rows.map(row=>(row.textContent+' '+(row.dataset.keyword||'').replaceAll('_',' ')).toLowerCase())
+  input.oninput=()=>{
+   const query=input.value.trim().toLowerCase().replaceAll('_',' ').split(/\s+/)
+   rows.forEach((row,i)=>row.hidden=!query.every(q=>search[i].includes(q)))
+   for(const section of list.querySelectorAll('section'))section.hidden=!section.querySelector('button:not([hidden])')
+   list.querySelector('p').hidden=rows.some(row=>!row.hidden)
+   list.scrollTop=0
+  }
+  input.onkeydown=e=>{
+   if(e.isComposing)return
+   const first=rows.find(row=>!row.hidden)
+   if(e.key==='Enter'){e.preventDefault();first?.click()}
+   else if(e.key==='ArrowDown'){e.preventDefault();first?.focus()}
+  }
+  list.onkeydown=e=>{
+   if(!['ArrowUp','ArrowDown'].includes(e.key))return
+   e.preventDefault()
+   const visible=rows.filter(row=>!row.hidden)
+   const index=visible.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)
+   if(index<0)input.focus()
+   else visible[index]?.focus()
+  }
+  input.focus({preventScroll:true})
+  list.querySelector('.active')?.scrollIntoView({block:'nearest'})
+ }
  function recentPens(p){
   const link='<button class="penLibrary" data-act="library">'+icon('folder',15)+'<span>从已保存的工具选择…</span></button>'
   return (p.pens||[]).map((r,i)=>{
@@ -904,7 +948,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  })
  return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,begin,move,finish,
-  options,brushPreview,recentPens,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
+  options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating))}
 })()

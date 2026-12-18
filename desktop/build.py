@@ -18,7 +18,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 # Asset construction is not an external painting session.
 os.environ["IMPASTO_LIVE"] = "0"
 
-from impasto import Canvas
+from impasto import Brush, Canvas
+from impasto.brush import preset_names
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
@@ -249,32 +250,75 @@ def assets(refresh):
 
 
 def brush_menu():
-    tips = {
-        "硬边圆笔": "round",
-        "柔边圆笔": "soft",
-        "扁头笔": "flat",
-        "铅笔": "pencil",
-        "干刷": "dry",
-        "排刷": "fan",
-        "厚涂油彩": "loaded_oil",
-        "湿油彩": "wet_oil",
-        "榛形笔": "filbert",
-        "刮刀": "palette_knife",
-        "水彩": "wash",
-        "水粉": "gouache",
+    # Order and translations are presentation choices. Always ship unlabelled new
+    # presets too, using their engine names until a translation is available.
+    groups = {
+        "基础": {
+            "round": "硬边圆笔",
+            "soft": "柔边圆笔",
+            "flat": "扁头笔",
+            "ink": "墨水笔",
+            "pencil": "铅笔",
+            "charcoal": "炭笔",
+            "airbrush": "喷枪",
+            "dry": "干刷",
+            "fan": "排刷",
+        },
+        "油彩与刮刀": {
+            "loaded_oil": "厚涂油彩",
+            "wet_oil": "湿油彩",
+            "ridged_oil": "笔脊油彩",
+            "oil": "油彩笔",
+            "filbert": "榛形笔",
+            "palette_knife": "刮刀",
+            "dry_knife": "干刮刀",
+            "scumble": "干擦罩色",
+            "glaze": "透明罩染",
+        },
+        "水彩与质感": {
+            "watercolor": "水彩笔",
+            "wash": "水彩晕染",
+            "gouache": "水粉",
+            "satin": "缎面笔",
+            "silk": "丝绸笔",
+            "scatter": "散点笔",
+        },
+        "涂抹与擦除": {
+            "wet_push": "湿推笔",
+            "smudge": "涂抹笔",
+            "blender": "混色笔",
+            "eraser": "硬边橡皮",
+        },
     }
+    presets = set(preset_names())
+    tips = [
+        (label, key, group)
+        for group, titles in groups.items()
+        for key, label in titles.items()
+        if key in presets
+    ]
+    tips.extend((k, k, "其他") for k in sorted(presets - {key for _, key, _ in tips}))
+    if len({label for label, _, _ in tips}) != len(tips) or len(tips) != len(presets):
+        raise ValueError("duplicate brush identifier or label")
     folder = WEB / "brushes"
     folder.mkdir(exist_ok=True)
     path = [
         (13 + i * 4, 37 + 14 * math.sin(i / 11), 0.06 + 0.94 * math.sin(i * math.pi / 69))
         for i in range(70)
     ]
-    for brush in tips.values():
+    for _, brush, _ in tips:
         swatch = Canvas(304, 74)
+        preset = Brush.preset(brush)
+        if preset.mode == "erase" or preset.wet == 1:
+            # A smudge or eraser needs existing ink on the very same layer.
+            for x in range(10, 289, 22):
+                swatch.stroke([(x, 10), (x + 9, 64)], "#777777", 13)
         swatch.stroke(path, "#202020", 33, brush=brush, seed=3)
         swatch.image().save(folder / (brush + ".webp"), "WEBP", lossless=True)
     (WEB / "tips.js").write_text(
-        f"const desktopTips={json.dumps(tips, ensure_ascii=False)};\n", encoding="utf8"
+        f"const desktopBrushes={json.dumps(tips, ensure_ascii=False)};\n"
+        "const desktopTips=Object.fromEntries(desktopBrushes);\n",
+        encoding="utf8",
     )
 
 

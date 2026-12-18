@@ -131,7 +131,7 @@ internal sealed partial class MainForm
         if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or
             "warm" or "sync" or "status" or "reload" or "edit" or "navigate" or
             "toolCatalog" or "toolTargets" or "inspectTool" or "prepareTool" or
-            "listRecipes" or "readRecipe" or "extractBrush" or "saveRecipe" or "preview" or "discard" or
+            "readRecipe" or "extractBrush" or "saveRecipe" or "preview" or "discard" or
             "adopt" or "timeline" or "frame" or "historyFrame" or "endReplay")
             return await engine.Request(cmd,doc,body);
         return Wire.Failure("未识别的本地操作");

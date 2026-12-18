@@ -269,7 +269,7 @@ assert c.version == base.version
 
 ## 画笔
 
-`stroke` 和 `strokes` 接受内置笔刷名称或不可变的 `Brush`。`PRESETS` 提供 `round`、`soft`、`airbrush`、`ink`、`pencil`、`flat`、`filbert`、`dry`、`oil`、`smudge`、`blender`、`scatter`、`eraser`。见[笔刷图谱](../gallery/brushes.png)。
+`stroke` 和 `strokes` 接受内置笔刷名称或不可变的 `Brush`。`from impasto.brush import preset_names` 后用 `list(preset_names())` 查看全部名称，不必构造笔尖。`Brush.preset("fan")` 只加载所需预设。`from impasto import PRESETS` 仍返回包含全部 `Brush` 的字典。桌面顶部的画笔菜单可以用中文或英文名搜索这些预设。见[笔刷图谱](../gallery/brushes.png)。
 
 另有两支内置笔刷。`satin` 使用带偏心亮脊的柔边笔尖，随走笔方向转动，适合布料折光。用 `secondary` 给另一侧加色。反向落笔会交换亮暗侧。`glaze` 单笔不透明度上限为 36%，适合分笔叠加天空和阴影。运行 `python examples/harbor_brushes.py .artifacts/new-swatches` 生成下图。从上到下为 filbert、satin、glaze，左列单色，右列双色。
 

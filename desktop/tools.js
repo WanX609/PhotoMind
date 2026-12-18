@@ -36,10 +36,7 @@ globalThis.photoMindTools=(()=>{
   p0:'起点',p1:'控制点 1',p2:'控制点 2',p3:'终点',mode:'混合模式',x:'横坐标',y:'纵坐标'
  }
  const filters={saturation:'饱和度',brightness:'亮度',contrast:'对比度',sharpness:'锐度',blur:'模糊'}
- const tips={
-  round:'圆头笔',ink:'墨水笔',pencil:'铅笔',dry:'干刷',loaded_oil:'厚涂油彩',filbert:'榛形笔',wet_oil:'湿油彩',
-  dry_knife:'干刮刀',gouache:'水粉',wash:'水彩',charcoal:'炭笔',flat:'扁头笔',eraser:'橡皮擦',silk:'丝绸',wet_push:'湿推笔'
- }
+ const tips=Object.fromEntries(desktopBrushes.map(([name,key])=>[key,name]))
  const projectBox=p=>p?.rect?[p.rect[0],p.rect[1],p.rect[0]+p.rect[2],p.rect[1]+p.rect[3]]:null
  function defaults(op,p){
   const box=projectBox(p)||[0,0,p?.w||1024,p?.h||768]

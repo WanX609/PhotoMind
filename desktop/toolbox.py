@@ -14,7 +14,6 @@ from impasto.files import publish
 # File selection stays in the Windows host. Neither discovery nor importing executes a tool.
 LIBRARY = frozenset(
     (
-        "listRecipes",
         "readRecipe",
         "saveRecipe",
         "importTool",
@@ -71,13 +70,6 @@ def library(workspace, session, cmd, body, path):
             raise ValueError("请选择 JSON 绘画工具")
         return {"name": source.stem, **TechniqueBook.read_file(source)}
     book = book_for(workspace, session, scope)
-    if cmd == "listRecipes":
-        return {
-            "list": book.catalog(
-                body.get("query", ""), limit=body.get("limit", 32), offset=body.get("offset", 0)
-            ),
-            "root": str(book.root),
-        }
     if cmd == "readRecipe":
         tool = book.describe(body["name"], source=True)
         tool["penControls"] = pen_controls(tool["actions"])
