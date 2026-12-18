@@ -1,7 +1,6 @@
 'use strict'
 
 // Read-only view. Incoming pictures never enter an editor's layers, history or undo cursor.
-paths.radio='M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14'
 globalThis.photoMindLive=(()=>{
  let state={enabled:true,selected:0,rows:[]},liveTab=null,epoch=0,tick=0,pending=false,rendered=''
  const paired=-2
@@ -274,7 +273,7 @@ globalThis.photoMindLive=(()=>{
    textAt('#liveEmpty button',folder?'查看连接说明':'如何让其他会话画画')
   }
   const mode=$('#liveMode')
-  const live=!waiting&&!offline&&!p.paused&&!!p.image&&!r?.failed
+  const live=!waiting&&!offline&&!p.paused&&!r?.failed
   mode.classList.toggle('on',live)
   textAt('#liveMode',p.paused?'已暂停观看':offline?'连接已结束':waiting?'等待中':r?.failed?'画面暂不可用':p.image?'实时':'连接中')
   const toggle=$('#livePause')

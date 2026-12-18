@@ -44,13 +44,83 @@ const opened = []
 let sessionCounter = 0
 const isSession = p => p.kind==='session'
 let appearance=read('appearance','light')
-const themes={light:'浅色',dark:'深色',system:'跟随系统'}
+const themes={system:'跟随系统',light:'浅色',dark:'深色'}
 const osTheme=matchMedia('(prefers-color-scheme: dark)')
+const palettes={
+ neutral:{light:['#198BF5','#FFFFFF','#202020'],dark:['#198BF5','#191919','#F5F4F2']},
+ github:{light:['#0969DA','#FFFFFF','#1F2328'],dark:['#1F6FEB','#0D1117','#E6EDF3']}
+}
+const uiFonts=['系统默认','Microsoft YaHei UI','Segoe UI','Arial']
+const paletteKey=()=> 'colors.'+document.documentElement.dataset.theme
+const colorCode=s=>/^#[0-9a-f]{6}$/i.test(s)
+function palette(){
+ const colors=read(paletteKey()).split(',')
+ return colors.length===3&&colors.every(colorCode)?colors:palettes.neutral[document.documentElement.dataset.theme]
+}
+function luminance(hex){
+ return hex.slice(1).match(/../g).reduce((sum,c,i)=>{
+  const x=parseInt(c,16)/255
+  return sum+[.2126,.7152,.0722][i]*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+ },0)
+}
+function applyPalette(){
+ const root=document.documentElement,style=root.style
+ const [accent,bg,fg]=palette()
+ style.setProperty('--accent',accent)
+ style.setProperty('--on-accent',luminance(accent)>.179?'#081018':'#fff')
+ const font=read('uiFont')
+ root.style.fontFamily=uiFonts.slice(1).includes(font)?'"'+font+'","Microsoft YaHei UI",sans-serif':''
+ const defaults=palettes.neutral[root.dataset.theme]
+ root.classList.toggle('tinted',bg!==defaults[1]||fg!==defaults[2])
+ style.setProperty('--paper-ui',bg)
+ style.setProperty('--type-ui',fg)
+}
+function visualSettings(modes){
+ const row=(name,note,widget)=>`<div class="prefrow visual"><div>${name}<small>${note}</small></div>${widget}</div>`
+ const colors=palette()
+ const preset=Object.keys(palettes).find(k=>String(palettes[k][document.documentElement.dataset.theme])===String(colors))||'custom'
+ const select=(id,title,items,value)=>`<select id="${id}" aria-label="${title}">${Object.entries(items).map(([k,label])=>`<option value="${k}" ${k===value?'selected':''} ${k==='custom'?'disabled':''}>${label}</option>`).join('')}</select>`
+ return '<h3>视觉风格</h3><div class="visuals">'+
+  row('颜色模式','浅色和深色分别保留配色。','<div class="themes">'+modes+'</div>')+
+  row('主题','选择预设，再按喜好调整颜色。',select('uiPreset','主题',{neutral:'PhotoMind',github:'GitHub',custom:'自定义'},preset))+
+  ['强调色','背景','前景'].map((name,i)=>row(name,['用于连接状态和选中控件。','应用内容和面板的底色。','主要文字和图标的颜色。'][i],
+   `<div class="uiColor"><input type="color" aria-label="选择${name}" value="${colors[i]}"><input type="text" spellcheck="false" aria-label="${name}色值" maxlength="7" value="${colors[i]}"></div>`)).join('')+
+  row('字体','用于菜单和界面文字。',select('uiFont','字体',Object.fromEntries(uiFonts.map(f=>[f,f])),read('uiFont')))+
+  '<div class="uiReset"><button id="uiReset">恢复当前配色和字体</button></div></div>'
+}
+function bindVisualSettings(){
+ const refresh=()=>{applyPalette();settingsPage()}
+ $('#uiPreset').onchange=e=>{
+  save(paletteKey(),palettes[e.target.value][document.documentElement.dataset.theme]);refresh()
+ }
+ $('#uiFont').onchange=e=>{save('uiFont',e.target.value);applyPalette()}
+ $('#uiReset').onclick=()=>{save(paletteKey(),'');save('uiFont','');refresh()}
+ $$('.uiColor').forEach((pair,i)=>{
+  const [picker,field]=pair.children
+  function update(raw){
+   const value=raw.trim().toUpperCase().replace(/^#?/,'#')
+   const colors=palette()
+   if(!colorCode(value)){field.value=colors[i];toast('请输入六位十六进制颜色');return}
+   colors[i]=value
+   const l=colors.slice(1).map(luminance)
+   if(i&&(Math.max(...l)+.05)/(Math.min(...l)+.05)<4.5){
+    picker.value=field.value=palette()[i];toast('文字和背景太接近，请换一个颜色');return
+   }
+   picker.value=field.value=value
+   save(paletteKey(),colors);applyPalette()
+   $('#uiPreset').value=Object.keys(palettes).find(k=>String(palettes[k][document.documentElement.dataset.theme])===String(colors))||'custom'
+  }
+  picker.onchange=()=>update(picker.value)
+  field.onchange=()=>update(field.value)
+  field.onkeydown=e=>{if(e.key==='Enter')field.blur()}
+ })
+}
 function applyTheme(){
  const theme=appearance==='system'?(osTheme.matches?'dark':'light'):appearance
  document.documentElement.dataset.theme=theme
+ applyPalette()
 }
-osTheme.addEventListener('change',()=>{applyTheme();renderHead()})
+osTheme.addEventListener('change',()=>{applyTheme();renderHead();if(current?.section==='appearance')settingsPage()})
 applyTheme()
 
 function renderHead(){
@@ -606,7 +676,7 @@ function settingsPage(){
  let content=''
  if(tab==='appearance'){
   content=`<p class="subtitle">更改界面配色，画稿本身的颜色保持不变。</p>
-   <h3>主题</h3><div class="themes">${modes}</div>
+   ${visualSettings(modes)}
    <h3>编辑器</h3><label class="prefrow">默认显示画布下方的指令栏<input type="checkbox" id="prefBar" ${!hideBar?'checked':''}></label>
    <label class="prefrow">默认显示右侧属性与图层<input type="checkbox" id="prefSide" ${showSide?'checked':''}></label>`
  }else if(tab==='agents'){
@@ -647,6 +717,7 @@ function settingsPage(){
   const input=$('#'+key)
   if(input)input.oninput=()=>{p[key==='apiUrl'?'url':key]=input.value;input.setCustomValidity('')}
  }
+ if(tab==='appearance')bindVisualSettings()
  if(agent===4&&tab==='agents')$('.agentConfig')?.scrollIntoView({block:'nearest'})
 }
 function connection(section='appearance',agent=null){

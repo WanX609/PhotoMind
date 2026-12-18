@@ -48,6 +48,7 @@ const paths = {
   gear:'M9 3v2l-3 2-2-1-2 4 2 1v3l-2 1 2 4 2-1 3 2v2h6v-2l3-2 2 1 2-4-2-1v-3l2-1-2-4-2 1-3-2V3zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
 }
 function icon(name,size=18){
+ if(name==='radio')return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="M14.1 21.5H5.2a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3h13.6a3 3 0 0 1 3 3V16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M16 16.1Q16 14.7 17.2 15.4L22 18.4Q23.1 19.1 22 19.85L17.2 22.85Q16 23.55 16 22.15Z" fill="currentColor"/></svg>`
  return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 }
 const logo = '<svg class="logo" viewBox="0 0 64 56" aria-hidden="true" fill="currentColor"><path d="M0 43L19 9l15-6L10 46l-8 4 4-9zM14 51L41 3l10-2-26 48-13 6zM31 50L55 9l9-4-16 31-4 4 2-5-6 12-11 6z"/></svg>'

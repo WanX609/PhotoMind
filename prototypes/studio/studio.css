@@ -5,7 +5,7 @@
  --bar:#141414;--stage:#151515;--edge:#131313;--line:#383838;
  --outline:#484848;--hover:#363636;--active:#404040;
  --white:#f5f4f2;--text:#ddd;--ink:#c7c7c7;--soft:#aaa;--dim:#939393;
- --accent:#eeede9;--inverse:#1c1c1b;--raised:#252525;--shadow:#0004;
+ --primary:#eeede9;--inverse:#1c1c1b;--raised:#252525;--shadow:#0004;
 }
 :root[data-theme=light] {
  color-scheme:light;
@@ -13,7 +13,7 @@
  --bar:#f9f9f9;--stage:#d1d1d1;--edge:#dfdfdf;--line:#ededed;
  --outline:#cdcdcd;--hover:#ededed;--active:#dfdfdf;
  --white:#202020;--text:#333;--ink:#434343;--soft:#535353;--dim:#606060;
- --accent:#252525;--inverse:#fff;--raised:#fff;--shadow:#18181818;
+ --primary:#252525;--inverse:#fff;--raised:#fff;--shadow:#18181818;
 }
 :root{font:13px/1.5 "Segoe UI Variable","Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--text);background:var(--bg)}
 body{margin:0;overflow:hidden;user-select:none}
@@ -22,11 +22,11 @@ button,select{cursor:pointer}
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;background:none;border-radius:5px;padding:6px 10px;transition:background .13s,color .13s;color:var(--ink)}
 button:hover:not(:disabled),button.active{background:var(--hover);color:var(--white)}
 button:disabled{opacity:.34;cursor:default}
-button:focus-visible,a:focus-visible{outline:1px solid var(--white);outline-offset:-2px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 input,select{background:var(--field);border-radius:4px;padding:6px 9px;min-width:0}
-input:focus,select:focus,textarea.field:focus{box-shadow:0 0 0 1px var(--dim)}
-input[type=range]{padding:0;accent-color:var(--text);cursor:pointer;height:15px}
-input[type=checkbox]{accent-color:var(--text)}
+input:focus,select:focus,textarea.field:focus{box-shadow:0 0 0 1px var(--accent)}
+input[type=range]{padding:0;accent-color:var(--accent);cursor:pointer;height:15px}
+input[type=checkbox]{accent-color:var(--accent)}
 textarea{background:none;resize:none;user-select:text}
 ::placeholder{color:var(--dim)}
 [hidden]{display:none!important}
@@ -225,7 +225,7 @@ dialog .tabs2{margin-bottom:16px}
 #pop>button{gap:10px;min-height:35px}
 #pop kbd{margin-left:23px}
 #pop,dialog{box-shadow:0 10px 30px var(--shadow),0 2px 7px #00000006}
-button.primary,button.primary:hover:not(:disabled){background:var(--accent);color:var(--inverse)}
+button.primary,button.primary:hover:not(:disabled){background:var(--primary);color:var(--inverse)}
 button.primary:hover:not(:disabled){opacity:.87}
 .brand span{font-style:italic;line-height:1.2;padding-right:5px}
 .blankThumb{aspect-ratio:16/9;border-radius:5px}
@@ -271,7 +271,7 @@ button.primary:hover:not(:disabled){opacity:.87}
 .themeCard.active,.themeCard:hover:not(:disabled){background:none}
 .themeCard>span:last-child{display:flex;justify-content:space-between;align-items:center;padding:0 3px}
 .themeCard .mock{height:113px;position:relative;border-radius:6px;overflow:hidden;border:1px solid #8884;background:var(--paper)}
-.themeCard.active .mock{outline:2px solid var(--white);outline-offset:3px}
+.themeCard.active .mock{outline:2px solid var(--accent);outline-offset:2px}
 .themeCard .mock i,.themeCard .mock em,.themeCard .mock b{background:var(--sheet);position:absolute;border:1px solid #8884}
 .themeCard i{inset:-1px -1px auto;height:20%}
 .themeCard i:after{content:'•••';color:var(--hint);position:absolute;font:11px/18px Arial;margin-left:8px;letter-spacing:2px}
@@ -283,7 +283,7 @@ button.primary:hover:not(:disabled){opacity:.87}
 .mock.system{--paper:linear-gradient(90deg,#e9e9e8 50%,#191919 50%);--sheet:linear-gradient(90deg,#fff 50%,#333 50%);--hint:#b5b5b5}
 .mock.system b{background:white}
 .mock.system em{background:#333}
-#toast{background:var(--accent);color:var(--inverse)}
+#toast{background:var(--primary);color:var(--inverse)}
 #drop{background:var(--bg);color:var(--text)}
 
 /* The player covers only the workspace and leaves the editable canvas untouched. */
@@ -303,3 +303,37 @@ button.primary:hover:not(:disabled){opacity:.87}
 #prevMark svg{transform:rotate(90deg)}
 #nextMark svg{transform:rotate(-90deg)}
 @media(max-width:1050px){.transport{gap:3px}.transport .line{display:none}.transport select{padding:2px}}
+
+:root.tinted{
+ --bg:var(--paper-ui);--white:var(--type-ui);
+ --bar:var(--bg);--panel:color-mix(in srgb,var(--white) 3%,var(--bg));
+ --surface:var(--panel);--raised:var(--panel);--field:color-mix(in srgb,var(--white) 7%,var(--bg));
+ --line:color-mix(in srgb,var(--white) 10%,var(--bg));--edge:var(--line);
+ --outline:color-mix(in srgb,var(--white) 21%,var(--bg));--hover:var(--field);--active:var(--line);
+ --text:var(--white);--ink:color-mix(in srgb,var(--white) 91%,var(--bg));
+ --soft:color-mix(in srgb,var(--white) 71%,var(--bg));--dim:var(--soft);
+ --primary:var(--white);--inverse:var(--bg)
+}
+:root.tinted .promptBox{border-color:var(--outline)}
+.visuals{border-top:1px solid var(--line)}
+.visuals .visual{min-height:64px;padding:10px 0;gap:16px}
+.visual small{display:block;font-size:13px;margin-top:3px;font-weight:400}
+.visual>div:first-child{font-weight:550}
+.visual select,.uiColor{border:1px solid var(--line);border-radius:19px;background:var(--bg);height:34px;padding:0 12px}
+.visual select{min-width:144px;max-width:200px}
+.uiColor{display:flex;align-items:center;gap:9px}
+.uiColor:focus-within{border-color:var(--accent)}
+.uiColor input{padding:0;background:none;box-shadow:none;width:67px;font:13px Consolas,monospace}
+.uiColor input[type=color]{height:18px;width:18px;cursor:pointer}
+.uiColor input::-webkit-color-swatch-wrapper{padding:0}
+.uiColor input::-webkit-color-swatch{border-radius:50%;border:1px solid #8885}
+.uiReset{text-align:right;margin:10px 0 -12px}
+.uiReset button{color:var(--soft)}
+.visual .themes{gap:14px}
+.visual .themeCard .mock{width:81px;height:60px;border-radius:9px}
+.visual .themeCard>span:last-child{display:flex;justify-content:center;font-size:12px}
+.visual .themeCard.active svg{display:none}
+.visual .themeCard b:after{margin-top:9px;height:2px;box-shadow:0 7px var(--hint),0 14px var(--hint)}
+.visual .themeCard em:after{content:"";position:absolute;right:4px;top:5px;width:55%;height:2px;background:var(--accent);box-shadow:0 6px var(--hint)}
+.visual .themeCard i:after{font:9px/10px Arial;margin-left:4px}
+.prefBody .prefrow input:checked:after{background:white}

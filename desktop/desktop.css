@@ -86,11 +86,9 @@
 .desktop .historySpace .historyrow { margin:0 6px; height:36px }
 
 /* The live tab uses the editor's neutral surround. All controls are outside the artwork. */
-:root { --live:#68c396 }
-:root[data-theme=light] { --live:#23744b }
 #head .liveButton { color:var(--soft); font-size:12px; padding:6px 9px }
 #head .liveButton b {
- background:var(--live); color:var(--inverse); min-width:17px; height:17px; border-radius:9px;
+ background:var(--accent); color:var(--on-accent); min-width:17px; height:17px; border-radius:9px;
  font-size:11px; font-weight:600; line-height:17px; padding:0 5px;
 }
 #pop:has(.liveMenuBody) { width:316px }
@@ -99,7 +97,6 @@
 .liveMenuBody small { color:var(--dim); font-size:11.5px }
 .liveRows { max-height:min(45dvh,370px); overflow:auto; overscroll-behavior:contain }
 .watchEntry { padding-block:8px; text-align:left }
-.watchEntry[data-act^="follow"]>svg:first-child { color:var(--live) }
 .watchTitle { display:flex; flex:1; flex-direction:column; gap:2px; min-width:0 }
 #dialog:has(.liveCopy) { width:min(516px,90vw) }
 #dialog .liveLead { font-size:13px; color:var(--ink) }
@@ -135,7 +132,7 @@
 .liveTransport { grid-column:2; gap:14px; justify-content:center }
 #liveMode { display:flex; gap:7px; align-items:center }
 #liveMode::before { content:''; width:7px; height:7px; background:var(--dim); border-radius:50% }
-#liveMode.on::before { background:var(--live) }
+#liveMode.on::before { background:var(--accent) }
 #livePause { background:var(--field); padding:6px 12px; color:var(--text) }
 #liveDetail { grid-column:3; text-align:right; padding-right:8px }
 @media(max-width:1030px){
