@@ -165,7 +165,14 @@ async def check(process):
     code = await asyncio.to_thread(process.wait, timeout=50)
     report = json.loads((CHECK / "report.json").read_text(encoding="utf8"))
     assert code == 0 and report["ok"], report.get("failure")
+    if report["agy"]:
+        agy = json.loads((CHECK / "launch-agy-cli.json").read_bytes())
+        assert Path(agy["exe"]).name == "agy.exe" and not agy["args"]
+        assert Path(agy["folder"]) == project.parent
+        print("Antigravity CLI uses the project folder without prompt arguments", flush=True)
     if report["canLaunchCodex"]:
+        cli = json.loads((CHECK / "launch-codex-cli.json").read_bytes())
+        assert cli["args"] == ["-C", str(project.parent)]
         start = json.loads((CHECK / "launch.json").read_bytes())
         argv = start["args"]
         assert start["name"] == "codex" and Path(start["folder"]) == project.parent

@@ -15,9 +15,11 @@ const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catc
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
 hideBar=read('hideBar')==='true'
 showSide=read('showSide',String(showSide))==='true'
-const agents=['离线模式','Codex','Claude Code','DSH','自定义 API']
+const agents=['Codex','Claude Code','Google Antigravity','Cursor','Gemini CLI','GitHub Copilot','DeepSeek Harness','OpenCode']
 let provider=read('provider')
-if(!agents.includes(provider))provider=agents[0]
+if(provider==='DSH')provider='DeepSeek Harness'
+if(!agents.includes(provider))provider=''
+let method=read('method')==='mcp'?'mcp':'cli'
 const baseGuide='先用 info 查看已有 .impasto 工程。有新建需求时，按用户指定的尺寸调用 create，例如 {"project":"art.impasto","width":1600,"height":1000}。使用相对路径，保留已有原笔和分层。\n\n用 apply 提交修改，base 取 info 或 preview 的 revision。观察和试稿方式由你选择。交付原生工程，并用 export 另存 PNG。'
 const sizes=[['自动',1600,1000],['横向  16:9',1920,1080],['方形  1:1',1080,1080],['竖向  3:4',1200,1600],['横向  4:3',1600,1200]]
 const blend={'source-over':'正常',multiply:'正片叠底',screen:'滤色',overlay:'叠加',darken:'变暗',lighten:'变亮',difference:'差值'}
@@ -129,7 +131,7 @@ function renderHead(){
  <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
  ${btn('new','plus','新建或打开','square',20)}<i class="spacer"></i>
  ${liveUI?.button()||''}
- <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.native?'复制工程信息与 MCP 配置':'Agent 连接设置'}">${icon('link',16)}<span>${current.native?'交给 Agent':provider==='离线模式'?'连接 Agent':esc(provider)+' · 未连接'}</span></button>
+ <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.native?'复制工程信息与绘画指令':'Agent 连接设置'}">${icon('link',16)}<span>${current.native?'交给 Agent':'Agent 设置'}</span></button>
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?'切换浅色':'切换深色','square',18)}
  ${btn('settings','gear','设置','square',18)}
  ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程">${icon('play',15)}回放</button>${current.native?btn('save','save','保存工程  Ctrl S'):''}<button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
@@ -210,7 +212,7 @@ function home(){
  <div class="controls">${btn('attach','plus','添加图像','square',20)}
  ${btn('submit','up','发送创作指令  Enter','send square primary',18)}</div></div>
  <div class="sessionOptions" role="group" aria-label="会话选项">
- <button data-act="provider" title="选择 Agent">${icon('box',16)}${esc(provider)}${icon('down',12)}</button>
+ <button data-act="provider" title="选择 Agent">${icon('box',16)}${esc(provider||"选择 Agent")}${icon('down',12)}</button>
  <button data-act="ratio" title="画布比例">${icon('ratio',16)}${current.ratio?sizes[current.ratio][0]:'自动比例'}${icon('down',12)}</button>
  </div></div>
  <section class="shelf"><div class="bar"><b>最近工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
@@ -401,7 +403,7 @@ function editor(){
  page.className='editor'+(!showSide?' hideSide':'')+(focus?' focus':'')
  page.innerHTML=`<section class="options"></section><nav class="rail"></nav><section class="workspace">
  <div id="viewport" tabindex="0"><canvas id="art" class="checker"></canvas><div id="marquee" hidden></div><div id="cursor" hidden></div></div>
- <div class="agentbox" ${hideBar?'hidden':''}>${btn('provider','box','选择 Agent · '+provider)}<i class="line"></i>
+ <div class="agentbox" ${hideBar?'hidden':''}>${btn('provider','box',provider?'首选 · '+provider:'选择 Agent')}<i class="line"></i>
  <input id="cmd" aria-label="编辑指令" value="${esc(current.cmd)}" placeholder="输入编辑指令，或按 / 查看操作">
  ${btn('commands','sliders','快捷操作')+btn('submit','up','发送指令','primary square send',18)}</div></section>
  <aside id="side"><div id="colors"></div><div id="layers"></div></aside><footer class="status"></footer>`
@@ -667,7 +669,7 @@ const pages={
  brief:['file','工程约定'],help:['command','快捷键']
 }
 function settingsPage(){
- const p=current,tab=p.section,agent=p.agent
+ const p=current,tab=p.section
  const nav=Object.entries(pages).map(([k,[sym,title]])=>
   `<button class="${active(k===tab)}" data-act="section:${k}">${icon(sym)}${title}</button>`).join('')
  const modes=Object.entries(themes).map(([k,title])=>`<button data-act="theme:${k}" class="themeCard ${active(appearance===k)}" aria-pressed="${appearance===k}">
@@ -680,24 +682,25 @@ function settingsPage(){
    <h3>编辑器</h3><label class="prefrow">默认显示画布下方的指令栏<input type="checkbox" id="prefBar" ${!hideBar?'checked':''}></label>
    <label class="prefrow">默认显示右侧属性与图层<input type="checkbox" id="prefSide" ${showSide?'checked':''}></label>`
  }else if(tab==='agents'){
-  content=`<p class="subtitle">${desktop?'工程中点「交给 Agent」可使用本机客户端，或复制 MCP 配置。这里设定首选项，不会发送指令。':'离线原型只保存首选项，不会启动本地进程或发送图像。'}</p>
-   <h3>本机 Agent</h3>`
-  for(const i of [1,2,3,4,0]){
-   const selected=provider===agents[i]
-   if(i===4)content+='<h3>其他方式</h3>'
-   content+=`<div class="prefrow"><span class="row">${icon(i===4?'api':i?'terminal':'box')}${agents[i]}${selected?'<small>当前首选</small>':''}</span>
-    ${i?`<button class="chip" data-act="configure:${i}" aria-expanded="${agent===i}">${agent===i?'收起':'配置'}${icon(agent===i?'up':'down',13)}</button>`:
-    (selected?icon('check'):'<button class="chip" data-act="agent:0">设为首选</button>')}</div>`
-   if(agent===i&&i){
-    const cfg=desktop?desktop.config(tabs.find(x=>x.id===p.returnTo)):{mcpServers:{photomind:{command:'impasto',args:['mcp','--root','D:\\Paintings']}}}
-    content+='<div class="agentConfig">'+(i===4?
-      input('apiUrl','API 地址',p.url,'url','placeholder="https://example.com/v1"')+
-      input('model','模型名称',p.model,'text','placeholder="model-id"')+
-      '<p>仅在本机保存地址和模型名称，暂不发起 API 请求。请勿填写密钥。</p>':
-      `<p>${desktop?'本机绘画引擎 · '+(i===1?'Codex 配置文件使用 TOML':'通用 MCP 客户端使用 JSON')+'。':'MCP 配置示意 · 现有引擎命令仍为 impasto。请替换示例工程目录。'}</p><textarea id="config" class="field" readonly>${esc(desktop?desktop.configText(tabs.find(x=>x.id===p.returnTo),i===1?'codex':'json'):JSON.stringify(cfg,null,2))}</textarea>`)+
-     `<div class="row"><i class="spacer"></i>${i===4?'':'<button data-act="copyConfig">复制配置</button>'}${ok('saveAgent','保存并设为首选')}</div></div>`
-   }
-  }
+  const project=tabs.find(x=>x.id===p.returnTo)
+  const client=provider==='Codex'?'codex':'json'
+  const config=desktop?desktop.configText(project,client):JSON.stringify({mcpServers:{photomind:{command:'impasto',args:['mcp','--root','.']}}},null,2)
+  const cli=desktop?desktop.cliBrief(project):'impasto --help'
+  const automatic=desktop?.canLaunch(provider)
+  content=`<p class="subtitle">把绘画任务交给你正在使用的 Agent。</p>
+   <h3>首选 Agent</h3>
+   <div class="prefrow visual"><div>客户端<small>${automatic?'可从已保存的工程打开本机客户端。':provider?'复制指令到客户端，在有终端权限的会话中使用。':'可直接复制指令，也可以选择常用客户端。'}</small></div>
+   <select id="prefAgent" aria-label="首选 Agent"><option value="">不指定</option>${agents.map(name=>`<option ${provider===name?'selected':''}>${name}</option>`).join('')}</select></div>
+   <div class="prefrow visual"><div>接入方式<small>在「交给 Agent」中可以临时切换。</small></div>
+   <select id="prefMethod" aria-label="接入方式"><option value="cli">命令行 · CLI</option><option value="mcp" ${method==='mcp'?'selected':''}>MCP</option></select></div>
+   <h3>${method==='cli'?'命令行':'MCP 配置'}</h3>
+   <p>${method==='cli'?(desktop?'把下面的说明和绘画要求一起发给 Agent。使用随附的绘画引擎，无需启动服务。':'网页预览使用示例命令，需要先安装 impasto。'):'用于持续调用绘画工具和反复试画。'+(desktop&&client==='codex'?'Codex 使用 TOML。':'通用 JSON 模板，按客户端要求导入。')}</p>
+   <textarea id="config" class="field" readonly aria-label="接入说明">${esc(method==='cli'?cli:config)}</textarea>
+   <div class="row"><i class="spacer"></i><button class="chip" data-act="copyConfig">${icon('copy',15)}${method==='cli'?'复制说明':'复制配置'}</button></div>
+   <details class="agentConfig"><summary>自定义 API 草稿</summary>`+
+   input('apiUrl','API 地址',p.url,'url','placeholder="https://example.com/v1"')+
+   input('model','模型名称',p.model,'text','placeholder="model-id"')+
+   '<p>仅在本机保存地址和模型名称，暂不发起 API 请求。请勿填写密钥。</p>'+ok('saveAgent','保存草稿')+'</details>'
  }else if(tab==='brief'){
   content=`<p class="subtitle">给外部 Agent 的工程说明。按需复制，保存在本机，不会自动发送。</p>
     <h3>创建、接手与交付</h3><textarea class="field" id="guide" aria-label="工程约定" maxlength="5000">${esc(p.guide)}</textarea>
@@ -707,20 +710,38 @@ function settingsPage(){
   const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
     '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['平移画布','空格 + 拖动'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
   if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'])
+  keys['常用'].push(['打开设置','Ctrl ,'])
   content=Object.entries(keys).map(([title,items])=>'<h3>'+title+'</h3>'+items.map(([label,key])=>`<div class="prefrow">${label}<kbd>${key}</kbd></div>`).join('')).join('')
  }
  page.className='preferences'
- page.innerHTML=`<div class="prefLayout"><nav><h2>设置</h2>${nav}
- <button class="return" data-act="close:${p.id}">${icon('back')}返回工作区</button></nav>
- <section class="prefBody"><h2>${pages[tab][1]}</h2>${content}</section></div>`
+ page.innerHTML=`<div class="prefLayout"><nav>
+ <button class="return" data-act="close:${p.id}">${icon('back')}返回应用</button>
+ <input id="findSetting" type="search" placeholder="搜索设置" aria-label="搜索设置">
+ <small>应用</small>${nav}<p id="noSetting" hidden>没有匹配的设置</p></nav>
+ <section class="prefBody"><div class="prefContent"><h2>${pages[tab][1]}</h2>${content}</div></section></div>`
+ const search=$('#findSetting')
+ const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层',agents:'CLI 命令行 MCP API 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作'}
+ search.oninput=()=>{
+  const buttons=$$('.prefLayout nav [data-act^="section:"]')
+  for(const b of buttons)b.hidden=!(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase().includes(search.value.trim().toLowerCase())
+  $('#noSetting').hidden=buttons.some(b=>!b.hidden)
+ }
+ search.onkeydown=e=>{
+  if(e.key==='Enter')$('.prefLayout nav [data-act^="section:"]:not([hidden])')?.click()
+  if(e.key==='Escape'&&search.value){e.stopPropagation();search.value='';search.oninput()}
+ }
+ if(tab==='agents'){
+  $('#prefAgent').onchange=e=>chooseProvider(e.target.value)
+  $('#prefMethod').onchange=e=>{method=e.target.value;save('method',method);settingsPage()}
+ }
  for(const key of ['guide','apiUrl','model']){
   const input=$('#'+key)
   if(input)input.oninput=()=>{p[key==='apiUrl'?'url':key]=input.value;input.setCustomValidity('')}
  }
  if(tab==='appearance')bindVisualSettings()
- if(agent===4&&tab==='agents')$('.agentConfig')?.scrollIntoView({block:'nearest'})
+
 }
-function connection(section='appearance',agent=null){
+function connection(section='appearance'){
  dialog.close()
  let p=tabs.find(t=>t.kind==='settings')
  if(!p){
@@ -728,17 +749,17 @@ function connection(section='appearance',agent=null){
   tabs.push(p)
  }
  if(current!==p)p.returnTo=current.id
- p.section=section;p.agent=agent;activate(p)
+ p.section=section;activate(p)
 }
 function setTheme(name){
  appearance=name;save('appearance',name);applyTheme();renderHead()
  if(current.kind==='settings')settingsPage()
 }
-function chooseProvider(i){
- provider=agents[i];save('provider',provider)
- if(current.kind==='settings'){current.agent=null;settingsPage()}
+function chooseProvider(name){
+ provider=name;save('provider',provider)
+ if(current.kind==='settings'){settingsPage()}
  else if(isSession(current))home()
- else $('[data-act=provider]').title='选择 Agent · '+provider
+ else $('[data-act=provider]').title=provider?'首选 · '+provider:'选择 Agent'
  renderHead()
 }
 function shortcuts(){return [['新建图层','新建图层'],['当前图层去色','去色'],['水平翻转画布','水平翻转'],['适应窗口','适应窗口']]}
@@ -877,21 +898,18 @@ function run(action,el){
   case 'ratioSet':p.ratio=+arg;home();break
 
   case 'menu':menu(el,(p.native?desktop.menu():'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
-  case 'provider':menu(el,'<div class="sectionTitle">离线模式支持建画布和快捷操作。<br>'+(desktop?'在编辑器中使用「交给 Agent」继续创作。':'此预览仅保存连接偏好，未接入模型。')+'</div>'+agents.map((s,i)=>item('agent:'+i,i?i===4?'api':'terminal':'box',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','管理连接'));break
+  case 'provider':menu(el,agents.map((s,i)=>item('agent:'+i,'terminal',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','Agent 设置'));break
   case 'settings':connection();break
   case 'help':case 'agents':case 'brief':connection(a);break
   case 'section':connection(arg);break
   case 'toggleTheme':setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');break
   case 'theme':setTheme(arg);break
-  case 'agent':if(+arg)connection('agents',+arg);else chooseProvider(0);break
-  case 'configure':p.agent=p.agent===+arg?null:+arg;settingsPage();break
-  case 'saveAgent':
-   if(p.agent===4){
+  case 'agent':chooseProvider(agents[+arg]);break
+  case 'saveAgent':{
     const url=p.url.trim()
     if(url){try{let u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash)throw Error()}catch{$('#apiUrl').setCustomValidity('请使用无凭据的 HTTP 或 HTTPS 地址');$('#apiUrl').reportValidity();return}}
-    save('url',url);save('model',p.model)
-   }
-   chooseProvider(p.agent);toast('已保存首选项 · 暂未连接模型');break
+    save('url',url);save('model',p.model);toast('草稿已保存到本机');break
+  }
   case 'defaultGuide':p.guide=$('#guide').value=baseGuide;break
   case 'saveGuide':save('guide',p.guide);toast('已保存到本机');break
   case 'copyGuide':case 'copyConfig':case 'copyText':{
@@ -995,6 +1013,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey,tag=e.target.tagName
  if($('#replay')||tag==='OPTION'||tag==='SELECT'&&e.target.matches(':open'))return
+ if(ctrl&&k===','&&!dialog.open){e.preventDefault();connection();return}
  if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
  if(current.live&&!pop.matches(':popover-open')&&liveUI.key(e,k))return
  if(k==='escape'){if(pop.matches(':popover-open'))closeMenu();else if(current.kind==='settings')closeTab(current.id);else if(current.layers){if(focus)run('focus');else run('clear')}return}

@@ -386,3 +386,25 @@ button.primary:hover:not(:disabled){opacity:.87}
  }
  #uiPreset option:disabled:not(:checked){display:none}
 }
+
+body:has(#page.preferences) #head{display:none}
+#page.preferences{height:100dvh;background:var(--bar);overflow:hidden}
+.prefLayout{height:100%;width:100%;margin:0;padding:0;grid-template-columns:clamp(222px,22vw,310px) minmax(0,1fr);gap:0;align-items:stretch;user-select:text;font-size:14px}
+.prefLayout nav{position:static;overflow:auto;gap:3px;padding:14px 14px 30px;border:0}
+.prefLayout nav .return{margin:0 0 17px;color:var(--white);font-weight:550}
+.prefLayout nav button{min-height:38px;border-radius:9px;color:var(--text)}
+.prefLayout nav small{margin:18px 12px 6px;font-size:13px;font-weight:550}
+#findSetting{border-radius:22px;border:1px solid var(--outline);padding:7px 14px;background:transparent;user-select:text}
+#noSetting{padding-inline:12px;color:var(--soft)}
+.prefBody{background:var(--bg);overflow:auto;border:1px solid var(--line);border-width:1px 0 0 1px;border-radius:16px 0 0 0;padding:clamp(28px,4vw,58px) clamp(32px,5vw,88px)}
+.prefContent{max-width:850px;margin-inline:auto}
+.prefBody h2{font-size:24px;margin-bottom:22px}
+.prefBody .subtitle,.prefBody p,.prefBody small{font-size:14px;line-height:1.55}
+.prefBody h3{margin:38px 0 14px;font-size:15px}
+.prefBody .prefrow,.prefBody .prefrow>div{font-size:14px}
+.prefBody .visual{min-height:68px}
+.prefLayout :is(h2,h3,p,small,div,span,label,kbd,textarea,input,summary,button){user-select:text}
+.prefBody .agentConfig{margin-top:25px;border-top:1px solid var(--line)}
+.agentConfig summary{cursor:pointer;padding:8px 0}
+.prefBody #config{height:148px;padding:12px;resize:vertical}
+#techBody select{width:100%}

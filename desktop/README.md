@@ -40,8 +40,9 @@
 - 画完一笔，在「技法库」点「从当前图层最后一笔提取画笔」。保留颜色、笔径、参数和种子，复用时更换路径。当前支持可独立保存的程序笔刷，外部纹理资源不随配方打包。画笔菜单也能找回本标签最近选过的自存画笔。
 - 在「自动铺笔」点「存为技法」，给常用组合命名。保存过的工程在同目录的 `techniques` 下用 JSON 存放技法，未保存工程使用默认工作目录。只分享工程时，请按需一起复制这个文件夹。Agent 可以按词检索、查看参数、按原笔编号提取、试用和采用。见[技法格式和入口](../docs/KIT.md)。
 - 保存工程后点「交给 Agent」，或在画布下方输入任务并回车。默认带上工程名、当前版本和选中层编号。框选后还会带上可直接给 `preview` 的 `box` 坐标，若要限制写入范围，`apply` 可以用同一组坐标作 `within`。需要带上设置里的完整说明时点「附加工程约定」。展开「交接原文」可检查将要复制的完整内容。MCP 的根目录是**工程所在文件夹**，同一目录里的其他文件也在工具的工作范围内。建议给每个独立项目使用自己的文件夹。外部客户端自身的权限由该客户端管理。
-- 检测到支持的本机原生客户端时，可「复制并打开 Codex」或打开 Claude Code。仅在这一会话传入绘画工具配置，不改全局设置。指令复制到剪贴板，由你在终端粘贴、确认并发送。也能单独复制 TOML 或 JSON 给已有的客户端。参见 [Codex CLI](https://developers.openai.com/codex/cli/reference/)、[Codex MCP](https://developers.openai.com/codex/mcp/) 和 [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)。
-- 已验证本机 Codex 对本次生成的配置的解析，以及独立 MCP 客户端对打包引擎的实际读写。未发起计费模型会话，未在本机实跑 Claude Code 或 DSH。DSH 使用手动配置。设置中的通用 API 信息不触发模型调用。
+- 按 Ctrl + 逗号打开设置。进入「Agent 连接」选择首选客户端和接入方式，默认走 CLI。复制给 Agent 的指令包含随附引擎的 PowerShell 命令。已保存的工程附绝对路径，打开前核对版本。客户端需要有权运行该命令并访问工程。手绘、建画布和快捷操作随时可用。
+- 检测到本机 Codex、Claude Code 或 Google Antigravity CLI 时可复制并打开，由用户粘贴、确认并发送。Antigravity 识别 Windows 用户或系统 Path 中以 `Antigravity\cli\bin` 结尾的安装目录。Cursor、Gemini CLI、GitHub Copilot、DeepSeek Harness 和 OpenCode 通过复制说明交接。选择未检测到的客户端不会改开其他应用。自定义 API 只保存草稿。
+- 需要跨调用复用试画时可选 MCP。Codex 或 Claude Code 能在启动时附上本次配置，其他客户端需按各自要求导入。使用 CLI 不自动添加 MCP 服务，不改变已有的全局设置。桌面自测只核对启动参数，不发送模型请求。参见 [Codex CLI](https://developers.openai.com/codex/cli/reference/)、[Codex MCP](https://developers.openai.com/codex/mcp/) 和 [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)。
 - 编辑器中可见、空闲且没有本地修改的工程约每 1.8 秒检查一次磁盘版本。Agent 保存后会更新画布。试画、回放、后台标签和手头的未保存修改不会被自动替换。若双方都改过，另存本地副本再重新读取磁盘版本。保存前的笔迹可在「实时绘画」里看。
 
 ## 数据与界面

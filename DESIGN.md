@@ -6,6 +6,12 @@ Impasto 是无头运行、以 AI Agent 为首要使用者的可编程绘画引�
 
 本文记录产品方向。0.9 开发版支持已有 Agent 通过 Python、CLI 或 MCP 逐笔作画、观察、试画、长期改稿和分层交付。具体机制见[架构](ARCHITECTURE.md)，[验收记录](docs/ACCEPTANCE.md)汇总实测和限制。参见[第一阶段工作流](openspec/changes/define-painting-workflow/tasks.md)和[跨会话改稿](openspec/changes/simplify-painting-revisions/tasks.md)。
 
+## 桌面界面标准
+
+- 设置优先沿用 [Codex 的设置习惯](https://developers.openai.com/codex/app/settings/) 与 [Claude Code 的配置分层](https://code.claude.com/docs/en/settings)。按已有软件的熟悉操作安排入口、字号、间距和反馈。编辑器沿用专业绘画软件的工具位置，画面周围保持中性。
+- 设置独占内容区，隐藏项目栏。左侧为返回、搜索和分类，右侧显示当前项。标题 24 px，正文 14 px。允许拖选文字与复制。Ctrl + 逗号打开，Esc 返回原工作区。
+- Agent 先提供无需常驻服务的 CLI，再按需启用 MCP。明确区分本机可启动、复制到已有会话和仅保存配置。切换首选项不代表已连接，不自动发送绘画任务。
+
 ## 设计优先级
 
 **更方便地画、更方便地观察和试画、更方便地修改和持续创作。** 这三个方向贯穿整个工作流。作品由人判断，工具的价值还要看它有没有省去重复劳动，以及失误后能否低成本修正。

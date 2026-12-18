@@ -486,7 +486,15 @@ globalThis.photoMind=(()=>{
  }
  const config=p=>({mcpServers:{photomind:{command:host.python,
   args:['-I','-B','-X','utf8','-m','impasto','mcp','--root',folder(p)]}}})
- const clientNames={codex:'Codex',claude:'Claude Code'}
+ const clientNames={codex:'Codex',claude:'Claude Code',agy:'Google Antigravity'}
+ const canLaunch=name=>(host.clients||[]).some(key=>clientNames[key]===name&&(key!=='agy'||method==='cli'))
+ function cliBrief(p){
+  const quote=s=>"'"+s.replaceAll("'","''")+"'"
+  const cmd='& '+quote(host.python)+' -I -B -X utf8 -m impasto '
+  const project=p?.path
+  return (project?'用 PowerShell 查看原生工程，修改前核对 revision。':'用 PhotoMind 命令行绘画，保留 .impasto 工程。')+'\n'+
+   cmd+(project?'info '+quote(project):'--help')
+ }
  function configText(p,client){
   const cfg=config(p)
   if(client==='codex'){
@@ -499,7 +507,7 @@ globalThis.photoMind=(()=>{
   if(!idle(p)||p.external||dirty(p)){dialog.close();toast('请先同步或保存当前工程');return}
   el.disabled=true
   try{
-   await send('openClient',p,{client,brief:$('#copyText').value})
+   await send('openClient',p,{client,mcp:$('#shareMethod').value==='mcp',brief:$('#copyText').value})
    dialog.close()
    toast('已复制交接指令，在 '+clientNames[client]+' 中粘贴后确认发送')
   }catch(e){el.disabled=false;$('#shareNote').textContent=e.message}
@@ -521,26 +529,40 @@ globalThis.photoMind=(()=>{
    p.rect&&'仅改选区时，apply 的 within 取上述 box。'].filter(Boolean).join('\n')
   const summary=[title,layer&&layer.name,p.rect&&`选区 ${p.rect[2]} × ${p.rect[3]} px`].filter(Boolean).join(' · ')
   const supported=(host.clients||[]).filter(k=>clientNames[k])
-  const target=supported.find(k=>clientNames[k]===provider)??supported.find(k=>k==='codex')??supported[0]
-  const agent=provider==='Codex'?'codex':'json'
+  const target=provider?supported.find(k=>clientNames[k]===provider):supported.find(k=>k==='codex')??supported[0]
+  const agent=provider==='Codex'||(!provider&&target==='codex')?'codex':'json'
   const launch=target?ok('openClient:'+target,'复制并打开 '+clientNames[target]):''
   modal('交给 Agent',`<p>工作目录 · ${esc(folder(p))}</p>
+   <label class="row">接入方式<select id="shareMethod"><option value="cli">命令行 · CLI</option><option value="mcp">MCP</option></select></label>
    <div class="briefHead"><label for="briefTask">编辑任务</label><i class="spacer"></i>${guide?'<button data-act="appendGuide" aria-pressed="false">附加工程约定</button>':''}</div>
    <textarea class="field handoff" id="briefTask" placeholder="希望 Agent 修改哪些地方？">${esc(p.cmd||'')}</textarea>
    <details class="mcp" id="shareOriginal"><summary>交接原文 <span title="${esc(summary)}">${esc(summary)}</span></summary>
     <textarea id="copyText" class="field" readonly aria-label="将复制的完整交接指令"></textarea>
    </details>
-   <details class="mcp"><summary>本机 MCP 配置</summary>
+   <details class="mcp" id="shareMcp"><summary>本机 MCP 配置</summary>
    <label class="row">格式<select id="clientFormat"><option value="json">通用 JSON</option><option value="codex">Codex · TOML</option></select></label>
    <textarea class="field" id="config" readonly>${esc(configText(p,agent))}</textarea>
    <button data-act="copyConfig" class="chip">复制配置</button></details>
-   <p id="shareNote">${launch?'本次打开会自动带上绘画工具。请在终端粘贴指令，确认后发送。':'请将 MCP 配置和指令复制给已有的 Agent。'}工程保存后，未修改的画布会自动刷新。</p>`,
+   <p id="shareNote"></p>`,
    launch?'<button data-act="copyText">仅复制指令</button>'+launch:ok('copyText','复制交接指令'))
   const task=$('#briefTask'),add=$('[data-act="appendGuide"]')
+  const transport=$('#shareMethod')
+  transport.value=method
   const update=()=>{
    const full=add?.getAttribute('aria-pressed')==='true'
-   $('#copyText').value=[task.value.trim(),context,full&&guide].filter(Boolean).join('\n')
+   const cli=transport.value==='cli'
+   const allowLaunch=!!target&&(cli||target!=='agy')
+   const launchButton=dialog.querySelector('[data-act^="openClient:"]')
+   if(launchButton)launchButton.hidden=!allowLaunch
+   const copy=dialog.querySelector('[data-act="copyText"]')
+   copy.classList.toggle('primary',!allowLaunch)
+   copy.textContent=allowLaunch?'仅复制指令':'复制交接指令'
+   $('#shareMcp').hidden=cli
+   $('#shareNote').textContent=(cli?'指令包含本机绘画命令。':allowLaunch?'本次启动会附带 MCP 配置。':'先在客户端配置 MCP。')+
+    '复制后粘贴到'+(provider||' Agent ')+'，确认后发送。'
+   $('#copyText').value=[task.value.trim(),context,cli&&cliBrief(p),full&&guide].filter(Boolean).join('\n')
   }
+  transport.onchange=update
   task.oninput=update
   if(add)add.onclick=()=>{
    const include=add.getAttribute('aria-pressed')==='false'
@@ -902,6 +924,6 @@ globalThis.photoMind=(()=>{
  })
  return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,begin,move,finish,
   options,brushPreview,recentPens,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
-  config,configText,handoff,handle,showPanel,trial,applyTrial,poll,folder,enginePath:()=>host.python,
+  config,configText,cliBrief,canLaunch,handoff,handle,showPanel,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating))}
 })()
