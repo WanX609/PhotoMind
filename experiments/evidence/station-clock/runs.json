@@ -1,0 +1,70 @@
+{
+  "dial-en": {
+    "active_seconds": 47.5,
+    "cache_read": 96111,
+    "calls": 3,
+    "images": 1,
+    "model": "gpt-6.3-astra",
+    "output": 1163,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 3214
+  },
+  "dial-en-plan": {
+    "active_seconds": 52.8,
+    "cache_read": 121270,
+    "calls": 4,
+    "images": 1,
+    "model": "gpt-6.3-astra",
+    "output": 1242,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 3546
+  },
+  "dial-ja": {
+    "active_seconds": 45.5,
+    "cache_read": 96071,
+    "calls": 3,
+    "images": 1,
+    "model": "gpt-6.3-astra",
+    "output": 1115,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 3207
+  },
+  "dial-ja-plan": {
+    "active_seconds": 70.4,
+    "cache_read": 121186,
+    "calls": 4,
+    "images": 1,
+    "model": "gpt-6.3-astra",
+    "output": 1318,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 3580
+  },
+  "dial-zh": {
+    "active_seconds": 8.6,
+    "cache_read": 71474,
+    "calls": 3,
+    "images": 1,
+    "interrupted_seconds": 253.8,
+    "model": "gpt-6.3-astra",
+    "output": 200,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 3513,
+    "usage_incomplete": true
+  },
+  "dial-zh-plan": {
+    "active_seconds": 56.9,
+    "cache_read": 119913,
+    "calls": 4,
+    "images": 1,
+    "model": "gpt-6.3-astra",
+    "output": 1121,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 4369
+  }
+}

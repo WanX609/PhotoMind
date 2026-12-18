@@ -11,6 +11,8 @@
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
 |六轮创作 · 独立起稿与同稿接手|[12 份成稿](reports/LONG_STUDIO.md)|[long-studio](finals/long-studio/)|[过程与数据](evidence/long-studio/) · [盲看](gallery.html?blind=1#long) · [叠看底稿](gallery.html#matched)|
+|从森林到自由创作 · 五幅接力|[技法库与空库](reports/STUDIO_KIT.md)|[studio-kit](finals/studio-kit/)|[十张并排](evidence/studio-kit/overview.png) · [采用记录](evidence/studio-kit/replay.json)|
+|站台与圆钟 · 中文、英文与日文|[先写构图会改什么](reports/STATION_CLOCK.md)|[station-clock](finals/station-clock/)|[六张并排](evidence/station-clock/overview.png) · [指针端点](evidence/station-clock/hands.json)|
 |MCP 客户端、查笔与工程交接|[功能与定位](reports/NATIVE_LOOP.md)|合成探针|[旧版和 Klad](evidence/native-loop/baseline.json) · [新版](evidence/native-loop/current.json) · [画室](evidence/native-loop/studio.png)|
 |六题 · 旧版、新版、Klad|[18 份三轮画稿](reports/SIX_SCENES.md)|[six-scenes](finals/six-scenes/)|[总览](evidence/six-scenes/overview.png)|
 |同一 PNG · 自动铺笔与成本|[引擎与试稿](reports/BRUSH_LAB.md)|[brush-lab](finals/brush-lab/)|[四列对比](evidence/brush-lab/matched.png)|
