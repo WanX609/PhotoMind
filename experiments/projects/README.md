@@ -4,4 +4,14 @@
 
 解压到独立工作目录，保留关联文件和目录层次。用 Impasto 打开 `.impasto`，或用 Klad 打开 `.klad` 工程目录。多轮实验通常用 00 表示起稿，后续数字表示各轮留稿。
 
+|本机压缩包|可接着做什么|
+|---|---|
+|`long-studio.zip`|[三种题材](../reports/LONG_STUDIO.md)的第三稿接手、六轮重绘和同稿对照|
+|`night-shift.zip`|[换光追改](../reports/NIGHT_SHIFT.md)。先看 `retest/work.impasto`，撤销一次就能看到冷色稿和同一只箱子|
+|`brush-cues.zip`|[四幅灯塔](../reports/BRUSH_CUES.md)，含选择记录和原生笔迹|
+|`studio-kit.zip`|[五幅接力](../reports/STUDIO_KIT.md)，核对技法是怎样跨画面复用的|
+|`station-clock.zip`|[六幅站台](../reports/STATION_CLOCK.md)，比较无参考构图与实际指针|
+
+要保留已打包的 Klad 1.0.4 撤销记录，复制工程目录时一并保留 `.cache`。早期压缩包不一定包含历史。[实测不同复制方法](../reports/NATIVE_LOOP.md)。
+
 新实验按[归档指南](../GUIDE.md)建立工作目录。打包时一并收录工程依赖的文件，解压验证后再作为留档。早期工作目录仍在本机 `.artifacts/` 原路径。示例工程仍在 [gallery](../../gallery/)，供示例、画室和打包工具读取。

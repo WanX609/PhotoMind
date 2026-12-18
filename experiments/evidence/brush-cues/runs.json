@@ -1,0 +1,46 @@
+{
+  "cue-blind": {
+    "active_seconds": 58.9,
+    "cache_read": 147034,
+    "calls": 5,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 1256,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 4008
+  },
+  "cue-names": {
+    "active_seconds": 64.3,
+    "cache_read": 147415,
+    "calls": 5,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 1311,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 4254
+  },
+  "cue-notes": {
+    "active_seconds": 60.8,
+    "cache_read": 147683,
+    "calls": 5,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 1285,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 4160
+  },
+  "cue-numbers": {
+    "active_seconds": 63.0,
+    "cache_read": 148380,
+    "calls": 5,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 1318,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 4365
+  }
+}

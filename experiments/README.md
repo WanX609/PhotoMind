@@ -11,6 +11,8 @@
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
 |六轮创作 · 独立起稿与同稿接手|[12 份成稿](reports/LONG_STUDIO.md)|[long-studio](finals/long-studio/)|[过程与数据](evidence/long-studio/) · [盲看](gallery.html?blind=1#long) · [叠看底稿](gallery.html#matched)|
+|换回暖光，留下手提箱|[首次漏改与复测](reports/NIGHT_SHIFT.md)|[night-shift](finals/night-shift/)|[逐笔核对](evidence/night-shift/) · [叠看](gallery.html#shift)|
+|灯塔 · 看图前后选笔|[名称、描述、参数与笔迹](reports/BRUSH_CUES.md)|[brush-cues](finals/brush-cues/)|[真实笔迹](evidence/brush-cues/tips.png) · [盲看](gallery.html?blind=1#cues)|
 |从森林到自由创作 · 五幅接力|[技法库与空库](reports/STUDIO_KIT.md)|[studio-kit](finals/studio-kit/)|[十张并排](evidence/studio-kit/overview.png) · [采用记录](evidence/studio-kit/replay.json)|
 |站台与圆钟 · 中文、英文与日文|[先写构图会改什么](reports/STATION_CLOCK.md)|[station-clock](finals/station-clock/)|[六张并排](evidence/station-clock/overview.png) · [指针端点](evidence/station-clock/hands.json)|
 |MCP 客户端、查笔与工程交接|[功能与定位](reports/NATIVE_LOOP.md)|合成探针|[旧版和 Klad](evidence/native-loop/baseline.json) · [新版](evidence/native-loop/current.json) · [画室](evidence/native-loop/studio.png)|

@@ -1,0 +1,26 @@
+{
+  "names": {
+    "A": "watercolor",
+    "B": "dry_knife",
+    "C": "ridged_oil",
+    "D": "ink"
+  },
+  "notes": {
+    "A": "半透明，边缘积色并带轻微不规则水痕",
+    "B": "扁而干，刷丝形成零碎断口",
+    "C": "带高低明暗的纤维，模拟油彩嵴",
+    "D": "实色圆头，边缘硬，末端收细"
+  },
+  "numbers": {
+    "A": "shape=round opacity=0.58 flow=0.32 hardness=0.65 aspect=1.0 grain=0.38 wet=0.29 taper=0.0 relief=0.0 wicking=0.94 pooling=0.92",
+    "B": "shape=tip opacity=1.0 flow=0.61 hardness=1.0 aspect=1.0 grain=0.92 wet=0.0 taper=0.0 relief=0.0 wicking=0.0 pooling=0.0",
+    "C": "shape=fiber opacity=1.0 flow=0.78 hardness=0.93 aspect=0.83 grain=0.1 wet=0.21 taper=0.0 relief=0.78 wicking=0.0 pooling=0.0",
+    "D": "shape=round opacity=1.0 flow=1.0 hardness=0.96 aspect=1.0 grain=0.0 wet=0.0 taper=0.11 relief=0.0 wicking=0.0 pooling=0.0"
+  },
+  "blind": {
+    "A": "?",
+    "B": "?",
+    "C": "?",
+    "D": "?"
+  }
+}

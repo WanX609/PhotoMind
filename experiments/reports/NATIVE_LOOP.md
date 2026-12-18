@@ -1,5 +1,7 @@
 # Impasto 与 Klad 的 Agent 接口实测
 
+[实际画师接手三幅画](LONG_STUDIO.md) · [换回暖光，保留新画的提箱](NIGHT_SHIFT.md) · [试笔图影响选笔吗](BRUSH_CUES.md)
+
 ## 更新后的同题复测
 
 |实测项目|Impasto 旧版默认|新版默认|新版完整|Klad 1.0.4|
