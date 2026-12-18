@@ -30,7 +30,7 @@
   assert(!log.initialAssets.some(s=>/replay|art.webp/.test(s))&&!log.home.worker,'non-lazy home')
   await capture('home')
   act('settings')
-  assert(!head.offsetHeight&&getComputedStyle($('.subtitle')).userSelect==='text','selectable settings')
+  assert(!head.offsetHeight&&getComputedStyle($('.prefTitle h2')).userSelect==='text','selectable settings')
   await capture('settings-appearance')
   act('section:agents')
   const change=(id,value)=>{const node=$(id);node.value=value;node.dispatchEvent(new Event('change'))}

@@ -252,7 +252,6 @@ button.primary:hover:not(:disabled){opacity:.87}
 .prefLayout .return{margin-top:35px;color:var(--soft)}
 .prefBody h3{font-size:14px;font-weight:600;margin:30px 0 12px;color:var(--white)}
 .prefBody p{color:var(--soft);font-size:13px}
-.prefBody .subtitle{margin-top:-14px}
 .prefBody label{font-size:13px;display:block;color:var(--ink)}
 .prefBody label input:not([type=checkbox]){display:block;width:100%;padding:10px;margin:6px 0 12px;background:var(--surface);border:1px solid var(--outline)}
 .prefBody .prefrow{font-size:14px;min-height:58px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:10px}
@@ -392,13 +391,12 @@ body:has(#page.preferences) #head{display:none}
 .prefLayout nav{position:static;overflow:auto;gap:3px;padding:14px 14px 30px;border:0}
 .prefLayout nav .return{margin:0 0 17px;color:var(--white);font-weight:550}
 .prefLayout nav button{min-height:38px;border-radius:9px;color:var(--text)}
-.prefLayout nav small{margin:18px 12px 6px;font-size:13px;font-weight:550}
-#findSetting{border-radius:22px;border:1px solid var(--outline);padding:7px 14px;background:transparent;user-select:text}
+#findSetting{margin-bottom:16px;border-radius:22px;border:1px solid var(--outline);padding:7px 14px;background:transparent;user-select:text}
 #noSetting{padding-inline:12px;color:var(--soft)}
 .prefBody{background:var(--bg);overflow:auto;border:1px solid var(--line);border-width:1px 0 0 1px;border-radius:16px 0 0 0;padding:clamp(28px,4vw,58px) clamp(32px,5vw,88px)}
 .prefContent{max-width:850px;margin-inline:auto}
 .prefBody h2{font-size:24px;margin-bottom:22px}
-.prefBody .subtitle,.prefBody p,.prefBody small{font-size:14px;line-height:1.55}
+.prefBody p,.prefBody small{font-size:14px;line-height:1.55}
 .prefBody h3{margin:38px 0 14px;font-size:15px}
 .prefBody .prefrow,.prefBody .prefrow>div{font-size:14px}
 .prefBody .visual{min-height:68px}
@@ -406,18 +404,28 @@ body:has(#page.preferences) #head{display:none}
 .prefBody #config{height:148px;padding:12px;resize:vertical}
 #techBody select{width:100%}
 
-.apiJump{margin-top:22px;padding:8px 0}
-.apiTitle{margin-top:34px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.apiTitle h3{margin:0}
-.apiTitle button{border-radius:18px;padding-inline:15px}
+.prefTitle{justify-content:space-between;flex-wrap:wrap;margin-bottom:22px}
+.prefTitle h2,.configTitle h3{margin:0}
+.prefTitle button{border-radius:18px;padding-inline:15px}
+.prefContent>.prefTitle+h3{margin-top:0}
+.prefContent>.prefrow,.prefBody .visual{min-height:56px}
+.prefLayout nav button{white-space:normal;height:auto;text-align:start}
+.prefLayout nav button,.prefBody h2,.prefBody .visual>div:first-child{overflow-wrap:anywhere}
+.prefBody .visual{flex-wrap:wrap}
+.prefBody .visual.apiItem{flex-wrap:nowrap;padding-block:14px}
+.apiItem .apiBadge,.prefBody input[type=checkbox]{flex:none}
+.apiItem .row:last-child,.prefTitle button,.prefBody .themes{max-width:100%}
+.apiItem>div:last-child{flex-wrap:wrap;justify-content:flex-end}
+#apiList{border-top:1px solid var(--line)}
+.configTitle{margin:27px 0 12px}
 .apiItem>div:first-child{min-width:0}
 .apiItem>div:last-child{flex:none}
 .apiItem .apiBadge{font-size:12px;margin:0;background:var(--field);padding:2px 9px;border-radius:14px}
 .apiEmpty{padding:24px 0;color:var(--soft)}
-.apiHint{padding:13px 0;color:var(--dim)}
 #dialog .clearKey{display:flex;align-items:center;gap:8px}
 #dialog .clearKey input{width:auto}
 .apiModel{display:flex;align-items:flex-end;gap:9px}
 .apiModel button{height:42px}
 #modelChoices{margin-top:10px}
-#apiMessage{user-select:text;min-height:40px;margin-bottom:0}
+#apiMessage{user-select:text;margin-bottom:0}
+#apiMessage:empty{display:none}

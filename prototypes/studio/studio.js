@@ -78,7 +78,7 @@ function applyPalette(){
  style.setProperty('--type-ui',fg)
 }
 function visualSettings(modes){
- const row=(name,note,widget)=>`<div class="prefrow visual"><div>${name}<small>${note}</small></div>${widget}</div>`
+ const row=(name,note,widget)=>`<div class="prefrow visual"><div title="${esc(note)}">${name}</div>${widget}</div>`
  const colors=palette()
  const preset=Object.keys(palettes).find(k=>String(palettes[k][document.documentElement.dataset.theme])===String(colors))||'custom'
  const select=(id,title,items,value)=>`<select id="${id}" aria-label="${title}">${Object.entries(items).map(([k,label])=>`<option value="${k}" ${k===value?'selected':''} ${k==='custom'?'disabled':''}>${label}</option>`).join('')}</select>`
@@ -88,7 +88,7 @@ function visualSettings(modes){
   ['强调色','背景','前景'].map((name,i)=>row(name,['用于连接状态和选中控件。','应用内容和面板的底色。','主要文字和图标的颜色。'][i],
    `<div class="uiColor"><input type="color" aria-label="选择${name}" value="${colors[i]}"><input type="text" spellcheck="false" aria-label="${name}色值" maxlength="7" value="${colors[i]}"></div>`)).join('')+
   row('字体','用于菜单和界面文字。',select('uiFont','字体',Object.fromEntries(uiFonts.map(f=>[f,f])),read('uiFont')))+
-  '<div class="uiReset"><button id="uiReset">恢复当前配色和字体</button></div></div>'
+  '<div class="uiReset"><button id="uiReset">恢复默认</button></div></div>'
 }
 function bindVisualSettings(){
  const refresh=()=>{applyPalette();settingsPage()}
@@ -692,7 +692,7 @@ async function renderConnections(){
    <small class="cut">${esc(r.model)} · ${esc(r.url)}</small></div>
    <div class="row">${i?'<button class="chip" data-use>设为默认</button>':''}
    <button data-edit>编辑</button><button class="square" title="删除" aria-label="删除配置" data-delete>${icon('trash',16)}</button></div>
-  </div>`).join('')||'<div class="apiEmpty">还没有 API 配置。添加后可以在这里编辑名称、地址和模型。</div>'
+  </div>`).join('')||'<div class="apiEmpty">暂无配置</div>'
   if(legacy)host.insertAdjacentHTML('beforeend','<button class="chip" id="importDraft">继续填写旧版草稿</button>')
   if(legacy)$('#importDraft').onclick=()=>editConnection({url:read('url'),model:read('model'),legacy:true})
   $$('.apiItem').forEach((el,i)=>{
@@ -713,17 +713,17 @@ async function renderConnections(){
 }
 function editConnection(r={}){
  modal(r.id?'编辑 API 配置':'添加 API 配置',
-  input('apiName','配置名称',r.name||'','text','autofocus maxlength="64" placeholder="例如，工作室"')+
+  input('apiName','配置名称',r.name||'','text','autofocus maxlength="64" placeholder="工作室"')+
   input('apiUrl','基础地址',r.url||'','url','placeholder="https://api.openai.com/v1" autocomplete="off"')+
-  (desktop?input('apiKey','API 密钥','','password',`autocomplete="new-password" placeholder="${r.hasKey?'已保存，留空保持不变':'本地服务可留空'}"`)+
-   (r.hasKey?'<label class="row clearKey"><input type="checkbox" id="clearKey">移除已保存的密钥</label>':''):'')+
+  (desktop?input('apiKey','API 密钥','','password',`autocomplete="new-password" placeholder="${r.hasKey?'留空保留原密钥':'本地服务可留空'}"`)+
+   (r.hasKey?'<label class="row clearKey"><input type="checkbox" id="clearKey">清除密钥</label>':''):'')+
   '<div class="apiModel">'+input('apiModel','模型 ID',r.model||'','text','maxlength="256" placeholder="输入模型 ID"')+
-  (desktop?'<button type="button" class="chip" id="getModels">获取模型</button>':'')+'</div>'+
+  (desktop?'<button type="button" class="chip" id="getModels" title="向此地址发送密钥以获取模型列表">获取模型</button>':'')+'</div>'+
   '<select id="modelChoices" aria-label="可用模型" hidden></select><p id="apiMessage" role="status"></p>',
   ok('storeApi','保存'))
  const form=$('#apiName'),key=$('#apiKey'),clear=$('#clearKey'),message=$('#apiMessage')
  const picker=$('#modelChoices'),model=$('#apiModel'),fetch=$('#getModels'),submit=$('[data-act=storeApi]')
- const hint=desktop?'保存只写入本机。获取模型会向上方地址发送密钥，读取 /models。':'网页版仅保存名称、地址和模型。请在桌面版配置密钥。'
+ const hint=desktop?'':'密钥仅在桌面版可用。'
  message.textContent=hint
  function reset(){
   picker.hidden=true
@@ -758,14 +758,14 @@ function editConnection(r={}){
     if(r.legacy){save('url','');save('model','')}
     if(form.isConnected&&dialog.open)dialog.close()
     if($('#apiList'))await renderConnections()
-    toast('配置已保存');return
+    return
    }
    if(!form.isConnected||!dialog.open)return
    picker.replaceChildren(new Option('选择模型（'+result.length+'）',''),...result.map(s=>new Option(s,s)))
    picker.hidden=false
    if(result.includes(model.value))picker.value=model.value
    else if(result.length===1)picker.value=model.value=result[0]
-   message.textContent='已连接。可以选择模型或手动填写 ID。'
+   message.textContent=''
   }catch(e){message.textContent=e.message}
   finally{controls.forEach(n=>n.disabled=false)}
  }
@@ -786,37 +786,29 @@ function settingsPage(){
  <span>${title}${appearance===k?icon('check',16):''}</span></button>`).join('')
  let content=''
  if(tab==='appearance'){
-  content=`<p class="subtitle">更改界面配色，画稿本身的颜色保持不变。</p>
-   ${visualSettings(modes)}
-   <h3>编辑器</h3><label class="prefrow">默认显示画布下方的指令栏<input type="checkbox" id="prefBar" ${!hideBar?'checked':''}></label>
-   <label class="prefrow">默认显示右侧属性与图层<input type="checkbox" id="prefSide" ${showSide?'checked':''}></label>`
+  content=`${visualSettings(modes)}
+   <h3>编辑器</h3><label class="prefrow">显示画布指令栏<input type="checkbox" id="prefBar" ${!hideBar?'checked':''}></label>
+   <label class="prefrow">显示属性与图层<input type="checkbox" id="prefSide" ${showSide?'checked':''}></label>`
  }else if(tab==='agents'){
   const project=tabs.find(x=>x.id===p.returnTo)
   const client=provider==='Codex'?'codex':'json'
   const config=desktop?desktop.configText(project,client):JSON.stringify({mcpServers:{photomind:{command:'impasto',args:['mcp','--root','.']}}},null,2)
   const cli=desktop?desktop.cliBrief(project):'impasto --help'
   const automatic=desktop?.canLaunch(provider)
-  content=`<p class="subtitle">把绘画任务交给你正在使用的 Agent。</p>
-   <h3>首选 Agent</h3>
-   <div class="prefrow visual"><div>客户端<small>${automatic?'可从已保存的工程打开本机客户端。':method==='cli'?'在已有会话中使用 CLI，需要终端权限。':'在客户端中配置 MCP。'}</small></div>
+  content=`<div class="prefrow visual"><div>首选 Agent${automatic?'<small>可直接打开</small>':''}</div>
    <select id="prefAgent" aria-label="首选 Agent"><option value="">不指定</option>${agents.map(name=>`<option ${provider===name?'selected':''}>${name}</option>`).join('')}</select></div>
-   <div class="prefrow visual"><div>接入方式<small>在「交给 Agent」中可以临时切换。</small></div>
+   <div class="prefrow visual"><div>接入方式</div>
    <select id="prefMethod" aria-label="接入方式"><option value="cli">CLI</option><option value="mcp" ${method==='mcp'?'selected':''}>MCP</option></select></div>
-   <h3>${method==='cli'?'CLI':'MCP 配置'}</h3>
-   <p>${method==='cli'?(desktop?'把下面的说明和绘画要求一起发给 Agent。使用随附的绘画引擎，无需启动服务。':'网页预览使用示例命令，需要先安装 impasto。'):'用于持续调用绘画工具和反复试画。'+(desktop&&client==='codex'?'Codex 使用 TOML。':'通用 JSON 模板，按客户端要求导入。')}</p>
+   <div class="configTitle row"><h3>${method==='cli'?'PowerShell':desktop&&client==='codex'?'TOML':'JSON'}</h3>
+    <i class="spacer"></i><button class="chip" data-act="copyConfig">${icon('copy',15)}复制</button></div>
    <textarea id="config" class="field" readonly aria-label="接入说明">${esc(method==='cli'?cli:config)}</textarea>
-   <div class="row"><i class="spacer"></i><button class="chip" data-act="copyConfig">${icon('copy',15)}${method==='cli'?'复制说明':'复制配置'}</button></div>
-   <button data-act="section:api" class="apiJump">管理 API 配置 ${icon('right',14)}</button>`
+   `
  }else if(tab==='api'){
-  content=`<p class="subtitle">管理兼容 OpenAI 的服务。配置仅保存在本机。</p>
-   <div class="apiTitle row"><h3>我的配置</h3><i class="spacer"></i><button class="primary" id="addApi">${icon('plus',15)}添加配置</button></div>
-   <section id="apiList"></section>
-   <p class="apiHint">${desktop?'密钥由 Windows 当前账户加密。可获取模型列表，暂不自动发送绘画任务。':'网页预览只保存配置资料。密钥和模型列表请在桌面版管理。'}</p>`
+  content='<section id="apiList"></section>'
  }else if(tab==='brief'){
-  content=`<p class="subtitle">给外部 Agent 的工程说明。按需复制，保存在本机，不会自动发送。</p>
-    <h3>创建、接手与交付</h3><textarea class="field" id="guide" aria-label="工程约定" maxlength="5000">${esc(p.guide)}</textarea>
+  content=`<textarea class="field" id="guide" aria-label="工程约定" maxlength="5000">${esc(p.guide)}</textarea>
     <div class="row"><button data-act="defaultGuide">恢复默认</button><i class="spacer"></i>
-    <button data-act="copyGuide">${icon('copy',15)}复制</button>${ok('saveGuide','保存约定')}</div>`
+    <button data-act="copyGuide">${icon('copy',15)}复制</button>${ok('saveGuide','保存')}</div>`
  }else{
   const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
     '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['平移画布','空格 + 拖动'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
@@ -828,8 +820,9 @@ function settingsPage(){
  page.innerHTML=`<div class="prefLayout"><nav>
  <button class="return" data-act="close:${p.id}">${icon('back')}返回应用</button>
  <input id="findSetting" type="search" placeholder="搜索设置" aria-label="搜索设置">
- <small>应用</small>${nav}<p id="noSetting" hidden>没有匹配的设置</p></nav>
- <section class="prefBody"><div class="prefContent"><h2>${pages[tab][1]}</h2>${content}</div></section></div>`
+ ${nav}<p id="noSetting" hidden>没有匹配的设置</p></nav>
+ <section class="prefBody"><div class="prefContent"><div class="prefTitle row"><h2>${pages[tab][1]}</h2>
+ ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>${content}</div></section></div>`
  const search=$('#findSetting')
  const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作'}
  search.oninput=()=>{
