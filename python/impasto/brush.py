@@ -5,10 +5,11 @@ from __future__ import annotations
 import base64
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 from PIL import Image, ImageColor, ImageOps
@@ -147,9 +148,12 @@ class Brush:
 
     @classmethod
     def preset(cls, name: str, **changes) -> Brush:
-        if name not in PRESETS:
-            raise ValueError(f"Unknown preset {name!r}. Available: {', '.join(PRESETS)}")
-        return PRESETS[name].with_settings(**changes)
+        if name not in _PRESETS:
+            raise ValueError(f"Unknown preset {name!r}. Available: {', '.join(_PRESETS)}")
+        value = _PRESETS[name]
+        if isinstance(value, _GeneratedTip):
+            value = _PRESETS[name] = value.make()
+        return value.with_settings(**changes)
 
     def with_settings(self, **changes) -> Brush:
         """Return a modified copy without changing earlier marks."""
@@ -306,7 +310,12 @@ def _fan():
     )
 
 
-PRESETS = {
+@dataclass(frozen=True)
+class _GeneratedTip:
+    make: Callable[[], Brush]
+
+
+_PRESETS = {
     "ridged_oil": Brush(
         shape="fiber",
         follow=True,
@@ -369,7 +378,7 @@ PRESETS = {
         pressure_flow=0.71,
         depletion=0.36,
     ),
-    "fan": _fan(),
+    "fan": _GeneratedTip(_fan),
     "wet_push": Brush(
         shape="fiber",
         follow=True,
@@ -431,7 +440,7 @@ PRESETS = {
         pressure_size=0.55,
         pressure_flow=0.66,
     ),
-    "dry_knife": _dry_knife(),
+    "dry_knife": _GeneratedTip(_dry_knife),
     "gouache": Brush(
         shape="fiber",
         follow=True,
@@ -479,7 +488,7 @@ PRESETS = {
         pressure_flow=0.6,
         pressure_size=0.42,
     ),
-    "satin": _satin(),
+    "satin": _GeneratedTip(_satin),
     "glaze": Brush(
         hardness=0,
         flow=0.09,
@@ -537,6 +546,26 @@ PRESETS = {
     "scatter": Brush(scatter=1.85, jitter=0.75, spacing=0.86, tips=3, variation=0.41, aspect=0.48),
     "eraser": Brush(mode="erase", hardness=0.89),
 }
+
+
+def preset_names():
+    """A live view of names, without constructing unused bitmap tips."""
+    return _PRESETS.keys()
+
+
+if TYPE_CHECKING:
+    PRESETS: dict[str, Brush]
+
+
+def __getattr__(name):
+    # Explicitly requesting the public dictionary still returns a normal, mutable
+    # dict of Brush objects in declaration order. Engine callers need only a name.
+    if name != "PRESETS":
+        raise AttributeError(name)
+    for key in _PRESETS:
+        Brush.preset(key)
+    globals()["PRESETS"] = _PRESETS
+    return _PRESETS
 
 
 @dataclass(frozen=True)

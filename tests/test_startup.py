@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from textwrap import dedent
 
 
 def test_lightweight_cli_imports():
@@ -29,3 +30,35 @@ def test_lazy_public_exports():
         assert getattr(impasto, name) is getattr(impasto, name)
     assert impasto.Canvas.__name__ == "Canvas"
     assert impasto.geometry.__name__ == "impasto.geometry"
+
+
+def test_listing_tools_does_not_construct_generated_brushes():
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            dedent("""
+            from unittest.mock import patch
+            import numpy as np
+            with patch.object(np, "mgrid", None):
+                from impasto import Brush, Canvas
+                from impasto.bridge import compact_reference
+                from impasto.brush import preset_names
+                names = list(preset_names())
+                assert compact_reference()["brushes"] == sorted(names)
+                c = Canvas(24, 16)
+                c.stroke([[6, 6], [19, 9]], "red", 4)
+                assert c.sample(8, 6)[0] > 0
+
+            fan = Brush.preset("fan")
+            assert fan.tip and fan is Brush.preset("fan")
+            from impasto import PRESETS
+            assert isinstance(PRESETS, dict) and list(PRESETS) == names
+            assert fan is PRESETS["fan"]
+            assert all(isinstance(b, Brush) for b in PRESETS.values())
+            PRESETS["custom"] = fan
+            assert Brush.preset("custom") is fan
+            """),
+        ],
+        check=True,
+    )

@@ -1,7 +1,7 @@
 """Box-select editable paths, inspect them in context and try reversible changes."""
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from .document import ConflictError
 
@@ -100,6 +100,8 @@ class Focus:
         overview = c.image(max_side=size)
         w, h = overview.size
         x, y, r, b = self.box
+        from PIL import ImageDraw
+
         ImageDraw.Draw(overview).rectangle(
             (
                 int(x * w / c.width),

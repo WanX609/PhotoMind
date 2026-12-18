@@ -13,7 +13,7 @@ from pathlib import Path, PureWindowsPath
 
 import numpy as np
 
-from .brush import PRESETS, Brush
+from .brush import Brush, preset_names
 from .canvas import Canvas, _box
 from .document import ConflictError
 from .files import FORMATS
@@ -93,7 +93,7 @@ def compact_reference():
     return {
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
-        "brushes": sorted(PRESETS),
+        "brushes": sorted(preset_names()),
         "help": "Topics: method, brush, path, trials, revisions, techniques, guides or guide:oil. full=true lists signatures.",
     }
 
@@ -101,7 +101,7 @@ def compact_reference():
 def _unknown_topic(name, topics):
     choices = sorted(
         {n for n in dir(Canvas) if not n.startswith("_") and callable(getattr(Canvas, n))}
-        | set(PRESETS)
+        | set(preset_names())
     )
     suggestions = {n: f"guide:{n}" for n in guide_topics()}
     if not name.startswith("guide:"):
@@ -178,7 +178,7 @@ def reference(*topics, root=None):
                 }
                 continue
             if name == "brushes":
-                details[name] = sorted(PRESETS)
+                details[name] = sorted(preset_names())
                 continue
             if name in ("index", "path"):
                 details[name] = compact_reference() if name == "index" else _UNITS
@@ -233,8 +233,8 @@ def reference(*topics, root=None):
                     details[name] = _unknown_topic(name, topics)
                 continue
             entry = {}
-            if name in PRESETS:
-                entry["brush"] = json.loads(PRESETS[name].settings())
+            if name in preset_names():
+                entry["brush"] = json.loads(Brush.preset(name).settings())
             fn = getattr(Canvas, name, None)
             if inspect.isfunction(fn) or inspect.ismethod(fn):
                 sig = inspect.signature(fn)
@@ -255,7 +255,7 @@ def reference(*topics, root=None):
     return {
         **({"painting_guide": guide} if guide else {}),
         "actions": actions,
-        "brushes": sorted(PRESETS),
+        "brushes": sorted(preset_names()),
         "guides": "Use topics guides for the index or guide:oil for one optional note.",
         "units": _UNITS,
         "layer_options": [

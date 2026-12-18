@@ -19,7 +19,6 @@ from .overpaint import coverage, plan
 from .paint_tools import brush_sheet, parallel_path
 from .render import pixels
 from .search import find_marks
-from .selection_preview import selection_sheet
 from .tones import swatches
 
 
@@ -523,6 +522,8 @@ class Canvas(Drawing):
         Numbers identify source paths, even if masked or covered. All panels share the
         same canvas box (default full canvas). Returns a detached Pillow RGBA image.
         """
+        from .selection_preview import selection_sheet
+
         self._idle()
         return selection_sheet(self, q, _box(box, self.size), indices, variants, max_side)
 

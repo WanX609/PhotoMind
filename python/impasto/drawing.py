@@ -10,7 +10,7 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 
 from ._native import Surface
 from .brush import Brush
@@ -942,7 +942,7 @@ class Drawing(Document):
             if u <= x or v <= y:
                 raise ValueError("empty selection")
             mask = Image.new("L", self.size)
-            ImageDraw.Draw(mask).rectangle((x, y, u - 1, v - 1), fill=255)
+            mask.paste(255, (x, y, u, v))
         current = mask_bytes(mask, self.size)
         if current is not None and previous is not None:
             current = (

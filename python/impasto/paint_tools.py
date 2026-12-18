@@ -3,7 +3,7 @@
 from itertools import islice
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from .geometry import path as parse_path
 
@@ -52,6 +52,8 @@ def brush_sheet(doc, path, color, size, brushes, box, max_side, layer, seed):
     sheet = Image.new(
         "RGBA", (cols * stride - 4, ((len(choices) + cols) // cols) * (h + 23)), "#1e2838"
     )
+    from PIL import ImageDraw
+
     draw = ImageDraw.Draw(sheet)
 
     def panel(i, label, im):

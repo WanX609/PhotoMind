@@ -1,7 +1,6 @@
 """Shared file types and atomic publication without loading the painting engine."""
 
 import os
-import tempfile
 from pathlib import Path
 
 FORMATS = {
@@ -18,6 +17,8 @@ FORMATS = {
 
 def publish(path, write, overwrite):
     """Publish a finished file. Exclusive creation must also win a concurrent race."""
+    import tempfile
+
     if type(overwrite) is not bool:
         raise TypeError("overwrite must be bool")
     if not overwrite and path.exists():
