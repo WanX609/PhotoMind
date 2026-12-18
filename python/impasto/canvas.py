@@ -85,38 +85,47 @@ class Snapshot:
             raise ValueError("canvas sizes differ")
         return np.abs(self.read(box).astype("i2") - other.read(box)).astype("u1")
 
+    def _compare(self, other, area, within=None, tolerance=0, *, details=False):
+        count, inside, peak, bounds, regions = self._surface.differences(
+            other._surface, area, within or area, tolerance, details, self.parallel
+        )
+        report = {"count": count, "bounds": bounds, "max_delta": peak}
+        if within is not None:
+            report.update(inside=inside, outside=count - inside)
+        return report, regions
+
     def changes(self, other, box=None, *, within=None, translate=None, tolerance=0):
         """Compare RGBA8. For a move, shift this image with transparent padding and premultiply both."""
         if self.size != other.size:
             raise ValueError("canvas sizes differ")
         if type(tolerance) is not int or not 0 <= tolerance <= 255:
             raise ValueError("tolerance must be an integer in [0,255]")
-        if translate is not None:
-            dx, dy = translate
-            if type(dx) is not int or type(dy) is not int:
-                raise ValueError("translation must be two integer pixels")
-        x, y, r, b = _box(box, self.size)
+        area = _box(box, self.size)
         if within is not None:
-            u, v, right_edge, bottom_edge = _box(within, self.size)
+            within = _box(within, self.size)
+            u, v, right_edge, bottom_edge = within
+        if translate is None:
+            return self._compare(other, area, within, tolerance)[0]
+        dx, dy = translate
+        if type(dx) is not int or type(dy) is not int:
+            raise ValueError("translation must be two integer pixels")
+        x, y, r, b = area
         inside = 0
         count = peak = 0
         left, top, right, bottom = r, b, x, y
         for j in range(y, b, 128):
             end = min(j + 128, b)
-            if translate is None:
-                delta = self.diff(other, (x, j, r, end))
-            else:
-                actual = other.read((x, j, r, end)).astype("i4")
-                expected = np.zeros_like(actual)
-                l, t = max(x, dx), max(j, dy)
-                u1, v1 = min(r, self.size[0] + dx), min(end, self.size[1] + dy)
-                if l < u1 and t < v1:
-                    expected[t - j : v1 - j, l - x : u1 - x] = self.read(
-                        (l - dx, t - dy, u1 - dx, v1 - dy)
-                    )
-                for rgba in (actual, expected):
-                    rgba[:, :, :3] = (rgba[:, :, :3] * rgba[:, :, 3:] + 127) // 255
-                delta = np.abs(actual - expected)
+            actual = other.read((x, j, r, end)).astype("i4")
+            expected = np.zeros_like(actual)
+            l, t = max(x, dx), max(j, dy)
+            u1, v1 = min(r, self.size[0] + dx), min(end, self.size[1] + dy)
+            if l < u1 and t < v1:
+                expected[t - j : v1 - j, l - x : u1 - x] = self.read(
+                    (l - dx, t - dy, u1 - dx, v1 - dy)
+                )
+            for rgba in (actual, expected):
+                rgba[:, :, :3] = (rgba[:, :, :3] * rgba[:, :, 3:] + 127) // 255
+            delta = np.abs(actual - expected)
             peak = max(peak, int(delta.max()))
             changed = (delta > tolerance).any(axis=2) if tolerance else delta.any(axis=2)
             n = int(np.count_nonzero(changed))
@@ -604,12 +613,15 @@ class Canvas(Drawing):
         key = self.layer_id(layer, revision=revision)
         return self.snapshot(layer=key, only=only, revision=revision).read()[:, :, 3].copy()
 
-    def look(self, *boxes, size=384, grid=0):
-        """Return one overview and up to four enlarged crops, labeled in canvas pixels.
-        Optional grid spacing is in canvas units. The original stays untouched."""
+    def look(self, *boxes, size=384, grid=0, since=None, mode="color"):
+        """Overview and up to four crops in canvas pixels. Modes: color, gray, values, mirror.
+
+        since=revision shows exact changed-pixel count and up to two before/after details.
+        Optionally supply your own boxes instead. Only the observation is transformed.
+        """
         from .look import look
 
-        return look(self, *boxes, size=size, grid=grid)
+        return look(self, *boxes, size=size, grid=grid, since=since, mode=mode)
 
     def try_edit(self, paint, *, keep=None, box=None, size=384, label="Trial"):
         """Run paint(draft) once inside a detached edit. Return before/after/difference.
@@ -642,18 +654,22 @@ class Canvas(Drawing):
         return self.version
 
     def save(self, path, *, feedback=None, since=None, size=384):
-        """Save once. Optional 'preview' or 'changes' returns a PIL image.
-        For changes, since defaults to the parent revision. No image work by default."""
+        """Save once. Optional preview, changes or look returns a detached PIL image.
+        A look compares with the parent by default, or shows the first canvas on its own."""
         self._idle()
-        if feedback not in (None, "preview", "changes") or (
-            since is not None and feedback != "changes"
+        if feedback not in (None, "preview", "changes", "look") or (
+            since is not None and feedback not in ("changes", "look")
         ):
-            raise ValueError("use feedback='preview' or 'changes'; since requires changes")
+            raise ValueError("use preview, changes or look; since requires changes or look")
         result = None
         if feedback == "preview":
             result = self.image(max_side=size)
         elif feedback == "changes":
             result = self.review_changes(since, max_side=size)[1]
+        elif feedback == "look":
+            result = self.look(
+                size=size, since=since if since is not None else self._history[self.version].parent
+            )
         super().save(path)
         return result
 

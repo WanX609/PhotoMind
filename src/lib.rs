@@ -1,5 +1,6 @@
 mod brush;
 mod color;
+mod observe;
 mod region;
 mod surface;
 
@@ -133,6 +134,44 @@ impl Surface {
         // a second full-frame Rust Vec before converting to Python.
         PyBytes::new_with(py, bytes, |out| {
             py.allow_threads(|| self.pixels_into(rect, linear, parallel, out));
+            Ok(())
+        })
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn differences(
+        &self,
+        py: Python<'_>,
+        other: &Self,
+        area: Rect,
+        within: Rect,
+        tolerance: u8,
+        details: bool,
+        parallel: bool,
+    ) -> PyResult<observe::Comparison> {
+        check(
+            (self.w, self.h) == (other.w, other.h),
+            "canvas sizes differ",
+        )?;
+        check(
+            valid(self, area) && valid(self, within),
+            "invalid comparison bounds",
+        )?;
+        Ok(py.allow_threads(|| self.compare(other, area, within, tolerance, details, parallel)))
+    }
+    fn overview<'py>(
+        &self,
+        py: Python<'py>,
+        area: Rect,
+        size: (usize, usize),
+        parallel: bool,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        check(valid(self, area), "invalid overview bounds")?;
+        check(
+            size.0 > 0 && size.1 > 0 && size.0 <= area.2 - area.0 && size.1 <= area.3 - area.1,
+            "overview must reduce the source",
+        )?;
+        PyBytes::new_with(py, size.0 * size.1 * 4, |out| {
+            py.allow_threads(|| self.overview_into(area, size, parallel, out));
             Ok(())
         })
     }

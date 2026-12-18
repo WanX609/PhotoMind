@@ -1,0 +1,92 @@
+{
+  "repeats": 5,
+  "cases": [
+    {
+      "scene": "sparse",
+      "size": [
+        8192,
+        4608
+      ],
+      "compare_ms": 0.26,
+      "look_ms": 2.265,
+      "change": {
+        "count": 2488,
+        "bounds": [
+          35,
+          30,
+          8169,
+          4592
+        ],
+        "max_delta": 255
+      },
+      "detail_sha256": "556ae266e63e9d7fe007eed441d56905c9144ef72b957054a8afae325f705d03",
+      "sheet_size": [
+        1128,
+        372
+      ],
+      "auto_ms": 4.504,
+      "auto_size": [
+        1128,
+        744
+      ]
+    },
+    {
+      "scene": "opaque",
+      "size": [
+        3840,
+        2160
+      ],
+      "compare_ms": 0.301,
+      "look_ms": 8.231,
+      "change": {
+        "count": 2482,
+        "bounds": [
+          35,
+          30,
+          3817,
+          2144
+        ],
+        "max_delta": 113
+      },
+      "detail_sha256": "93cdf508439820d04d286c698dd824f78ba3668bca6c2c55a3b754b2e5cf9d5a",
+      "sheet_size": [
+        1128,
+        372
+      ],
+      "auto_ms": 87.298,
+      "auto_size": [
+        1128,
+        744
+      ]
+    },
+    {
+      "scene": "sheets",
+      "size": [
+        2048,
+        1536
+      ],
+      "compare_ms": 0.317,
+      "look_ms": 34.645,
+      "change": {
+        "count": 2488,
+        "bounds": [
+          35,
+          30,
+          2025,
+          1520
+        ],
+        "max_delta": 199
+      },
+      "detail_sha256": "a188380511b7f19d392239682f29139a194607e6a838c4af8e65ec3e559ad3a1",
+      "sheet_size": [
+        1128,
+        372
+      ],
+      "auto_ms": 83.969,
+      "auto_size": [
+        1128,
+        744
+      ]
+    }
+  ]
+}

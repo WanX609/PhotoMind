@@ -56,6 +56,10 @@ c.save("sky.impasto")
 
 ## 连续改稿
 
+保存时传 `c.save("art.impasto", feedback="look", since=v).save("review.png")` 可一次看到全图、改动位置和局部前后图。默认跟父版本比较。只看不存用 `c.look(since=v, size=320)`。图上标的是原画布坐标。灰度 `mode="gray"`、五档明暗 `"values"`、水平翻转 `"mirror"` 只改变预览，`grid=50` 标出坐标。面板最长边为 size，范围 1 到 2048。
+
+检测按合成 RGBA8 精确计数，尝试沿超过 24 像素的水平或垂直空隙拆成两处。无可见变化标为 Unchanged。全幅变化只呈现前后两张。可用 `c.look(box1, box2, since=v)` 指定关心的局部，像素计数仍指整图。不比较时可给四个框。返回的 Pillow 图像在 `image.info["impasto"]` 中包含原始框、画面差异和面板在拼图中的范围。超 4 兆像素且缩小到不足四分之一面积时使用线性预乘色分块平均。精确读色用 `c.sample`。
+
 - `c.inspect(mark)` 的 `bounds` 是绘制范围，带选区时另有 `selection_bounds` 表示非零选区外框。要收紧旧笔触或渐变，用 `c.constrain(mark, c.silhouette("山体", only=base_shape))`。新旧遮罩相乘，保留对象 ID 和标签，支持撤销。
 
 - 复用图层用 `c.activate("远山")`。新建用 `c.layer("天光", below="远山")` 或 `above=`，继承锚点所在组。普通新层放在整组剪贴层上方，不拆开剪贴关系。绘制、批次、观察、导出和图层操作中的 `layer=` 可以传唯一层名。历史读取按当时名称查找。跨改名、重名时传 ID。

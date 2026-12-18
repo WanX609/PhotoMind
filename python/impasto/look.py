@@ -1,6 +1,6 @@
 """Coordinate-labelled inspection sheets from one canvas snapshot."""
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from .canvas import _view_size
 from .drawing import _box
@@ -18,15 +18,131 @@ def _ticks(start, end, length, grid, spacing):
                 last_label = offset
 
 
-def look(canvas, *boxes, size=384, grid=0):
-    """Show the canvas and up to four details. Grid ticks use absolute canvas pixels."""
-    if len(boxes) > 4:
-        raise ValueError("provide at most four detail boxes")
+MODES = ("color", "gray", "values", "mirror")
+
+
+def _union(rects):
+    return (
+        min(r[0] for r in rects),
+        min(r[1] for r in rects),
+        max(r[2] for r in rects),
+        max(r[3] for r in rects),
+    )
+
+
+def _separate(rects):
+    """Cut once through the largest empty horizontal or vertical band, if useful."""
+    if not rects:
+        return []
+    best = 24
+    boxes = [_union(rects)]
+    for axis in (0, 1):
+        ordered = sorted(rects, key=lambda r: r[axis])
+        reach = ordered[0][axis + 2]
+        cut = None
+        for i, r in enumerate(ordered):
+            gap = r[axis] - reach
+            if gap > best:
+                best, cut = gap, i
+            reach = max(reach, r[axis + 2])
+        if cut:
+            boxes = [_union(ordered[:cut]), _union(ordered[cut:])]
+    return boxes
+
+
+def _pad(box, size):
+    x, y, r, b = box
+    margin = max(12, round(max(r - x, b - y) * 0.08))
+    return (
+        max(0, x - margin),
+        max(0, y - margin),
+        min(size[0], r + margin),
+        min(size[1], b + margin),
+    )
+
+
+def _panel(snapshot, box, size, mode):
+    x, y, r, b = box
+    if (r - x) * (b - y) > 4_194_304 and size[0] * size[1] < (r - x) * (b - y) // 4:
+        data = snapshot._surface.overview(box, size, snapshot.parallel)
+        image = Image.frombytes("RGBA", size, data)
+    else:
+        image = snapshot.image(box)
+        if image.size != size:
+            kernel = (
+                Image.Resampling.NEAREST
+                if max(image.size) < max(size)
+                else Image.Resampling.LANCZOS
+            )
+            image = image.resize(size, kernel)
+    if mode == "mirror":
+        return ImageOps.mirror(image)
+    if mode != "color":
+        gray = ImageOps.grayscale(image)
+        if mode == "values":
+            gray = gray.point([round(round(i * 4 / 255) * 255 / 4) for i in range(256)])
+        image = Image.merge("RGBA", (gray, gray, gray, image.getchannel("A")))
+    return image
+
+
+def _locators(draw, boxes, at, display, size, mirrored):
+    x, y = at
+    w, h = display
+    for index, (l, t, r, b) in enumerate(boxes):
+        if mirrored:
+            l, r = size[0] - r, size[0] - l
+        left, top = x + int(l * w / size[0]), y + int(t * h / size[1])
+        right, bottom = x + int((r - 1) * w / size[0]), y + int((b - 1) * h / size[1])
+        ink = ("#6bf8ff", "#ffc861")[index]
+        draw.rectangle((left - 1, top - 1, right + 1, bottom + 1), outline="#111820")
+        draw.rectangle((left, top, right, bottom), outline=ink)
+        u, v = min(left, x + w - 13), max(y, top - 14)
+        draw.rectangle((u, v, u + 12, v + 13), fill=ink)
+        draw.text((u + 3, v), chr(65 + index), fill="#111820")
+
+
+def look(canvas, *boxes, size=384, grid=0, since=None, mode="color"):
+    """Show a coordinate sheet. Automatic details use the changed pixels, never mark bounds."""
+    if len(boxes) > (2 if since is not None else 4):
+        raise ValueError("provide up to four boxes, or two with since")
+    if mode not in MODES:
+        raise ValueError("mode must be color, gray, values or mirror")
     if type(size) is not int or not 1 <= size <= 2048:
         raise ValueError("size must be an integer in 1..2048")
     if type(grid) is not int or grid < 0:
         raise ValueError("grid must be a nonnegative integer")
-    bounds = [_box(box, canvas.size) for box in (None, *boxes)]
+    full = _box(None, canvas.size)
+    details = [_box(box, canvas.size) for box in boxes]
+    report = {"mode": mode}
+    previous = canvas.snapshot(revision=since) if since is not None else None
+    current = canvas.snapshot()
+    panels = [(current, full, "Full")]
+    if previous is not None:
+        delta, rects = previous._compare(current, full, details=not details)
+        report.update(since=since, changes=delta)
+        if not details:
+            details = [_pad(r, canvas.size) for r in _separate(rects)]
+        title = f"{delta['count']:,} px" if delta["count"] else "Unchanged"
+        panels = [(current, full, title)]
+        if not boxes and details == [full]:
+            details = []
+            panels = [(previous, full, "Before"), (current, full, title)]
+        elif len(details) == 1:
+            panels += [(previous, details[0], "A Before"), (current, details[0], "A Now")]
+        elif len(details) == 2:
+            panels = [
+                (previous, full, "Before"),
+                (previous, details[0], "A Before"),
+                (previous, details[1], "B Before"),
+                (current, full, title),
+                (current, details[0], "A Now"),
+                (current, details[1], "B Now"),
+            ]
+    else:
+        panels += [(current, box, str(i)) for i, box in enumerate(details, 1)]
+    bounds = [panel[1] for panel in panels]
+    report["boxes"] = details
+    report["panels"] = []
     sizes = [_view_size(box, size) for box in bounds]
     cols = 2 if len(bounds) == 4 else min(3, len(bounds))
     rows = (len(bounds) + cols - 1) // cols
@@ -34,24 +150,29 @@ def look(canvas, *boxes, size=384, grid=0):
     height = max(h for w, h in sizes) + 52
     sheet = Image.new("RGBA", (cols * width, rows * height), "#19212b")
     draw = ImageDraw.Draw(sheet)
-    snap = canvas.snapshot()
+    sheet.info["impasto"] = report
     for i, (box, (w, h)) in enumerate(zip(bounds, sizes)):
         left, top, right, bottom = box
         x0, y0 = i % cols * width, i // cols * height
         x = x0 + 40 + (width - 56 - w) // 2
         y = y0 + 38 + (height - 52 - h) // 2
-        title = f"{i or 'Full'}   ({left}, {top}) - ({right}, {bottom})"
-        draw.text((x0 + 8, y0 + 4), title, fill="white")
+        snap, _, title = panels[i]
+        suffix = "" if mode == "color" else " / " + mode
+        bounds_label = f"({left},{top})-({right},{bottom})"
+        if draw.textlength(title + suffix + "   " + bounds_label) <= width - 12:
+            draw.text((x0 + 8, y0 + 4), title + suffix + "   " + bounds_label, fill="white")
+        else:
+            draw.text((x0 + 8, y0 + 1), title + suffix, fill="white")
+            draw.text((x0 + 8, y0 + 12), bounds_label, fill="white")
+        report["panels"].append({"title": title, "box": box, "frame": (x, y, x + w, y + h)})
         draw.rectangle((x - 1, y - 1, x + w, y + h), outline="#8294a7")
-        image = snap.image(box)
-        if image.size != (w, h):
-            mode = Image.Resampling.NEAREST if max(image.size) < size else Image.Resampling.LANCZOS
-            image = image.resize((w, h), mode)
-        sheet.paste(image, (x, y))
+        sheet.paste(_panel(snap, box, (w, h), mode), (x, y))
+        if since is not None and (i == 0 or (len(details) == 2 and i == 3)) and min(w, h) >= 16:
+            _locators(draw, details, (x, y), (w, h), canvas.size, mode == "mirror")
         if grid:
             ink = "#8ee5ff"
             for dx, label in _ticks(left, right, w, grid, 36):
-                u = x + dx
+                u = x + (w - 1 - dx if mode == "mirror" else dx)
                 draw.line((u, y - 5, u, y - 1), ink)
                 draw.line((u, y + h, u, y + h + 4), ink)
                 if label:
