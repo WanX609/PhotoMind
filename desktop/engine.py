@@ -20,6 +20,7 @@ from impasto import Canvas, ConflictError, ExportError, TechniqueBook
 from impasto.render import items
 from PIL import Image, ImageOps
 
+from . import toolbox
 from .playback import Timeline, branch
 
 # Limit a single viewport, not the native file format or the headless renderer.
@@ -306,14 +307,12 @@ class Session:
 
     def preview(self, body, book):
         self.trial = None
+        if len({"action", "recipe", "spec", "options"} & body.keys()) != 1:
+            raise ValueError("请选择一个试画工具")
         draft = self.doc.draft()
-        mark_count = 0
         with draft.edit(body.get("label", "自动铺笔")):
-            if "recipe" in body:
-                recipe = body["recipe"]
-                ids = book.use(
-                    draft, recipe["name"], recipe.get("params"), revision=recipe["revision"]
-                )
+            if "options" not in body:
+                mark_count = toolbox.paint_tool(draft, body, book)
             else:
                 options = body["options"]
                 if options.keys() - {
@@ -329,8 +328,7 @@ class Session:
                     "focus",
                 }:
                     raise ValueError("不支持的铺笔参数")
-                ids = draft.overpaint(**options)
-            mark_count = len(ids)
+                mark_count = len(draft.overpaint(**options))
         if not mark_count:
             raise ValueError("这里没有可画的内容，请检查可见图层和选区")
         result = {"marks": mark_count, "image": draft.image(), "ticket": draft.version}
@@ -421,23 +419,8 @@ class Studio:
             if body.get("mirror"):
                 image = ImageOps.mirror(image)
             return self._register(key, _from_image(image, "合并副本"))
-        if cmd in {"listRecipes", "readRecipe", "saveRecipe"}:
-            book = TechniqueBook(s.path.parent if s and s.path else self.workspace)
-            if cmd == "listRecipes":
-                return {
-                    "list": book.catalog(
-                        body.get("query", ""), limit=32, offset=body.get("offset", 0)
-                    ),
-                    "root": str(s.path.parent if s and s.path else self.workspace),
-                }
-            if cmd == "readRecipe":
-                return book.describe(body["name"], source=True)
-            return book.save(
-                body["name"],
-                body["actions"],
-                description=body.get("description", ""),
-                defaults=body.get("defaults"),
-            )
+        if cmd in toolbox.LIBRARY:
+            return toolbox.library(self.workspace, s, cmd, body, path)
         if s is None:
             raise ValueError("项目未打开")
         if cmd == "status":
@@ -461,17 +444,18 @@ class Studio:
         if cmd == "warm":
             s.doc.snapshot()
             return {}
-        if cmd == "captureBrush":
-            book = TechniqueBook(s.path.parent if s.path else self.workspace)
-            return book.capture(
-                body["name"], s.doc, body["mark"], description=body.get("description", "")
-            )
+        if cmd == "extractBrush":
+            return TechniqueBook.brush_spec(s.doc, body["mark"])
         if cmd == "edit":
             return s.edit(body)
         if cmd == "navigate":
             return s.navigate(body)
         if cmd == "preview":
-            return s.preview(body, TechniqueBook(s.path.parent if s.path else self.workspace))
+            return s.preview(body, toolbox.book_for(self.workspace, s, body.get("scope")))
+        if cmd == "toolTargets":
+            return toolbox.tool_targets(s.doc, body["op"])
+        if cmd == "inspectTool":
+            return toolbox.inspect_tool(s.doc, body)
         if cmd == "adopt":
             return s.adopt(body)
         if cmd == "save":

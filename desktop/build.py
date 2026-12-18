@@ -164,7 +164,7 @@ def engine(*, fresh):
             and "__pycache__" not in source.parts
         ):
             copy(source, RUNTIME / source.relative_to(ROOT / "python"))
-    for name in ["__init__.py", "engine.py", "playback.py"]:
+    for name in ["__init__.py", "engine.py", "playback.py", "toolbox.py"]:
         copy(HERE / name, RUNTIME / "desktop" / name)
     # Cache our mutable files with source hashes, even across same-second --fast builds.
     for folder in ("impasto", "desktop"):
@@ -287,7 +287,7 @@ def ui():
     )
     page = page.replace(
         "<style>{{studio.css}}</style>",
-        '<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="desktop.css">',
+        '<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="tools.css">',
     )
     files = ["samples.js", "icons.js", "tips.js", "desktop.js", "live.js", "studio.js"]
     page = (
@@ -297,7 +297,14 @@ def ui():
     )
     for file in ["studio.css", "icons.js", "player.js", "studio.js"]:
         copy(UI / file, WEB / file)
-    for file in ["desktop.js", "desktop.css", "live.js", "replay-worker.js"]:
+    for file in [
+        "desktop.js",
+        "tools.js",
+        "tools.css",
+        "desktop.css",
+        "live.js",
+        "replay-worker.js",
+    ]:
         copy(HERE / file, WEB / file)
     (WEB / "index.html").write_text(page, encoding="utf8")
 

@@ -9,7 +9,7 @@
  const wait=async(fn,msg,ms=16000)=>{
   const until=performance.now()+ms
   while(!fn()){
-   if(performance.now()>until)throw Error(msg+' '+($('#toast')?.textContent||''))
+   if(performance.now()>until)throw Error(msg+' '+($('#toolError')?.textContent||$('#techMessage')?.textContent||$('#toast')?.textContent||''))
    await delay(40)
   }
  }
@@ -21,14 +21,26 @@
  const capture=async name=>{await delay(180);await desktop.send('capture',null,{name})}
  const measure=async name=>{log[name]=await desktop.send('measure')}
  const inspect=()=>Array.from($('#art').getContext('2d').getImageData(90,125,1,1).data)
+ const shelfClick=op=>{
+  const b=$('#dialog [data-tool="'+op+'"]')
+  assert(b&&!b.disabled,'tool button '+op)
+  b.click()
+ }
+ const chooseTool=async op=>{
+  const row=$('#toolList [data-op="'+op+'"]')
+  assert(row,'catalog '+op)
+  row.click()
+  await wait(()=>$('#toolDetail .toolTitle'),'tool detail '+op)
+ }
  try{
   step("home")
   await wait(()=>$$('.sample img').length===4&&$$('.sample img').every(n=>n.naturalWidth),'home thumbs')
   await measure('home')
   log.viewport=[innerWidth,innerHeight,devicePixelRatio]
   log.initialAssets=performance.getEntriesByType('resource').map(r=>r.name.split('/').slice(-2).join('/'))
-  assert(!log.initialAssets.some(s=>/replay|art.webp/.test(s))&&!log.home.worker,'non-lazy home')
+  assert(!log.initialAssets.some(s=>/replay|art\.webp|tools\.js/.test(s))&&!log.home.worker,'non-lazy home')
   await capture('home')
+  assert($('[data-act=toolShelf]'),'tool shelf visible on home')
   act('settings')
   assert(!head.offsetHeight&&getComputedStyle($('.prefTitle h2')).userSelect==='text','selectable settings')
   await capture('settings-appearance')
@@ -114,12 +126,82 @@
   const original=inspect()
   act('undo');await p.queue;assert(p.layers.at(-1).count===5,'undo')
   act('redo');await p.queue;assert(p.layers.at(-1).count===6,'redo')
+  step("tool library")
+  const prior=p.revision
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))
+  await wait(()=>$('#toolDetail .toolTitle'),'open tool browser')
+  assert($$('#toolList [data-op]').length>=47,'all native actions and observations')
+  await chooseTool('impasto')
+  assert(!$('#toolDetail main').scrollLeft&&$('#toolShelf').clientWidth>640,'desktop tools size')
+  await capture('tools')
+  const pinned=()=>$('[data-tool=pin]').getAttribute('aria-pressed')
+  const wasPinned=pinned()
+  shelfClick('pin')
+  assert(pinned()!==wasPinned,'toggle pin')
+  shelfClick('pin')
+  assert(pinned()===wasPinned,'restore pin')
+  await chooseTool('find')
+  shelfClick('inspect')
+  await wait(()=>$('#toolOutput [data-mark]'),'find editable marks')
+  assert($('#toolOutput canvas')&&$$('#toolOutput [data-mark]').length===6,'numbered marks')
+  $$('#toolOutput [data-mark]')[1].click()
+  assert($$('#toolOutput [data-mark]:checked').length===2,'multi pick')
+  await capture('tools-find')
+  shelfClick('useMarks')
+  await wait(()=>$('#toolDetail [data-key=ids]'),'pass selected IDs')
+  assert(JSON.parse($('#toolDetail [data-key=ids]').value).length===2,'narrow edit')
+  $('#toolDetail [data-key=color]').value='#10708d'
+  shelfClick('try')
+  await wait(()=>p.trial,'preview selected marks')
+  assert(p.revision===prior,'multi edit preview isolation')
+  act('cancelTrial')
+  act('toolShelf')
+  await wait(()=>$('#toolDetail .toolTitle'),'reopen browser')
+  const registry=await desktop.send('toolCatalog',p)
+  const forms=$$('#toolList [data-op]').map(n=>n.dataset.op).filter(Boolean)
+  const required=[...registry.actions,...registry.observe]
+  assert(forms.length===required.length&&required.every(op=>forms.includes(op)),'all native tools')
+  log.builtinTools=forms.length
+  for(const op of forms){
+   await chooseTool(op)
+   if(op==='tune'){
+    assert(!$('#toolDetail [data-tool=try]'),'no adjustment available')
+    continue
+   }
+   if(op==='restore_marks')change('#toolDetail [data-key=remove_new]','true')
+   const params=photoMindTools.values($('#toolDetail .toolFields'))
+   if(registry.observe.includes(op)){
+    shelfClick('inspect')
+    await wait(()=>$('#toolOutput').children.length,'inspect '+op)
+    if(op==='try_brushes')await capture('tools-compare')
+    continue
+   }
+   if(op==='recolor')continue // The initial drawing has no editable gradient on its active layer.
+   const res=await desktop.send('preview',p,{action:{op,...params},label:op,layer:selected().ref})
+   assert(res.image&&res.ticket&&p.revision===prior,'disposable preview '+op)
+   await desktop.send('discard',p,{ticket:res.ticket})
+  }
+  await chooseTool('impasto')
+  shelfClick('try')
+  await wait(()=>p.trial,'tool preview')
+  assert(p.revision===prior&&p.panel,'preview preserved original')
+  act('tracePath')
+  v.setPointerCapture=()=>{}
+  event('pointerdown',36,48);event('pointermove',212,124);event('pointerup',212,124)
+  v.setPointerCapture=grab
+  await wait(()=>p.trial&&!p.calculating&&!p.collectPath,'redraw tool path')
+  assert(JSON.parse($('.recipeFields [data-key=path]').value).length===2,'path capture')
+  await capture('tool-trial')
+  act('cancelTrial')
+  assert(p.revision===prior&&!p.trial,'tool cancel')
   step("extract a pen")
-  act('library');await wait(()=>$('.savePen'),'capture ink')
-  act('captureBrush');$('#techName').value='朱砂';act('writeBrush')
-  await wait(()=>!dialog.open&&$('.recipeRow'),'saved brush')
-  act('chooseRecipe:0');await wait(()=>$('.usePen'),'use as brush')
-  act('takeBrush')
+  act('toolShelf')
+  await wait(()=>$('#toolDetail .toolTitle'),'catalog for brush')
+  shelfClick('extract')
+  await wait(()=>$('#toolName'),'capture ink')
+  $('#toolName').value='朱砂';shelfClick('save')
+  await wait(()=>$('#toolDetail [data-tool=pen]'),'saved brush')
+  shelfClick('pen')
   assert(p.pen?.name==='朱砂'&&!p.panel,'pen was selected')
   v.setPointerCapture=()=>{}
   event('pointerdown',70,34);event('pointermove',320,70);event('pointerup',320,70)
@@ -141,20 +223,42 @@
   assert(p.layers.length===2,'preview committed unexpectedly')
   $('#techCompare input').click();assert(!p.showTrial&&inspect().join()==original.join(),'original')
   $('#techCompare input').click();assert(p.showTrial,'candidate')
-  act('savePreset');$('#techName').value='海风';act('writeRecipe')
-  await wait(()=>!dialog.open,'save recipe')
-  act('cancelTrial');assert(!p.trial&&!p.panel,'cancel preview')
-  act('library')
-  await wait(()=>$$('.recipeRow').length===2,'library')
-  $('#findRecipe').value='海风';$('#findRecipe').dispatchEvent(new Event('input',{bubbles:true}))
-  await wait(()=>$$('.recipeRow').length===1&&$('.recipeRow').textContent.includes('海风'),'find saved recipe')
-  act('chooseRecipe:0')
-  await wait(()=>p.recipe,'recipe')
-  act('tryTrial');await wait(()=>p.trial,'recipe preview')
+  act('savePreset')
+  await wait(()=>$('#toolName'),'save preset')
+  $('#toolName').value='海风';shelfClick('save')
+  await wait(()=>$('#toolDetail h2')?.textContent==='海风','save recipe')
+  assert($$('#toolList [data-choice]').length===2,'saved tools')
+  $('#toolSearch').value='海风';$('#toolSearch').dispatchEvent(new Event('input',{bubbles:true}))
+  await wait(()=>$$('#toolList [data-choice]').length===1&&$('#toolDetail h2')?.textContent==='海风','find saved recipe')
+  shelfClick('try')
+  await wait(()=>p.recipe&&p.trial,'recipe preview')
   act('applyTrial')
   await wait(()=>!p.panel&&!p.pending,'adopt')
   assert(p.layers.length===3&&p.layers.at(-1).count>1,'editable output')
   log.autoMarks=p.layers.at(-1).count
+  step("shared tools")
+  act('toolShelf')
+  await wait(()=>$('#toolDetail .toolTitle'),'browse saved tools')
+  await chooseTool('ribbon')
+  shelfClick('derive')
+  $('#toolName').value='细纹排笔'
+  shelfClick('save')
+  await wait(()=>$('#toolDetail h2')?.textContent==='细纹排笔','publish portable tool')
+  await capture('tools-saved')
+  shelfClick('export')
+  await wait(()=>$('#toolError')?.textContent.includes('已导出'),'export tool file')
+  shelfClick('import')
+  await wait(()=>$('#toolName')?.value==='工具样例','import tool file')
+  $('#toolName').value='排笔副本'
+  shelfClick('test')
+  await wait(()=>p.trial&&p.recipe?.spec,'preview uninstalled tool')
+  act('savePreset')
+  await wait(()=>$('#toolName')?.value==='排笔副本','retain name from preview')
+  shelfClick('save')
+  await wait(()=>$('#toolDetail h2')?.textContent==='排笔副本','install tool')
+  shelfClick('try')
+  await wait(()=>p.trial&&!p.calculating,'try shared tool')
+  act('cancelTrial')
   step("native save")
   act('save');await p.queue
   assert(p.path&&!dirty(p),'native save')
@@ -266,6 +370,22 @@
   act('cancelTrial')
   act('toggleTheme')
   await capture('editor-dark')
+  act('toolShelf')
+  await wait(()=>$('#toolDetail .toolTitle'),'browse in dark mode')
+  await chooseTool('impasto')
+  await capture('tools-dark')
+  await chooseTool('find')
+  shelfClick('inspect')
+  await wait(()=>$('#toolOutput canvas'),'inspect gallery paths')
+  if($('#toolOutput [data-tool=more]')){
+   const first=$('#toolOutput [data-mark]').dataset.mark
+   shelfClick('more')
+   await wait(()=>$('#toolOutput [data-mark]')?.dataset.mark!==first,'next marks')
+   shelfClick('previous')
+   await wait(()=>$('#toolOutput [data-mark]')?.dataset.mark===first,'previous marks')
+  }
+  await capture('tools-dark-lookup')
+  dialog.close()
   act('toggleTheme')
   closeTab(sample.id)
   await measure('closed')
@@ -283,6 +403,16 @@
    assert(!dirty(reopened)&&reopened.revision!==revision,"clean project reload")
    log.agentRevision=reopened.revision
    log.agentColor=Array.from($('#art').getContext("2d").getImageData(40,49,1,1).data)
+   step("use Agent tool in the desktop")
+   act('toolShelf')
+   await wait(()=>$('#toolDetail .toolTitle'),'browse after external save')
+   $('#toolSearch').value='海鸥';$('#toolSearch').dispatchEvent(new Event('input',{bubbles:true}))
+   await wait(()=>$('#toolDetail h2')?.textContent==='sea-gull','external pen in catalog')
+   await capture('tools-agent')
+   shelfClick('try')
+   await wait(()=>reopened.trial,'external pen preview')
+   act('cancelTrial')
+   assert(!dirty(reopened)&&reopened.revision===log.agentRevision,'kept agent revision')
    step("concurrent conflict")
    await desktop.edit(reopened,selected(),"add","手工修改",{name:"手工修改"})
    await desktop.edit(reopened,selected(),"stroke","手工补笔",{path:[[90,200],[170,215]],size:12,color:"#126fa1"})

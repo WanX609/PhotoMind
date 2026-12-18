@@ -12,6 +12,25 @@ internal sealed partial class MainForm
     private const string Deliveries = "PNG 图像|*.png|Photoshop 分层文档|*.psd|OpenRaster 分层文档|*.ora|JPEG 图像（白底）|*.jpg|WebP 图像|*.webp|TIFF 图像|*.tiff";
     private static readonly string[] Formats = ["png","psd","ora","jpg","webp","tiff"];
 
+    private string? PickTool(bool save, string name)
+    {
+        if (check) return Path.Combine(workspace, "工具样例.json");
+        using FileDialog dialog = save
+            ? new SaveFileDialog { FileName=Path.GetFileName(name)+".json", OverwritePrompt=false }
+            : new OpenFileDialog { CheckFileExists=true };
+        dialog.Title = save ? "导出工具" : "导入工具";
+        dialog.Filter = "PhotoMind 绘画工具|*.json";
+        dialog.DefaultExt = "json";
+        dialog.RestoreDirectory = true;
+        dialog.InitialDirectory = workspace;
+        while (dialog.ShowDialog(this)==DialogResult.OK)
+        {
+            if (!save || !File.Exists(dialog.FileName)) return dialog.FileName;
+            MessageBox.Show(this, "已有同名文件，请换一个名称。", "导出工具");
+        }
+        return null;
+    }
+
     private string? PickOpen()
     {
         if (check) return Path.Combine(workspace, "舟与海.impasto");
@@ -76,6 +95,12 @@ internal sealed partial class MainForm
         if (cmd=="openClient") return OpenClient(doc,body);
         if (cmd is "liveState" or "liveSelect" or "liveEnable" or "livePair") return ReadLive(cmd,body);
         if (cmd=="recent") return Wire.Success(Recent());
+        if (cmd is "importTool" or "exportTool")
+        {
+            var path = PickTool(cmd=="exportTool", cmd=="exportTool" ? body.Field("name") : "");
+            if (path==null) return Wire.Success(null!);
+            return await engine.Request(cmd,doc,body,path);
+        }
         if (cmd is "open" or "liveOpen" or "recentOpen" or "initial" or "drop")
         {
             string? selected=cmd switch
@@ -105,7 +130,8 @@ internal sealed partial class MainForm
         // No path from page data is forwarded as a filesystem argument.
         if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or
             "warm" or "sync" or "status" or "reload" or "edit" or "navigate" or
-            "listRecipes" or "readRecipe" or "captureBrush" or "saveRecipe" or "preview" or "discard" or
+            "toolCatalog" or "toolTargets" or "inspectTool" or "prepareTool" or
+            "listRecipes" or "readRecipe" or "extractBrush" or "saveRecipe" or "preview" or "discard" or
             "adopt" or "timeline" or "frame" or "historyFrame" or "endReplay")
             return await engine.Request(cmd,doc,body);
         return Wire.Failure("未识别的本地操作");

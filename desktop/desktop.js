@@ -294,9 +294,10 @@ globalThis.photoMind=(()=>{
  }
  const pressure=e=>e.pointerType==='pen'?Math.max(.02,e.pressure):1
  function begin(e,p,l,t,x,y){
-  if(p.panel||p.checking||p.replaying){toast(p.panel?'请先结束试画':'正在读取工程');return}
+  const tracing=p.panel&&p.collectPath&&t==='pen'
+  if(p.panel&&!tracing||p.checking||p.replaying){toast(p.panel?'请先结束试画':'正在读取工程');return}
   if(l.group||l.adjustment){toast('请选择一个绘画图层');return}
-  const g=gesture={native:true,p,l,t,x,y,dx:0,dy:0,path:[[x,y,pressure(e)]],
+  const g=gesture={native:true,tracing,p,l,t,x,y,dx:0,dy:0,path:[[x,y,pressure(e)]],
    width:brush,opacity:alpha/100,tip,color:fg,clip:p.rect?.slice(),recipe:t==='pen'?p.pen:null}
   if(t!=='move')trace($('#art').getContext('2d'),g)
  }
@@ -319,6 +320,16 @@ globalThis.photoMind=(()=>{
    return
   }
   const path=g.path.every(q=>q[2]===1)?g.path.map(q=>q.slice(0,2)):g.path
+  if(g.tracing){
+   p.collectPath=false
+   draw(p,$('#art'))
+   const field=$('#techBody [data-key="path"]')
+   if(!field||!p.panel)return
+   field.value=JSON.stringify(g.path.map(([x,y])=>[Math.round(x*10)/10,Math.round(y*10)/10]))
+   field.dataset.type='json'
+   field.dispatchEvent(new Event('input',{bubbles:true}))
+   return trial(p)
+  }
   p.ink.push(g)
   const args=g.recipe?{...g.recipe.fields,path,size:g.width,opacity:g.opacity,color:g.color+g.recipe.alpha}:
    {path,brush:tips[g.tip],size:g.width,opacity:g.opacity,color:g.color}
@@ -577,7 +588,7 @@ globalThis.photoMind=(()=>{
  }
  function options(){
   return `<i class="line"></i><button data-act="paintPanel" class="paintButton">${icon('strokes',16)}自动铺笔</button>
-   <button data-act="library" title="发现和复用工作区中的技法">技法库</button>`
+   <button data-act="toolShelf" title="工具库  Ctrl K">工具库</button>`
  }
  function menuItems(){
   return item('save','save','保存工程','<kbd>Ctrl S</kbd>')+item('saveAs','copy','另存为…','<kbd>Ctrl Shift S</kbd>')+
@@ -608,7 +619,7 @@ globalThis.photoMind=(()=>{
    <details><summary>更多选项</summary>
    <div class="row">${number('protect','细节保护',0,1,.01)}${number('variation','颜色变化',0,1,.005)}</div>
    <div class="row">${number('direction','平坦处角度 °',-360,360)}${number('seed','随机种子',0,4294967295)}</div>
-   </details><button type="button" data-act="savePreset" class="storeRecipe">${icon('save',15)}存为技法…</button>`
+   </details><button type="button" data-act="savePreset" class="storeRecipe">${icon('save',15)}存为工具…</button>`
  }
  function autoParams(p){
   for(const el of $$('#techBody input[type=number]'))if(!el.reportValidity())throw Error('请检查参数范围')
@@ -633,12 +644,12 @@ globalThis.photoMind=(()=>{
   $('#techCompare').hidden=!p.trial
   $('#techCompare input').checked=!!p.showTrial
   $('#applyTrial').disabled=!p.trial||p.calculating
-  $('#tryTrial').disabled=!!p.calculating||p.panel==='library'&&!p.recipe
+  $('#tryTrial').disabled=!!p.calculating
   $('#tryTrial').textContent=p.calculating?'试画中…':p.trial?'重新试画':'试画'
  }
  function hidePanel(p){
   if(!p.panel)return
-  p.panel=null;p.recipe=null;p.panelSeq++;p.calculating=false
+  p.panel=null;p.recipe=null;p.collectPath=false;p.panelSeq++;p.calculating=false
   resetTrial(p)
   if(p===current){
    $('#techPanel')?.remove();page.classList.remove('usingTech')
@@ -646,69 +657,44 @@ globalThis.photoMind=(()=>{
    refresh()
   }
  }
- function showPanel(p,mode){
+ function showPanel(p,entry=null){
   if(!idle(p)){toast('正在处理当前编辑');return}
   if(p.panel)hidePanel(p)
   if(focus){focus=false;page.classList.remove('focus')}
-  p.panel=mode;p.panelSeq=(p.panelSeq||0)+1
+  p.panel=entry?'tool':'paint';p.panelSeq=(p.panelSeq||0)+1
   page.classList.remove('hideSide');page.classList.add('usingTech')
   const panel=document.createElement('section')
   panel.id='techPanel'
   panel.innerHTML=`<div class="tabs2">
-   <button class="${active(mode==='paint')}" data-act="paintPanel">自动铺笔</button>
-   <button class="${active(mode==='library')}" data-act="library">技法库</button>
+   <button data-act="toolShelf">${icon('back',15)} 工具库</button>
+   <button class="${active(!entry)}" data-act="paintPanel">自动铺笔</button>
    <i class="spacer"></i>${btn('cancelTrial','close','关闭试画  Esc','square',16)}</div>
-   <div id="techBody">${mode==='paint'?autoFields(p):'<input id="findRecipe" type="search" placeholder="搜索名称或说明" aria-label="搜索技法"><div id="recipeList"></div>'}</div>
+   <div id="techBody">${entry?'':autoFields(p)}</div>
    <div class="techFoot"><p id="techMessage" role="status"></p><label id="techCompare" hidden><input type="checkbox" checked>预览效果</label>
    <div class="row"><button data-act="cancelTrial">取消</button><i class="spacer"></i>
    <button id="tryTrial" data-act="tryTrial">试画</button><button class="primary" id="applyTrial" data-act="applyTrial" disabled>采用</button></div></div>`
   $('#side').append(panel)
   panel.oninput=e=>{
-   if(e.target.id==='findRecipe'){listRecipes(p);return}
    if(e.target.closest('#techCompare')){
     p.showTrial=e.target.checked;draw(p,$('#art'));return
    }
    if(e.target.closest('#techBody')){
+    if(p.recipe)photoMindTools.syncSwatch(e.target)
     p.panelSeq++;p.calculating=false;resetTrial(p);refreshButtons(p)
    }
   }
-  if(mode==='library')listRecipes(p)
+  if(entry)showTool(p,entry)
   refreshButtons(p);layout()
  }
- function presetDialog(p){
-  try{
-   const values=autoParams(p)
-   modal('存为技法',input('techName','名称',oilTips[values.brush]+'-'+values.sizes.join('-'),'text','maxlength="64" autofocus')+
-    input('techDesc','说明',`${oilTips[values.brush]}，${values.sizes.join(' / ')} px，阈值 ${values.threshold}`,'text','maxlength="160"')+
-    '<p>保存到当前工作区的 techniques 目录。其他 Agent 可以搜索并调整参数，选区跟随使用时的画布。</p><p id="techError" role="status"></p>',ok('writeRecipe','保存'))
-   $('#techName').select()
-  }catch(e){refreshButtons(p,e.message)}
- }
- function captureBrush(p){
-  const l=selected()
-  if(!l.pen)return
-  modal('从最后一笔提取画笔',input('techName','技法名称','画笔-'+l.pen.slice(0,6),'text','maxlength="64" autofocus')+
-    input('techDesc','说明','取自「'+l.name.slice(0,60)+'」','text','maxlength="160"')+
-    '<p>保留画笔参数、颜色、笔径和随机种子。复用时可以换一条新路径。</p><p id="techError" role="status"></p>',ok('writeBrush','存入技法库'))
-  $('#techName').select()
- }
- async function writeBrush(p){
-  try{
-   await send('captureBrush',p,{name:$('#techName').value.trim(),description:$('#techDesc').value.trim(),mark:selected().pen})
-   dialog.close();showPanel(p,'library')
-  }catch(e){
-   if($('#techError'))$('#techError').textContent=e.type==='FileExistsError'?'已有同名技法，请换一个名称。':e.message
-  }
- }
  function isPen(r){
-  if(r.actions.length!==1)return false
+  if(r.actions?.length!==1)return false
   const a=r.actions[0]
   return a.op==='stroke'&&a.path==='@path'&&a.color==='@color'&&a.size==='@size'&&a.seed==='@seed'&&
    /^#[a-f0-9]{8}$/i.test(r.defaults.color)&&Number.isFinite(r.defaults.size)&&Number.isInteger(r.defaults.seed)&&
    !('layer' in a)&&!('as' in a)
  }
  function recentPens(p){
-  const link='<button class="penLibrary" data-act="library">'+icon('folder',15)+'<span>从技法库选择…</span></button>'
+  const link='<button class="penLibrary" data-act="library">'+icon('folder',15)+'<span>从已保存的工具选择…</span></button>'
   return (p.pens||[]).map((r,i)=>{
    const picked=p.pen?.name===r.name&&p.pen.revision===r.revision
    return '<button class="savedPen '+active(picked)+'" data-act="pickSaved:'+i+'" aria-pressed="'+picked+'">'+
@@ -728,77 +714,24 @@ globalThis.photoMind=(()=>{
   alpha=opacity;tool='pen';setFG(r.defaults.color.slice(0,7));renderOptions()
   toast('已选中「'+r.name+'」，在画布上落笔即可')
  }
- async function writeRecipe(p){
-  try{
-   const params=autoParams(p),action={op:'overpaint'},defaults={}
-   for(const [key,value] of Object.entries(params)){
-    action[key]='@'+key
-    defaults[key]=['box','focus'].includes(key)?null:value
-   }
-   const data=await send('saveRecipe',p,{name:$('#techName').value.trim(),description:$('#techDesc').value.trim(),actions:[action],defaults})
-   dialog.close();toast('已存入技法库 · '+data.name)
-  }catch(e){
-   if($('#techError'))$('#techError').textContent=e.type==='FileExistsError'?'已有同名技法，请换一个名称。':e.message
-  }
- }
- async function listRecipes(p,offset=0){
-  const node=$('#recipeList'),query=$('#findRecipe').value.trim(),ticket=++p.panelSeq
-  p.recipe=null
-  try{
-   const {list,root}=await send('listRecipes',p,{query,offset})
-   if(!node.isConnected||p.panelSeq!==ticket)return
-   p.matches=list
-   node.innerHTML=(selected()?.pen?'<button class="savePen" data-act="captureBrush">'+icon('pen',15)+'从当前图层最后一笔提取画笔</button>':'')+`<p class="folderName" title="${esc(root)}">${esc(root)}</p>`+
-    (list.length?list.map((r,i)=>`<button class="recipeRow" data-act="chooseRecipe:${i}"><span>${esc(r.name)}</span>
-    <small>${esc(r.description||r.required.join(' · ')||'绘画技法')}</small></button>`).join(''):
-    `<p>${query?'没有匹配的技法。':'还没有保存技法。在「自动铺笔」里设置笔刷后，点「存为技法」。'}</p>`)+
-    `<div class="row">${offset?' <button data-act="recipePage:'+(offset-32)+'">上一页</button>':''}<i class="spacer"></i>
-    ${list.length===32?'<button data-act="recipePage:'+(offset+32)+'">下一页</button>':''}</div>`
-   refreshButtons(p)
-  }catch(e){refreshButtons(p,e.message)}
- }
-
- const argLabels={budget:'笔数上限',brush:'笔刷',sizes:'笔径 · px',variation:'颜色变化',protect:'细节保护',
-  threshold:'补笔阈值',direction:'平坦处角度 °',seed:'随机种子',color:'颜色',path:'路径',ink:'颜色',size:'笔径',focus:'细笔选区',box:'选区'}
- async function chooseRecipe(p,index){
-  const chosen=p.matches[index],ticket=++p.panelSeq
-  const r=await send('readRecipe',p,{name:chosen.name})
-  if(!p.panel||p.panelSeq!==ticket||current!==p)return
+ function showTool(p,r){
   p.recipe=r
-  const fields=[...r.required,...Object.keys(r.defaults)].map((arg,i)=>{
-   const val=(['box','focus'].includes(arg)&&p.rect)?clip(p):r.defaults[arg]
-   const literal=typeof val==='string'
-   const old=val===undefined?'':literal?val:JSON.stringify(val)
-   const markup=`data-key="${esc(arg)}" data-literal="${literal}" data-required="${r.required.includes(arg)}"`
-   const caption=esc(Object.hasOwn(argLabels,arg)?argLabels[arg]:arg)+(r.required.includes(arg)?' *':'')
-   if(arg==='brush'&&Object.hasOwn(oilTips,val))return `<label>${caption}<select ${markup}>${Object.entries(oilTips).map(([key,label])=>`<option value="${key}" ${val===key?'selected':''}>${label}</option>`).join('')}</select></label>`
-   return `<label for="arg${i}">${caption}<input id="arg${i}" ${markup} value="${esc(old)}" placeholder="${r.required.includes(arg)?'必填，支持 JSON 数组':'默认值'}"></label>`
-  })
-  $('#techBody').innerHTML=`<button data-act="library" class="backLib">${icon('back',15)}全部技法</button>
-   <h3>${esc(r.name)}</h3><p>${esc(r.description)}</p>${isPen(r)?'<button class="primary usePen" data-act="takeBrush">在画布上使用这支笔</button>':''}<div class="recipeFields">${fields.join('')}</div>
-   <details><summary>查看 ${r.actions.length} 个动作</summary><pre>${esc(JSON.stringify(r.actions,null,2))}</pre></details>`
+  const path=r.required.includes('path')||Object.hasOwn(r.defaults,'path')
+  $('#techBody').innerHTML=`
+   <h3>${esc(r.name)}</h3>${r.description?`<p>${esc(r.description)}</p>`:''}
+   ${r.spec?'<button data-act="savePreset" class="storeRecipe">'+icon('save',15)+'保存工具…</button>':''}
+   ${isPen(r)&&!r.spec?'<button class="primary usePen" data-act="takeBrush">用作画笔</button>':''}
+   ${path?`<button class="tracePath" data-act="tracePath">${icon('pen',15)}在画布上重画路径</button>`:''}
+   <div class="recipeFields">${photoMindTools.form(p,r)}</div>
+   ${r.actions?`<details><summary>查看 ${r.actions.length} 个动作</summary><pre>${esc(JSON.stringify(r.actions,null,2))}</pre></details>`:''}`
   $('#techBody').scrollTop=0;refreshButtons(p)
- }
- function recipeArgs(r){
-  const params=Object.create(null)
-  for(const el of $$('.recipeFields [data-key]')){
-   const key=el.dataset.key,text=el.value.trim()
-   if(!text&&el.dataset.required==='true')throw Error('请输入 '+key)
-   if(!text)continue
-   let value=text
-   if(el.dataset.literal!=='true'){
-    try{value=JSON.parse(text)}catch{if(text.startsWith('[')||text.startsWith('{'))throw Error('请检查 '+key+' 的格式')}
-   }
-   params[key]=value
-  }
-  return {name:r.name,params,revision:r.revision}
  }
  async function trial(p){
   if(!p.panel||p.calculating)return
   const ticket=++p.panelSeq
   try{
-   const body=p.recipe?{recipe:recipeArgs(p.recipe),label:p.recipe.name}:{options:autoParams(p)}
-   resetTrial(p);p.calculating=true;refreshButtons(p,'正在绘制独立草稿…')
+   const body=p.recipe?photoMindTools.request(p,p.recipe,photoMindTools.values($('.recipeFields'))):{options:autoParams(p)}
+   p.collectPath=false;resetTrial(p);p.calculating=true;refreshButtons(p,'正在试画…')
    const result=await send('preview',p,body)
    const image=result.image
    if(p.panelSeq!==ticket||p!==current||!p.panel){
@@ -807,9 +740,14 @@ globalThis.photoMind=(()=>{
    }
    p.trial={ticket:result.ticket,image};p.showTrial=true;p.calculating=false
    draw(p,$('#art'))
-   refreshButtons(p,`试画了 ${result.marks.toLocaleString('zh-CN')} 个绘制动作，原稿未变。`)
+   refreshButtons(p,p.recipe?.portable===false?'已预览，采用后可撤销。':`${result.marks.toLocaleString('zh-CN')} 个绘画动作 · 已预览`)
   }catch(e){
-   if(p.panelSeq===ticket){p.calculating=false;refreshButtons(p,e.message)}
+   if(p.panelSeq===ticket){
+    p.calculating=false
+    const reason=p.recipe?.op==='restore_marks'&&e.message.includes('unknown operation')?
+     '这个版本还没有所选笔迹。请换一个版本，或在上方选择移除当时还不存在的笔迹。':e.message
+    refreshButtons(p,reason)
+   }
   }
  }
  async function applyTrial(p){
@@ -826,7 +764,25 @@ globalThis.photoMind=(()=>{
   p.calculating=false
   if(p.panel)refreshButtons(p)
  }
+ async function browseTools(p,options={}){
+  try{
+   if(!globalThis.photoMindTools)await import('./tools.js')
+   if(p!==current||dialog.open)return
+   if(options.preset){
+    const r=p.recipe
+    const params=r?photoMindTools.values($('.recipeFields')):autoParams(p)
+    const name=r?r.draftName:oilTips[params.brush]+'-'+params.sizes.join('-')
+    options.editor={name,scope:r?.scope,description:r?.description,spec:photoMindTools.draftSpec(r||{op:'overpaint'},params)}
+   }
+   photoMindTools.open(p,options)
+  }catch(e){printError(e)}
+ }
  function handle(a,arg,el,p,l){
+  if(a==='toolShelf'){
+   if(!idle(p)||p.calculating){toast('正在处理当前编辑');return true}
+   browseTools(p,{initial:p.recipe?.id})
+   return true
+  }
   if(a==='open'||a==='attach'){open('open',{},{brief:p.draft});return true}
   if(a==='disk'){
    const entry=recent.find(r=>r.index===+arg)
@@ -847,16 +803,17 @@ globalThis.photoMind=(()=>{
   }
   const target=arg&&p.layers.find(x=>x.id===+arg)
   switch(a){
-   case 'paintPanel':showPanel(p,'paint');break
-   case 'library':showPanel(p,'library');break
-   case 'chooseRecipe':chooseRecipe(p,+arg).catch(printError);break
-   case 'recipePage':listRecipes(p,+arg);break
+   case 'paintPanel':showPanel(p);break
+   case 'library':browseTools(p,{filter:'saved'});break
+   case 'tracePath':
+    if(!p.recipe||p.calculating)break
+    if(!editable(l)||l.group||l.adjustment)break
+    resetTrial(p);p.collectPath=true;setTool('pen')
+    refreshButtons(p,'在画布上画一笔，松开后预览。')
+    break
    case 'tryTrial':trial(p);break
    case 'applyTrial':applyTrial(p);break
-   case 'savePreset':presetDialog(p);break
-   case 'writeRecipe':writeRecipe(p);break
-   case 'captureBrush':captureBrush(p);break
-   case 'writeBrush':writeBrush(p);break
+   case 'savePreset':browseTools(p,{preset:true});break
    case 'takeBrush':takeBrush(p);break
    case 'pickSaved':takeBrush(p,p.pens[+arg]);break
    case 'handoff':handoff(p);break
@@ -924,6 +881,6 @@ globalThis.photoMind=(()=>{
  })
  return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,begin,move,finish,
   options,brushPreview,recentPens,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
-  config,configText,cliBrief,canLaunch,handoff,handle,showPanel,trial,applyTrial,poll,folder,enginePath:()=>host.python,
+  config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating))}
 })()

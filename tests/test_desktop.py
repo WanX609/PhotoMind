@@ -335,3 +335,177 @@ def test_replay_extra_surfaces_and_images_obey_the_tile_budget():
     assert not tape._recent and tape._anchor is None and tape._recent_bytes == 0
     assert not tape.renderer.cached_bytes
     assert image.size == doc.size
+
+
+def test_human_library_matches_action_registry_and_indexes_by_scope(desk, tmp_path):
+    from impasto import Kit, TechniqueBook
+    from impasto.bridge import ACTIONS, PORTABLE
+
+    catalog = desk.request("toolCatalog", "home")
+    assert set(catalog["actions"]) == ACTIONS - {"use"}
+    assert set(catalog["portable"]) == PORTABLE
+    assert catalog["project"] is None
+    with pytest.raises(ValueError):
+        call(desk, "listRecipes", scope="project")
+    personal = TechniqueBook(tmp_path)
+    personal.save("glow", [{"op": "fill", "color": "navy"}])
+    root = tmp_path / "other"
+    root.mkdir()
+    call(desk, "save", dest=root / "test.impasto")
+    kit = Kit()
+
+    @kit.tool
+    def glow(c, path, color="orange"):
+        c.stroke(path, color, 8, brush="ink")
+        c.stroke(path, "#fff7e5", 1)
+
+    book = TechniqueBook(root)
+    published = kit.publish("glow", book)
+    assert call(desk, "listRecipes", scope="project")["list"] == [published]
+    info = call(desk, "readRecipe", name="glow", scope="workspace")
+    assert info["actions"][0]["color"] == "navy"
+    ref = {
+        "name": "glow",
+        "revision": published["revision"],
+        "params": {"path": [[0, 40], [199, 40]]},
+    }
+    doc = desk.sessions["a"].doc
+    target = doc.active
+    other = doc.layer("keep me")
+    before = doc.version
+    trial = call(
+        desk,
+        "preview",
+        recipe=ref,
+        label="叠笔",
+        scope="project",
+        selection=[22, 28, 70, 54],
+        layer=target,
+    )
+    assert trial["marks"] == 2 and doc.active == other
+    original = doc.read().copy()
+    pixels = rgba(trial["image"])
+    assert not np.array_equal(original[:, 22:70], pixels[:, 22:70])
+    np.testing.assert_array_equal(original[:, :22], pixels[:, :22])
+    np.testing.assert_array_equal(original[:, 70:], pixels[:, 70:])
+    call(desk, "adopt", ticket=trial["ticket"])
+    assert not doc.operations(other) and len(doc.operations(target)) == 2
+    np.testing.assert_array_equal(doc.read(), pixels)
+    assert doc.undo() == before and doc.active == other
+    np.testing.assert_array_equal(doc.read(), original)
+    book.save("glow", [{"op": "fill", "color": "black"}], overwrite=True)
+    with pytest.raises(ValueError, match="changed"):
+        call(desk, "preview", recipe=ref, scope="project")
+    with pytest.raises(ValueError, match="changed"):
+        call(
+            desk,
+            "exportTool",
+            dest=tmp_path / "skip.json",
+            scope="project",
+            name="glow",
+            revision=published["revision"],
+        )
+    assert not (tmp_path / "skip.json").exists()
+
+
+def test_extract_import_and_try_without_installation(desk, tmp_path):
+    doc = desk.sessions["a"].doc
+    paint(desk, "a")
+    mark = doc.operations()[0]["id"]
+    brush = call(desk, "extractBrush", mark=mark)
+    assert not call(desk, "listRecipes")["list"]
+    saved = call(desk, "saveRecipe", name="brush", **brush)
+    target = tmp_path / "shared.json"
+    call(desk, "exportTool", dest=target, name="brush", revision=saved["revision"])
+    with pytest.raises(FileExistsError):
+        call(desk, "exportTool", dest=target, name="brush", revision=saved["revision"])
+    data = desk.request("importTool", "home", path=target)
+    assert data["name"] == "shared" and data["actions"] == brush["actions"]
+    clean = {k: data[k] for k in ("actions", "defaults", "description")}
+    prepared = desk.request("prepareTool", "home", clean)
+    assert prepared["required"] == ["path"] and prepared["revision"] == saved["revision"]
+    prior = doc.version
+    trial = call(desk, "preview", spec=clean, params={"path": [[5, 85], [168, 107]]})
+    assert trial["marks"] == 1
+    call(desk, "discard", ticket=trial["ticket"])
+    assert doc.version == prior and call(desk, "listRecipes")["list"] == [saved]
+    with pytest.raises(FileExistsError):
+        call(desk, "saveRecipe", name="brush", **clean)
+    assert call(desk, "saveRecipe", name="shared", **clean)["name"] == "shared"
+
+
+def test_inspection_coexists_with_trials_and_displays_real_mark_geometry(desk):
+    doc = desk.sessions["a"].doc
+    ids = [doc.stroke([[3, i * 7], [133, i * 7]], "red", 4) for i in range(1, 15)]
+    rev = doc.version
+    trial = call(desk, "preview", action={"op": "update", "ids": ids[:3], "color": "purple"})
+    found = call(desk, "inspectTool", op="find", params={"box": [0, 0, 207, 125]})
+    assert found["value"]["ids"] == tuple(reversed(ids[2:]))
+    assert found["image"].width <= 560
+    second = call(desk, "inspectTool", op="find", params={"offset": found["value"]["next"]})
+    assert second["value"]["ids"] == tuple(reversed(ids[:2]))
+    for op, params in [
+        ("sample", {"x": 3, "y": 7}),
+        ("probe", {"x": 3, "y": 7}),
+        ("palette", {}),
+        ("summary", {}),
+        ("history", {}),
+        (
+            "try_brushes",
+            {"path": [[24, 6], [89, 33]], "color": "red", "size": 9, "brushes": ["ink", "filbert"]},
+        ),
+    ]:
+        result = call(desk, "inspectTool", op=op, params=params)
+        assert result.get("value") or result["image"].width
+    assert doc.version == rev
+    call(desk, "adopt", ticket=trial["ticket"])
+    assert [op["id"] for op in doc.operations()] == ids
+    assert doc.undo() == rev
+
+
+def test_tool_controls_target_only_structurally_eligible_layers(desk):
+    doc = desk.sessions["a"].doc
+    paint(desk, "a")
+    assert call(desk, "toolTargets", op="transform_layer")["options"] == [[doc.active, "图层 1"]]
+    flt = doc.filter("contrast", 1.1)
+    adj = doc.adjustment("色彩", "saturation", 0.5)
+    assert call(desk, "toolTargets", op="transform_layer")["options"] == []
+    choices = call(desk, "toolTargets", op="tune")["options"]
+    assert [r[0] for r in choices] == [adj, flt]
+    for ref in (adj, flt):
+        trial = call(desk, "preview", action={"op": "tune", "ids": ref, "amount": 1.15})
+        call(desk, "discard", ticket=trial["ticket"])
+    gradient = doc.gradient([11, 8], [22, 36], "red", "green")
+    match = call(desk, "inspectTool", op="find", params={"kind": "gradient"})
+    assert gradient in match["value"]["ids"]
+    trial = call(
+        desk, "preview", action={"op": "recolor", "ids": [gradient], "stops": ["teal", "navy"]}
+    )
+    call(desk, "discard", ticket=trial["ticket"])
+
+
+def test_invalid_tool_data_stays_inert_and_cannot_replace_a_draft(desk, tmp_path):
+    doc = desk.sessions["a"].doc
+    prior = doc.version
+    fill = {"op": "fill", "color": "red"}
+    trial = call(desk, "preview", action=fill)
+    for bad in [
+        {"action": {"op": "use", "name": "unknown"}},
+        {"action": {"op": "stroke", "path": [[1, 2]], "brush_file": "secret.brush"}},
+        {"action": {"op": "save", "path": "anything.impasto"}},
+        {"spec": {"actions": [fill, {"op": "delete", "ids": ["#unknown"]}]}},
+        {"spec": {"actions": [fill, {"op": "stroke", "path": [], "size": -1}]}},
+        {"action": fill, "spec": {"actions": [fill]}},
+    ]:
+        with pytest.raises(ValueError):
+            call(desk, "preview", **bad)
+    with pytest.raises(ConflictError):
+        call(desk, "adopt", ticket=trial["ticket"])
+    with pytest.raises(ValueError):
+        call(desk, "inspectTool", op="save")
+    with pytest.raises(ValueError):
+        call(desk, "saveRecipe", name="x", actions=[fill], scope="../escape")
+    with pytest.raises(ValueError):
+        call(desk, "importTool", dest=tmp_path / "plugin.py")
+    assert not (tmp_path / "techniques").exists()
+    assert doc.version == prior and not doc.operations()

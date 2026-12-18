@@ -219,6 +219,16 @@ class TechniqueBook:
             result["actions"] = spec["actions"]
         return result
 
+    def entries(self):
+        """Stream validated summaries in one scan, without retaining action payloads."""
+        if self._directory.resolve() != self._directory:
+            raise ValueError("technique directory links are not allowed")
+        for path in self._directory.glob("*.json"):
+            try:
+                yield self.describe(path.stem)
+            except (ValueError, TypeError, OSError, RecursionError):
+                continue
+
     def catalog(self, query="", *, limit=12, offset=0):
         """Search names and descriptions. Ignore unrelated or invalid files."""
         if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
@@ -227,13 +237,7 @@ class TechniqueBook:
             raise TypeError("query must be text")
         words = set(query.casefold().split())
         ranked = []
-        if self._directory.resolve() != self._directory:
-            raise ValueError("technique directory links are not allowed")
-        for path in self._directory.glob("*.json"):
-            try:
-                item = self.describe(path.stem)
-            except (ValueError, TypeError, OSError, RecursionError):
-                continue
+        for item in self.entries():
             name = item["name"].casefold()
             desc = item["description"].casefold()
             score = sum(2 if w in name else int(w in desc) for w in words)

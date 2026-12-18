@@ -130,6 +130,7 @@ function renderHead(){
  head.innerHTML=`<button class="appBtn" data-act="menu" title="PhotoMind 菜单" aria-label="PhotoMind 菜单">${logo}${icon('down',12)}</button><div class="line"></div>
  <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
  ${btn('new','plus','新建或打开','square',20)}<i class="spacer"></i>
+ ${desktop&&isSession(current)?`<button class="connection shelfShortcut" data-act="toolShelf" title="工具库  Ctrl K">${icon('grid',16)}<span>工具库</span></button>`:''}
  ${liveUI?.button()||''}
  <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.native?'复制工程信息与绘画指令':'Agent 连接设置'}">${icon('link',16)}<span>${current.native?'交给 Agent':'Agent 设置'}</span></button>
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?'切换浅色':'切换深色','square',18)}
@@ -812,7 +813,7 @@ function settingsPage(){
  }else{
   const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
     '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['平移画布','空格 + 拖动'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
-  if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'])
+  if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['工具库','Ctrl K'])
   keys['常用'].push(['打开设置','Ctrl ,'])
   content=Object.entries(keys).map(([title,items])=>'<h3>'+title+'</h3>'+items.map(([label,key])=>`<div class="prefrow">${label}<kbd>${key}</kbd></div>`).join('')).join('')
  }
@@ -1002,7 +1003,7 @@ function run(action,el){
   case 'ratio':menu(el,sizes.map(([s],i)=>item('ratioSet:'+i,'ratio',s,p.ratio===i?icon('check',14):'')).join(''));break
   case 'ratioSet':p.ratio=+arg;home();break
 
-  case 'menu':menu(el,(p.native?desktop.menu():'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
+  case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop&&!p.live?item('toolShelf','grid','工具库','<kbd>Ctrl K</kbd>'):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
   case 'provider':menu(el,agents.map((s,i)=>item('agent:'+i,'terminal',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','Agent 设置'));break
   case 'settings':connection();break
   case 'help':case 'agents':case 'brief':connection(a);break
@@ -1115,6 +1116,7 @@ document.addEventListener('keydown',e=>{
  if($('#replay')||tag==='OPTION'||tag==='SELECT'&&e.target.matches(':open'))return
  if(ctrl&&k===','&&!dialog.open){e.preventDefault();connection();return}
  if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
+ if(desktop&&ctrl&&k==='k'&&!current.live&&current.kind!=='settings'){e.preventDefault();run('toolShelf');return}
  if(current.live&&!pop.matches(':popover-open')&&liveUI.key(e,k))return
  if(k==='escape'){if(pop.matches(':popover-open'))closeMenu();else if(current.kind==='settings')closeTab(current.id);else if(current.layers){if(focus)run('focus');else run('clear')}return}
  if(k==='enter'&&['prompt','cmd'].includes(e.target.id)&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();return}
