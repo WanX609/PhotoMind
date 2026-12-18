@@ -125,13 +125,13 @@ function home(){
  const latest=opened.map(p=>({title:p.name,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,pos:50}))
  const order=read('recentSamples').split(',').map(key=>samples.findIndex(s=>s.key===key)).filter(i=>i>=0)
  new Set([...order,...samples.keys()]).forEach(i=>{
-  if(!opened.some(x=>x.sample===i))latest.push({...samples[i],act:'sample:'+i,pos:[51,48,42,29][i]})
+  if(!opened.some(x=>x.sample===i))latest.push({...samples[i],act:'sample:'+i,pos:[22,45,42,35][i]})
  })
  page.innerHTML=`<div class="landing"><h1 class="brand">${logo}<span>PhotoMind</span></h1>
- <div class="composer"><textarea id="prompt" rows="1" aria-label="创作指令" placeholder="描述你的想法，或拖入图片…" maxlength="2500">${esc(current.draft)}</textarea>
- <div class="controls">${btn('attach','paperclip','添加图像','square',18)}<span class="line"></span>
+ <div class="composer">${btn('attach','paperclip','添加图像','square',18)}<textarea id="prompt" rows="1" aria-label="创作指令" placeholder="描述你的想法，或拖入图片…" maxlength="2500">${esc(current.draft)}</textarea>
+ <div class="controls">
  <button data-act="provider">${icon('box',16)}${esc(provider)}${icon('down',12)}</button>
- <button data-act="ratio">${icon('ratio',16)}${sizes[current.ratio][0]}${icon('down',12)}</button><i class="spacer"></i>
+ <button data-act="ratio">${icon('ratio',16)}${sizes[current.ratio][0]}${icon('down',12)}</button>
  ${btn('submit','up','发送创作指令  Enter','send square primary',18)}</div></div>
  <section class="shelf"><div class="bar"><b>最近工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
  <div class="gallery ${list?'list':''}">${latest.slice(0,list?latest.length:4).map(s=>`<button class="sample" data-act="${s.act}">${s.thumb?`<img src="${s.thumb}" style="object-position:50% ${s.pos}%" alt="">`:'<div class="checker blankThumb"></div>'}<span class="detail"><span class="cut">${esc(s.title)}</span><small>${s.size.join(' × ')}</small></span></button>`).join('')}</div>
@@ -142,6 +142,12 @@ function home(){
   input.style.height=Math.min(112,input.scrollHeight)+'px'
  }
  input.oninput()
+ const observer=new ResizeObserver(entries=>{
+  if(!input.isConnected){observer.disconnect();return}
+  if(width!==entries[0].contentRect.width){width=entries[0].contentRect.width;input.oninput()}
+ })
+ let width=input.clientWidth
+ observer.observe(input)
 }
 function blank(){
  let [,w,h]=sizes[current.ratio||0]
