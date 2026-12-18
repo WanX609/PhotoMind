@@ -8,7 +8,7 @@ const active=b=>b?'active':''
 let seq=0, tabs=[], current, list=false, showSide=innerWidth>740, focus=false, topPane='color', pane='layers'
 const toolList={move:['移动','M'],select:['矩形选区','R'],crop:['裁剪','C'],pen:['画笔','B'],eraser:['橡皮擦','E'],pick:['吸管','I'],text:['文字','T'],hand:['抓手','H'],zoom:['缩放','Z']}
 let tool='pen',fg='#ea7147',bg='#f6ebd7',brush=22,alpha=100,tip='硬边圆笔',fontSize=56
-let gesture,space=false,playing,timer,toastTimer,hideBar=false
+let gesture,space=false,timer,toastTimer,hideBar=false
 const dialog=$('#dialog'), pop=$('#pop'), page=$('#page'),head=$('#head')
 const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
@@ -60,7 +60,7 @@ function renderHead(){
  <button class="connection" data-act="agents" title="Agent 连接设置">${icon('link',16)}<span>${provider==='离线模式'?'连接 Agent':esc(provider)+' · 未连接'}</span></button>
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?'切换浅色':'切换深色','square',18)}
  ${btn('settings','gear','设置','square',18)}
- ${current.layers?`<div class="line"></div><button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
+ ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程">${icon('play',15)}回放</button><button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
  const strip=$('.tabs')
  strip.onwheel=e=>{
   if(strip.scrollWidth>strip.clientWidth && Math.abs(e.deltaY)>Math.abs(e.deltaX)){
@@ -93,7 +93,7 @@ function thumbnail(p){
 }
 function activate(p){
  if(current?.layers && current!==p)thumbnail(current)
- stop();closeMenu();gesture=null;space=false;focus=false;current=p
+ $('#replay')?.close();closeMenu();gesture=null;space=false;focus=false;current=p
  if(p.layers)remember(p)
  renderHead()
  document.title=p.name+' · PhotoMind'
@@ -216,23 +216,85 @@ function record(label,p=current){
 function change(label){
  record(label);current.rect=null;renderHead();refresh()
 }
-function jump(index,play=false){
- if(!play)stop()
+function jump(index){
  const p=current,rec=p.history[index]
  if(!rec)return
  if(p.w!==rec.w||p.h!==rec.h)p.fit=true
  Object.assign(p,{index,w:rec.w,h:rec.h,sel:rec.sel,layers:rec.layers.map(l=>({...l})),rect:null})
  renderHead();refresh()
 }
-function stop(){clearTimeout(playing);playing=0}
-function togglePlay(){
- if(playing){stop();renderLayers();return}
- pane='history'
- let i=current.index===current.history.length-1?0:current.index
- const tick=()=>{playing=i<current.history.length-1?setTimeout(tick,850):0;jump(i++,true)}
- tick()
+function replay(preferEdits=false){
+ const p=current,original=replays[p.sample],edits=p.history.length>1
+ if(!original&&!edits){toast('还没有可回放的编辑。画几笔后再试试。');return}
+ const player=document.createElement('dialog')
+ player.id='replay'
+ player.setAttribute('aria-label','绘画回放')
+ player.innerHTML=`<div class="screen"><canvas class="checker"></canvas></div>
+ <div class="transport">
+ <button class="square" id="toggleReplay" autofocus></button>
+ <select id="track" aria-label="回放内容" ${original&&edits?'':'disabled'}>
+ ${original?'<option value="original">原作阶段</option>':''}
+ ${edits?'<option value="edits">本次编辑</option>':''}</select>
+ <input aria-label="回放进度" type="range" min="0" step="1" id="seek">
+ <output></output>
+ <select id="rate" aria-label="播放速度">${[0.5,1,2,4].map(n=>`<option value="${n}" ${n===1?'selected':''}>${n}×</option>`).join('')}</select>
+ <i class="line"></i><button id="endReplay" title="退出回放  Esc">${icon('close',16)}退出</button></div>`
+ document.body.append(player)
+ const stage=$('.workspace'),canvas=player.querySelector('canvas'),toggle=$('#toggleReplay'),seek=$('#seek'),track=$('#track'),rate=$('#rate')
+ const resize=new ResizeObserver(()=>{
+  const r=stage.getBoundingClientRect()
+  place(player,r.x,r.y,r.width,r.height)
+ })
+ resize.observe(stage)
+ let running=false,clock,token=0
+ function pause(){
+  clearTimeout(clock);running=false
+  toggle.innerHTML=icon('play',18);toggle.title='播放  Space'
+ }
+ function schedule(){
+  clearTimeout(clock)
+  if(running)clock=setTimeout(()=>frame(+seek.value+1),650/+rate.value)
+ }
+ async function frame(index){
+  clearTimeout(clock)
+  const ticket=++token
+  seek.value=clamp(index,0,+seek.max)
+  const i=+seek.value
+  player.querySelector('output').value=(i+1)+' / '+(+seek.max+1)
+  if(track.value==='original'){
+   try{
+    const img=await pic(original[i])
+    if(ticket!==token||!player.open)return
+    canvas.width=img.width;canvas.height=img.height
+    canvas.getContext('2d').drawImage(img,0,0)
+   }catch{if(ticket===token){player.close();toast('回放画面读取失败')}return}
+  }else paint(p.history[i],canvas)
+  if(i===+seek.max)pause()
+  else schedule()
+ }
+ function play(from){
+  running=true;toggle.innerHTML=icon('pause',18);toggle.title='暂停  Space'
+  frame(from)
+ }
+ function start(){
+  seek.max=(track.value==='original'?original:p.history).length-1
+  play(0)
+ }
+ toggle.onclick=()=>running?pause():play(+seek.value===+seek.max?0:+seek.value)
+ seek.oninput=()=>{pause();frame(+seek.value)}
+ track.onchange=start
+ rate.onchange=schedule
+ $('#endReplay').onclick=()=>player.close()
+ player.onkeydown=e=>{
+  if(e.key===' '&&e.target.tagName!=='SELECT'){e.preventDefault();toggle.click()}
+  if(['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.tagName!=='SELECT'){
+   e.preventDefault();pause();frame(+seek.value+(e.key==='ArrowRight'?1:-1))
+  }
+ }
+ player.onclose=()=>{pause();token++;resize.disconnect();player.remove()}
+ if(edits&&(preferEdits||!original))track.value='edits'
+ player.showModal();start()
 }
-
 
 function editor(){
  page.className='editor'+(!showSide?' hideSide':'')+(focus?' focus':'')
@@ -268,7 +330,7 @@ function renderStatus(){
  btn('in','plus','放大','square',14)+btn('fit','fit','适应屏幕  0','square',15)+
  `<div class="line"></div><span>${p.w} × ${p.h} px</span><i class="line miniHide"></i><span class="miniHide">RGB / 8</span>
  <i class="spacer"></i><span class="wide" id="xy"></span><i class="spacer"></i><span class="wide">${p.index+1} / ${p.history.length} · 本次编辑</span>
- ${btn('play',playing?'pause':'play','播放本次编辑记录','square',14)}<i class="line"></i>
+ <i class="line"></i>
  ${btn('bar','terminal','指令栏','square',15)}${btn('focus','expand','专注模式  Tab','square',14)}`
 }
 function layout(){
@@ -288,8 +350,7 @@ function zoom(f,x=0,y=0){
  const p=current,old=p.zoom
  p.fit=false;p.zoom=clamp(f,.01,18);p.dx=x-(x-p.dx)*p.zoom/old;p.dy=y-(y-p.dy)*p.zoom/old;layout()
 }
-function paint(){
- const p=current,c=$('#art')
+function paint(p=current,c=$('#art')){
  if(c.width!==p.w||c.height!==p.h){c.width=p.w;c.height=p.h}
  const ctx=c.getContext('2d')
  ctx.clearRect(0,0,c.width,c.height)
@@ -303,7 +364,7 @@ function paint(){
 function renderLayers(){
  const p=current,l=selected(),history=pane==='history',scroll=$('.stack')?.scrollTop||0
  $('#layers').innerHTML=`<div class="tabs2"><button data-act="layers" class="${active(!history)}">图层</button><button data-act="history" class="${active(history)}">历史记录</button><i class="spacer"></i>
- ${history?btn('play',playing?'pause':'play','回放本次编辑','square',15):btn('add','plus','新建图层','square',17)}</div>`+
+ ${history?btn('play:edits','play','回放本次编辑','square',15):btn('add','plus','新建图层','square',17)}</div>`+
  (history?`<div class="stack">${p.history.map((r,i)=>`<button class="historyrow ${i===p.index?'selected':''}" data-act="jump:${i}"><small>${pad(i+1)}</small><span class="cut">${esc(r.label)}</span></button>`).join('')}</div><div class="panelFoot"><small>仅本次编辑 · ${p.history.length} 步</small>${btn('undo','undo','撤销')+btn('redo','redo','重做')}</div>`:
  `<div class="layerHead"><select aria-label="混合模式" id="mode" ${l.locked?'disabled':''}>${Object.entries(blend).map(([k,name])=>`<option value="${k}" ${k===l.mode?'selected':''}>${name}</option>`).join('')}</select>
  <label>不透明度<input id="opacity" type="number" value="${l.alpha}" min="0" max="100" ${l.locked?'disabled':''}>%</label></div>
@@ -378,7 +439,7 @@ function bindViewport(){
  v.onwheel=e=>{e.preventDefault();const r=v.getBoundingClientRect();zoom(p.zoom*Math.exp(-e.deltaY*.0015),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)}
  v.onpointerdown=e=>{
   if(e.button>1||gesture)return
-  stop();v.focus();const l=selected(),[x,y]=point(e),t=space||e.button===1?'hand':tool
+  v.focus();const l=selected(),[x,y]=point(e),t=space||e.button===1?'hand':tool
   if(t==='zoom'){const r=v.getBoundingClientRect();zoom(p.zoom*(e.altKey ? .8 : 1.25),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);return}
   if(x<0||x>=p.w||y<0||y>=p.h){if(t!=='hand')return}
   if(t==='pick'){
@@ -644,7 +705,6 @@ async function files(items){
 function setTool(k){tool=k;renderOptions()}
 function run(action,el){
  const [a,arg]=action.split(':'),p=current,l=p.layers&&selected()
- if(!['play','jump'].includes(a)&&playing){stop();renderLayers();renderStatus()}
  switch(a){
   case 'new':menu(el,item('session','chat','新建会话','<kbd>Alt N</kbd>')+item('blank','canvas','新建画布','<kbd>Alt B</kbd>')+item('open','folder','打开图像或草稿','<kbd>Ctrl O</kbd>'));break
   case 'session':newTab();break
@@ -709,7 +769,7 @@ function run(action,el){
   case 'focus':focus=!focus;page.classList.toggle('focus',focus);layout();break
   case 'undo':jump(p.index-1);break
   case 'redo':jump(p.index+1);break
-  case 'play':togglePlay();renderStatus();break
+  case 'play':replay(arg==='edits');break
   case 'jump':jump(+arg);break
   case 'zoomMenu':menu(el,[25,50,75,100,150,200].map(n=>item('scale:'+n,'zoom',n+'%')).join('')+item('fit','fit','适应窗口'));break
   case 'scale':zoom(+arg/100);break
@@ -718,6 +778,17 @@ function run(action,el){
   case 'size':menu(el,`<div class="sectionTitle">画笔大小</div><div class="row" style="padding:8px"><input type="range" id="sizeSlider" min="1" max="500" value="${brush}"><input id="sizeInput" type="number" min="1" max="500" style="width:64px" value="${brush}"></div>`);break
   case 'tip':brushMenu(el);break
   case 'brush':tip=brushes[+arg];renderOptions();break
+  case 'color':case 'props':topPane=a;renderColors();break
+  case 'layers':case 'history':pane=a;renderLayers();break
+  case 'add':addLayer(layer('图层 '+(p.layers.length+1),surface(p.w,p.h)));change('新建图层');$('.stack').scrollTop=0;break
+  case 'duplicate':addLayer({...l,id:++seq,name:l.name+' 副本',locked:false});change('复制图层');$('.stack').scrollTop=0;break
+  case 'delete':if(l.locked||p.layers.length<2){toast(l.locked?'请先解锁图层':'至少保留一个图层');break}
+   {const i=p.layers.indexOf(l);p.layers.splice(i,1);p.sel=p.layers[Math.max(0,i-1)].id;change('删除图层')}break
+  case 'eye':case 'lock':{
+   const x=p.layers.find(l=>l.id===+arg)
+   if(a==='eye')x.visible=!x.visible;else x.locked=!x.locked
+   change((a==='eye'?x.visible?'显示':'隐藏':x.locked?'锁定':'解锁')+' · '+x.name);break
+  }
   case 'swap':[fg,bg]=[bg,fg];setFG(fg);break
   case 'swatch':setFG(arg);break
   case 'fg':case 'bg':{
@@ -770,6 +841,7 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey,tag=e.target.tagName
+ if($('#replay'))return
  if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
  if(k==='escape'){if(pop.matches(':popover-open'))closeMenu();else if(current.kind==='settings')closeTab(current.id);else if(current.layers){if(focus)run('focus');else run('clear')}return}
  if(k==='enter'&&['prompt','cmd'].includes(e.target.id)&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();return}
@@ -802,7 +874,7 @@ window.onresize=()=>{closeMenu();layout();$('.tab.here')?.scrollIntoView({block:
 window.onbeforeunload=e=>{if(tabs.some(dirty)){e.preventDefault();e.returnValue=''}}
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('#drop').hidden=false}})
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').hidden=true})
-document.addEventListener('drop',e=>{e.preventDefault();$('#drop').hidden=true;if(!dialog.open&&current.kind!=='settings'&&e.dataTransfer.files.length)files([...e.dataTransfer.files])})
-document.addEventListener('paste',e=>{if(!dialog.open&&current.kind!=='settings'&&e.clipboardData.files.length)files([...e.clipboardData.files])})
+document.addEventListener('drop',e=>{e.preventDefault();$('#drop').hidden=true;if(!$('#replay')&&!dialog.open&&current.kind!=='settings'&&e.dataTransfer.files.length)files([...e.dataTransfer.files])})
+document.addEventListener('paste',e=>{if(!$('#replay')&&!dialog.open&&current.kind!=='settings'&&e.clipboardData.files.length)files([...e.clipboardData.files])})
 $('#file').accept+=',.json'
 newTab()

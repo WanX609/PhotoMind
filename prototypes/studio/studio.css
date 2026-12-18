@@ -285,3 +285,17 @@ button.primary:hover:not(:disabled){opacity:.87}
 .mock.system em{background:#333}
 #toast{background:var(--accent);color:var(--inverse)}
 #drop{background:var(--bg);color:var(--text)}
+
+/* The player covers only the workspace and leaves the editable canvas untouched. */
+.watch{height:30px;flex:none;color:var(--text);padding:0 9px}
+#replay{position:fixed;inset:auto;margin:0;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;background:var(--stage);padding:0;overflow:hidden}
+#replay[open]{display:flex;flex-direction:column}
+#replay::backdrop{background:#0003}
+.screen{flex:1;min-height:0;display:grid;place-items:center;grid-template:100% / 100%;padding:32px}
+.screen canvas{width:auto;height:auto;max-width:100%;max-height:100%;box-shadow:0 2px 15px #0003}
+.transport{display:flex;align-items:center;gap:9px;margin:0 auto 17px;padding:6px 9px;width:min(740px,96%);background:var(--surface);color:var(--text);border:1px solid var(--outline);border-radius:10px;box-shadow:0 3px 12px #0002;white-space:nowrap}
+.transport select{width:auto;flex:none;border:0;font-size:13px;padding:5px;background:var(--surface);cursor:pointer}
+.transport select:disabled{appearance:none;opacity:1;color:var(--soft);cursor:default}
+.transport output{font-variant-numeric:tabular-nums;font-size:12px;color:var(--soft);min-width:50px;text-align:center}
+.transport input{flex:1;min-width:40px}
+.transport .line{margin:0}
