@@ -10,6 +10,21 @@
   <script src="studio.js" defer></script>
 </head>
 <body>
+  <svg class="toneFilters" width="0" height="0" aria-hidden="true">
+    <defs>
+      <filter id="grayView" color-interpolation-filters="sRGB">
+        <feColorMatrix values=".299 .587 .114 0 0 .299 .587 .114 0 0 .299 .587 .114 0 0 0 0 0 1 0"/>
+      </filter>
+      <filter id="valueView" color-interpolation-filters="sRGB">
+        <feColorMatrix values=".299 .587 .114 0 0 .299 .587 .114 0 0 .299 .587 .114 0 0 0 0 0 1 0"/>
+        <feComponentTransfer>
+          <feFuncR type="discrete" tableValues="0 .25 .25 .5 .5 .75 .75 1"/>
+          <feFuncG type="discrete" tableValues="0 .25 .25 .5 .5 .75 .75 1"/>
+          <feFuncB type="discrete" tableValues="0 .25 .25 .5 .5 .75 .75 1"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
   <header>
     <div class="brand">
       <svg viewBox="0 0 34 34" aria-hidden="true">
@@ -38,6 +53,8 @@
         <button class="square" title="取色 (I)" data-tool="pick" aria-label="取色" aria-pressed="false"><i data-icon="drop"></i></button>
         <hr>
         <button id="checker" class="square" title="透明网格 (G)" aria-label="透明网格" aria-pressed="true"><i data-icon="grid"></i></button>
+        <button id="mirror" class="square" title="水平翻转预览 (M)" aria-label="水平翻转预览" aria-pressed="false"><i data-icon="mirror"></i></button>
+        <button id="tone" class="square" title="切换灰度、五档明暗与原色 (V)" aria-label="切换明暗预览" aria-pressed="false"><i data-icon="tone"></i></button>
         <div class="grow"></div>
         <button id="fit" class="square" title="适应窗口 (0)" aria-label="适应窗口"><i data-icon="fit"></i></button>
         <button id="actual" class="square" title="原始大小 (1)" aria-label="原始大小"><span class="small">1:1</span></button>
@@ -47,7 +64,7 @@
           <img id="art" alt="当前画面" draggable="false">
           <img id="prior" alt="上一版" draggable="false" hidden>
         </div>
-        <div id="divider" hidden><b>上一版</b><button class="square" title="拖动对比" aria-label="拖动对比"><i data-icon="split"></i></button><b>当前</b></div>
+        <div id="divider" hidden><b id="beforeLabel">上一版</b><button class="square" title="拖动对比，按住 B 查看左侧原稿" aria-label="拖动对比"><i data-icon="split"></i></button><b id="afterLabel">当前</b></div>
         <div id="loading">正在准备画布…</div>
         <div id="toast" hidden role="status"></div>
       </div>
@@ -114,12 +131,14 @@
       <dt>适应窗口 / 原始大小</dt><dd>0 · 1</dd>
       <dt>缩放</dt><dd>滚轮 · + · −</dd>
       <dt>对比上一版 / 透明网格</dt><dd>C · G</dd>
+      <dt>水平翻转 / 切换明暗</dt><dd>M · V</dd>
+      <dt>对比中暂看左稿</dt><dd>按住 B</dd>
       <dt>上一版 / 下一版</dt><dd>← · →</dd>
       <dt>播放或暂停 / 跟随最新</dt><dd>空格 · L</dd>
       <dt>侧边栏 / 全屏</dt><dd>Tab · F</dd>
       <dt>只看一层</dt><dd>双击图层</dd>
     </dl>
-    <p>这里的显示调整只在当前浏览器生效。取色读取原始像素。</p>
+    <p>历史条目右侧的对比按钮可指定左稿。显示调整只在本机生效，取色仍读取原始像素。</p>
   </dialog>
 </body>
 </html>

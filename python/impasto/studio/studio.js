@@ -3,6 +3,8 @@ const $ = id => document.getElementById(id);
 const stage = $("stage"), paper = $("paper"), art = $("art"), prior = $("prior");
 const slider = $("timeline"), aside = document.querySelector("aside");
 const icons = {
+  mirror:"M12 2v20M9 5 2 19h7ZM15 5l7 14h-7Z",
+  tone:"M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 3v18M15 6v12m3-10v8",
   notes:"M14 5l5 5M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15zM13 20h8",
   split: "M12 2v20M8 5H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4M16 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4",
   panel: "M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4v16",
@@ -45,6 +47,7 @@ let comparing = false, divider = .5, turn = 0, frameBusy = false, requested = fa
 let tool = "pan", scale = 1, ox = 0, oy = 0, autoFit = true, drag;
 let picture, olderPicture, thumbs, thumbKey, lastColor;
 let displayed, displayedPrior;
+let against = "", mirrored = false, tone = 0, peeking = false;
 const toggles = new Set();
 const labels = {normal:"正常", multiply:"正片叠底", screen:"滤色", overlay:"叠加", darken:"变暗",
   lighten:"变亮", soft_light:"柔光", add:"添加", difference:"差值", erase:"擦除"};
@@ -68,6 +71,9 @@ function query(state, rev, visible = true) {
   return q;
 }
 function previous(s) {
+  if (against && s.history.some(h => h.id === against)) {
+    if (against !== (s.revision || s.version) || (!s.revision && s.status === "preview")) return against;
+  }
   if (!s.revision && s.status === "preview") return s.version;
   const row = s.history.find(r => r.id === (s.revision || s.version));
   return s.history.some(t => t.id === row?.parent) ? row.parent : "";
@@ -175,6 +181,23 @@ function historyRows(s) {
     const details = element("div","details");
     details.append(element("strong","",h.label),element("small","",new Date(h.time).toLocaleTimeString("zh-CN",{hour12:false}) + (h.id === s.version ? "  ·  当前版本" : "")));
     row.append(element("span","step",String(n+1).padStart(2,"0")),details);
+    const pin = element("button","reference");
+    pin.append(icon("split"));
+    pin.title = against===h.id ? "取消指定左稿" : "将此稿放在左侧对比";
+    pin.setAttribute("aria-label",pin.title+" · "+h.label);
+    press(pin,against===h.id);
+    pin.disabled = selected && h.id===s.version && against!==h.id && s.status!=="preview";
+    pin.onclick = e => {
+      e.stopPropagation();
+      stop();
+      against = against===h.id ? "" : h.id;
+      if (against && against === (pinned || s.version)) pinned = "";
+      comparing = !!against;
+      if (comparing) solo="";
+      if (innerWidth<=800 && !aside.hidden) $("side").click();
+      refresh();
+    };
+    row.append(pin);
     row.onclick = () => seek(n);
     list.append(row);
   }
@@ -252,40 +275,63 @@ async function refresh() {
       const ids = new Set(s.layers.map(l => l.id));
       for (const id of toggles) if (!ids.has(id)) toggles.delete(id);
       if (!ids.has(solo)) solo = "";
+      if (against && (!s.history.some(h=>h.id===against) ||
+          (against===(s.revision||s.version) && (s.revision || s.status!=="preview")))) {
+        against=""; comparing=false;
+      }
       const prev = previous(s);
-      if (!prev || solo) comparing = false;
+      if (!prev || solo) { comparing = false; against=""; }
       const currentSource = query(s,pinned);
       const priorSource = comparing ? query(s,prev,false) : null;
+      // Changing the comparison reference should fetch only the unseen side.
+      const same = picture && String(currentSource) === String(displayed);
+      const samePrior = priorSource && olderPicture && String(priorSource) === String(displayedPrior);
       const [blob,priorBlob] = await Promise.all([
-        get("frame.png?" + currentSource,true),
-        priorSource ? get("frame.png?" + priorSource,true) : Promise.resolve(null)
+        same ? null : get("frame.png?" + currentSource,true),
+        priorSource && !samePrior ? get("frame.png?" + priorSource,true) : null
       ]);
       if (stamp !== turn) continue;
-      const src = URL.createObjectURL(blob);
-      const preload = new Image(); preload.src = src;
-      await preload.decode();
-      if (turn !== stamp) { URL.revokeObjectURL(src); continue; }
+      const src = blob ? URL.createObjectURL(blob) : picture;
+      const old = priorBlob ? URL.createObjectURL(priorBlob) : (samePrior ? olderPicture : null);
+      const decode = url => {const frame = new Image(); frame.src=url; return frame.decode();};
+      let decoded = false;
+      try {
+        await Promise.all([blob ? decode(src) : null,priorBlob ? decode(old) : null]);
+        decoded = true;
+      } finally {
+        if (!decoded || stamp !== turn) {
+          if (blob) URL.revokeObjectURL(src);
+          if (priorBlob) URL.revokeObjectURL(old);
+        }
+      }
+      if (turn !== stamp) continue;
       const resized = !scene || scene.width !== s.width || scene.height !== s.height;
       scene = s;
       displayed = currentSource;
       displayedPrior = priorSource;
       if (resized) autoFit = true;
-      art.src = src; $("overview").src = src;
-      if (picture) URL.revokeObjectURL(picture);
-      picture = src;
-      if (olderPicture) URL.revokeObjectURL(olderPicture);
-      if (priorBlob) {
-        olderPicture = URL.createObjectURL(priorBlob);
-        prior.src = olderPicture;
+      if (picture !== src) {
+        art.src = src; $("overview").src = src;
+        if (picture) URL.revokeObjectURL(picture);
+        picture = src;
       }
-      prior.hidden = $("divider").hidden = !priorBlob;
+      if (olderPicture !== old) {
+        if (olderPicture) URL.revokeObjectURL(olderPicture);
+        olderPicture = old;
+        if (old) prior.src = old;
+        else prior.removeAttribute("src");
+      }
+      prior.hidden = $("divider").hidden = !old;
+      if (!old) peeking = false;
+      $("beforeLabel").textContent = against ? s.history.find(h=>h.id===prev).label : "上一版";
+      $("afterLabel").textContent = pinned ? (s.history.find(h=>h.id===pinned)?.label || "所选稿") : "当前";
       paper.hidden = false;
       $("loading").hidden = true;
       $("title").textContent = s.title;
       document.title = s.title + " · Impasto";
       $("dims").textContent = s.width + " × " + s.height + " px";
       $("compare").disabled = !prev || !!solo;
-      press($("compare"), !!priorBlob);
+      press($("compare"), !!old);
       $("readout").hidden = true;
       updateTimeline(s); rows(s); scheduleThumbs(); status(); layout();
       stage.dataset.frame = s.seq;
@@ -362,7 +408,9 @@ function layout() {
   $("zoom").textContent = Number((scale*100).toFixed(scale<.1 ? 1 : 0)) + "%";
   art.style.imageRendering = prior.style.imageRendering = scale > 4 ? "pixelated" : "auto";
   $("divider").style.left = divider*100+"%";
-  prior.style.clipPath = "inset(0 " + (100*(1-(w*divider-ox)/dw))+"% 0 0)";
+  const cut = peeking ? 0 : Math.max(0, Math.min(100, 100*(1-(w*divider-ox)/dw)));
+  prior.style.clipPath = mirrored ? "inset(0 0 0 "+cut+"%)" : "inset(0 "+cut+"% 0 0)";
+  $("divider").hidden = !displayedPrior || peeking;
   const map = $("map"), view = $("viewport");
   const ratio = Math.min(map.clientWidth/scene.width,map.clientHeight/scene.height);
   const x = (map.clientWidth-scene.width*ratio)/2, y=(map.clientHeight-scene.height*ratio)/2;
@@ -407,7 +455,7 @@ function pointer(e) {
   const [x,y] = local(e);
   const px = Math.floor((x-ox)/scale), py = Math.floor((y-oy)/scale);
   if (!scene || px < 0 || py < 0 || px >= scene.width || py >= scene.height) return null;
-  return [px,py];
+  return [mirrored ? scene.width-1-px : px,py];
 }
 stage.onpointerdown = e => {
   if (!scene) return;
@@ -416,7 +464,7 @@ stage.onpointerdown = e => {
   else if (tool === "zoom" && !e.button) { zoom(scale*(e.altKey ? .67 : 1.5),x,y); return; }
   else if (tool === "pick" && !e.button) {
     const p = pointer(e);
-    if (p) pick(...p, !!displayedPrior && x < divider * stage.clientWidth);
+    if (p) pick(...p, !!displayedPrior && (peeking || x < divider * stage.clientWidth));
     return;
   } else drag = {type:"pan",x:x-ox,y:y-oy};
   stage.setPointerCapture(e.pointerId); stage.classList.add("drag");
@@ -463,7 +511,21 @@ $("prev").onclick = () => seek(+slider.value-1);
 $("next").onclick = () => seek(+slider.value+1);
 $("follow").onclick = () => {stop(); pinned=""; refresh();};
 slider.oninput = () => seek(+slider.value);
-$("compare").onclick = () => {comparing=!comparing; refresh();};
+$("compare").onclick = () => {comparing=!comparing; against=""; refresh();};
+$("mirror").onclick = () => {
+  mirrored = !mirrored;
+  if (scene && !autoFit) ox = stage.clientWidth - ox - scene.width*scale;
+  for (const el of [art,prior,$("overview")]) el.style.transform=mirrored?"scaleX(-1)":"";
+  press($("mirror"),mirrored);
+  layout();
+};
+$("tone").onclick = () => {
+  tone = (tone+1)%3;
+  for (const el of [art,prior,$("overview")]) el.style.filter=["","url(#grayView)","url(#valueView)"][tone];
+  $("tone").dataset.level=tone;
+  press($("tone"),tone!==0);
+  toast(["原色","灰度","五档明暗"][tone]);
+};
 $("reset").onclick = () => {solo=""; toggles.clear(); refresh();};
 $("checker").onclick = () => press($("checker"),!paper.classList.toggle("matte"));
 $("layersTab").onclick = () => {selectTab("layers"); updateInspector();};
@@ -620,7 +682,12 @@ $("side").onclick = () => {
   aside.hidden = !aside.hidden; $("side").setAttribute("aria-expanded",String(!aside.hidden));
   layout(); scheduleThumbs();
 };
-if (innerWidth <= 800) $("side").click();
+const compactUI = matchMedia("(max-width: 800px)");
+function resizePanel() {
+  if (aside.hidden !== compactUI.matches) $("side").click();
+}
+compactUI.addEventListener("change",resizePanel);
+resizePanel();
 $("fullscreen").onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -633,10 +700,14 @@ $("readout").onclick = async () => {
 };
 const shortcuts = {"0":"fit","1":"actual","+":"plus","=":"plus","-":"minus","f":"fullscreen",
   "c":"compare","g":"checker","l":"follow"," ":"play","arrowleft":"prev","arrowright":"next",
+  "m":"mirror","v":"tone",
   "?":"help","tab":"side"};
 document.addEventListener("keydown",e=>{
   if (e.ctrlKey || e.altKey || e.metaKey || $("shortcuts").open || guideDialog.open) return;
   const key=e.key.toLowerCase();
+  if (key==="b" && displayedPrior && !peeking) {
+    peeking=true; layout(); return;
+  }
   if (key==="escape") {
     if (comparing) $("compare").click();
     else if (solo) $("reset").click();
@@ -648,5 +719,10 @@ document.addEventListener("keydown",e=>{
   if (key==="h" || key==="i" || key==="z") setTool({h:"pan",i:"pick",z:"zoom"}[key]);
   else if (shortcuts[key]) { e.preventDefault(); $(shortcuts[key]).click(); }
 });
+function endPeek() {
+  if (peeking) { peeking=false; layout(); }
+}
+window.addEventListener("blur",endPeek);
+window.addEventListener("keyup", e=>{if(e.key.toLowerCase()==="b") endPeek();});
 new ResizeObserver(layout).observe(stage);
 poll();
