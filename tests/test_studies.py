@@ -82,6 +82,17 @@ def test_offline_gallery_viewer():
             assert page.locator("#split").is_visible()
             page.locator("#slider").press("ArrowLeft")
             page.locator("#close").click()
+        page.goto(url + "?blind=1#matched")
+        page.wait_for_function("()=>document.querySelector('#blind').ariaPressed==='true'")
+        first = page.locator("article").first
+        assert first.locator("img").count() == 3
+        assert "第三稿" in first.locator("img").first.get_attribute("alt")
+        assert "版本 A" in first.locator("img").nth(1).get_attribute("alt")
+        assert not page.locator("#extra").is_visible()
+        page.locator("#blind").click()
+        page.locator('nav a[href="#long"]').click()
+        page.get_by_text("六轮过程 ↗").first.click()
+        assert "train-rounds.png" in page.locator("#main").get_attribute("src")
         assert not errors
         browser.close()
 

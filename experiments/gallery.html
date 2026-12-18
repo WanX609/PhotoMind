@@ -18,7 +18,7 @@ header{background:var(--paper);border-bottom:1px solid var(--line);position:stic
 .head{display:flex;align-items:center;gap:clamp(16px,4vw,68px);min-height:72px}
 .brand{display:flex;align-items:center;gap:10px;font:italic bold 29px/1 var(--serif);letter-spacing:-1.2px}
 .brand svg{fill:var(--accent)}
-nav{display:flex;gap:clamp(12px,2.3vw,40px);overflow:auto;scrollbar-width:none;flex:1}
+nav{display:flex;flex-wrap:wrap;gap:0 clamp(12px,1.25vw,22px);flex:1}
 nav a{font-size:14px;padding:24px 0 21px;border-bottom:3px solid transparent;color:var(--muted);white-space:nowrap;text-decoration:none}
 nav a:hover,nav a[aria-current]{color:var(--red);border-bottom-color:currentColor}
 nav a[aria-current]{font-weight:600}
@@ -70,9 +70,9 @@ body:has(dialog[open]){overflow:hidden}
 .toolbar .flag{text-align:center;color:#f7f7f1}
 .toolbar button:hover,.toolbar a:hover{border-color:#fff}
 #position{font:16px var(--serif);font-variant-numeric:tabular-nums}
-@media(max-width:1120px){
+@media(max-width:1320px){
  .head{flex-wrap:wrap;gap:0 18px;padding-top:13px;justify-content:space-between}
- nav{order:3;flex-basis:100%;gap:28px}
+ nav{order:3;flex-basis:100%;gap:0 20px}
  nav a{padding:13px 0 10px}
  .intro{align-items:start;flex-direction:column;padding:28px 0 22px}
  .grid[data-count="4"]{grid-template-columns:1fr 1fr}
@@ -148,6 +148,18 @@ body:has(dialog[open]){overflow:hidden}
 </dialog>
 <script type="application/json" id="studies">
 [
+  {"id":"long","tab":"六轮接手","name":"换一位画师，接着画三轮","desc":"三套工具分别从空白画起。第三稿后换人，先改两轮，最后临时要求恢复旧稿的一部分。点开一张图，用左右键切换。","link":"reports/LONG_STUDIO.md","extra":["四组站钟 · 修改前后","evidence/long-studio/clocks.png"],
+   "rows":[
+    {"name":"暴风雪中的蒸汽火车站","images":[["Impasto 0.8","finals/long-studio/train-old.png"],["Impasto 0.9","finals/long-studio/train-new.png"],["Klad 1.0.4","finals/long-studio/train-klad.png"]],"process":["六轮过程 · 每行一位起稿画师和一位接手画师","evidence/long-studio/train-rounds.png"]},
+    {"name":"午后的温室花房","images":[["Impasto 0.8","finals/long-studio/glass-old.png"],["Impasto 0.9","finals/long-studio/glass-new.png"],["Klad 1.0.4","finals/long-studio/glass-klad.png"]],"process":["六轮过程 · 每行一位起稿画师和一位接手画师","evidence/long-studio/glass-rounds.png"]},
+    {"name":"黄昏的水乡","images":[["Impasto 0.8","finals/long-studio/canal-old.png"],["Impasto 0.9","finals/long-studio/canal-new.png"],["Klad 1.0.4","finals/long-studio/canal-klad.png"]],"process":["六轮过程 · 每行一位起稿画师和一位接手画师","evidence/long-studio/canal-rounds.png"]}
+   ]},
+  {"id":"matched","tab":"同稿改画","name":"相同的第三稿，两次独立接手","desc":"左侧是同一份原生工程的第三稿，右边两位画师接到的修改要求相同。点开一张改稿，选择「叠看底稿」，拖动分界线。","link":"reports/LONG_STUDIO.md",
+   "rows":[
+    {"name":"校时、车灯与积雪反光","match":true,"images":[["第三稿","evidence/long-studio/train-base.png"],["Impasto 0.8","finals/long-studio/train-old.png"],["Impasto 0.9","finals/long-studio/train-same.png"]],"process":["接手过程 · 第三稿，然后按第四、五、六稿两两并排","evidence/long-studio/train-handoff.png"]},
+    {"name":"壶身、提手与水珠","match":true,"images":[["第三稿","evidence/long-studio/glass-base.png"],["Impasto 0.8","finals/long-studio/glass-old.png"],["Impasto 0.9","finals/long-studio/glass-same.png"]],"process":["接手过程 · 第三稿，然后按第四、五、六稿两两并排","evidence/long-studio/glass-handoff.png"]},
+    {"name":"船身、灯火与倒影","match":true,"images":[["第三稿","evidence/long-studio/canal-base.png"],["Impasto 0.8","finals/long-studio/canal-old.png"],["Impasto 0.9","finals/long-studio/canal-same.png"]],"process":["接手过程 · 第三稿，然后按第四、五、六稿两两并排","evidence/long-studio/canal-handoff.png"]}
+   ]},
   {"id":"scenes","tab":"同题创作","name":"六个题材，三种画法","desc":"每人独立构图，从空白画布画三轮。点击作品放大，方向键可切换同一题材的画。","link":"reports/SIX_SCENES.md",
    "rows":[
     {"name":"灯塔与巨浪 · 油画","images":[["Impasto 旧版","finals/six-scenes/beacon-old.png"],["Impasto 新版","finals/six-scenes/beacon-new.png"],["Klad 1.0.4","finals/six-scenes/beacon-klad.png"]],"process":["三轮过程 · 每行一位画师，从左向右看","evidence/six-scenes/beacon-rounds.png"]},
@@ -204,7 +216,8 @@ const $ = selector => document.querySelector(selector);
 const data = JSON.parse($("#studies").textContent);
 const marks = new Set();
 const orders = new Map();
-let blind = false, current, viewing = [], slide = 0, context = "", paired = false;
+let blind = new URLSearchParams(location.search).get("blind")==="1";
+let current, viewing = [], slide = 0, context = "", paired = false;
 const node = (type, cls, text) => {
   const el = document.createElement(type);
   if (cls) el.className = cls;
@@ -265,7 +278,7 @@ function render() {
     title.append(node("span","number",String(i+1).padStart(2,"0")), name);
     head.append(title);
     if (row.process && !blind) {
-      const process = node("button","process","三轮过程 ↗");
+      const process = node("button","process",row.process[0].split(" · ")[0]+" ↗");
       process.onclick = () => openViewer([row.process],0,name,false);
       head.append(process);
     }
