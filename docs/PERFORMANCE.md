@@ -61,6 +61,17 @@
 - 每次重新读工程时核对当前文件里的数据。只有已经验证的笔迹页与关联资源可以复用。压缩编码变化会重新解压并核对内容，缺页和资源损坏会中断采用。旧工程无需迁移。MCP 缓存只保留最近一个工程，解码对象按估算的 96 MiB 控制，渲染缓存另行限制。
 - 桌面只保留一张等待决定的整幅试稿。另一个工程开始试画时释放上一张预览图，保留表单。旧历史按需要显示。142 步的自测工程初次展示 23 条历史记录。
 
+## 接收 Agent 的改稿
+
+桌面为每轮创作准备独立副本。下表只测 `agentFinish` 收到已保存的副本后，检查历史、生成画面和缩略图并将新版本写回原工程的时间。创建副本另计，不含模型、绘画、启动、窗口通信或屏幕显示时间。
+
+| 工程 | 逐层重绘 | 复用已核验的内容 | 独立复测 | 每次返回的缩略图 |
+| --- | ---: | ---: | ---: | ---: |
+| 海岬灯塔，1800 × 1200 | 1,920.70 | 49.90 | 54.87 | 14–17 → 1 |
+| 莲池游鲤，1600 × 1920 | 2,944.17 | 318.46 | 341.10 | 24–27 → 1 |
+
+同机每幅连续四轮，不预热。每轮在上一版上新增一层并画一笔。对照使用开发过程中启用缓存复用前后的同一套副本校验逻辑。计时结束后逐字节核对桌面返回画面、工作副本的渲染和重开原工程的渲染。八个版本在三次测试中的画面摘要都一致。此处只测少量新增内容，改变整幅画的操作可能需要重新渲染更多图层。各轮时间和摘要见 [working_copy 样本](performance.json)。
+
 ## 人在桌面落笔
 
 [引擎处理](../benchmarks/desktop_edits.py)在同一个工作进程里改画并把回复写入内存，包含画布更新及缩略图等返回数据。每个场景预热两笔，测二十笔。对照完整重绘验证局部更新，三个场景新旧最终像素相同。另在真实的 Windows WebView2 窗口注入压感指针事件，计到本笔的编辑队列处理完毕。三次独立启动各测二十笔，合并后计算中位数和 P95。桌面窗口为 1707 × 996 CSS 像素，系统缩放 150%。
@@ -89,6 +100,7 @@ python -m benchmarks.agent_latency --python dist/PhotoMind/runtime/python.exe --
 python benchmarks/sail_compare.py --klad $env:KLAD_EXE --rounds 4 --out "$out/sail-$(Get-Random)"
 python -m benchmarks.frames --rounds 1 --output "$out/frame-check.json"
 python -m benchmarks.revision_cost --marks 100000 --steps 48 --output "$out/history-check.json"
+python -m benchmarks.desktop_edits --agent --count 4 --output "$out/agent-finish.json"
 python -m benchmarks.desktop_edits --count 20 --output "$out/edits-check.json"
 python -m benchmarks.editor_events --baseline fe21883 --output "$out/events-check.json"
 ```

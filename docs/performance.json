@@ -520,5 +520,14 @@
       "builtinTools": 48,
       "brushes": 28
     }
-  ]
+  ],
+  "working_copy": {
+    "engine": "7052dae",
+    "baseline": "same working copy validation before renderer and thumbnail reuse",
+    "rounds": 4,
+    "warmup": 0,
+    "sample_columns": ["draft_ms","finish_ms","thumbnails","sha256_prefix"],
+    "headland": {"before":[[20.91,1653.57,14,"a20f9c343afc"],[28.58,2126.85,15,"3802588b10ac"],[33.28,1956.54,16,"45827b7fafbe"],[24.19,1884.85,17,"e6ada86b00fb"]],"after":[[20.1,41.04,1,"a20f9c343afc"],[28.1,49.26,1,"3802588b10ac"],[31.28,50.54,1,"45827b7fafbe"],[25.51,52.9,1,"e6ada86b00fb"]],"rerun":[[24.67,45.41,1,"a20f9c343afc"],[47.84,70.47,1,"3802588b10ac"],[26.38,56.45,1,"45827b7fafbe"],[31.33,53.28,1,"e6ada86b00fb"]]},
+    "koi": {"before":[[39.5,3120.2,24,"430c131a5414"],[39.1,2640.34,25,"287e81cc0504"],[33.67,3033.32,26,"f3e3cccbd4f8"],[35.03,2855.02,27,"218eaff6aabd"]],"after":[[35.1,312.87,1,"430c131a5414"],[34.22,305.57,1,"287e81cc0504"],[38.08,327.55,1,"f3e3cccbd4f8"],[33.9,324.04,1,"218eaff6aabd"]],"rerun":[[51.39,313.07,1,"430c131a5414"],[35.4,421.62,1,"287e81cc0504"],[49.32,325.08,1,"f3e3cccbd4f8"],[261.29,357.12,1,"218eaff6aabd"]]}
+  }
 }
