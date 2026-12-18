@@ -38,7 +38,8 @@ def _compact_schema(value):
         elif (
             k == "anyOf"
             and all(
-                part.get("type") in {"array", "object", "string", "null"}
+                part.get("type")
+                in {"array", "object", "string", "null", "integer", "number", "boolean"}
                 and set(_compact_schema(part)) <= {"type", "items"}
                 for part in v
             )
@@ -118,18 +119,20 @@ def build(root, *, full=False):
 
     @expose(annotations=read)
     def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
-        """Ask by op/brush name, or actions, brushes, trials, revisions, guides, guide:oil."""
-        return reference(*(topics or [])) if topics or full else compact_reference()
+        """Ask by op/brush name, actions, trials, revisions, techniques, guides, guide:oil."""
+        return (
+            reference(*(topics or []), root=files.root) if topics or full else compact_reference()
+        )
 
     @expose(annotations=new)
     def create(
         project: str,
-        width: int,
-        height: int,
-        actions: list[dict[str, Any]] | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        actions: list[dict[str, Any]] | dict[str, Any] | None = None,
         box: list[int] | None = None,
     ) -> dict[str, Any]:
-        """New transparent project + optional actions. No overwrite."""
+        """New .impasto (width,height) or techniques/name.json. No overwrite."""
         return with_crop(files.create(project, width, height, actions, box=box))
 
     @expose(annotations=read)

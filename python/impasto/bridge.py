@@ -20,6 +20,7 @@ from .focus import Focus
 from .geometry import path as sample_path
 from .guide import guide_topics, painting_guide
 from .model import point
+from .techniques import TechniqueBook
 
 PAINT = frozenset(
     [
@@ -46,6 +47,7 @@ PAINT = frozenset(
 )
 ACTIONS = PAINT | frozenset(
     [
+        "use",
         "overpaint",
         "layer",
         "group",
@@ -91,7 +93,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": sorted(PRESETS),
-        "help": "Topics: method, brush, path, trials, revisions, guides or guide:oil. full=true lists signatures.",
+        "help": "Topics: method, brush, path, trials, revisions, techniques, guides or guide:oil. full=true lists signatures.",
     }
 
 
@@ -119,13 +121,36 @@ _UNITS = (
 )
 
 
-def reference(*topics):
+def reference(*topics, root=None):
     """Generate action names and keyword signatures from the same SDK that will run them."""
     if topics:
         details = {}
         for name in topics:
             if not isinstance(name, str) or name.startswith("_"):
                 raise ValueError("expected a public method or brush name")
+            if name == "use" or name == "techniques" or name.startswith("techniques:"):
+                query = name.partition(":")[2]
+                details[name] = {
+                    "found": TechniqueBook(root or ".").catalog(query),
+                    "use": {"op": "use", "name": "mist", "params": {"ink": "white"}},
+                    "help": "techniques:word to search, technique:mist for source. Optional revision pins a recipe.",
+                }
+                if not query:
+                    details[name]["create"] = {
+                        "project": "techniques/mist.json",
+                        "actions": {
+                            "description": "soft fog",
+                            "defaults": {"ink": "#eeffff"},
+                            "actions": [{"op": "stroke", "path": "@path", "color": "@ink"}],
+                        },
+                    }
+                    details[name]["use"]["params"]["path"] = [[10, 20], [80, 20]]
+                continue
+            if name.startswith("technique:"):
+                details[name] = TechniqueBook(root or ".").describe(
+                    name.partition(":")[2], source=True
+                )
+                continue
             if name == "match":
                 details[name] = {
                     "example": [
@@ -213,6 +238,9 @@ def reference(*topics):
         return details
     actions = {}
     for name in sorted(ACTIONS):
+        if name == "use":
+            actions[name] = "(name, params=None, *, revision=None)"
+            continue
         sig = inspect.signature(getattr(Canvas, name))
         actions[name] = str(sig.replace(parameters=list(sig.parameters.values())[1:]))
     guide = painting_guide()
@@ -371,7 +399,7 @@ def _compact(result):
     return result
 
 
-def _execute(doc, actions, files, base, *, batch=False):
+def _execute(doc, actions, files, base, *, batch=False, capture=None):
     if not isinstance(actions, list) or not actions:
         raise ValueError("actions must be a nonempty list")
     refs, results = {}, []
@@ -429,7 +457,12 @@ def _execute(doc, actions, files, base, *, batch=False):
                 if values.dtype.kind in "iu" and (values >= 0).all() and (values <= 255).all():
                     fields["mask"] = values.astype("u1")
             # The allowlist excludes file IO, Python execution, nested transactions and history.
-            result = getattr(doc, op)(**fields)
+            if op == "use":
+                result = files.techniques.use(doc, **fields)
+            else:
+                result = getattr(doc, op)(**fields)
+            if capture is not None:
+                capture.extend(result if isinstance(result, list) else [result])
             if name is not None:
                 if result is None:
                     raise ValueError(f"{op} has no ID to name")
@@ -450,6 +483,10 @@ class Workspace:
         self.root = None if root is None else Path(root).resolve(strict=True)
         if self.root is not None and not self.root.is_dir():
             raise NotADirectoryError(str(root))
+
+    @property
+    def techniques(self):
+        return TechniqueBook(self.root or ".")
 
     def path(self, value, extensions=("impasto",)):
         path = Path(value)
@@ -492,7 +529,22 @@ class Workspace:
         doc.save(path)
         return result
 
-    def create(self, project, width, height, actions=None, *, box=None):
+    def create(self, project, width=None, height=None, actions=None, *, box=None):
+        if (
+            isinstance(project, str)
+            and project.startswith("techniques/")
+            and project.endswith(".json")
+        ):
+            if width is not None or height is not None or box is not None:
+                raise ValueError("omit canvas dimensions and box for a technique")
+            spec = {"actions": actions} if isinstance(actions, list) else actions
+            if (
+                not isinstance(spec, dict)
+                or "actions" not in spec
+                or spec.keys() - {"actions", "description", "defaults"}
+            ):
+                raise ValueError("expected technique actions, optional description and defaults")
+            return self.techniques.save(project[len("techniques/") : -5], **spec)
         path = self.path(project)
         if type(width) is not int or type(height) is not int:
             raise ValueError("width and height must be integer pixels")

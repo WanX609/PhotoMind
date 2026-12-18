@@ -8,6 +8,7 @@ from .document import ConflictError
 from .exporting import ExportError
 from .guide import guide_topics, painting_guide
 from .kit import Kit
+from .techniques import TechniqueBook
 from .viewer import Viewer
 
 __version__ = "0.9.0"
@@ -20,6 +21,7 @@ __all__ = [
     "ExportError",
     "Kit",
     "Snapshot",
+    "TechniqueBook",
     "View",
     "Viewer",
     "geometry",

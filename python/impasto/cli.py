@@ -53,6 +53,9 @@ def parser():
     menus.add_parser(
         "reference", help="list actions or look up selected methods and brushes"
     ).add_argument("topics", nargs="*")
+    technique = menus.add_parser("technique", help="save reusable paint actions under techniques/")
+    technique.add_argument("name")
+    payload(technique)
     guide = menus.add_parser("guide", help="show the general guide or one style or technique")
     topic = guide.add_mutually_exclusive_group()
     topic.add_argument("topic", nargs="?", help="one topic, e.g. oil")
@@ -271,6 +274,8 @@ def invoke(command, args):
     ws = Workspace()
     if command == "reference":
         return reference(*args["topics"])
+    if command == "technique":
+        return ws.create(f"techniques/{args['name']}.json", actions=_read_actions(args))
     if command == "guide":
         if args.get("list"):
             return {"topics": guide_topics()}

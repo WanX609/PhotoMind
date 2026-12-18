@@ -18,8 +18,8 @@
 |候选|preview_edit、stage_edit、accept|需要隔离改动或交给别人选择|
 |版本与交付|history、preflight|查历史、检查导出兼容性|
 
-当前[同一客户端实测](../experiments/reports/NATIVE_LOOP.md)的工具清单序列化为默认 4,875 字符、完整 13,481 字符。0.8 的[测量](../experiments/evidence/field-kit/tools.json)为 8,014 和 19,892。两种模式均保留读写标记和参数类型。客户端缓存、懒加载和分词会影响实际消耗。
+较早的[同一客户端实测](../experiments/reports/NATIVE_LOOP.md)的工具清单序列化为默认 4,875 字符、完整 13,481 字符。0.8 的[测量](../experiments/evidence/field-kit/tools.json)为 8,014 和 19,892。两种模式均保留读写标记和参数类型。客户端缓存、懒加载和分词会影响实际消耗。
 
 [早期改光](../experiments/reports/DAYBREAK.md)中两位画师自行组织候选。[六轮换人](../experiments/reports/LONG_STUDIO.md)中两位画师主动使用了 SDK 的多候选接口。[浮标追改](../experiments/reports/HARBOR_SIGNALS.md)单独记录两位画师用默认 MCP 改稿的实际步骤。
 
-[详细画法](PAINT_TOOLS.md) · [用 Kit 创建自己的工具](KIT.md)。自定义工具由调用方显式导入，工程不携带自动执行逻辑，也不会扩充默认 MCP 清单。
+[详细画法](PAINT_TOOLS.md) · [保存可复用的技法](KIT.md)。用 `painting_reference` 查询 `techniques`，用 `create` 保存配方，用 `op: use` 复用。按需发现，默认工具清单仍为 8 项。

@@ -1,4 +1,31 @@
-# 把技法存成 Python 工具
+# 保存和复用画法
+
+## 共享技法库
+
+把常用动作保存为工作区下的 `techniques/名字.json`。名字限 1 到 64 个字母、汉字、数字、下划线或短横线。只在显式调用时展开动作。工程只保存画出的内容，删除技法也能改稿。
+
+```python
+from impasto import Canvas, TechniqueBook
+
+book = TechniqueBook(".")
+book.save("薄油", [{"op":"overpaint", "brush":"filbert", "sizes":[28,12,5],
+                   "budget":"@count", "threshold":9, "focus":"@focus"}],
+          description="小笔补在主体，平涂区留大笔", defaults={"count":1600,"focus":None})
+print(book.catalog("薄油"))
+c = Canvas(640,400)
+c.gradient((0,0), (0,400), "#ecba91", "#406690")
+ids = book.use(c, "薄油", {"focus":[160,80,340,230]})
+```
+
+MCP 仍用现有工具。以下三步可跨会话。
+
+1. 向 `create` 传 `{"project":"techniques/fog.json","actions":{"description":"雾线","defaults":{"ink":"#eeeedd"},"actions":[{"op":"stroke","size":24,"opacity":0.3,"color":"@ink","path":"@path"}]}}`。没有说明和默认值时，`actions` 直接传动作数组即可。不填宽高，同名创建失败。
+2. `painting_reference` 按需查询 `techniques`（示例和前 12 条摘要）、`techniques:雾`（搜索）或 `technique:fog`（读取完整定义）。CLI 可用 `impasto technique fog --input 画法.json` 保存动作数组或带 actions 的对象，用 `impasto reference techniques:雾` 搜索。CLI 的工作区是当前目录，MCP 用启动时指定的根目录。
+3. 把 `{"op":"use","name":"fog","params":{"path":[[40,30],[220,60]]},"as":"fog1"}` 放入 `preview` 试画或 `apply` 提交。可选 `revision` 是技法摘要中的指纹，避免文件变化后误用。同批可以用 `$fog1` 给整组笔迹打标签，支持一次撤销。
+
+`@参数` 必须占据整个值。每个文件最多 128 KiB，包含 1 到 64 个绘画动作（含 overpaint）。不执行代码，不支持嵌套、外部笔刷文件和依赖预览的 frame。实际笔刷参数和坐标在试画或执行时校验。只有 SDK 可显式传 `overwrite=True`。需要数学运算和循环时，使用下面的本地 Python Kit。
+
+## 把技法存成 Python 工具
 
 已有很多技法时先用 `kit.names()` 看短名。可用 `kit.catalog("树 pine", limit=3)` 只读几条相关签名和说明，`kit.describe("spruce")` 查详情。搜索按空格拆词，不分大小写，匹配函数名或文档字符串中的任一子串，名字匹配优先。未使用语义模型或外部索引。显式导入可信的 Python 模块后才能查询。工程不会自动加载这些模块。
 
