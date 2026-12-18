@@ -13,6 +13,7 @@ import json
 import struct
 import sys
 from contextlib import nullcontext
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -149,10 +150,22 @@ def _layer_key(node):
     return (tuple(id(b) for b in node.blocks), id(node.mask), node.opacity)
 
 
-def _bounds(doc, op):
+def _bounds(doc, layer, count):
     if any(n.adjustment for n in doc._state.nodes.values()):
         return None
-    l, t, r, b = op.bbox
+    # A gesture may append several strokes, even across page boundaries. Only walk
+    # that suffix, never rescan the whole layer or arrange a second full-frame read.
+    blocks = doc._state.nodes[layer].blocks
+    recent = (
+        op.bbox
+        for block in reversed(blocks)
+        for page in reversed(block.pages)
+        for op in reversed(page.ops)
+    )
+    boxes = islice(recent, count)
+    l, t, r, b = next(boxes)
+    for x, y, u, v in boxes:
+        l, t, r, b = min(l, x), min(t, y), max(r, u), max(b, v)
     l, t, r, b = max(l, 0), max(t, 0), min(r, doc.width), min(b, doc.height)
     return (l, t, r, b) if l < r and t < b else None
 
@@ -239,13 +252,15 @@ class Session:
         paint = True
         select = None
         with doc.edit(body["label"]):
-            if action in ("stroke", "erase"):
+            if action in ("stroke", "erase", "toolStroke"):
                 clip = body.get("selection")
                 with doc.selection(clip) if clip else nullcontext():
-                    mark = getattr(doc, action)(layer=layer, **args)
-                op = doc._state.nodes[layer].blocks[-1].pages[-1].ops[-1]
-                if op.id == mark:
-                    box = _bounds(doc, op)
+                    if action == "toolStroke":
+                        count = toolbox.draw_pen(doc, layer, args)
+                    else:
+                        getattr(doc, action)(layer=layer, **args)
+                        count = 1
+                box = _bounds(doc, layer, count)
             elif action == "configure":
                 doc.configure(layer, **args)
                 paint = not set(args) <= {"locked", "name"}

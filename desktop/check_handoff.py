@@ -118,6 +118,11 @@ async def check(process):
                 np.asarray(region.convert("RGBA")),
                 Canvas.open(project).read(tuple(fragment["box"])),
             )
+        shared = ROOT / "examples" / "techniques" / "鎏金勾线.json"
+        custom, _ = await call(
+            "create", project="techniques/鎏金勾线.json", actions=json.loads(shared.read_bytes())
+        )
+        assert custom["required"] == ["path"]
         first, images = await call(
             "apply",
             project=project.name,

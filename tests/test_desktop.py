@@ -509,3 +509,97 @@ def test_invalid_tool_data_stays_inert_and_cannot_replace_a_draft(desk, tmp_path
         call(desk, "importTool", dest=tmp_path / "plugin.py")
     assert not (tmp_path / "techniques").exists()
     assert doc.version == prior and not doc.operations()
+
+
+def test_agent_published_pen_uses_one_undo_and_updates_the_full_union(desk, tmp_path):
+    from pathlib import Path
+
+    from examples.publish_tool import gilded, publish
+
+    publish(tmp_path)
+    shipped = Path(__file__).resolve().parents[1] / "examples" / "techniques" / "鎏金勾线.json"
+    assert shipped.read_bytes() == (tmp_path / "techniques" / shipped.name).read_bytes()
+    entry = call(desk, "readRecipe", name="鎏金勾线", scope="workspace")
+    assert entry["penControls"] == {"color": "color", "path": "path", "size": "size"}
+    doc = desk.sessions["a"].doc
+    # Carry the first of the two lines into the old block and the second into a new one.
+    for _ in range(31):
+        doc.stroke([[0, 0]], "navy", 3)
+    before = doc.version
+    previous = doc.read().copy()
+    path = [[19, 20], [86, 30], [120, 83]]
+    spec = {k: entry[k] for k in ("actions", "defaults")}
+    trial = doc.draft()
+    gilded(trial, path, size=7)
+    (tmp_path / "techniques" / shipped.name).unlink()
+    delta = call(
+        desk,
+        "edit",
+        kind="toolStroke",
+        label=entry["name"],
+        layer=doc.active,
+        args={"params": {"path": path, "size": 7}, "spec": spec, "opacity": 1},
+    )
+    assert len(doc.operations()) == 33
+    x, y, r, b = delta["box"]
+    assert r < doc.width
+    previous[y:b, x:r] = rgba(delta["image"])
+    np.testing.assert_array_equal(previous, trial.read())
+    np.testing.assert_array_equal(doc.read(), trial.read())
+    assert doc.undo() == before and len(doc.operations()) == 31
+
+
+@pytest.mark.parametrize("op", ["stroke", "impasto", "relief_stroke", "broken_stroke"])
+def test_tool_pen_mapped_controls_and_clipping(desk, op):
+    step = {"op": op, "size": "@diameter", "color": "@ink", "path": "@curve"}
+    defaults = {"diameter": 18, "ink": "#002255"}
+    call(desk, "saveRecipe", name="适配笔", actions=[step], defaults=defaults)
+    entry = call(desk, "readRecipe", name="适配笔")
+    assert entry["penControls"] == {"color": "ink", "path": "curve", "size": "diameter"}
+    doc = desk.sessions["a"].doc
+    before = doc.read().copy()
+    delta = call(
+        desk,
+        "edit",
+        kind="toolStroke",
+        layer=doc.active,
+        label=op,
+        selection=[66, 12, 138, 110],
+        args={
+            "spec": {"actions": [step], "defaults": defaults},
+            "params": {"curve": [[17, 30, 0.4], [110, 68, 1], [180, 83, 0.2]]},
+            "opacity": 0.55,
+        },
+    )
+    x, y, r, b = delta["box"]
+    assert (doc.read()[:, :66] == before[:, :66]).all() and (
+        doc.read()[:, 138:] == before[:, 138:]
+    ).all()
+    assert not np.array_equal(before[:, 66:138], doc.read()[:, 66:138])
+    before[y:b, x:r] = rgba(delta["image"])
+    np.testing.assert_array_equal(before, doc.read())
+
+
+def test_tool_brush_cannot_draw_to_other_layers_or_execute_unrelated_actions(desk):
+    doc = desk.sessions["a"].doc
+    rev = doc.version
+    first = {"op": "stroke", "path": "@path", "size": "@size", "color": "@color"}
+    for step in [
+        {"op": "fill", "color": "red"},
+        first | {"layer": doc.active},
+        {"op": "follow_stroke", "source": "external", "color": "blue"},
+    ]:
+        with pytest.raises(ValueError):
+            call(
+                desk,
+                "edit",
+                label="bad",
+                kind="toolStroke",
+                layer=doc.active,
+                args={
+                    "spec": {"actions": [first, step], "defaults": {"color": "navy", "size": 8}},
+                    "params": {"path": [[14, 18], [86, 25]]},
+                    "opacity": 1,
+                },
+            )
+        assert doc.version == rev and doc.operations() == []

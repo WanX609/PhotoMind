@@ -79,7 +79,9 @@ def library(workspace, session, cmd, body, path):
             "root": str(book.root),
         }
     if cmd == "readRecipe":
-        return book.describe(body["name"], source=True)
+        tool = book.describe(body["name"], source=True)
+        tool["penControls"] = pen_controls(tool["actions"])
+        return tool
     if cmd == "exportTool":
         target = Path(path)
         if target.suffix.lower() != ".json":
@@ -148,6 +150,55 @@ def inspect_tool(doc, body):
     else:
         result = getattr(doc, op)(**options)
     return {"value": result}
+
+
+def pen_controls(actions):
+    """Find the three bindings needed for a freehand gesture on a single layer."""
+    first = actions[0]
+    slots = {}
+    for field in ("path", "color", "size"):
+        value = first.get(field)
+        if not isinstance(value, str) or not value.startswith("@"):
+            return None
+        slots[field] = value[1:]
+    if len(set(slots.values())) != len(slots):
+        return None
+    aliases = set()
+    for step in actions:
+        if "layer" in step or "inside" in step:
+            return None
+        kind = step["op"]
+        if kind == "follow_stroke":
+            if not isinstance(step.get("source"), str) or step["source"] not in aliases:
+                return None
+        elif kind in ("stroke", "impasto", "broken_stroke", "relief_stroke"):
+            if step.get("path") != first["path"]:
+                return None
+        else:
+            return None
+        if "as" in step and kind in ("stroke", "follow_stroke"):
+            aliases.add("$" + step["as"])
+    return slots
+
+
+def draw_pen(doc, layer, args):
+    """Replay a selected tool's frozen data, even if its file has since moved."""
+    spec, params = args["spec"], args["params"]
+    steps = TechniqueBook.resolve(spec["actions"], defaults=spec["defaults"], params=params)
+    if not pen_controls(spec["actions"]):
+        raise ValueError("此工具需要在工具库中试画")
+    for step in steps:
+        step["layer"] = layer
+        step["opacity"] = args["opacity"] * (step.get("opacity", 1) if len(steps) > 1 else 1)
+        if step["op"] in ("impasto", "broken_stroke", "relief_stroke"):
+            step["path"] = [point[:2] for point in step["path"]]
+        if step["op"] != "stroke" and len(steps[0]["path"]) < 2:
+            raise ValueError("请拖动笔尖画出路径")
+    marks = []
+    _execute(doc, steps, None, doc.version, capture=marks)
+    if not marks:
+        raise ValueError("这条路径太短，请画长一点")
+    return len(marks)
 
 
 def paint_tool(draft, body, book):

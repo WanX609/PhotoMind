@@ -413,6 +413,31 @@
    await wait(()=>reopened.trial,'external pen preview')
    act('cancelTrial')
    assert(!dirty(reopened)&&reopened.revision===log.agentRevision,'kept agent revision')
+   step("use compound pen twice")
+   act('toolShelf')
+   await wait(()=>$('#toolDetail .toolTitle'),'catalog for compound pen')
+   $('#toolSearch').value='鎏金';$('#toolSearch').dispatchEvent(new Event('input',{bubbles:true}))
+   await wait(()=>$('#toolDetail h2')?.textContent==='鎏金勾线'&&$('#toolDetail [data-tool=pen]'),'external compound brush')
+   await capture('tools-compound')
+   shelfClick('pen')
+   assert(reopened.pen?.name==='鎏金勾线','agent tool selected as pen')
+   const screen=$('#viewport'),bounds=screen.getBoundingClientRect(),captureFn=screen.setPointerCapture
+   const before=selected().count
+   screen.setPointerCapture=()=>{}
+   const drag=(kind,x,y)=>screen.dispatchEvent(new PointerEvent(kind,{pointerType:'pen',pointerId:3,
+     button:0,bubbles:true,pressure:0.9,clientX:bounds.left+reopened.left+x*reopened.zoom,clientY:bounds.top+reopened.top+y*reopened.zoom}))
+   for(const y of [60,295]){
+    drag('pointerdown',96,y);drag('pointermove',239,y+52);drag('pointermove',308,y+37);drag('pointerup',594,y)
+    await reopened.queue
+   }
+   screen.setPointerCapture=captureFn
+   assert(selected().count===before+4,'two marks per gesture')
+   await capture('tools-compound-strokes')
+   act('undo');await reopened.queue
+   assert(selected().count===before+2,'one gesture removed in one undo')
+   act('undo');await reopened.queue
+   assert(!dirty(reopened)&&reopened.revision===log.agentRevision,'compound pen undo')
+   act('tip');act('brush:0')
    step("concurrent conflict")
    await desktop.edit(reopened,selected(),"add","手工修改",{name:"手工修改"})
    await desktop.edit(reopened,selected(),"stroke","手工补笔",{path:[[90,200],[170,215]],size:12,color:"#126fa1"})

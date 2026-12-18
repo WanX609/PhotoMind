@@ -323,7 +323,7 @@ globalThis.photoMind=(()=>{
   if(g.tracing){
    p.collectPath=false
    draw(p,$('#art'))
-   const field=$('#techBody [data-key="path"]')
+   const field=$('#techBody [data-path]')
    if(!field||!p.panel)return
    field.value=JSON.stringify(g.path.map(([x,y])=>[Math.round(x*10)/10,Math.round(y*10)/10]))
    field.dataset.type='json'
@@ -331,10 +331,14 @@ globalThis.photoMind=(()=>{
    return trial(p)
   }
   p.ink.push(g)
-  const args=g.recipe?{...g.recipe.fields,path,size:g.width,opacity:g.opacity,color:g.color+g.recipe.alpha}:
-   {path,brush:tips[g.tip],size:g.width,opacity:g.opacity,color:g.color}
   const selection=clip?[clip[0],clip[1],clip[0]+clip[2],clip[1]+clip[3]]:null
-  return edit(p,l,t==='eraser'?'erase':'stroke',t==='eraser'?'橡皮擦':(g.recipe?.name||g.tip),args,{selection},g)
+  if(g.recipe){
+   const {name,controls,spec,tail}=g.recipe
+   const params={[controls.path]:path,[controls.size]:g.width,[controls.color]:g.color+tail}
+   return edit(p,l,'toolStroke',name,{spec,params,opacity:g.opacity},{selection},g)
+  }
+  const args={path,brush:tips[g.tip],size:g.width,opacity:g.opacity,color:g.color}
+  return edit(p,l,t==='eraser'?'erase':'stroke',t==='eraser'?'橡皮擦':g.tip,args,{selection},g)
  }
  async function saveProject(p,as=false){
   if(p.panel||gesture){toast('请先结束当前绘制或试画');return}
@@ -687,36 +691,43 @@ globalThis.photoMind=(()=>{
   refreshButtons(p);layout()
  }
  function isPen(r){
-  if(r.actions?.length!==1)return false
-  const a=r.actions[0]
-  return a.op==='stroke'&&a.path==='@path'&&a.color==='@color'&&a.size==='@size'&&a.seed==='@seed'&&
-   /^#[a-f0-9]{8}$/i.test(r.defaults.color)&&Number.isFinite(r.defaults.size)&&Number.isInteger(r.defaults.seed)&&
-   !('layer' in a)&&!('as' in a)
+  const keys=r?.penControls
+  return !!keys&&r.required.every(k=>k===keys.path)&&Number.isFinite(r.defaults[keys.size])&&
+   /^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(r.defaults[keys.color])
  }
  function recentPens(p){
   const link='<button class="penLibrary" data-act="library">'+icon('folder',15)+'<span>从已保存的工具选择…</span></button>'
   return (p.pens||[]).map((r,i)=>{
-   const picked=p.pen?.name===r.name&&p.pen.revision===r.revision
+   const picked=p.pen===r
    return '<button class="savedPen '+active(picked)+'" data-act="pickSaved:'+i+'" aria-pressed="'+picked+'">'+
-    '<i style="background:'+r.defaults.color+'"></i><span>'+esc(r.name)+'</span>'+
+    '<i style="background:'+r.color+'"></i><span>'+esc(r.name)+'</span>'+
     (picked?icon('check',15):'')+'</button>'
   }).join('')+link+'<hr>'
  }
- function takeBrush(p,r=p.recipe){
-  if(!r||!isPen(r))return
-  const fields={...r.actions[0],seed:r.defaults.seed}
-  for(const key of ['op','color','size','path'])delete fields[key]
-  const opacity=clamp(Math.round(100*(fields.opacity??1)),1,100)
-  p.pen={name:r.name,revision:r.revision,fields,alpha:r.defaults.color.slice(7)}
-  p.pens=[r,...(p.pens||[]).filter(item=>item.name!==r.name)].slice(0,4)
+ function takeBrush(p,r=p.recipe,params){
+  if(!isPen(r))return
+  const controls=r.penControls
+  const defaults={...r.defaults,...params}
+  delete defaults[controls.path]
+  const color=defaults[controls.color],width=defaults[controls.size]
+  if(!/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(color)||!Number.isFinite(width)||width<1||width>500)
+   throw Error('请选择色板中的颜色和 1 到 500 像素的笔径。')
+  const raw=r.actions.length===1?r.actions[0].opacity:1
+  const opacity=String(raw).startsWith('@')?defaults[raw.slice(1)]:raw
+  const pen={name:r.name,id:r.id,spec:{actions:r.actions,defaults},controls,color:color.slice(0,7),tail:color.slice(7),
+   width,amount:clamp(Math.round(100*(Number.isFinite(opacity)?opacity:1)),1,100)}
+  selectPen(p,pen)
+ }
+ function selectPen(p,pen){
+  p.pen=pen
+  p.pens=[pen,...(p.pens||[]).filter(item=>item.id!==pen.id)].slice(0,4)
   if(p.panel)hidePanel(p)
-  brush=clamp(Math.round(r.defaults.size),1,500)
-  alpha=opacity;tool='pen';setFG(r.defaults.color.slice(0,7));renderOptions()
-  toast('已选中「'+r.name+'」，在画布上落笔即可')
+  brush=pen.width;alpha=pen.amount;tool='pen';setFG(pen.color);renderOptions()
+  toast('已选中「'+pen.name+'」，在画布上落笔即可')
  }
  function showTool(p,r){
   p.recipe=r
-  const path=r.required.includes('path')||Object.hasOwn(r.defaults,'path')
+  const path=photoMindTools.pathField(r)
   $('#techBody').innerHTML=`
    <h3>${esc(r.name)}</h3>${r.description?`<p>${esc(r.description)}</p>`:''}
    ${r.spec?'<button data-act="savePreset" class="storeRecipe">'+icon('save',15)+'保存工具…</button>':''}
@@ -814,8 +825,10 @@ globalThis.photoMind=(()=>{
    case 'tryTrial':trial(p);break
    case 'applyTrial':applyTrial(p);break
    case 'savePreset':browseTools(p,{preset:true});break
-   case 'takeBrush':takeBrush(p);break
-   case 'pickSaved':takeBrush(p,p.pens[+arg]);break
+   case 'takeBrush':
+    try{takeBrush(p,p.recipe,photoMindTools.values($('.recipeFields')))}catch(e){refreshButtons(p,e.message)}
+    break
+   case 'pickSaved':selectPen(p,p.pens[+arg]);break
    case 'handoff':handoff(p);break
    case 'copyText':{
     const original=$('#shareOriginal')

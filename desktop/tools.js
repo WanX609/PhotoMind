@@ -24,7 +24,7 @@ globalThis.photoMindTools=(()=>{
  ]
  const labels=Object.assign({},...groups.map(g=>g[2]))
  const fields={
-  brushes:'笔刷组合',
+  highlight:'高光色',brushes:'笔刷组合',
   budget:'笔数上限',brush:'画笔',sizes:'笔径（像素）',variation:'颜色变化',protect:'细节保护',threshold:'补笔阈值',
   direction:'方向（度）',seed:'随机种子',color:'颜色',path:'路径',paths:'多条路径',ink:'颜色',size:'笔径（像素）',
   focus:'细笔选区',box:'范围',colors:'颜色组',width:'宽度',count:'数量',secondary:'副色',opacity:'不透明度',
@@ -104,9 +104,14 @@ globalThis.photoMindTools=(()=>{
  function option(value,label,picked){
   return `<option value="${esc(value)}" ${String(value)===String(picked)?'selected':''}>${esc(label)}</option>`
  }
- function control(p,key,value,required,meta){
+ function pathField(r){
+  if(r.op)return Object.hasOwn(r.defaults,'path')?'path':null
+  const val=r.actions?.find(step=>typeof step.path==='string'&&step.path.startsWith('@'))?.path
+  return val?.slice(1)
+ }
+ function control(p,key,value,required,meta,isPath){
   const name=(Object.hasOwn(meta?.captions||{},key)&&meta.captions[key])||(Object.hasOwn(fields,key)?fields[key]:key)
-  const data=`data-key="${esc(key)}" data-required="${!!required}" aria-label="${esc(name)}"`
+  const data=`${isPath?'data-path ':''}data-key="${esc(key)}" data-required="${!!required}" aria-label="${esc(name)}"`
   const list=(Object.hasOwn(meta?.options||{},key)&&meta.options[key])|| (key==='brush'&&meta?.brushes.includes(value)?meta.brushes.map(b=>[b,tips[b]||b]):
    key==='kind'&&Object.hasOwn(filters,value)?Object.entries(filters):
    key==='kind'&&meta?.op==='find'?[['','笔触和多边形'],['stroke','笔触'],['polygon','多边形'],['gradient','渐变'],['shade','多色渐变']]:
@@ -118,7 +123,7 @@ globalThis.photoMindTools=(()=>{
   const raw=value==null?'':typeof value==='string'?value:JSON.stringify(value)
   const number=typeof value==='number',type=number?'number':typeof value==='string'?'string':'json'
   const swatch=/^#[a-f\d]{6}([a-f\d]{2})?$/i.test(raw)
-  const place=key==='path'?'绘制路径或输入坐标':key==='ids'?'笔迹编号数组':required?'必填':'默认值'
+  const place=isPath?'绘制路径或输入坐标':key==='ids'?'笔迹编号数组':required?'必填':'默认值'
   const attr=`${data} data-type="${type}" value="${esc(raw)}" placeholder="${place}"`
   const basic=`<input ${attr} type="${number?'number':'text'}" ${number?'step="any"':''}>`
   if(Array.isArray(value)&&value.length&&value.length<=8){
@@ -129,9 +134,9 @@ globalThis.photoMindTools=(()=>{
     return `<div class="toolTuple wide"><span>${esc(name)}</span><div>${inputs}<input type="hidden" ${attr}></div></div>`
    }
   }
-  if(['path','paths','source','ids','offsets','brushes'].includes(key)){
+  if(isPath||['paths','source','ids','offsets','brushes'].includes(key)){
    const n=Array.isArray(value)?value.length:0
-   const summary=key==='path'&&n?n+' 个路径点':key==='paths'&&n?n+' 条路径':key==='ids'||key==='source'?'查看笔迹编号':name
+   const summary=isPath&&n?n+' 个路径点':key==='paths'&&n?n+' 条路径':key==='ids'||key==='source'?'查看笔迹编号':name
    return `<details class="toolArray wide"><summary>${esc(summary)}</summary>${basic}</details>`
   }
   return `<label class="${Array.isArray(value)?'wide':''}">${caption}<span class="toolValue">
@@ -139,18 +144,18 @@ globalThis.photoMindTools=(()=>{
    ${basic}</span></label>`
  }
  function form(p,r){
-  const keys=[...r.required,...Object.keys(r.defaults)]
+  const keys=[...r.required,...Object.keys(r.defaults)],path=pathField(r)
   return keys.map(key=>{
    let value=Object.hasOwn(r.defaults,key)?r.defaults[key]:undefined
    if(['box','focus'].includes(key)&&p?.rect)value=projectBox(p)
-   if(key==='path'&&value===undefined)value=defaults('stroke',p).path
+   if(key===path&&value===undefined)value=defaults('stroke',p).path
    if(key==='source'&&value===undefined&&p)value=defaults('follow_stroke',p).source
    if(Object.hasOwn(r.values||{},key))value=r.values[key]
-   return control(p,key,value,r.required.includes(key),r.meta)
+   return control(p,key,value,r.required.includes(key),r.meta,key===path)
   }).join('')
  }
  function syncSwatch(el){
-  if(el.dataset.key==='path'&&el.closest('.toolArray')){
+  if(el.hasAttribute('data-path')&&el.closest('.toolArray')){
    try{
     const points=JSON.parse(el.value)
     if(Array.isArray(points))el.closest('.toolArray').querySelector('summary').textContent=points.length+' 个路径点'
@@ -205,11 +210,11 @@ globalThis.photoMindTools=(()=>{
    observe,portable:meta.portable.includes(op),meta}
  }
  function saved(row){
-  return {...row,group:sourceName(row.scope),id:row.scope+':'+row.name,icon:'box'}
+  return {...row,portable:true,group:sourceName(row.scope),id:row.scope+':'+row.name,icon:'box'}
  }
  function draftSpec(r,params){
   if(!r.op){
-   const entries=Object.entries(params).filter(([k])=>!['path','source','box','focus'].includes(k))
+   const entries=Object.entries(params).filter(([k])=>![pathField(r),'source','box','focus'].includes(k))
    return {actions:r.actions,defaults:{...r.defaults,...Object.fromEntries(entries)}}
   }
   const step={op:r.op},defaults=Object.create(null)
@@ -302,9 +307,9 @@ globalThis.photoMindTools=(()=>{
    const compatible=picked.length&&(r.op==='recolor'?pickedGradient:!pickedGradient)
    if(requiresIds&&compatible)r.values={...r.values,ids:picked}
    if(needsSource&&compatible)r.values={...r.values,source:picked[0]}
-   const target=project&&r.portable?selected():null
+   const target=project&&r.portable&&r.op!=='overpaint'&&!r.actions?.some(a=>a.op==='overpaint'||a.layer)?selected():null
    const info=target?('目标图层 · '+target.name+(project.rect?'（选区）':'')):r.scope?sourceName(r.scope):''
-   const path=r.required.includes('path')||Object.hasOwn(r.defaults,'path')
+   const path=pathField(r)
    const source=previewSource(r)
    const action=r.observe?'inspect':'try'
    return `<main>
@@ -522,7 +527,7 @@ globalThis.photoMindTools=(()=>{
     if(op==='previous'&&markPages.length>1)markPages.pop()
     await inspect(r,true)
    }
-   if(op==='pen'){dialog.close();desktop.takeBrush(project,r)}
+   if(op==='pen'){desktop.takeBrush(project,r,values(body.querySelector('.toolFields')));dialog.close()}
    if(op==='selectMarks'){
     if(!project)throw Error('请先打开工程，再选择笔迹。')
     returnTo={...r,values:values(body.querySelector('.toolFields'))}
@@ -590,5 +595,5 @@ globalThis.photoMindTools=(()=>{
    if(editor&&alive())specEditor(chosen,{...editor,title:'保存工具'})
   }).catch(warn)
  }
- return {open,form,values,request,syncSwatch,draftSpec}
+ return {open,form,values,request,syncSwatch,draftSpec,pathField}
 })()
