@@ -4,6 +4,20 @@
 
 MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作，create 建稿，info 取版本，preview 看图，find 定位，apply 修改，navigate 撤销恢复，export 导出。无 topics 时只给名称索引，传 full=true 可取原有详细参考。原来直接调用专用工具的客户端可在启动参数加 `--full` 恢复全部 23 项。CLI、Python 方法不受此开关影响。[专用工具记录](TOOLS.md)
 
+长动作可以试画一次，再用短编号采用。通过同一条 MCP 连接先 `preview`，用当前版本替换 `REV`。
+
+```json
+{"project":"dusk.impasto","revision":"REV","box":[100,60,420,230],"actions":{"try":[{"op":"overpaint","box":[100,60,420,230],"sizes":[24,10,4],"budget":800,"threshold":8}]}}
+```
+
+满意后调用 `apply`，将返回的 `trial` 填在 `accept` 处。这里的 `within` 会检查画面有没有改出指定范围。
+
+```json
+{"project":"dusk.impasto","base":"REV","actions":{"accept":"TRIAL"},"within":[100,60,420,230],"box":[100,60,420,230]}
+```
+
+每个 MCP 服务实例最多保留最近一次成功的 `try`，占用一份在内存中的工程，图像缓存会释放。普通预览和失败的试画不替换它。成功采用、下一次成功的 `try` 或关闭连接后，旧编号失效。采用时直接保存已试过的笔迹，外部技法文件改动不会改变这份画稿。工程移动、底稿变化或其他程序已经保存时，重新预览。CLI 每次调用都是新进程，跨会话请用命名候选。
+
 默认的 preview 传当前 revision，actions 可以只放一个观察请求。用 `[{"op":"find","hue":"red","limit":12}]` 同时拿到编号局部图和候选 ID，按 preview 的 box 查，全页最多显示 16 个。空页只返回元数据，要留意 next。用 `[{"op":"try_brushes","path":"M20 30 Q60 10 110 60","color":"white","size":12,"brushes":["dry_knife","ridged_oil"]}]` 在当前底色上比较同一笔。内层 size 是笔径，外层 size 是面板最长边。两者不会写工程，也不放进 apply。
 
 修改后按需带图。MCP apply 加 `feedback="preview"` 返回缩略图，`feedback="changes"` 返回修改前、修改后和差异。CLI apply 对应 `--preview 新文件.png` 或 `--changes 新文件.png`。不指定时不额外渲染。重复请求命中 batch 缓存时只返回原回执。CLI 若提交后写图失败，回执中会有 feedback_error，请直接预览已提交版本。

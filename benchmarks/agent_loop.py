@@ -144,6 +144,37 @@ async def protocol(root, name, exe):
             row["temporary_preview_matches"] = True
             rev, back = await call("navigate", **view, action="undo", base=receipt["revision"])
             _, forward = await call("navigate", **view, action="redo", base=rev["revision"])
+            # Separate from the matched five-call edit above. Test reusing a
+            # longer proposal instead of transmitting the same 33 strokes twice.
+            row["proposal"] = {}
+            for variant in ("repeat", "ticket"):
+                calls = []
+                file = root / (variant + ".impasto")
+                doc = Canvas(192, 128)
+                doc.save(file)
+                actions = list(marks())
+                args = {"project": file.name, "box": [0, 0, 192, 128]}
+                meta, trial = await call(
+                    "preview",
+                    **args,
+                    revision=doc.version,
+                    actions=actions if variant == "repeat" else {"try": actions},
+                )
+                assert Canvas.open(file).version == doc.version
+                saved, after = await call(
+                    "apply",
+                    **args,
+                    base=doc.version,
+                    actions=actions if variant == "repeat" else {"accept": meta["trial"]},
+                    within=args["box"],
+                )
+                reopened = Canvas.open(file)
+                assert saved["revision"] == reopened.version
+                assert digest(trial) == digest(after) == digest(reopened.image())
+                reopened.undo()
+                assert reopened.version == doc.version
+                row["proposal"][variant] = {"calls": calls, "pixels": digest(after)}
+            assert row["proposal"]["ticket"]["pixels"] == row["proposal"]["repeat"]["pixels"]
         else:
             art = root / "lamp.impasto"
             p = art.name

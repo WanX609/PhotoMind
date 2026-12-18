@@ -153,7 +153,7 @@ def build(root, *, full=False):
         since: str | None = None,
         mode: str | None = None,
     ):
-        """PNG [l,t,r,b). At revision try actions, {choices:{a:[...],b:[...]}} or find/try_brushes. since omits unchanged. mode gray/values/mirror."""
+        """PNG [l,t,r,b). At revision try actions, {choices:{a:[...],b:[...]}} or find/try_brushes. {try:[...]} → trial for apply {accept:trial}. since skips unchanged. gray/values/mirror."""
         if since is not None or mode is not None:
             if any(x is not None for x in (revision, layer, only, without, actions)):
                 raise ValueError(
@@ -452,7 +452,7 @@ def build(root, *, full=False):
         box: list[int] | None = None,
     ) -> dict[str, Any]:
         """Atomic [{"op":"stroke","path":[[5,2]],"color":"red","size":8}]. update ids by ID or {"find":{"hue":"red"},"expect":1}. as → $name. within guards pixels."""
-        if isinstance(actions, dict):
+        if isinstance(actions, dict) and set(actions) != {"accept"}:
             if any(x is not None for x in (within, batch, feedback, box)):
                 raise ValueError("stage/accept does not take within, batch, feedback or box")
             if set(actions) in ({"accept", "choice"}, {"accept", "choice", "replace"}):

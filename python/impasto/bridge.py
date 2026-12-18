@@ -1,4 +1,4 @@
-"""Small, stateless adapters shared by the CLI and MCP. The SDK owns all painting."""
+"""Small CLI and MCP adapters. Only an explicitly retained preview uses session state."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ import inspect
 import io
 import json
 import re
-from dataclasses import asdict
+import secrets
+from dataclasses import asdict, dataclass, replace
 from difflib import get_close_matches
 from pathlib import Path, PureWindowsPath
 
@@ -130,12 +131,12 @@ def reference(*topics, root=None):
                 raise ValueError("expected a public method or brush name")
             if name == "use" or name == "techniques" or name.startswith("techniques:"):
                 query = name.partition(":")[2]
-                details[name] = {
-                    "found": TechniqueBook(root or ".").catalog(query),
-                    "use": {"op": "use", "name": "mist", "params": {"ink": "white"}},
-                    "help": "techniques:word to search, technique:mist for source. Optional revision pins a recipe.",
-                }
+                details[name] = {"found": TechniqueBook(root or ".").catalog(query)}
                 if not query:
+                    details[name]["use"] = {"op": "use", "name": "mist", "params": {"ink": "white"}}
+                    details[name]["help"] = (
+                        "techniques:word to search, technique:mist for source. Optional revision pins a recipe."
+                    )
                     details[name]["capture"] = {
                         "project": "techniques/sky.json",
                         "actions": {
@@ -188,6 +189,7 @@ def reference(*topics, root=None):
             if name == "trials":
                 details[name] = {
                     "preview": "At current revision try an action list, or pass just {choices: ...} from the example to compare without saving.",
+                    "reuse": 'In one MCP session preview actions={"try":[...]} returns trial. Then apply actions={"accept":"TRIAL"} with the same project and base. Only the last kept trial survives.',
                     "sheets": "Or pass just one recipe below as preview actions. Use preview box for the crop.",
                     "numbered": [{"op": "find", "hue": "red", "limit": 12}],
                     "swatches": [
@@ -482,10 +484,22 @@ def _execute(doc, actions, files, base, *, batch=False, capture=None):
     }
 
 
+@dataclass
+class _Proposal:
+    key: str
+    path: Path
+    base: str
+    doc: Canvas
+    receipt: dict
+    box: tuple
+    delta: dict
+
+
 class Workspace:
     """Only the local CLI may omit the root. The MCP server always binds a directory."""
 
     def __init__(self, root=None):
+        self._proposal = None
         self.root = None if root is None else Path(root).resolve(strict=True)
         if self.root is not None and not self.root.is_dir():
             raise NotADirectoryError(str(root))
@@ -855,10 +869,16 @@ class Workspace:
     def preview_edit(
         self, project, base, actions, *, label="Edit", batch=None, box=None, size=None
     ):
-        """Edit only this invocation's in-memory session. Never publish temporary operation IDs."""
-        doc = self.open(project)
+        """Leave disk untouched. An explicit try keeps one proposal in this workspace."""
+        path = self.path(project)
+        doc = Canvas.open(path)
         _require_head(doc, base)
-        if isinstance(actions, dict):
+        keep = isinstance(actions, dict) and actions.keys() == {"try"}
+        if keep:
+            if batch is not None or not isinstance(actions["try"], list) or not actions["try"]:
+                raise ValueError("try requires a nonempty action list without batch")
+            actions = actions["try"]
+        elif isinstance(actions, dict):
             if (
                 set(actions) != {"choices"}
                 or not isinstance(actions["choices"], dict)
@@ -884,6 +904,13 @@ class Workspace:
             changes=delta,
             replayed=receipt.get("batch", {}).get("replayed", False),
         )
+        if keep:
+            # No file, no timer, no retained pixel cache. The exact proposed
+            # revision, including expanded techniques and assigned IDs, is reused.
+            doc.clear_cache()
+            key = secrets.token_urlsafe(12)
+            self._proposal = _Proposal(key, path, base, doc, receipt, box, delta)
+            metadata["trial"] = key
         return metadata, png
 
     def apply(
@@ -899,15 +926,46 @@ class Workspace:
         box=None,
     ):
         path = self.path(project)
+        if isinstance(actions, dict) and actions.keys() == {"accept"}:
+            trial = self._proposal
+            if not trial or actions["accept"] != trial.key or path != trial.path:
+                raise ConflictError("unknown trial, preview again in the same session")
+            if base != trial.base or not path.is_file():
+                raise ConflictError("trial requires the original project and base")
+            if batch is not None or not isinstance(label, str) or not label:
+                raise ValueError("accept requires a label and no batch")
+            doc = trial.doc
+            doc._check_owner()
+            revision = doc.version
+            old = doc._history[revision]
+            if label != "Edit":
+                doc._history[revision] = replace(old, label=label)
+            try:
+                # Canvas.save also verifies the original SQLite token in the
+                # write transaction, including a concurrent edit followed by undo.
+                result = self._publish_edit(
+                    doc, path, base, trial.receipt.copy(), within, feedback, box, trial
+                )
+            except BaseException:
+                doc._history[revision] = old
+                doc.clear_cache()
+                raise
+            self._proposal = None
+            return result
         doc = Canvas.open(path)
-        if within is not None:
-            within = _box(within, doc.size)
-            before = doc.snapshot()
         result = self._apply(doc, base, actions, label, batch)
         if result.get("batch", {}).get("replayed"):
             return result
+        return self._publish_edit(doc, path, base, result, within, feedback, box)
+
+    def _publish_edit(self, doc, path, base, result, within, feedback, box, trial=None):
         if within is not None:
-            delta = before.changes(doc.snapshot(), within=within)
+            within = _box(within, doc.size)
+            if trial and within == trial.box:
+                delta = trial.delta
+            else:
+                before = doc.snapshot(revision=base)
+                delta = before.changes(doc.snapshot(), within=within)
             if delta["outside"]:
                 raise ConflictError(f"{delta['outside']} pixels changed outside the requested box")
             result["changes"] = delta

@@ -2,7 +2,7 @@
 
 先看[绘画速查](QUICK_PAINT.md)。MCP 默认提供八项。用 painting_reference 查用法，create 新建，info 看工程，preview 看图，find 找笔，apply 修改，navigate 回退或前进，export 导出。需要改后看图时，直接在 apply 里选 feedback 为 preview 或 changes。默认只回执，重放同批次也只回执。见[接入说明](INTEGRATION.md)。
 
-在 `preview` 传当前 revision 和 actions 即可临时试画。可比较多套候选、试笔或查看编号位置。要跨会话留稿，用 `apply` 暂存或采用候选。风格与技法按需查询，可在[画室](VIEWER.md#绘画提示词)编辑。CLI 或 Python 只看目录用 `impasto reference index` 或 `reference("index")`。只查动作或笔刷名可以指定 `actions` 或 `brushes`。
+在 `preview` 传当前 revision 和 actions 即可临时试画。长动作在同一条 MCP 连接里用 `preview` 的 `actions={"try":[...]}` 试画，再用 `apply` 的 `actions={"accept":"返回的 trial"}` 采用，无需重复提交动作。也可比较多套候选、试笔或查看编号位置。要跨会话留稿，用 `apply` 暂存或采用候选。风格与技法按需查询，可在[画室](VIEWER.md#绘画提示词)编辑。CLI 或 Python 只看目录用 `impasto reference index` 或 `reference("index")`。只查动作或笔刷名可以指定 `actions` 或 `brushes`。
 
 需要一边修改一边看局部时，可以直接给 create、apply 或 navigate 传 box。目标明确时用 `ids={"find":{"hue":"red"},"expect":3}` 匹配三笔，多一笔或少一笔均回滚。见[边改边看](INTEGRATION.md#边改边看)。
 
