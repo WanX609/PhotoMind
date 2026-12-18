@@ -56,12 +56,19 @@ async def check(process):
 
     root = await phase("ready")
     rendezvous = root / "live"
+    os.environ.pop("IMPASTO_LIVE_FILE", None)
     env = {"IMPASTO_LIVE": "1", "IMPASTO_LIVE_DIR": str(rendezvous)}
     os.environ.update(env)
     from impasto import Canvas, live
 
     initial_marker = live._marker()
     assert live._ENABLED and initial_marker
+    # A malformed local client must not block the real drawing process.
+    bad = live._connect(initial_marker)
+    try:
+        os.write(bad, b"\xff\xff\xff\xff")
+    finally:
+        os.close(bad)
     project = root / "码头.impasto"
     doc = Canvas(640, 400)
     doc.save(project)
@@ -132,11 +139,55 @@ async def check(process):
     assert live._marker() and live._marker() != initial_marker
     await asyncio.sleep(0.86)
     doc.stroke([(36, 20)], "#773322", 10)
+    await phase("cli")
+    cli_file = root / "航标.impasto"
+
+    def command(action, *args, color, target=cli_file):
+        marks = [
+            {
+                "op": "stroke",
+                "path": [[106, 100], [160, 190], [221, 244]],
+                "size": 30,
+                "color": color,
+            }
+        ]
+        out = subprocess.run(
+            [
+                str(APP / "runtime" / "python.exe"),
+                "-I",
+                "-B",
+                "-X",
+                "utf8",
+                "-m",
+                "impasto",
+                action,
+                str(target),
+                *args,
+                "--json",
+                json.dumps(marks),
+            ],
+            capture_output=True,
+            check=True,
+            timeout=32,
+        )
+        return json.loads(out.stdout)
+
+    initial = command("new", "640", "400", color="#ea7147")
+    await phase("cli-first")
+    command("apply", "--base", initial["revision"], color="#235ea2")
+    await phase("cli-last")
+    # The saved file may be ready several seconds before its first preview.
+    # No delays or extra calls in the CLI producer to keep it alive.
+    await phase("cold")
+    command("apply", "--base", final["revision"], color="#133959", target=scene)
+    await phase("cold-final")
     result = await asyncio.to_thread(process.wait, 60)
     data = json.loads((CHECK / "report.json").read_bytes())
     assert result == 0 and data["ok"], data
     assert data["early"]["revision"] == original and data["early"]["count"] == 2
     assert data["trial"]["revision"] == data["saved"]["revision"] == final["revision"]
+    assert data["cli"]["revision"] == Canvas.open(cli_file).version
+    assert data["cold"]["revision"] == Canvas.open(scene).version
     assert Canvas.open(project).version == committed
     assert not live._marker()
     print(

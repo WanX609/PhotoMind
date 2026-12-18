@@ -1,0 +1,305 @@
+"""Desktop preview must be independent of saves, retries and the caller's renderer."""
+
+import json
+import os
+import struct
+import threading
+from types import SimpleNamespace
+
+import pytest
+from impasto import Canvas, ConflictError, live
+from impasto.bridge import Workspace
+
+
+@pytest.fixture
+def frames(monkeypatch):
+    captures = []
+    sink = SimpleNamespace(put=captures.append)
+    monkeypatch.setattr(live, "_ENABLED", True)
+    monkeypatch.setattr(live, "_get_sender", lambda: sink)
+    return captures
+
+
+def header(frame):
+    data = frame.header()
+    assert struct.unpack("<I", data[:4])[0] == len(data) - 4
+    assert frame.header() is data
+    return json.loads(data[4:])
+
+
+def rgba(frame):
+    size, pixels = live._raster(live._LiveRenderer(*frame.size), frame)
+    assert len(pixels) == size[0] * size[1] * 4
+    return bytes(pixels)
+
+
+def test_nonblocking_undo_trial_and_save_metadata(tmp_path, frames):
+    c = Canvas(48, 32)
+    path = tmp_path / "海风.impasto"
+    c.save(path)
+    version = c.version
+    with c.edit("底色"):
+        lower = c.active
+        upper = c.layer("高光")
+        c.fill("orange", layer=lower)
+        orange = frames[-1]
+        c.fill("teal", layer=upper)
+        teal = frames[-1]
+        c.configure(upper, visible=False)
+        c.fill("white", layer=lower)
+        white = frames[-1]
+    assert c._live_preview is None
+    assert orange.state.nodes[lower] is teal.state.nodes[lower]
+    assert teal.state.nodes[upper] is not white.state.nodes[upper]
+    assert header(orange)["layer"] == "Paint"
+    assert [header(f)["count"] for f in (orange, teal, white)] == [1, 2, 3]
+    assert [rgba(f)[:4] for f in (orange, teal, white)] == [
+        bytes((255, 165, 0, 255)),
+        bytes((0, 128, 128, 255)),
+        bytes((255, 255, 255, 255)),
+    ]
+    assert white.revision == version and frames[-1].revision == c.version
+    assert Canvas.open(path).version == version
+    assert header(white)["saved"] and white.status == "preview"
+    assert frames[-1].status == "committed" and frames[-1].path == str(path.resolve())
+    copy = c.draft()
+    copy.fill("black")
+    assert frames[-1].status == "trial" and frames[-1].key != orange.key
+    assert not frames[-1].saved
+    copy.save(tmp_path / "branch.impasto")
+    copy.fill("navy")
+    assert frames[-1].status == "committed" and frames[-1].saved
+    c.undo()
+    assert frames[-1].status == "saved" and frames[-1].revision == version
+    c.redo()
+    c.save(path)
+    assert frames[-1].status == "saved" and frames[-1].revision == c.version
+    other = Canvas(9, 7)
+    with pytest.raises(ConflictError):
+        other.save(path)
+    assert frames[-1].status == "unsaved" and not frames[-1].saved
+
+
+def test_batch_tail_sealed_pages_rollbacks_and_idempotent_retries(frames):
+    c = Canvas(48, 32)
+    lower = c.active
+    c.layer("上层")
+    with c.batch("waves", layer=lower, request_id="1"):
+        for i in range(275):
+            c.stroke([(i % 41, 9)], "#314755", 4)
+    early, full, late = frames[1], frames[129], frames[-2]
+    assert all(f.state is early.state for f in (full, late))
+    assert [header(f)["count"] for f in (early, full, late)] == [1, 129, 275]
+    assert header(late)["layer"] == "Paint"
+    assert [f.snapshot().nodes[lower].count for f in (early, full, late)] == [1, 129, 275]
+    assert rgba(late) == c.read().tobytes() and rgba(early) != rgba(full)
+    n = len(frames)
+    with c.batch("waves", layer=lower, request_id="1") as receipt:
+        for i in range(275):
+            c.stroke([(i % 41, 9)], "#314755", 4)
+    assert receipt.replayed and len(frames) == n
+    before = c.version
+    with pytest.raises(RuntimeError), c.batch("stop"):
+        c.fill("red")
+        raise RuntimeError("cancel")
+    assert frames[-1].status == "rollback" and frames[-1].revision == before
+    assert rgba(frames[-1]) == c.read().tobytes()
+    assert rgba(frames[-2]) != rgba(frames[-1])
+
+
+def test_mcp_trial_accept_and_failed_guard_restore_saved_pixels(frames, tmp_path):
+    w = Workspace(tmp_path, source="MCP")
+    file = "pier.impasto"
+    base = w.create(file, 64, 48)["revision"]
+    commands = [{"op": "stroke", "color": "#ffeedd", "size": 10, "path": [[40, 32]]}]
+    proposal, _ = w.preview_edit(file, base, {"try": commands})
+    trial = frames[-1]
+    assert trial.status == "trial" and trial.source == "MCP" and trial.saved
+    assert w.info(file)["revision"] == base
+    reply = w.apply(file, base, {"accept": proposal["trial"]})
+    saved = frames[-1]
+    assert saved.status == "saved" and saved.revision == trial.revision == reply["revision"]
+    assert saved.key == trial.key and rgba(saved) == rgba(trial)
+    commands[0]["color"] = "#123456"
+    with pytest.raises(ConflictError, match="outside"):
+        w.apply(file, saved.revision, commands, within=[0, 0, 12, 12])
+    assert frames[-1].status == "failed" and frames[-1].revision == saved.revision
+    assert rgba(frames[-1]) == rgba(saved) == w.open(file).read().tobytes()
+
+
+def test_receiver_failure_does_not_participate_in_commit_or_autosave(tmp_path, monkeypatch):
+    def fail(*args):
+        raise OSError("closed")
+
+    monkeypatch.setattr(live, "_ENABLED", True)
+    monkeypatch.setattr(live, "_get_sender", fail)
+    c = Canvas(25, 25)
+    with c.edit():
+        c.fill("blue")
+        c.stroke([(12, 12)], "red", 5)
+    path = tmp_path / "a.impasto"
+    c.save(path)
+    assert Canvas.open(path).version == c.version
+    assert not c._renderer.stats["full"]
+    monkeypatch.setattr(live, "_ENABLED", False)
+    monkeypatch.setattr(live, "_get_sender", lambda: pytest.fail("live is disabled"))
+    c.undo()
+    c.save(path)
+
+
+def test_discovery_ignores_directories_and_foreign_files(tmp_path, monkeypatch):
+    monkeypatch.setenv("IMPASTO_LIVE_DIR", str(tmp_path))
+    (tmp_path / "other").write_text("anything")
+    (tmp_path / (live._PREFIX + "a" * 32)).mkdir()
+    (tmp_path / (live._PREFIX + "g" * 32)).touch()
+    (tmp_path / (live._PREFIX + "b" * 33)).touch()
+    assert live._marker() is None
+    valid = tmp_path / (live._PREFIX + "c" * 32)
+    valid.touch()
+    assert live._marker() == valid.name
+    valid.unlink()
+    assert live._marker() is None
+
+
+def test_writer_only_serves_selected_frames(monkeypatch):
+    c = Canvas(32, 25)
+    c.fill("blue")
+    frame = live._capture(c, "committed")
+    sent = []
+    monkeypatch.setattr(live, "_write", lambda _, buf: sent.append(buf))
+    reply = iter([b"\0", b"\1"])
+    monkeypatch.setattr(os, "read", lambda *_: next(reply))
+
+    def updates():
+        yield [frame]
+        assert sent == [frame.header()]
+        yield [frame]
+
+    fake = SimpleNamespace(_updates=updates)
+    live._Sender._serve(fake, 0)
+    assert sent == [frame.header(), frame.header(), struct.pack("<II", 32, 25), c.read().tobytes()]
+
+
+def test_latest_wins_bounded_work_and_inactive_renderers(monkeypatch):
+    monkeypatch.setattr(threading.Thread, "start", lambda _: None)
+    sender = live._Sender("test")
+    for _ in range(live._LIMIT + 1):
+        c = Canvas(16, 16)
+        sender.put(live._capture(c, "committed"))
+    c.fill("white")
+    sender.put(live._capture(c, "committed"))
+    assert len(sender.frames) == live._LIMIT
+    assert sender.frames[c._doc_id].revision == c.version
+    assert sender.frames[c._doc_id].serial == live._LIMIT + 2
+    assert c._renderer.cached_bytes == 0
+    sender.close()
+    assert len(list(sender._updates())) == 1
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows file pairing")
+def test_pairing_refuses_other_paths_and_invalid_signature(tmp_path, monkeypatch):
+    marker = tmp_path / (".photomind-" + "c" * 32 + ".pmlive")
+    assert live._pair_signature(str(marker)) == b"PMLIVE01" + b"c" * 32
+    for path in (
+        tmp_path / "project.impasto",
+        str(marker) + ":stream",
+        r"\\server\share\\" + marker.name,
+        marker.name,
+    ):
+        with pytest.raises(ValueError):
+            live._pair_signature(str(path))
+    marker.write_bytes(bytes(68))
+    c = Canvas(32, 32)
+    frame = live._capture(c, "saved")
+    frame.serial = 1
+    fake = SimpleNamespace(name=str(marker), _updates=lambda: iter([[frame]]))
+    with pytest.raises(ValueError):
+        live._Sender._file(fake, live._pair_signature(str(marker)))
+    assert marker.read_bytes() == bytes(68)
+
+
+def test_raster_reuse_for_save_and_trial_but_not_for_batch_tails(tmp_path, frames, monkeypatch):
+    preview = live._Preview()
+    calls = []
+    raster = live._raster
+
+    def counted(renderer, frame):
+        calls.append(frame.status)
+        return raster(renderer, frame)
+
+    monkeypatch.setattr(live, "_raster", counted)
+    with pytest.raises(ValueError):
+        c = Canvas(48, 32)
+        with c.edit():
+            c.fill("red")
+            raise ValueError("recover")
+    c.fill("blue")
+    blue = preview.pixels(frames[-1])
+    c.save(tmp_path / "tidal.impasto")
+    assert preview.pixels(frames[-1]) is blue and len(calls) == 1
+    with c.batch("tide"):
+        c.fill("teal")
+        teal = preview.pixels(frames[-1])
+        c.fill("orange")
+        orange = preview.pixels(frames[-1])
+    assert orange != teal != blue and len(calls) == 3
+    assert preview.pixels(frames[-1]) == orange and len(calls) == 4
+    preview.used -= 7
+    preview.expire()
+    assert preview.renderer is preview.previous is preview.result is None
+    assert preview.pixels(frames[-1]) == orange and len(calls) == 5
+
+
+@pytest.mark.parametrize("budget", [0, 1, 96])
+def test_live_lower_cache_matches_full_composition_across_changes(frames, budget, tmp_path):
+    import numpy as np
+
+    c = Canvas(160, 112)
+    renderer = live._LiveRenderer(*c._renderer.size, cache_mb=budget)
+
+    def compare():
+        f = frames[-1]
+        assert live._raster(renderer, f)[1] == c.read().tobytes()
+        assert renderer.cached_bytes <= renderer.budget <= renderer.limit
+
+    bottom = c.active
+    c.fill("#abc0ef")
+    c.layer("丘陵")
+    c.stroke([(15, 25), (132, 33)], "#b49954", 27)
+    c.adjustment("去色", "saturation", 0.25)
+    top = c.layer("云")
+    c.stroke([(14, 28), (145, 35)], "#658b51", 15, brush="loaded_oil")
+    compare()
+    backdrop = renderer.backdrop
+    renderer.reset_stats()
+    c.stroke([(100, 45), (132, 76)], "#e76e0a", 8)
+    compare()
+    if budget:
+        assert backdrop is not None and backdrop is renderer.backdrop
+        assert renderer.stats["operations"] == 1
+    c.configure(top, mask=np.full((112, 160), 155, dtype="u1"), opacity=0.7, mode="screen")
+    compare()
+    c.configure(top, visible=False)
+    compare()
+    c.configure(top, visible=True)
+    c.configure(bottom, opacity=0.5)
+    compare()
+    assert backdrop is None or renderer.backdrop is not backdrop
+    c.stroke([(10, 10)], "white", 14, layer=bottom)
+    compare()
+    path = tmp_path / "view.impasto"
+    c.save(path)
+    compare()
+    lower = renderer.backdrop
+    c = Canvas.open(path)
+    c.stroke([(40, 94), (154, 101)], "#173456", 18)
+    compare()
+    if budget:
+        assert renderer.backdrop is lower
+    c.configure(top, clip=True)
+    compare()
+    assert renderer.backdrop is None
+    c.adjustment("对比度", "contrast", 0.75)
+    compare()
+    c.undo()
+    compare()

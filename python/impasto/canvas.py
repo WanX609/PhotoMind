@@ -800,7 +800,6 @@ class Canvas(Drawing):
         )
         copy._live_trial = True
         copy._live_source = self._live_source
-        copy._live_muted = self._live_muted
         copy._live_path = self._live_path
         copy._head, copy._state = self._head, self._state
         copy._history = self._history.copy()

@@ -4,6 +4,8 @@
 
 PhotoMind 可以手绘、试画、逐笔回放和导出。与 Agent 共用同一份 `.impasto` 工程和工作目录里的技法。Windows 构建输出在 `dist\PhotoMind\PhotoMind.exe`。单独使用引擎时无需安装桌面版。
 
+想看另一个会话画画，点桌面版右上角 **实时绘画**。可直接选正在画的工程，也可以先点「等待下一幅画」。Codex 等独立沙箱可用「通过工作文件夹连接」。[查看用法和限制](desktop/README.md#实时绘画)
+
 [离线盲看](experiments/gallery.html?blind=1#long) · [三幅画，六轮换人接手](experiments/reports/LONG_STUDIO.md) · [保留提箱换回暖光](experiments/reports/NIGHT_SHIFT.md) · [五幅技法接力](experiments/reports/STUDIO_KIT.md) · [Impasto 与 Klad 实测](experiments/reports/NATIVE_LOOP.md)
 
 [绘画速查](docs/QUICK_PAINT.md) · [接手和改稿](docs/QUICK_EDIT.md) · [工具清单](docs/TOOLS.md) · [自建工具](docs/KIT.md) · [实验归档指南](experiments/GUIDE.md)

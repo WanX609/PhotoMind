@@ -406,6 +406,7 @@ def save(doc, path: Path):
         finally:
             staging.unlink(missing_ok=True)
     doc._file_versions[path] = token
+    return path
 
 
 def load(cls, path, *, reuse=None, **kwargs):

@@ -74,7 +74,7 @@ internal sealed partial class MainForm
             workspace, python=EngineProcess.Python, clients=clients.Keys, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
         });
         if (cmd=="openClient") return OpenClient(doc,body);
-        if (cmd is "liveState" or "liveSelect" or "liveEnable") return ReadLive(cmd,body);
+        if (cmd is "liveState" or "liveSelect" or "liveEnable" or "livePair") return ReadLive(cmd,body);
         if (cmd=="recent") return Wire.Success(Recent());
         if (cmd is "open" or "liveOpen" or "recentOpen" or "initial" or "drop")
         {

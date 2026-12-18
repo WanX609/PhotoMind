@@ -26,6 +26,7 @@ __pycache__/
 experiments/projects/*.zip
 *.impasto-*
 .impasto-*.tmp*
+.photomind-*.pmlive
 .artifacts/
 *.log
 .env

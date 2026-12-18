@@ -114,7 +114,7 @@ class Document:
         self._edit_label = ""
         self._live_source = "Python"
         self._live_trial = False
-        self._live_muted = False
+        self._live_preview = None
         self._live_path = self._live_saved = None
 
     def viewer(self, **options):
@@ -123,11 +123,11 @@ class Document:
 
         return Viewer(self, **options)
 
-    def _notify(self, status):
+    def _notify(self, status, *, appended=False):
         # No rendering or network access on the writer. Retried producers are
         # evaluated against a historical input, which must never go live.
         if live._ENABLED:
-            live.publish(self, status)
+            live.publish(self, status, appended=appended)
         if self._viewers and not (self._pending and self._pending[0].replayed):
             for viewer in tuple(self._viewers):
                 try:
@@ -208,13 +208,14 @@ class Document:
         finally:
             self._in_edit = False
             self._runs = []
+            self._live_preview = None
 
     @contextmanager
-    def _change(self, label):
+    def _change(self, label, *, appended=False):
         self._check_owner()
         if self._in_edit:
             yield
-            self._notify("preview")
+            self._notify("preview", appended=appended)
         else:
             with self.edit(label):
                 yield
@@ -673,7 +674,7 @@ class Document:
     def _add(self, layer, ops, label):
         if not ops:
             return []
-        with self._change(label):
+        with self._change(label, appended=True):
             target = self._target(layer)
             if self._pending:
                 recording = self._pending[2]
@@ -703,13 +704,14 @@ class Document:
 
         self._idle()
         try:
-            save(self, Path(path))
+            destination = save(self, Path(path))
         except Exception:
             if live._ENABLED and self._auto is None:
                 live.publish(self, "save_failed")
             raise
-        self._live_path = Path(path).resolve()
+        self._live_path = destination
         self._live_saved = self.version
+        self._live_trial = False
         if live._ENABLED:
             live.publish(self, "saved")
 

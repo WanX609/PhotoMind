@@ -7,7 +7,7 @@ namespace PhotoMind;
 
 // The UI owns the receiver. It never asks a drawing process to execute an
 // action, read a file or save a document. Only one selected image is retained.
-internal sealed class LiveFeed : IDisposable
+internal sealed partial class LiveFeed : IDisposable
 {
     private sealed record Notice(string key, long seq, int[] size, string revision, string status,
         string label, string path, bool saved, string source, string layer, int count);
@@ -33,9 +33,10 @@ internal sealed class LiveFeed : IDisposable
     private ImageFrame? last;
     private string error = "";
 
-    public LiveFeed(string folder)
+    public LiveFeed(string folder, bool watch=false)
     {
         this.folder=folder;
+        selected=watch?-1:0;
         try
         {
             Directory.CreateDirectory(folder);
@@ -123,8 +124,8 @@ internal sealed class LiveFeed : IDisposable
         {
             if (rows.Count>=24)
             {
-                int remove=rows.FindLastIndex(x=>x.Id!=selected && x.Client==0);
-                if (remove<0) remove=rows.FindLastIndex(x=>x.Id!=selected);
+                int remove=rows.FindLastIndex(x=>x.Id>0 && x.Id!=selected && x.Client==0);
+                if (remove<0) remove=rows.FindLastIndex(x=>x.Id>0 && x.Id!=selected);
                 if (remove<0) return null;
                 rows.RemoveAt(remove);
             }
@@ -215,19 +216,21 @@ internal sealed class LiveFeed : IDisposable
             if (select)
             {
                 int id=request.GetProperty("select").GetInt32();
-                if (id < -1 || id>0 && !rows.Any(r=>r.Id==id))
+                if (id is not (-1 or 0) && !rows.Any(r=>r.Id==id))
                     throw new ArgumentException("这幅画布已离开，请重新选择。");
                 if (selected!=id) last=null;
                 selected=id;
+                if (id==0) Unpair();
             }
-            rows.RemoveAll(r=>r.Client==0 && r.Id!=selected &&
+            if (selected==Paired) ReadWorkspace();
+            rows.RemoveAll(r=>r.Id>0 && r.Client==0 && r.Id!=selected &&
                 Environment.TickCount64-r.Changed>600000);
             long since=request.TryGetProperty("since",out var item)?item.GetInt64():0;
             var frame=last!=null && last.Serial!=since &&
                 request.TryGetProperty("pixels",out var want) && want.GetBoolean() ? last : null;
             pixels=frame?.Pixels;
             return Wire.Success(new {
-                enabled=true,error,selected,rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
+                enabled=true,error,selected,pair=shared?.Name,rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
                 shot=frame==null?null:Info(frame.Row,frame.Note),version=frame?.Serial,
                 image=frame?.Size
             });
@@ -239,7 +242,12 @@ internal sealed class LiveFeed : IDisposable
         lock(gate)
         {
             var row=rows.FirstOrDefault(r=>r.Id==id);
-            if (row?.Note.saved==true && row.Note.path.Length>0) return row.Note.path;
+            if (row?.Note.saved==true && row.Note.path.Length>0)
+            {
+                if (id==Paired && File.GetAttributes(row.Note.path).HasFlag(FileAttributes.ReparsePoint))
+                    throw new ArgumentException("请从文件菜单直接打开实际工程。");
+                return row.Note.path;
+            }
             throw new ArgumentException("这幅画还没有保存为原生工程。");
         }
     }
@@ -249,6 +257,7 @@ internal sealed class LiveFeed : IDisposable
         stop.Cancel();
         lock(gate)
         {
+            Unpair();
             marker?.Dispose();
             rows.Clear();
             last=null;
@@ -264,7 +273,7 @@ internal sealed partial class MainForm
     private string LiveSetting => Path.Combine(profile,"live.setting");
     private string LiveFolder => Path.Combine(check?workspace:profile,"live");
 
-    private void StartLive()
+    private void StartLive(bool watch)
     {
         if (check && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")!="1") return;
         if (!check && File.Exists(LiveSetting))
@@ -272,11 +281,21 @@ internal sealed partial class MainForm
             try { if (File.ReadAllText(LiveSetting)=="off") return; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
         }
-        live=new LiveFeed(LiveFolder);
+        live=new LiveFeed(LiveFolder,watch);
     }
 
     private string ReadLive(string command,JsonElement body)
     {
+        if (command=="livePair")
+        {
+            if (live==null) return Wire.Failure("请先开启本机实时预览。");
+            using var picker = new FolderBrowserDialog {
+                Description="选择 Agent 可以读写的本机工作文件夹。临时预览会在退出观看后删除。",
+                UseDescriptionForTitle=true, ShowNewFolderButton=true, ShowPinnedPlaces=true
+            };
+            if (!check && picker.ShowDialog(this)!=DialogResult.OK) return Wire.Success(null!);
+            return Wire.Success(live.Pair(check?workspace:picker.SelectedPath));
+        }
         if (command=="liveEnable")
         {
             bool enable=body.GetProperty("enabled").GetBoolean();

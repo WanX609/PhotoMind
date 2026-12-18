@@ -12,7 +12,8 @@ internal static class Program
     {
         var clock = Stopwatch.StartNew();
         ApplicationConfiguration.Initialize();
-        bool check = args is ["--self-test"];
+        bool check = args is ["--self-test"] or ["--self-test","--watch"];
+        bool watch = args is ["--watch"] or ["--self-test","--watch"];
         string settings = check
             ? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".artifacts", "desktop-check"))
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PhotoMind");
@@ -20,8 +21,8 @@ internal static class Program
         string workspace = check
             ? Path.Combine(settings, "runs", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"))
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PhotoMind");
-        string? initial = !check && args.Length == 1 && File.Exists(args[0]) ? Path.GetFullPath(args[0]) : null;
-        using var editor = new MainForm(clock, settings, workspace, initial, check);
+        string? initial = !check && !watch && args.Length == 1 && File.Exists(args[0]) ? Path.GetFullPath(args[0]) : null;
+        using var editor = new MainForm(clock, settings, workspace, initial, check, watch);
         Application.Run(editor);
         return editor.Status;
     }
@@ -49,7 +50,7 @@ internal sealed partial class MainForm : Form
     private string RecentFile => Path.Combine(profile, "recent.json");
     public int Status { get; private set; }
 
-    public MainForm(Stopwatch clock, string profile, string workspace, string? initial, bool check)
+    public MainForm(Stopwatch clock, string profile, string workspace, string? initial, bool check, bool watch)
     {
         this.clock = clock;
         this.profile = profile;
@@ -67,7 +68,7 @@ internal sealed partial class MainForm : Form
         Controls.Add(browser);
         FormClosing += ConfirmClose;
         FormClosed += (_,_) => { live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
-        StartLive();
+        StartLive(watch);
         Shown += async (_,_) => await Init();
         if (!check && File.Exists(RecentFile))
         {

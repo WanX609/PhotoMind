@@ -13,6 +13,28 @@
 
 回放按实际记录排序。内置《海岬灯塔》有 58,159 步，包括画笔、形状和渐变。预生成的逐笔回放以半分辨率按需解码，速度以步数计。新工程会保存一次编辑跨多个图层落笔的先后次序。旧工程只在能够确定先后的地方逐笔展开，无法排序的混合修改、删除和整体调整保留为一次编辑。普通图片从导入后的操作开始记录。回放不改变撤销位置。
 
+## 实时绘画
+
+从顶部「实时绘画」进入。观看标签只读，收到新画面时不会抢走当前标签的焦点。交互参考了 [Miro 的跟随功能](https://help.miro.com/hc/en-us/articles/360013358479-Attention-management) 和 [Visual Studio Live Share 的主动跟随](https://learn.microsoft.com/en-us/visualstudio/liveshare/use/coedit-follow-focus-visual-studio)。在 PhotoMind 里放大、平移仍能继续观看。
+
+|你现在想做什么|怎么操作|
+|---|---|
+|Agent 已经在画|点「实时绘画」，选正在画的工程。可随时从画面左上角切换来源。|
+|还没发指令|点「等待下一幅画」。可点「如何让其他会话画画」复制本机运行说明，连同你的任务发给 Agent。|
+|另一个会话在独立沙箱里|点「通过工作文件夹连接」，选择那个会话能读写的本地目录。点「复制说明」发给它，在这个目录里运行绘画脚本。一个连接供一个绘画进程使用。|
+|停下来看细节|空格暂停观看，再按一次回到最新画面。滚轮缩放，拖动画面平移，`0` 适应窗口，`1` 原始尺寸。暂停、切换标签和退出观看都不影响对方创作。|
+|画完了想继续改或看每一笔|点「打开保存版」，在编辑器内点「回放」。如果该工程已打开，切回原标签并保留本地修改。|
+
+**什么能看到**　使用本次构建随附的 Python、CLI 或 MCP，落笔、图层调整、试画和撤回都会更新。桌面程序需要开着，刚打开时要等绘画进程下一次更新。已运行的旧版 MCP 需要换到新版并重新连接。只传最终 PNG、远端机器和未接入引擎的其他软件没有实时笔迹。
+
+从命令行用 `PhotoMind.exe --watch` 可直接进入等待页。多开窗口时，自动发现优先连接最近开启接收的窗口。
+
+**速度和保存**　观看反映实际进度，快速连续的笔触会合并显示。预览长边最多 1,440 像素，第一次合成复杂工程或修改底层可能要等几秒。暂停后恢复会直接追上最新画面。若短脚本退出时仍在合成有人观看的画面，引擎最多给预览线程 12 秒完成发送。预览没有写入工程，断开后不能恢复未保存的内容。
+
+**本机范围**　默认开启，通过 [Windows 当前用户管道](https://learn.microsoft.com/en-us/dotnet/api/system.io.pipes.pipeoptions?view=net-9.0)发现画布，只向选中的来源请求像素。点「实时绘画」底部的「接收本机绘画」可关闭。也可在指定绘画进程启动前设置 `IMPASTO_LIVE=0`。没有新的网络监听端口或 MCP 工具。
+
+**工作文件夹连接**　仅在主动选择时建立，使用当次的 `IMPASTO_LIVE_FILE` 路径。能读该文件夹的人可能看到临时预览，请选可信的本机目录。临时文件保存最近一帧，使用 [Windows 关闭时删除](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew) 处理。关闭观看标签或退出程序即可断开，新连接需要重新复制说明。请让 Agent 把工程直接保存到所选目录，方便从观看页打开。
+
 ## 把一支笔或一次试验交给 Agent
 
 - 画完一笔，在「技法库」点「从当前图层最后一笔提取画笔」。保留颜色、笔径、参数和种子，复用时更换路径。当前支持可独立保存的程序笔刷，外部纹理资源不随配方打包。画笔菜单也能找回本标签最近选过的自存画笔。
@@ -20,7 +42,7 @@
 - 保存工程后点「交给 Agent」，或在画布下方输入任务并回车。默认带上工程名、当前版本和选中层编号。框选后还会带上可直接给 `preview` 的 `box` 坐标，若要限制写入范围，`apply` 可以用同一组坐标作 `within`。需要带上设置里的完整说明时点「附加工程约定」。展开「交接原文」可检查将要复制的完整内容。MCP 的根目录是**工程所在文件夹**，同一目录里的其他文件也在工具的工作范围内。建议给每个独立项目使用自己的文件夹。外部客户端自身的权限由该客户端管理。
 - 检测到支持的本机原生客户端时，可「复制并打开 Codex」或打开 Claude Code。仅在这一会话传入绘画工具配置，不改全局设置。指令复制到剪贴板，由你在终端粘贴、确认并发送。也能单独复制 TOML 或 JSON 给已有的客户端。参见 [Codex CLI](https://developers.openai.com/codex/cli/reference/)、[Codex MCP](https://developers.openai.com/codex/mcp/) 和 [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)。
 - 已验证本机 Codex 对本次生成的配置的解析，以及独立 MCP 客户端对打包引擎的实际读写。未发起计费模型会话，未在本机实跑 Claude Code 或 DSH。DSH 使用手动配置。设置中的通用 API 信息不触发模型调用。
-- 当前可见、空闲且没有本地修改的工程约每 1.8 秒检查一次磁盘版本。Agent 保存后会更新画布。试画、回放、后台标签和手头的未保存修改不会被自动替换。若双方都改过，另存本地副本再重新读取磁盘版本。保存间隔内看不到对方内存中的笔迹。
+- 编辑器中可见、空闲且没有本地修改的工程约每 1.8 秒检查一次磁盘版本。Agent 保存后会更新画布。试画、回放、后台标签和手头的未保存修改不会被自动替换。若双方都改过，另存本地副本再重新读取磁盘版本。保存前的笔迹可在「实时绘画」里看。
 
 ## 数据与界面
 
@@ -42,15 +64,21 @@ WinForms 宿主使用 [WebView2 本地目录映射](https://learn.microsoft.com/
 
 首次可省略创建快捷方式的第二行。已完成打包和还原后，单改界面或宿主可用 `--fast --no-restore`。画廊原作或回放编码改变时使用完整构建加 `--refresh`。分发时要保留运行目录、依赖文件及许可声明。仓库只保存源码，构建结果位于本机。
 
+如需保留旧窗口，可在当前 PowerShell 进程设置 `$env:PHOTOMIND_SIDE_BY_SIDE = '1'`，再运行构建和下面的窗口检查。输出目录变为 `dist\PhotoMind-0.11`，使用 `.\desktop\shortcut.ps1 -SideBySide` 将本仓库的桌面入口指向这个目录。
+
 ## 验证
 
 ```powershell
 .\scripts\check.ps1 -Offline
 .\.venv\Scripts\python.exe desktop\check_handoff.py
+.\.venv\Scripts\python.exe desktop\check_live.py
+.\.venv\Scripts\python.exe desktop\check_pair.py
 .\.venv\Scripts\python.exe -m benchmarks.desktop_edits --output .artifacts\desktop-check\engine.json
 ```
 
-离线引擎检查要求依赖已缓存。第二项在隔离目录启动打包的实际窗口，执行模拟手绘、试稿、保存、回放、六种导出及 MCP 交接，并检查并发修改时的副本。自测只记录外部客户端的启动参数，不打开终端或修改用户剪贴板。第三项只测绘画进程。要测桌面端，在 PowerShell 运行以下命令。
+离线引擎检查要求依赖已缓存。`check_handoff.py` 在隔离目录启动实际窗口，检查手绘、试稿、保存、回放、六种导出、MCP 交接和并发冲突。`check_live.py` 验证外部 Python、MCP 和两次 CLI 调用的连续观看。`check_pair.py` 验证临时文件传输、保存和清理。要用两个不同的会话复测，在桌面账户下用 `--host` 启动它，在已有工作区写权限的另一会话中用 `--join PID` 连接。自测不改用户剪贴板。
+
+最后一项只测绘画进程。要测桌面端，在 PowerShell 运行以下命令。
 
 ```powershell
 $env:PHOTOMIND_TEST_PERF = '1'
@@ -63,4 +91,4 @@ try {
 Get-Content .\.artifacts\desktop-check\report.json
 ```
 
-测试产物位于 `.artifacts/desktop-check/`。两项窗口测试共用报告目录，请依次执行。模拟指针的耗时测到界面完成更新，和实物数位板到屏幕的延迟不同。具体条件及三轮数据见[桌面响应](../experiments/reports/BRUSHWORK.md#桌面响应)。
+测试产物位于 `.artifacts/desktop-check/`。窗口测试共用报告目录，请依次执行。模拟指针的耗时测到界面完成更新，和实物数位板到屏幕的延迟不同。具体条件及三轮数据见[桌面响应](../experiments/reports/BRUSHWORK.md#桌面响应)。

@@ -25,11 +25,56 @@
  const rgb=()=>Array.from($('#liveImage').getContext('2d').getImageData(160,190,1,1).data).join(',')
  const shot=()=>current.shot
  const showList=()=>click('liveMenu',head)
+ async function pairing(){
+  await until(()=>current.live&&current.target===-1,'--watch should arm before the first drawing')
+  showList()
+  click('livePair',pop)
+  await until(()=>current.live&&dialog.open&&$('#copyText')?.value.includes('IMPASTO_LIVE_FILE'),'workspace instructions')
+  const path=(await state()).pair
+  verify(path&&$('#copyText').value.includes(JSON.stringify(path)),'pairing target')
+  await capture('instructions')
+  // Check the copy action and manual fallback without changing the OS clipboard.
+  const execute=document.execCommand
+  try{
+   document.execCommand=()=>false
+   click('liveCopy',dialog)
+   verify(dialog.open&&$('.liveCopy').open&&$('#copyText').selectionEnd===$('#copyText').value.length,'manual copy fallback')
+   document.execCommand=command=>command==='copy'
+   click('liveCopy',dialog)
+   verify(!dialog.open,'successful copy should return to the waiting tab')
+  }finally{document.execCommand=execute}
+  await until(async()=> (await state()).selected===-2,'waiting for paired producer')
+  await signal('paired')
+  await until(()=>shot()?.status==='preview'&&rgb()==='234,113,71,255','unsaved sandbox strokes',75000)
+  log.early=shot()
+  verify(shot().name==='沙洲'&&shot().source==='Python','sandbox stream name')
+  await signal('orange')
+  const seen=new Set()
+  await until(()=>{
+   seen.add(shot().count)
+   return shot().status==='saved'&&rgb()==='35,94,162,255'
+  },'saved sandbox strokes')
+  log.updates=seen.size
+  log.saved=shot()
+  verify(seen.size>=4&&shot().count===27,'incremental sandbox frames')
+  await signal('blue')
+  await until(()=>$('#liveMode').textContent==='连接已结束','producer still connected')
+  verify(!$('#liveSaved').hidden,'open paired local project')
+  click('liveOpen',$('.liveTop'))
+  await until(()=>current.native&&current.revision===log.saved.revision,'paired editor')
+  verify(!dirty(current),'paired editor dirty')
+  closeTab(tabs.find(t=>t.live).id)
+  await until(async()=>!(await state()).pair,'unpair')
+  await signal('unpaired')
+  verify(!log.errors.length,'runtime errors')
+  log.ok=true
+ }
  window.addEventListener('error',e=>log.errors.push(e.message))
  window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
  try{
-  await until(()=>desktop.enginePath()&&$$('.sample img').length===4,'home')
+  await until(()=>desktop.enginePath()&&(window.__pairOnly||$$('.sample img').length===4),'startup')
   verify((await state()).enabled,'live must be on')
+  if(window.__pairOnly){await pairing();return}
   showList()
   click('liveHow',pop)
   verify($('#copyText').value.includes(desktop.enginePath()),'missing installed interpreter path')
@@ -110,6 +155,24 @@
   await signal('restart')
   await until(async()=> (await state()).rows.some(r=>r.source==='Python'),'reconnect after opt-out')
   verify(current===editor&&current.revision===revision,'reconnection stole focus')
+  showList();click('liveNext',pop)
+  await until(async()=> (await state()).selected===-1,'wait for CLI activity')
+  await signal('cli')
+  await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='234,113,71,255','short CLI process')
+  const stream=shot().id
+  await signal('cli-first')
+  await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='35,94,162,255','CLI reconnect')
+  verify(shot().id===stream&&shot().count===2,'CLI project should resume one stream')
+  log.cli=shot()
+  await until(()=>$('#liveMode').textContent==='连接已结束','CLI disconnect')
+  await signal('cli-last')
+  showList();click('liveNext',pop)
+  await until(async()=> (await state()).selected===-1,'wait for cold CLI update')
+  await signal('cold')
+  await until(()=>shot()?.source==='CLI'&&shot().name==='海岬灯塔'&&shot().status==='saved','final frame of short script on large project')
+  verify(shot().count===log.saved.count+1&&current.image.width===1440,'cold CLI final image')
+  log.cold=shot()
+  await signal('cold-final')
   verify(!log.errors.length,'runtime errors')
   log.ok=true
  }catch(e){

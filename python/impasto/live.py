@@ -1,8 +1,9 @@
-"""Opt-in desktop receiver for an external Windows drawing process.
+"""Publish an external Windows drawing process to the local desktop app.
 
 The app owns a per-user named pipe and an empty, delete-on-close discovery
-marker. Producers do no networking, write no preview files and never receive
-commands. The only response byte asks for the advertised frame or skips it.
+marker. A reply byte asks for an advertised frame or skips it. Alternatively an
+explicitly paired workspace can receive one temporary frame file. Neither
+transport accepts commands, asks for a save or modifies a drawing.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import atexit
 import json
 import logging
 import os
+import secrets
 import struct
 import sys
 import threading
@@ -18,6 +20,7 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass
 
+from .model import PAGE_SIZE, Block, Page, State
 from .render import Renderer
 
 _ENABLED = sys.platform == "win32" and os.getenv("IMPASTO_LIVE", "1") != "0"
@@ -56,17 +59,16 @@ def _marker():
         return None
 
 
-def _connect(name):
+def _open_existing(path, share, flags):
     import ctypes
     import msvcrt
     from ctypes import wintypes as wt
 
-    # Fixed local pipe prefix. Allow the host to identify this client, not impersonate it.
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     create = kernel.CreateFileW
     create.argtypes = [wt.LPCWSTR, wt.DWORD, wt.DWORD, wt.LPVOID, wt.DWORD, wt.DWORD, wt.HANDLE]
     create.restype = wt.HANDLE
-    handle = create("\\\\.\\pipe\\" + name, 0xC0000000, 0, None, 3, 0x00110000, None)
+    handle = create(path, 0xC0000000, share, None, 3, flags, None)
     if handle == wt.HANDLE(-1).value:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
@@ -74,6 +76,31 @@ def _connect(name):
     except BaseException:
         kernel.CloseHandle(wt.HANDLE(handle))
         raise
+
+
+def _connect(name):
+    # Fixed local pipe prefix. Allow the host to identify this client, not impersonate it.
+    return _open_existing("\\\\.\\pipe\\" + name, 0, 0x00110000)
+
+
+def _pair_signature(path):
+    """A pairing target must be a pre-created file, never a device or network share."""
+    drive, tail = os.path.splitdrive(path)
+    name = os.path.basename(path)
+    if (
+        len(drive) != 2
+        or not drive[0].isascii()
+        or not drive[0].isalpha()
+        or not tail.startswith("\\")
+        or ":" in tail
+        or not name.startswith(".photomind-")
+        or not name.endswith(".pmlive")
+    ):
+        raise ValueError("Invalid live workspace target")
+    key = name[len(".photomind-") : -len(".pmlive")]
+    if len(key) != 32 or any(c not in "0123456789abcdef" for c in key):
+        raise ValueError("Invalid live workspace pairing")
+    return b"PMLIVE01" + key.encode("ascii")
 
 
 def _write(fd, data):
@@ -89,7 +116,7 @@ def _write(fd, data):
 class _Frame:
     key: str
     serial: int
-    state: object
+    state: State
     size: tuple
     revision: str
     status: str
@@ -97,9 +124,18 @@ class _Frame:
     path: str
     saved: bool
     source: str
+    layer: str | None
+    pending: tuple | None
+    packet: bytes | None = None
 
     def header(self):
-        active = self.state.nodes.get(self.state.active)
+        if self.packet is not None:
+            return self.packet
+        active = self.state.nodes.get(self.layer or self.state.active)
+        total = sum(layer.count for layer in self.state.nodes.values())
+        if self.pending:
+            _, _, pages, tail = self.pending
+            total += len(pages) * PAGE_SIZE + len(tail)
         raw = json.dumps(
             {
                 "key": self.key,
@@ -112,25 +148,54 @@ class _Frame:
                 "saved": self.saved,
                 "source": self.source,
                 "layer": active.name[:100] if active else "",
-                "count": sum(layer.count for layer in self.state.nodes.values()),
+                "count": total,
             },
             ensure_ascii=False,
             separators=(",", ":"),
         ).encode("utf8", "replace")
-        return struct.pack("<I", len(raw)) + raw
+        self.packet = struct.pack("<I", len(raw)) + raw
+        return self.packet
+
+    def snapshot(self):
+        if not self.pending:
+            return self.state
+        index, key, pages, tail = self.pending
+        if tail:
+            pages += (Page(tail),)
+        state = self.state.clone()
+        state.nodes[self.layer].blocks.insert(index, Block(pages, key, self.label))
+        return state
 
 
-def _capture(doc, status, *, failed_base=None):
+def _capture(doc, status, *, failed_base=None, appended=False):
     revision = failed_base or doc.version
     record = doc._history[revision]
     label = record.label
+    pending = layer = None
     if failed_base:
         state, status = record.state, "failed"
     elif status == "preview":
         if doc._pending:
-            state, label = doc._display_state(), doc._pending[0].name
+            # Batch edits only append to a recording. Freeze the mutable tail
+            # now, but build its page index only for frames actually displayed.
+            batch, index, recording = doc._pending
+            if not hasattr(recording, "preview_base"):
+                recording.preview_base = doc._state.clone()
+            state, label, layer = recording.preview_base, batch.name, batch.layer
+            pending = (index, batch.id, tuple(recording.sealed), tuple(recording.tail))
         else:
-            state, label = doc._state.clone(), doc._edit_label
+            label = doc._edit_label
+            previous = doc._live_preview
+            if appended:
+                layer = doc._runs[-1][0]
+            if previous is not None and layer:
+                # Only _add takes this path. A structural edit, mask or property
+                # change always captures a fresh baseline before the next stroke.
+                nodes = previous.nodes | {layer: doc._state.nodes[layer].clone()}
+                state = State(previous.roots, nodes, previous.active, previous.tags)
+            else:
+                state = doc._state.clone()
+            doc._live_preview = state
     else:
         state = record.state
     path = doc._live_path
@@ -151,18 +216,111 @@ def _capture(doc, status, *, failed_base=None):
         str(path) if path and len(str(path)) < 4096 else "",
         bool(path and path in doc._file_versions),
         doc._live_source,
+        layer,
+        pending,
     )
+
+
+class _LiveRenderer(Renderer):
+    """Reuse the composite below an independent top paint layer within one tile budget."""
+
+    def __init__(self, *size, cache_mb=96):
+        super().__init__(*size, cache_mb=cache_mb)
+        self.limit = self.budget
+        self.lower = self.backdrop = None
+
+    def _matches(self, state, top):
+        old = self.lower
+        return (
+            old is not None
+            and old.roots == state.roots[:-1]
+            and len(old.nodes) == len(state.nodes) - 1
+            and all(
+                node is old.nodes.get(key) or node.matches(old.nodes.get(key))
+                for key, node in state.nodes.items()
+                if key != top
+            )
+        )
+
+    def compose(self, state, target):
+        top = state.nodes[state.roots[-1]] if len(state.roots) > 1 else None
+        if (
+            not top
+            or top.clip
+            or top.adjustment
+            or top.children is not None
+            or top.id != (target or state.active)
+        ):
+            self.lower = self.backdrop = None
+            self.budget = self.limit
+            return self.draw(state)
+
+        if not self._matches(state, top.id):
+            self.lower = self.backdrop = None
+            self.budget = self.limit
+            nodes = state.nodes.copy()
+            del nodes[top.id]
+            lower = State(state.roots[:-1], nodes, state.roots[-2])
+            base = self.draw(lower)
+            cost = base.tile_count() * self.size[2] ** 2 * 16
+            if cost <= self.limit:
+                self.lower, self.backdrop = lower, base
+                self.budget -= cost
+                while self.cache and self.cached_bytes > self.budget:
+                    self.cache.popitem(last=False)
+        else:
+            base = self.backdrop
+        if not top.visible:
+            return base
+        result = base.fork()
+        # Isolated rendering applies layer opacity, alpha mask and wet brushes.
+        result.composite(self.draw(state, source=top.id), 1, top.mode, self.parallel)
+        return result
 
 
 def _raster(renderer, frame):
     w, h, _ = frame.size
-    surface = renderer.draw(frame.state)
+    surface = renderer.compose(frame.snapshot(), frame.layer)
     bounds = (0, 0, w, h)
     if max(w, h) > _MAX_SIDE:
         scale = _MAX_SIDE / max(w, h)
         size = max(1, round(w * scale)), max(1, round(h * scale))
         return size, surface.overview(bounds, size, renderer.parallel)
     return (w, h), surface.read(bounds, False, renderer.parallel)
+
+
+class _Preview:
+    """One active composition. Saving or accepting a trial can reuse its pixels."""
+
+    def __init__(self):
+        self.clear()
+
+    def clear(self):
+        self.renderer = self.source = self.previous = self.result = None
+        self.used = 0
+
+    def expire(self):
+        if self.renderer is not None and time.monotonic() - self.used > 6:
+            self.clear()
+
+    def pixels(self, frame):
+        try:
+            source = frame.key, frame.size
+            if self.source != source:
+                self.clear()
+                self.renderer = _LiveRenderer(*frame.size)
+                self.source = source
+            # A pending batch shares its base state across *different* tails.
+            # Only compare complete states. Block equality requires object identity.
+            if frame.pending or self.previous != frame.state:
+                self.result = _raster(self.renderer, frame)
+                self.previous = None if frame.pending else frame.state
+            self.used = time.monotonic()
+            return self.result
+        except Exception:
+            logging.getLogger(__name__).debug("Live preview unavailable", exc_info=True)
+            self.clear()
+            return (0, 0), b""
 
 
 class _Sender:
@@ -174,6 +332,8 @@ class _Sender:
         self.frames = OrderedDict()
         self.serial = 0
         self.closed = False
+        self.dirty = False
+        self.painting = False
         self.thread = threading.Thread(target=self._run, name="PhotoMind live", daemon=True)
         self.thread.start()
 
@@ -187,7 +347,9 @@ class _Sender:
             self.frames.move_to_end(frame.key)
             while len(self.frames) > _LIMIT:
                 self.frames.popitem(last=False)
-            self.changed.notify()
+            if not self.dirty:
+                self.dirty = True
+                self.changed.notify()
 
     def close(self):
         with self.changed:
@@ -197,6 +359,9 @@ class _Sender:
     def _run(self):
         fd = None
         try:
+            if not self.name.startswith(_PREFIX):
+                self._file(_pair_signature(self.name))
+                return
             for i in range(5):
                 try:
                     fd = _connect(self.name)
@@ -206,7 +371,7 @@ class _Sender:
                         raise
                     time.sleep(0.015)
             self._serve(fd)
-        except OSError:
+        except (OSError, ValueError):
             pass  # Receiver not available. A later change can discover a new one.
         finally:
             with self.changed:
@@ -215,11 +380,9 @@ class _Sender:
             if fd is not None:
                 os.close(fd)
 
-    def _serve(self, fd):
-        renderer = None
-        source = None
+    def _updates(self):
         sent = {}
-        last_poll = next_tick = last_image = 0
+        last_poll = next_tick = 0
         while True:
             with self.changed:
                 while True:
@@ -238,6 +401,16 @@ class _Sender:
                     last_poll = now
                 next_tick = now + _INTERVAL
                 sent = {f.key: f.serial for f in self.frames.values()}
+                self.dirty = False
+            yield frames
+            if self.closed:
+                with self.changed:
+                    if all(sent.get(f.key) == f.serial for f in self.frames.values()):
+                        return
+
+    def _serve(self, fd):
+        preview = _Preview()
+        for frames in self._updates():
             for frame in frames:
                 _write(fd, frame.header())
                 reply = os.read(fd, 1)
@@ -245,37 +418,95 @@ class _Sender:
                     continue
                 if reply != b"\x01":
                     raise BrokenPipeError()
-                try:
-                    if source != (frame.key, frame.size) or renderer is None:
-                        renderer = Renderer(*frame.size, cache_mb=96)
-                        source = frame.key, frame.size
-                    size, rgba = _raster(renderer, frame)
-                except Exception:
-                    logging.getLogger(__name__).debug("Live preview unavailable", exc_info=True)
-                    renderer = None
-                    _write(fd, struct.pack("<II", 0, 0))
-                    continue
+                self.painting = True
+                size, rgba = preview.pixels(frame)
+                self.painting = False
                 _write(fd, struct.pack("<II", *size))
                 _write(fd, rgba)
                 del rgba
-                last_image = time.monotonic()
-            if renderer is not None and time.monotonic() - last_image > 6:
-                renderer = None
-            if self.closed:
-                with self.changed:
-                    if all(sent.get(f.key) == f.serial for f in self.frames.values()):
-                        return
+            preview.expire()
+
+    def _file(self, signature):
+        # One user-paired producer per tab, including successive short CLI jobs.
+        # Lock byte zero only during transfer. The OS drops the lock on close.
+        import msvcrt
+
+        def write(packet, *, end=False):
+            for _ in range(4):
+                # FILE_SHARE_READ | WRITE | DELETE, FILE_FLAG_OPEN_REPARSE_POINT.
+                # No file creation, parent directory traversal or recursive scan.
+                fd = _open_existing(self.name, 7, 0x00200000)
+                try:
+                    try:
+                        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    except OSError:
+                        time.sleep(0.005)
+                        continue
+                    if os.read(fd, 40) != signature:
+                        raise ValueError("The workspace is no longer paired")
+                    if end:
+                        if os.read(fd, 8) != pulse:
+                            return
+                        os.lseek(fd, 40, os.SEEK_SET)
+                    # Invalidate the old generation before writing potentially
+                    # long pixel data so a killed writer cannot leave a torn frame.
+                    if packet:
+                        _write(fd, bytes(16))
+                        for part in packet:
+                            _write(fd, part)
+                        os.ftruncate(fd, os.lseek(fd, 0, os.SEEK_CUR))
+                        os.lseek(fd, 40, os.SEEK_SET)
+                    _write(fd, bytes(8) if end else pulse)
+                    if packet:
+                        _write(fd, secrets.token_bytes(8))
+                    return True
+                finally:
+                    os.close(fd)
+            return False
+
+        last = 0
+        pulse = b""
+        preview = _Preview()
+        for frames in self._updates():
+            frame = frames[-1]
+            pulse = secrets.token_bytes(8)
+            if frame.serial > last:
+                if not last:
+                    # Announce a cold, complex canvas before the first render.
+                    # Keep the previous visible pixels while later frames render.
+                    write((bytes(8), frame.header()))
+                self.painting = True
+                size, rgba = preview.pixels(frame)
+                self.painting = False
+                dimensions = struct.pack("<II", *size) if rgba else b"\xff" * 8
+                if write((dimensions, frame.header(), rgba)):
+                    last = frame.serial
+                del rgba
+            else:
+                write(None)
+            preview.expire()
+        if pulse:
+            write(None, end=True)
 
 
 def _get_sender():
     global _sender, _next_check
     now = time.monotonic()
     if now < _next_check:
-        return _sender
+        return _sender if _sender and not _sender.closed else None
     with _guard:
         if now >= _next_check:
             _next_check = now + 0.75
-            name = _marker()
+            # An explicitly paired session never falls back to another desktop.
+            target = os.environ.get("IMPASTO_LIVE_FILE")
+            if target:
+                try:
+                    _pair_signature(target)
+                    name = target if os.path.isfile(target) else None
+                except ValueError:
+                    name = None
+            else:
+                name = _marker()
             if _sender and (_sender.closed or name != _sender.name):
                 _sender.close()
                 _sender = None
@@ -284,15 +515,18 @@ def _get_sender():
     return _sender
 
 
-def publish(doc, status, *, failed_base=None):
+def publish(doc, status, *, failed_base=None, appended=False):
     """The writer never waits for a renderer, the UI, a pipe read or a pipe write."""
-    if not _ENABLED or doc._live_muted or (doc._pending and doc._pending[0].replayed):
+    if not _ENABLED or (doc._pending and doc._pending[0].replayed):
         return
     try:
         sender = _get_sender()
         if sender:
-            sender.put(_capture(doc, status, failed_base=failed_base))
+            sender.put(_capture(doc, status, failed_base=failed_base, appended=appended))
+        else:
+            doc._live_preview = None
     except Exception:
+        doc._live_preview = None
         logging.getLogger(__name__).debug("Live notification unavailable", exc_info=True)
 
 
@@ -300,6 +534,11 @@ def _finish():
     if _sender:
         _sender.close()
         _sender.thread.join(timeout=1.5)
+        if _sender.painting:
+            # A short script can exit before even the first complex composition
+            # is available. Only allow extra drain time for a requested render,
+            # never for a stalled receiver or ordinary, unobserved work.
+            _sender.thread.join(timeout=10.5)
 
 
 if _ENABLED:
