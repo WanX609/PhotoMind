@@ -20,6 +20,7 @@ from .paint_tools import brush_sheet, parallel_path
 from .render import pixels
 from .search import find_marks
 from .selection_preview import selection_sheet
+from .tones import swatches
 
 
 def _mask_bounds(mask):
@@ -790,6 +791,14 @@ class Canvas(Drawing):
             layer = self.layer_id(layer, revision=revision)
         single = self._renderer.draw(state, layer, point=(x, y), committed=committed)
         return tuple(single.sample(0, 0))
+
+    def palette(self, box=None, *, count=6, layer=None, revision=None):
+        """Up to count common RGB hex colors from visible pixels, ignoring transparent areas.
+
+        Samples a regular grid of up to 384 points per axis. Quantizes to 16 bins per
+        channel, ranks by total alpha and returns real samples closest to each bin mean.
+        """
+        return swatches(self.snapshot(layer=layer, revision=revision), _box(box, self.size), count)
 
     def sample_many(self, points, *, layer=None):
         return self.snapshot(layer=layer).sample_many(points)

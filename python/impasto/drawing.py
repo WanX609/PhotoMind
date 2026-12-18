@@ -20,6 +20,7 @@ from .geometry import path as sample_path
 from .mesh import Mesh
 from .model import Op, point, rect, stroke_array, stroke_op, uid
 from .model import color as rgba
+from .tones import tint_transform
 
 
 def _box(box, size):
@@ -369,6 +370,14 @@ class Drawing(Document):
             finally:
                 if previous in self._state.nodes:
                     self._state.active = previous
+
+    def tint(self, ids, color, *, amount=1):
+        """Tint strokes, polygons and gradients in place, preserving source luma and alpha.
+
+        Mix black, the target color and white to retain each input gray level.
+        Use amount=0..1 for a partial tint, update for one flat color.
+        """
+        self._modify(ids, tint_transform(color, amount), "Tint marks")
 
     def recolor(self, ids, stops=None, *, smooth=None):
         """Replace gradient colors in place, preserving selection, geometry and stacking."""

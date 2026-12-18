@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "impasto-paint"
-version = "0.8.0"
+version = "0.9.0"
 requires-python = ">=3.10"
 description = "Programmable painting with persistent, editable strokes"
 dependencies = ["numpy>=1.26", "Pillow>=10"]

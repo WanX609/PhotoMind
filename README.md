@@ -10,7 +10,7 @@
 
 按需查用法可直接运行 `impasto reference stroke gouache ribbon` 或在 Python 中调用 `impasto.reference("stroke", "gouache", "ribbon")`，只返回所选方法和笔刷参数。用 `impasto guide --list` 列出可选的绘画笔记，在[画室](docs/VIEWER.md#绘画提示词)里可以编辑、关闭和新建。见[沿形体排笔](docs/SDK.md#沿形体排笔)、[沿已有色块铺笔](docs/SDK.md#从底稿沿色块铺笔)、[原地试画](docs/SDK.md#当场试画和采用)。
 
-**0.8 开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [命令行和 MCP](docs/INTEGRATION.md) · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。[查看整体验收结果](docs/ACCEPTANCE.md)。当前开发仓库为私密仓库。
+**0.9 开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [命令行和 MCP](docs/INTEGRATION.md) · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。[查看整体验收结果](docs/ACCEPTANCE.md)。当前开发仓库为私密仓库。
 
 | 板绘 · [海岬](gallery/headland.impasto) | 油画 · [蓝釉与柑橘](gallery/citrus.impasto) | 日系插画 · [末班渡轮](gallery/summer.impasto) |
 |---|---|---|

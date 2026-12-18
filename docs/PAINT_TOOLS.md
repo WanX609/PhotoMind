@@ -4,7 +4,9 @@
 
 风格和技法可用 `reference("guides")` 看目录，按需读一条，如 `reference("guide:watercolor")`。基础铺色后可用 [overpaint](SDK.md#从底稿沿色块铺笔) 自动顺色块铺笔。
 
-水彩试 `c.stroke([(20,60),(120,80)], "#26699a", 40, brush="wash", pooling=.85)`。积色作用于一次提笔后的整条轨迹。大面积侧锋可用 charcoal，单线可用 pencil。
+水彩试 `c.stroke([(20,60),(120,80)], "#26699a", 40, brush="watercolor", pooling=.85)`。积色作用于一次提笔后的整条轨迹，wicking 控制纸面吸收造成的轮廓起伏。柔和边缘可用 wash。大面积侧锋可用 charcoal，单线可用 pencil。
+
+想保留可改参数的油彩脊线可用 `brush="ridged_oil", relief=.7`。小直径时脊线会减弱。已有画面上试笔可直接用 `c.try_brushes([(40,80),(180,50)],"#ce7b42",36,["loaded_oil","ridged_oil","wet_oil"]).save("tips.png")`。
 
 按需看图、试画、修改（在 edit 外调用）：
 

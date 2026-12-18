@@ -35,19 +35,33 @@ class Kit:
         self._tools[name] = paint
         return paint
 
-    def names(self):
-        """List names without loading descriptions."""
-        return sorted(self._tools)
+    def names(self, query=None, *, limit=None):
+        """Search trusted names and docstrings for any space-separated word."""
+        if limit is not None and (type(limit) is not int or limit < 1):
+            raise ValueError("limit must be positive")
+        names = sorted(self._tools)
+        if query is not None:
+            if not isinstance(query, str) or not query.strip():
+                raise ValueError("use a nonempty search phrase")
+            words = set(query.casefold().split())
+            ranked = []
+            for name in names:
+                doc = (inspect.getdoc(self._tools[name]) or "").casefold()
+                score = sum(2 if w in name.casefold() else int(w in doc) for w in words)
+                if score:
+                    ranked.append((-score, name))
+            names = [name for _, name in sorted(ranked)]
+        return names[:limit]
 
     def describe(self, name):
         """Return one technique's signature and docstring."""
         fn = self._tools[name]
         return f"{name}{inspect.signature(fn)}\n{inspect.getdoc(fn) or ''}".rstrip()
 
-    def catalog(self):
+    def catalog(self, query=None, *, limit=None):
         """Short plain-text handoff for a trusted module, without implementation code."""
         entries = []
-        for name in self.names():
+        for name in self.names(query, limit=limit):
             fn = self._tools[name]
             doc = inspect.getdoc(fn) or ""
             first = doc.partition("\n")[0]

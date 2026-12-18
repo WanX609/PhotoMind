@@ -11,7 +11,9 @@ c.save("art.impasto", feedback="changes").save("check.png")
 
 渐变默认铺满图层，局部用 `box=(左,上,右,下)`。要原位保存就打开目标工程，另存请用新文件名。
 
-画布像素坐标。feedback 可省略，preview 返回缩略图，changes 返回上次编辑前后和差异。已有图层用 c.activate(名字)，c.image() 看原图，c.find(box) 查笔，c.update 或 c.transform 改旧笔。
+画布像素坐标。feedback 可省略，preview 返回缩略图，changes 看差异，look 自动定位局部并看前后。已有图层用 c.activate(名字)，c.image() 看原图，c.find(box) 查笔，c.update 或 c.transform 改旧笔。
+
+可选笔刷有 ridged_oil（油彩笔脊）、wet_oil（湿混）、dry_knife（干刮）、watercolor（水彩积边）、ink（净线）。用 `c.palette(box)` 取色。多方案对照、换色和恢复局部见 [改稿速查](QUICK_EDIT.md)。
 
 用 `reference("index")` 看名称，`print(reference("stroke","path","oil"))` 查签名、坐标和笔刷。试画用 `d=c.draft()`，在 d 上做一次编辑，看过 `d.image()` 后可用 `c.accept(d)` 采用。[按需工具](PAINT_TOOLS.md) · [复用自己的 Python 技法](KIT.md)
 

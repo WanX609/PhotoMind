@@ -1,0 +1,16 @@
+{
+  "handles_restored": 8,
+  "restored_rgba_difference": 0,
+  "tinted": 48,
+  "changed_alpha": 0,
+  "max_gray_delta": 0.307,
+  "material_changes": 16,
+  "palette": [
+    "#e9ebd5",
+    "#e5c7a5",
+    "#c6ab95",
+    "#a8b7a7",
+    "#b9c5a7",
+    "#e8c999"
+  ]
+}

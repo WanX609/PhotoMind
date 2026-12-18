@@ -24,6 +24,26 @@ def test_discovery_is_local_and_preserves_signature():
         kit.tool(rain)
 
 
+def test_kit_can_filter_many_tools_before_reading_signatures():
+    kit = Kit()
+    for i in range(40):
+
+        def draw(c):
+            raise AssertionError("discovery must not invoke the tool")
+
+        draw.__name__ = f"rock_{i:02d}"
+        draw.__doc__ = "岸边岩石" if i < 20 else "林间碎石"
+        kit.tool(draw)
+    assert kit.names("rock 岸边", limit=2) == ["rock_00", "rock_01"]
+    assert len(kit.names("林间")) == 20
+    assert len(kit.catalog("ROCK", limit=5).splitlines()) == 5
+    assert kit.catalog("fish") == ""
+    with pytest.raises(ValueError):
+        kit.names(" ")
+    with pytest.raises(ValueError):
+        kit.catalog(limit=0)
+
+
 def test_direct_and_named_calls_are_undoable():
     kit = Kit()
 

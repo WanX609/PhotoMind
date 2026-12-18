@@ -41,6 +41,10 @@ pub struct Brush {
     pub pigment: f32,
     #[serde(default)]
     pub pooling: f32,
+    #[serde(default)]
+    pub relief: f32,
+    #[serde(default)]
+    pub wicking: f32,
     pub pickup: f32,
     pub depletion: f32,
     pub variation: f32,
@@ -67,11 +71,15 @@ impl Brush {
             self.wet,
             self.pigment,
             self.pooling,
+            self.relief,
+            self.wicking,
             self.pickup,
             self.depletion,
             self.variation,
         ];
         if unit.iter().any(|v| !(0.0..=1.0).contains(v))
+            || (self.relief > 0. && self.shape != Shape::Fiber)
+            || (self.wicking > 0. && self.shape != Shape::Round)
             || !(0.01..=8.).contains(&self.spacing)
             || !(0.02..=1.).contains(&self.aspect)
             || !(0.05..=8.).contains(&self.pressure_gamma)
@@ -120,6 +128,20 @@ fn random(v: u32) -> f32 {
 #[inline]
 fn paper_noise(x: usize, y: usize) -> f32 {
     random((x as u32).wrapping_mul(2654435761) ^ (y as u32).wrapping_mul(668265263))
+}
+
+// Continuous paper absorption in canvas space. Consecutive imprints along a
+// wash share the same edge pattern, even at tile and selection boundaries.
+fn paper_field(x: usize, y: usize, pitch: usize) -> f32 {
+    let curve = |v: usize| {
+        let t = (v % pitch) as f32 / pitch as f32;
+        t * t * (3. - 2. * t)
+    };
+    let (i, j) = (x / pitch, y / pitch);
+    let tx = curve(x);
+    let row = |k| paper_noise(i, k) * (1. - tx) + paper_noise(i + 1, k) * tx;
+    let ty = curve(y);
+    row(j) * (1. - ty) + row(j + 1) * ty
 }
 
 // Both the wet imprint and pigment left when it settles obey the same cap.
@@ -365,6 +387,17 @@ impl Stroke<'_> {
                     if d > 1. + pixel_edge {
                         continue;
                     }
+                    // Modulate the fringe inside the recorded footprint, so the
+                    // bounds used by replay and partial redraw remain conservative.
+                    let d = if b.wicking > 0. && d > 0.46 {
+                        let paper = 0.58 * paper_field(x + j, y, 11)
+                            + 0.32 * paper_field(x + j, y, 4)
+                            + 0.10 * paper_noise(x + j, y);
+                        d + (d - 0.46) * b.wicking * (paper * 0.74 - 0.19)
+                    } else {
+                        d
+                    };
+                    let mut ridge = 0.;
                     let mut strength =
                         ((1. + pixel_edge - d) / (1. - b.hardness + 2. * pixel_edge)).clamp(0., 1.);
                     if b.shape == Shape::Tip {
@@ -387,6 +420,19 @@ impl Stroke<'_> {
                         let coarse = fiber_load(self.seed ^ 0xfade, at * 0.31);
                         let load = (1.56 * fine + 0.48 * coarse - 0.46).clamp(0.04, 1.);
                         strength *= 0.56 + resolved * (load - 0.56);
+                        if b.relief > 0. && b.wet < 1. {
+                            // A slope across a continuous bundle catches light from
+                            // upper left. Project it onto the brush normal, keeping
+                            // highlights fixed to canvas space on a turning stroke.
+                            let slope =
+                                fiber_load(self.seed, at + 0.28) - fiber_load(self.seed, at - 0.28);
+                            let light = 0.82 * cos - 0.57 * sin;
+                            let amount = b.relief
+                                * resolved
+                                * (half_y / 6.).min(1.)
+                                * (1. - b.depletion * travel / self.length.max(1.));
+                            ridge = (2.5 * slope * light).clamp(-1., 1.) * amount;
+                        }
                     }
                     let mut alpha = alpha;
                     if !self.texture.is_empty() || b.shape == Shape::Fiber {
@@ -407,12 +453,21 @@ impl Stroke<'_> {
                         *entry = old + (1. - old) * a;
                         a = (*entry - old) * alpha / (1. - old * alpha).max(1e-7);
                     }
-                    let paint = if let Some(other) = self.secondary {
+                    let mut paint = if let Some(other) = self.secondary {
                         let side = ((v + 1.) * 0.5).clamp(0., 1.);
                         lerp(pigment, other, side * (1. - b.wet))
                     } else {
                         pigment
                     };
+                    if ridge != 0. {
+                        for channel in &mut paint[..3] {
+                            *channel = if ridge > 0. {
+                                *channel + (1. - *channel) * 0.37 * ridge * ridge
+                            } else {
+                                *channel * (1. + 0.50 * ridge)
+                            };
+                        }
+                    }
                     *pix = blend(*pix, scale(paint, a), b.mode, self.lock);
                 }
             });
@@ -588,6 +643,8 @@ mod tests {
             shape: Shape::Bristle,
             pigment: 0.,
             pooling: 0.,
+            relief: 0.,
+            wicking: 0.,
             mode: Mode::Normal,
             opacity: 0.65,
             flow: 0.32,

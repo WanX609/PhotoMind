@@ -74,6 +74,8 @@ class Brush:
     texture: bytes = field(default=b"", repr=False)
     pigment: float = 0
     pooling: float = 0
+    relief: float = 0
+    wicking: float = 0
 
     _ranges: ClassVar[dict] = {
         "spacing": (0.01, 8),
@@ -128,6 +130,10 @@ class Brush:
                 object.__setattr__(self, key, v)
             if not lo <= v <= hi:
                 raise ValueError(f"{key} must be in [{lo},{hi}]")
+        if self.relief and self.shape != "fiber":
+            raise ValueError("relief needs a fiber brush")
+        if self.wicking and self.shape != "round":
+            raise ValueError("wicking needs a round brush")
         if (
             self.tip_width * self.tip_height != len(self.tip)
             or bool(self.tip) != (self.shape == "tip")
@@ -186,10 +192,9 @@ class Brush:
     def settings(self) -> str:
         # Keep v1 preset encodings stable for documents and retried requests.
         skip = {"tip", "texture"}
-        if self.pigment == 0:
-            skip.add("pigment")
-        if self.pooling == 0:
-            skip.add("pooling")
+        for key in ("pigment", "pooling", "relief", "wicking"):
+            if getattr(self, key) == 0:
+                skip.add(key)
         if not self.texture:
             skip.update(("texture_width", "texture_height"))
         if self.secondary is None:
@@ -199,7 +204,9 @@ class Brush:
     def pack(self) -> bytes:
         return json.dumps(
             {
-                "version": 2 if self.texture or self.secondary is not None else 1,
+                "version": 3
+                if self.relief or self.wicking
+                else (2 if self.texture or self.secondary is not None else 1),
                 "settings": json.loads(self.settings()),
                 "tip": base64.b64encode(self.tip).decode("ascii"),
                 **(
@@ -215,7 +222,7 @@ class Brush:
     @classmethod
     def unpack(cls, data: bytes) -> Brush:
         obj = json.loads(data)
-        if obj["version"] not in (1, 2):
+        if obj["version"] not in (1, 2, 3):
             raise ValueError("unsupported brush version")
         return cls(
             **obj["settings"],
@@ -300,6 +307,39 @@ def _fan():
 
 
 PRESETS = {
+    "ridged_oil": Brush(
+        shape="fiber",
+        follow=True,
+        bristles=19,
+        relief=0.78,
+        spacing=0.07,
+        flow=0.78,
+        hardness=0.93,
+        grain=0.10,
+        aspect=0.83,
+        pickup=0.18,
+        wet=0.21,
+        pigment=0.84,
+        depletion=0.47,
+        variation=0.07,
+        pressure_size=0.51,
+        pressure_flow=0.58,
+    ),
+    "watercolor": Brush(
+        opacity=0.58,
+        flow=0.32,
+        spacing=0.09,
+        hardness=0.65,
+        wicking=0.94,
+        grain=0.38,
+        pressure_size=0.45,
+        pressure_flow=0.49,
+        pooling=0.92,
+        wet=0.29,
+        pigment=0.65,
+        pickup=0.24,
+        depletion=0.26,
+    ),
     "wash": Brush(
         opacity=0.61,
         flow=0.42,
