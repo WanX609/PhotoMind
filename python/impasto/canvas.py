@@ -624,9 +624,17 @@ class Canvas(Drawing):
         return look(self, *boxes, size=size, grid=grid, since=since, mode=mode)
 
     def try_edit(self, paint, *, keep=None, box=None, size=384, label="Trial"):
-        """Run paint(draft) once inside a detached edit. Return before/after/difference.
-        Optional keep saves the exact candidate to a new .impasto path for accept().
-        Box limits observation only. Call outside edit blocks."""
+        """Try a function or {name: function, ...} on independent drafts. Return a PIL image.
+
+        A function shows before/after/difference. 2..4 named functions show the original
+        and numbered choices in insertion order. keep saves the exact candidate(s) in a
+        new .impasto for accept(path, choice=name). Box only crops the view.
+        """
+        if isinstance(paint, dict):
+            from .trials import compare
+
+            self._idle()
+            return compare(self, paint, box, size, keep)
         d = self.draft()
         d._selection = self._selection
         base = d.version
@@ -638,14 +646,14 @@ class Canvas(Drawing):
             d.save(keep)
         return image
 
-    def accept(self, project, *, label=None):
-        """Adopt one edit of the current head from an in-memory draft or saved project."""
+    def accept(self, project, *, choice=None, label=None):
+        """Adopt a direct child of the current head. For named trials, supply choice."""
+        from .trials import select
+
         self._idle()
         candidate = project if isinstance(project, Canvas) else type(self).open(project)
         candidate._idle()
-        change = candidate._history[candidate.version]
-        if candidate.size != self.size or change.parent != self.version:
-            raise ConflictError("trial is not a direct edit of the current revision")
+        change = select(self, candidate, choice)
         adopted = change.state.clone()
         if candidate._history[change.parent].state is not self._state:
             adopted.share_pages(self._state)

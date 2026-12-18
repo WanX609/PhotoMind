@@ -294,21 +294,23 @@ def build(root, *, full=False):
         project: str,
         candidate: str,
         base: str,
-        actions: list[dict[str, Any]],
+        actions: list[dict[str, Any]] | dict[str, list[dict[str, Any]]],
         label: str = "Trial",
         box: list[int] | None = None,
         size: int = 384,
     ):
-        """Write a new candidate .impasto and show before/after/difference. Box only crops view."""
+        """Stage actions or 2..4 named action lists in one new project. Box only crops view."""
         metadata, png = files.stage_edit(
             project, candidate, base, actions, label=label, box=box, size=size
         )
         return [json.dumps(metadata, ensure_ascii=False), Image(data=png, format="png")]
 
     @expose(annotations=write)
-    def accept(project: str, candidate: str, base: str) -> dict[str, Any]:
-        """Commit one direct child of base from a staged project without rerunning actions."""
-        return files.accept(project, candidate, base)
+    def accept(
+        project: str, candidate: str, base: str, choice: str | None = None
+    ) -> dict[str, Any]:
+        """Adopt a staged trial in one edit. Supply choice by name for multiple trials."""
+        return files.accept(project, candidate, base, choice=choice)
 
     @expose(annotations=write)
     def apply(

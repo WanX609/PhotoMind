@@ -52,6 +52,23 @@ c.save("sky.impasto")
 
 只想试一笔、看前后差别就用 `c.try_edit(lambda d: d.overpaint(budget=300))`。它返回图片，自动带上当前选区。单独创建的 `draft()` 不带选区、自动保存或观看者。
 
+需要当场比较或交给另一个会话选稿时，把 2 到 4 个命名函数传给同一个入口。函数各自在一次独立编辑内运行，直接在 d 上作画。每个方案从同一底稿出发，传入 box 仅裁观察图。候选文件必须用新路径。未传 keep 时只返回观察图。
+
+```python
+c = Canvas.open("art.impasto")
+c.try_edit({
+    "warm": lambda d: d.stroke([(70, 60)], "#ffd277", 22, brush="soft"),
+    "cool": lambda d: d.stroke([(70, 60)], "#87ddff", 22, brush="soft")
+}, keep="lights.impasto", box=(0, 0, 150, 120)).save("pair.png")
+
+# 看图选稿后，可在另一进程中继续
+c = Canvas.open("art.impasto")
+c.accept("lights.impasto", choice="warm")
+c.save("art.impasto")
+```
+
+拼图按输入顺序编号，长名和非 ASCII 名可从 `image.info["choices"]` 读取。候选工程的历史里各方案是同一版本的分支，打开时停在最后一个方案。接收时只把指定的完整编辑取回主稿，不重跑程序。主稿已更改会拒绝采用，撤销一次即可回到底稿。给回调的 d 用于绘画，回调自己写入的外部文件及全局随机源由调用者管理。
+
 从[第一幅画](../README.md)开始。想看完整的“取底色、生成、重画、保住补笔、保存、重开”流程，可以直接运行 `python examples/canopy.py`。每次都在 `.artifacts/canopy` 下创建独立目录，输出疏密两张 PNG 和保留两种状态的原生工程。
 
 ## 连续改稿

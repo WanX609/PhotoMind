@@ -620,17 +620,27 @@ class Workspace:
         doc = self.open(project)
         _require_head(doc, base)
         path = self.path(candidate)
-        image = doc.try_edit(
-            lambda d: _execute(d, actions, self, base), keep=path, box=box, size=size, label=label
+
+        def recipe(steps):
+            return lambda d: _execute(d, steps, self, base)
+
+        edits = (
+            {key: recipe(steps) for key, steps in actions.items()}
+            if isinstance(actions, dict)
+            else recipe(actions)
         )
+        image = doc.try_edit(edits, keep=path, box=box, size=size, label=label)
         data = io.BytesIO()
         image.save(data, "PNG", compress_level=3)
-        return {"revision": base, "candidate": str(candidate)}, data.getvalue()
+        meta = {"revision": base, "candidate": str(candidate)}
+        if "choices" in image.info:
+            meta["choices"] = image.info["choices"]
+        return meta, data.getvalue()
 
-    def accept(self, project, candidate, base):
+    def accept(self, project, candidate, base, *, choice=None):
         doc = self.open(project)
         _require_head(doc, base)
-        doc.accept(self.path(candidate))
+        doc.accept(self.path(candidate), choice=choice)
         doc.save(self.path(project))
         return doc.summary()
 

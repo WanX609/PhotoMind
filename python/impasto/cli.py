@@ -196,6 +196,7 @@ def parser():
     accept = command("accept", "commit an exact staged result as one edit")
     accept.add_argument("candidate")
     accept.add_argument("--base", required=True)
+    accept.add_argument("--choice", help="name from a staged set of trials")
     stage = command("stage-edit", "save a new candidate and before/after/difference PNG")
     stage.add_argument("candidate")
     stage.add_argument("output", type=Path)
@@ -341,6 +342,8 @@ def invoke(command, args):
             "preview-selection": ws.preview_selection,
             "try-brushes": ws.try_brushes,
         }[command]
+        if command == "stage-edit" and not overwrite and output.exists():
+            raise FileExistsError(output)
         meta, png = make(**args)
         publish(output, lambda stream: stream.write(png), overwrite)
         return {**meta, "output": str(output)}

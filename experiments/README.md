@@ -10,6 +10,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|长期创作与接手|[六轮改稿](reports/LONG_STUDIO.md)|火车站、温室、水乡|[车灯候选](evidence/long-studio/lights.png) · [局部对照](evidence/long-studio/lamps-delta.png)|
 |MCP 客户端、查笔与工程交接|[功能与定位](reports/NATIVE_LOOP.md)|合成探针|[两种 MCP 和 Klad 基线](evidence/native-loop/baseline.json)|
 |六题 · 旧版、新版、Klad|[18 份三轮画稿](reports/SIX_SCENES.md)|[six-scenes](finals/six-scenes/)|[总览](evidence/six-scenes/overview.png)|
 |同一 PNG · 自动铺笔与成本|[引擎与试稿](reports/BRUSH_LAB.md)|[brush-lab](finals/brush-lab/)|[四列对比](evidence/brush-lab/matched.png)|

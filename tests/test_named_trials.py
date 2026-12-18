@@ -1,0 +1,159 @@
+import json
+
+import numpy as np
+import pytest
+from impasto import Canvas, ConflictError
+from impasto.bridge import Workspace
+from impasto.cli import main
+
+
+@pytest.mark.parametrize("n", [2, 3, 4])
+def test_different_process_can_adopt_exact_candidate(tmp_path, n):
+    main_path = tmp_path / "master.impasto"
+    staged = tmp_path / "trial.impasto"
+    c = Canvas(260, 110)
+    c.fill("#ffdac9")
+    base = c.version
+    with c.edit("red"):
+        c.fill("lime")
+    c.undo()
+    c.autosave(main_path)
+    untouched = main_path.read_bytes()
+    colors = ["red", "blue", "橙色", "gray"][:n]
+    expected = {}
+
+    def make(color):
+        def paint(d):
+            assert d.version == base and d.sample(0, 0) == (255, 218, 201, 255) and not d.tags()
+            d.layer("Trial")
+            key = d.stroke(
+                [(50, 12), (50, 100)],
+                "orange" if color == "橙色" else color,
+                25,
+                brush="oil",
+                seed=42,
+                wet=0.5,
+            )
+            d.tag("line", key)
+            assert color not in expected
+            expected[color] = (key, d.read(linear=True))
+
+        return paint
+
+    with c.selection((0, 0, 260, 65)):
+        sheet = c.try_edit({k: make(k) for k in colors}, keep=staged, size=260)
+    assert sheet.info["choices"] == colors
+    assert main_path.read_bytes() == untouched
+    assert n == len(expected) and len(c.history()) == 3 and not c.tags()
+    assert c.redo() != base
+    assert c.undo() == base
+    assert c.sample(54, 30) == c.sample(54, 85)
+    # The candidate labels are ordinary revision labels. An abandoned "red" child
+    # from the source must not shadow this trial's "red" branch.
+    d = Canvas.open(staged)
+    assert [v["parent"] for v in d.history()[-n:]] == [base] * n
+    assert len(d.history()) == 3 + n
+    for name, (key, result) in expected.items():
+        doc = Canvas.open(main_path)
+        doc.accept(staged, choice=name)
+        assert doc.tags() == {"line": (key,)} and doc.history()[-1]["label"] == name
+        assert len(doc.history()) == 4 and doc.sample(54, 85) == c.sample(54, 85)
+        np.testing.assert_array_equal(doc.read(linear=True), result)
+        accepted = doc.version
+        assert doc.undo() == base
+        assert doc.redo() == accepted
+        with pytest.raises(ConflictError):
+            doc.accept(staged, choice=colors[-1])
+    doc = Canvas.open(main_path)
+    for name in (None, "unknown"):
+        with pytest.raises(ValueError, match="choice"):
+            doc.accept(staged, choice=name)
+        assert doc.version == base
+    doc.accept(staged, choice="red", label="Selected")
+    doc.save(main_path)
+    reopened = Canvas.open(main_path)
+    assert reopened.history()[-1]["label"] == "Selected"
+    np.testing.assert_array_equal(reopened.read(linear=True), expected["red"][1])
+    assert reopened.undo() == base
+
+
+def test_trial_failure_isolated_and_safe(tmp_path):
+    c = Canvas(45, 45)
+    base = c.version
+    path = tmp_path / "failed.impasto"
+
+    def ok(d):
+        d.fill("cyan")
+
+    def abort(d):
+        d.fill("pink")
+        raise LookupError("broken")
+
+    with pytest.raises(LookupError):
+        c.try_edit({"one": ok, "two": abort}, keep=path)
+    assert not path.exists() and c.version == base and c.sample(2, 2)[3] == 0
+    for choices in [
+        {},
+        {"one": ok},
+        {"a": ok, "b": None},
+        {" a": ok, "b": ok},
+        {str(i): ok for i in range(5)},
+    ]:
+        with pytest.raises(ValueError):
+            c.try_edit(choices, keep=path)
+    c.save(path)
+    with pytest.raises(ConflictError):
+        c.try_edit({"one": ok, "two": ok}, keep=path)
+    assert Canvas.open(path).version == base
+    c.try_edit({"one": ok, "two": ok}, keep=tmp_path / "new.impasto")
+    c.fill("red")
+    with pytest.raises(ConflictError):
+        c.accept(tmp_path / "new.impasto", choice="two")
+
+
+def test_staged_action_lists(tmp_path, capsys):
+    w = Workspace(tmp_path)
+    master, alts = "base.impasto", "alternatives.impasto"
+    c = Canvas(64, 64)
+    c.save(tmp_path / master)
+    recipes = {
+        color: [
+            {"op": "layer", "name": color, "as": "layer"},
+            {"op": "fill", "color": color, "layer": "$layer"},
+        ]
+        for color in ("blue", "green")
+    }
+    args = [
+        "stage-edit",
+        str(tmp_path / master),
+        str(tmp_path / alts),
+        str(tmp_path / "pair.png"),
+        "--base",
+        c.version,
+        "--json",
+        json.dumps({"actions": recipes}),
+    ]
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out)["choices"] == ["blue", "green"]
+    assert (
+        main(
+            [
+                "accept",
+                str(tmp_path / master),
+                str(tmp_path / alts),
+                "--base",
+                c.version,
+                "--choice",
+                "blue",
+            ]
+        )
+        == 0
+    )
+    d = w.open(master)
+    assert d.sample(0, 0) == (0, 0, 255, 255) and d.undo() == c.version
+    with pytest.raises(ConflictError):
+        w.accept(master, alts, c.version, choice="green")
+    recipes["blue"] = [{"op": "fill", "color": "red", "layer": "$layer"}]
+    with pytest.raises(ValueError, match="reference"):
+        w.stage_edit(master, "bad.impasto", w.open(master).version, recipes)
+    assert not (tmp_path / "bad.impasto").exists()
