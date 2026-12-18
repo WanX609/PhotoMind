@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path
 
 from impasto import Canvas
+from stroke_replay import replay
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -107,39 +108,13 @@ def render(key, title, groups):
     return data
 
 
-def replay(key):
-    """Follow the saved branch, omitting revisions with no visible change."""
-    path = ROOT / "gallery" / (key + ".impasto")
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    cache = ROOT / ".artifacts" / "studio-ui" / f"replay-v1-{digest}.json"
-    if cache.exists() and "--refresh" not in sys.argv:
-        return cache.read_text(encoding="utf8")
-    doc = Canvas.open(path)
-    parents = {h["id"]: h["parent"] for h in doc.history()}
-    branch = []
-    revision = doc.version
-    while revision:
-        branch.append(revision)
-        revision = parents[revision]
-    frames = []
-    previous = None
-    for rev in reversed(branch):
-        image = doc.image(revision=rev, max_side=1200)
-        if image == previous:
-            continue
-        previous = image
-        out = BytesIO()
-        image.save(out, "WEBP", quality=86, method=3)
-        frames.append("data:image/webp;base64," + b64encode(out.getvalue()).decode())
-    print(key, len(frames), "frames", flush=True)
-    data = json.dumps(frames)
-    cache.write_text(data, encoding="utf8")
-    return data
-
-
 if __name__ == "__main__":
     data = "[" + ",".join(render(key, *entry) for key, entry in SAMPLES.items()) + "]"
-    replays = "[" + ",".join(replay(key) for key in SAMPLES) + "]"
+    replays = "[" + ",".join(
+        replay(ROOT / "gallery" / (key + ".impasto"),
+               ROOT / ".artifacts" / "studio-ui", "--refresh" in sys.argv)
+        for key in SAMPLES
+    ) + "]"
     OUT.mkdir(exist_ok=True)
     page = (HERE / "template.html").read_text(encoding="utf8")
     for name in ["studio.css", "icons.js", "studio.js"]:

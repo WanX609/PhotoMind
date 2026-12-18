@@ -223,6 +223,83 @@ function jump(index){
  Object.assign(p,{index,w:rec.w,h:rec.h,sel:rec.sel,layers:rec.layers.map(l=>({...l})),rect:null})
  renderHead();refresh()
 }
+// Each operation stores the XOR of the before/after RGBA rectangle. The same
+// bytes undo a step, so stepping back never needs to re-render a whole layer.
+function markPlayer(tape,canvas){
+ const {width,height,chunks}=tape
+ const image=new ImageData(width,height),pixels=new Uint32Array(image.data.buffer)
+ const ctx=canvas.getContext('2d'),cache=new Map(),checkpoints=new Map()
+ let cursor=0,kind=0
+ function locate(index){
+  let lo=0,hi=chunks.length-1
+  while(lo<hi){
+   const mid=(lo+hi)>>1
+   if(chunks[mid][0]<=index)lo=mid+1
+   else hi=mid
+  }
+  return lo
+ }
+ async function load(id){
+  const [end,body]=chunks[id],first=id?chunks[id-1][0]:0
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(body):Uint8Array.from(atob(body),c=>c.charCodeAt(0))
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
+  const view=new DataView(await new Response(stream).arrayBuffer()),marks=[]
+  let pos=0
+  for(let j=first;j<end;j++){
+   const type=view.getUint8(pos),x=view.getUint16(pos+1,true),y=view.getUint16(pos+3,true)
+   const w=view.getUint16(pos+5,true),h=view.getUint16(pos+7,true)
+   marks.push({type,x,y,w,h,offset:pos+9})
+   pos+=9+w*h*4
+  }
+  return {first,end,marks,view}
+ }
+ function block(id){
+  if(!cache.has(id)){
+   if(cache.size>=4)cache.delete(cache.keys().next().value)
+   cache.set(id,load(id))
+  }
+  return cache.get(id)
+ }
+ function apply(mark,view){
+  let offset=mark.offset
+  for(let row=0;row<mark.h;row++){
+   let pos=(mark.y+row)*width+mark.x
+   for(let col=0;col<mark.w;col++,offset+=4)pixels[pos++]^=view.getUint32(offset,true)
+  }
+ }
+ return async (target,valid)=>{
+  if(!valid())return
+  if(target<Math.abs(target-cursor)){cursor=0;pixels.fill(0);kind=0}
+  for(const [step,saved] of checkpoints){
+   if(Math.abs(step-target)<Math.abs(cursor-target)){
+    cursor=step;pixels.set(saved.pixels);kind=saved.kind
+   }
+  }
+  while(cursor!==target){
+   const forward=cursor<target,id=locate(forward?cursor:cursor-1)
+   const {first,end,marks,view}=await block(id)
+   if(!valid())return
+   while(cursor!==target&&(forward?cursor<end:cursor>first)){
+    const mark=marks[(forward?cursor:cursor-1)-first]
+    apply(mark,view)
+    cursor+=forward?1:-1
+    if(forward)kind=mark.type
+   }
+   if(forward&&cursor===end&&cursor%4096===0&&!checkpoints.has(cursor)){
+    checkpoints.set(cursor,{pixels:pixels.slice(),kind})
+   }
+  }
+  if(cursor){
+   const {first,marks}=await block(locate(cursor-1))
+   if(!valid())return
+   kind=marks[cursor-1-first].type
+  }else kind=0
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+  ctx.putImageData(image,0,0)
+  return ['起稿','笔触','形状','渐变','调整'][kind]
+ }
+}
+
 function replay(preferEdits=false){
  const p=current,original=replays[p.sample],edits=p.history.length>1
  if(!original&&!edits){toast('还没有可回放的编辑。画几笔后再试试。');return}
@@ -231,13 +308,15 @@ function replay(preferEdits=false){
  player.setAttribute('aria-label','绘画回放')
  player.innerHTML=`<div class="screen"><canvas class="checker"></canvas></div>
  <div class="transport">
+ <button class="square" id="prevMark" title="上一步  ←">${icon('down',15)}</button>
  <button class="square" id="toggleReplay" autofocus></button>
+ <button class="square" id="nextMark" title="下一步  →">${icon('down',15)}</button>
  <select id="track" aria-label="回放内容" ${original&&edits?'':'disabled'}>
- ${original?'<option value="original">原作阶段</option>':''}
+ ${original?'<option value="original">逐笔回放</option>':''}
  ${edits?'<option value="edits">本次编辑</option>':''}</select>
  <input aria-label="回放进度" type="range" min="0" step="1" id="seek">
  <output></output>
- <select id="rate" aria-label="播放速度">${[0.5,1,2,4].map(n=>`<option value="${n}" ${n===1?'selected':''}>${n}×</option>`).join('')}</select>
+ <select id="rate" aria-label="播放速度"></select>
  <i class="line"></i><button id="endReplay" title="退出回放  Esc">${icon('close',16)}退出</button></div>`
  document.body.append(player)
  const stage=$('.workspace'),canvas=player.querySelector('canvas'),toggle=$('#toggleReplay'),seek=$('#seek'),track=$('#track'),rate=$('#rate')
@@ -246,6 +325,8 @@ function replay(preferEdits=false){
   place(player,r.x,r.y,r.width,r.height)
  })
  resize.observe(stage)
+ const showMark=original&&markPlayer(original,canvas)
+ const counter=player.querySelector('output'),prev=$('#prevMark'),next=$('#nextMark')
  let running=false,clock,token=0
  function pause(){
   clearTimeout(clock);running=false
@@ -253,22 +334,30 @@ function replay(preferEdits=false){
  }
  function schedule(){
   clearTimeout(clock)
-  if(running)clock=setTimeout(()=>frame(+seek.value+1),650/+rate.value)
+  if(!running)return
+  const marks=track.value==='original',speed=+rate.value
+  const stride=marks?Math.max(1,Math.ceil(speed/30)):1
+  clock=setTimeout(()=>frame(+seek.value+stride),marks?1000*stride/speed:650/speed)
  }
  async function frame(index){
   clearTimeout(clock)
-  const ticket=++token
+  const ticket=++token,valid=()=>ticket===token&&player.open
   seek.value=clamp(index,0,+seek.max)
   const i=+seek.value
-  player.querySelector('output').value=(i+1)+' / '+(+seek.max+1)
+  prev.disabled=i===0;next.disabled=i===+seek.max
   if(track.value==='original'){
    try{
-    const img=await pic(original[i])
-    if(ticket!==token||!player.open)return
-    canvas.width=img.width;canvas.height=img.height
-    canvas.getContext('2d').drawImage(img,0,0)
-   }catch{if(ticket===token){player.close();toast('回放画面读取失败')}return}
-  }else paint(p.history[i],canvas)
+    if(Math.abs(i-(+counter.dataset.step||0))>1000)counter.value='定位中…'
+    const label=await showMark(i,valid)
+    if(!valid())return
+    counter.dataset.step=i
+    counter.value=label+'  '+i+' / '+seek.max
+   }catch(error){if(valid()){console.error(error);player.close();toast('逐笔回放读取失败')}return}
+  }else{
+   paint(p.history[i],canvas)
+   counter.value=(i+1)+' / '+p.history.length
+  }
+  canvas.style.setProperty('--aspect',canvas.width/canvas.height)
   if(i===+seek.max)pause()
   else schedule()
  }
@@ -277,18 +366,24 @@ function replay(preferEdits=false){
   frame(from)
  }
  function start(){
-  seek.max=(track.value==='original'?original:p.history).length-1
+  const marks=track.value==='original'
+  rate.innerHTML=(marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
+   `<option value="${n}" ${n===(marks?15:1)?'selected':''}>${n}${marks?' 步/秒':'×'}</option>`).join('')
+  seek.max=marks?original.count:p.history.length-1
   play(0)
  }
  toggle.onclick=()=>running?pause():play(+seek.value===+seek.max?0:+seek.value)
- seek.oninput=()=>{pause();frame(+seek.value)}
+ function step(by){pause();frame(+seek.value+by)}
+ prev.onclick=()=>step(-1)
+ next.onclick=()=>step(1)
+ seek.oninput=()=>step(0)
  track.onchange=start
  rate.onchange=schedule
  $('#endReplay').onclick=()=>player.close()
  player.onkeydown=e=>{
   if(e.key===' '&&e.target.tagName!=='SELECT'){e.preventDefault();toggle.click()}
   if(['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.tagName!=='SELECT'){
-   e.preventDefault();pause();frame(+seek.value+(e.key==='ArrowRight'?1:-1))
+   e.preventDefault();step(e.key==='ArrowRight'?1:-1)
   }
  }
  player.onclose=()=>{pause();token++;resize.disconnect();player.remove()}
