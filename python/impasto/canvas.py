@@ -685,10 +685,13 @@ class Canvas(Drawing):
         Switching checks every layer changed between the two choices. Later edits on
         those layers conflict. Unrelated edits and independent new top layers survive.
         """
+        from .storage import load
         from .trials import select, switch
 
         self._idle()
-        candidate = project if isinstance(project, Canvas) else type(self).open(project)
+        candidate = (
+            project if isinstance(project, Canvas) else load(type(self), Path(project), reuse=self)
+        )
         candidate._idle()
         base = self.version
         if replace is not None:

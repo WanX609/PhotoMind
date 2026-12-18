@@ -54,6 +54,20 @@ def _read_blob(db, key, kind):
     return payload
 
 
+def _resources(entries):
+    """Record the stored keys, including those of brushes from older encoders."""
+    refs = set()
+    for entry in entries:
+        brush, selection, asset = entry[5:8]
+        if brush:
+            refs.add(("brush", brush))
+        if selection is not None:
+            refs.add(("asset", selection))
+        if asset is not None:
+            refs.add(("asset", asset))
+    return tuple(sorted(refs))
+
+
 class _Writer:
     def __init__(self, db):
         self.db = db
@@ -116,6 +130,7 @@ class _Writer:
                 raw.extend(op.data)
         head = _json(entries)
         page.digest = self.put("page", struct.pack("<I", len(head)) + head + raw)
+        page.resources = _resources(entries)
         return page.digest
 
     def encode_block(self, block):
@@ -135,10 +150,19 @@ class _Writer:
 
 
 class _Reader:
-    def __init__(self, db, size):
+    def __init__(self, db, size, reuse=None):
         self.db = db
         self.size = size
         self.cache = {}
+        self.shared = {}
+        if reuse is not None and reuse.size == size:
+            self.shared = {
+                page.digest: page
+                for layer in reuse._state.nodes.values()
+                for block in layer.blocks
+                for page in block.pages
+                if page.digest and page.resources is not None
+            }
 
     def get(self, kind, key, decode):
         idx = kind, key
@@ -158,6 +182,13 @@ class _Reader:
         return self.asset(key, self.size[0] * self.size[1])
 
     def page(self, data, digest):
+        # get() has verified this file's page bytes. Also verify every linked resource
+        # in this file before reusing the immutable operations from the live canvas.
+        if digest in self.shared:
+            page = self.shared[digest]
+            for kind, key in page.resources:
+                self.get(kind, key, Brush.unpack if kind == "brush" else bytes)
+            return page
         length = struct.unpack_from("<I", data)[0]
         start = 4 + length
         entries = json.loads(data[4:start])
@@ -188,7 +219,9 @@ class _Reader:
             result.append(Op(key, kind, tuple(box), args, payload, brush, lock, self.mask(sel)))
         if start != len(data):
             raise ValueError("trailing page data")
-        return Page(result, digest)
+        page = Page(result, digest)
+        page.resources = _resources(entries)
+        return page
 
     def block(self, data):
         key, name, modified, pages = json.loads(data)
@@ -368,7 +401,7 @@ def save(doc, path: Path):
     doc._file_versions[path] = token
 
 
-def load(cls, path, **kwargs):
+def load(cls, path, *, reuse=None, **kwargs):
     path = path.resolve(strict=True)
     # Opening read/write permits SQLite recovery of a hot rollback journal after a crash.
     with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
@@ -377,7 +410,7 @@ def load(cls, path, **kwargs):
         db.execute("BEGIN")
         token, m = _metadata(db)
         doc = cls(m["width"], m["height"], tile_size=m["tile"], **kwargs)
-        reader = _Reader(db, doc.size)
+        reader = _Reader(db, doc.size, reuse)
         doc._history.clear()
         doc._doc_id = m["doc"]
         for key, data, digest in db.execute(
