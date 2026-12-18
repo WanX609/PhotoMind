@@ -2,6 +2,7 @@
 
 Run from the repo: python -m benchmarks.agent_latency --output report.json
 Add --python dist/PhotoMind/runtime/python.exe and/or --klad PATH. No model or network.
+Pass --baseline OLD_PYTHON to rotate the clients through each ordering position.
 Calls time round trips (including PNG transport), not client-side pixel verification.
 """
 
@@ -196,6 +197,7 @@ async def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--python", type=Path)
     parser.add_argument("--klad", type=Path)
+    parser.add_argument("--baseline", type=Path, help="prior packaged PhotoMind Python")
     parser.add_argument("--gallery", type=Path)
     parser.add_argument("--rounds", type=int, default=7)
     parser.add_argument("--marks", type=int, default=1024)
@@ -203,12 +205,16 @@ async def main():
     options = parser.parse_args()
     if min(options.marks, options.rounds) < 1 or options.cli_rounds < 0:
         parser.error("need positive marks, rounds and nonnegative cli-rounds")
-    cmd = (
-        [str(options.python.resolve(strict=True)), "-I", "-B", "-X", "utf8"]
-        if options.python
-        else [sys.executable]
-    )
-    commands = {"photomind": [*cmd, "-m", "impasto"]}
+
+    def cli(exe):
+        interpreter = (
+            [str(exe.resolve(strict=True)), "-I", "-B", "-X", "utf8"] if exe else [sys.executable]
+        )
+        return [*interpreter, "-m", "impasto"]
+
+    commands = {"photomind": cli(options.python)}
+    if options.baseline:
+        commands["baseline"] = cli(options.baseline)
     if options.klad:
         commands["klad"] = [str(options.klad.resolve(strict=True))]
     result = {
@@ -218,11 +224,27 @@ async def main():
         "packaged": bool(options.python),
     }
     options.output.parent.mkdir(exist_ok=True, parents=True)
-    with tempfile.TemporaryDirectory(dir=options.output.parent) as tmp:
-        for name, command in commands.items():
-            row = await session(Path(tmp).resolve() / name, name, command, options)
-            result[name] = row
-            print(name, row["warm"]["median_ms"], row.get("cli", {}).get("median_ms"), flush=True)
+    order = list(commands)
+    # In comparative mode, each client starts first and last once. Use new roots
+    # each time and retain every sample, including process startup and handshakes.
+    runs = []
+    for _ in range(len(order) if options.baseline else 1):
+        cycle = {}
+        with tempfile.TemporaryDirectory(dir=options.output.parent) as tmp:
+            for name in order:
+                row = await session(Path(tmp).resolve() / name, name, commands[name], options)
+                cycle[name] = row
+                print(
+                    name, row["warm"]["median_ms"], row.get("cli", {}).get("median_ms"), flush=True
+                )
+        if options.baseline:
+            assert cycle["baseline"]["pixels"] == cycle["photomind"]["pixels"]
+            order = order[1:] + order[:1]
+        runs.append(cycle)
+    if options.baseline:
+        result["runs"] = runs
+    else:
+        result.update(runs[0])
     options.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")
 
 

@@ -4,6 +4,8 @@
 
 PhotoMind 可以手绘、试画、逐笔回放和导出。与 Agent 共用同一份 `.impasto` 工程和工作目录里的技法。Windows 构建输出在 `dist\PhotoMind\PhotoMind.exe`。单独使用引擎时无需安装桌面版。
 
+桌面版按 **Ctrl K** 打开[工具库](desktop/README.md#工具库)，可试画、查找并修改原笔迹、导入其他人或 Agent 制作的绘画工具。试试[鎏金勾线](examples/techniques/鎏金勾线.json)，也可[发布自己的笔刷](docs/KIT.md)。
+
 想看另一个会话画画，点桌面版右上角 **实时绘画**。可直接选正在画的工程，也可以先点「等待下一幅画」。Codex 等独立沙箱可用「通过工作文件夹连接」。[查看用法和限制](desktop/README.md#实时绘画)
 
 [离线盲看](experiments/gallery.html?blind=1#long) · [三幅画，六轮换人接手](experiments/reports/LONG_STUDIO.md) · [保留提箱换回暖光](experiments/reports/NIGHT_SHIFT.md) · [五幅技法接力](experiments/reports/STUDIO_KIT.md) · [Impasto 与 Klad 实测](experiments/reports/NATIVE_LOOP.md)
@@ -189,7 +191,7 @@ c.image((610, 600, 905, 829)).save("eye.png")
 
 ## 继续阅读
 
-[画笔样张](gallery/brushes.png) · [SDK 细节](docs/SDK.md) · [工作流验收](docs/ACCEPTANCE.md) · [性能优化](docs/OPTIMIZATION.md) · [外部 Agent 试用](experiments/reports/AGENT_TRIALS.md) · [早期原型数据](docs/VALIDATION.md) · [架构](ARCHITECTURE.md) · [设计方向](DESIGN.md) · [依赖和素材](docs/DEPENDENCIES.md)
+[画笔样张](gallery/brushes.png) · [SDK 细节](docs/SDK.md) · [工作流验收](docs/ACCEPTANCE.md) · [桌面与 Klad 同机测速](docs/PERFORMANCE.md) · [早期优化记录](docs/OPTIMIZATION.md) · [外部 Agent 试用](experiments/reports/AGENT_TRIALS.md) · [早期原型数据](docs/VALIDATION.md) · [架构](ARCHITECTURE.md) · [设计方向](DESIGN.md) · [依赖和素材](docs/DEPENDENCIES.md)
 
 ```powershell
 cargo test --locked
