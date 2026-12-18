@@ -5,6 +5,63 @@ import pytest
 from impasto import Canvas, ConflictError
 from impasto.bridge import Workspace
 from impasto.cli import main
+from impasto.trials import load_choices
+
+
+def test_reopen_trials_for_an_artist_without_the_original_script(tmp_path):
+    c = Canvas(56, 44)
+    c.fill("gray")
+    c.save(tmp_path / "main.impasto")
+    base = c.version
+    file = tmp_path / "colors.impasto"
+    c.try_edit(
+        {"Z · warm": lambda d: d.fill("red"), "A": lambda d: d.fill("blue")},
+        label="车灯与反光",
+        keep=file,
+    )
+    candidate = Canvas.open(file)
+    choices = candidate.summary()["choices"]
+    assert list(choices) == ["Z · warm", "A"]
+    assert candidate.history()[-2]["label"] == "车灯与反光 · Z · warm"
+    order = [base, *choices.values()]
+    np.testing.assert_array_equal(candidate.review_versions(), candidate.review_versions(order))
+    ws = Workspace(tmp_path)
+    panels = ws.review("colors.impasto")[0]["panels"]
+    assert [p["frame"]["revision"] for p in panels] == order
+    with pytest.raises(ValueError, match="choice"):
+        c.accept(file, choice="warm")
+    c.accept(file, choice="Z · warm")
+    assert c.history()[-1]["label"] == "车灯与反光 · Z · warm"
+    assert c.sample(0, 0) == (255, 0, 0, 255)
+    assert "choices" not in c.summary()
+    assert c.undo() == base
+    candidate.summary()["choices"].clear()
+    assert candidate.summary()["choices"] == choices
+
+
+def test_legacy_labels_and_corrupt_trial_index():
+    c = Canvas(16, 16)
+    d = c.draft()
+    with d.edit("red"):
+        d.fill("red")
+    first = d.version
+    d.undo()
+    with d.edit("blue"):
+        d.fill("blue")
+    second = d.version
+    assert c.accept(d, choice="red") and c.sample(1, 1)[0] == 255
+    for bad in (
+        None,
+        [["one", first]],
+        [["one", first], ["two", first]],
+        [["one", first], ["one", second]],
+        [["one", first], ["two", "missing"]],
+        [["one", first], ["two", d.history()[0]["id"]]],
+        [["one", first], [False, second]],
+        [["one", first], ["broken"]],
+    ):
+        with pytest.raises(ValueError, match="trial"):
+            load_choices(bad, d._history)
 
 
 @pytest.mark.parametrize("n", [2, 3, 4])

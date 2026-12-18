@@ -7,14 +7,42 @@ from .drawing import _box
 from .look import _panel
 
 
-def compare(canvas, choices, box, size, keep):
+def valid_name(name):
+    return (
+        isinstance(name, str)
+        and 1 <= len(name) <= 48
+        and name.strip() == name
+        and name.isprintable()
+    )
+
+
+def load_choices(entries, history):
+    """Read the optional trial index in display order, independently of history titles."""
+    if not isinstance(entries, list) or not 2 <= len(entries) <= 4:
+        raise ValueError("invalid trial index")
+    choices = {}
+    for entry in entries:
+        if not isinstance(entry, list) or len(entry) != 2:
+            raise ValueError("invalid trial entry")
+        name, key = entry
+        if (
+            not valid_name(name)
+            or name in choices
+            or not isinstance(key, str)
+            or key not in history
+            or key in choices.values()
+        ):
+            raise ValueError("invalid trial name or revision")
+        choices[name] = key
+    parents = {history[key].parent for key in choices.values()}
+    if None in parents or len(parents) != 1:
+        raise ValueError("trial choices need a common parent")
+    return choices
+
+
+def compare(canvas, choices, box, size, keep, label):
     if not 2 <= len(choices) <= 4 or not all(
-        isinstance(k, str)
-        and 1 <= len(k) <= 48
-        and k.strip() == k
-        and k.isprintable()
-        and callable(fn)
-        for k, fn in choices.items()
+        valid_name(k) and callable(fn) for k, fn in choices.items()
     ):
         raise ValueError("supply 2..4 named paint functions (names of 1..48 printable characters)")
     if type(size) is not int or not 1 <= size <= 2048:
@@ -41,8 +69,9 @@ def compare(canvas, choices, box, size, keep):
         if i > 1:
             d.undo()
         d._selection = canvas._selection
-        with d.edit(name):
+        with d.edit(name if label == "Trial" else f"{label} · {name}"):
             paint(d)
+        d._choices[name] = d.version
         panel(i, f"#{i}  {name}", d.snapshot())
     sheet.info["choices"] = list(choices)
     if keep is not None:
@@ -57,6 +86,16 @@ def select(canvas, candidate, choice):
     change = candidate._history[candidate.version]
     if candidate.size != canvas.size or change.parent != canvas.version:
         raise ConflictError("trial is not a direct edit of the current revision")
+    if change.id in candidate._choices.values():
+        if choice is None:
+            raise ValueError("multiple candidates, supply choice by name")
+        if not isinstance(choice, str) or choice not in candidate._choices:
+            raise ValueError("choice must name a saved trial")
+        key = candidate._choices[choice]
+        if key in canvas._history:
+            raise ConflictError("trial is already in this project")
+        return candidate._history[key]
+    # Legacy trials have only revision labels.
     siblings = [
         r
         for r in candidate._history.values()

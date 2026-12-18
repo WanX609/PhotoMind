@@ -240,7 +240,8 @@ def build(root, *, full=False):
         layers: list[str] | None = None,
         kind: Literal["stroke", "polygon", "shade", "gradient"] | None = None,
         color: str | None = None,
-        tolerance: int = 0,
+        hue: str | None = None,
+        tolerance: int | None = None,
         size: list[float] | None = None,
         opacity: list[float] | None = None,
         shape: str | None = None,
@@ -250,13 +251,14 @@ def build(root, *, full=False):
         offset: int = 0,
         since: str | None = None,
     ) -> dict[str, Any]:
-        """Editable paths by source attributes. since filters new/changed marks. Follow next even if visible hides a whole page."""
+        """Source paths by RGB color or hue (±15°). since: new/changed. Follow next even on empty visible pages."""
         return files.find(
             project,
             box=box,
             layers=layers,
             kind=kind,
             color=color,
+            hue=hue,
             tolerance=tolerance,
             size=size,
             opacity=opacity,
@@ -396,15 +398,22 @@ def build(root, *, full=False):
     ) -> dict[str, Any]:
         """Atomic actions e.g. [{"op":"stroke","path":[[5,2]],"color":"blue","size":8}]. Use as then $name. within guards pixels. For staging/accepting options see trials."""
         if isinstance(actions, dict):
-            if any(x is not None for x in (within, batch, feedback)) or label != "Edit":
-                raise ValueError("stage/accept needs only project, base and actions")
+            if any(x is not None for x in (within, batch, feedback)):
+                raise ValueError("stage/accept does not take within, batch or feedback")
             if set(actions) == {"accept", "choice"}:
+                if label != "Edit":
+                    raise ValueError("name trials when staging choices")
                 return files.accept(project, actions["accept"], base, choice=actions["choice"])
             if set(actions) in ({"stage", "choices"}, {"stage", "choices", "box"}) and isinstance(
                 actions["choices"], dict
             ):
                 metadata, png = files.stage_edit(
-                    project, actions["stage"], base, actions["choices"], box=actions.get("box")
+                    project,
+                    actions["stage"],
+                    base,
+                    actions["choices"],
+                    box=actions.get("box"),
+                    label="Trial" if label == "Edit" else label,
                 )
                 return CallToolResult(
                     content=[

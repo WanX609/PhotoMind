@@ -1,4 +1,4 @@
-# Python SDK · 0.8
+# Python SDK · 0.9
 
 ## 纸面、积色和风格笔记
 
@@ -55,7 +55,11 @@ c.save("sky.impasto")
 需要当场比较或交给另一个会话选稿时，把 2 到 4 个命名函数传给同一个入口。函数各自在一次独立编辑内运行，直接在 d 上作画。每个方案从同一底稿出发，传入 box 仅裁观察图。候选文件必须用新路径。未传 keep 时只返回观察图。
 
 ```python
-c = Canvas.open("art.impasto")
+from impasto import Canvas
+
+c = Canvas(320, 200)
+c.fill("#202d48")
+c.save("art.impasto")
 c.try_edit({
     "warm": lambda d: d.stroke([(70, 60)], "#ffd277", 22, brush="soft"),
     "cool": lambda d: d.stroke([(70, 60)], "#87ddff", 22, brush="soft")
@@ -67,7 +71,7 @@ c.accept("lights.impasto", choice="warm")
 c.save("art.impasto")
 ```
 
-拼图按输入顺序编号，长名和非 ASCII 名可从 `image.info["choices"]` 读取。候选工程的历史里各方案是同一版本的分支，打开时停在最后一个方案。接收时只把指定的完整编辑取回主稿，不重跑程序。主稿已更改会拒绝采用，撤销一次即可回到底稿。给回调的 d 用于绘画，回调自己写入的外部文件及全局随机源由调用者管理。
+拼图按输入顺序编号，长名和非 ASCII 名可从 `image.info["choices"]` 读取。可以传 `label="车灯"`，历史中会带上总标题和方案名。交接时直接 `d=Canvas.open("lights.impasto")`，`d.summary()["choices"]` 按显示顺序给出方案名与版本 ID。`d.review_versions()` 可以重看底稿和各方案。候选工程的历史里各方案是同一版本的分支，打开时停在最后一个方案。接收时只把指定的完整编辑取回主稿，不重跑程序。主稿已更改会拒绝采用，撤销一次即可回到底稿。给回调的 d 用于绘画，回调自己写入的外部文件及全局随机源由调用者管理。
 
 从[第一幅画](../README.md)开始。想看完整的“取底色、生成、重画、保住补笔、保存、重开”流程，可以直接运行 `python examples/canopy.py`。每次都在 `.artifacts/canopy` 下创建独立目录，输出疏密两张 PNG 和保留两种状态的原生工程。
 
@@ -164,6 +168,8 @@ c.broken_stroke([(92, 68), (120, 53), (159, 47)], "#fff1b6", 4, length=16, sprea
 [绘画速查](QUICK_PAINT.md) · [改稿速查](QUICK_EDIT.md)
 
 `operations(layer, details=True)` 返回点数、首尾坐标、选区标记及适用的颜色和笔宽，无需展开全部采样。`inspect(id)["points"][:, :2]` 统一读取笔迹中心线、多边形顶点、渐变两端或位图的原点、右上、左下三个定位点。滤镜返回空点列。原有 `args` 与笔触的七列采样仍可用。
+
+若要查散在不同层上的同一色系，试 `q=c.find(box,hue="red",limit=16)`。按原始 RGB 的 HSV 色相与目标色在色环上的最短距离筛选，`tolerance` 默认 15 度，范围 0 到 180。RGB 最大与最小通道差小于 12 的近灰色不匹配。`hue` 和 `color` 二选一。默认 `color` 按源 RGB 精确匹配，容差单位为通道字节。二者都不会识别物体或反推出正确选区。先用 `print(q)` 或 `c.preview_selection(q,box=box)` 查看 1 到 16 个候选。
 
 `q=c.find(box,layers="ink",size=[1,8],limit=12)` 由上往下找可编辑层的笔迹和多边形，省略 box 查全图。默认按包围盒相交筛选，包含跨界和被遮挡的对象。可组合 kind、原色 color（各 RGB 通道容差 tolerance）、直径 size、源 alpha 乘笔刷不透明度 opacity（均为闭区间）、笔尖 shape、预设 brush（忽略笔刷不透明度，其他参数须一致）。`print(q)` 用行号代替长 ID，`q.ids[i]` 对应 `q.rows[i]`。
 

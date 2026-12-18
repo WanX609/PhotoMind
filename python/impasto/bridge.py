@@ -545,7 +545,7 @@ class Workspace:
         doc = self.open(project)
         area = _box(box, doc.size)
         if revisions is None:
-            revisions = doc.recent_versions()
+            revisions = doc._review_order()
         if not isinstance(revisions, list) or not 2 <= len(revisions) <= 6:
             raise ValueError("choose 2 to 6 revisions")
         versions = [doc.version if v == "HEAD" else v for v in revisions]

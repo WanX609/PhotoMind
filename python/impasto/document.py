@@ -101,6 +101,7 @@ class Document:
         self._history = {self._head: Revision(self._head, None, "New canvas", _now(), self._state)}
         self._redo = []
         self._requests = {}
+        self._choices = {}
         self._selection = None
         self._in_edit = False
         self._pending = None

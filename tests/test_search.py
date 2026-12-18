@@ -5,6 +5,28 @@ from impasto import Canvas
 from impasto.cli import main
 
 
+def test_hue_finds_shades_across_layers_and_preserves_pagination(tmp_path, capsys):
+    c = Canvas(90, 60)
+    a = c.stroke([(18, 22)], "#831423", 12)
+    c.layer("other")
+    base = c.version
+    b = c.ellipse(33, 12, 10, 5, "#e86b5280")
+    c.ellipse(42, 12, 4, 4, "#bbb6b6")
+    c.stroke([(60, 22)], "#63eeec")
+    d = c.stroke([(47, 28)], "#ab0000")
+    c.ellipse(47, 28, 22, 22, "black")
+    assert c.find(color="red").ids == ()
+    assert c.find(hue="red").ids == (d, b, a)
+    assert c.find(hue="red", tolerance=0).ids == (d,)
+    assert c.find(hue="red", since=base).ids == (d, b)
+    first = c.find(hue="#ff0004", visible=True, limit=1)
+    assert first.next == 1 and first.ids == ()
+    assert c.find(hue="red", offset=first.next, visible=True).ids == (b, a)
+    c.save(tmp_path / "s.impasto")
+    assert main(["find", str(tmp_path / "s.impasto"), "--hue", "red"]) == 0
+    assert json.loads(capsys.readouterr().out)["ids"] == [d, b, a]
+
+
 def test_find_order_and_filters(tmp_path):
     c = Canvas(80, 80)
     c.layer("ink")
@@ -83,6 +105,11 @@ def test_visible_uses_composite_and_keeps_cursor(tmp_path, capsys):
         {"shape": "bogus"},
         {"kind": "missing"},
         {"tolerance": 1},
+        {"hue": "gray"},
+        {"color": "red", "hue": "red"},
+        {"hue": "red", "tolerance": -1},
+        {"hue": "red", "tolerance": 181},
+        {"hue": "red", "tolerance": True},
         {"size": [2, 1]},
         {"opacity": [0, 1.1]},
         {"size": [0, float("nan")]},

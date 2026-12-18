@@ -68,3 +68,9 @@
 
 - 用旧版火车站的两套灯光函数一次生成[原稿与两种色调](../evidence/long-studio/lights.png)。[自动观察图](../evidence/long-studio/lamps-delta.png)取实际合成差异。另开进程分别采用，均与当时的试画全幅相同，撤销回到第四稿。
 - 用温室第三稿和第四稿已知改动的 ID 做[两版换色](../evidence/long-studio/tint.png)。48 个对象覆盖 16 种源 RGBA，源透明度不变，源灰度最大差 0.307/255。第五稿恢复八笔提手，整图与旧版逐色恢复的第六稿相同。[数值](../evidence/long-studio/color-proof.json) · [五种笔刷同一路径](../evidence/long-studio/tips.png)
+
+### 漏选之后的改动
+
+在旧稿第三轮的壶附近复用了接手脚本中的框 `(275,207,705,469)`。共有 563 笔。精确查纯红色得到 0 笔。后来加入的 `find(box,hue="red",limit=16)` 将明暗不同的红色压到[这 15 个带编号的候选](../evidence/long-studio/hue.png)。14 个与第四稿实际修改重合，包含「花枝」上的 3 个，另一个是木桌。打开可见性检查仍会选到木桌。用壶身色 `#ec4930` 和 24° 容差，覆盖当时改过的全部 48 个，也多出 29 个。[查询与计数](../evidence/long-studio/hue.json)
+
+这次检验沿用已知的框、颜色和实际修改记录，不能据此推断新画师会用这个筛选，或会更少漏画。

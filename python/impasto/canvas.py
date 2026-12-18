@@ -371,7 +371,8 @@ class Canvas(Drawing):
         layers=None,
         kind=None,
         color=None,
-        tolerance=0,
+        hue=None,
+        tolerance=None,
         size=None,
         opacity=None,
         shape=None,
@@ -383,8 +384,9 @@ class Canvas(Drawing):
     ):
         """Compact editable strokes and polygons, topmost first. Print results, edit q.ids.
         Set kind='shade' or 'gradient' to search by start point and first color instead.
-        size/opacity are inclusive [min,max]. color matches source RGB. visible replays just
-        this candidate page; follow q.next even on an empty page. brush matches a preset
+        size/opacity are inclusive [min,max]. color matches source RGB (tolerance 0 by default).
+        Alternatively hue="red" matches ±15° by default, excluding RGB spreads below 12.
+        visible replays just this page. Follow q.next even on an empty page. brush matches a preset
         except for opacity. shape accepts a tip shape or 'polygon' as shown in rows.
         since=revision only returns new or modified source marks at their current bounds."""
         self._check_owner()
@@ -403,6 +405,7 @@ class Canvas(Drawing):
             limit,
             offset,
             None if since is None else self._history[since].state,
+            hue=hue,
         )
 
     def restore_region(self, layer, revision, box=None):
@@ -548,12 +551,18 @@ class Canvas(Drawing):
             cur = parent
         return versions[::-1]
 
+    def _review_order(self):
+        if not self._in_edit and self.version in self._choices.values():
+            return [self._history[self.version].parent, *self._choices.values()]
+        revisions = self.recent_versions(2 if self._in_edit else 3)
+        if self._in_edit:
+            revisions.append(None)
+        return revisions
+
     def review_versions(self, revisions=None, *, box=None, max_side=320):
         """Compare two to six versions in order at the same crop. None means current."""
         if revisions is None:
-            revisions = self.recent_versions(2 if self._in_edit else 3)
-            if self._in_edit:
-                revisions.append(None)
+            revisions = self._review_order()
         if isinstance(revisions, str) or not 2 <= len(revisions) <= 6:
             raise ValueError("choose 2 to 6 revisions")
         if type(max_side) is not int or not 1 <= max_side <= 2048:
@@ -629,13 +638,14 @@ class Canvas(Drawing):
 
         A function shows before/after/difference. 2..4 named functions show the original
         and numbered choices in insertion order. keep saves the exact candidate(s) in a
-        new .impasto for accept(path, choice=name). Box only crops the view.
+        new .impasto for accept(path, choice=name). Reopen it with review_versions()
+        to see the original and choices in order. Box only crops the view.
         """
         if isinstance(paint, dict):
             from .trials import compare
 
             self._idle()
-            return compare(self, paint, box, size, keep)
+            return compare(self, paint, box, size, keep, label)
         d = self.draft()
         d._selection = self._selection
         base = d.version
@@ -906,6 +916,7 @@ class Canvas(Drawing):
             "redo": bool(self._redo),
             "layers": self.layers(),
             "tags": list(self._state.tags),
+            **({"choices": self._choices.copy()} if self._choices else {}),
         }
 
     def clear_cache(self):

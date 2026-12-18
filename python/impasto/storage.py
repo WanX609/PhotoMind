@@ -283,6 +283,7 @@ def _publish(db, doc, token):
             "head": doc.version,
             "redo": doc._redo,
             "count": len(doc._history),
+            **({"choices": list(doc._choices.items())} if doc._choices else {}),
         }
     )
     db.execute(
@@ -395,6 +396,10 @@ def load(cls, path, **kwargs):
                 doc._requests[request] = key
         if len(doc._history) != m["count"] or m["head"] not in doc._history:
             raise ValueError("incomplete history")
+        if "choices" in m:
+            from .trials import load_choices
+
+            doc._choices = load_choices(m["choices"], doc._history)
         doc._head = m["head"]
         doc._state = doc._history[doc._head].state
         doc._redo = m["redo"]

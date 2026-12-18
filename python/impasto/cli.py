@@ -92,7 +92,8 @@ def parser():
         help="shade/gradient match start point and first color",
     )
     find.add_argument("--color", help="match original RGB, ignoring alpha")
-    find.add_argument("--tolerance", type=int, default=0)
+    find.add_argument("--hue", help="match source hue across shades, e.g. red or #cc5033")
+    find.add_argument("--tolerance", type=int, help="RGB difference (0) or hue degrees (15)")
     find.add_argument("--size", nargs=2, type=float, metavar=("MIN", "MAX"))
     find.add_argument("--opacity", nargs=2, type=float, metavar=("MIN", "MAX"))
     find.add_argument("--shape")

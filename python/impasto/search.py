@@ -1,6 +1,8 @@
 """Bounded metadata search. Exact per-mark replay is explicit and page-limited."""
 
+from colorsys import rgb_to_hsv
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import islice
 from math import isfinite
 
@@ -46,6 +48,14 @@ def _changed_pages(node, previous):
     return current - prior, {op.id: op for page in prior - current for op in page.ops}
 
 
+@lru_cache(maxsize=1024)
+def _hue(r, g, b):
+    # Near-neutrals fluctuate wildly in angle on tiny differences between channels.
+    if max(r, g, b) - min(r, g, b) < 12:
+        return None
+    return rgb_to_hsv(r / 255, g / 255, b / 255)[0] * 360
+
+
 def find_marks(
     canvas,
     box,
@@ -61,6 +71,7 @@ def find_marks(
     limit,
     offset,
     since=None,
+    hue=None,
 ):
     if (
         type(visible) is not bool
@@ -84,8 +95,20 @@ def find_marks(
         "polygon",
     ):
         raise ValueError("unknown kind or tip shape")
-    if type(tolerance) is not int or not 0 <= tolerance <= 255 or (tolerance and color is None):
-        raise ValueError("RGB tolerance needs a color and must be 0..255")
+    angle = None
+    if hue is not None:
+        if color is not None:
+            raise ValueError("choose either hue or color")
+        angle = _hue(*rgba(hue)[:3])
+        if angle is None:
+            raise ValueError("hue needs a chromatic color (RGB spread >= 12)")
+        tolerance = 15 if tolerance is None else tolerance
+        if type(tolerance) is not int or not 0 <= tolerance <= 180:
+            raise ValueError("hue tolerance must be 0..180 degrees")
+    else:
+        tolerance = 0 if tolerance is None else tolerance
+        if type(tolerance) is not int or not 0 <= tolerance <= 255 or (tolerance and color is None):
+            raise ValueError("RGB tolerance needs a color and must be 0..255")
     lighting = kind in gradients or (kind is None and shape in gradients)
     kinds = gradients if lighting else ("stroke", "polygon")
     size = _range("size", size, float("inf"))
@@ -135,6 +158,10 @@ def find_marks(
                             > tolerance
                         ):
                             continue
+                        if angle is not None:
+                            h = _hue(r, g, b)
+                            if h is None or abs((h - angle + 180) % 360 - 180) > tolerance:
+                                continue
                         alpha = a / 255 * (tip.opacity if tip else 1)
                         if opacity and not opacity[0] <= alpha <= opacity[1]:
                             continue

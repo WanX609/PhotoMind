@@ -14,7 +14,7 @@ Python 用 `c.save("art.impasto", feedback="changes", since=v).save("pair.png")`
 
 MCP 的 `preview(since=版本)` 返回带定位框和局部的前后图，无可见变化只回计数。显式给 box 或 mode 时仍回图。mode 可选 color、gray、values 或 mirror。观察拼图没有可回写的 frame，要画局部坐标用普通 preview。MCP 在 apply 中加 `feedback="look"` 一次获得修改结果和此图，无变化时省略图片。命令行用 `impasto look art.impasto detail.png --since REV --mode gray` 或给 apply 加 `--look detail.png`，始终输出请求的文件。
 
-需要准确采用一个方案时，默认 MCP 连续两次调用 apply，传相同的 project 和 base。第一次把 actions 设为下方对象，输出一张比较图和独立候选工程，主稿不动。第二次把 actions 换成 `{"accept":"options.impasto","choice":"warm"}`。这两种操作不同时指定其他参数。用 `painting_reference(topics=["trials","revisions"])` 可按需取示例。
+需要准确采用一个方案时，默认 MCP 连续两次调用 apply，传相同的 project 和 base。第一次把 actions 设为下方对象，输出一张比较图和独立候选工程，主稿不动。第二次把 actions 换成 `{"accept":"options.impasto","choice":"warm"}`。暂存时可传 label，保存候选的总标题。用 `info("options.impasto")` 查看 choices 中的名称与版本映射。暂存和采用都不带 batch、within 或 feedback。用 `painting_reference(topics=["trials","revisions"])` 可按需取示例。
 
 ```json
 {"stage":"options.impasto","choices":{"warm":[{"op":"stroke","path":[[40,30]],"size":8,"color":"orange"}],"cool":[{"op":"stroke","path":[[40,30]],"size":8,"color":"skyblue"}]}}
@@ -44,7 +44,7 @@ apply 支持动作 `{"op":"impasto","path":[[16,22],[80,30]],"color":"#b45624","
 
 ## 查询旧笔
 
-`impasto find art.impasto --box 20 20 120 100 --color "#886655" --tolerance 12 --limit 8` 和 MCP 的 `find` 返回 revision、columns、rows、对应的 ids、checked 和下一页偏移 next。用 `--visible` 逐个验证本页候选对框内合成的影响，空页也可能有下一页。详见 [SDK](SDK.md)。
+`impasto find art.impasto --box 20 20 120 100 --color "#886655" --tolerance 12 --limit 8` 和 MCP 的 `find` 返回 revision、columns、rows、对应的 ids、checked 和下一页偏移 next。跨层搜索同一色系可用 `--hue red` 替换 `--color`，默认容差为 15 度。用 `--visible` 逐个验证本页候选对框内合成的影响，空页也可能有下一页。详见 [SDK](SDK.md)。
 
 ## 框选与试移
 

@@ -63,21 +63,23 @@ def test_default_session_chooses_and_restores(tmp_path):
                     for name in ("green", "blue")
                 },
             }
-            staged = await call("apply", base=base, actions=choices, images=1)
+            staged = await call("apply", base=base, actions=choices, label="Lake", images=1)
             assert staged["choices"] == ["green", "blue"] and (tmp_path / p).read_bytes() == frozen
             select = {"accept": "lights.impasto", "choice": "blue"}
             await call("apply", base=base, actions=select, within=[1, 2, 3, 4], fail=True)
             accepted = await call("apply", base=base, actions=select)
             await call("apply", base=base, actions=select, fail=True)
             assert Canvas.open(tmp_path / p).sample(10, 9)[2] == 255
+            assert Canvas.open(tmp_path / p).history()[-1]["label"] == "Lake · blue"
             same = await call("preview", since=accepted["revision"])
             assert same["unchanged"] and same["changes"]["count"] == 0
             report = await call("preview", since=base, images=1)
             assert report["changes"]["count"] > 0 and "frame" not in report
             flipped = await call("preview", mode="mirror", images=1)
             assert flipped["mode"] == "mirror" and "frame" not in flipped
-            hit = await call("find", since=base)
+            hit = await call("find", since=base, hue="blue")
             assert hit["ids"] == [key]
+            assert (await call("find", hue="red"))["ids"] == []
             recent = await call("info", recent=2)
             assert [r["revision"] for r in recent["recent"]] == [base, accepted["revision"]]
             restored = await call(
