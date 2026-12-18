@@ -174,10 +174,19 @@ class Session:
             "revision": self.doc.version,
         }
 
-    def metadata(self):
+    def metadata(self, parent=None):
         doc = self.doc
-        chain = branch(doc)
-        history = [{"label": doc._history[k].label, "revision": k} for k in chain + doc._redo[::-1]]
+        head = doc._history[doc.version]
+        if parent is not None and head.parent == parent:
+            history = {"append": {"parent": parent, "label": head.label}}
+        else:
+            chain = branch(doc)
+            history = {
+                "history": [
+                    {"label": doc._history[k].label, "revision": k} for k in chain + doc._redo[::-1]
+                ],
+                "index": len(chain) - 1,
+            }
         layers = doc.layers()
         for node in layers:
             marks = doc._state.nodes[node["id"]].blocks
@@ -189,15 +198,14 @@ class Session:
             "size": doc.size,
             "layers": layers,
             "active": doc.active,
-            "history": history,
-            "index": len(chain) - 1,
+            **history,
             "initial": self.initial,
             **self.info(),
         }
 
-    def display(self, box=None, *, cached=None, force=False, paint=True):
+    def display(self, box=None, *, cached=None, force=False, paint=True, parent=None):
         doc = self.doc
-        result = self.metadata()
+        result = self.metadata(parent)
         if cached and cached["revision"] == doc.version:
             self.thumbs = {
                 key: _layer_key(node)
@@ -279,7 +287,7 @@ class Session:
             else:
                 raise ValueError("不支持这项编辑")
         self.trial = None
-        return self.display(box, paint=paint) | {"select": select}
+        return self.display(box, paint=paint, parent=body["base"]) | {"select": select}
 
     def navigate(self, body):
         doc = self.doc
@@ -337,7 +345,10 @@ class Session:
         self.trial = None
         # Both states share immutable blocks. Reuse the exact rendered paint tiles.
         self.doc._renderer.cache = draft._renderer.cache.copy()
-        return self.display(paint=False) | {"select": self.doc.active, "accepted": draft.version}
+        return self.display(paint=False, parent=body["base"]) | {
+            "select": self.doc.active,
+            "accepted": draft.version,
+        }
 
 
 class Studio:

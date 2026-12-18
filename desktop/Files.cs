@@ -71,8 +71,9 @@ internal sealed partial class MainForm
         if (check && cmd=="capture") return await CapturePage(body.Field("name"));
         if (check && cmd=="measure") return Measure();
         if (cmd=="hello") return Wire.Success(new {
-            workspace, python=EngineProcess.Python, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
+            workspace, python=EngineProcess.Python, clients=clients.Keys, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
         });
+        if (cmd=="openClient") return OpenClient(doc,body);
         if (cmd=="recent") return Wire.Success(Recent());
         if (cmd is "open" or "recentOpen" or "initial" or "drop")
         {

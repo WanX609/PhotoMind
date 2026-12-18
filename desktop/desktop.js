@@ -116,6 +116,14 @@ globalThis.photoMind=(()=>{
   })
   const selected=layers.find(l=>l.ref===data.select)||layers.find(l=>l.id===p.sel)||
      layers.find(l=>l.ref===data.active)||layers.at(-1)
+  if(data.append){
+   if(p.history[p.index].revision!==data.append.parent)throw Error('正在同步完整历史记录')
+   // A new edit after undo drops only the redo branch in the visible history.
+   p.history.length=p.index+1
+   p.history.push({label:data.append.label,revision:data.revision})
+   data.index=p.index+1
+   data.history=p.history
+  }
   Object.assign(p,{w,h,layers,sel:selected.id,path:data.path,index:data.index,history:data.history,
    revision:data.revision,saved:data.saved,initial:data.initial})
  }
@@ -178,16 +186,23 @@ globalThis.photoMind=(()=>{
  }
 
  // Keep changes ordered per document. A slow render must not drop the next pen stroke.
- function enqueue(p,job){
+ function enqueue(p,job,pen=false){
   p.pending++
-  if(p===current){renderHead();renderStatus()}
+  // A quick pen-down should neither steal input focus nor rebuild the tabs.
+  const slow=pen?setTimeout(()=>{if(!p.closed&&p===current)renderStatus()},150):0
+  if(!pen&&p===current){renderHead();renderStatus()}
   const work=p.queue.then(job).catch(e=>{
    if(p===current)printError(e)
    console.warn(e)
    return null
   }).finally(()=>{
+   clearTimeout(slow)
    p.pending--
-   if(!p.closed&&p===current){renderHead();renderStatus()}
+   if(!p.closed&&p===current){
+    if(pen)document.querySelector('[data-tab="'+p.id+'"]')?.classList.toggle('dirty',dirty(p))
+    else renderHead()
+    if(!p.pending)renderStatus()
+   }
   })
   p.queue=work
   return work
@@ -195,20 +210,51 @@ globalThis.photoMind=(()=>{
  function mutate(p,cmd,body,stroke=null){
   if(p.panel){toast('请先采用或取消当前试画');return}
   return enqueue(p,async()=>{
-   let received=false
+   let received=false,region
    try{
     const result=await send(cmd,p,body)
     received=true
     await display(p,result)
+    region=result.box
     return result
    }catch(e){
     if(received||e.type==='ConflictError')await display(p,await send('sync',p))
     throw e
    }finally{
     if(stroke)p.ink=p.ink.filter(item=>item!==stroke)
-    repaint(p)
+    if(stroke&&region&&p===current&&$('#art'))finishDisplay(p,stroke,region)
+    else repaint(p)
    }
-  })
+  },!!stroke)
+ }
+ function finishDisplay(p,stroke,region){
+  const canvas=$('#art')
+  if(p.ink.length||gesture?.p===p)draw(p,canvas)
+  else{
+   // Clear the union of the engine's exact bounds and the temporary preview.
+   // On some presets the lightweight trail is wider than the final bristles.
+   let [l,t,r,b]=region
+   const pad=stroke.width+3
+   for(const [x,y] of stroke.path){
+    l=Math.min(l,x-pad);t=Math.min(t,y-pad)
+    r=Math.max(r,x+pad);b=Math.max(b,y+pad)
+   }
+   l=Math.max(0,Math.floor(l));t=Math.max(0,Math.floor(t))
+   const w=Math.min(p.w,Math.ceil(r))-l,h=Math.min(p.h,Math.ceil(b))-t
+   const ctx=canvas.getContext('2d')
+   ctx.clearRect(l,t,w,h)
+   ctx.drawImage(p.frame,l,t,w,h,l,t,w,h)
+  }
+  const layer=p.layers.find(a=>a.ref===stroke.l.ref)
+  const thumb=layer&&document.querySelector('[data-layer="'+layer.id+'"] canvas')
+  if(!thumb||pane==='history')renderLayers()
+  else{
+   drawThumb(thumb,layer,p)
+   if(topPane==='props')renderColors()
+  }
+  const undo=$('.options [data-act="undo"]'),redo=$('.options [data-act="redo"]')
+  if(undo)undo.disabled=p.index===0
+  if(redo)redo.disabled=p.index+1===p.history.length
  }
  function edit(p,l,kind,label,args={},extra={},stroke=null){
   return mutate(p,'edit',{label,kind,layer:l.ref,args,...extra},stroke)
@@ -440,7 +486,26 @@ globalThis.photoMind=(()=>{
  }
  const config=p=>({mcpServers:{photomind:{command:host.python,
   args:['-I','-B','-X','utf8','-m','impasto','mcp','--root',folder(p)]}}})
+ const clientNames={codex:'Codex',claude:'Claude Code'}
+ function configText(p,client){
+  const cfg=config(p)
+  if(client==='codex'){
+   const {command,args}=cfg.mcpServers.photomind
+   return '[mcp_servers.photomind]\ncommand = '+JSON.stringify(command)+'\nargs = '+JSON.stringify(args)
+  }
+  return JSON.stringify(cfg,null,2)
+ }
+ async function openClient(p,client,el){
+  if(!idle(p)||p.external||dirty(p)){dialog.close();toast('请先同步或保存当前工程');return}
+  el.disabled=true
+  try{
+   await send('openClient',p,{client,brief:$('#copyText').value})
+   dialog.close()
+   toast('已复制交接指令，在 '+clientNames[client]+' 中粘贴后确认发送')
+  }catch(e){el.disabled=false;$('#shareNote').textContent=e.message}
+ }
  function handoff(p){
+  if(p.external){reportExternal(p);return}
   if(!p.path||dirty(p)){
    modal('交给 Agent','<p>请先保存当前版本，Agent 才能打开同一份原生工程继续绘制。</p>',ok('saveShare','保存并继续'))
    return
@@ -448,11 +513,19 @@ globalThis.photoMind=(()=>{
   const title=p.path.split(/[\\/]/).at(-1)
   const text=[p.cmd?.trim(),`在 PhotoMind 工作区继续编辑 ${title}。当前版本 ${p.revision}。`,
    read('guide',baseGuide)].filter(Boolean).join('\n\n')
-  modal('交给 Agent',`<p>${esc(p.path)}</p><textarea readonly class="field handoff" id="copyText">${esc(text)}</textarea>
+  const supported=(host.clients||[]).filter(k=>clientNames[k])
+  const target=supported.find(k=>clientNames[k]===provider)??supported.find(k=>k==='codex')??supported[0]
+  const agent=provider==='Codex'?'codex':'json'
+  const launch=target?ok('openClient:'+target,'复制并打开 '+clientNames[target]):''
+  modal('交给 Agent',`<p>工作目录 · ${esc(folder(p))}</p><textarea class="field handoff" id="copyText" aria-label="交接指令">${esc(text)}</textarea>
    <details class="mcp"><summary>本机 MCP 配置</summary>
-   <textarea class="field" id="config" readonly>${esc(JSON.stringify(config(p),null,2))}</textarea>
+   <label class="row">格式<select id="clientFormat"><option value="json">通用 JSON</option><option value="codex">Codex · TOML</option></select></label>
+   <textarea class="field" id="config" readonly>${esc(configText(p,agent))}</textarea>
    <button data-act="copyConfig" class="chip">复制配置</button></details>
-   <p>目标 Agent 需先接入上方 MCP。文件保存后，未修改的标签会自动刷新。这里只复制信息，不会主动发送。</p>`,ok('copyText','复制交接指令'))
+   <p id="shareNote">${launch?'本次打开会自动带上绘画工具。请在终端粘贴指令，确认后发送。':'请将 MCP 配置和指令复制给已有的 Agent。'}工程保存后，未修改的画布会自动刷新。</p>`,
+   launch?'<button data-act="copyText">仅复制指令</button>'+launch:ok('copyText','复制交接指令'))
+  $('#clientFormat').value=agent
+  $('#clientFormat').onchange=e=>{$('#config').value=configText(p,e.target.value)}
  }
  function options(){
   return `<i class="line"></i><button data-act="paintPanel" class="paintButton">${icon('strokes',16)}自动铺笔</button>
@@ -739,6 +812,7 @@ globalThis.photoMind=(()=>{
    case 'takeBrush':takeBrush(p);break
    case 'pickSaved':takeBrush(p,p.pens[+arg]);break
    case 'handoff':handoff(p);break
+   case 'openClient':openClient(p,arg,el);break
    case 'saveShare':dialog.close();saveProject(p).then(ok=>{if(ok&&current===p&&!dirty(p))handoff(p)});break
    case 'save':case 'saveAs':dialog.close();saveProject(p,a==='saveAs');break
    case 'resolve':reportExternal(p);break
@@ -791,6 +865,6 @@ globalThis.photoMind=(()=>{
  })
  return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,begin,move,finish,
   options,brushPreview,recentPens,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
-  config,handle,showPanel,trial,applyTrial,poll,folder,
+  config,configText,handoff,handle,showPanel,trial,applyTrial,poll,folder,
   inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating))}
 })()

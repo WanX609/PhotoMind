@@ -107,11 +107,22 @@
   assert(p.path&&!dirty(p),'native save')
   log.path=p.path
   const revision=p.revision
-  act('export');act('deliver:psd');await p.queue
-  act('export');act('deliver:png');await p.queue
+  for (const fmt of ['psd','png','ora','webp','tiff','jpg']) {
+   act('export');act('deliver:'+fmt);await p.queue
+  }
+  assert(!dirty(p)&&p.revision===revision,'export modified canvas')
   act('handoff')
   assert($('#copyText').value.includes(p.revision)&&$('#config').value.includes('python.exe'),'handoff')
-  act('dismiss')
+  $('#clientFormat').value='codex';$('#clientFormat').dispatchEvent(new Event('change'))
+  assert($('#config').value.startsWith('[mcp_servers.photomind]'),'Codex format')
+  const launch=$('button[data-act="openClient:codex"]')
+  log.canLaunchCodex=!!launch
+  await capture('handoff')
+  if(launch){
+   $('#copyText').value='SHOULD_NOT_APPEAR_IN_ARGV'
+   launch.click()
+   await wait(()=>!dialog.open,'prepare local agent')
+  }else act('dismiss')
   closeTab(p.id)
   await wait(()=>!current.native,'close')
   await desktop.open('open')
@@ -194,6 +205,64 @@
    log.copyPath=reopened.path
   }
   closeTab(reopened.id)
+  if(window.__perf){
+   step('native desktop pen latency')
+   log.editors=[]
+   for(const [width,height] of [[1920,1080],[3840,2160],[1800,1200]]){
+    const art=width===1800?await desktop.openSample(0):
+      await desktop.open('new',{width,height,background:'#efe4da'},{title:'Test'})
+    await desktop.send('status',art) // Wait until any asynchronous warming has completed.
+    setTool('pen')
+    act('tip');act('brush:6')
+    setFG('#bdd1a0');brush=26
+    await delay(100)
+    const target=$('#viewport'),bounds=target.getBoundingClientRect()
+    const prev=target.setPointerCapture
+    target.setPointerCapture=()=>{}
+    const send=(kind,x,y,pressure)=>target.dispatchEvent(new PointerEvent(kind,{pointerType:'pen',pointerId:5,
+      button:0,bubbles:true,pressure,clientX:bounds.left+art.left+x*art.zoom,clientY:bounds.top+art.top+y*art.zoom}))
+    const old=selected().count,times=[]
+    for(let i=0;i<22;i++){
+     const x=100+i*149%(width-300),y=50+i*61%(height-150)
+     const start=performance.now()
+     send('pointerdown',x,y,.25)
+     send('pointermove',x+47,y-9,.94)
+     send('pointermove',x+94,y+32,.82)
+     send('pointermove',x+146,y+13,.16)
+     send('pointerup',x+146,y+13,0)
+     await art.queue
+     assert(selected().count===old+i+1,'missing stroke '+width+' / '+i)
+     if(i>=2)times.push(Math.round((performance.now()-start)*100)/100)
+     await delay(16)
+    }
+    target.setPointerCapture=prev
+    const ref=selected().ref
+    const inspectCanvas=canvas=>canvas.getContext('2d').getImageData(0,0,width,height).data
+    const display=inspectCanvas($('#art'))
+    const sync=await desktop.send('sync',art)
+    const source=inspectCanvas(sync.image)
+    for(let i=0;i<display.length;i++)if(display[i]!==source[i])throw Error('stale pixel '+i+' width '+width)
+    assert(sync.layers.find(n=>n.id===ref).count===old+22,'unexpected count')
+    log.editors.push({width,height,layers:art.layers.length,times})
+    desktop.close(art,true)
+   }
+   const sheet=await desktop.open('new',{width:220,height:170,background:'white'},{title:'History'})
+   for(let i=0;i<140;i++){
+    await desktop.edit(sheet,selected(),'stroke','落笔'+i,{path:[[20+i,30+i%30]],color:'#884323',size:8})
+   }
+   act('history')
+   const n=sheet.history.length
+   log.historySteps=n
+   log.historyRows=$$('.historyrow').length
+   assert(n>140&&log.historyRows<n&&$('.historyrow.selected'),'virtual history')
+   $('.stack').scrollTop=0
+   await wait(()=>$('[data-act="jump:4"]'),'scroll old history')
+   act('jump:4');await sheet.queue
+   assert(sheet.index===4&&sheet.history.length===n,'history jump')
+   await desktop.edit(sheet,selected(),'stroke','另起一笔',{path:[[86,92]],color:'teal',size:14})
+   assert(sheet.index===5&&sheet.history.length===6&&sheet.history[5].label==='另起一笔','history after branching')
+   desktop.close(sheet,true)
+  }
   step("done")
   assert(!log.errors.length,'runtime errors')
   log.ok=true

@@ -93,6 +93,7 @@ function thumbnail(p){
  p.cover=surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),$('#art')).toDataURL('image/webp',.88)
 }
 function activate(p){
+ historyObserver?.disconnect();historyObserver=null
  if(current?.layers && current!==p){desktop?.leaving(current);thumbnail(current)}
  $('#replay')?.close();closeMenu();gesture=null;space=false;focus=false;current=p
  if(p.layers)remember(p)
@@ -389,19 +390,51 @@ function paint(p=current,c=$('#art')){
  }
  ctx.restore()
 }
+function drawThumb(canvas,layer,p){
+ const scale=Math.min(82/p.w,60/p.h),ctx=canvas.getContext('2d')
+ ctx.clearRect(0,0,82,60)
+ ctx.drawImage(layer.c,(82-p.w*scale)/2,(60-p.h*scale)/2,p.w*scale,p.h*scale)
+}
+function historyRow(p,i){
+ return `<button class="historyrow ${i===p.index?'selected':''}" data-act="jump:${i}"><small>${pad(i+1)}</small><span class="cut">${esc(p.history[i].label)}</span></button>`
+}
+function scrollHistory(p,container,top){
+ const row=36,total=p.history.length
+ const spacer=document.createElement('div'),list=document.createElement('div')
+ spacer.className='historySpace'
+ spacer.style.height=(row*total)+'px'
+ spacer.append(list);container.append(spacer)
+ const selected=p.index*row
+ container.scrollTop=clamp(top,Math.max(0,selected+row-container.clientHeight),selected)
+ let first=-1,last=-1
+ function update(){
+  const begin=Math.max(0,Math.floor(container.scrollTop/row)-8)
+  const end=Math.min(total,Math.ceil((container.scrollTop+container.clientHeight)/row)+8)
+  if(begin===first&&end===last)return
+  first=begin;last=end
+  list.style.top=(begin*row)+'px'
+  list.innerHTML=Array.from({length:end-begin},(_,i)=>historyRow(p,begin+i)).join('')
+ }
+ container.onscroll=update
+ update()
+ return new ResizeObserver(update)
+}
+let historyObserver
 function renderLayers(){
+ historyObserver?.disconnect();historyObserver=null
  const p=current,l=selected(),history=pane==='history',scroll=$('.stack')?.scrollTop||0
+ const windowed=history&&p.native&&p.history.length>120
  $('#layers').innerHTML=`<div class="tabs2"><button data-act="layers" class="${active(!history)}">图层</button><button data-act="history" class="${active(history)}">历史记录</button><i class="spacer"></i>
  ${history?btn('play:edits','play',p.native?'回放工程历史':'回放本次编辑','square',15):btn('add','plus','新建图层','square',17)}</div>`+
- (history?`<div class="stack">${p.history.map((r,i)=>`<button class="historyrow ${i===p.index?'selected':''}" data-act="jump:${i}"><small>${pad(i+1)}</small><span class="cut">${esc(r.label)}</span></button>`).join('')}</div><div class="panelFoot"><small>${p.native?'当前分支':'仅本次编辑'} · ${p.history.length} 步</small>${btn('undo','undo','撤销')+btn('redo','redo','重做')}</div>`:
+ (history?`<div class="stack">${windowed?'':p.history.map((_,i)=>historyRow(p,i)).join('')}</div><div class="panelFoot"><small>${p.native?'当前分支':'仅本次编辑'} · ${p.history.length} 步</small>${btn('undo','undo','撤销')+btn('redo','redo','重做')}</div>`:
  `<div class="layerHead"><select aria-label="混合模式" id="mode" ${l.locked?'disabled':''}>${Object.entries(blend).map(([k,name])=>`<option value="${k}" ${k===l.mode?'selected':''}>${name}</option>`).join('')}</select>
  <label>不透明度<input id="opacity" type="number" value="${l.alpha}" min="0" max="100" ${l.locked?'disabled':''}>%</label></div>
  <div class="stack">${p.layers.slice().reverse().map(a=>`<div class="layer ${a.id===p.sel?'selected':''} ${a.visible?'':'dim'}" data-layer="${a.id}" draggable="true">${btn('eye:'+a.id,a.visible?'eye':'off',a.visible?'隐藏图层':'显示图层','square',16)}
  <canvas class="checker" width="82" height="60"></canvas><span class="cut" title="双击重命名 · 拖动排序">${p.native?desktop.layerTitle(a):esc(a.name)}</span>${a.locked?btn('lock:'+a.id,'lock','解锁','square',14):''}</div>`).join('')}</div>
  <div class="panelFoot"><small>${p.layers.length} 个图层</small>${btn('lock:'+l.id,l.locked?'lock':'unlock',l.locked?'解锁':'锁定图层','square',16)}${btn('duplicate','copy','复制图层','square',16)}${btn('add','plus','新建图层','square',18)}${btn('delete','trash','删除图层','square',16)}</div>`)
  $$('.layer').forEach(el=>{
-  const a=p.layers.find(m=>m.id===+el.dataset.layer),scale=Math.min(82/p.w,60/p.h)
-  el.querySelector('canvas').getContext('2d').drawImage(a.c,(82-p.w*scale)/2,(60-p.h*scale)/2,p.w*scale,p.h*scale)
+  const a=p.layers.find(m=>m.id===+el.dataset.layer)
+  drawThumb(el.querySelector('canvas'),a,p)
   el.ondragstart=e=>{e.dataTransfer.setData('text/impasto',a.id);e.dataTransfer.effectAllowed='move'}
   el.ondragover=e=>{if(e.dataTransfer.types.includes('text/impasto')){e.preventDefault();el.classList.add('over')}}
   el.ondragleave=()=>el.classList.remove('over')
@@ -413,8 +446,13 @@ function renderLayers(){
    p.layers.splice(k,0,...p.layers.splice(j,1));change('调整图层顺序')
   }
  })
- $('.stack').scrollTop=scroll
- if(history)$('.historyrow.selected')?.scrollIntoView({block:'nearest'})
+ if(windowed){
+  historyObserver=scrollHistory(p,$('.stack'),scroll)
+  historyObserver.observe($('.stack'))
+ }else{
+  $('.stack').scrollTop=scroll
+  if(history)$('.historyrow.selected')?.scrollIntoView({block:'nearest'})
+ }
  if(topPane==='props')renderColors()
 }
 function addLayer(l){current.layers.push(l);current.sel=l.id;pane='layers'}
@@ -568,7 +606,7 @@ function settingsPage(){
    <h3>编辑器</h3><label class="prefrow">默认显示画布下方的指令栏<input type="checkbox" id="prefBar" ${!hideBar?'checked':''}></label>
    <label class="prefrow">默认显示右侧属性与图层<input type="checkbox" id="prefSide" ${showSide?'checked':''}></label>`
  }else if(tab==='agents'){
-  content=`<p class="subtitle">${desktop?'复制 MCP 配置，供已有的本机 Agent 连接绘画引擎。下方选择只保存首选项，不会启动模型或发送图片。':'离线原型只保存首选项，不会启动本地进程或发送图像。'}</p>
+  content=`<p class="subtitle">${desktop?'工程中点「交给 Agent」可使用本机客户端，或复制 MCP 配置。这里设定首选项，不会发送指令。':'离线原型只保存首选项，不会启动本地进程或发送图像。'}</p>
    <h3>本机 Agent</h3>`
   for(const i of [1,2,3,4,0]){
    const selected=provider===agents[i]
@@ -581,8 +619,8 @@ function settingsPage(){
     content+='<div class="agentConfig">'+(i===4?
       input('apiUrl','API 地址',p.url,'url','placeholder="https://example.com/v1"')+
       input('model','模型名称',p.model,'text','placeholder="model-id"')+
-      '<p>仅在此浏览器保存地址和模型名称。请勿填写密钥。</p>':
-      `<p>${desktop?'本机绘画引擎 · 可粘贴到支持 JSON 配置的 MCP 客户端。':'MCP 配置示意 · 现有引擎命令仍为 impasto。请替换示例工程目录。'}</p><textarea id="config" class="field" readonly>${esc(JSON.stringify(cfg,null,2))}</textarea>`)+
+      '<p>仅在本机保存地址和模型名称，暂不发起 API 请求。请勿填写密钥。</p>':
+      `<p>${desktop?'本机绘画引擎 · '+(i===1?'Codex 配置文件使用 TOML':'通用 MCP 客户端使用 JSON')+'。':'MCP 配置示意 · 现有引擎命令仍为 impasto。请替换示例工程目录。'}</p><textarea id="config" class="field" readonly>${esc(desktop?desktop.configText(tabs.find(x=>x.id===p.returnTo),i===1?'codex':'json'):JSON.stringify(cfg,null,2))}</textarea>`)+
      `<div class="row"><i class="spacer"></i>${i===4?'':'<button data-act="copyConfig">复制配置</button>'}${ok('saveAgent','保存并设为首选')}</div></div>`
    }
   }
@@ -689,6 +727,7 @@ function submit(){
  }else{
   const kind={'新建图层':'add','去色':'gray','水平翻转':'mirror','适应窗口':'fit','撤销':'undo','重做':'redo','导出':'export','导出 PNG':'export','复制图层':'duplicate'}[text]
   if(kind){p.cmd='';$('#cmd').value='';run(kind);return}
+  if(p.native){desktop.handoff(p);return}
   modal('指令草稿',`<p>没有连接外部 Agent。可以复制指令交给你的 Agent，或选一条本地快捷操作。</p><textarea id="copyText" class="field" readonly>${esc(text)}</textarea>`,'<button data-act="agents">连接设置</button>'+ok('copyText','复制指令'))
  }
 }
@@ -762,7 +801,7 @@ function run(action,el){
   case 'ratioSet':p.ratio=+arg;home();break
 
   case 'menu':menu(el,(p.native?desktop.menu():'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
-  case 'provider':menu(el,'<div class="sectionTitle">离线模式支持建画布和快捷操作。<br>此预览仅保存连接偏好，未接入模型。</div>'+agents.map((s,i)=>item('agent:'+i,i?i===4?'api':'terminal':'box',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','管理连接'));break
+  case 'provider':menu(el,'<div class="sectionTitle">离线模式支持建画布和快捷操作。<br>'+(desktop?'在编辑器中使用「交给 Agent」继续创作。':'此预览仅保存连接偏好，未接入模型。')+'</div>'+agents.map((s,i)=>item('agent:'+i,i?i===4?'api':'terminal':'box',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','管理连接'));break
   case 'settings':connection();break
   case 'help':case 'agents':case 'brief':connection(a);break
   case 'section':connection(arg);break

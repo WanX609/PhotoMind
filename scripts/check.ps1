@@ -41,7 +41,7 @@ try {
     Invoke-CheckedProgram 'cargo' @('clippy','--locked','--all-targets','--','-D','warnings')
     Invoke-CheckedProgram 'cargo' @('test','--locked')
     Invoke-CheckedProgram 'maturin' @('develop','--release','--locked')
-    $sources = @('benchmarks','examples','python','scripts','tests')
+    $sources = @('benchmarks','desktop','examples','python','scripts','tests')
     Invoke-CheckedProgram 'ruff' (@('format','--check') + $sources)
     Invoke-CheckedProgram 'ruff' (@('check') + $sources)
     Invoke-CheckedProgram $env:PYO3_PYTHON @('-m','pytest','-q')

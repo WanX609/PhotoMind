@@ -11,12 +11,16 @@ import json
 import os
 import subprocess
 import time
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
+import numpy as np
 from impasto import Canvas
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from PIL import Image
+from psd_tools import PSDImage
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "dist" / "PhotoMind"
@@ -39,7 +43,9 @@ async def signal(process, phase):
     end = time.monotonic() + 75
     while time.monotonic() < end and process.poll() is None:
         try:
-            state = json.loads((CHECK / "handoff.json").read_text(encoding="utf8"))
+            state = json.loads(
+                (CHECK / f"handoff-{process.pid}-{phase}.json").read_text(encoding="utf8")
+            )
             if state["pid"] == process.pid and state["phase"] == phase:
                 project = Path(state["path"]).resolve(strict=True)
                 assert (
@@ -53,8 +59,37 @@ async def signal(process, phase):
     raise AssertionError(f"desktop did not reach {phase}, check {CHECK / 'report.json'}")
 
 
+def check_exports(project):
+    """Read actual Windows save-dialog outputs independently before the external edit."""
+    doc = Canvas.open(project)
+    expected = doc.read()
+    labels = [layer["name"] for layer in doc.layers()]
+    assert len(labels) == 3
+
+    def compare(image):
+        np.testing.assert_array_equal(np.asarray(image.convert("RGBA")), expected)
+
+    for ext in (".png", ".webp", ".tiff"):
+        with Image.open(project.with_suffix(ext)) as image:
+            compare(image)
+    psd = PSDImage.open(project.with_suffix(".psd"))
+    assert [layer.name for layer in psd] == labels
+    compare(psd.topil())
+    with zipfile.ZipFile(project.with_suffix(".ora")) as archive:
+        tree = ET.fromstring(archive.read("stack.xml"))
+        assert [n.attrib["name"] for n in tree.iter("layer")] == labels[::-1]
+        with Image.open(io.BytesIO(archive.read("mergedimage.png"))) as merged:
+            compare(merged)
+    with Image.open(project.with_suffix(".jpg")) as image:
+        assert image.mode == "RGB" and image.format == "JPEG"
+        difference = np.asarray(image, dtype=np.int16) - expected[:, :, :3]
+        assert np.abs(difference).mean() < 3.0
+    print("Six exports re-read, lossless pixels and PSD/ORA layer names confirmed", flush=True)
+
+
 async def check(process):
     project = await signal(process, "ready")
+    check_exports(project)
     params = StdioServerParameters(
         command=str(APP / "runtime" / "python.exe"),
         args=["-I", "-B", "-X", "utf8", "-m", "impasto", "mcp", "--root", str(project.parent)],
@@ -107,14 +142,29 @@ async def check(process):
                 "params": {"path": [[110, 49], [142, 59], [172, 46]]},
             }
         ]
-        fragment = {"project": project.name, "actions": action, "box": [96, 20, 186, 82]}
-        _, trial = await call("preview", revision=first["revision"], **fragment)
-        final, images = await call("apply", base=first["revision"], **fragment)
+        fragment = {"project": project.name, "box": [96, 20, 186, 82]}
+        proposal, trial = await call(
+            "preview", revision=first["revision"], actions={"try": action}, **fragment
+        )
+        final, images = await call(
+            "apply", base=first["revision"], actions={"accept": proposal["trial"]}, **fragment
+        )
         assert images == trial and len(images) == 1
         print("Second MCP revision saved during local editing", flush=True)
     code = await asyncio.to_thread(process.wait, timeout=50)
     report = json.loads((CHECK / "report.json").read_text(encoding="utf8"))
     assert code == 0 and report["ok"], report.get("failure")
+    if report["canLaunchCodex"]:
+        start = json.loads((CHECK / "launch.json").read_bytes())
+        argv = start["args"]
+        assert start["name"] == "codex" and Path(start["folder"]) == project.parent
+        assert len(argv) == 4 and argv[:3] == ["-C", start["folder"], "-c"]
+        assert "SHOULD_NOT_APPEAR_IN_ARGV" not in str(start)
+        import tomllib
+
+        mcp = tomllib.loads(argv[3])["mcp_servers"]["photomind"]
+        assert mcp == {"command": params.command, "args": params.args}
+        print("Codex launch scoped to this project, prompt omitted", flush=True)
     assert report["agentRevision"] == first["revision"] and list(color) == report["agentColor"]
     original = Canvas.open(project)
     local = Canvas.open(project.with_name("手工副本.impasto"))

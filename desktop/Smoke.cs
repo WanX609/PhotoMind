@@ -43,7 +43,10 @@ internal sealed partial class MainForm
 
     private string Signal(int doc, string phase)
     {
-        string file=Path.Combine(profile,"handoff.json");
+        if (phase is not ("ready" or "dirty")) return Wire.Failure("Invalid handshake");
+        // A separate per-process file for each phase avoids replacing a file
+        // while a Windows test client holds an open read handle to it.
+        string file=Path.Combine(profile,$"handoff-{Environment.ProcessId}-{phase}.json");
         File.WriteAllText(file+".tmp",Wire.Json(new { phase,path=paths[doc],pid=Environment.ProcessId }));
         File.Move(file+".tmp",file,true);
         return Wire.Success(true);
@@ -59,6 +62,8 @@ internal sealed partial class MainForm
             string script=await reader.ReadToEndAsync();
             if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_HANDOFF")=="1")
                 await Web.ExecuteScriptAsync("window.__handoff=true");
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PERF")=="1")
+                await Web.ExecuteScriptAsync("window.__perf=true");
             await Web.ExecuteScriptAsync(script);
             while (clock.Elapsed.TotalSeconds<180)
             {

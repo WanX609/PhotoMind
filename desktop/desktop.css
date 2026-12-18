@@ -71,3 +71,6 @@
 .desktop .brushMenu :is(.savedPen,.penLibrary) { grid-template-columns:16px 1fr 16px; height:35px }
 .desktop .brushMenu .savedPen i { width:14px; height:14px; border:1px solid var(--line); border-radius:50% }
 .desktop .brushMenu .savedPen span { text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
+.desktop .historySpace { position:relative; overflow-anchor:none }
+.desktop .historySpace>div { position:absolute; left:0; right:0 }
+.desktop .historySpace .historyrow { margin:0 6px; height:36px }

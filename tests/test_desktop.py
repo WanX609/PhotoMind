@@ -261,3 +261,27 @@ def test_mixed_revision_does_not_fake_order_for_corrections():
     assert replay.count == 2 and replay.marks == 1
     assert replay.frame(2)[0] == "编辑"
     np.testing.assert_array_equal(rgba(replay.frame(2)[1]), doc.read())
+
+
+def test_single_stroke_reply_is_bounded_and_forks_after_undo(desk):
+    doc = desk.sessions["a"].doc
+    for i in range(450):
+        doc.stroke([[i % 200, i % 120]], "gold", 4)
+    head = doc.version
+    before = call(desk, "sync")
+    full = before["history"]
+    assert len(full) > 450
+    previous = full[-2]["revision"]
+    states = call(desk, "navigate", revision=previous)
+    assert states["history"][-1]["revision"] == head
+    changed = paint(desk, "a")
+    assert changed["append"]["parent"] == previous
+    assert "history" not in changed and "index" not in changed
+    short = {k: v for k, v in changed.items() if k != "image"}
+    assert len(json.dumps(short, ensure_ascii=False)) < 18000
+    after = call(desk, "sync")
+    assert after["history"][:-1] == full[:-1]
+    assert after["history"][-1]["revision"] == changed["revision"] != head
+    assert after["index"] == len(full) - 1
+    with pytest.raises(ConflictError):
+        call(desk, "navigate", revision=head)
