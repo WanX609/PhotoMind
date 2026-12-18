@@ -493,6 +493,68 @@ def save(doc, path: Path):
     return path
 
 
+def _source_version(db, doc, source):
+    db.execute("PRAGMA trusted_schema=OFF")
+    db.execute("PRAGMA query_only=ON")
+    db.execute("BEGIN")
+    token, meta = _metadata(db)
+    if token != doc._file_versions.get(source) or meta["head"] != doc.version:
+        raise ConflictError("原工程已更新，请先同步磁盘版本")
+    return meta
+
+
+def working_copy(doc, source: Path, target: Path):
+    """Copy a saved revision, including every branch and mark, without rerendering it."""
+    doc._idle()
+    with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db:
+        _source_version(db, doc, source)
+        with target.open("xb"):
+            pass
+        try:
+            with closing(sqlite3.connect(target)) as copy:
+                db.backup(copy)
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+
+
+def read_continuation(doc, source: Path, target: Path, **options):
+    """Bind a verified append-only continuation to the original save guard. No writes."""
+    doc._idle()
+    if target.is_symlink() or target.stat().st_nlink != 1:
+        raise ValueError("工作副本需要是独立的原生工程")
+    candidate = load(type(doc), target, reuse=doc, **options)
+    if (
+        doc._doc_id != candidate._doc_id
+        or doc._renderer.size != candidate._renderer.size
+        or doc._choices != candidate._choices
+    ):
+        raise ConflictError("工作副本已被替换，原工程保持不变")
+    with (
+        closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db,
+        closing(sqlite3.connect(target.as_uri() + "?mode=ro", uri=True)) as copy,
+    ):
+        original = _source_version(db, doc, source)
+        updated = _source_version(copy, candidate, target)
+        old_order = original.get("paint_order", {})
+        new_order = updated.get("paint_order", {})
+        digests = dict(copy.execute("SELECT id,digest FROM revisions"))
+        for key, digest in db.execute("SELECT id,digest FROM revisions"):
+            if digests.get(key) != digest or old_order.get(key) != new_order.get(key):
+                raise ConflictError("工作副本改写了旧版本，原工程保持不变")
+    if candidate.version == doc.version:
+        return None
+    key = candidate.version
+    while key not in doc._history:
+        key = candidate._history[key].parent
+        if key is None:
+            break
+    if key != doc.version:
+        raise ConflictError("改稿未接续当前版本，已保留独立副本")
+    candidate._file_versions = {source: doc._file_versions[source]}
+    return candidate
+
+
 def load(cls, path, *, reuse=None, resident=None, **kwargs):
     path = path.resolve(strict=True)
     # Opening read/write permits SQLite recovery of a hot rollback journal after a crash.

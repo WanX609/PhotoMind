@@ -635,3 +635,124 @@ def test_desktop_preflights_effects_before_delivery_and_rechecks_version(desk, t
     assert result["count"] == 2 and result["folder"] == str(folder)
     assert desk.sessions["a"].path is None
     assert Canvas.open(folder / "移交.impasto").version == doc.version
+
+
+def test_agent_copy_accepts_only_appended_native_history_and_keeps_saved_cas(desk, tmp_path):
+    src = tmp_path / "原稿.impasto"
+    work = tmp_path / "试画.impasto"
+    call(desk, "save", dest=src)
+    start = Canvas.open(src)
+    call(desk, "agentDraft", dest=work)
+    with pytest.raises(FileExistsError):
+        call(desk, "agentDraft", dest=work)
+    assert call(desk, "agentFinish", dest=work) == {"changed": False}
+    painting = Canvas.open(work)
+    painting.layer("云")
+    mark = painting.stroke([(40, 80), (50, 80)], "blue", 25)
+    painting.save(work)
+    assert Canvas.open(src).version == start.version
+    display = call(desk, "agentFinish", dest=work)
+    assert display["changed"] and display["revision"] == painting.version
+    loaded = Canvas.open(src)
+    assert loaded.inspect(mark) == painting.inspect(mark)
+    assert loaded.history() == painting.history()
+    np.testing.assert_array_equal(rgba(display["image"]), loaded.read())
+    assert call(desk, "status") == {"changed": False}
+    # An additional real desktop edit must still own the *source*, never the copy.
+    session = desk.sessions["a"]
+    session.doc.fill("teal")
+    call(desk, "save")
+    assert Canvas.open(src).version == session.doc.version
+    assert Canvas.open(work).version == painting.version
+
+
+def test_agent_cannot_overwrite_external_edits_or_replace_a_document(desk, tmp_path):
+    src = tmp_path / "p.impasto"
+    call(desk, "save", dest=src)
+    wrong = tmp_path / "replacement.impasto"
+    Canvas(207, 125).save(wrong)
+    with pytest.raises(ConflictError):
+        call(desk, "agentFinish", dest=wrong)
+    work = tmp_path / "working.impasto"
+    call(desk, "agentDraft", dest=work)
+    agent = Canvas.open(work)
+    agent.fill("red")
+    agent.save(work)
+    external = Canvas.open(src)
+    external.fill("gold")
+    external.save(src)
+    with pytest.raises(ConflictError):
+        call(desk, "agentFinish", dest=work)
+    assert Canvas.open(src).version == external.version
+    assert Canvas.open(work).version == agent.version
+    assert call(desk, "status")["changed"]
+
+
+def test_agent_refuses_new_branch_from_an_older_head(desk, tmp_path):
+    src, work = tmp_path / "base.impasto", tmp_path / "old.impasto"
+    call(desk, "save", dest=src)
+    original = Canvas.open(src).version
+    call(desk, "agentDraft", dest=work)
+    draft = Canvas.open(work)
+    draft.undo()
+    draft.fill("red")
+    draft.save(work)
+    with pytest.raises(ConflictError):
+        call(desk, "agentFinish", dest=work)
+    assert Canvas.open(src).version == original
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_reload_reuses_only_unchanged_paint_and_preserves_selection_preview(tmp_path, explicit):
+    source = tmp_path / "灯塔.impasto"
+    doc = Canvas(840, 630)
+    doc.fill("midnightblue")
+    doc.layer("灯")
+    mark = doc.stroke([(120, 103), (300, 260)], "orange", 29)
+    doc.layer("浪")
+    doc.stroke([(4, 400), (810, 410)], "white", 15)
+    doc.save(source)
+    desk = Studio(tmp_path)
+    opened = desk.request("open", "a", path=source)
+    before = desk.sessions["a"].doc
+    key = before.layers()[0]["id"]
+    original = before._renderer.cache[key][1]
+    path = source
+    if explicit:
+        path = tmp_path / "draft.impasto"
+        draft = call(desk, "agentDraft", dest=path, attach=True, box=[100, 100, 152, 127])
+        np.testing.assert_array_equal(rgba(draft["preview"]), doc.read((100, 100, 152, 127)))
+        assert draft["size"] == doc.size
+    edit = Canvas.open(path)
+    edit.update(mark, color="yellow")
+    edit.save(path)
+    data = call(desk, "agentFinish" if explicit else "reload", dest=path)
+    np.testing.assert_array_equal(rgba(data["image"]), edit.read())
+    assert [n["name"] for n in data["layers"] if "thumb" in n] == ["灯"]
+    assert desk.sessions["a"].doc._renderer.cache[key][1] is original
+    assert data["revision"] != opened["revision"]
+    assert call(desk, "status") == {"changed": False}
+    np.testing.assert_array_equal(Canvas.open(source).read(), edit.read())
+
+
+def test_agent_rejects_tampered_pages_without_losing_the_previous_view(desk, tmp_path):
+    import sqlite3
+
+    paint(desk, "a")
+    src, work = tmp_path / "base.impasto", tmp_path / "edit.impasto"
+    call(desk, "save", dest=src)
+    original = Canvas.open(src)
+    assert call(desk, "agentDraft", dest=work)["preview"] is None
+    edit = Canvas.open(work)
+    edit.layer("Extra")
+    edit.save(work)
+    db = sqlite3.connect(work)
+    try:
+        db.execute("UPDATE objects SET data=x'03' WHERE kind='page'")
+        db.commit()
+    finally:
+        db.close()
+    with pytest.raises(ValueError):
+        call(desk, "agentFinish", dest=work)
+    np.testing.assert_array_equal(desk.sessions["a"].doc.read(), original.read())
+    np.testing.assert_array_equal(Canvas.open(src).read(), original.read())

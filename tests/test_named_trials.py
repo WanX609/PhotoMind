@@ -66,6 +66,9 @@ def test_reopen_trials_for_an_artist_without_the_original_script(tmp_path):
     candidate = Canvas.open(file)
     choices = candidate.summary()["choices"]
     assert list(choices) == ["Z · warm", "A"]
+    candidate.deliver(tmp_path / "alternatives")
+    copy = Canvas.open(tmp_path / "alternatives" / "alternatives.impasto")
+    assert copy.summary()["choices"] == choices
     assert candidate.history()[-2]["label"] == "车灯与反光 · Z · warm"
     order = [base, *choices.values()]
     np.testing.assert_array_equal(candidate.review_versions(), candidate.review_versions(order))

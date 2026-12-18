@@ -326,7 +326,9 @@ def deliver(doc, folder, *, policy="strict"):
     try:
         publish(stage / names["psd"], lambda f: plan.write(f, 95), False)
         publish(stage / names["png"], lambda f: plan.composite().save(f, "PNG"), False)
-        save(doc.draft(), stage / names["impasto"])
+        snapshot = doc.draft()
+        snapshot._choices = doc._choices.copy()
+        save(snapshot, stage / names["impasto"])
         if os.path.lexists(target):
             raise FileExistsError(f"delivery folder already exists: {target}")
         stage.rename(target)

@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 from impasto import Canvas, ConflictError, ExportError, TechniqueBook
 from impasto.render import items
+from impasto.storage import load, read_continuation, working_copy
 from PIL import Image, ImageOps
 
 from . import toolbox
@@ -180,6 +181,31 @@ class Session:
         self.thumbs = {}
         self.trial = None
         self.timeline = None
+
+    def updated(self, doc):
+        """Share verified pages, raster caches and unchanged thumbnails across a disk edit."""
+        other = Session(doc, self.path)
+        if doc._renderer.size != self.doc._renderer.size:
+            return other
+        for key, node in doc._state.nodes.items():
+            previous = self.doc._state.nodes.get(key)
+            if not previous or node.children is not None or node.adjustment:
+                continue
+            # A renderer compares unchanged pages by identity. Only copy the cache
+            # entry, never the combined image or the old document's mutable state.
+            if key in self.doc._renderer.cache:
+                doc._renderer.cache[key] = self.doc._renderer.cache[key]
+            if (
+                key in self.thumbs
+                and previous.opacity == node.opacity
+                and previous.mask == node.mask
+                and len(previous.blocks) == len(node.blocks)
+                and all(
+                    a.pages == b.pages for a, b in zip(previous.blocks, node.blocks, strict=True)
+                )
+            ):
+                other.thumbs[key] = _layer_key(node)
+        return other
 
     def info(self):
         return {
@@ -443,7 +469,14 @@ class Studio:
         if cmd == "reload":
             if not s.path or s.trial or s.doc.version != s.saved:
                 raise ConflictError("有未保存的修改，请先另存为新工程")
-            return self._register(key, _from_path(s.path), s.path)
+            doc = load(Canvas, s.path, reuse=s.doc, cache_mb=BUDGET)
+            _dimensions(*doc.size)
+            doc._live_path, doc._live_saved = s.path, doc.version
+            self._activate(key)
+            updated = s.updated(doc)
+            result = updated.display()
+            self.sessions[key] = updated
+            return result
         if cmd == "sync":
             return s.display(force=True)
         if cmd == "discard":
@@ -456,6 +489,30 @@ class Studio:
         if body.get("base") != s.doc.version:
             raise ConflictError("当前工程已变化，操作已停止")
         self._activate(key)
+        if cmd in ("agentInfo", "agentDraft", "agentFinish"):
+            if not s.path or s.trial or self._fresh(s)["changed"]:
+                raise ConflictError("请先保存并同步工程，已保留现有修改")
+            if cmd == "agentInfo":
+                return {"document": s.doc._doc_id}
+            if s.doc.version != s.saved:
+                raise ConflictError("请先保存工程")
+            if cmd == "agentDraft":
+                preview = None
+                if body.get("attach"):
+                    preview = _png(s.doc.image(body.get("box"), max_side=640))
+                working_copy(s.doc, s.path, Path(path))
+                return {"revision": s.doc.version, "size": s.doc.size, "preview": preview}
+            candidate = read_continuation(s.doc, s.path, Path(path), cache_mb=BUDGET)
+            if candidate is None:
+                return {"changed": False}
+            # Render and validate before attempting a guarded save. If another
+            # writer won, both its file and the detached candidate stay intact.
+            next_session = s.updated(candidate)
+            data = next_session.display()
+            candidate.save(s.path)
+            next_session.stamp = _fingerprint(s.path)
+            self.sessions[key] = next_session
+            return {**data, "changed": True}
         if cmd == "warm":
             s.doc.snapshot()
             return {}
