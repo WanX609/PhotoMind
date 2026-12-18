@@ -71,12 +71,36 @@ class Snapshot:
         data = self._surface.region((x, y), int(tolerance), limit or b"")
         return np.frombuffer(data, "u1").reshape(self.size[::-1])
 
+    def _scaled(self, box, size, *, sharp=False):
+        """Render an integer crop. For small previews of large areas skip the full RGBA copy."""
+        x, y, r, b = box
+        w, h = r - x, b - y
+        if w * h > 4_194_304 and size[0] * size[1] < w * h // 4 and size[0] <= w and size[1] <= h:
+            data = self._surface.overview(box, size, self.parallel)
+            return Image.frombytes("RGBA", size, data)
+        im = Image.fromarray(self.read(box))
+        if im.size == size:
+            return im
+        return im.resize(
+            size,
+            Image.Resampling.NEAREST
+            if sharp and max(im.size) < max(size)
+            else Image.Resampling.LANCZOS,
+        )
+
     def image(self, box=None, *, max_side=None):
         """Return a detached Pillow RGBA image."""
-        im = Image.fromarray(self.read(box))
         if max_side is not None:
             if int(max_side) < 1:
                 raise ValueError("max_side must be positive")
+            box = _box(box, self.size)
+            x, y, right, bottom = box
+            if (right - x) * (bottom - y) > 4_194_304 and max(right - x, bottom - y) > int(
+                max_side
+            ):
+                return self._scaled(box, _view_size(box, int(max_side)))
+        im = Image.fromarray(self.read(box))
+        if max_side is not None:
             im.thumbnail((int(max_side), int(max_side)), Image.Resampling.LANCZOS)
         return im
 
@@ -173,8 +197,10 @@ class View:
             x, y, r, b = self.box
             left, top = math.floor(x), math.floor(y)
             bounds = (left, top, math.ceil(r), math.ceil(b))
-            im = self.snapshot.image(bounds)
-            if im.size != self.size or bounds != self.box:
+            if bounds == self.box:
+                im = self.snapshot._scaled(bounds, self.size)
+            else:
+                im = self.snapshot.image(bounds)
                 sample_box = (x - left, y - top, r - left, b - top)
                 im = im.resize(self.size, Image.Resampling.LANCZOS, box=sample_box)
             self._preview = im

@@ -1,3 +1,4 @@
+import io
 import json
 
 import numpy as np
@@ -6,6 +7,49 @@ from impasto import Canvas, ConflictError
 from impasto.bridge import Workspace
 from impasto.cli import main
 from impasto.trials import load_choices
+from PIL import Image
+
+
+@pytest.mark.parametrize("size", [110, 576])
+def test_temporary_choices_match_single_previews_and_leave_no_files(tmp_path, size):
+    c = Canvas(320, 180)
+    mark = c.stroke("M20 30 L250 120", "red", 8, opacity=0.6)
+    project = tmp_path / "bay.impasto"
+    c.save(project)
+    original = project.read_bytes()
+    files = Workspace(tmp_path)
+    edits = {name: [{"op": "update", "ids": [mark], "color": name}] for name in ("cyan", "gold")}
+    box = (23, 17, 303, 150)
+
+    def preview(actions):
+        meta, png = files.preview_edit(project.name, c.version, actions, size=size, box=box)
+        assert meta["revision"] == c.version and meta["preview_only"]
+        return Image.open(io.BytesIO(png)).convert("RGBA")
+
+    sheet = preview({"choices": edits})
+    for i, steps in enumerate(edits.values(), 1):
+        single = preview(steps)
+        w, h = single.size
+        x = i * (w + 6)
+        assert sheet.crop((x, 23, x + w, 23 + h)).tobytes() == single.tobytes()
+    assert project.read_bytes() == original and list(tmp_path.iterdir()) == [project]
+
+
+def test_large_canvas_thumbnails_and_trial_panels_skip_full_rgba(monkeypatch):
+    c = Canvas(8192, 4096)
+    mark = c.stroke([(80, 70), (530, 180)], "red", 85)
+
+    def no_full_read(*args, **kwargs):
+        raise AssertionError("materialized the whole image to show a thumbnail")
+
+    monkeypatch.setattr(type(c.snapshot()), "read", no_full_read)
+    small = c.view(size=256).image()
+    assert small.getbbox() and small.tobytes() == c.image(max_side=256).tobytes()
+    trials = {
+        name: (lambda d, color=name: d.update(mark, color=color)) for name in ("blue", "green")
+    }
+    sheet = c.try_edit(trials, size=256)
+    assert sheet.crop((0, 23, 256, 23 + 128)).tobytes() == small.tobytes()
 
 
 def test_reopen_trials_for_an_artist_without_the_original_script(tmp_path):

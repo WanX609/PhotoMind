@@ -1,0 +1,56 @@
+{
+  "impasto": {
+    "regular_marks": 175,
+    "signal_marks": 5,
+    "bird_marks": 2,
+    "bird_layers": 2,
+    "blue_vs_base": {
+      "signal": 666,
+      "birds": 341,
+      "outside": 0
+    },
+    "yellow_vs_base": {
+      "signal": 665,
+      "birds": 341,
+      "outside": 0
+    },
+    "yellow_vs_blue": {
+      "signal": 666,
+      "birds": 0,
+      "outside": 0
+    },
+    "frame_sha256": [
+      "2a29ef902735dc21f6285126a357a1d042fa3cc3cdfd820eb9839ab47e7f2086",
+      "0cc5d7e0c7f645f81d675c95bdee9a9afe6e2739e08531ec0943afc307678c21",
+      "129a849d4f4bdcb831731fb891d06f1a07cd8dfc42721cd9cc7aab0c08d5d162"
+    ],
+    "single_undo_and_redo": true
+  },
+  "klad": {
+    "regular_marks": 175,
+    "signal_marks": 5,
+    "bird_marks": 6,
+    "bird_layers": 2,
+    "blue_vs_base": {
+      "signal": 666,
+      "birds": 347,
+      "outside": 0
+    },
+    "yellow_vs_base": {
+      "signal": 666,
+      "birds": 347,
+      "outside": 0
+    },
+    "yellow_vs_blue": {
+      "signal": 666,
+      "birds": 0,
+      "outside": 0
+    },
+    "frame_sha256": [
+      "1872957fa42b72c17299f86d15322d3b3c8e44e316229637fc3eb480532439ce",
+      "02f0e2ad02d84c4d46682fde60fec09df49f2f36a163ce3b660482053855abe7",
+      "188e39f94f90f4f9147d509f20e8de7b54a487634c1319171516feb21c568a55"
+    ],
+    "single_undo_and_redo": true
+  }
+}

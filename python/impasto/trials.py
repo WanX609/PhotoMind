@@ -5,7 +5,6 @@ from PIL import Image, ImageDraw
 from .canvas import _view_size
 from .document import ConflictError
 from .drawing import _box
-from .look import _panel
 
 
 def valid_name(name):
@@ -62,7 +61,7 @@ def compare(canvas, choices, box, size, keep, label):
         if not title.isascii() or draw.textlength(title) > step - 12:
             title = f"#{index}"
         draw.text((x + 3, y + 4), title, fill="#e5edf8")
-        sheet.paste(_panel(snapshot, area, (w, h), "color"), (x + (step - 6 - w) // 2, y + 23))
+        sheet.paste(snapshot._scaled(area, (w, h)), (x + (step - 6 - w) // 2, y + 23))
 
     panel(0, "Original", canvas.snapshot())
     d = canvas.draft()

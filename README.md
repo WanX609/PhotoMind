@@ -1,8 +1,8 @@
 # Impasto
 
-[打开离线对照画廊](experiments/gallery.html) · [六个题材，18 张三轮画作](experiments/reports/SIX_SCENES.md) · [同图自动铺笔](experiments/reports/BRUSH_LAB.md) · [两种目标下的 16 次收尾](experiments/reports/QUIET_FINISH.md) · [技法接力](experiments/reports/FIELD_KIT.md)
+[离线盲看](experiments/gallery.html?blind=1#long) · [三幅画，六轮换人接手](experiments/reports/LONG_STUDIO.md) · [保留提箱换回暖光](experiments/reports/NIGHT_SHIFT.md) · [五幅技法接力](experiments/reports/STUDIO_KIT.md) · [Impasto 与 Klad 实测](experiments/reports/NATIVE_LOOP.md)
 
-[林中改光](experiments/reports/DAYBREAK.md) · [Klad 覆画对照](experiments/reports/FOREST_PATH.md) · [绘画速查](docs/QUICK_PAINT.md) · [工具清单](docs/TOOLS.md) · [自建工具](docs/KIT.md) · [实验归档指南](experiments/GUIDE.md)
+[绘画速查](docs/QUICK_PAINT.md) · [接手和改稿](docs/QUICK_EDIT.md) · [工具清单](docs/TOOLS.md) · [自建工具](docs/KIT.md) · [实验归档指南](experiments/GUIDE.md)
 
 [绘画实验索引](experiments/README.md) · [工程](experiments/projects/) · [实验报告](experiments/reports/) · [成稿 PNG](experiments/finals/) · [过程与数据](experiments/evidence/)
 

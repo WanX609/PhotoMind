@@ -126,6 +126,16 @@ def reference(*topics):
         for name in topics:
             if not isinstance(name, str) or name.startswith("_"):
                 raise ValueError("expected a public method or brush name")
+            if name == "actions":
+                details[name] = {
+                    "ops": sorted(ACTIONS),
+                    "example": [{"op": "update", "ids": ["mark-id"], "color": "#27c8ef"}],
+                    "tips": "update for strokes/shapes, recolor for gradients, tint to keep value. Ask by op name.",
+                }
+                continue
+            if name == "brushes":
+                details[name] = sorted(PRESETS)
+                continue
             if name in ("index", "path"):
                 details[name] = compact_reference() if name == "index" else _UNITS
                 continue
@@ -134,7 +144,7 @@ def reference(*topics):
                 continue
             if name == "trials":
                 details[name] = {
-                    "preview": "Pass actions and current revision for an unsaved trial.",
+                    "preview": "At current revision try an action list, or pass just {choices: ...} from the example to compare without saving.",
                     "sheets": "Or pass just one recipe below as preview actions. Use preview box for the crop.",
                     "numbered": [{"op": "find", "hue": "red", "limit": 12}],
                     "swatches": [
@@ -693,7 +703,11 @@ class Workspace:
         doc = self.open(project)
         _require_head(doc, base)
         path = self.path(candidate)
+        meta, png = self._trials(doc, base, actions, label, box, size, path)
+        meta["candidate"] = str(candidate)
+        return meta, png
 
+    def _trials(self, doc, base, actions, label, box, size, path=None):
         def recipe(steps):
             return lambda d: _execute(d, steps, self, base)
 
@@ -705,7 +719,9 @@ class Workspace:
         image = doc.try_edit(edits, keep=path, box=box, size=size, label=label)
         data = io.BytesIO()
         image.save(data, "PNG", compress_level=3)
-        meta = {"revision": base, "candidate": str(candidate)}
+        meta = {"revision": base}
+        if path is None:
+            meta["preview_only"] = True
         if "choices" in image.info:
             meta["choices"] = image.info["choices"]
         return meta, data.getvalue()
@@ -723,6 +739,18 @@ class Workspace:
         """Edit only this invocation's in-memory session. Never publish temporary operation IDs."""
         doc = self.open(project)
         _require_head(doc, base)
+        if isinstance(actions, dict):
+            if (
+                set(actions) != {"choices"}
+                or not isinstance(actions["choices"], dict)
+                or batch is not None
+            ):
+                raise ValueError(
+                    "to compare without saving, pass only choices with 2..4 named action lists"
+                )
+            return self._trials(
+                doc, base, actions["choices"], label, box, 384 if size is None else size
+            )
         box = _box(box, doc.size)
         before = doc.snapshot()
         receipt = self._apply(doc, base, actions, label, batch)

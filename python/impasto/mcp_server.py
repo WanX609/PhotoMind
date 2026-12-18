@@ -122,11 +122,11 @@ def build(root, *, full=False):
         revision: str | None = None,
         without: list[str] | None = None,
         only: list[str] | None = None,
-        actions: list[dict[str, Any]] | None = None,
+        actions: list[dict[str, Any]] | dict[str, Any] | None = None,
         since: str | None = None,
         mode: str | None = None,
     ):
-        """PNG + frame [l,t,r,b). Try actions at revision, including find or try_brushes. since skips unchanged PNG. mode gray/values/mirror."""
+        """PNG [l,t,r,b). At revision try actions, {choices:{a:[...],b:[...]}} or find/try_brushes. since omits unchanged. mode gray/values/mirror."""
         if since is not None or mode is not None:
             if any(x is not None for x in (revision, layer, only, without, actions)):
                 raise ValueError(
@@ -145,7 +145,7 @@ def build(root, *, full=False):
         elif actions is not None:
             if not revision or any(x is not None for x in (layer, without, only)):
                 raise ValueError("trial actions need current revision, without layer/only/without")
-            op = actions[0].get("op") if len(actions) == 1 else None
+            op = actions[0].get("op") if isinstance(actions, list) and len(actions) == 1 else None
             if op in ("find", "try_brushes"):
                 # Read-only recipes reuse the normal preview box and panel size.
                 fields = dict(actions[0])

@@ -39,6 +39,9 @@ def test_default_session_chooses_and_restores(tmp_path):
 
             topics = await call("painting_reference", topics=["trials", "revisions"])
             assert "actions" in topics["trials"]
+            discover = await call("painting_reference", topics=["actions", "brushes"])
+            assert "update" in discover["actions"]["ops"] and "ink" in discover["brushes"]
+            assert discover["actions"]["example"][0]["op"] == "update"
             doc = await call(
                 "create",
                 width=90,
@@ -83,6 +86,14 @@ def test_default_session_chooses_and_restores(tmp_path):
                     for name in ("green", "blue")
                 },
             }
+            unsaved = {"choices": choices["choices"]}
+            pair = await call("preview", revision=base, actions=unsaved, images=1)
+            assert pair == {"revision": base, "choices": ["green", "blue"], "preview_only": True}
+            await call("preview", revision="stale", actions=unsaved, fail=True)
+            await call("preview", revision=base, actions=choices, fail=True)
+            await call("preview", revision=base, actions={"choices": {"one": []}}, fail=True)
+            await call("apply", base=base, actions=unsaved, fail=True)
+            assert not (tmp_path / "lights.impasto").exists()
             staged = await call("apply", base=base, actions=choices, label="Lake", images=1)
             assert staged["choices"] == ["green", "blue"] and (tmp_path / p).read_bytes() == frozen
             select = {"accept": "lights.impasto", "choice": "blue"}

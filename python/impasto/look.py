@@ -62,19 +62,7 @@ def _pad(box, size):
 
 
 def _panel(snapshot, box, size, mode):
-    x, y, r, b = box
-    if (r - x) * (b - y) > 4_194_304 and size[0] * size[1] < (r - x) * (b - y) // 4:
-        data = snapshot._surface.overview(box, size, snapshot.parallel)
-        image = Image.frombytes("RGBA", size, data)
-    else:
-        image = snapshot.image(box)
-        if image.size != size:
-            kernel = (
-                Image.Resampling.NEAREST
-                if max(image.size) < max(size)
-                else Image.Resampling.LANCZOS
-            )
-            image = image.resize(size, kernel)
+    image = snapshot._scaled(box, size, sharp=True)
     if mode == "mirror":
         return ImageOps.mirror(image)
     if mode != "color":

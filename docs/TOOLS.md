@@ -2,7 +2,7 @@
 
 先看[绘画速查](QUICK_PAINT.md)。MCP 默认提供八项。用 painting_reference 查用法，create 新建，info 看工程，preview 看图，find 找笔，apply 修改，navigate 回退或前进，export 导出。需要改后看图时，直接在 apply 里选 feedback 为 preview 或 changes。默认只回执，重放同批次也只回执。见[接入说明](INTEGRATION.md)。
 
-要先试画，给 preview 同时传当前 revision 和拟提交的 actions。默认入口不写工程。需要固化试稿时再用完整版的 stage_edit。风格与技法按需查询，可在[画室](VIEWER.md#绘画提示词)编辑。CLI 或 Python 只看目录用 `impasto reference index` 或 `reference("index")`。查多项时一个拼错的名称会带有建议，其余有效条目仍然返回。
+在 `preview` 传当前 revision 和 actions 即可临时试画。可比较多套候选、试笔或查看编号位置。要跨会话留稿，用 `apply` 暂存或采用候选。风格与技法按需查询，可在[画室](VIEWER.md#绘画提示词)编辑。CLI 或 Python 只看目录用 `impasto reference index` 或 `reference("index")`。只查动作或笔刷名可以指定 `actions` 或 `brushes`。
 
 ## 按需启用
 
@@ -16,8 +16,8 @@
 |候选|preview_edit、stage_edit、accept|需要隔离改动或交给别人选择|
 |版本与交付|history、preflight|查历史、检查导出兼容性|
 
-[增加试画参数后的复测](../experiments/evidence/field-kit/tools.json)中，工具描述序列化默认 8,014 字符，完整 19,892 字符。通用提示关闭时，无参数参考回复为 777 字符，详细回复为 4,917 字符。[之前的测量](../experiments/evidence/daybreak/tools.json)留作对照。客户端的缓存、懒加载和分词方式会影响实际开销。
+当前[同一客户端实测](../experiments/reports/NATIVE_LOOP.md)的工具清单序列化为默认 4,875 字符、完整 13,481 字符。0.8 的[测量](../experiments/evidence/field-kit/tools.json)为 8,014 和 19,892。两种模式均保留读写标记和参数类型。客户端缓存、懒加载和分词会影响实际消耗。
 
-[两次改稿](../experiments/reports/DAYBREAK.md)都用了底层查询和修改，画师自行组织候选。样本来自 Python，不能据此统计 MCP 调用频率。下次记录哪些操作被反复手写、哪些入口需要临时开启、缺少它们是否导致返工，再决定是否恢复默认展示。
+[早期改光](../experiments/reports/DAYBREAK.md)中两位画师自行组织候选。[六轮换人](../experiments/reports/LONG_STUDIO.md)中两位画师主动使用了 SDK 的多候选接口。[浮标追改](../experiments/reports/HARBOR_SIGNALS.md)单独记录两位画师用默认 MCP 改稿的实际步骤。
 
 [详细画法](PAINT_TOOLS.md) · [用 Kit 创建自己的工具](KIT.md)。自定义工具由调用方显式导入，工程不携带自动执行逻辑，也不会扩充默认 MCP 清单。
