@@ -1,0 +1,260 @@
+"""Build the local Windows app from the project's trusted CPython environment."""
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from importlib.metadata import distribution
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from impasto import Canvas
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+UI = ROOT / "prototypes" / "studio"
+OUT = ROOT / "dist" / "PhotoMind"
+RUNTIME = OUT / "runtime"
+WEB = OUT / "www"
+GALLERY = OUT / "gallery"
+
+
+def copy(source, dest):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if (
+        not dest.exists()
+        or source.stat().st_mtime_ns != dest.stat().st_mtime_ns
+        or source.stat().st_size != dest.stat().st_size
+    ):
+        shutil.copy2(source, dest)
+
+
+def package_python():
+    """A private, isolated interpreter. Do not copy user profiles, site hooks or the venv."""
+    if sys.platform != "win32" or sys.implementation.name != "cpython" or sys.maxsize <= 2**32:
+        raise SystemExit("Run using Windows x64 CPython in the project environment")
+    home = Path(sys.base_prefix)
+    std = home / "Lib"
+    binary = f"python{sys.version_info.major}{sys.version_info.minor}"
+    for name in [
+        "python.exe",
+        "python3.dll",
+        binary + ".dll",
+        "vcruntime140.dll",
+        "vcruntime140_1.dll",
+        "LICENSE.txt",
+    ]:
+        copy(home / name, RUNTIME / name)
+    for file in (home / "DLLs").iterdir():
+        if file.suffix in (".dll", ".pyd") and not file.name.startswith(
+            ("_test", "_ctypes_test", "_tkinter", "tk86", "tcl86")
+        ):
+            copy(file, RUNTIME / "DLLs" / file.name)
+    with ZipFile(
+        RUNTIME / (binary + ".zip"), "w", compression=ZIP_DEFLATED, compresslevel=2
+    ) as archive:
+        for file in sorted(std.rglob("*.py")):
+            rel = file.relative_to(std)
+            if not {
+                "site-packages",
+                "test",
+                "idlelib",
+                "tkinter",
+                "turtledemo",
+                "ensurepip",
+                "__pycache__",
+            }.intersection(rel.parts):
+                archive.write(file, rel.as_posix())
+    # _pth disables registry lookup, site customizations, PYTHONPATH and the working directory.
+    (RUNTIME / (binary + "._pth")).write_text(
+        binary + ".zip\nDLLs\npackages\n.\n", encoding="ascii"
+    )
+    seen = {}
+
+    def install(name):
+        name = canonicalize_name(name)
+        if name in seen:
+            return
+        dist = distribution(name)
+        seen[name] = dist.version
+        for dep in dist.requires or []:
+            requirement = Requirement(dep)
+            if requirement.marker is None or requirement.marker.evaluate({"extra": ""}):
+                install(requirement.name)
+        for rel in dist.files or []:
+            if (
+                rel.is_absolute()
+                or set(rel.parts) & {"..", "tests", "test", "__pycache__", "__tests__"}
+                or rel.suffix in (".pyc", ".pyi", ".pth", ".lib", ".h")
+            ):
+                continue
+            file = Path(dist.locate_file(rel))
+            if not file.is_file():
+                continue
+            if name == "pywin32" and not any(p.endswith(".dist-info") for p in rel.parts):
+                if file.name in {
+                    "_win32sysloader.pyd",
+                    "win32api.pyd",
+                    "win32job.pyd",
+                    "win32con.py",
+                    "pywintypes.py",
+                }:
+                    copy(file, RUNTIME / "packages" / file.name)
+                elif file.name.startswith("pywintypes") and file.suffix == ".dll":
+                    copy(file, RUNTIME / file.name)
+                elif file.name.lower().startswith("license"):
+                    copy(file, RUNTIME / "licenses" / "pywin32" / file.name)
+                continue
+            copy(file, RUNTIME / "packages" / rel)
+
+    for name in ["numpy", "Pillow", "mcp"]:
+        install(name)
+    (RUNTIME / "versions.json").write_text(
+        json.dumps(seen, indent=2, sort_keys=True), encoding="utf8"
+    )
+
+
+def engine():
+    for source in (ROOT / "python" / "impasto").rglob("*"):
+        if (
+            source.suffix in (".py", ".pyd", ".html", ".js", ".css")
+            and "__pycache__" not in source.parts
+        ):
+            copy(source, RUNTIME / source.relative_to(ROOT / "python"))
+    for name in ["__init__.py", "engine.py", "playback.py"]:
+        copy(HERE / name, RUNTIME / "desktop" / name)
+    subprocess.run(
+        [
+            RUNTIME / "python.exe",
+            "-I",
+            "-B",
+            "-X",
+            "utf8",
+            "-c",
+            "from desktop.engine import Studio; from impasto.mcp_server import build; build('.')",
+        ],
+        cwd=OUT,
+        check=True,
+    )
+
+
+def assets(refresh):
+    # Import the existing offline sample list and precomputed stroke archive.
+    sys.path.insert(0, str(UI))
+    from build import SAMPLES
+    from stroke_replay import replay
+
+    cache = ROOT / ".artifacts" / "studio-ui"
+    cache.mkdir(exist_ok=True, parents=True)
+    table = {}
+    visible = []
+    tracks = []
+    for key, (title, _) in SAMPLES.items():
+        source = ROOT / "gallery" / (key + ".impasto")
+        dest = WEB / key
+        dest.mkdir(exist_ok=True, parents=True)
+        copy(source, GALLERY / source.name)
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        doc = Canvas.open(source)
+        table[key] = {"revision": doc.version, "digest": digest}
+        visible.append({"key": key, "title": title, "size": doc.size, "thumb": f"{key}/thumb.webp"})
+        tracks.append({"url": f"{key}/replay.json"})
+        stamp = dest / "source.txt"
+        if (
+            not refresh
+            and stamp.exists()
+            and stamp.read_text() == digest
+            and all((dest / file).is_file() for file in ["art.webp", "thumb.webp", "replay.json"])
+        ):
+            continue
+        print("Rendering", title, flush=True)
+        art = doc.image()
+        art.save(dest / "art.webp", "WEBP", lossless=True, method=2)
+        doc.image(max_side=480).save(dest / "thumb.webp", "WEBP", quality=90)
+        for i, layer in enumerate(doc.layers()):
+            if not layer.get("adjustment"):
+                doc.image(layer=layer["id"], max_side=86).save(
+                    dest / f"{i}.webp", "WEBP", lossless=True, method=0
+                )
+        (dest / "replay.json").write_text(replay(source, cache, refresh), encoding="utf8")
+        stamp.write_text(digest, encoding="ascii")
+    (GALLERY / "samples.json").write_text(json.dumps(table), encoding="utf8")
+    (WEB / "samples.js").write_text(
+        f"const samples={json.dumps(visible, ensure_ascii=False)},replays={json.dumps(tracks)};\n",
+        encoding="utf8",
+    )
+
+
+def ui():
+    page = (UI / "template.html").read_text(encoding="utf8")
+    page = page.replace(
+        "style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none';",
+        "style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none';",
+    )
+    page = page.replace(
+        "<style>{{studio.css}}</style>",
+        '<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="desktop.css">',
+    )
+    files = ["samples.js", "icons.js", "desktop.js", "studio.js"]
+    page = (
+        page[: page.index("<script>")]
+        + "\n".join(f'<script src="{f}"></script>' for f in files)
+        + "\n</body></html>\n"
+    )
+    for file in ["studio.css", "icons.js", "studio.js"]:
+        copy(UI / file, WEB / file)
+    for file in ["desktop.js", "desktop.css"]:
+        copy(HERE / file, WEB / file)
+    (WEB / "index.html").write_text(page, encoding="utf8")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--fast", action="store_true", help="reuse the CPython runtime and gallery")
+    parser.add_argument("--assets-only", action="store_true")
+    parser.add_argument(
+        "--refresh", action="store_true", help="regenerate gallery previews and timelines"
+    )
+    parser.add_argument("--no-restore", action="store_true")
+    args = parser.parse_args()
+    WEB.mkdir(exist_ok=True, parents=True)
+    if not args.fast:
+        package_python()
+        assets(args.refresh)
+    engine()
+    if not args.assets_only:
+        ui()
+        if not args.no_restore:
+            subprocess.run(
+                ["dotnet", "restore", HERE / "PhotoMind.csproj", "--locked-mode"], check=True
+            )
+        subprocess.run(
+            [
+                "dotnet",
+                "publish",
+                HERE / "PhotoMind.csproj",
+                "-c",
+                "Release",
+                "--no-restore",
+                "-o",
+                OUT,
+            ],
+            check=True,
+        )
+        nuget = Path(os.environ.get("NUGET_PACKAGES", Path.home() / ".nuget" / "packages"))
+        package = next(
+            iter(json.loads((HERE / "packages.lock.json").read_bytes())["dependencies"].values())
+        )
+        sdk = nuget / "microsoft.web.webview2" / package["Microsoft.Web.WebView2"]["resolved"]
+        for name in ["LICENSE.txt", "NOTICE.txt"]:
+            copy(sdk / name, OUT / "WebView2" / name)
+        print(OUT / "PhotoMind.exe")
+
+
+if __name__ == "__main__":
+    main()

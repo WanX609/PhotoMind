@@ -1,0 +1,695 @@
+'use strict'
+
+// All editor records are owned by the engine. The WebView holds one composite
+// per open tab, tiny layer previews and any pen gestures still in flight.
+globalThis.photoMind=(()=>{
+ const port=window.chrome.webview, waiting=new Map()
+ let counter=0,host={},recent=[],opening=0,busyCount=0,polling=false
+ const pendingOps=new Set()
+ const tips={'硬边圆笔':'round','柔边圆笔':'soft','扁头笔':'flat','铅笔':'pencil','干刷':'dry','排刷':'fan',
+  '厚涂油彩':'loaded_oil','湿油彩':'wet_oil','榛形笔':'filbert','刮刀':'palette_knife','水彩':'wash','水粉':'gouache'}
+ const basename=path=>path.split(/[\\/]/).at(-1).replace(/\.impasto$/i,'')
+ const folder=p=>p?.path?p.path.slice(0,p.path.lastIndexOf('\\')+1):host.workspace
+ const clip=p=>p.rect&&[p.rect[0],p.rect[1],p.rect[0]+p.rect[2],p.rect[1]+p.rect[3]]
+ const names=['PNG','PSD','ORA','JPEG','WebP','TIFF']
+ const formats=['png','psd','ora','jpg','webp','tiff']
+ const printError=e=>toast(e.message||String(e))
+ const idle=p=>!p.pending&&!p.checking&&!p.replaying&&!gesture
+ function send(cmd,p,body={},file=null){
+  const id=++counter,packet={id,cmd,doc:p?.id||0,body:{base:p?.revision,...body}}
+  return new Promise((resolve,reject)=>{
+   waiting.set(id,{resolve,reject})
+   try{
+    if(file)port.postMessageWithAdditionalObjects(packet,[file])
+    else port.postMessage(packet)
+   }catch(e){waiting.delete(id);reject(e)}
+  })
+ }
+ port.addEventListener('message',({data:{id,result}})=>{
+  const entry=waiting.get(id)
+  if(!entry)return
+  waiting.delete(id)
+  if(result.ok)entry.resolve(result.data)
+  else entry.reject(Object.assign(new Error(result.error),{type:result.type}))
+ })
+ function during(label,task){
+  const op=Promise.resolve().then(task)
+  pendingOps.add(op)
+  let note=null
+  const delay=setTimeout(()=>{
+   note=document.createElement('div');note.className='progressNote'
+   note.setAttribute('role','status');note.textContent=label
+   document.body.append(note);busyCount++
+  },240)
+  return op.finally(()=>{pendingOps.delete(op);clearTimeout(delay);if(note){note.remove();busyCount--}})
+ }
+ function rememberPreview(p){
+  if(!p.path||!p.cover?.startsWith('data:image/'))return
+  let covers={}
+  try{covers=JSON.parse(read('nativeCovers','{}'))}catch{}
+  covers[p.path]={thumb:p.cover,size:[p.w,p.h],revision:p.revision}
+  save('nativeCovers',JSON.stringify(Object.fromEntries(Object.entries(covers).slice(-10))))
+ }
+ async function updateRecent(){
+  recent=await send('recent')
+  if(isSession(current))home()
+ }
+ function recents(){
+  let covers={}
+  try{covers=JSON.parse(read('nativeCovers','{}'))}catch{}
+  return recent.filter(({path})=>!opened.some(x=>x.path===path)).map(({index,name,path})=>{
+   const saved=covers[path]
+   const thumb=/^data:image\/(webp|png);base64,[\w+/=]+$/.test(saved?.thumb)?saved.thumb:''
+   return {act:'disk:'+index,title:name,thumb,size:saved?.size||[],pos:50}
+  })
+ }
+ function draw(p,c){
+  if(c.width!==p.w||c.height!==p.h){c.width=p.w;c.height=p.h}
+  const ctx=c.getContext('2d')
+  ctx.clearRect(0,0,p.w,p.h)
+  ctx.drawImage(p.trial&&p.showTrial?p.trial.image:p.frame,0,0)
+  for(const stroke of p.ink)trace(ctx,stroke)
+  if(gesture?.native&&gesture.p===p&&gesture.t!=='move')trace(ctx,gesture)
+ }
+ function updatePixels(p,image,box){
+  const [x,y]=box||[0,0],ctx=p.frame.getContext('2d')
+  ctx.clearRect(x,y,image.width,image.height)
+  ctx.drawImage(image,x,y)
+ }
+ async function display(p,data,preview=null){
+  const [w,h]=data.size
+  const previous=new Map((p.layers||[]).map(l=>[l.ref,l]))
+  const sample=data.cached?samples[p.sample]:null
+  const layerImages=data.layers.map((l,i)=>{
+   if(sample&&!l.adjustment)return pic(`${sample.key}/${i}.webp`)
+   if(l.thumb)return pic(l.thumb)
+   return previous.get(l.id)?.c||surface(1,1)
+  })
+  const full=sample?pic(sample.key+'/art.webp'):data.image?pic(data.image):preview
+  const [pixels,images]=await Promise.all([full,Promise.all(layerImages)])
+  if(p.closed)return
+  if(!p.frame||w!==p.w||h!==p.h){p.frame=surface(w,h);p.fit=true}
+  if(pixels)updatePixels(p,pixels,data.box)
+  const depths=new Map()
+  const layers=data.layers.map((l,i)=>{
+   const depth=l.parent?(depths.get(l.parent)||0)+1:0
+   depths.set(l.id,depth)
+   const old=previous.get(l.id)
+   return {id:old?.id||++seq,ref:l.id,parent:l.parent,depth,c:images[i],name:l.name,
+    visible:l.visible,mode:l.mode==='normal'?'source-over':l.mode,locked:l.locked,
+    alpha:Math.round(l.opacity*100),count:l.count,group:l.group,adjustment:l.adjustment,
+    masked:l.mask,clip:l.clip,x:0,y:0}
+  })
+  const selected=layers.find(l=>l.ref===data.select)||layers.find(l=>l.id===p.sel)||
+     layers.find(l=>l.ref===data.active)||layers.at(-1)
+  Object.assign(p,{w,h,layers,sel:selected.id,path:data.path,index:data.index,history:data.history,
+   revision:data.revision,saved:data.saved,initial:data.initial})
+ }
+ function repaint(p){
+  if(p===current&&$('#art')){renderHead();refresh();if(topPane==='props')renderColors()}
+  else if(isSession(current))home()
+ }
+ async function open(cmd,body={},options={}){
+  if(options.path){
+   const prior=tabs.find(q=>q.path===options.path)
+   if(prior){activate(prior);return prior}
+  }
+  const owner=current
+  const p={id:++seq,kind:'project',returnTo:owner.id,native:true,rect:null,zoom:1,dx:0,dy:0,fit:true,
+    ink:[],pending:0,queue:Promise.resolve(),sample:options.sample,cmd:options.brief||'',brief:options.brief||''}
+  opening++
+  try{
+   const data=await during('正在打开画布…',async()=>{
+    const result=await send(cmd,p,body,options.file)
+    if(!result)return null
+    const prior=result.path&&tabs.find(q=>q.path===result.path)
+    if(prior){await send('close',p);activate(prior);return null}
+    p.name=options.title||result.name||'未命名工程'
+    await display(p,result)
+    return result
+   })
+   if(!data)return
+   p.cover=options.sample!=null?samples[options.sample].thumb:''
+   tabs.push(p);pane='layers';activate(p);thumbnail(p);renderHead()
+   if(p.path){rememberPreview(p);await updateRecent()}
+   if(data.cached)send('warm',p).catch(printError)
+   if(p.cmd)toast('指令已保留，可用右上角「交给 Agent」复制工程信息')
+   return p
+  }catch(e){
+   if(!tabs.includes(p))send('close',p).catch(()=>{})
+   printError(e)
+  }finally{opening--}
+ }
+ function create(name,w,h,color,brief){
+  return open('new',{width:w,height:h,background:color==='透明'?null:color==='白色'?'white':'black'},{title:name,brief})
+ }
+ function openSample(i){
+  const prior=tabs.find(q=>q.sample===i)
+  if(prior){activate(prior);return Promise.resolve(prior)}
+  const s=samples[i]
+  return open('sample',{name:s.key},{title:s.title,sample:i})
+ }
+ async function files(list){
+  for(const file of list){
+   if(file.type.startsWith('image/')&&!file.webkitRelativePath&&file.name==='image.png'){
+    try{
+     const data=await createImageBitmap(file)
+     if(!valid(data.width,data.height))throw Error('图像过大')
+     const pixels=surface(data.width,data.height,data).toDataURL();data.close()
+     await open('paste',{image:pixels},{title:'粘贴图像'});continue
+    }catch(e){printError(e);continue}
+   }
+   await open('drop',{},{file,brief:current.draft})
+  }
+ }
+
+ // Keep changes ordered per document. A slow render must not drop the next pen stroke.
+ function enqueue(p,job){
+  p.pending++
+  if(p===current){renderHead();renderStatus()}
+  const work=p.queue.then(job).catch(e=>{
+   if(p===current)printError(e)
+   console.warn(e)
+   return null
+  }).finally(()=>{
+   p.pending--
+   if(!p.closed&&p===current){renderHead();renderStatus()}
+  })
+  p.queue=work
+  return work
+ }
+ function mutate(p,cmd,body,stroke=null){
+  if(p.panel){toast('请先采用或取消当前试画');return}
+  return enqueue(p,async()=>{
+   let received=false
+   try{
+    const result=await send(cmd,p,body)
+    received=true
+    await display(p,result)
+    return result
+   }catch(e){
+    if(received||e.type==='ConflictError')await display(p,await send('sync',p))
+    throw e
+   }finally{
+    if(stroke)p.ink=p.ink.filter(item=>item!==stroke)
+    repaint(p)
+   }
+  })
+ }
+ function edit(p,l,kind,label,args={},extra={},stroke=null){
+  return mutate(p,'edit',{label,kind,layer:l.ref,args,...extra},stroke)
+ }
+ function jump(p,index){
+  const record=p.history[index]
+  if(!record||p.index===index)return
+  p.rect=null
+  return mutate(p,'navigate',{revision:record.revision})
+ }
+ function reorder(p,l,target){
+  const siblings=p.layers.filter(n=>n.parent===target.parent)
+  return edit(p,l,'reorder','调整图层顺序',{parent:target.parent,index:siblings.indexOf(target)})
+ }
+ function property(n,p,l){
+  if(n.id==='opacity'){
+   edit(p,l,'configure','图层不透明度',{opacity:clamp(+n.value,0,100)/100})
+   return true
+  }
+  if(n.id==='mode'){
+   edit(p,l,'configure','混合模式',{mode:n.value==='source-over'?'normal':n.value})
+   return true
+  }
+  return false
+ }
+ function trace(ctx,g,from=0){
+  ctx.save()
+  if(g.clip){ctx.beginPath();ctx.rect(...g.clip);ctx.clip()}
+  ctx.globalAlpha=g.opacity
+  if(g.t==='eraser')ctx.globalCompositeOperation='destination-out'
+  for(let i=from;i<g.path.length;i++){
+   const [x,y,weight]=g.path[i],prev=g.path[i-1]||[x+.01,y]
+   const style=brushes.indexOf(g.tip)>=6?(g.tip==='刮刀'?'扁头笔':'干刷'):g.tip
+   brushSegment(ctx,style,g.width*weight,g.color,prev[0],prev[1],x,y)
+  }
+  ctx.restore()
+ }
+ const pressure=e=>e.pointerType==='pen'?Math.max(.02,e.pressure):1
+ function begin(e,p,l,t,x,y){
+  if(p.panel||p.checking||p.replaying){toast(p.panel?'请先结束试画':'正在读取工程');return}
+  if(l.group||l.adjustment){toast('请选择一个绘画图层');return}
+  const g=gesture={native:true,p,l,t,x,y,dx:0,dy:0,path:[[x,y,pressure(e)]],
+   width:brush,opacity:alpha/100,tip,color:fg,clip:p.rect?.slice()}
+  if(t!=='move')trace($('#art').getContext('2d'),g)
+ }
+ function move(e,g,x,y){
+  if(g.t==='move'){
+   g.dx=Math.round(x-g.x);g.dy=Math.round(y-g.y)
+   $('#xy').textContent=`移动  ${g.dx} , ${g.dy} px`
+   return
+  }
+  const prev=g.path.at(-1)
+  if(Math.hypot(x-prev[0],y-prev[1])<.2)return
+  g.path.push([x,y,pressure(e)])
+  trace($('#art').getContext('2d'),g,g.path.length-1)
+ }
+ function finish(g){
+  gesture=null
+  const {p,l,t,dx,dy,clip}=g
+  if(t==='move'){
+   if(dx||dy)edit(p,l,'move','移动图层',{translate:[dx,dy]})
+   return
+  }
+  const path=g.path.every(q=>q[2]===1)?g.path.map(q=>q.slice(0,2)):g.path
+  p.ink.push(g)
+  const args={path,brush:tips[g.tip],size:g.width,opacity:g.opacity,color:g.color}
+  const selection=clip?[clip[0],clip[1],clip[0]+clip[2],clip[1]+clip[3]]:null
+  return edit(p,l,t==='eraser'?'erase':'stroke',t==='eraser'?'橡皮擦':g.tip,args,{selection},g)
+ }
+ async function saveProject(p,as=false){
+  if(p.panel||gesture){toast('请先结束当前绘制或试画');return}
+  return enqueue(p,async()=>{
+   const result=await send(as?'saveAs':'save',p,{name:p.name})
+   if(!result)return
+   Object.assign(p,{saved:result.saved,path:result.path,name:basename(result.path),external:false})
+   if(p===current){thumbnail(p);document.title=p.name+' · PhotoMind'}
+   rememberPreview(p)
+   await updateRecent()
+   if(p===current)toast('已保存 · '+p.name+'.impasto')
+   return true
+  })
+ }
+ function close(p,force){
+  if(p.pending||p.checking){toast('编辑仍在处理，完成后即可关闭');return}
+  if(dirty(p)&&!force){
+   modal('保存「'+p.name+'」的修改？','<p>关闭后仍可从原生工程恢复已保存的图层、笔迹和历史记录。</p>',
+    `<button data-act="discard:${p.id}">不保存</button>`+ok('saveClose:'+p.id,'保存并关闭'))
+   return
+  }
+  leaving(p)
+  const at=tabs.indexOf(p)
+  p.closed=true;tabs.splice(at,1)
+  if(opened.includes(p))opened.splice(opened.indexOf(p),1)
+  send('close',p).catch(printError)
+  if(current===p)activate(tabs.find(q=>q.id===p.returnTo)||tabs[Math.min(at,tabs.length-1)])
+  else{renderHead();if(isSession(current))home()}
+  p.frame=null;p.layers=null
+ }
+ function leaving(p){
+  if(p.panel)hidePanel(p)
+  if(p.native&&p===current&&gesture?.native){gesture=null;paint()}
+ }
+ async function exportFile(p,format){
+  dialog.close()
+  return enqueue(p,async()=>{
+   const data=await send('export',p,{name:p.name,format})
+   if(data)toast('已导出 · '+data.file)
+  })
+ }
+ function showExport(p){
+  const details=['透明背景','保留支持的图层','分层工程','白色背景','透明背景','合成图像']
+  modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px · sRGB · 8 位</p>`+
+   names.map((n,i)=>`<button class="menuitem" data-act="deliver:${formats[i]}">${icon(i===1||i===2?'layers':'image')}${n}<i class="spacer"></i><small>${details[i]}</small></button>`).join('')+
+   '<p>按 Ctrl S 保存 .impasto 原生工程，保留笔迹和历史记录。</p>')
+ }
+
+ async function play(p,edits=false){
+  if(p.panel||p.replaying||$('#replay'))return
+  p.replaying=true
+  try{
+   await p.queue
+   const original=await during('正在读取笔迹…',async()=>{
+    if(p.sample!==undefined&&p.revision===p.initial){
+     const response=await fetch(replays[p.sample].url)
+     if(!response.ok)throw Error('原始回放文件未能读取')
+     return await response.json()
+    }
+    const track=await send('timeline',p)
+    return track.count?{...track,native:true}:null
+   })
+   if(p===current&&!p.closed)replay(edits,original)
+   else if(original?.native)endReplay(p)
+  }catch(e){printError(e)}
+  finally{p.replaying=false}
+ }
+ const endReplay=p=>{if(!p.closed)send('endReplay',p).catch(()=>{})}
+ async function showFrame(cmd,p,canvas,args,valid){
+  const data=await send(cmd,p,args)
+  if(!valid())return
+  const frame=await pic(data.image)
+  if(!valid())return
+  if(canvas.width!==frame.width||canvas.height!==frame.height){
+   canvas.width=frame.width;canvas.height=frame.height
+  }
+  const ctx=canvas.getContext('2d')
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(frame,0,0)
+  return data.label
+ }
+ const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index},valid)
+ const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision},valid)
+ function status(p){
+  if(p.external)return '<button class="external" data-act="resolve">磁盘版本已变化</button>'
+  if(p.pending)return '正在处理…'
+  return `${p.layers.reduce((n,l)=>n+l.count,0).toLocaleString('zh-CN')} 个绘制动作　·　${p.index+1} / ${p.history.length} 版本`
+ }
+ function reportExternal(p){
+  modal('磁盘上的工程有变化',dirty(p)?
+   '<p>本地仍有修改。另存一份副本后，可重新打开原工程查看其他人的修改。</p>':
+   '<p>磁盘上的版本已变化，重新读取会保留文件里的原生笔迹和历史。</p>',
+   ok(dirty(p)?'saveAs':'reload',dirty(p)?'另存本地副本':'读取磁盘版本'))
+ }
+ async function reload(p){
+  if(!idle(p)||p.panel||dirty(p))return
+  p.checking=true
+  try{
+   const data=await send('reload',p)
+   await display(p,data)
+   p.external=false;p.rect=null
+   repaint(p)
+   if(p===current){
+    thumbnail(p);rememberPreview(p)
+    toast('已同步磁盘版本 · '+p.history[p.index].label)
+   }
+  }finally{p.checking=false}
+ }
+ async function poll(){
+  const p=current
+  if(polling||document.hidden||!p.native||!p.path||p.panel||!idle(p)||$('#replay')||dialog.open)return
+  polling=true
+  try{
+   const state=await send('status',p)
+   if(current!==p||p.closed||!idle(p)||p.panel||$('#replay')||dialog.open)return
+   if(state.changed&&!state.conflict&&!state.missing&&!dirty(p)){
+    await reload(p)
+   }else if(!!p.external!==state.changed){
+    p.external=state.changed;renderStatus()
+   }
+  }catch{if(p===current){p.external=true;renderStatus()}}
+  finally{polling=false}
+ }
+ const config=p=>({mcpServers:{photomind:{command:host.python,
+  args:['-I','-B','-X','utf8','-m','impasto','mcp','--root',folder(p)]}}})
+ function handoff(p){
+  if(!p.path||dirty(p)){
+   modal('交给 Agent','<p>请先保存当前版本，Agent 才能打开同一份原生工程继续绘制。</p>',ok('saveShare','保存并继续'))
+   return
+  }
+  const title=p.path.split(/[\\/]/).at(-1)
+  const text=[p.cmd?.trim(),`在 PhotoMind 工作区继续编辑 ${title}。当前版本 ${p.revision}。`,
+   read('guide',baseGuide)].filter(Boolean).join('\n\n')
+  modal('交给 Agent',`<p>${esc(p.path)}</p><textarea readonly class="field handoff" id="copyText">${esc(text)}</textarea>
+   <details class="mcp"><summary>本机 MCP 配置</summary>
+   <textarea class="field" id="config" readonly>${esc(JSON.stringify(config(p),null,2))}</textarea>
+   <button data-act="copyConfig" class="chip">复制配置</button></details>
+   <p>目标 Agent 需先接入上方 MCP。文件保存后，未修改的标签会自动刷新。这里只复制信息，不会主动发送。</p>`,ok('copyText','复制交接指令'))
+ }
+ function options(){
+  return `<i class="line"></i><button data-act="paintPanel" class="paintButton">${icon('strokes',16)}自动铺笔</button>
+   <button data-act="library" title="发现和复用工作区中的技法">技法库</button>`
+ }
+ function menuItems(){
+  return item('save','save','保存工程','<kbd>Ctrl S</kbd>')+item('saveAs','copy','另存为…','<kbd>Ctrl Shift S</kbd>')+
+   item('handoff','link','交给 Agent')+'<hr>'
+ }
+ const layerTitle=l=>`<span style="padding-left:${Math.min(l.depth,4)*10}px">${l.group?icon('folder',14):l.clip?'↳ ':''}${esc(l.name)}</span>`
+ const properties=l=>`<div class="row">${l.group?'图层组':l.adjustment?'调整图层':'绘制动作'}<span>${l.group||l.adjustment?'':l.count.toLocaleString('zh-CN')}</span></div>
+  <div class="row">图层蒙版 <span>${l.masked?'已启用':'无'}</span></div>`
+
+ const oilTips={'loaded_oil':'厚涂油彩','filbert':'榛形笔','wet_oil':'湿油彩','dry_knife':'干刮刀','gouache':'水粉','dry':'干刷','wash':'水彩','charcoal':'炭笔','flat':'扁头笔'}
+ function defaultParams(p){
+  const short=Math.min(p.w,p.h)
+  const sizes=[Math.max(12,Math.round(short*.055)),Math.max(6,Math.round(short*.024)),Math.max(2,Math.round(short*.011))]
+  return {sizes,brush:'loaded_oil',threshold:8,budget:clamp(Math.round(p.w*p.h/20000)*100,500,8000),protect:.65,variation:.055,direction:0,seed:17}
+ }
+ function autoFields(p){
+  const values=p.oil||defaultParams(p)
+  const number=(id,name,min,max,step=1)=>input(id,name,values[id],'number',`min="${min}" max="${max}" step="${step}" required`)
+  return `<label>画笔<select id="oilTip">${Object.entries(oilTips).map(([key,name])=>`<option value="${key}" ${values.brush===key?'selected':''}>${name}</option>`).join('')}</select></label>
+   <fieldset><legend>笔径 · px</legend><div class="row">${values.sizes.map((n,i)=>input('diameter'+i,['粗','中','细'][i],n,'number','min="1" max="512" required')).join('')}</div></fieldset>
+   <div class="row">${number('budget','笔数上限',1,100000)}${number('threshold','补笔阈值',0,255)}</div>
+   <p>先铺大色块，再用细笔补色差和空隙。阈值越高，补笔越少。</p>
+   <label>作用范围<select id="area">
+   <option value="whole">整幅画布</option>
+   <option value="box" ${p.rect?'selected':'disabled'}>仅选区</option>
+   <option value="focus" ${p.rect?'':'disabled'}>最细一档仅画选区</option></select></label>
+   ${p.rect?'':'<p>先用矩形选区工具框选，可限制铺笔范围。</p>'}
+   <details><summary>更多选项</summary>
+   <div class="row">${number('protect','细节保护',0,1,.01)}${number('variation','颜色变化',0,1,.005)}</div>
+   <div class="row">${number('direction','平坦处角度 °',-360,360)}${number('seed','随机种子',0,4294967295)}</div>
+   </details><button type="button" data-act="savePreset" class="storeRecipe">${icon('save',15)}存为技法…</button>`
+ }
+ function autoParams(p){
+  for(const el of $$('#techBody input[type=number]'))if(!el.reportValidity())throw Error('请检查参数范围')
+  const sizes=[0,1,2].map(i=>+$('#diameter'+i).value)
+  if(!(sizes[0]>sizes[1]&&sizes[1]>sizes[2]))throw Error('请让粗、中、细三档笔径依次变小')
+  const oil={brush:$('#oilTip').value,sizes}
+  for(const id of ['budget','threshold','protect','variation','direction','seed'])oil[id]=+$('#'+id).value
+  p.oil=oil
+  const scope=$('#area').value
+  return scope==='whole'?oil:{...oil,[scope]:clip(p)}
+ }
+ function resetTrial(p){
+  if(!p.trial)return
+  const trial=p.trial
+  p.trial=null;p.showTrial=false
+  send('discard',p,{ticket:trial.ticket}).catch(()=>{})
+  if(current===p)draw(p,$('#art'))
+ }
+ function refreshButtons(p,notice=''){
+  if(current!==p||!p.panel||!$('#techMessage'))return
+  $('#techMessage').textContent=notice
+  $('#techCompare').hidden=!p.trial
+  $('#techCompare input').checked=!!p.showTrial
+  $('#applyTrial').disabled=!p.trial||p.calculating
+  $('#tryTrial').disabled=!!p.calculating||p.panel==='library'&&!p.recipe
+  $('#tryTrial').textContent=p.calculating?'试画中…':p.trial?'重新试画':'试画'
+ }
+ function hidePanel(p){
+  if(!p.panel)return
+  p.panel=null;p.recipe=null;p.panelSeq++;p.calculating=false
+  resetTrial(p)
+  if(p===current){
+   $('#techPanel')?.remove();page.classList.remove('usingTech')
+   page.classList.toggle('hideSide',!showSide)
+   refresh()
+  }
+ }
+ function showPanel(p,mode){
+  if(!idle(p)){toast('正在处理当前编辑');return}
+  if(p.panel)hidePanel(p)
+  if(focus){focus=false;page.classList.remove('focus')}
+  p.panel=mode;p.panelSeq=(p.panelSeq||0)+1
+  page.classList.remove('hideSide');page.classList.add('usingTech')
+  const panel=document.createElement('section')
+  panel.id='techPanel'
+  panel.innerHTML=`<div class="tabs2">
+   <button class="${active(mode==='paint')}" data-act="paintPanel">自动铺笔</button>
+   <button class="${active(mode==='library')}" data-act="library">技法库</button>
+   <i class="spacer"></i>${btn('cancelTrial','close','关闭试画  Esc','square',16)}</div>
+   <div id="techBody">${mode==='paint'?autoFields(p):'<input id="findRecipe" type="search" placeholder="搜索名称或说明" aria-label="搜索技法"><div id="recipeList"></div>'}</div>
+   <div class="techFoot"><p id="techMessage" role="status"></p><label id="techCompare" hidden><input type="checkbox" checked>预览效果</label>
+   <div class="row"><button data-act="cancelTrial">取消</button><i class="spacer"></i>
+   <button id="tryTrial" data-act="tryTrial">试画</button><button class="primary" id="applyTrial" data-act="applyTrial" disabled>采用</button></div></div>`
+  $('#side').append(panel)
+  panel.oninput=e=>{
+   if(e.target.id==='findRecipe'){listRecipes(p);return}
+   if(e.target.closest('#techCompare')){
+    p.showTrial=e.target.checked;draw(p,$('#art'));return
+   }
+   if(e.target.closest('#techBody')){
+    p.panelSeq++;p.calculating=false;resetTrial(p);refreshButtons(p)
+   }
+  }
+  if(mode==='library')listRecipes(p)
+  refreshButtons(p);layout()
+ }
+ function presetDialog(p){
+  try{
+   const values=autoParams(p)
+   modal('存为技法',input('techName','名称',oilTips[values.brush]+'-'+values.sizes.join('-'),'text','maxlength="64" autofocus')+
+    input('techDesc','说明',`${oilTips[values.brush]}，${values.sizes.join(' / ')} px，阈值 ${values.threshold}`,'text','maxlength="160"')+
+    '<p>保存到当前工作区的 techniques 目录。其他 Agent 可以搜索并调整参数，选区跟随使用时的画布。</p><p id="techError" role="status"></p>',ok('writeRecipe','保存'))
+   $('#techName').select()
+  }catch(e){refreshButtons(p,e.message)}
+ }
+ async function writeRecipe(p){
+  try{
+   const params=autoParams(p),action={op:'overpaint'},defaults={}
+   for(const [key,value] of Object.entries(params)){
+    action[key]='@'+key
+    defaults[key]=['box','focus'].includes(key)?null:value
+   }
+   const data=await send('saveRecipe',p,{name:$('#techName').value.trim(),description:$('#techDesc').value.trim(),actions:[action],defaults})
+   dialog.close();toast('已存入技法库 · '+data.name)
+  }catch(e){
+   if($('#techError'))$('#techError').textContent=e.type==='FileExistsError'?'已有同名技法，请换一个名称。':e.message
+  }
+ }
+ async function listRecipes(p,offset=0){
+  const node=$('#recipeList'),query=$('#findRecipe').value.trim(),ticket=++p.panelSeq
+  p.recipe=null
+  try{
+   const {list,root}=await send('listRecipes',p,{query,offset})
+   if(!node.isConnected||p.panelSeq!==ticket)return
+   p.matches=list
+   node.innerHTML=`<p class="folderName" title="${esc(root)}">${esc(root)}</p>`+
+    (list.length?list.map((r,i)=>`<button class="recipeRow" data-act="chooseRecipe:${i}"><span>${esc(r.name)}</span>
+    <small>${esc(r.description||r.required.join(' · ')||'绘画技法')}</small></button>`).join(''):
+    `<p>${query?'没有匹配的技法。':'还没有保存技法。在「自动铺笔」里设置笔刷后，点「存为技法」。'}</p>`)+
+    `<div class="row">${offset?' <button data-act="recipePage:'+(offset-32)+'">上一页</button>':''}<i class="spacer"></i>
+    ${list.length===32?'<button data-act="recipePage:'+(offset+32)+'">下一页</button>':''}</div>`
+   refreshButtons(p)
+  }catch(e){refreshButtons(p,e.message)}
+ }
+
+ const argLabels={budget:'笔数上限',brush:'笔刷',sizes:'笔径 · px',variation:'颜色变化',protect:'细节保护',
+  threshold:'补笔阈值',direction:'平坦处角度 °',seed:'随机种子',color:'颜色',path:'路径',ink:'颜色',size:'笔径',focus:'细笔选区',box:'选区'}
+ async function chooseRecipe(p,index){
+  const chosen=p.matches[index],ticket=++p.panelSeq
+  const r=await send('readRecipe',p,{name:chosen.name})
+  if(!p.panel||p.panelSeq!==ticket||current!==p)return
+  p.recipe=r
+  const fields=[...r.required,...Object.keys(r.defaults)].map((arg,i)=>{
+   const val=(['box','focus'].includes(arg)&&p.rect)?clip(p):r.defaults[arg]
+   const literal=typeof val==='string'
+   const old=val===undefined?'':literal?val:JSON.stringify(val)
+   const markup=`data-key="${esc(arg)}" data-literal="${literal}" data-required="${r.required.includes(arg)}"`
+   const caption=esc(Object.hasOwn(argLabels,arg)?argLabels[arg]:arg)+(r.required.includes(arg)?' *':'')
+   if(arg==='brush'&&Object.hasOwn(oilTips,val))return `<label>${caption}<select ${markup}>${Object.entries(oilTips).map(([key,label])=>`<option value="${key}" ${val===key?'selected':''}>${label}</option>`).join('')}</select></label>`
+   return `<label for="arg${i}">${caption}<input id="arg${i}" ${markup} value="${esc(old)}" placeholder="${r.required.includes(arg)?'必填，支持 JSON 数组':'默认值'}"></label>`
+  })
+  $('#techBody').innerHTML=`<button data-act="library" class="backLib">${icon('back',15)}全部技法</button>
+   <h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><div class="recipeFields">${fields.join('')}</div>
+   <details><summary>查看 ${r.actions.length} 个动作</summary><pre>${esc(JSON.stringify(r.actions,null,2))}</pre></details>`
+  $('#techBody').scrollTop=0;refreshButtons(p)
+ }
+ function recipeArgs(r){
+  const params=Object.create(null)
+  for(const el of $$('.recipeFields [data-key]')){
+   const key=el.dataset.key,text=el.value.trim()
+   if(!text&&el.dataset.required==='true')throw Error('请输入 '+key)
+   if(!text)continue
+   let value=text
+   if(el.dataset.literal!=='true'){
+    try{value=JSON.parse(text)}catch{if(text.startsWith('[')||text.startsWith('{'))throw Error('请检查 '+key+' 的格式')}
+   }
+   params[key]=value
+  }
+  return {name:r.name,params,revision:r.revision}
+ }
+ async function trial(p){
+  if(!p.panel||p.calculating)return
+  const ticket=++p.panelSeq
+  try{
+   const body=p.recipe?{recipe:recipeArgs(p.recipe),label:p.recipe.name}:{options:autoParams(p)}
+   resetTrial(p);p.calculating=true;refreshButtons(p,'正在绘制独立草稿…')
+   const result=await send('preview',p,body)
+   const image=await pic(result.image)
+   if(p.panelSeq!==ticket||p!==current||!p.panel){
+    if(!p.closed)send('discard',p,{ticket:result.ticket}).catch(()=>{})
+    return
+   }
+   p.trial={ticket:result.ticket,image};p.showTrial=true;p.calculating=false
+   draw(p,$('#art'))
+   refreshButtons(p,`试画了 ${result.marks.toLocaleString('zh-CN')} 个绘制动作，原稿未变。`)
+  }catch(e){
+   if(p.panelSeq===ticket){p.calculating=false;refreshButtons(p,e.message)}
+  }
+ }
+ async function applyTrial(p){
+  if(!p.trial||p.pending)return
+  const candidate=p.trial
+  p.calculating=true;refreshButtons(p,'正在采用…')
+  await enqueue(p,async()=>{
+   const data=await send('adopt',p,{ticket:candidate.ticket})
+   await display(p,data,candidate.image)
+   p.trial=null;p.showTrial=false;p.rect=null;pane='layers'
+   hidePanel(p);repaint(p)
+   if(p===current)toast('已采用 · 可用 Ctrl Z 撤销')
+  })
+  p.calculating=false
+  if(p.panel)refreshButtons(p)
+ }
+ function handle(a,arg,el,p,l){
+  if(a==='open'||a==='attach'){open('open',{},{brief:p.draft});return true}
+  if(a==='disk'){
+   const entry=recent.find(r=>r.index===+arg)
+   if(entry)open('recentOpen',{path:entry.path},{path:entry.path})
+   return true
+  }
+  if(a==='saveClose'){
+   const tab=tabs.find(t=>t.id===+arg)
+   dialog.close()
+   if(tab)saveProject(tab).then(ok=>{if(ok&&!dirty(tab))close(tab,true)})
+   return true
+  }
+  if(!p.native)return false
+  if(a==='cancelTrial'){hidePanel(p);return true}
+  if(p.panel&&['side','focus','clear'].includes(a)){hidePanel(p);return true}
+  if(p.panel&&['undo','redo','play','export','save','saveAs','handoff','tool','mirror','gray','add','cut','placeText','duplicate','delete','name'].includes(a)){
+   toast('请先采用或取消试画');return true
+  }
+  const target=arg&&p.layers.find(x=>x.id===+arg)
+  switch(a){
+   case 'paintPanel':showPanel(p,'paint');break
+   case 'library':showPanel(p,'library');break
+   case 'chooseRecipe':chooseRecipe(p,+arg).catch(printError);break
+   case 'recipePage':listRecipes(p,+arg);break
+   case 'tryTrial':trial(p);break
+   case 'applyTrial':applyTrial(p);break
+   case 'savePreset':presetDialog(p);break
+   case 'writeRecipe':writeRecipe(p);break
+   case 'handoff':handoff(p);break
+   case 'saveShare':dialog.close();saveProject(p).then(ok=>{if(ok&&current===p&&!dirty(p))handoff(p)});break
+   case 'save':case 'saveAs':dialog.close();saveProject(p,a==='saveAs');break
+   case 'resolve':reportExternal(p);break
+   case 'reload':dialog.close();reload(p).catch(printError);break
+   case 'play':play(p,arg==='edits');break
+   case 'export':showExport(p);break
+   case 'deliver':exportFile(p,arg);break
+   case 'add':pane='layers';edit(p,l,'add','新建图层',{name:'图层 '+(p.layers.length+1)});break
+   case 'duplicate':edit(p,l,'duplicate','复制图层');break
+   case 'delete':
+    if(l.locked||p.layers.length<2)toast(l.locked?'请先解锁图层':'至少保留一个图层')
+    else edit(p,l,'remove','删除图层')
+    break
+   case 'eye':edit(p,target,'configure',target.visible?'隐藏图层':'显示图层',{visible:!target.visible});break
+   case 'lock':edit(p,target,'configure',target.locked?'解锁图层':'锁定图层',{locked:!target.locked});break
+   case 'name':{
+    if(arg!=='renameLayer')return false
+    const value=$('#newName').value.trim()
+    if(value){dialog.close();edit(p,l,'configure','图层命名',{name:value})}break
+   }
+   case 'placeText':{
+    const text=$('#words').value.trim()
+    if(!text)break
+    const [x,y]=JSON.parse(dialog.dataset.at),image=surface(p.w,p.h),ctx=image.getContext('2d')
+    ctx.font=fontSize+'px "Microsoft YaHei UI",sans-serif';ctx.fillStyle=fg;ctx.textBaseline='top';ctx.fillText(text,x,y)
+    dialog.close();edit(p,l,'text','添加文字',{name:text.slice(0,24),image:image.toDataURL()});break
+   }
+   case 'gray':edit(p,l,'gray','图层去色');break
+   case 'cut':case 'mirror':
+    if(a==='cut'&&!p.rect)break
+    open('copyRegion',{source:p.id,base:p.revision,box:a==='cut'?clip(p):null,mirror:a==='mirror'},
+     {title:p.name+(a==='cut'?' · 裁剪副本':' · 镜像副本')})
+    toast('已从合成图新建副本，源工程保持不变');break
+   default:return false
+  }
+  return true
+ }
+ window.addEventListener('DOMContentLoaded',async()=>{
+  document.documentElement.classList.add('desktop')
+  brushes.push(...Object.keys(tips).slice(6))
+  Object.assign(blend,{soft_light:'柔光',add:'线性减淡'})
+  try{
+   host=await send('hello')
+   recent=host.recent
+   if(isSession(current))home()
+   if(host.file)await open('initial')
+   setInterval(poll,1800)
+   document.addEventListener('visibilitychange',poll)
+  }catch(e){printError(e)}
+ })
+ return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,begin,move,finish,
+  options,layerTitle,properties,reorder,property,menu:menuItems,status,showMark,historyFrame,endReplay,recents,
+  config,handle,showPanel,trial,applyTrial,poll,folder,
+  inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating))}
+})()

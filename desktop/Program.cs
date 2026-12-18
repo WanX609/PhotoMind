@@ -1,0 +1,175 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace PhotoMind;
+
+internal static class Program
+{
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        var clock = Stopwatch.StartNew();
+        ApplicationConfiguration.Initialize();
+        bool check = args is ["--self-test"];
+        string settings = check
+            ? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".artifacts", "desktop-check"))
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PhotoMind");
+        Directory.CreateDirectory(settings);
+        string workspace = check
+            ? Path.Combine(settings, "runs", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"))
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PhotoMind");
+        string? initial = !check && args.Length == 1 && File.Exists(args[0]) ? Path.GetFullPath(args[0]) : null;
+        using var editor = new MainForm(clock, settings, workspace, initial, check);
+        Application.Run(editor);
+        return editor.Status;
+    }
+}
+
+internal sealed partial class MainForm : Form
+{
+    private const string Host = "app.photomind.invalid";
+    private const string Page = "https://" + Host + "/index.html";
+    private readonly WebView2 browser = new() { Dock = DockStyle.Fill, AllowExternalDrop = true };
+    private readonly Stopwatch clock;
+    private readonly string profile;
+    private readonly string workspace;
+    private readonly bool check;
+    private readonly EngineProcess engine;
+    private readonly SemaphoreSlim queue = new(1,1);
+    private readonly Dictionary<int,string> paths = [];
+    private readonly List<string> recent = [];
+    private readonly string? initial;
+    private bool approvedClose;
+    private bool closing;
+    private bool ready;
+    private CoreWebView2 Web => browser.CoreWebView2;
+    private string RecentFile => Path.Combine(profile, "recent.json");
+    public int Status { get; private set; }
+
+    public MainForm(Stopwatch clock, string profile, string workspace, string? initial, bool check)
+    {
+        this.clock = clock;
+        this.profile = profile;
+        this.workspace = workspace;
+        this.initial = initial;
+        this.check = check;
+        engine = new EngineProcess(workspace);
+        Text = "PhotoMind";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        BackColor = Color.FromArgb(246,246,246);
+        MinimumSize = new Size(990,640);
+        StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = new Size(1440,900);
+        WindowState = FormWindowState.Maximized;
+        Controls.Add(browser);
+        FormClosing += ConfirmClose;
+        FormClosed += (_,_) => engine.Dispose();
+        Shown += async (_,_) => await Init();
+        if (!check && File.Exists(RecentFile))
+        {
+            try
+            {
+                var items = JsonSerializer.Deserialize<string[]>(File.ReadAllText(RecentFile));
+                if (items != null)
+                    recent.AddRange(items.Where(p => !string.IsNullOrEmpty(p) && Path.IsPathFullyQualified(p)
+                        && Path.GetExtension(p).Equals(".impasto",StringComparison.OrdinalIgnoreCase)).Take(10));
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private async Task Init()
+    {
+        try
+        {
+            var root = Path.Combine(AppContext.BaseDirectory,"www");
+            if (!File.Exists(Path.Combine(root, "index.html")))
+                throw new FileNotFoundException("缺少界面资源。请保留 PhotoMind 运行目录中的所有文件。");
+            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile,"WebView2"));
+            await browser.EnsureCoreWebView2Async(env);
+            Web.SetVirtualHostNameToFolderMapping(Host,root,CoreWebView2HostResourceAccessKind.Deny);
+            var settings = Web.Settings;
+            settings.AreDefaultContextMenusEnabled = false;
+            settings.AreBrowserAcceleratorKeysEnabled = false;
+            settings.AreDevToolsEnabled = false;
+            settings.AreHostObjectsAllowed = false;
+            settings.IsZoomControlEnabled = false;
+            settings.IsPinchZoomEnabled = false;
+            settings.IsStatusBarEnabled = false;
+            settings.IsSwipeNavigationEnabled = false;
+            settings.IsGeneralAutofillEnabled = settings.IsPasswordAutosaveEnabled = false;
+            settings.IsNonClientRegionSupportEnabled = true;
+            Web.NavigationStarting += (_,e) => e.Cancel = ready || e.Uri != Page;
+            Web.FrameNavigationStarting += (_,e) => e.Cancel = true;
+            Web.NewWindowRequested += (_,e) => e.Handled = true;
+            Web.PermissionRequested += (_,e) => e.State=CoreWebView2PermissionState.Deny;
+            Web.DownloadStarting += (_,e) => e.Cancel=true;
+            Web.DocumentTitleChanged += (_,_) => Text = Web.DocumentTitle;
+            Web.WebMessageReceived += Receive;
+            Web.NavigationCompleted += async (_,e) =>
+            {
+                if (!e.IsSuccess) { Fail("本地页面加载失败。"+ e.WebErrorStatus); return; }
+                ready = true;
+                if (check) await RunChecks();
+            };
+            Web.Navigate(Page);
+        }
+        catch (Exception ex) { Fail("无法启动 PhotoMind。请检查 Microsoft Edge WebView2 运行时。\n" + ex.Message); }
+    }
+
+    private void Fail(string error)
+    {
+        Status=1;
+        if (check) File.WriteAllText(Path.Combine(profile,"failure.txt"),error);
+        else MessageBox.Show(this,error,"PhotoMind",MessageBoxButtons.OK,MessageBoxIcon.Error);
+        approvedClose=true;
+        Close();
+    }
+
+    private async void ConfirmClose(object? sender, FormClosingEventArgs e)
+    {
+        if (!ready || approvedClose || check) return;
+        e.Cancel=true;
+        if (closing) return;
+        closing=true;
+        bool clean=false;
+        try
+        {
+            clean=await Web.ExecuteScriptAsync("!tabs.some(dirty) && !gesture && !desktop.inFlight()")=="true";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+        if (clean || MessageBox.Show(this,"仍有未保存或处理中的编辑。确认放弃并退出？","PhotoMind",
+            MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+        {
+            approvedClose=true;
+            BeginInvoke(Close);
+        }
+        closing=false;
+    }
+
+    private async void Receive(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (e.Source != Page || Web.Source != Page) return;
+        int id=0;
+        string answer;
+        string? dropped=e.AdditionalObjects?.OfType<CoreWebView2File>().FirstOrDefault()?.Path;
+        var raw=e.WebMessageAsJson;
+        await queue.WaitAsync();
+        try
+        {
+            using var message=JsonDocument.Parse(raw);
+            var data=message.RootElement;
+            id=data.GetProperty("id").GetInt32();
+            int doc=data.GetProperty("doc").GetInt32();
+            string cmd=data.GetProperty("cmd").GetString()!;
+            var body=data.GetProperty("body");
+            answer=await Dispatch(cmd,doc,body,dropped);
+        }
+        catch (Exception ex) { answer=Wire.Failure(ex.Message); }
+        finally { queue.Release(); }
+        if (!IsDisposed && Web.Source==Page)
+            Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");
+    }
+}

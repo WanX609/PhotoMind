@@ -1,4 +1,5 @@
 'use strict'
+const desktop=globalThis.photoMind||null
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s))
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), pad=n=>String(n).padStart(2,'0')
@@ -57,10 +58,10 @@ function renderHead(){
  head.innerHTML=`<button class="appBtn" data-act="menu" title="PhotoMind 菜单" aria-label="PhotoMind 菜单">${logo}${icon('down',12)}</button><div class="line"></div>
  <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
  ${btn('new','plus','新建或打开','square',20)}<i class="spacer"></i>
- <button class="connection" data-act="agents" title="Agent 连接设置">${icon('link',16)}<span>${provider==='离线模式'?'连接 Agent':esc(provider)+' · 未连接'}</span></button>
+ <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.native?'复制工程信息与 MCP 配置':'Agent 连接设置'}">${icon('link',16)}<span>${current.native?'交给 Agent':provider==='离线模式'?'连接 Agent':esc(provider)+' · 未连接'}</span></button>
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?'切换浅色':'切换深色','square',18)}
  ${btn('settings','gear','设置','square',18)}
- ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程">${icon('play',15)}回放</button><button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
+ ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程">${icon('play',15)}回放</button>${current.native?btn('save','save','保存工程  Ctrl S'):''}<button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
  const strip=$('.tabs')
  strip.onwheel=e=>{
   if(strip.scrollWidth>strip.clientWidth && Math.abs(e.deltaY)>Math.abs(e.deltaX)){
@@ -69,7 +70,7 @@ function renderHead(){
  }
  $('.tab.here')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
-function dirty(p){return p.layers && p.history[p.index]!==p.saved}
+function dirty(p){return p.native?!!p.pending||p.revision!==p.saved:p.layers && p.history[p.index]!==p.saved}
 function newTab(){
  const main=tabs.length===0
  const p={id:++seq,kind:'session',main,name:main?'主会话':'会话 '+(++sessionCounter),draft:'',ratio:0}
@@ -92,7 +93,7 @@ function thumbnail(p){
  p.cover=surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),$('#art')).toDataURL('image/webp',.88)
 }
 function activate(p){
- if(current?.layers && current!==p)thumbnail(current)
+ if(current?.layers && current!==p){desktop?.leaving(current);thumbnail(current)}
  $('#replay')?.close();closeMenu();gesture=null;space=false;focus=false;current=p
  if(p.layers)remember(p)
  renderHead()
@@ -104,6 +105,7 @@ function activate(p){
 function closeTab(id,force=false){
  const pos=tabs.findIndex(p=>p.id===+id),p=tabs[pos]
  if(!p||p.main)return
+ if(p.native)return desktop.close(p,force)
  if(dirty(p)&&!force)return modal('关闭「'+p.name+'」？','<p>未保存的编辑会丢失。你可以先导出 PNG 或下载分层草稿。</p>',ok('discard:'+id,'直接关闭'))
  tabs.splice(pos,1)
  if(p.layers){
@@ -124,6 +126,7 @@ function closeTab(id,force=false){
 function home(){
  page.className='home'
  const latest=opened.map(p=>({title:p.name,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,pos:50}))
+ if(desktop)latest.push(...desktop.recents())
  const order=read('recentSamples').split(',').map(key=>samples.findIndex(s=>s.key===key)).filter(i=>i>=0)
  new Set([...order,...samples.keys()]).forEach(i=>{
   if(!opened.some(x=>x.sample===i))latest.push({...samples[i],act:'sample:'+i,pos:[22,45,42,35][i]})
@@ -179,6 +182,7 @@ function init(p,name,w,h,layers,cover='',desc='打开工程',brief=''){
  pane='layers';activate(p)
 }
 async function openSample(i){
+ if(desktop)return desktop.openSample(i)
  const existing=opened.find(p=>p.sample===i)
  if(existing){
   if(!tabs.includes(existing))tabs.push(existing)
@@ -196,6 +200,7 @@ function valid(w,h){return Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w
 function create(name,w,h,color,brief=''){
  if(!valid(w,h)){if(dialog.open)$('#warning').textContent='请检查尺寸。单边 1–8192 px，总计不超过 1600 万像素。';else toast('画布尺寸过大或不合法');return}
  dialog.close()
+ if(desktop)return desktop.create(name,w,h,color,brief)
  const p=targetTab(),layers=[]
  if(color!=='透明'){
   const c=surface(w,h),ctx=c.getContext('2d')
@@ -218,6 +223,7 @@ function change(label){
 }
 function jump(index){
  const p=current,rec=p.history[index]
+ if(p.native)return desktop.jump(p,index)
  if(!rec)return
  if(p.w!==rec.w||p.h!==rec.h)p.fit=true
  Object.assign(p,{index,w:rec.w,h:rec.h,sel:rec.sel,layers:rec.layers.map(l=>({...l})),rect:null})
@@ -300,8 +306,8 @@ function markPlayer(tape,canvas){
  }
 }
 
-function replay(preferEdits=false){
- const p=current,original=replays[p.sample],edits=p.history.length>1
+function replay(preferEdits=false,original=replays[current.sample]){
+ const p=current,edits=p.history.length>1
  if(!original&&!edits){toast('还没有可回放的编辑。画几笔后再试试。');return}
  const player=document.createElement('dialog')
  player.id='replay'
@@ -313,7 +319,7 @@ function replay(preferEdits=false){
  <button class="square" id="nextMark" title="下一步  →">${icon('down',15)}</button>
  <select id="track" aria-label="回放内容" ${original&&edits?'':'disabled'}>
  ${original?'<option value="original">逐笔回放</option>':''}
- ${edits?'<option value="edits">本次编辑</option>':''}</select>
+ ${edits?'<option value="edits">'+(p.native?'工程历史':'本次编辑')+'</option>':''}</select>
  <input aria-label="回放进度" type="range" min="0" step="1" id="seek">
  <output></output>
  <select id="rate" aria-label="播放速度"></select>
@@ -325,7 +331,7 @@ function replay(preferEdits=false){
   place(player,r.x,r.y,r.width,r.height)
  })
  resize.observe(stage)
- const showMark=original&&markPlayer(original,canvas)
+ const showMark=original&&(original.native?desktop.showMark(p,canvas):markPlayer(original,canvas))
  const counter=player.querySelector('output'),prev=$('#prevMark'),next=$('#nextMark')
  let running=false,clock,token=0
  function pause(){
@@ -354,7 +360,10 @@ function replay(preferEdits=false){
     counter.value=label+'  '+i+' / '+seek.max
    }catch(error){if(valid()){console.error(error);player.close();toast('逐笔回放读取失败')}return}
   }else{
-   paint(p.history[i],canvas)
+   if(p.native){
+    try{await desktop.historyFrame(p,canvas,p.history[i].revision,valid)}catch(e){if(valid()){player.close();toast(e.message)}return}
+    if(!valid())return
+   }else paint(p.history[i],canvas)
    counter.value=(i+1)+' / '+p.history.length
   }
   canvas.style.setProperty('--aspect',canvas.width/canvas.height)
@@ -386,7 +395,7 @@ function replay(preferEdits=false){
    e.preventDefault();step(e.key==='ArrowRight'?1:-1)
   }
  }
- player.onclose=()=>{pause();token++;resize.disconnect();player.remove()}
+ player.onclose=()=>{pause();token++;resize.disconnect();player.remove();if(original?.native)desktop.endReplay(p)}
  if(edits&&(preferEdits||!original))track.value='edits'
  player.showModal();start()
 }
@@ -411,9 +420,9 @@ function renderOptions(){
  <label>大小<button class="brushSize" data-act="size"><span id="brushLabel">${brush} px</span>${icon('down',12)}</button></label><div class="line"></div>
  <label>不透明度<input id="alpha" type="range" min="1" max="100" value="${alpha}"><span id="alphaVal">${alpha}%</span></label>`:
  tool==='text'?`<label>字号<input type="number" id="fontSize" min="6" max="500" style="width:68px" value="${fontSize}"> px</label><span class="tip">单击画布输入文字</span>`:
- ['select','crop'].includes(tool)?`<span class="tip">${p.rect?p.rect.slice(2).join(' × ')+' px':'拖动以选择矩形区域'}</span><button class="chip" data-act="cut" ${p.rect?'':'disabled'}>裁剪到选区</button><button data-act="clear">取消</button>`:
+ ['select','crop'].includes(tool)?`<span class="tip">${p.rect?p.rect.slice(2).join(' × ')+' px':'拖动以选择矩形区域'}</span><button class="chip" data-act="cut" ${p.rect?'':'disabled'}>${p.native?'从选区新建':'裁剪到选区'}</button><button data-act="clear">取消</button>`:
  `<span class="tip">${({zoom:'单击放大 · Alt 单击缩小',move:'拖动当前图层',pick:'点击画面拾取前景色',hand:'拖动画布 · 滚轮缩放'})[tool]}</span>`)+
- `<i class="spacer"></i><button class="square" data-act="undo" title="撤销  Ctrl Z" ${p.index?'':'disabled'}>${icon('undo')}</button><button class="square" data-act="redo" title="重做  Ctrl Shift Z" ${p.index+1<p.history.length?'':'disabled'}>${icon('redo')}</button><i class="line"></i>${btn('side','panel','显示或隐藏面板') }`
+ `${p.native?desktop.options():''}<i class="spacer"></i><button class="square" data-act="undo" title="撤销  Ctrl Z" ${p.index?'':'disabled'}>${icon('undo')}</button><button class="square" data-act="redo" title="重做  Ctrl Shift Z" ${p.index+1<p.history.length?'':'disabled'}>${icon('redo')}</button><i class="line"></i>${btn('side','panel','显示或隐藏面板') }`
  $('.rail').innerHTML=Object.entries(toolList).map(([k,[title,key]])=>(['pen','hand'].includes(k)?'<hr>':'')+btn('tool:'+k,k,title+'  '+key,'square '+active(k===tool),19)).join('')+
  `<hr><div class="chips"><button class="back" data-act="bg" title="背景色" style="--swatch:${bg}"></button><button data-act="fg" title="前景色" style="--swatch:${fg}"></button>${btn('swap','swap','交换颜色  X','flip',12)}</div>`
  $('#viewport').style.cursor=({move:'move',hand:'grab',zoom:'zoom-in'})[tool]||'crosshair'
@@ -424,7 +433,7 @@ function renderStatus(){
  $('.status').innerHTML=btn('out','minus','缩小','square',14)+`<button data-act="zoomMenu">${Math.round(p.zoom*1000)/10}%${icon('down',12)}</button>`+
  btn('in','plus','放大','square',14)+btn('fit','fit','适应屏幕  0','square',15)+
  `<div class="line"></div><span>${p.w} × ${p.h} px</span><i class="line miniHide"></i><span class="miniHide">RGB / 8</span>
- <i class="spacer"></i><span class="wide" id="xy"></span><i class="spacer"></i><span class="wide">${p.index+1} / ${p.history.length} · 本次编辑</span>
+ <i class="spacer"></i><span class="wide" id="xy"></span><i class="spacer"></i><span class="wide">${p.native?desktop.status(p):p.index+1+' / '+p.history.length+' · 本次编辑'}</span>
  <i class="line"></i>
  ${btn('bar','terminal','指令栏','square',15)}${btn('focus','expand','专注模式  Tab','square',14)}`
 }
@@ -446,6 +455,7 @@ function zoom(f,x=0,y=0){
  p.fit=false;p.zoom=clamp(f,.01,18);p.dx=x-(x-p.dx)*p.zoom/old;p.dy=y-(y-p.dy)*p.zoom/old;layout()
 }
 function paint(p=current,c=$('#art')){
+ if(p.native)return desktop.draw(p,c)
  if(c.width!==p.w||c.height!==p.h){c.width=p.w;c.height=p.h}
  const ctx=c.getContext('2d')
  ctx.clearRect(0,0,c.width,c.height)
@@ -459,12 +469,12 @@ function paint(p=current,c=$('#art')){
 function renderLayers(){
  const p=current,l=selected(),history=pane==='history',scroll=$('.stack')?.scrollTop||0
  $('#layers').innerHTML=`<div class="tabs2"><button data-act="layers" class="${active(!history)}">图层</button><button data-act="history" class="${active(history)}">历史记录</button><i class="spacer"></i>
- ${history?btn('play:edits','play','回放本次编辑','square',15):btn('add','plus','新建图层','square',17)}</div>`+
- (history?`<div class="stack">${p.history.map((r,i)=>`<button class="historyrow ${i===p.index?'selected':''}" data-act="jump:${i}"><small>${pad(i+1)}</small><span class="cut">${esc(r.label)}</span></button>`).join('')}</div><div class="panelFoot"><small>仅本次编辑 · ${p.history.length} 步</small>${btn('undo','undo','撤销')+btn('redo','redo','重做')}</div>`:
+ ${history?btn('play:edits','play',p.native?'回放工程历史':'回放本次编辑','square',15):btn('add','plus','新建图层','square',17)}</div>`+
+ (history?`<div class="stack">${p.history.map((r,i)=>`<button class="historyrow ${i===p.index?'selected':''}" data-act="jump:${i}"><small>${pad(i+1)}</small><span class="cut">${esc(r.label)}</span></button>`).join('')}</div><div class="panelFoot"><small>${p.native?'当前分支':'仅本次编辑'} · ${p.history.length} 步</small>${btn('undo','undo','撤销')+btn('redo','redo','重做')}</div>`:
  `<div class="layerHead"><select aria-label="混合模式" id="mode" ${l.locked?'disabled':''}>${Object.entries(blend).map(([k,name])=>`<option value="${k}" ${k===l.mode?'selected':''}>${name}</option>`).join('')}</select>
  <label>不透明度<input id="opacity" type="number" value="${l.alpha}" min="0" max="100" ${l.locked?'disabled':''}>%</label></div>
  <div class="stack">${p.layers.slice().reverse().map(a=>`<div class="layer ${a.id===p.sel?'selected':''} ${a.visible?'':'dim'}" data-layer="${a.id}" draggable="true">${btn('eye:'+a.id,a.visible?'eye':'off',a.visible?'隐藏图层':'显示图层','square',16)}
- <canvas class="checker" width="82" height="60"></canvas><span class="cut" title="双击重命名 · 拖动排序">${esc(a.name)}</span>${a.locked?btn('lock:'+a.id,'lock','解锁','square',14):''}</div>`).join('')}</div>
+ <canvas class="checker" width="82" height="60"></canvas><span class="cut" title="双击重命名 · 拖动排序">${p.native?desktop.layerTitle(a):esc(a.name)}</span>${a.locked?btn('lock:'+a.id,'lock','解锁','square',14):''}</div>`).join('')}</div>
  <div class="panelFoot"><small>${p.layers.length} 个图层</small>${btn('lock:'+l.id,l.locked?'lock':'unlock',l.locked?'解锁':'锁定图层','square',16)}${btn('duplicate','copy','复制图层','square',16)}${btn('add','plus','新建图层','square',18)}${btn('delete','trash','删除图层','square',16)}</div>`)
  $$('.layer').forEach(el=>{
   const a=p.layers.find(m=>m.id===+el.dataset.layer),scale=Math.min(82/p.w,60/p.h)
@@ -476,6 +486,7 @@ function renderLayers(){
    el.classList.remove('over')
    const j=p.layers.findIndex(y=>y.id===+e.dataTransfer.getData('text/impasto')),k=p.layers.indexOf(a)
    if(j<0||j===k)return
+   if(p.native)return desktop.reorder(p,p.layers[j],a)
    p.layers.splice(k,0,...p.layers.splice(j,1));change('调整图层顺序')
   }
  })
@@ -506,7 +517,7 @@ function renderColors(){
  $('#colors').innerHTML=`<div class="tabs2"><button class="${active(color)}" data-act="color">颜色</button><button class="${active(!color)}" data-act="props">属性</button><i class="spacer"></i>${btn(color?'tool:pick':'rename',color?'pick':'edit',color?'吸管':'重命名工程','square',16)}</div>`+
  (color?`<div class="colorContent"><div id="sv"><i id="pin"></i></div><div id="hue"><i id="huePin"></i></div><div class="hueRow"><button id="squareColor" data-act="fg" class="swatch" title="前景色"></button><input aria-label="颜色十六进制" id="hex" maxlength="7"><i class="spacer"></i>${['#efead8','#d16a43','#506f76','#242e3d'].map(v=>`<button class="swatch" title="${v}" data-act="swatch:${v}" style="--swatch:${v}"></button>`).join('')}</div></div>`:
  `<div class="props"><div class="row">画布 <span>${p.w} × ${p.h} px</span></div><div class="row muted">当前图层 <span class="cut">${esc(l.name)}</span></div>
- <div class="row">${input('lx','X',l.x,'number')+input('ly','Y',l.y,'number')}</div><button class="chip" data-act="renameLayer">图层命名</button></div>`)
+ ${p.native?desktop.properties(l):`<div class="row">${input('lx','X',l.x,'number')+input('ly','Y',l.y,'number')}</div>`}<button class="chip" data-act="renameLayer">图层命名</button></div>`)
  if(!color)return
  setFG(fg)
  for(const id of ['hue','sv']){
@@ -548,6 +559,7 @@ function bindViewport(){
   }
   if(['pen','eraser','move'].includes(t)&&!editable(l))return
   v.setPointerCapture(e.pointerId)
+  if(p.native&&['move','pen','eraser'].includes(t)){desktop.begin(e,p,l,t,x,y);return}
   gesture={t,x,y,l,x0:l.x,y0:l.y,dx:p.dx,dy:p.dy,startX:e.clientX,startY:e.clientY}
   if(['select','crop'].includes(t))p.rect=null
   if(t==='pen'||t==='eraser'){
@@ -575,6 +587,7 @@ function bindViewport(){
   c.hidden=space||!['pen','eraser'].includes(tool)||!$('#xy').textContent
   if(!c.hidden)place(c,p.left+x*p.zoom,p.top+y*p.zoom,brush*p.zoom,brush*p.zoom)
   const g=gesture;if(!g)return
+  if(g.native)return desktop.move(e,g,x,y)
   if(g.t==='hand'){p.fit=false;p.dx=g.dx+e.clientX-g.startX;p.dy=g.dy+e.clientY-g.startY;layout()}
   else if(g.t==='move'){g.l.x=g.x0+Math.round(x-g.x);g.l.y=g.y0+Math.round(y-g.y);paint()}
   else if(['select','crop'].includes(g.t)){
@@ -585,6 +598,7 @@ function bindViewport(){
  }
  v.onpointerup=v.onpointercancel=v.onlostpointercapture=()=>{
   if(!gesture)return
+  if(gesture.native)return desktop.finish(gesture)
   const {t}=gesture;gesture=null
   if(['move','pen','eraser'].includes(t)){record(toolList[t][0]);renderHead();refresh()}
   else if(['select','crop'].includes(t)){if(!p.rect?.[2]||!p.rect?.[3])p.rect=null;renderOptions();layout()}
@@ -631,7 +645,7 @@ function settingsPage(){
    <h3>编辑器</h3><label class="prefrow">默认显示画布下方的指令栏<input type="checkbox" id="prefBar" ${!hideBar?'checked':''}></label>
    <label class="prefrow">默认显示右侧属性与图层<input type="checkbox" id="prefSide" ${showSide?'checked':''}></label>`
  }else if(tab==='agents'){
-  content=`<p class="subtitle">离线原型只保存首选项，不会启动本地进程或发送图像。</p>
+  content=`<p class="subtitle">${desktop?'复制 MCP 配置，供已有的本机 Agent 连接绘画引擎。下方选择只保存首选项，不会启动模型或发送图片。':'离线原型只保存首选项，不会启动本地进程或发送图像。'}</p>
    <h3>本机 Agent</h3>`
   for(const i of [1,2,3,4,0]){
    const selected=provider===agents[i]
@@ -640,23 +654,24 @@ function settingsPage(){
     ${i?`<button class="chip" data-act="configure:${i}" aria-expanded="${agent===i}">${agent===i?'收起':'配置'}${icon(agent===i?'up':'down',13)}</button>`:
     (selected?icon('check'):'<button class="chip" data-act="agent:0">设为首选</button>')}</div>`
    if(agent===i&&i){
-    const cfg={mcpServers:{photomind:{command:'impasto',args:['mcp','--root','D:\\Paintings']}}}
+    const cfg=desktop?desktop.config(tabs.find(x=>x.id===p.returnTo)):{mcpServers:{photomind:{command:'impasto',args:['mcp','--root','D:\\Paintings']}}}
     content+='<div class="agentConfig">'+(i===4?
       input('apiUrl','API 地址',p.url,'url','placeholder="https://example.com/v1"')+
       input('model','模型名称',p.model,'text','placeholder="model-id"')+
       '<p>仅在此浏览器保存地址和模型名称。请勿填写密钥。</p>':
-      `<p>MCP 配置示意 · 现有引擎命令仍为 impasto。请替换示例工程目录。</p><textarea id="config" class="field" readonly>${esc(JSON.stringify(cfg,null,2))}</textarea>`)+
-     `<div class="row"><i class="spacer"></i>${i===4?'':'<button data-act="copyConfig">复制示例</button>'}${ok('saveAgent','保存并设为首选')}</div></div>`
+      `<p>${desktop?'本机绘画引擎 · 可粘贴到支持 JSON 配置的 MCP 客户端。':'MCP 配置示意 · 现有引擎命令仍为 impasto。请替换示例工程目录。'}</p><textarea id="config" class="field" readonly>${esc(JSON.stringify(cfg,null,2))}</textarea>`)+
+     `<div class="row"><i class="spacer"></i>${i===4?'':'<button data-act="copyConfig">复制配置</button>'}${ok('saveAgent','保存并设为首选')}</div></div>`
    }
   }
  }else if(tab==='brief'){
-  content=`<p class="subtitle">给外部 Agent 的工程说明。按需复制，保存在此浏览器，不会自动发送。</p>
+  content=`<p class="subtitle">给外部 Agent 的工程说明。按需复制，保存在本机，不会自动发送。</p>
     <h3>创建、接手与交付</h3><textarea class="field" id="guide" aria-label="工程约定" maxlength="5000">${esc(p.guide)}</textarea>
     <div class="row"><button data-act="defaultGuide">恢复默认</button><i class="spacer"></i>
     <button data-act="copyGuide">${icon('copy',15)}复制</button>${ok('saveGuide','保存约定')}</div>`
  }else{
   const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
     '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['平移画布','空格 + 拖动'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
+  if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'])
   content=Object.entries(keys).map(([title,items])=>'<h3>'+title+'</h3>'+items.map(([label,key])=>`<div class="prefrow">${label}<kbd>${key}</kbd></div>`).join('')).join('')
  }
  page.className='preferences'
@@ -694,6 +709,7 @@ function shortcuts(){return [['新建图层','新建图层'],['当前图层去�
 
 const brushes=['硬边圆笔','柔边圆笔','扁头笔','铅笔','干刷','排刷']
 function brushSegment(ctx,preset,width,color,x,y,u,v){
+ if(desktop) preset=({'厚涂油彩':'干刷','湿油彩':'柔边圆笔','榛形笔':'扁头笔','刮刀':'扁头笔','水彩':'柔边圆笔','水粉':'排刷'})[preset]||preset
  ctx.save()
  ctx.fillStyle=ctx.strokeStyle=color
  ctx.lineCap='round'
@@ -772,6 +788,7 @@ function exportFile(type){
  dialog.close()
 }
 async function files(items){
+ if(desktop)return desktop.files(items)
  for(const f of items){
   try{
    if(/\.(impasto-ui|photomind)\.json$/i.test(f.name)){
@@ -800,8 +817,9 @@ async function files(items){
 function setTool(k){tool=k;renderOptions()}
 function run(action,el){
  const [a,arg]=action.split(':'),p=current,l=p.layers&&selected()
+ if(desktop?.handle(a,arg,el,p,l))return
  switch(a){
-  case 'new':menu(el,item('session','chat','新建会话','<kbd>Alt N</kbd>')+item('blank','canvas','新建画布','<kbd>Alt B</kbd>')+item('open','folder','打开图像或草稿','<kbd>Ctrl O</kbd>'));break
+  case 'new':menu(el,item('session','chat','新建会话','<kbd>Alt N</kbd>')+item('blank','canvas','新建画布','<kbd>Alt B</kbd>')+item('open','folder',desktop?'打开工程或图像':'打开图像或草稿','<kbd>Ctrl O</kbd>'));break
   case 'session':newTab();break
   case 'recent':{
    const doc=opened.find(t=>t.id===+arg)
@@ -819,7 +837,7 @@ function run(action,el){
   case 'ratio':menu(el,sizes.map(([s],i)=>item('ratioSet:'+i,'ratio',s,p.ratio===i?icon('check',14):'')).join(''));break
   case 'ratioSet':p.ratio=+arg;home();break
 
-  case 'menu':menu(el,item('brief','file','工程约定')+item('help','command','快捷键'));break
+  case 'menu':menu(el,(p.native?desktop.menu():'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
   case 'provider':menu(el,'<div class="sectionTitle">离线模式支持建画布和快捷操作。<br>此预览仅保存连接偏好，未接入模型。</div>'+agents.map((s,i)=>item('agent:'+i,i?i===4?'api':'terminal':'box',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','管理连接'));break
   case 'settings':connection();break
   case 'help':case 'agents':case 'brief':connection(a);break
@@ -836,7 +854,7 @@ function run(action,el){
    }
    chooseProvider(p.agent);toast('已保存首选项 · 暂未连接模型');break
   case 'defaultGuide':p.guide=$('#guide').value=baseGuide;break
-  case 'saveGuide':save('guide',p.guide);toast('已保存到当前浏览器');break
+  case 'saveGuide':save('guide',p.guide);toast('已保存到本机');break
   case 'copyGuide':case 'copyConfig':case 'copyText':{
    const target=$(a==='copyGuide'?'#guide':a==='copyConfig'?'#config':'#copyText')
    target.select();el.textContent=document.execCommand('copy')?'已复制':'请按 Ctrl C';break
@@ -925,6 +943,7 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
  const n=e.target,l=current.layers&&selected()
+ if(current.native&&desktop.property(n,current,l))return
  if(n.id==='prefBar'){hideBar=!n.checked;save('hideBar',hideBar)}
  if(n.id==='prefSide'){showSide=n.checked;save('showSide',showSide)}
  if(n.id==='file'){files([...n.files]);n.value=''}
@@ -945,7 +964,8 @@ document.addEventListener('keydown',e=>{
  if(e.altKey&&k==='b'){e.preventDefault();blank();return}
  if(e.altKey&&k==='n'){e.preventDefault();newTab();return}
  if(ctrl&&k==='o'){e.preventDefault();run('open');return}
- if(ctrl&&k==='s'&&current.layers){e.preventDefault();run('export');return}
+ if(ctrl&&k==='s'&&current.layers){e.preventDefault();run(current.native?(e.shiftKey?'saveAs':'save'):'export');return}
+ if(desktop&&ctrl&&k==='w'){e.preventDefault();closeTab(current.id);return}
  if(['INPUT','SELECT','TEXTAREA'].includes(tag)||!current.layers||gesture)return
  if(k==='/'){e.preventDefault();if(focus)run('focus');if(hideBar)run('bar');$('#cmd').focus();run('commands',$('[data-act=commands]'));return}
  if(ctrl){
@@ -966,7 +986,7 @@ narrow.addEventListener('change',e=>{
  if(current.layers){page.classList.toggle('hideSide',!showSide);layout()}
 })
 window.onresize=()=>{closeMenu();layout();$('.tab.here')?.scrollIntoView({block:'nearest',inline:'nearest'})}
-window.onbeforeunload=e=>{if(tabs.some(dirty)){e.preventDefault();e.returnValue=''}}
+window.onbeforeunload=e=>{if(!desktop&&tabs.some(dirty)){e.preventDefault();e.returnValue=''}}
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('#drop').hidden=false}})
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').hidden=true})
 document.addEventListener('drop',e=>{e.preventDefault();$('#drop').hidden=true;if(!$('#replay')&&!dialog.open&&current.kind!=='settings'&&e.dataTransfer.files.length)files([...e.dataTransfer.files])})

@@ -1,0 +1,70 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Web.WebView2.Core;
+
+namespace PhotoMind;
+
+// Only --self-test loads this embedded scenario. It cannot load arbitrary scripts or paths.
+internal sealed partial class MainForm
+{
+    private string Measure()
+    {
+        long bytes=0;
+        var processes=Web.Environment.GetProcessInfos().ToDictionary(i=>i.ProcessId, i=>i.Kind.ToString());
+        var ids=processes.Keys.ToHashSet();
+        var memory=new Dictionary<string,long>();
+        ids.Add(Environment.ProcessId);
+        if (engine.ProcessId is int worker) ids.Add(worker);
+        foreach (int id in ids)
+        {
+            try
+            {
+                using var process=Process.GetProcessById(id);
+                long size=process.PrivateMemorySize64;
+                bytes+=size;
+                string name=processes.GetValueOrDefault(id,id==Environment.ProcessId?"Main":"Engine");
+                memory[name]=memory.GetValueOrDefault(name)+size;
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+        return Wire.Success(new { ms=clock.ElapsedMilliseconds,privateMiB=Math.Round(bytes/1048576.0,1),
+            processes=ids.Count,worker=engine.ProcessId,mb=memory.ToDictionary(kv=>kv.Key,kv=>Math.Round(kv.Value/1048576.0,1)) });
+    }
+
+    private async Task<string> CapturePage(string name)
+    {
+        if (!Regex.IsMatch(name,@"^[a-z0-9-]{1,40}$")) return Wire.Failure("Bad screenshot name");
+        await using var target=File.Create(Path.Combine(profile,name+".png"));
+        await Web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,target);
+        return Wire.Success(true);
+    }
+
+    private async Task RunChecks()
+    {
+        try
+        {
+            Directory.CreateDirectory(workspace);
+            using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("PhotoMind.smoke.js");
+            using var reader=new StreamReader(stream!);
+            string script=await reader.ReadToEndAsync();
+            await Web.ExecuteScriptAsync(script);
+            while (clock.Elapsed.TotalSeconds<180)
+            {
+                string report=await Web.ExecuteScriptAsync("window.__report || null");
+                if (report!="null")
+                {
+                    File.WriteAllText(Path.Combine(profile,"report.json"),report);
+                    using var data=JsonDocument.Parse(report);
+                    if (!data.RootElement.GetProperty("ok").GetBoolean()) Status=1;
+                    Close();
+                    return;
+                }
+                await Task.Delay(120);
+            }
+            Fail("Desktop check timed out.");
+        }
+        catch (Exception e) { Fail(e.ToString()); }
+    }
+}

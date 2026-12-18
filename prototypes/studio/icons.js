@@ -6,6 +6,8 @@ const paths = {
 
   down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6', close:'M6 6l12 12M18 6L6 18',
   plus:'M5 12h14M12 5v14',minus:'M5 12h14',up:'M12 19V5M5 12l7-7 7 7',
+  save:'M4 3h12l5 5v13H3V3zM7 3v6h9V3M7 21v-8h10v8',
+  strokes:'M4 14L14 4M4 20L20 4M10 20l10-10M16 20l4-4',
   folder:'M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8H3Z',
   image:'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M15 8h.1',
   file:'M5 3h9l5 5v13H5zM14 3v5h5',

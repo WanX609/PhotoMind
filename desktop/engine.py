@@ -1,0 +1,501 @@
+"""Single-owner native editor. Only the Windows host can supply file paths.
+
+Requests and responses are local JSON lines. Keep native layers, history, masks
+and mark IDs alive in the worker; only display pixels cross into the WebView.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import io
+import json
+import sys
+from contextlib import nullcontext
+from pathlib import Path
+
+import numpy as np
+from impasto import Canvas, ConflictError, ExportError, TechniqueBook
+from impasto.render import items
+from PIL import Image, ImageOps
+
+from .playback import Timeline, branch
+
+# Limit a single viewport, not the native file format or the headless renderer.
+PIXELS = 16_000_000
+BUDGET = 384
+
+
+def _dimensions(w, h):
+    if (
+        type(w) is not int
+        or type(h) is not int
+        or not 1 <= w <= 8192
+        or not 1 <= h <= 8192
+        or w * h > PIXELS
+    ):
+        raise ValueError("桌面编辑支持单边 1–8192 像素，总计不超过 1600 万像素")
+
+
+def _png(image):
+    data = io.BytesIO()
+    image.save(data, "PNG", compress_level=1)
+    return "data:image/png;base64," + base64.b64encode(data.getvalue()).decode()
+
+
+def _decode(source):
+    if not isinstance(source, str) or not source.startswith(
+        ("data:image/png;base64,", "data:image/webp;base64,")
+    ):
+        raise ValueError("图层像素格式无效")
+    with Image.open(
+        io.BytesIO(base64.b64decode(source.partition(",")[2], validate=True)),
+        formats=("PNG", "WEBP"),
+    ) as image:
+        _dimensions(*image.size)
+        return image.convert("RGBA")
+
+
+def _from_image(image, label="原图"):
+    _dimensions(*image.size)
+    doc = Canvas(*image.size, cache_mb=BUDGET)
+    with doc.edit("打开图像"):
+        doc.configure(name=label)
+        doc.write(np.asarray(image.convert("RGBA")))
+    return doc
+
+
+def _from_draft(path):
+    if path.stat().st_size > 180_000_000:
+        raise ValueError("分层草稿过大")
+    record = json.loads(path.read_bytes())
+    if record.get("format") not in ("photomind-1", "impasto-ui-1"):
+        raise ValueError("请选择 PhotoMind 分层草稿")
+    w, h = record["w"], record["h"]
+    _dimensions(w, h)
+    if not record["layers"] or w * h * len(record["layers"]) > 90_000_000:
+        raise ValueError("草稿的图层数量或尺寸无效")
+    doc = Canvas(w, h, cache_mb=BUDGET)
+    with doc.edit("导入分层草稿"):
+        for i, desc in enumerate(record["layers"]):
+            if i:
+                doc.layer(str(desc["name"]))
+            else:
+                doc.configure(name=str(desc["name"]))
+            image = _decode(desc["c"])
+            if image.size != (w, h):
+                raise ValueError("图层尺寸不一致")
+            doc.write(np.asarray(image), (int(desc.get("x", 0)), int(desc.get("y", 0))))
+            mode = desc.get("mode", "normal")
+            doc.configure(
+                mode="normal" if mode == "source-over" else mode,
+                opacity=desc.get("alpha", 100) / 100,
+                visible=bool(desc.get("visible", True)),
+                locked=bool(desc.get("locked", False)),
+            )
+    return doc
+
+
+def _fingerprint(path):
+    if not path:
+        return None
+    try:
+        stat = path.stat()
+        return stat.st_mtime_ns, stat.st_size, stat.st_ino
+    except FileNotFoundError:
+        return None
+
+
+def _from_path(path):
+    if path.suffix.lower() == ".impasto":
+        doc = Canvas.open(path, cache_mb=BUDGET)
+        _dimensions(*doc.size)
+        return doc
+    if path.name.lower().endswith((".photomind.json", ".impasto-ui.json")):
+        return _from_draft(path)
+    with Image.open(path, formats=("PNG", "JPEG", "WEBP", "GIF", "AVIF", "BMP", "TIFF")) as image:
+        _dimensions(*image.size)
+        return _from_image(ImageOps.exif_transpose(image))
+
+
+def _new(body):
+    w, h = body["width"], body["height"]
+    _dimensions(w, h)
+    doc = Canvas(w, h, cache_mb=BUDGET)
+    with doc.edit("新建画布"):
+        if body.get("background"):
+            doc.configure(name="背景")
+            doc.fill(body["background"])
+            doc.configure(locked=True)
+            doc.layer("图层 1")
+        else:
+            doc.configure(name="图层 1")
+    return doc
+
+
+def _layer_key(node):
+    return (tuple(id(b) for b in node.blocks), id(node.mask), node.opacity)
+
+
+def _bounds(doc, op):
+    if any(n.adjustment for n in doc._state.nodes.values()):
+        return None
+    l, t, r, b = op.bbox
+    l, t, r, b = max(l, 0), max(t, 0), min(r, doc.width), min(b, doc.height)
+    return (l, t, r, b) if l < r and t < b else None
+
+
+class Session:
+    def __init__(self, doc, path=None):
+        self.doc = doc
+        self.path = path
+        self.stamp = _fingerprint(path)
+        self.saved = doc.version
+        self.initial = doc.version
+        self.thumbs = {}
+        self.trial = None
+        self.timeline = None
+
+    def info(self):
+        return {
+            "path": str(self.path) if self.path else None,
+            "saved": self.saved,
+            "revision": self.doc.version,
+        }
+
+    def metadata(self):
+        doc = self.doc
+        chain = branch(doc)
+        history = [{"label": doc._history[k].label, "revision": k} for k in chain + doc._redo[::-1]]
+        return {
+            "size": doc.size,
+            "layers": doc.layers(),
+            "active": doc.active,
+            "history": history,
+            "index": len(chain) - 1,
+            "initial": self.initial,
+            **self.info(),
+        }
+
+    def display(self, box=None, *, cached=None, force=False, paint=True):
+        doc = self.doc
+        result = self.metadata()
+        if cached and cached["revision"] == doc.version:
+            self.thumbs = {
+                key: _layer_key(node)
+                for key, node in doc._state.nodes.items()
+                if node.children is None and not node.adjustment
+            }
+            result["cached"] = True
+            return result
+        prev = self.thumbs
+        keys = {}
+        for layer in result["layers"]:
+            ref = layer["id"]
+            node = doc._state.nodes[ref]
+            if node.children is not None or node.adjustment:
+                continue
+            keys[ref] = _layer_key(node)
+            if force or keys[ref] != prev.get(ref):
+                layer["thumb"] = _png(doc.image(layer=ref, max_side=86))
+        self.thumbs = keys
+        if paint:
+            result.update(image=_png(doc.image(box)), box=box)
+        return result
+
+    def edit(self, body):
+        doc = self.doc
+        action = body["kind"]
+        layer = body.get("layer")
+        args = body.get("args", {})
+        box = None
+        paint = True
+        select = None
+        with doc.edit(body["label"]):
+            if action in ("stroke", "erase"):
+                clip = body.get("selection")
+                with doc.selection(clip) if clip else nullcontext():
+                    mark = getattr(doc, action)(layer=layer, **args)
+                op = doc._state.nodes[layer].blocks[-1].pages[-1].ops[-1]
+                if op.id == mark:
+                    box = _bounds(doc, op)
+            elif action == "configure":
+                doc.configure(layer, **args)
+                paint = not set(args) <= {"locked", "name"}
+            elif action == "add":
+                select = doc.layer(args["name"], above=layer)
+                paint = False
+            elif action == "remove":
+                doc.remove_layer(layer)
+                select = doc.active
+            elif action == "duplicate":
+                source = doc._node(layer, paint=True)
+                select = doc.layer(source.name + " 副本", above=layer)
+                ids = [op.id for op in items(source.blocks)]
+                if ids:
+                    doc.duplicate(ids, layer=select)
+                mask = None
+                if source.mask is not None:
+                    mask = np.frombuffer(source.mask, np.uint8).reshape(doc.height, doc.width)
+                doc.configure(
+                    select,
+                    opacity=source.opacity,
+                    visible=source.visible,
+                    mode=source.mode,
+                    mask=mask,
+                    alpha_lock=source.alpha_lock,
+                    clip=source.clip,
+                )
+            elif action == "move":
+                doc.transform_layer(layer, translate=args["translate"])
+            elif action == "reorder":
+                doc.move_layer(layer, parent=args["parent"], index=args["index"])
+            elif action == "gray":
+                doc.filter("saturation", 0, layer=layer)
+            elif action == "text":
+                image = _decode(args["image"])
+                if image.size != doc.size:
+                    raise ValueError("文字尺寸不一致")
+                select = doc.layer(args["name"])
+                doc.write(np.asarray(image))
+            else:
+                raise ValueError("不支持这项编辑")
+        self.trial = None
+        return self.display(box, paint=paint) | {"select": select}
+
+    def navigate(self, body):
+        doc = self.doc
+        key = body["revision"]
+        ids = branch(doc)
+        if key in ids:
+            while doc.version != key:
+                doc.undo()
+        elif key in doc._redo:
+            while doc.version != key:
+                doc.redo()
+        else:
+            raise ConflictError("所选历史已不在当前分支")
+        self.trial = None
+        return self.display()
+
+    def preview(self, body, book):
+        self.trial = None
+        draft = self.doc.draft()
+        mark_count = 0
+        with draft.edit(body.get("label", "自动铺笔")):
+            if "recipe" in body:
+                recipe = body["recipe"]
+                ids = book.use(
+                    draft, recipe["name"], recipe.get("params"), revision=recipe["revision"]
+                )
+            else:
+                options = body["options"]
+                if options.keys() - {
+                    "budget",
+                    "sizes",
+                    "brush",
+                    "threshold",
+                    "protect",
+                    "variation",
+                    "direction",
+                    "seed",
+                    "box",
+                    "focus",
+                }:
+                    raise ValueError("不支持的铺笔参数")
+                ids = draft.overpaint(**options)
+            mark_count = len(ids)
+        if not mark_count:
+            raise ValueError("这里没有可画的内容，请检查可见图层和选区")
+        result = {"marks": mark_count, "image": _png(draft.image()), "ticket": draft.version}
+        self.trial = draft
+        return result
+
+    def adopt(self, body):
+        draft = self.trial
+        if draft is None or body["ticket"] != draft.version:
+            raise ConflictError("试画已过期，请重新预览")
+        self.doc.accept(draft)
+        self.trial = None
+        # Both states share immutable blocks. Reuse the exact rendered paint tiles.
+        self.doc._renderer.cache = draft._renderer.cache.copy()
+        return self.display(paint=False) | {"select": self.doc.active, "accepted": draft.version}
+
+
+class Studio:
+    """One process per app window. Document identifiers carry no filesystem authority."""
+
+    def __init__(self, workspace, gallery=None):
+        self.workspace = Path(workspace).resolve()
+        self.workspace.mkdir(parents=True, exist_ok=True)
+        self.gallery = Path(gallery) if gallery else None
+        self.samples = json.loads((self.gallery / "samples.json").read_bytes()) if gallery else {}
+        self.sessions = {}
+        self.active = None
+
+    def _activate(self, key):
+        if key != self.active:
+            for uid, session in self.sessions.items():
+                if key != uid:
+                    session.timeline = None
+                    session.doc.clear_cache()
+            self.active = key
+
+    def _register(self, key, doc, path=None, sample=None):
+        session = Session(doc, path)
+        result = session.display(cached=sample)
+        self._activate(key)
+        self.sessions[key] = session
+        return result
+
+    def _fresh(self, s):
+        if not s.path:
+            return {"changed": False}
+        stamp = _fingerprint(s.path)
+        if stamp == s.stamp:
+            return {"changed": False}
+        if stamp is None:
+            return {"changed": True, "missing": True}
+        if s.doc.version != s.saved or s.trial is not None:
+            return {"changed": True, "conflict": True}
+        return {"changed": True}
+
+    def request(self, cmd, key, body=None, path=None):
+        body = body or {}
+        s = self.sessions.get(key)
+        if cmd == "close":
+            self.sessions.pop(key, None)
+            return {}
+        if cmd == "new":
+            return self._register(key, _new(body))
+        if cmd == "sample":
+            name = body["name"]
+            sample = self.samples[name]
+            doc = Canvas.open(self.gallery / (name + ".impasto"), cache_mb=BUDGET)
+            return self._register(key, doc, sample=sample)
+        if cmd == "open":
+            path = Path(path).resolve()
+            doc = _from_path(path)
+            native = path if path.suffix.lower() == ".impasto" else None
+            return self._register(key, doc, native) | {"name": path.stem}
+        if cmd == "paste":
+            return self._register(key, _from_image(_decode(body["image"])))
+        if cmd == "copyRegion":
+            source = self.sessions[body["source"]].doc
+            if body["base"] != source.version:
+                raise ConflictError("画布已变化，请重新选取")
+            image = source.image(body.get("box"))
+            if body.get("mirror"):
+                image = ImageOps.mirror(image)
+            return self._register(key, _from_image(image, "合并副本"))
+        if cmd in {"listRecipes", "readRecipe", "saveRecipe"}:
+            book = TechniqueBook(s.path.parent if s and s.path else self.workspace)
+            if cmd == "listRecipes":
+                return {
+                    "list": book.catalog(
+                        body.get("query", ""), limit=32, offset=body.get("offset", 0)
+                    ),
+                    "root": str(s.path.parent if s and s.path else self.workspace),
+                }
+            if cmd == "readRecipe":
+                return book.describe(body["name"], source=True)
+            return book.save(
+                body["name"],
+                body["actions"],
+                description=body.get("description", ""),
+                defaults=body.get("defaults"),
+            )
+        if s is None:
+            raise ValueError("项目未打开")
+        if cmd == "status":
+            return self._fresh(s)
+        if cmd == "reload":
+            if not s.path or s.trial or s.doc.version != s.saved:
+                raise ConflictError("有未保存的修改，请先另存为新工程")
+            return self._register(key, _from_path(s.path), s.path)
+        if cmd == "sync":
+            return s.display(force=True)
+        if cmd == "discard":
+            if s.trial and s.trial.version == body.get("ticket"):
+                s.trial = None
+            return {}
+        if cmd == "endReplay":
+            s.timeline = None
+            return {}
+        if body.get("base") != s.doc.version:
+            raise ConflictError("当前工程已变化，操作已停止")
+        self._activate(key)
+        if cmd == "warm":
+            s.doc.snapshot()
+            return {}
+        if cmd == "edit":
+            return s.edit(body)
+        if cmd == "navigate":
+            return s.navigate(body)
+        if cmd == "preview":
+            return s.preview(body, TechniqueBook(s.path.parent if s.path else self.workspace))
+        if cmd == "adopt":
+            return s.adopt(body)
+        if cmd == "save":
+            dest = Path(path).resolve() if path else s.path
+            if not dest or dest.suffix.lower() != ".impasto":
+                raise ValueError("需要 .impasto 工程路径")
+            if s.path == dest and s.stamp and not dest.exists():
+                raise ConflictError("磁盘上的工程已移动，请使用另存为")
+            s.doc.save(dest)
+            s.path = dest
+            s.saved = s.doc.version
+            s.stamp = _fingerprint(dest)
+            return s.info()
+        if cmd == "export":
+            if not path:
+                raise ValueError("请选择导出位置")
+            dest = Path(path)
+            options = {}
+            if dest.suffix.lower() in (".jpg", ".jpeg"):
+                options["background"] = "white"
+            s.doc.export(dest, **options)
+            return {"file": dest.name}
+        if cmd == "timeline":
+            s.timeline = Timeline(s.doc)
+            return {"count": s.timeline.count, "marks": s.timeline.marks}
+        if cmd == "frame":
+            if not s.timeline or s.timeline.revision != s.doc.version:
+                raise ConflictError("回放已关闭，请重新打开")
+            label, image = s.timeline.frame(body["index"])
+            return {"label": label, "image": _png(image)}
+        if cmd == "historyFrame":
+            return {"image": _png(s.doc.image(revision=body["revision"], max_side=1152))}
+        raise ValueError("未知的编辑请求")
+
+
+def run():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workspace", required=True, type=Path)
+    parser.add_argument("--gallery", required=True, type=Path)
+    args = parser.parse_args()
+    app = Studio(args.workspace, args.gallery)
+    for line in sys.stdin:
+        try:
+            data = json.loads(line)
+            result = {
+                "ok": True,
+                "data": app.request(data["cmd"], data["doc"], data.get("body"), data.get("path")),
+            }
+        except Exception as exc:  # noqa: BLE001 - report one rejected request without terminating other projects
+            message = str(exc)
+            if isinstance(exc, ConflictError) and message.startswith(
+                ("file changed", "target exists", "another writer")
+            ):
+                message = "目标工程已存在或已被其他程序更新。请另存为新文件，或重新打开最新工程。"
+            if isinstance(exc, ExportError):
+                message = "该格式无法完整保留这些图层，请保留原工程或改用 PNG。" + message
+            result = {"ok": False, "error": message[:480], "type": type(exc).__name__}
+        print(
+            json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
+            flush=True,
+        )
+
+
+if __name__ == "__main__":
+    run()
