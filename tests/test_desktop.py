@@ -186,12 +186,16 @@ def test_native_timeline_matches_saved_prefixes_after_reload(tmp_path):
     assert doc.version == replay.revision
 
 
-def test_compound_revision_stays_atomic(desk):
+def test_old_compound_revision_without_order_stays_atomic(desk):
+    from dataclasses import replace
+
     doc = desk.sessions["a"].doc
     with doc.edit("两个图层"):
         doc.stroke([(10, 10)], "blue")
         doc.layer("a")
         doc.stroke([(100, 80)], "red")
+    # Earlier v1 files retained only the final per-layer mark lists.
+    doc._history[doc.version] = replace(doc._history[doc.version], runs=())
     result = call(desk, "timeline")
     assert result == {"count": 2, "marks": 1}
     final = call(desk, "frame", index=result["count"])
@@ -199,3 +203,61 @@ def test_compound_revision_stays_atomic(desk):
     np.testing.assert_array_equal(rgba(final["image"]), doc.read())
     call(desk, "endReplay")
     assert desk.sessions["a"].timeline is None
+
+
+def test_interleaved_paint_order_survives_trial_save_reopen_and_undo(tmp_path):
+    doc = Canvas(139, 71)
+    doc.fill("#ded2c0")
+    low = doc.active
+    base = doc.version
+    draft = doc.draft()
+    frames = [doc.read()]
+    with draft.edit("painting one gesture across three layers"):
+        mid = draft.layer("leaves")
+        high = draft.layer("glints")
+        for index, layer in enumerate((mid, low, low, high, low, mid, high, mid, high)):
+            draft.stroke(
+                [(index * 9 + 4, 33), (84, 18 + index * 4)],
+                ["teal", "red", "coral"][index % 3],
+                size=10,
+                opacity=0.68,
+                brush="wet_oil",
+                layer=layer,
+            )
+            frames.append(draft.read())
+        draft.strokes([[[66, 41]], [[99, 42]]], "orchid", sizes=15, layer=low)
+        frames.append(None)
+        frames.append(draft.read())
+    assert len(draft._history[draft.version].runs) == 9
+    doc.accept(draft)
+    path = tmp_path / "mixed.impasto"
+    doc.save(path)
+    doc = Canvas.open(path)
+    doc.undo()
+    assert doc.version == base
+    doc.redo()
+    doc.save(path)
+    other = tmp_path / "copy.impasto"
+    doc.save(other)
+    replay = Timeline(Canvas.open(other))
+    assert replay.count == replay.marks == len(frames)
+    for i in [4, 7, 2, len(frames), 5, *range(1, len(frames) + 1)]:
+        label, image = replay.frame(i)
+        if i > 1:
+            assert label == "笔触"
+        if frames[i - 1] is not None:
+            np.testing.assert_array_equal(rgba(image), frames[i - 1])
+
+
+def test_mixed_revision_does_not_fake_order_for_corrections():
+    doc = Canvas(50, 60)
+    old = doc.stroke([(3, 3)], "white")
+    with doc.edit():
+        doc.update(old, color="black")
+        doc.stroke([(18, 17)], "blue")
+        doc.layer("red")
+        doc.stroke([(32, 30)], "red")
+    replay = Timeline(doc)
+    assert replay.count == 2 and replay.marks == 1
+    assert replay.frame(2)[0] == "编辑"
+    np.testing.assert_array_equal(rgba(replay.frame(2)[1]), doc.read())

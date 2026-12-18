@@ -154,12 +154,12 @@ class Document:
         if self._pending is not None:
             raise RuntimeError("a generation batch may only append drawing operations")
 
-    def _commit(self, label, *, origin=None, request=None, digest=None):
+    def _commit(self, label, *, origin=None, request=None, digest=None, runs=()):
         head = uid()
         previous = self._head
         old_redo = self._redo
         self._history[head] = Revision(
-            head, previous, label, _now(), self._state, origin, request, digest
+            head, previous, label, _now(), self._state, origin, request, digest, runs
         )
         self._head = head
         self._redo = []
@@ -187,11 +187,12 @@ class Document:
         before = self._state
         self._state = before.clone()
         self._edit_label = str(label)
+        self._runs = []
         self._in_edit = True
         try:
             yield self
             self._in_edit = False
-            self._commit(str(label))
+            self._commit(str(label), runs=tuple(self._runs) if len(self._runs) > 1 else ())
         except BaseException:
             self._state = before
             self._epoch += 1
@@ -199,6 +200,7 @@ class Document:
             raise
         finally:
             self._in_edit = False
+            self._runs = []
 
     @contextmanager
     def _change(self, label):
@@ -683,6 +685,10 @@ class Document:
                         target.blocks.pop()
                 recording.extend(ops)
                 target.blocks.append(recording.freeze())
+                if self._runs and self._runs[-1][0] == target.id:
+                    self._runs[-1] = target.id, self._runs[-1][1] + len(ops)
+                else:
+                    self._runs.append((target.id, len(ops)))
         return [op.id for op in ops]
 
     def save(self, path):

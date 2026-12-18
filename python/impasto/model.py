@@ -339,6 +339,9 @@ class Revision:
     restored_from: str | None = None
     request: str | None = None
     digest: str | None = None
+    # Only multi-layer appends need a separate run order. Marks are already
+    # ordered inside each layer. A revision is still one undo operation.
+    runs: tuple[tuple[str, int], ...] = ()
 
 
 def stroke_op(

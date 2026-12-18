@@ -64,3 +64,10 @@
  #techBody :is(p,legend){margin:3px 0 7px}
  #techPanel .techFoot{padding:9px 13px}
 }
+
+/* Native brush samples are dark, on transparent paper. */
+:root[data-theme=dark] .brushMenu img { filter:invert(1) }
+.desktop .brushMenu img { display:block; pointer-events:none }
+.desktop .brushMenu :is(.savedPen,.penLibrary) { grid-template-columns:16px 1fr 16px; height:35px }
+.desktop .brushMenu .savedPen i { width:14px; height:14px; border:1px solid var(--line); border-radius:50% }
+.desktop .brushMenu .savedPen span { text-overflow:ellipsis; overflow:hidden; white-space:nowrap }

@@ -664,8 +664,9 @@ function brushSegment(ctx,preset,width,color,x,y,u,v){
  ctx.restore()
 }
 function brushMenu(el){
+ const currentTip=current.pen&&tool==='pen'?null:tip
  menu(el,`<div class="brushMenu"><div class="row"><strong>画笔预设</strong><i class="spacer"></i><small>${brush} px</small></div>
- ${brushes.map((name,i)=>`<button data-act="brush:${i}" class="${active(tip===name)}" aria-pressed="${tip===name}"><span>${name}</span><canvas width="304" height="74"></canvas>${tip===name?icon('check',15):''}</button>`).join('')}</div>`)
+ ${desktop&&tool==='pen'?desktop.recentPens(current):''}${brushes.map((name,i)=>`<button data-act="brush:${i}" class="${active(currentTip===name)}" aria-pressed="${currentTip===name}"><span>${name}</span>${desktop?desktop.brushPreview(name):'<canvas width="304" height="74"></canvas>'}${currentTip===name?icon('check',15):''}</button>`).join('')}</div>`)
  $$('.brushMenu canvas').forEach((c,i)=>{
   const ctx=c.getContext('2d'),color=getComputedStyle(c).color
   const y=x=>37+15*Math.sin(x/43)

@@ -73,6 +73,14 @@
   v.setPointerCapture=grab;await p.queue
   assert(p.layers.at(-1).count===7,'stroke from saved pen')
   act('undo');await p.queue
+  act('tip')
+  await wait(()=>$$('.brushMenu img').length===12&&$$('.brushMenu img').every(img=>img.naturalWidth===304),'native brush samples')
+  assert($$('.brushMenu [aria-pressed="true"]').length===1&&$('.savedPen.active')?.textContent==='朱砂','current brush identity')
+  await capture('brushes')
+  act('brush:0')
+  assert(!p.pen,'built-in brush')
+  act('tip');act('pickSaved:0')
+  assert(p.pen?.name==='朱砂','recent pen')
   act('tip');act('brush:0')
   step("native preview")
   act('paintPanel');$('#budget').value=240;act('tryTrial')
@@ -114,6 +122,14 @@
   $('#toggleReplay').click()
   log.stepsNative=+$('#seek').max
   assert(log.stepsNative>log.autoMarks,'native marks')
+  const tick=performance.now()
+  for(let i=1;i<=200;i++){
+   $('#seek').value=i;$('#seek').dispatchEvent(new Event('input'))
+  }
+  await wait(()=>+$('#replay output').dataset.step===200,'scrub to last input')
+  log.scrub_ms=Math.round(performance.now()-tick)
+  $('#prevMark').click()
+  await wait(()=>+$('#replay output').dataset.step===199,'single step back')
   $('#endReplay').click()
   await wait(()=>!$('#replay'),'close replay')
   closeTab(current.id)

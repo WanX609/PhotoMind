@@ -4,6 +4,7 @@ import argparse
 import base64
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -164,7 +165,7 @@ def assets(refresh):
         doc = Canvas.open(source)
         table[key] = {"revision": doc.version, "digest": digest}
         visible.append({"key": key, "title": title, "size": doc.size, "thumb": f"{key}/thumb.webp"})
-        tracks.append({"url": f"{key}/replay.json"})
+        tracks.append({"url": f"{key}/replay.json", "revision": doc.version})
         stamp = dest / "source.txt"
         if (
             not refresh
@@ -197,7 +198,38 @@ def assets(refresh):
     )
 
 
+def brush_menu():
+    tips = {
+        "硬边圆笔": "round",
+        "柔边圆笔": "soft",
+        "扁头笔": "flat",
+        "铅笔": "pencil",
+        "干刷": "dry",
+        "排刷": "fan",
+        "厚涂油彩": "loaded_oil",
+        "湿油彩": "wet_oil",
+        "榛形笔": "filbert",
+        "刮刀": "palette_knife",
+        "水彩": "wash",
+        "水粉": "gouache",
+    }
+    folder = WEB / "brushes"
+    folder.mkdir(exist_ok=True)
+    path = [
+        (13 + i * 4, 37 + 14 * math.sin(i / 11), 0.06 + 0.94 * math.sin(i * math.pi / 69))
+        for i in range(70)
+    ]
+    for brush in tips.values():
+        swatch = Canvas(304, 74)
+        swatch.stroke(path, "#202020", 33, brush=brush, seed=3)
+        swatch.image().save(folder / (brush + ".webp"), "WEBP", lossless=True)
+    (WEB / "tips.js").write_text(
+        f"const desktopTips={json.dumps(tips, ensure_ascii=False)};\n", encoding="utf8"
+    )
+
+
 def ui():
+    brush_menu()
     page = (UI / "template.html").read_text(encoding="utf8")
     page = page.replace(
         "style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none';",
@@ -207,7 +239,7 @@ def ui():
         "<style>{{studio.css}}</style>",
         '<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="desktop.css">',
     )
-    files = ["samples.js", "icons.js", "desktop.js", "studio.js"]
+    files = ["samples.js", "icons.js", "tips.js", "desktop.js", "studio.js"]
     page = (
         page[: page.index("<script>")]
         + "\n".join(f'<script src="{f}"></script>' for f in files)

@@ -758,6 +758,8 @@ class Canvas(Drawing):
                 adopted.share_pages(self._state)
         with self.edit(title if label is None else label, base=base):
             self._state = adopted
+            if replace is None:
+                self._runs.extend(change.runs)
         return self.version
 
     def save(self, path, *, feedback=None, since=None, size=384):

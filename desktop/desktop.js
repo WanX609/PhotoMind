@@ -6,8 +6,8 @@ globalThis.photoMind=(()=>{
  const port=window.chrome.webview, waiting=new Map()
  let counter=0,host={},recent=[],opening=0,busyCount=0,polling=false
  const pendingOps=new Set()
- const tips={'硬边圆笔':'round','柔边圆笔':'soft','扁头笔':'flat','铅笔':'pencil','干刷':'dry','排刷':'fan',
-  '厚涂油彩':'loaded_oil','湿油彩':'wet_oil','榛形笔':'filbert','刮刀':'palette_knife','水彩':'wash','水粉':'gouache'}
+ const tips=desktopTips
+ const brushPreview=name=>'<img src="brushes/'+tips[name]+'.webp" width="152" height="37" alt="">'
  const basename=path=>path.split(/[\\/]/).at(-1).replace(/\.impasto$/i,'')
  const folder=p=>p?.path?p.path.slice(0,p.path.lastIndexOf('\\')+1):host.workspace
  const clip=p=>p.rect&&[p.rect[0],p.rect[1],p.rect[0]+p.rect[2],p.rect[1]+p.rect[3]]
@@ -332,8 +332,11 @@ globalThis.photoMind=(()=>{
   try{
    await p.queue
    const original=await during('正在读取笔迹…',async()=>{
-    if(p.sample!==undefined&&p.revision===p.initial){
-     const response=await fetch(replays[p.sample].url)
+    // A sample may have been saved, edited by an Agent and reloaded in place.
+    // Only the exact bundled revision can use its precomputed mark stream.
+    const tape=replays.find(row=>row.revision===p.revision)
+    if(tape){
+     const response=await fetch(tape.url)
      if(!response.ok)throw Error('原始回放文件未能读取')
      return await response.json()
     }
@@ -346,11 +349,20 @@ globalThis.photoMind=(()=>{
   finally{p.replaying=false}
  }
  const endReplay=p=>{if(!p.closed)send('endReplay',p).catch(()=>{})}
+ // Native renders share the editing worker. Drop intermediate slider targets
+ // before they enter its queue, even while switching tracks or closing the player.
+ const pendingFrames=new WeakMap()
  async function showFrame(cmd,p,canvas,args,valid){
-  const data=await send(cmd,p,args)
+  const pending=pendingFrames.get(canvas)
+  if(pending)await pending.catch(()=>{})
+  if(!valid())return
+  const task=send(cmd,p,args)
+  pendingFrames.set(canvas,task)
+  let data
+  try{data=await task}
+  finally{if(pendingFrames.get(canvas)===task)pendingFrames.delete(canvas)}
   if(!valid())return
   const frame=data.image
-  if(!valid())return
   if(canvas.width!==frame.width||canvas.height!==frame.height){
    canvas.width=frame.width;canvas.height=frame.height
   }
@@ -574,14 +586,24 @@ globalThis.photoMind=(()=>{
    /^#[a-f0-9]{8}$/i.test(r.defaults.color)&&Number.isFinite(r.defaults.size)&&Number.isInteger(r.defaults.seed)&&
    !('layer' in a)&&!('as' in a)
  }
- function takeBrush(p){
-  const r=p.recipe
+ function recentPens(p){
+  const link='<button class="penLibrary" data-act="library">'+icon('folder',15)+'<span>从技法库选择…</span></button>'
+  return (p.pens||[]).map((r,i)=>{
+   const picked=p.pen?.name===r.name&&p.pen.revision===r.revision
+   return '<button class="savedPen '+active(picked)+'" data-act="pickSaved:'+i+'" aria-pressed="'+picked+'">'+
+    '<i style="background:'+r.defaults.color+'"></i><span>'+esc(r.name)+'</span>'+
+    (picked?icon('check',15):'')+'</button>'
+  }).join('')+link+'<hr>'
+ }
+ function takeBrush(p,r=p.recipe){
   if(!r||!isPen(r))return
   const fields={...r.actions[0],seed:r.defaults.seed}
   for(const key of ['op','color','size','path'])delete fields[key]
   const opacity=clamp(Math.round(100*(fields.opacity??1)),1,100)
-  p.pen={name:r.name,fields,alpha:r.defaults.color.slice(7)}
-  hidePanel(p);brush=clamp(Math.round(r.defaults.size),1,500)
+  p.pen={name:r.name,revision:r.revision,fields,alpha:r.defaults.color.slice(7)}
+  p.pens=[r,...(p.pens||[]).filter(item=>item.name!==r.name)].slice(0,4)
+  if(p.panel)hidePanel(p)
+  brush=clamp(Math.round(r.defaults.size),1,500)
   alpha=opacity;tool='pen';setFG(r.defaults.color.slice(0,7));renderOptions()
   toast('已选中「'+r.name+'」，在画布上落笔即可')
  }
@@ -715,6 +737,7 @@ globalThis.photoMind=(()=>{
    case 'captureBrush':captureBrush(p);break
    case 'writeBrush':writeBrush(p);break
    case 'takeBrush':takeBrush(p);break
+   case 'pickSaved':takeBrush(p,p.pens[+arg]);break
    case 'handoff':handoff(p);break
    case 'saveShare':dialog.close();saveProject(p).then(ok=>{if(ok&&current===p&&!dirty(p))handoff(p)});break
    case 'save':case 'saveAs':dialog.close();saveProject(p,a==='saveAs');break
@@ -755,7 +778,7 @@ globalThis.photoMind=(()=>{
  }
  window.addEventListener('DOMContentLoaded',async()=>{
   document.documentElement.classList.add('desktop')
-  brushes.push(...Object.keys(tips).slice(6))
+  brushes.splice(0,brushes.length,...Object.keys(tips))
   Object.assign(blend,{soft_light:'柔光',add:'线性减淡'})
   try{
    host=await send('hello')
@@ -767,7 +790,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  })
  return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,begin,move,finish,
-  options,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
+  options,brushPreview,recentPens,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
   config,handle,showPanel,trial,applyTrial,poll,folder,
   inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating))}
 })()

@@ -187,8 +187,8 @@ def test_initial_publish_is_atomic_and_respects_other_creators(tmp_path, monkeyp
     path = tmp_path / "race.impasto"
     publish = storage._publish
 
-    def race(db, doc, token):
-        publish(db, doc, token)
+    def race(db, doc, token, orders):
+        publish(db, doc, token, orders)
         assert not path.exists()
         path.write_bytes(b"reserved by another creator")
 

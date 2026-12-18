@@ -305,7 +305,7 @@ def _initialize(db):
     )
 
 
-def _publish(db, doc, token):
+def _publish(db, doc, token, orders):
     payload = _json(
         {
             "doc": doc._doc_id,
@@ -316,6 +316,7 @@ def _publish(db, doc, token):
             "head": doc.version,
             "redo": doc._redo,
             "count": len(doc._history),
+            **({"paint_order": orders} if orders else {}),
             **({"choices": list(doc._choices.items())} if doc._choices else {}),
         }
     )
@@ -334,8 +335,10 @@ def _persist(doc, path, token, *, created):
             db.execute("BEGIN IMMEDIATE")
             if created:
                 _initialize(db)
+                orders = {}
             else:
                 prior, meta = _metadata(db)
+                orders = meta.get("paint_order", {})
                 if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
             known = {r[0] for r in db.execute("SELECT id FROM revisions")}
@@ -344,6 +347,10 @@ def _persist(doc, path, token, *, created):
                 if rev.id in known:
                     continue
                 root = writer.state(rev.state)
+                if rev.runs:
+                    # Optional, checksummed resources keep the v1 revision and
+                    # state records readable by clients unaware of playback.
+                    orders[rev.id] = writer.put("order", _json(rev.runs))
                 data = _json(
                     [
                         rev.id,
@@ -360,7 +367,7 @@ def _persist(doc, path, token, *, created):
                     "INSERT INTO revisions VALUES (?,?,?)",
                     (rev.id, data, _hash("revision", data)),
                 )
-            _publish(db, doc, token)
+            _publish(db, doc, token, orders)
 
 
 def save(doc, path: Path):
@@ -413,6 +420,9 @@ def load(cls, path, *, reuse=None, **kwargs):
         reader = _Reader(db, doc.size, reuse)
         doc._history.clear()
         doc._doc_id = m["doc"]
+        orders = m.get("paint_order", {})
+        if not isinstance(orders, dict) or not all(isinstance(k, str) for k in orders.values()):
+            raise ValueError("invalid paint order index")
         for key, data, digest in db.execute(
             "SELECT id,record,digest FROM revisions ORDER BY rowid"
         ):
@@ -422,11 +432,26 @@ def load(cls, path, *, reuse=None, **kwargs):
             if key != ident or (parent is not None and parent not in doc._history):
                 raise ValueError("broken history link")
             state = reader.state(root)
+            runs = ()
+            if key in orders:
+                rows = json.loads(_read_blob(db, orders[key], "order"))
+                if not isinstance(rows, list) or any(
+                    not isinstance(run, list)
+                    or len(run) != 2
+                    or not isinstance(run[0], str)
+                    or type(run[1]) is not int
+                    or run[1] <= 0
+                    for run in rows
+                ):
+                    raise ValueError("invalid paint order")
+                runs = tuple((layer, n) for layer, n in rows)
             doc._history[key] = Revision(
-                key, parent, label, stamp, state, origin, request, request_hash
+                key, parent, label, stamp, state, origin, request, request_hash, runs
             )
             if request:
                 doc._requests[request] = key
+        if not orders.keys() <= doc._history.keys():
+            raise ValueError("paint order for unknown revision")
         if len(doc._history) != m["count"] or m["head"] not in doc._history:
             raise ValueError("incomplete history")
         if "choices" in m:
