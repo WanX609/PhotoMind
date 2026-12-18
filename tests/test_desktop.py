@@ -285,3 +285,53 @@ def test_single_stroke_reply_is_bounded_and_forks_after_undo(desk):
     assert after["index"] == len(full) - 1
     with pytest.raises(ConflictError):
         call(desk, "navigate", revision=head)
+
+
+def test_reverse_wet_strokes_restores_raw_paint_before_masking(tmp_path):
+    doc = Canvas(131, 79)
+    doc.fill("#90a7b8")
+    rng = np.random.default_rng(9)
+    paths = rng.integers([10, 11], [116, 62], size=(420, 2, 2))
+    mask = rng.integers(0, 256, size=(79, 131), dtype=np.uint8)
+    with doc.edit("多笔湿油彩"):
+        top = doc.layer("oil", mask=mask, opacity=0.65)
+        ids = doc.strokes(paths, ["red", "blue"] * 210, 5, brush="wet_oil", layer=top)
+    path = tmp_path / "mixed-wet.impasto"
+    doc.save(path)
+    tape = Timeline(Canvas.open(path))
+    assert tape.marks == 421
+    tape.frame(322)
+    assert tape._anchor and tape._anchor.step < 320
+    tape.renderer.reset_stats()
+    # The first step backward has never been displayed. It should be a short append.
+    label, seen = tape.frame(321)
+    assert label == "笔触" and 0 < tape.renderer.stats["operations"] <= 64
+    np.testing.assert_array_equal(np.asarray(seen), doc.read(without=ids[320:]))
+    expected = seen.tobytes()
+    seen.paste("white", (0, 0, 16, 16))
+    tape.renderer.reset_stats()
+    assert tape.frame(321)[1].tobytes() == expected
+    assert tape.renderer.stats["operations"] == 0
+    assert tape.frame(321, max_side=29)[1].width == 29
+
+    for n in [318, 256, 253, 127, 128, 193, 310, 399, 420, 404, 318]:
+        _, image = tape.frame(n + 1, max_side=None)
+        np.testing.assert_array_equal(np.asarray(image), doc.read(without=ids[n:]))
+    assert doc.version == tape.revision
+
+
+def test_replay_extra_surfaces_and_images_obey_the_tile_budget():
+    doc = Canvas(141, 90)
+    with doc.edit("many"):
+        doc.strokes([[[x % 140, x % 89]] for x in range(435)], "navy", 7)
+    tape = Timeline(doc)
+    for n in range(380, 346, -1):
+        tape.frame(n)
+    assert len(tape._recent) <= 24
+    assert tape._recent_bytes == sum(im.width * im.height * 4 for _, im in tape._recent.values())
+    assert tape._recent_bytes <= 16 * 1024**2
+    tape.renderer.budget = 1
+    _, image = tape.frame(431)
+    assert not tape._recent and tape._anchor is None and tape._recent_bytes == 0
+    assert not tape.renderer.cached_bytes
+    assert image.size == doc.size

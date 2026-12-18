@@ -5,6 +5,7 @@ without a cross-layer order, a deletion, or a correction stays a single edit.
 """
 
 from bisect import bisect_left
+from collections import OrderedDict
 from dataclasses import dataclass, replace
 from operator import attrgetter
 
@@ -125,6 +126,13 @@ def _part(before, after, label, runs):
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class _Checkpoint:
+    step: int
+    layer: tuple
+    bytes: int
+
+
 class Timeline:
     def __init__(self, doc):
         self.size = doc.size
@@ -134,6 +142,10 @@ class Timeline:
         self.count = 0
         self.marks = 0
         self.renderer = Renderer(*doc._renderer.size, cache_mb=128)
+        self._recent = OrderedDict()
+        self._recent_bytes = 0
+        self._anchor = None
+        self._cursor = None
         prev = None
         for rev in branch(doc):
             entry = doc._history[rev]
@@ -145,9 +157,74 @@ class Timeline:
                 self.ends.append(self.count)
             prev = entry.state
 
+    def _prepare(self, pos, step, state):
+        """Keep one earlier raw surface. Wet brushes must see the original incoming paint."""
+        part = self.parts[pos]
+        previous = self._cursor
+        self._cursor = (pos, step)
+        if not part.tracks or len(part.tracks) != 1 or step < 128:
+            self._anchor = None
+            return
+        key = next(iter(part.tracks))
+        node = state.nodes[key]
+        # Avoid speculative work for hidden/nested layers or very large surfaces.
+        w, h, tile = self.renderer.size
+        maximum = ((w + tile - 1) // tile) * ((h + tile - 1) // tile) * tile**2 * 16
+        if maximum > 32 * 1024**2 or not node.visible or node.clip or key not in state.roots:
+            self._anchor = None
+            return
+
+        cache = self.renderer.cache
+        if previous and previous[0] == pos and key in cache and 0 <= step - previous[1] <= 128:
+            # Forward play already has the exact previous prefix. Retain a reference
+            # periodically. Renderer appends fork these tiles on write.
+            if not self._anchor or step - self._anchor.step > 128:
+                self._anchor = _Checkpoint(previous[1], cache[key], maximum)
+            return
+        if (
+            previous
+            and previous[0] == pos
+            and self._anchor
+            and self._anchor.step <= step
+            and (step < previous[1] or key not in cache)
+        ):
+            cache[key] = self._anchor.layer
+            if step - self._anchor.step <= 128:
+                return
+        # A distant seek needs the prefix anyway. Split that one render 64 marks
+        # before the requested step so the next backward steps can append to it.
+        self._anchor = None
+        earlier = replace(node, blocks=_prefix(node.blocks, node.count - 64))
+        self.renderer.layer(earlier)
+        if key in cache:
+            self._anchor = _Checkpoint(step - 64, cache[key], maximum)
+
+    def _remember(self, key, label, image):
+        # The renderer, rewind point and small display LRU share one 128 MiB
+        # budget. Count shared tiles conservatively. Nothing survives endReplay.
+        room = self.renderer.budget - self.renderer.cached_bytes
+        if self._anchor:
+            if self._anchor.bytes > room:
+                self._anchor = None
+            else:
+                room -= self._anchor.bytes
+        room = min(room, 16 * 1024**2)
+        size = image.width * image.height * 4
+        while self._recent and (len(self._recent) >= 24 or self._recent_bytes + size > room):
+            _, (_, old) = self._recent.popitem(last=False)
+            self._recent_bytes -= old.width * old.height * 4
+        if size <= room:
+            self._recent[key] = (label, image.copy())
+            self._recent_bytes += size
+
     def frame(self, index, max_side=1152):
         if type(index) is not int or not 0 <= index <= self.count:
             raise ValueError("回放位置超出范围")
+        key = (index, max_side)
+        if key in self._recent:
+            self._recent.move_to_end(key)
+            label, image = self._recent[key]
+            return label, image.copy()
         if not index:
             image = Image.new("RGBA", self.size)
             label = "起稿"
@@ -166,7 +243,9 @@ class Timeline:
                     "filter": "滤镜",
                     "shade": "明暗",
                 }.get(last.kind, "编辑")
+            self._prepare(pos, step, state)
             image = Image.fromarray(pixels(self.renderer.draw(state), (0, 0, *self.size)))
         if max_side:
             image.thumbnail((max_side, max_side), Image.Resampling.BILINEAR)
+        self._remember(key, label, image)
         return label, image
