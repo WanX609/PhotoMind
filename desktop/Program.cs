@@ -63,8 +63,13 @@ internal sealed partial class MainForm : Form
         BackColor = Color.FromArgb(246,246,246);
         MinimumSize = new Size(990,640);
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(1440,900);
-        WindowState = FormWindowState.Maximized;
+        if (check && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_COMPACT")=="1")
+            Size = MinimumSize;
+        else
+        {
+            ClientSize = new Size(1440,900);
+            WindowState = FormWindowState.Maximized;
+        }
         Controls.Add(browser);
         FormClosing += ConfirmClose;
         FormClosed += (_,_) => { live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };

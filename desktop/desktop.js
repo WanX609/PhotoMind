@@ -316,7 +316,7 @@ globalThis.photoMind=(()=>{
   const tracing=p.panel&&p.collectPath&&t==='pen'
   if(p.panel&&!tracing||p.checking||p.replaying){toast(p.panel?'请先结束试画':'正在读取工程');return}
   if(l.group||l.adjustment){toast('请选择一个绘画图层');return}
-  const g=gesture={native:true,tracing,p,l,t,x,y,dx:0,dy:0,path:[[x,y,pressure(e)]],
+  const g=gesture={native:true,id:e.pointerId,tracing,p,l,t,x,y,dx:0,dy:0,path:[[x,y,pressure(e)]],
    width:brush,opacity:alpha/100,tip,color:fg,clip:p.rect?.slice(),recipe:t==='pen'?p.pen:null}
   if(t!=='move')trace($('#art').getContext('2d'),g)
  }
@@ -328,7 +328,7 @@ globalThis.photoMind=(()=>{
   }
   const prev=g.path.at(-1)
   if(Math.hypot(x-prev[0],y-prev[1])<.2)return
-  g.path.push([x,y,pressure(e)])
+  g.path.push([x,y,e.type==='pointerup'?prev[2]:pressure(e)])
   trace($('#art').getContext('2d'),g,g.path.length-1)
  }
  function finish(g){
@@ -374,12 +374,17 @@ globalThis.photoMind=(()=>{
  }
  function close(p,force){
   if(p.pending||p.checking){toast('编辑仍在处理，完成后即可关闭');return}
+  if(!force&&p.panel&&(p.trial||p.calculating)){
+   if(current!==p)activate(p)
+   toast('请先采用或取消试画')
+   return
+  }
   if(dirty(p)&&!force){
    modal('保存「'+p.name+'」的修改？','<p>关闭后仍可从原生工程恢复已保存的图层、笔迹和历史记录。</p>',
     `<button data-act="discard:${p.id}">不保存</button>`+ok('saveClose:'+p.id,'保存并关闭'))
    return
   }
-  leaving(p)
+  if(p.panel)hidePanel(p)
   const at=tabs.indexOf(p)
   p.closed=true;tabs.splice(at,1)
   if(opened.includes(p))opened.splice(opened.indexOf(p),1)
@@ -389,8 +394,15 @@ globalThis.photoMind=(()=>{
   releaseFrame(p.frame);p.frame=null;p.layers=null
  }
  function leaving(p){
-  if(p.panel)hidePanel(p)
-  if(p.native&&p===current&&gesture?.native){gesture=null;paint()}
+  if(!p.panel)return
+  // Keep just the form, not the previous editor DOM, while this tab is hidden.
+  p.panel.scrollOffset=p.panel.querySelector('#techBody').scrollTop
+  p.panel.remove()
+ }
+ function mountPanel(p){
+  page.classList.remove('hideSide');page.classList.add('usingTech')
+  $('#side').append(p.panel)
+  p.panel.querySelector('#techBody').scrollTop=p.panel.scrollOffset||0
  }
  async function exportFile(p,format){
   dialog.close()
@@ -647,29 +659,32 @@ globalThis.photoMind=(()=>{
   const scope=$('#area').value
   return scope==='whole'?oil:{...oil,[scope]:clip(p)}
  }
- function resetTrial(p){
+ function resetTrial(p,redraw=true){
   if(!p.trial)return
   const trial=p.trial
   p.trial=null;p.showTrial=false
   if(trial.image!==p.frame)releaseFrame(trial.image)
   send('discard',p,{ticket:trial.ticket}).catch(()=>{})
-  if(current===p)draw(p,$('#art'))
+  if(redraw&&current===p)draw(p,$('#art'))
  }
  function refreshButtons(p,notice=''){
-  if(current!==p||!p.panel||!$('#techMessage'))return
-  $('#techMessage').textContent=notice
-  $('#techCompare').hidden=!p.trial
-  $('#techCompare input').checked=!!p.showTrial
-  $('#applyTrial').disabled=!p.trial||p.calculating
-  $('#tryTrial').disabled=!!p.calculating
-  $('#tryTrial').textContent=p.calculating?'试画中…':p.trial?'重新试画':'试画'
+  const node=p.panel
+  if(!node)return
+  node.querySelector('#techMessage').textContent=notice
+  node.querySelector('#techCompare').hidden=!p.trial
+  node.querySelector('#techCompare input').checked=!!p.showTrial
+  node.querySelector('#applyTrial').disabled=!p.trial||p.calculating
+  const rerun=node.querySelector('#tryTrial')
+  rerun.disabled=!!p.calculating
+  rerun.textContent=p.calculating?'试画中…':p.trial?'重新试画':'试画'
  }
  function hidePanel(p){
-  if(!p.panel)return
+  if(!p.panel||p.accepting)return
+  p.panel.remove()
   p.panel=null;p.recipe=null;p.collectPath=false;p.panelSeq++;p.calculating=false
-  resetTrial(p)
+  resetTrial(p,false)
   if(p===current){
-   $('#techPanel')?.remove();page.classList.remove('usingTech')
+   page.classList.remove('usingTech')
    page.classList.toggle('hideSide',!showSide)
    refresh()
   }
@@ -678,19 +693,18 @@ globalThis.photoMind=(()=>{
   if(!idle(p)){toast('正在处理当前编辑');return}
   if(p.panel)hidePanel(p)
   if(focus){focus=false;page.classList.remove('focus')}
-  p.panel=entry?'tool':'paint';p.panelSeq=(p.panelSeq||0)+1
-  page.classList.remove('hideSide');page.classList.add('usingTech')
-  const panel=document.createElement('section')
+  p.panelSeq=(p.panelSeq||0)+1
+  const panel=p.panel=document.createElement('section')
   panel.id='techPanel'
   panel.innerHTML=`<div class="tabs2">
    <button data-act="toolShelf">${icon('back',15)} 工具库</button>
    <button class="${active(!entry)}" data-act="paintPanel">自动铺笔</button>
    <i class="spacer"></i>${btn('cancelTrial','close','关闭试画  Esc','square',16)}</div>
    <div id="techBody">${entry?'':autoFields(p)}</div>
-   <div class="techFoot"><p id="techMessage" role="status"></p><label id="techCompare" hidden><input type="checkbox" checked>预览效果</label>
+   <div class="techFoot"><p id="techMessage" role="status"></p><label id="techCompare" hidden><input type="checkbox" checked>预览效果<kbd>\\</kbd></label>
    <div class="row"><button data-act="cancelTrial">取消</button><i class="spacer"></i>
    <button id="tryTrial" data-act="tryTrial">试画</button><button class="primary" id="applyTrial" data-act="applyTrial" disabled>采用</button></div></div>`
-  $('#side').append(panel)
+  mountPanel(p)
   panel.oninput=e=>{
    if(e.target.closest('#techCompare')){
     p.showTrial=e.target.checked;draw(p,$('#art'));return
@@ -784,7 +798,7 @@ globalThis.photoMind=(()=>{
   const path=photoMindTools.pathField(r)
   $('#techBody').innerHTML=`
    <h3>${esc(r.name)}</h3>${r.description?`<p>${esc(r.description)}</p>`:''}
-   ${r.spec?'<button data-act="savePreset" class="storeRecipe">'+icon('save',15)+'保存工具…</button>':''}
+   ${r.portable!==false?'<button data-act="savePreset" class="storeRecipe">'+icon('save',15)+(r.scope&&!r.spec?'另存为…':'存为工具…')+'</button>':''}
    ${isPen(r)&&!r.spec?'<button class="primary usePen" data-act="takeBrush">用作画笔</button>':''}
    ${path?`<button class="tracePath" data-act="tracePath">${icon('pen',15)}在画布上重画路径</button>`:''}
    <div class="recipeFields">${photoMindTools.form(p,r)}</div>
@@ -796,16 +810,25 @@ globalThis.photoMind=(()=>{
   const ticket=++p.panelSeq
   try{
    const body=p.recipe?photoMindTools.request(p,p.recipe,photoMindTools.values($('.recipeFields'))):{options:autoParams(p)}
+   // Keep a single speculative full-size preview, even with many open projects.
+   // In-flight adoptions own their pixels until the authoritative reply arrives.
+   for(const other of tabs){
+    if(other===p||other.accepting||!other.panel||!(other.trial||other.calculating))continue
+    other.panelSeq++;other.calculating=false;resetTrial(other)
+    refreshButtons(other,'参数已保留，可重新试画。')
+   }
    p.collectPath=false;resetTrial(p);p.calculating=true;refreshButtons(p,'正在试画…')
-   const result=await send('preview',p,body)
+   $('#viewport').updateCursor()
+   const valid=()=>p.panelSeq===ticket&&p.panel&&!p.closed
+   const result=await send('preview',p,body,null,()=>valid()?null:false)
    const image=result.image
-   if(p.panelSeq!==ticket||p!==current||!p.panel){
+   if(!valid()){
     releaseFrame(image)
     if(!p.closed)send('discard',p,{ticket:result.ticket}).catch(()=>{})
     return
    }
    p.trial={ticket:result.ticket,image};p.showTrial=true;p.calculating=false
-   draw(p,$('#art'))
+   if(p===current)draw(p,$('#art'))
    refreshButtons(p,p.recipe?.portable===false?'已预览，采用后可撤销。':`${result.marks.toLocaleString('zh-CN')} 个绘画动作 · 已预览`)
   }catch(e){
    if(p.panelSeq===ticket){
@@ -817,18 +840,20 @@ globalThis.photoMind=(()=>{
   }
  }
  async function applyTrial(p){
-  if(!p.trial||p.pending)return
+  if(!p.trial||p.pending||p.calculating)return
   const candidate=p.trial
-  p.calculating=true;refreshButtons(p,'正在采用…')
+  p.panel.inert=p.accepting=p.calculating=true
+  refreshButtons(p,'正在采用…')
   await enqueue(p,async()=>{
    const data=await send('adopt',p,{ticket:candidate.ticket})
    await display(p,data,candidate.image)
-   p.trial=null;p.showTrial=false;p.rect=null;pane='layers'
-   hidePanel(p);repaint(p)
-   if(p===current)toast('已采用 · 可用 Ctrl Z 撤销')
+   p.trial=null;p.showTrial=false;p.rect=null
+   if(p===current)pane='layers'
   })
-  p.calculating=false
-  if(p.panel)refreshButtons(p)
+  p.panel.inert=p.accepting=p.calculating=false
+  if(p.trial){refreshButtons(p,'未能采用，请重新试画。');return}
+  hidePanel(p)
+  if(p===current){renderHead();toast('已采用 · 可用 Ctrl Z 撤销')}
  }
  async function browseTools(p,options={}){
   try{
@@ -837,7 +862,7 @@ globalThis.photoMind=(()=>{
    if(options.preset){
     const r=p.recipe
     const params=r?photoMindTools.values($('.recipeFields')):autoParams(p)
-    const name=r?r.draftName:oilTips[params.brush]+'-'+params.sizes.join('-')
+    const name=r?(r.draftName||r.name+(r.scope?'-副本':'')):oilTips[params.brush]+'-'+params.sizes.join('-')
     options.editor={name,scope:r?.scope,description:r?.description,spec:photoMindTools.draftSpec(r||{op:'overpaint'},params)}
    }
    photoMindTools.open(p,options)
@@ -858,10 +883,14 @@ globalThis.photoMind=(()=>{
   if(a==='saveClose'){
    const tab=tabs.find(t=>t.id===+arg)
    dialog.close()
-   if(tab)saveProject(tab).then(ok=>{if(ok&&!dirty(tab))close(tab,true)})
+   if(tab){
+    if(tab.panel&&!tab.trial&&!tab.calculating)hidePanel(tab)
+    saveProject(tab).then(ok=>{if(ok&&!dirty(tab))close(tab,true)})
+   }
    return true
   }
   if(!p.native)return false
+  if(p.accepting&&!['scale','fit','in','out'].includes(a))return true
   if(a==='cancelTrial'){hidePanel(p);return true}
   if(p.panel&&['side','focus','clear'].includes(a)){hidePanel(p);return true}
   if(p.panel&&['undo','redo','play','export','save','saveAs','handoff','tool','mirror','gray','add','cut','placeText','duplicate','delete','name'].includes(a)){
@@ -947,8 +976,8 @@ globalThis.photoMind=(()=>{
    document.addEventListener('visibilitychange',poll)
   }catch(e){printError(e)}
  })
- return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,begin,move,finish,
+ return {send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
-  inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating))}
+  inFlight:()=>!!(opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating||p.trial))}
 })()

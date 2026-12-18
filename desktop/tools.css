@@ -1,5 +1,4 @@
 /* Tool browser. The editor keeps its existing inspector for on-canvas trials. */
-.desktop #head:has(.shelfShortcut) .tabs { max-width:calc(100% - 515px) }
 #dialog:has(#toolShelf) {
  width:min(910px,94vw);height:min(648px,90vh);padding:0;overflow:hidden;
  background:var(--raised);border:1px solid var(--menu-edge);color:var(--text);
@@ -50,6 +49,9 @@
 #toolDetail footer {padding:14px 25px 16px;border-top:1px solid var(--line);flex:none}
 #toolDetail footer button {min-height:35px;font-size:13px;border-radius:8px}
 #toolDetail footer .primary {padding-inline:16px}
+#markActions {flex:1;min-width:0;font-size:13px;font-variant-numeric:tabular-nums}
+#toolDetail footer .row:has(>#markActions)>.spacer {display:none}
+#toolDetail [data-tool=clearMarks] {color:var(--soft)}
 #toolError:not(:empty) {display:block;margin:0 0 10px;color:var(--ink);font-size:13px;overflow-wrap:anywhere}
 #toolDetail .toolCode {margin-top:20px;font-size:13px;border-top:1px solid var(--line);padding-top:12px}
 #toolDetail .toolCode summary {color:var(--soft);cursor:pointer;padding:4px 0}
@@ -94,3 +96,18 @@
 #toolDetail label.toolMark i{width:16px;height:16px;flex:none;border:1px solid #8884;border-radius:4px}
 #toolDetail label.toolMark span:last-child{margin-left:auto;white-space:nowrap;color:var(--dim)}
 #toolDetail label.toolMark:has(input:checked){background:color-mix(in srgb,var(--accent) 9%,var(--raised))}
+
+@media (max-width:770px) {
+ #toolShelf {grid-template-columns:188px minmax(0,1fr)}
+ #toolShelf aside {padding:12px 6px 0}
+ #toolDetail main {padding:14px}
+ .toolFields {gap:10px;margin:12px 0}
+ #toolDetail footer .row {gap:4px;flex-wrap:wrap}
+ #toolDetail footer button {padding-inline:8px}
+}
+@media (max-height:525px) {
+ #dialog:has(#toolShelf)>.bar {height:46px;padding-inline:14px}
+ #toolShelf {height:calc(100% - 46px)}
+ #toolDetail footer {padding:7px 12px}
+ #toolDetail .toolTitle h2 {font-size:16px}
+}

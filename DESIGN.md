@@ -9,10 +9,16 @@ Impasto 是无头运行、以 AI Agent 为首要使用者的可编程绘画引�
 ## 桌面界面标准
 
 - 界面优先用短标签和明确的动作名称。标题、按钮已经表达的含义不再重复说明。补充信息按需显示，必要的风险提示和错误留在操作附近。为英语等较长文案预留空间，允许换行，检查窄窗口下的按钮和输入框。
-
 - 设置优先沿用 [Codex 的设置习惯](https://developers.openai.com/codex/app/settings/) 与 [Claude Code 的配置分层](https://code.claude.com/docs/en/settings)。按已有软件的熟悉操作安排入口、字号、间距和反馈。编辑器沿用专业绘画软件的工具位置，画面周围保持中性。
 - 设置独占内容区，隐藏项目栏。左侧为返回、搜索和分类，右侧显示当前项。标题 24 px，正文 14 px。允许拖选文字与复制。Ctrl + 逗号打开，Esc 返回原工作区。
 - Agent 先提供无需常驻服务的 CLI，再按需启用 MCP。明确区分本机可启动、复制到已有会话和仅保存配置。切换首选项不代表已连接，不自动发送绘画任务。
+- 选笔和导航参考 [Procreate 笔刷库](https://help.procreate.com/procreate/handbook/brushes/brush-library)、[Photoshop 笔尖](https://helpx.adobe.com/photoshop/desktop/apply-painting-techniques/brushes-presets/set-cursor-preferences-for-painting-tools.html)、[平移画布](https://helpx.adobe.com/photoshop/desktop/get-started/learn-the-basics/navigate-and-pan-images.html)和 [Krita 弹出面板](https://docs.krita.org/en/reference_manual/popup-palette.html)。临时看图、取色、换笔后能接着画。按 [Windows 键盘习惯](https://learn.microsoft.com/en-us/windows/apps/develop/input/keyboard-interactions)处理焦点、文字输入、确认与取消。
+
+## 持续优化
+
+- 从一次真实操作出发。先找可以省去的步骤和已有入口，优先改进现有路径。新工具沿用引擎的动作、试画和历史机制。人能发现、调整和撤销，Agent 按需获取参数。避免给每个预设增加一个常驻工具。
+- 边改边减。合并重复实现和状态，清理本次替代的代码、文案与测试入口，保留兼容性。把优化放在稳定的边界上，例如可验证的工程读取、笔触顺序、局部重绘。画面、尺寸、机器和某个模型的偏好都可能改变。
+- 按改动验证。画布操作检查连续输入、打断、撤销和切换工程，界面看实际窗口、焦点和窄布局。性能变化对照相同工作负载，分开记录启动、连续操作和内存。渲染优化还要对照像素及可编辑性。小改动只跑相关检查，报告能复查的结果和仍有的限制。
 
 ## 设计优先级
 

@@ -9,7 +9,7 @@ const active=b=>b?'active':''
 let seq=0, tabs=[], current, list=false, showSide=innerWidth>740, focus=false, topPane='color', pane='layers'
 const toolList={move:['移动','M'],select:['矩形选区','R'],crop:['裁剪','C'],pen:['画笔','B'],eraser:['橡皮擦','E'],pick:['吸管','I'],text:['文字','T'],hand:['抓手','H'],zoom:['缩放','Z']}
 let tool='pen',fg='#ea7147',bg='#f6ebd7',brush=22,alpha=100,tip='硬边圆笔',fontSize=56
-let gesture,space=false,timer,toastTimer,hideBar=false
+let gesture,space=false,altHeld=false,timer,toastTimer,hideBar=false
 const dialog=$('#dialog'), pop=$('#pop'), page=$('#page'),head=$('#head')
 const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
@@ -164,12 +164,13 @@ function thumbnail(p){
  if(!$('#art')||!p.layers)return
  const w=360,h=Math.round(w*p.h/p.w)
  const scale=Math.min(1,400/Math.max(1,h))
- p.cover=surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),$('#art')).toDataURL('image/webp',.88)
+ p.cover=surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),p.native?p.frame:$('#art')).toDataURL('image/webp',.88)
 }
 function activate(p){
+ if(gesture)$('#viewport')?.cancelGesture()
  historyObserver?.disconnect();historyObserver=null
  if(current?.layers && current!==p){desktop?.leaving(current);thumbnail(current)}
- $('#replay')?.close();closeMenu();gesture=null;space=false;focus=false;current=p
+ $('#replay')?.close();closeMenu();gesture=null;space=altHeld=false;focus=false;current=p
  if(p.layers)remember(p)
  renderHead()
  document.title=p.name+' · PhotoMind'
@@ -328,7 +329,9 @@ function replay(preferEdits=false,original=replays[current.sample]){
  const stage=$('.workspace'),canvas=player.querySelector('canvas'),toggle=$('#toggleReplay'),seek=$('#seek'),track=$('#track'),rate=$('#rate')
  const resize=new ResizeObserver(()=>{
   const r=stage.getBoundingClientRect()
-  place(player,r.x,r.y,r.width,r.height)
+  // On small windows the modal can use the space normally reserved for the panels.
+  const area=r.width<560?stage.parentElement.getBoundingClientRect():r
+  place(player,area.x,r.y,area.width,r.height)
  })
  resize.observe(stage)
  const showMark=original&&(original.native?desktop.showMark(p,canvas):original.external?desktop.galleryPlayer(original,canvas):markPlayer(original,canvas))
@@ -390,7 +393,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
  rate.onchange=schedule
  $('#endReplay').onclick=()=>player.close()
  player.onkeydown=e=>{
-  if(e.key===' '&&e.target.tagName!=='SELECT'){e.preventDefault();toggle.click()}
+  if(e.key===' '&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat)toggle.click()}
   if(['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.tagName!=='SELECT'){
    e.preventDefault();step(e.key==='ArrowRight'?1:-1)
   }
@@ -403,50 +406,73 @@ function replay(preferEdits=false,original=replays[current.sample]){
 function editor(){
  page.className='editor'+(!showSide?' hideSide':'')+(focus?' focus':'')
  page.innerHTML=`<section class="options"></section><nav class="rail"></nav><section class="workspace">
- <div id="viewport" tabindex="0"><canvas id="art" class="checker"></canvas><div id="marquee" hidden></div><div id="cursor" hidden></div></div>
+ <div id="viewport" tabindex="0" aria-label="绘画区域"><canvas id="art" class="checker"></canvas><div id="marquee" hidden></div><div id="cursor" aria-hidden="true" hidden>${icon('pick',21)}</div></div>
  <div class="agentbox" ${hideBar?'hidden':''}>${btn('provider','box',provider?'首选 · '+provider:'选择 Agent')}<i class="line"></i>
  <input id="cmd" aria-label="编辑指令" value="${esc(current.cmd)}" placeholder="输入编辑指令，或按 / 查看操作">
  ${btn('commands','sliders','快捷操作')+btn('submit','up','发送指令','primary square send',18)}</div></section>
  <aside id="side"><div id="colors"></div><div id="layers"></div></aside><footer class="status"></footer>`
  $('#cmd').oninput=e=>current.cmd=e.target.value
- bindViewport();renderColors();refresh()
+ bindViewport();if(current.native&&current.panel)desktop.mountPanel(current)
+ renderColors();refresh();$('#viewport').focus({preventScroll:true})
 }
-function refresh(){renderOptions();renderLayers();paint();layout()}
+function refresh(){renderOptions();renderLayers();paint();renderStatus();layout()}
 function selected(){return current.layers.find(l=>l.id===current.sel)}
 function renderOptions(){
  const p=current
  $('.options').innerHTML=`${['pen','eraser'].includes(tool)?`<button class="toolset" data-act="tip" title="选择画笔">${icon(tool,18)}${toolList[tool][0]}${icon('down',12)}</button>`:`<div class="toolset">${icon(tool,18)}${toolList[tool][0]}</div>`}<div class="line"></div>`+
  (['pen','eraser'].includes(tool)?`<button class="brushSize" data-act="tip"><i class="brushDot"></i><span class="tipName">${esc(p.pen&&tool==='pen'?p.pen.name:tip)}</span>${icon('down',12)}</button>
- <label>大小<button class="brushSize" data-act="size"><span id="brushLabel">${brush} px</span>${icon('down',12)}</button></label><div class="line"></div>
- <label>不透明度<input id="alpha" type="range" min="1" max="100" value="${alpha}"><span id="alphaVal">${alpha}%</span></label>`:
+ <label><span class="optionLabel">大小</span><button class="brushSize" data-act="size" title="画笔大小"><span id="brushLabel">${brush} px</span>${icon('down',12)}</button></label><div class="line"></div>
+ <label><span class="optionLabel">不透明度</span><input id="alpha" aria-label="不透明度" type="range" min="1" max="100" value="${alpha}"><span id="alphaVal">${alpha}%</span></label>`:
  tool==='text'?`<label>字号<input type="number" id="fontSize" min="6" max="500" style="width:68px" value="${fontSize}"> px</label><span class="tip">单击画布输入文字</span>`:
  ['select','crop'].includes(tool)?`<span class="tip">${p.rect?p.rect.slice(2).join(' × ')+' px':'拖动以选择矩形区域'}</span><button class="chip" data-act="cut" ${p.rect?'':'disabled'}>${p.native?'从选区新建':'裁剪到选区'}</button><button data-act="clear">取消</button>`:
  `<span class="tip">${({zoom:'单击放大 · Alt 单击缩小',move:'拖动当前图层',pick:'点击画面拾取前景色',hand:'拖动画布 · 滚轮缩放'})[tool]}</span>`)+
  `${p.native?desktop.options():''}<i class="spacer"></i><button class="square" data-act="undo" title="撤销  Ctrl Z" ${p.index?'':'disabled'}>${icon('undo')}</button><button class="square" data-act="redo" title="重做  Ctrl Shift Z" ${p.index+1<p.history.length?'':'disabled'}>${icon('redo')}</button><i class="line"></i>${btn('side','panel','显示或隐藏面板') }`
  $('.rail').innerHTML=Object.entries(toolList).map(([k,[title,key]])=>(['pen','hand'].includes(k)?'<hr>':'')+btn('tool:'+k,k,title+'  '+key,'square '+active(k===tool),19)).join('')+
  `<hr><div class="chips"><button class="back" data-act="bg" title="背景色" style="--swatch:${bg}"></button><button data-act="fg" title="前景色" style="--swatch:${fg}"></button>${btn('swap','swap','交换颜色  X','flip',12)}</div>`
- $('#viewport').style.cursor=({move:'move',hand:'grab',zoom:'zoom-in'})[tool]||'crosshair'
- $('#cursor').hidden=true
+ $('#viewport').updateCursor()
+}
+function setBrushSize(value){
+ if(!Number.isFinite(value))return
+ brush=clamp(Math.round(value),1,500)
+ const label=$('#brushLabel')
+ if(label)label.textContent=brush+' px'
+ $('#viewport')?.updateCursor()
 }
 function renderStatus(){
- const p=current
- $('.status').innerHTML=btn('out','minus','缩小','square',14)+`<button data-act="zoomMenu">${Math.round(p.zoom*1000)/10}%${icon('down',12)}</button>`+
- btn('in','plus','放大','square',14)+btn('fit','fit','适应屏幕  0','square',15)+
- `<div class="line"></div><span>${p.w} × ${p.h} px</span><i class="line miniHide"></i><span class="miniHide">RGB / 8</span>
- <i class="spacer"></i><span class="wide" id="xy"></span><i class="spacer"></i><span class="wide">${p.native?desktop.status(p):p.index+1+' / '+p.history.length+' · 本次编辑'}</span>
+ const p=current,bar=$('.status')
+ if(!bar||!p.layers)return
+ if(!bar.firstElementChild)bar.innerHTML=btn('out','minus','缩小','square',14)+`<button data-act="zoomMenu" aria-label="缩放比例"></button>`+
+ btn('in','plus','放大','square',14)+btn('fit','fit','适应屏幕  Ctrl 0','square',15)+
+ `<div class="line"></div><span id="docSize"></span><i class="line miniHide"></i><span class="miniHide">RGB / 8</span>
+ <i class="spacer"></i><span id="xy"></span><i class="spacer"></i><span id="docStatus"></span>
  <i class="line"></i>
  ${btn('bar','terminal','指令栏','square',15)}${btn('focus','expand','专注模式  Tab','square',14)}`
+ const size=`${p.w} × ${p.h} px`,info=p.native?desktop.status(p):p.index+1+' / '+p.history.length+' · 本次编辑'
+ if($('#docSize').textContent!==size)$('#docSize').textContent=size
+ if(bar.lastInfo!==info){$('#docStatus').innerHTML=info;bar.lastInfo=info}
 }
 function layout(){
  if(current?.live)return liveUI.layout(current)
- if(!$('#art'))return
- const p=current,v=$('#viewport'),c=$('#art'),margin=innerWidth<740?26:66
- if(p.fit){p.zoom=Math.max(.01,Math.min((v.clientWidth-margin)/p.w,(v.clientHeight-margin)/p.h));p.dx=p.dy=0}
- p.left=(v.clientWidth-p.w*p.zoom)/2+p.dx;p.top=(v.clientHeight-p.h*p.zoom)/2+p.dy
- place(c,p.left,p.top,p.zoom*p.w,p.zoom*p.h)
+ const p=current,v=$('#viewport')
+ if(!v)return
+ v.bounds=v.getBoundingClientRect()
+ if(p.fit){
+  const margin=innerWidth<740?26:66
+  p.zoom=Math.max(.01,Math.min((v.bounds.width-margin)/p.w,(v.bounds.height-margin)/p.h));p.dx=p.dy=0
+ }
+ positionArt(p,v)
+ const button=$('.status [data-act=zoomMenu]'),text=Math.round(p.zoom*1000)/10+'%'
+ if(button&&button.textContent!==text)button.textContent=text
+}
+function positionArt(p,v){
+ p.left=(v.bounds.width-p.w*p.zoom)/2+p.dx;p.top=(v.bounds.height-p.h*p.zoom)/2+p.dy
+ place($('#art'),p.left,p.top,p.zoom*p.w,p.zoom*p.h)
+ positionSelection(p)
+ v.updateCursor()
+}
+function positionSelection(p){
  const box=$('#marquee');box.hidden=!p.rect
  if(p.rect){const [x,y,w,h]=p.rect;place(box,p.left+x*p.zoom,p.top+y*p.zoom,w*p.zoom,h*p.zoom)}
- renderStatus()
 }
 function place(n,x,y,w,h){
  Object.assign(n.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})
@@ -575,17 +601,61 @@ function renderColors(){
 
 function editable(l){if(l.locked||!l.visible){toast(l.locked?'图层已锁定':'请先显示这个图层');return false}return true}
 function bindViewport(){
- const v=$('#viewport'),p=current
- function point(e){
-  let r=v.getBoundingClientRect()
-  return [(e.clientX-r.left-p.left)/p.zoom,(e.clientY-r.top-p.top)/p.zoom]
+ const v=$('#viewport'),p=current,c=$('#cursor')
+ let hover
+ const drawing=()=>tool==='pen'||tool==='eraser'
+ function mode(){
+  if(gesture)return gesture.t
+  if(space)return 'hand'
+  if(altHeld&&drawing())return 'pick'
+  if(p.panel&&!p.collectPath&&tool!=='pick'&&tool!=='zoom')return 'hand'
+  return tool
  }
- v.onwheel=e=>{e.preventDefault();const r=v.getBoundingClientRect();zoom(p.zoom*Math.exp(-e.deltaY*.0015),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)}
+ function point(e){
+  hover=[e.clientX-v.bounds.left,e.clientY-v.bounds.top]
+  return [(hover[0]-p.left)/p.zoom,(hover[1]-p.top)/p.zoom]
+ }
+ // Keep the brush outline at the last pointer location on a size, tool or view change.
+ v.updateCursor=()=>{
+  const t=mode(),[x,y]=hover||[-1,-1],u=(x-p.left)/p.zoom,w=(y-p.top)/p.zoom
+  const inside=hover&&u>=0&&w>=0&&u<p.w&&w<p.h
+  const xy=$('#xy'),text=inside?Math.floor(u)+' , '+Math.floor(w)+' px':''
+  if(xy&&xy.textContent!==text)xy.textContent=text
+  const sample=t==='pick',size=sample?21:brush*p.zoom
+  c.hidden=!inside||!(sample||t==='pen'||t==='eraser')
+  const style=t==='hand'?(gesture?'grabbing':'grab'):t==='move'?'move':t==='zoom'?(altHeld?'zoom-out':'zoom-in'):
+   !c.hidden&&size>=5?'none':'crosshair'
+  if(v.style.cursor!==style)v.style.cursor=style
+  if(c.hidden)return
+  c.classList.toggle('sampling',sample)
+  if(c.style.width!==size+'px')c.style.width=c.style.height=size+'px'
+  c.style.transform=`translate(${x}px,${y}px) translate(${sample?'-3px,-18px':'-50%,-50%'})`
+ }
+ v.onpointerenter=e=>{
+  if(!gesture||gesture.id===e.pointerId){v.bounds=v.getBoundingClientRect();point(e);v.updateCursor()}
+ }
+ v.onwheel=e=>{
+  e.preventDefault()
+  if(gesture)return
+  const r=v.bounds=v.getBoundingClientRect();point(e)
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?r.height:1)
+  zoom(p.zoom*Math.exp(-delta*.0015),hover[0]-r.width/2,hover[1]-r.height/2)
+ }
+ v.oncontextmenu=e=>{
+  if(!desktop||gesture||!drawing()||p.panel)return
+  e.preventDefault()
+  hover=null;v.updateCursor()
+  const r={left:e.clientX,top:e.clientY,bottom:e.clientY}
+  desktop.brushPicker({getBoundingClientRect:()=>r},p)
+ }
  v.onpointerdown=e=>{
   if(e.button>1||gesture)return
-  v.focus();const l=selected(),[x,y]=point(e),t=space||e.button===1?'hand':tool
-  if(t==='zoom'){const r=v.getBoundingClientRect();zoom(p.zoom*(e.altKey ? .8 : 1.25),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);return}
-  if(x<0||x>=p.w||y<0||y>=p.h){if(t!=='hand')return}
+  v.focus({preventScroll:true});v.bounds=v.getBoundingClientRect()
+  altHeld=e.altKey
+  const l=selected(),[x,y]=point(e),t=e.button===1?'hand':mode()
+  v.updateCursor()
+  if(t==='zoom'){zoom(p.zoom*(e.altKey ? .8 : 1.25),hover[0]-v.bounds.width/2,hover[1]-v.bounds.height/2);return}
+  if(t!=='hand'&&(x<0||x>=p.w||y<0||y>=p.h))return
   if(t==='pick'){
    const px=$('#art').getContext('2d').getImageData(x,y,1,1).data
    if(px[3])setFG(rgbaHex(px));else toast('此处透明')
@@ -597,9 +667,13 @@ function bindViewport(){
   }
   if(['pen','eraser','move'].includes(t)&&!editable(l))return
   v.setPointerCapture(e.pointerId)
-  if(p.native&&['move','pen','eraser'].includes(t)){desktop.begin(e,p,l,t,x,y);return}
-  gesture={t,x,y,l,x0:l.x,y0:l.y,dx:p.dx,dy:p.dy,startX:e.clientX,startY:e.clientY}
-  if(['select','crop'].includes(t))p.rect=null
+  if(p.native&&['move','pen','eraser'].includes(t)){
+   desktop.begin(e,p,l,t,x,y)
+   return
+  }
+  gesture={t,id:e.pointerId,x,y,l,x0:l.x,y0:l.y,dx:p.dx,dy:p.dy,startX:e.clientX,startY:e.clientY,rect:p.rect,fit:p.fit}
+  if(t==='hand')v.updateCursor()
+  if(['select','crop'].includes(t)){p.rect=null;positionSelection(p)}
   if(t==='pen'||t==='eraser'){
    const source=l.c,b=surface(p.w,p.h),ctx=b.getContext('2d')
    gesture.source=source;gesture.ink=b;l.c=surface(p.w,p.h,source)
@@ -618,29 +692,55 @@ function bindViewport(){
   if(t==='eraser')ctx.globalCompositeOperation='destination-out'
   ctx.drawImage(ink,0,0);ctx.restore();paint()
  }
- v.onpointerleave=()=>$('#cursor').hidden=true
- v.onpointermove=e=>{
-  const [x,y]=point(e),c=$('#cursor')
-  $('#xy').textContent=x>=0&&y>=0&&x<p.w&&y<p.h?Math.floor(x)+' , '+Math.floor(y)+' px':''
-  c.hidden=space||!['pen','eraser'].includes(tool)||!$('#xy').textContent
-  if(!c.hidden)place(c,p.left+x*p.zoom,p.top+y*p.zoom,brush*p.zoom,brush*p.zoom)
-  const g=gesture;if(!g)return
-  if(g.native)return desktop.move(e,g,x,y)
-  if(g.t==='hand'){p.fit=false;p.dx=g.dx+e.clientX-g.startX;p.dy=g.dy+e.clientY-g.startY;layout()}
-  else if(g.t==='move'){g.l.x=g.x0+Math.round(x-g.x);g.l.y=g.y0+Math.round(y-g.y);paint()}
-  else if(['select','crop'].includes(g.t)){
-   let [x1,x2]=[g.x,clamp(x,0,p.w)].map(Math.round).sort((a,b)=>a-b)
-   let [y1,y2]=[g.y,clamp(y,0,p.h)].map(Math.round).sort((a,b)=>a-b)
-   p.rect=[x1,y1,x2-x1,y2-y1];layout()
-  }else stroke(x,y)
+ v.onpointerleave=e=>{
+  if(gesture&&gesture.id!==e.pointerId)return
+  hover=null;v.updateCursor()
  }
- v.onpointerup=v.onpointercancel=v.onlostpointercapture=()=>{
-  if(!gesture)return
-  if(gesture.native)return desktop.finish(gesture)
+ v.onpointermove=e=>{
+  const g=gesture
+  if(g&&g.id!==e.pointerId)return
+  const [x,y]=point(e)
+  if(g?.t==='hand'){
+   p.fit=false;p.dx=g.dx+e.clientX-g.startX;p.dy=g.dy+e.clientY-g.startY
+   positionArt(p,v);return
+  }
+  v.updateCursor()
+  if(!g)return
+  if(g.native)return desktop.move(e,g,x,y)
+  if(g.t==='move'){g.l.x=g.x0+Math.round(x-g.x);g.l.y=g.y0+Math.round(y-g.y);paint()}
+  else if(['select','crop'].includes(g.t)){
+   const x0=Math.round(g.x),y0=Math.round(g.y)
+   const x1=clamp(Math.round(x),0,p.w),y1=clamp(Math.round(y),0,p.h)
+   p.rect=[Math.min(x0,x1),Math.min(y0,y1),Math.abs(x1-x0),Math.abs(y1-y0)]
+   positionSelection(p)
+  }else if(x!==g.lastX||y!==g.lastY)stroke(x,y)
+ }
+ v.onpointerup=e=>{
+  if(!gesture||gesture.id!==e.pointerId)return
+  // A fast flick can reach the last point without an intervening move event.
+  v.onpointermove(e)
+  if(gesture.native){desktop.finish(gesture);v.updateCursor();return}
   const {t}=gesture;gesture=null
   if(['move','pen','eraser'].includes(t)){record(toolList[t][0]);renderHead();refresh()}
-  else if(['select','crop'].includes(t)){if(!p.rect?.[2]||!p.rect?.[3])p.rect=null;renderOptions();layout()}
+  else if(['select','crop'].includes(t)){if(!p.rect?.[2]||!p.rect?.[3])p.rect=null;renderOptions();positionSelection(p)}
+  v.updateCursor()
  }
+ v.cancelGesture=e=>{
+  const g=gesture
+  if(!g||(e&&g.id!==e.pointerId))return
+  gesture=null
+  if(v.hasPointerCapture(g.id))v.releasePointerCapture(g.id)
+  if(g.native||g.source){
+   if(g.source)g.l.c=g.source
+   paint()
+  }else if(g.t==='move'){
+   g.l.x=g.x0;g.l.y=g.y0;paint()
+  }else if(g.t==='hand'){
+   Object.assign(p,{fit:g.fit,dx:g.dx,dy:g.dy});layout()
+  }else{p.rect=g.rect;positionSelection(p)}
+  v.updateCursor()
+ }
+ v.onpointercancel=v.onlostpointercapture=v.cancelGesture
 }
 function cut(){
  const p=current
@@ -812,8 +912,9 @@ function settingsPage(){
     <button data-act="copyGuide">${icon('copy',15)}复制</button>${ok('saveGuide','保存')}</div>`
  }else{
   const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
-    '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['平移画布','空格 + 拖动'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
-  if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['工具库','Ctrl K'])
+    '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['临时取色','Alt + 单击'],['默认前景色和背景色','D'],['平移画布','空格 + 拖动'],['放大 / 缩小','Ctrl + / Ctrl −'],['取消本次操作','Esc'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
+  if(desktop)keys['编辑器'].push(['选画笔','画布上单击右键'],['试画与原图对比','\\'])
+ if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['工具库','Ctrl K'])
   keys['常用'].push(['打开设置','Ctrl ,'])
   content=Object.entries(keys).map(([title,items])=>'<h3>'+title+'</h3>'+items.map(([label,key])=>`<div class="prefrow">${label}<kbd>${key}</kbd></div>`).join('')).join('')
  }
@@ -1096,7 +1197,8 @@ document.addEventListener('input',e=>{
  const n=e.target
  if(n.id==='alpha'){alpha=+n.value;$('#alphaVal').textContent=alpha+'%'}
  if(n.id==='sizeSlider'||n.id==='sizeInput'){
-  brush=clamp(Math.round(+n.value),1,500);$('#brushLabel').textContent=brush+' px'
+  if(!n.value)return
+  setBrushSize(+n.value)
   $(n.id==='sizeInput'?'#sizeSlider':'#sizeInput').value=brush
  }
 })
@@ -1113,13 +1215,35 @@ document.addEventListener('change',e=>{
  if(['lx','ly'].includes(n.id)){if(editable(l)){l[n.id.slice(1)]=Math.round(+n.value);change('移动图层')}else renderColors()}
 })
 document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.isComposing||e.keyCode===229)return
  const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey,tag=e.target.tagName
+ if(gesture){
+  if(k==='escape'){e.preventDefault();$('#viewport')?.cancelGesture()}
+  else if(ctrl||k===' ')e.preventDefault()
+  return
+ }
  if($('#replay')||tag==='OPTION'||tag==='SELECT'&&e.target.matches(':open'))return
  if(ctrl&&k===','&&!dialog.open){e.preventDefault();connection();return}
  if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
  if(desktop&&ctrl&&k==='k'&&!current.live&&current.kind!=='settings'){e.preventDefault();run('toolShelf');return}
  if(current.live&&!pop.matches(':popover-open')&&liveUI.key(e,k))return
- if(k==='escape'){if(pop.matches(':popover-open'))closeMenu();else if(current.kind==='settings')closeTab(current.id);else if(current.layers){if(focus)run('focus');else run('clear')}return}
+ if(k==='escape'){
+  e.preventDefault()
+  if(pop.matches(':popover-open')){
+   const view=!!pop.querySelector('.brushMenu,#sizeSlider')
+   closeMenu();if(view)$('#viewport')?.focus({preventScroll:true})
+  }else if(current.kind==='settings')closeTab(current.id)
+  else if(current.layers){
+   if(current.panel)run('cancelTrial')
+   else if(e.target.id==='cmd')$('#viewport').focus({preventScroll:true})
+   else if(focus)run('focus')
+   else run('clear')
+  }
+  return
+ }
+ if(k==='enter'&&['sizeInput','sizeSlider'].includes(e.target.id)){
+  e.preventDefault();closeMenu();$('#viewport')?.focus({preventScroll:true});return
+ }
  if(k==='enter'&&['prompt','cmd'].includes(e.target.id)&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();return}
  if(k==='enter'&&e.target.dataset.tab){e.target.click();return}
  if(k==='/'&&e.target.id==='cmd'&&!e.target.value&&!e.isComposing){e.preventDefault();run('commands',$('[data-act=commands]'));return}
@@ -1128,24 +1252,47 @@ document.addEventListener('keydown',e=>{
  if(ctrl&&k==='o'){e.preventDefault();run('open');return}
  if(ctrl&&k==='s'&&current.layers){e.preventDefault();run(current.native?(e.shiftKey?'saveAs':'save'):'export');return}
  if(desktop&&ctrl&&k==='w'){e.preventDefault();closeTab(current.id);return}
- if(['INPUT','SELECT','TEXTAREA'].includes(tag)||!current.layers||gesture)return
+ if(!current.layers||['INPUT','SELECT','TEXTAREA'].includes(tag)||pop.matches(':popover-open'))return
+ if(k==='alt'){altHeld=true;$('#viewport').updateCursor();return}
+ if(e.altKey)return
+ if(k==='tab'&&(e.shiftKey||tag==='BUTTON'))return
  if(k==='/'){e.preventDefault();if(focus)run('focus');if(hideBar)run('bar');$('#cmd').focus();run('commands',$('[data-act=commands]'));return}
  if(ctrl){
-  const a=({s:'export',z:e.shiftKey?'redo':'undo',y:'redo',j:'duplicate',d:'clear'})[k]
+  const a=({s:'export',z:e.shiftKey?'redo':'undo',y:'redo',j:'duplicate',d:'clear','0':'fit','1':'scale:100','+':'in','=':'in','-':'out'})[k]
   if(a){e.preventDefault();run(a)}return
  }
- if(k===' '){space=true;e.preventDefault();return}
+ if(k===' '){
+  if(tag==='BUTTON')return
+  e.preventDefault()
+  if(!space){space=true;$('#viewport').updateCursor()}
+  return
+ }
+ if(k==='\\'&&current.trial){
+  e.preventDefault()
+  if(!e.repeat&&!current.accepting)$('#techCompare input').click()
+  return
+ }
+ if(k==='d'){bg='#ffffff';setFG('#000000');return}
  const a=({tab:'focus',x:'swap','0':'fit','1':'scale:100',enter:'cut'})[k]
  if(a){e.preventDefault();run(a);return}
- if(k==='['||k===']'){brush=clamp(brush+(k==='['?-4:4),1,500);renderOptions()}
- for(const [key,[,code]] of Object.entries(toolList))if(k===code.toLowerCase())setTool(key)
+ if(k==='['||k===']'){e.preventDefault();setBrushSize(brush+(k==='['?-4:4));return}
+ for(const [key,[,code]] of Object.entries(toolList))if(k===code.toLowerCase())run('tool:'+key)
 })
-document.addEventListener('keyup',e=>{if(e.key===' ')space=false})
-window.onblur=()=>space=false
+document.addEventListener('keyup',e=>{
+ if(e.key===' ')space=false
+ else if(e.key==='Alt')altHeld=false
+ else return
+ $('#viewport')?.updateCursor()
+})
+window.onblur=()=>{
+ space=altHeld=false
+ const v=$('#viewport')
+ v?.cancelGesture();v?.updateCursor()
+}
 const narrow=matchMedia('(max-width:740px)')
 narrow.addEventListener('change',e=>{
  showSide=!e.matches
- if(current.layers){page.classList.toggle('hideSide',!showSide);layout()}
+ if(current.layers&&!current.panel){page.classList.toggle('hideSide',!showSide);layout()}
 })
 window.onresize=()=>{closeMenu();layout();$('.tab.here')?.scrollIntoView({block:'nearest',inline:'nearest'})}
 window.onbeforeunload=e=>{if(!desktop&&tabs.some(dirty)){e.preventDefault();e.returnValue=''}}

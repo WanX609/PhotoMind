@@ -35,6 +35,9 @@ globalThis.photoMindTools=(()=>{
   delta:'偏移',offsets:'控制点位移',radius:'半径',strength:'力度',visible:'显示',spread:'散开距离',pitch:'间距',
   p0:'起点',p1:'控制点 1',p2:'控制点 2',p3:'终点',mode:'混合模式',x:'横坐标',y:'纵坐标'
  }
+ const markKinds=[['','笔触和多边形'],['stroke','笔触'],['polygon','多边形'],['gradient','渐变'],['shade','多色渐变']]
+ const oneSource=r=>r?.op==='follow_stroke'||r?.required.includes('source')
+ const isGradient=kind=>kind==='gradient'||kind==='shade'
  const filters={saturation:'饱和度',brightness:'亮度',contrast:'对比度',sharpness:'锐度',blur:'模糊'}
  const tips=Object.fromEntries(desktopBrushes.map(([name,key])=>[key,name]))
  const projectBox=p=>p?.rect?[p.rect[0],p.rect[1],p.rect[0]+p.rect[2],p.rect[1]+p.rect[3]]:null
@@ -111,7 +114,6 @@ globalThis.photoMindTools=(()=>{
   const data=`${isPath?'data-path ':''}data-key="${esc(key)}" data-required="${!!required}" aria-label="${esc(name)}"`
   const list=(Object.hasOwn(meta?.options||{},key)&&meta.options[key])|| (key==='brush'&&meta?.brushes.includes(value)?meta.brushes.map(b=>[b,tips[b]||b]):
    key==='kind'&&Object.hasOwn(filters,value)?Object.entries(filters):
-   key==='kind'&&meta?.op==='find'?[['','笔触和多边形'],['stroke','笔触'],['polygon','多边形'],['gradient','渐变'],['shade','多色渐变']]:
    key==='layer'&&p?.layers?.some(l=>l.ref===value)?p.layers.map(l=>[l.ref,l.name]):
    key==='revision'&&p?.history?p.history.slice(0,p.index).map((v,i)=>[v.revision,`${i+1} · ${v.label}`]).reverse():null)
   const caption=`<span>${esc(name)}${required?' *':''}</span>`
@@ -232,7 +234,7 @@ globalThis.photoMindTools=(()=>{
   palette:'提取画面中常见的颜色，点击色块即可取色。',restore_region:'从选定的历史版本恢复当前图层的局部。'
  }
  function previewSource(r){
-  return r.op?{op:r.op,...r.defaults}:{actions:r.actions,defaults:r.defaults}
+  return r.op?{op:r.op,...r.defaults,...r.values}:{actions:r.actions,defaults:r.defaults}
  }
  const star=on=>`<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="${on?'currentColor':'none'}" aria-hidden="true"><path d="m12 2 3.08 6.22 6.92 1-5 4.86L18.18 21 12 17.73 5.82 21 7 14.08 2 9.22l6.92-1Z"/></svg>`
  function open(p,{initial='',filter='all',editor=null}={}){
@@ -241,6 +243,8 @@ globalThis.photoMindTools=(()=>{
   const send=(cmd,body)=>desktop.send(cmd,project,body)
   let catalog,items=[],shown=[],chosen=null,serial=0,edited=false,loadNo=0
   let picked=[],pickedGradient=false,markPages=[0],markNext=null
+  // Only explicitly checked IDs travel between pages of the same search.
+  const checkedMarks=new Set()
   let stars
   try{stars=new Set(JSON.parse(read('toolStars','[]')))}catch{stars=new Set()}
   modal('工具库',`<div id="toolShelf">
@@ -300,7 +304,7 @@ globalThis.photoMindTools=(()=>{
    const label=r.observe?'查看结果':!project?'新建画布并试画':r.portable?'试画':'预览修改'
    const desc=r.description||hints[r.op]||''
    const requiresIds=Array.isArray(r.defaults.ids)
-   const needsSource=r.required.includes('source')||r.op==='follow_stroke'
+   const needsSource=oneSource(r)
    const compatible=picked.length&&(r.op==='recolor'?pickedGradient:!pickedGradient)
    if(requiresIds&&compatible)r.values={...r.values,ids:picked}
    if(needsSource&&compatible)r.values={...r.values,source:picked[0]}
@@ -345,7 +349,11 @@ globalThis.photoMindTools=(()=>{
     return
    }
    let entry={...r,meta:catalog}
-   if(r.op==='find')entry.meta={...catalog,op:r.op,captions:{kind:'笔迹类型',visible:'仅查可见笔迹'}}
+   if(r.op==='find'){
+    const choices=markKinds.filter(([k])=>!returnTo||
+     (oneSource(returnTo)?k==='stroke':isGradient(k)===(returnTo.op==='recolor')))
+    entry.meta={...catalog,options:{kind:choices},captions:{kind:'笔迹类型',visible:'仅查可见笔迹'}}
+   }
    if(project&&['tune','transform_layer'].includes(r.op)){
     body.innerHTML='<main><p>正在查找可编辑的图层…</p></main>'
     const {options}=await send('toolTargets',{op:r.op})
@@ -416,29 +424,40 @@ globalThis.photoMindTools=(()=>{
    if(tab.recipe===next)await desktop.trial(tab)
   }
   let returnTo=null
-  async function inspect(r,paging=false){
+  function refreshMarks(){
+   const total=checkedMarks.size
+   $('#markCount').textContent='已选 '+total+' 笔'
+   $('#toolDetail [data-tool=useMarks]').disabled=!total
+   $('#toolDetail [data-tool=clearMarks]').hidden=!total
+  }
+  async function inspect(r,pages=[0]){
    const turn=++serial
    const params=values(body.querySelector('.toolFields'))
-   if(r.op==='find'){
-    if(!paging)markPages=[0]
-    params.offset=markPages.at(-1)
-   }
+   if(r.op==='find')params.offset=pages.at(-1)
    const {value,image}=await send('inspectTool',{op:r.op,params})
    if(!alive()||turn!==serial)return
    const box=$('#toolOutput')
    if(r.op==='find'){
-    markNext=value.next
-    const single=returnTo?.op==='follow_stroke'||returnTo?.required.includes('source')
-    const any=value.ids.some(id=>picked.includes(id))
+    markPages=pages;markNext=value.next
+    const single=oneSource(returnTo)
+    if(!$('#markCount')&&value.ids.length){
+     checkedMarks.clear()
+     const inspect=body.querySelector('[data-tool=inspect]')
+     inspect.hidden=true
+     inspect.insertAdjacentHTML('afterend',`<div id="markActions" class="row">
+      <span id="markCount" role="status"></span>${button('clearMarks','清空')}<i class="spacer"></i>
+      ${button('useMarks',returnTo?'带回所选笔迹':'修改所选笔迹','edit','primary')}</div>`)
+     refreshMarks()
+    }
     box.innerHTML=`<div class="toolTargets">
-     <span>${value.ids.length?`${value.ids.length} 笔`:'这一页没有匹配的笔迹'}</span>
+     <span>${value.ids.length?`本页 ${value.ids.length} 笔`:'没有匹配的笔迹'}</span><i class="spacer"></i>
      ${markPages.length>1?button('previous','上一页'):''}${markNext!=null?button('more','下一页'):''}
-     ${value.ids.length?button('useMarks',returnTo?'带回所选笔迹':'修改所选笔迹','edit'):''}</div>`+
+     </div>`+
      value.ids.map((id,i)=>{
       const [layer,bounds,color,,diameter]=value.rows[i]
       const info=diameter?Math.round(diameter*10)/10+' px':labels[params.kind]||'多边形'
       return `<label class="toolMark" title="${esc(bounds.join(', ')+' · '+id)}">
-       <input type="${single?'radio':'checkbox'}" name="target" data-mark="${esc(id)}" ${picked.includes(id)||!any&&i===0?'checked':''}>
+       <input type="${single?'radio':'checkbox'}" name="target" data-mark="${esc(id)}" ${checkedMarks.has(id)?'checked':''}>
        <code>${i}</code><i style="background:${/^#[a-f0-9]{6}$/i.test(color)?color:'transparent'}"></i>
        <span>${esc(layer)}</span><span>${esc(info)}</span></label>`
      }).join('')
@@ -519,10 +538,12 @@ globalThis.photoMindTools=(()=>{
    }
    if(op==='try')await runTool(r,values(body.querySelector('.toolFields')))
    if(op==='inspect')await inspect(r)
-   if(op==='more'||op==='previous'){
-    if(op==='more'&&markNext!=null)markPages.push(markNext)
-    if(op==='previous'&&markPages.length>1)markPages.pop()
-    await inspect(r,true)
+   if(op==='more'&&markNext!=null)await inspect(r,[...markPages,markNext])
+   if(op==='previous'&&markPages.length>1)await inspect(r,markPages.slice(0,-1))
+   if(op==='clearMarks'){
+    checkedMarks.clear()
+    for(const el of $$('#toolOutput [data-mark]:checked'))el.checked=false
+    refreshMarks()
    }
    if(op==='pen'){desktop.takeBrush(project,r,values(body.querySelector('.toolFields')));dialog.close()}
    if(op==='selectMarks'){
@@ -530,15 +551,14 @@ globalThis.photoMindTools=(()=>{
     returnTo={...r,values:values(body.querySelector('.toolFields'))}
     filter='all';search.value='';groupList()
     const searchTool=items.find(it=>it.op==='find')
-    const preferred=r.op==='recolor'?'gradient':''
+    const preferred=oneSource(r)?'stroke':r.op==='recolor'?'gradient':''
     await show({...searchTool,values:{kind:preferred}})
     if(chosen?.op==='find')await inspect(chosen)
    }
    if(op==='useMarks'){
-    picked=$$('#toolOutput [data-mark]:checked').map(el=>el.dataset.mark)
-    if(!picked.length)throw Error('请勾选要修改的笔迹。')
-    const kind=body.querySelector('[data-key=kind]').value
-    pickedGradient=['gradient','shade'].includes(kind)
+    if(!checkedMarks.size)throw Error('请勾选要修改的笔迹。')
+    picked=[...checkedMarks]
+    pickedGradient=isGradient(body.querySelector('[data-key=kind]').value)
     const dest=returnTo||items.find(it=>it.op===(pickedGradient?'recolor':'update'))
     returnTo=null;filter='all';search.value='';groupList()
     await show(dest)
@@ -574,11 +594,23 @@ globalThis.photoMindTools=(()=>{
    }
   }
   body.oninput=e=>{
+   if(e.target.hasAttribute('data-mark')){
+    const el=e.target
+    if(el.type==='radio')checkedMarks.clear()
+    if(el.checked)checkedMarks.add(el.dataset.mark)
+    else checkedMarks.delete(el.dataset.mark)
+    refreshMarks()
+    return
+   }
    syncSwatch(e.target)
    if(!edited&&chosen&&e.target.closest('.toolFields')){
     ++serial
     const result=$('#toolOutput')
     if(result)result.innerHTML=''
+    if($('#markActions')){
+     $('#markActions').remove()
+     body.querySelector('[data-tool=inspect]').hidden=false
+    }
     const code=body.querySelector('.toolCode pre')
     if(code&&chosen.op){
      try{code.textContent=JSON.stringify({op:chosen.op,...values(body.querySelector('.toolFields'))},null,2)}catch{}

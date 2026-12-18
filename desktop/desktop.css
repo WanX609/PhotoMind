@@ -1,8 +1,8 @@
 /* Native menus and editor inspector. Shared colors follow the workspace theme. */
-.desktop #head>.spacer { app-region:drag; align-self:stretch }
-.desktop .tabs { max-width:calc(100% - 432px) }
+.desktop #head>.spacer { app-region:drag; align-self:stretch;flex:1 0 12px }
+.desktop #head>.tabs { max-width:none; min-width:0; flex:0 1 auto }
+.desktop #head>:not(.tabs,.spacer) { flex-shrink:0 }
 .desktop .tab.watching { min-width:165px; flex-basis:182px }
-.desktop #head:has(.export) .tabs { max-width:calc(100% - 606px) }
 .desktop .options .paintButton { gap:6px; padding:5px 7px }
 .desktop .status .external { color:var(--white); text-decoration:underline; text-underline-offset:3px }
 .desktop #side .layer .cut>span { display:flex; align-items:center; gap:6px }
@@ -63,6 +63,7 @@
 #techPanel .techFoot button { min-width:54px; min-height:30px }
 #techPanel .techFoot #tryTrial { border:1px solid var(--outline) }
 #techCompare { display:flex; align-items:center; gap:7px; margin:0 0 12px }
+#techCompare kbd { margin-left:auto;font-size:12px;color:var(--soft) }
 #techCompare input { margin:0 }
 
 .tipName { max-width:110px; overflow:hidden; text-overflow:ellipsis }
@@ -137,5 +138,20 @@
 #liveDetail { grid-column:3; text-align:right; padding-right:8px }
 @media(max-width:1030px){
  .desktop #head:has(.export) .connection span { display:none }
- .desktop #head:has(.export) .tabs { max-width:calc(100% - 520px) }
+}
+
+@media(max-width:850px){
+ #head .liveButton span { display:none }
+ .desktop .options { gap:3px; padding:0 4px }
+ .desktop .options :is(.line,.optionLabel) { display:none }
+ .desktop .options .toolset { min-width:auto; margin:0; gap:4px }
+ .desktop .options .brushSize[data-act=tip] { min-width:103px; max-width:134px; gap:4px }
+ .desktop .options #alpha { width:clamp(48px,9vw,76px) }
+ .desktop .options #alphaVal { min-width:32px }
+ .desktop .options label { gap:4px }
+ .desktop .options button:not(.square) { padding-inline:5px }
+}
+@media(max-width:740px){
+ .desktop .options .toolset[data-act=tip] { display:none }
+ .desktop .options .tip { overflow:hidden; text-overflow:ellipsis }
 }

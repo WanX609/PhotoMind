@@ -3,6 +3,15 @@
  const log={ok:false,errors:[],samples:[],steps:[]}
  const step=name=>log.steps.push(name)
  const assert=(ok,msg)=>{if(!ok)throw new Error(msg)}
+ const fits=(selector,context='')=>{
+  const node=$(selector)
+  assert(node&&node.clientWidth>0&&node.scrollWidth<=node.clientWidth+1,
+   context+' horizontal overflow '+selector+' '+node?.scrollWidth+'/'+node?.clientWidth)
+ }
+ const visible=selector=>{
+  const node=$(selector),r=node?.getBoundingClientRect()
+  assert(r&&r.width>0&&r.height>0&&node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),'unreachable '+selector)
+ }
  const delay=ms=>new Promise(r=>setTimeout(r,ms))
  window.addEventListener('error',e=>log.errors.push(e.message))
  window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
@@ -104,14 +113,55 @@
   const p=current
   log.new_ms=Math.round(performance.now()-t0)
   assert(!dirty(p)&&p.w===640&&p.layers.length===2,'fresh project')
+  fits('#head');fits('.options');fits('.status')
+  visible('.tab.here');visible('.options .brushSize');visible('.options [data-act=toolShelf]')
+  assert($('.brushDot').offsetWidth===$('.brushDot').offsetHeight,'distorted brush dot')
+  p.external=true;renderStatus();visible('#docStatus .external')
+  p.external=false;renderStatus()
+  if(!showSide){
+   act('side');visible('#sv');visible('.tabs2 button');fits('#colors')
+   assert($('#art').getBoundingClientRect().right<=$('#side').getBoundingClientRect().left,'sidebar covers canvas')
+   await capture('compact-editor')
+   act('side')
+  }
   const v=$('#viewport'),r=v.getBoundingClientRect()
-  function event(kind,x,y){
+  function event(kind,x,y,extra={}){
    v.dispatchEvent(new PointerEvent(kind,{pointerId:1,pointerType:'mouse',bubbles:true,
-    clientX:r.left+p.left+x*p.zoom,clientY:r.top+p.top+y*p.zoom,button:0}))
+    clientX:r.left+p.left+x*p.zoom,clientY:r.top+p.top+y*p.zoom,button:0,...extra}))
   }
   // Synthetic pointers cannot acquire OS capture. The browser handles real capture.
   const grab=v.setPointerCapture
   v.setPointerCapture=()=>{}
+  step('canvas gestures')
+  const key=(key,extra={})=>v.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...extra}))
+  const baseColor=fg,baseRevision=p.revision
+  const footer=$('.status').firstElementChild
+  event('pointerdown',30,125);event('pointermove',210,125)
+  assert(inspect()[1]<220,'temporary pen preview')
+  event('pointerup',475,175,{pointerId:9})
+  assert(gesture?.id===1,'second pointer ended the stroke')
+  key('Escape')
+  event('pointerup',210,125)
+  assert(!gesture&&inspect()[1]===255&&!dirty(p),'escape cancels pen')
+  for(const kind of ['pointercancel','lostpointercapture']){
+   event('pointerdown',45,125);event('pointermove',250,125);event(kind,250,125)
+   await p.queue
+   assert(p.revision===baseRevision&&!gesture&&inspect()[1]===255,'interrupted pen '+kind)
+  }
+  event('pointerdown',90,125,{altKey:true})
+  v.dispatchEvent(new KeyboardEvent('keyup',{key:'Alt',bubbles:true}))
+  assert(tool==='pen'&&fg==='#ffffff'&&!dirty(p),'temporary colour sample')
+  setFG(baseColor)
+  event('contextmenu',260,115,{button:2})
+  assert(pop.matches(':popover-open')&&document.activeElement.matches('.brushSearch input'),'canvas brush search')
+  await capture('brushes-in-place')
+  key('Escape')
+  assert(!pop.matches(':popover-open')&&document.activeElement===v,'return from brush menu')
+  event('pointerdown',100,125,{button:1})
+  for(let i=0;i<12;i++)event('pointermove',101,126)
+  event('pointerup',101,126)
+  key('0',{ctrlKey:true})
+  assert(p.fit&&footer===$('.status').firstElementChild&&p.revision===baseRevision,'pan home without rebuilding status')
   const timings=[]
   for(let i=0;i<6;i++){
    const start=performance.now()
@@ -132,7 +182,12 @@
   await wait(()=>$('#toolDetail .toolTitle'),'open tool browser')
   assert($$('#toolList [data-op]').length>=47,'all native actions and observations')
   await chooseTool('impasto')
-  assert(!$('#toolDetail main').scrollLeft&&$('#toolShelf').clientWidth>640,'desktop tools size')
+  fits('#toolShelf');fits('#toolShelf aside')
+  visible('#toolDetail [data-tool=try]');visible('#toolDetail [data-tool=pin]')
+  const pathSummary=$('#toolDetail .toolArray summary')
+  pathSummary.scrollIntoView({block:'center'})
+  visible('#toolDetail .toolArray summary')
+  $('#toolDetail main').scrollTop=0
   await capture('tools')
   const pinned=()=>$('[data-tool=pin]').getAttribute('aria-pressed')
   const wasPinned=pinned()
@@ -144,6 +199,8 @@
   shelfClick('inspect')
   await wait(()=>$('#toolOutput [data-mark]'),'find editable marks')
   assert($('#toolOutput canvas')&&$$('#toolOutput [data-mark]').length===6,'numbered marks')
+  assert($('#toolDetail [data-tool=useMarks]').disabled&&!$('#toolOutput :checked'),'no implicit marks')
+  $$('#toolOutput [data-mark]')[0].click()
   $$('#toolOutput [data-mark]')[1].click()
   assert($$('#toolOutput [data-mark]:checked').length===2,'multi pick')
   await capture('tools-find')
@@ -164,6 +221,7 @@
   log.builtinTools=forms.length
   for(const op of forms){
    await chooseTool(op)
+   fits('#toolDetail main',op);fits('#toolDetail footer',op)
    if(op==='tune'){
     assert(!$('#toolDetail [data-tool=try]'),'no adjustment available')
     continue
@@ -191,9 +249,11 @@
   v.setPointerCapture=grab
   await wait(()=>p.trial&&!p.calculating&&!p.collectPath,'redraw tool path')
   assert(JSON.parse($('.recipeFields [data-key=path]').value).length===2,'path capture')
+  visible('#applyTrial');visible('#tryTrial');fits('#techBody')
+  assert($('#viewport').getBoundingClientRect().right<=$('#side').getBoundingClientRect().left,'preview covered')
   await capture('tool-trial')
-  act('cancelTrial')
-  assert(p.revision===prior&&!p.trial,'tool cancel')
+  key('Escape')
+  assert(p.revision===prior&&!p.trial&&!p.panel,'tool cancel')
   step("extract a pen")
   act('toolShelf')
   await wait(()=>$('#toolDetail .toolTitle'),'catalog for brush')
@@ -334,9 +394,14 @@
   await desktop.open('open')
   assert(current.revision===revision,'native reopen')
   step("new project stroke replay")
+  const revealLayers=!showSide
+  if(revealLayers)act('side')
   await desktop.play(current)
   await wait(()=>$('#replay[open]')&&+$('#seek').value>0,'replay')
   $('#toggleReplay').click()
+  fits('#replay .transport')
+  visible('#endReplay');visible('#seek');visible('#prevMark')
+  assert($('#seek').clientWidth>120,'scrub range too short')
   log.stepsNative=+$('#seek').max
   assert(log.stepsNative>log.autoMarks,'native marks')
   const tick=performance.now()
@@ -349,6 +414,7 @@
   await wait(()=>+$('#replay output').dataset.step===199,'single step back')
   $('#endReplay').click()
   await wait(()=>!$('#replay'),'close replay')
+  if(revealLayers)act('side')
   closeTab(current.id)
   step("try from home")
   assert(isSession(current),'back to session before trial')
@@ -358,10 +424,33 @@
   shelfClick('try')
   await wait(()=>current.native&&current.trial,'temporary canvas from home')
   assert(!dirty(current),'home trial modified original')
-  const tmp=current.trial.image
+  step('trial across projects')
+  const first=current,tmp=first.trial.image,origin=first.revision
+  const compare=()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'\\',bubbles:true,cancelable:true}))
+  compare()
+  assert(!first.showTrial&&$('#art').toDataURL()===first.frame.toDataURL(),'view original')
+  compare()
+  assert(first.showTrial&&$('#art').toDataURL()===tmp.toDataURL(),'restore preview')
+  activate(tabs.find(t=>t.main));activate(first)
+  assert(first.trial.image===tmp&&first.panel.isConnected&&$('#art').toDataURL()===tmp.toDataURL(),'tab lost preview')
+  const second=await desktop.create('并行试画',first.w,first.h,'白色')
+  desktop.showPanel(second,first.recipe)
+  await desktop.trial(second)
+  assert(second.trial&&!first.trial&&tmp.width===1&&first.panel&&!first.panel.isConnected,'limit background trial')
+  const accepted=second.trial.image
+  const adoption=desktop.applyTrial(second)
+  activate(first)
+  await adoption
+  assert(second.frame===accepted&&accepted.width===second.w&&!second.panel,'switched during adoption')
+  assert($('#techPanel')===first.panel&&$('#techMessage').textContent.includes('保留')&&first.revision===origin,'wrong original panel')
+  assert(!dirty(first)&&dirty(second),'tab leaked history')
+  desktop.close(second,true)
+  act('tryTrial')
+  await wait(()=>first.trial,'reopen saved controls')
+  const retry=first.trial.image
   act('cancelTrial')
-  assert(tmp.width===1&&!dirty(current),'trial resources not released')
-  desktop.close(current,true)
+  assert(retry.width===1&&!dirty(first),'trial resources not released')
+  desktop.close(first,true)
   step("gallery")
   const start=performance.now()
   const sample=await desktop.openSample(0)
@@ -399,14 +488,39 @@
   await chooseTool('find')
   shelfClick('inspect')
   await wait(()=>$('#toolOutput canvas'),'inspect gallery paths')
-  if($('#toolOutput [data-tool=more]')){
+  {
    const first=$('#toolOutput [data-mark]').dataset.mark
+   $('#toolOutput [data-mark]').click()
+   shelfClick('clearMarks')
+   assert(!$('#toolOutput :checked')&&$('#toolDetail [data-tool=useMarks]').disabled,'clear selection')
+   $('#toolOutput [data-mark]').click()
    shelfClick('more')
    await wait(()=>$('#toolOutput [data-mark]')?.dataset.mark!==first,'next marks')
+   assert(!$('#toolOutput :checked')&&$('#markCount').textContent==='已选 1 笔','phantom page selection')
+   const other=$$('#toolOutput [data-mark]')[2]
+   other.click()
    shelfClick('previous')
    await wait(()=>$('#toolOutput [data-mark]')?.dataset.mark===first,'previous marks')
+   assert($('#toolOutput [data-mark]').checked&&$('#markCount').textContent==='已选 2 笔','lost selection')
+   visible('#toolDetail [data-tool=useMarks]');fits('#markActions')
+   await capture('tools-dark-lookup')
+   shelfClick('useMarks')
+   await wait(()=>$('#toolDetail [data-key=ids]'),'multiple pages to editor')
+   const expected=[first,other.dataset.mark]
+   assert($('#toolDetail [data-key=ids]').value===JSON.stringify(expected),'wrong marks across pages')
+   await chooseTool('follow_stroke')
+   shelfClick('selectMarks')
+   await wait(()=>$('#toolOutput [data-mark]'),'pick a source')
+   assert($('#toolDetail [data-key=kind]').value==='stroke','source must be a stroke')
+   $('#toolOutput [data-mark]').click()
+   shelfClick('more')
+   await wait(()=>$('#toolOutput [data-tool=previous]'),'second source page')
+   const source=$$('#toolOutput [data-mark]')[1]
+   source.click()
+   shelfClick('useMarks')
+   await wait(()=>$('#toolDetail [data-key=source]'),'bring one source')
+   assert($('#toolDetail [data-key=source]').value===source.dataset.mark,'multi-page radio selection')
   }
-  await capture('tools-dark-lookup')
   dialog.close()
   act('toggleTheme')
   closeTab(sample.id)
