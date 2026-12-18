@@ -2,6 +2,8 @@
 
 [浮标追改](HARBOR_SIGNALS.md)让两位独立画师只通过默认 MCP 接手同一组笔迹。本页额外记录固定脚本、存储与渲染测量。
 
+本机 `experiments/projects/native-loop.zip` 是可以直接继续画的[两份分层样稿](../projects/README.md)。解压后打开 delivery 下的 `lights.impasto` 或 `signals.impasto`。两份都可以撤销一步查看上一个选择。站台也可以直接使用 `options.impasto` 中的另一套光照。[解压核验](../evidence/native-loop/delivery.json) · [独立解码结果](../evidence/native-loop/wheel.json)
+
 [实际画师接手三幅画](LONG_STUDIO.md) · [换回暖光，保留新画的提箱](NIGHT_SHIFT.md) · [试笔图影响选笔吗](BRUSH_CUES.md)
 
 ## 更新后的同题复测

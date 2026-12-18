@@ -1,5 +1,5 @@
 {
-  "cargo_lock_sha256": "2080824cef7a09b81d1f8e0e96201214779f62c2e4a69419d978359ac078a2dc",
+  "cargo_lock_sha256": "61fb4e3bd0b727fb380cbe088084bbd6478086b081d7e9dd3126751cef223927",
   "rust": [
     {
       "name": "autocfg",

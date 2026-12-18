@@ -4,7 +4,7 @@ Impasto 是无头运行、以 AI Agent 为首要使用者的可编程绘画引�
 
 **让 Agent 像写程序一样自由地画画。** 模型决定画什么、怎样画、画得好不好。Impasto 让它能用少量指令直接控制每一笔，也能写程序在画布上反复采样、计算、绘制和修正。模型能力提升后，它仍能绕过辅助功能，直接使用底层能力。
 
-本文记录产品方向。0.8 开发版已经从逐笔绘制、分层修订走到实时观看、原生保存和分层交付。现有 Agent 可选 Python、CLI 或 MCP。具体机制见[架构](ARCHITECTURE.md)，[验收记录](docs/ACCEPTANCE.md)汇总实测和限制。[OpenSpec 工作流](openspec/changes/define-painting-workflow/tasks.md)的九项任务均已通过验证。
+本文记录产品方向。0.9 开发版支持已有 Agent 通过 Python、CLI 或 MCP 逐笔作画、观察、试画、长期改稿和分层交付。具体机制见[架构](ARCHITECTURE.md)，[验收记录](docs/ACCEPTANCE.md)汇总实测和限制。参见[第一阶段工作流](openspec/changes/define-painting-workflow/tasks.md)和[跨会话改稿](openspec/changes/simplify-painting-revisions/tasks.md)。
 
 ## 设计优先级
 
@@ -72,6 +72,8 @@ Agent 能创建、调试、保存并复用自定义笔刷。人类可以导入�
 Klad 是可对照的现有工作流。差异化假设是 Agent 在同等画质下，能用更少的操作和上下文完成读画布、改程序、重跑、精修与交付。比较时允许双方使用各自最合适的脚本和接口。记录重复工作、坐标错误、误改、等待与交互成本，避免用功能数量或单张样图推断工具上限。
 
 [同题自由创作](experiments/reports/SIX_SCENES.md)看自选行为，[同稿收尾](experiments/reports/QUIET_FINISH.md)看提示的影响，[同图铺笔](experiments/reports/BRUSH_LAB.md)看笔刷结果和执行成本。用[盲看画廊](experiments/gallery.html)可以独立判断成图。技术被选用、执行更快、作品更合心意是三个不同问题。
+
+[同稿换人](experiments/reports/LONG_STUDIO.md)、[跨层换光](experiments/reports/NIGHT_SHIFT.md)和[默认工具改浮标](experiments/reports/HARBOR_SIGNALS.md)进一步检验了这种假设。能否按需求交接、找回和换稿，可以从原生笔迹与最终像素核对。记录工具的原始回执长度时，另外看实际进入模型的上下文。当前没有观察到全面的成本优势。
 
 ## 首轮验收愿景
 

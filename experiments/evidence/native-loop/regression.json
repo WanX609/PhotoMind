@@ -1,0 +1,288 @@
+{
+  "python_passed": 503,
+  "rust_passed": 5,
+  "release_exhaustive_passed": 1,
+  "run": "scripts/check.ps1 -Offline -Benchmarks",
+  "system": {
+    "cpu": "Intel(R) Core(TM) i9-14900HX",
+    "logical_cpus": 32,
+    "system": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.14",
+    "rayon_threads": "8",
+    "sqlite": "3.53.1",
+    "numpy": "2.5.5",
+    "impasto": "0.9.0",
+    "rounds": 3
+  },
+  "medians": {
+    "bench": {
+      "1k": {
+        "record_ms": 3.356,
+        "render_ms": 9.378,
+        "batch_read_ms": 0.097,
+        "point_read_ms": 0.951,
+        "batch_read_calls": 1,
+        "scalar_read_calls": 1000,
+        "read_bytes": 4000,
+        "save_ms": 9.744,
+        "file_bytes": 94208,
+        "change_ms": 0.251,
+        "local_ms": 0.328,
+        "full_ms": 9.661,
+        "changed_pixels": 80,
+        "resave_ms": 4.888,
+        "growth_bytes": 12288,
+        "open_ms": 4.862,
+        "replace_ms": 3.284,
+        "replace_render_ms": 10.508,
+        "replace_save_ms": 7.156,
+        "replace_growth_bytes": 65536,
+        "marks": 1000,
+        "peak_mib": 114.5
+      },
+      "10k": {
+        "record_ms": 31.206,
+        "render_ms": 61.388,
+        "batch_read_ms": 0.428,
+        "point_read_ms": 9.422,
+        "batch_read_calls": 1,
+        "scalar_read_calls": 10000,
+        "read_bytes": 40000,
+        "save_ms": 35.355,
+        "file_bytes": 684032,
+        "change_ms": 0.308,
+        "local_ms": 0.673,
+        "full_ms": 61.682,
+        "changed_pixels": 38,
+        "resave_ms": 5.69,
+        "growth_bytes": 12288,
+        "open_ms": 38.704,
+        "replace_ms": 31.03,
+        "replace_render_ms": 65.055,
+        "replace_save_ms": 34.467,
+        "replace_growth_bytes": 655360,
+        "marks": 10000,
+        "peak_mib": 132.7
+      },
+      "100k": {
+        "record_ms": 337.54,
+        "render_ms": 566.456,
+        "batch_read_ms": 4.299,
+        "point_read_ms": 98.869,
+        "batch_read_calls": 1,
+        "scalar_read_calls": 100000,
+        "read_bytes": 400000,
+        "save_ms": 296.931,
+        "file_bytes": 6537216,
+        "change_ms": 0.428,
+        "local_ms": 1.447,
+        "full_ms": 562.444,
+        "changed_pixels": 9,
+        "resave_ms": 11.072,
+        "growth_bytes": 40960,
+        "open_ms": 386.608,
+        "replace_ms": 352.564,
+        "replace_render_ms": 595.161,
+        "replace_save_ms": 292.898,
+        "replace_growth_bytes": 6504448,
+        "marks": 100000,
+        "peak_mib": 301.9
+      },
+      "selected": {
+        "marks": 10000,
+        "render_ms": 176.569,
+        "paint_calls": 1,
+        "peak_mib": 104.9
+      },
+      "detail": {
+        "selection_ms": 3.52,
+        "selection_marks": 25,
+        "selection_pixels": 2474,
+        "selection_outside": 0,
+        "repeat_ms": 2.744,
+        "repeat_marks": 25,
+        "repeat_pixels": 2474,
+        "repeat_outside": 0,
+        "peak_mib": 95.0
+      },
+      "overpaint-100k": {
+        "plan_and_record_ms": 836.316,
+        "marks": 100000,
+        "render_ms": 930.5,
+        "paint_calls": 1,
+        "save_ms": 494.864,
+        "file_bytes": 14991360,
+        "open_ms": 437.025,
+        "redo_render_ms": 921.77,
+        "peak_mib": 260.2
+      },
+      "trial": {
+        "fork_ms": 0.059,
+        "change_ms": 0.429,
+        "preview_ms": 1.463,
+        "stage_ms": 299.241,
+        "file_bytes": 6578176,
+        "saved_accept_ms": 67.686,
+        "memory_accept_ms": 0.025,
+        "memory_render_ms": 1.502,
+        "saved_render_ms": 1.533,
+        "peak_mib": 159.3
+      },
+      "feedback": {
+        "fixed_paint_calls": 1,
+        "fixed_ms": 48.359,
+        "live_paint_calls": 1000,
+        "live_ms": 116.019,
+        "peak_mib": 67.2
+      },
+      "feedback-10k": {
+        "fixed_paint_calls": 1,
+        "fixed_ms": 449.295,
+        "live_paint_calls": 10000,
+        "live_ms": 1181.703,
+        "peak_mib": 73.1
+      },
+      "crown": {
+        "sample_ms": 0.781,
+        "dense_ms": 206.181,
+        "replace_record_ms": 9.252,
+        "replace_render_ms": 120.643,
+        "native_paint_calls": 2,
+        "marks": 2002,
+        "altered_lower_layers": 0,
+        "save_ms": 22.334,
+        "reopen_ms": 17.16,
+        "png_ms": 34.339,
+        "peak_mib": 111.6
+      },
+      "wide-brush": {
+        "render_ms": 52.594,
+        "dabs": 107,
+        "render_peak_mib": 96.5,
+        "painted_pixels": 1237037,
+        "peak_mib": 100.3
+      },
+      "4k-serial": {
+        "compose_ms": 234.8,
+        "cached_mib": 540.5,
+        "crop_ms": 7.141,
+        "export_pixels_ms": 117.951,
+        "full_rgba_bytes": 67108864,
+        "peak_mib": 496.0
+      },
+      "4k-parallel": {
+        "compose_ms": 223.066,
+        "cached_mib": 540.5,
+        "crop_ms": 1.979,
+        "export_pixels_ms": 26.887,
+        "full_rgba_bytes": 67108864,
+        "peak_mib": 496.0
+      },
+      "8k-sparse": {
+        "compose_ms": 118.819,
+        "cached_mib": 85.75,
+        "crop_ms": 1.573,
+        "peak_mib": 168.5
+      },
+      "8k-full": {
+        "compose_ms": 609.222,
+        "cached_mib": 1052.5,
+        "crop_ms": 2.109,
+        "strip_read_and_hash_ms": 248.092,
+        "full_rgba_bytes": 268435456,
+        "peak_mib": 1173.4
+      },
+      "tile-64": {
+        "compose_ms": 129.609,
+        "cached_mib": 79.06,
+        "crop_ms": 1.632,
+        "peak_mib": 159.6
+      },
+      "tile-128": {
+        "compose_ms": 118.31,
+        "cached_mib": 85.75,
+        "crop_ms": 1.49,
+        "peak_mib": 168.3
+      },
+      "tile-256": {
+        "compose_ms": 119.584,
+        "cached_mib": 96.0,
+        "crop_ms": 1.665,
+        "peak_mib": 182.9
+      }
+    },
+    "handoff": {
+      "off": {
+        "setup_ms": 0.001,
+        "sample_and_draw_ms": 98.566,
+        "replace_ms": 70.818,
+        "save_reopen_redo_ms": 72.072,
+        "png_ms": 181.5,
+        "psd_ms": 48.847,
+        "total_ms": 475.009,
+        "peak_working_set_mib": 129.7,
+        "native_paint_calls": 12,
+        "sample_many_calls": 2,
+        "sample_bytes": 20000,
+        "psd_bytes": 3664386,
+        "file_bytes": 581632,
+        "viewer_drain_and_verify_ms": 0.003,
+        "viewer_requests": 0
+      },
+      "live": {
+        "setup_ms": 28.486,
+        "sample_and_draw_ms": 97.314,
+        "replace_ms": 73.094,
+        "save_reopen_redo_ms": 74.945,
+        "png_ms": 179.305,
+        "psd_ms": 48.917,
+        "total_ms": 484.947,
+        "peak_working_set_mib": 169.3,
+        "native_paint_calls": 12,
+        "sample_many_calls": 2,
+        "sample_bytes": 20000,
+        "psd_bytes": 3664386,
+        "file_bytes": 581632,
+        "viewer_drain_and_verify_ms": 112.809,
+        "viewer_requests": 2
+      },
+      "slow": {
+        "setup_ms": 26.432,
+        "sample_and_draw_ms": 97.326,
+        "replace_ms": 74.506,
+        "save_reopen_redo_ms": 74.685,
+        "png_ms": 186.796,
+        "psd_ms": 48.99,
+        "total_ms": 497.556,
+        "peak_working_set_mib": 168.4,
+        "native_paint_calls": 12,
+        "sample_many_calls": 2,
+        "sample_bytes": 20000,
+        "psd_bytes": 3664386,
+        "file_bytes": 581632,
+        "viewer_drain_and_verify_ms": 93.396,
+        "viewer_requests": 2
+      }
+    },
+    "transfer": {
+      "dense": {
+        "read_ms": 5.391,
+        "thumbs_ms": 565.686,
+        "preview_peak_mib": 316.8,
+        "preview_ms": 92.053,
+        "psd_ms": 359.935,
+        "ora_ms": 473.936,
+        "peak_mib": 373.7
+      },
+      "sparse": {
+        "read_ms": 12.0,
+        "thumbs_ms": 105.778,
+        "preview_peak_mib": 134.9,
+        "preview_ms": 82.732,
+        "psd_ms": 214.273,
+        "ora_ms": 218.293,
+        "peak_mib": 284.6
+      }
+    }
+  }
+}

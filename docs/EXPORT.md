@@ -1,5 +1,7 @@
 # 交付成图与可编辑文件
 
+[0.9 独立读取复验](../experiments/evidence/native-loop/wheel.json)使用站台和浮标两份真实工程，核对 12 层与 5 层的名称、内嵌预览及单层显隐。两份 PSD 和 ORA 的内嵌预览都与原图一致。psd-tools 重合成站台时每通道平均绝对差 3.39，最大 74。下文的 Photoshop 测量来自之前的样图。
+
 继续逐笔修改请交付 `.impasto`。给 Photoshop 或其他绘图软件接手时，一并交付分层 PSD 和用来核对外观的 PNG。可直接试用同一版的[原生工程](../gallery/canopy.impasto)、[分层 PSD](../gallery/canopy.psd)与[合成图](../gallery/canopy.png)。
 
 ```python

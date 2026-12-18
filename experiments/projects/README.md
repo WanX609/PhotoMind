@@ -6,6 +6,7 @@
 
 |本机压缩包|可接着做什么|
 |---|---|
+|`native-loop.zip`|[两份交付样稿](../reports/NATIVE_LOOP.md)。站台和浮标的原生文件、PNG、分层 PSD、ORA 及冷暖光候选，附换光例子|
 |`long-studio.zip`|[三种题材](../reports/LONG_STUDIO.md)的第三稿接手、六轮重绘和同稿对照|
 |`long-studio-review.zip`|仅含[同步对照页](../GUIDE.md#六轮原图同步对照)和 62 张去重后的原始 PNG。解压后用浏览器打开 index.html|
 |`harbor-signals.zip`|[同一组 180 笔的 MCP 接手](../reports/HARBOR_SIGNALS.md)。两个 art 文件夹中是金黄稿，撤销一次可回到有飞鸟的湖蓝稿|

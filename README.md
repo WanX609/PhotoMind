@@ -12,6 +12,8 @@
 
 **0.9 开发版** · Rust CPU 画笔与分块合成 · Python SDK · SQLite 原生工程 · [命令行和 MCP](docs/INTEGRATION.md) · [实时观看与回放](docs/VIEWER.md) · [分层 PSD、ORA 与成图交付](docs/EXPORT.md)。[查看整体验收结果](docs/ACCEPTANCE.md)。当前开发仓库为私密仓库。
 
+本机可从[可编辑实验包](experiments/projects/README.md)的 `native-loop.zip` 接手站台和港湾。想先看原尺寸过程，用[六轮同步盲看页](experiments/GUIDE.md#六轮原图同步对照)，按住 B 切到上一稿。
+
 | 板绘 · [海岬](gallery/headland.impasto) | 油画 · [蓝釉与柑橘](gallery/citrus.impasto) | 日系插画 · [末班渡轮](gallery/summer.impasto) |
 |---|---|---|
 | ![海边的灯塔](gallery/headland.png) | ![静物](gallery/citrus.png) | ![海风中的人物](gallery/summer.png) |
