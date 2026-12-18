@@ -106,6 +106,13 @@ async def check(process):
             return json.loads(text), images
 
         info, _ = await call("info", project=project.name)
+        fragment = {"project": project.name, "box": [96, 20, 186, 82]}
+        _, crop = await call("preview", revision=info["revision"], **fragment)
+        with Image.open(io.BytesIO(crop[0])) as region:
+            np.testing.assert_array_equal(
+                np.asarray(region.convert("RGBA")),
+                Canvas.open(project).read(tuple(fragment["box"])),
+            )
         first, images = await call(
             "apply",
             project=project.name,
@@ -142,7 +149,6 @@ async def check(process):
                 "params": {"path": [[110, 49], [142, 59], [172, 46]]},
             }
         ]
-        fragment = {"project": project.name, "box": [96, 20, 186, 82]}
         proposal, trial = await call(
             "preview", revision=first["revision"], actions={"try": action}, **fragment
         )
@@ -165,6 +171,11 @@ async def check(process):
         mcp = tomllib.loads(argv[3])["mcp_servers"]["photomind"]
         assert mcp == {"command": params.command, "args": params.args}
         print("Codex launch scoped to this project, prompt omitted", flush=True)
+    assert report["view"] == {
+        "project": project.name,
+        "revision": info["revision"],
+        "box": fragment["box"],
+    }
     assert report["agentRevision"] == first["revision"] and list(color) == report["agentColor"]
     original = Canvas.open(project)
     local = Canvas.open(project.with_name("手工副本.impasto"))

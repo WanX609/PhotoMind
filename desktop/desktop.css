@@ -17,8 +17,16 @@
 }
 @keyframes turn { to { transform:rotate(360deg) } }
 @media(prefers-reduced-motion:reduce){.progressNote:before{animation:none}}
-#dialog .handoff, #dialog .mcp textarea { min-height:152px; font-size:13px; line-height:1.65; resize:vertical }
-.mcp { margin-top:14px; font-size:13px }
+#dialog .handoff, #dialog .mcp textarea { font-size:13px; line-height:1.65; resize:vertical }
+.briefHead { display:flex; align-items:center; margin:10px 0 4px; font-size:12px }
+#dialog .briefHead label { margin:0; color:var(--ink); font-weight:500 }
+.briefHead button { font-size:12px; padding:5px 7px; color:var(--soft); margin-right:-7px }
+#dialog .handoff { height:clamp(86px,12vh,118px); min-height:76px; overflow-wrap:anywhere }
+#dialog .mcp textarea { min-height:152px }
+#shareOriginal summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#shareOriginal summary span { color:var(--soft); font-size:12px; margin-left:6px }
+.briefHead button[aria-pressed=true] { color:var(--white) }
+.mcp { margin-top:10px; font-size:13px }
 .mcp summary, #techBody summary { color:var(--ink); padding:7px 0; cursor:pointer }
 #dialog p { overflow-wrap:anywhere; user-select:text }
 #dialog #techError { color:#c06446 }

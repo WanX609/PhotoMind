@@ -112,14 +112,48 @@
   }
   assert(!dirty(p)&&p.revision===revision,'export modified canvas')
   act('handoff')
-  assert($('#copyText').value.includes(p.revision)&&$('#config').value.includes('python.exe'),'handoff')
+  const shortBrief=$('#copyText').value
+  assert(shortBrief.includes(p.revision)&&shortBrief.includes(selected().ref)&&$('#config').value.includes('python.exe'),'handoff')
+  assert(!shortBrief.includes('create')&&!shortBrief.includes('within'),'concise default')
+  log.briefChars=shortBrief.length
+  act('appendGuide')
+  assert($('#copyText').value.startsWith(shortBrief)&&$('#copyText').value.includes(read('guide',baseGuide)),'optional conventions')
+  act('appendGuide')
+  assert($('#copyText').value===shortBrief,'remove conventions')
+  act('dismiss')
+  setTool('select')
+  v.setPointerCapture=()=>{}
+  event('pointerdown',186,82);event('pointermove',96,20);event('pointerup',96,20)
+  v.setPointerCapture=grab
+  $('#cmd').value='在框里补两只海鸥，保留水面的笔触。'
+  $('#cmd').dispatchEvent(new Event('input'))
+  submit()
+  const brief=$('#copyText').value
+  log.view=JSON.parse(brief.split('\n')[1].slice('PhotoMind '.length))
+  assert(brief.startsWith($('#cmd').value)&&brief.includes('within')&&log.view.box.join()==='96,20,186,82','region and instruction')
+  assert(log.view.revision===revision&&log.view.project==='舟与海.impasto','saved version')
   $('#clientFormat').value='codex';$('#clientFormat').dispatchEvent(new Event('change'))
   assert($('#config').value.startsWith('[mcp_servers.photomind]'),'Codex format')
   const launch=$('button[data-act="openClient:codex"]')
   log.canLaunchCodex=!!launch
   await capture('handoff')
+  const task=$('#briefTask')
+  assert(!$('#shareOriginal').open&&task.value===$('#cmd').value,'task stays legible')
+  task.value='SHOULD_NOT_APPEAR_IN_ARGV'
+  task.dispatchEvent(new Event('input'))
+  assert($('#copyText').value.startsWith(task.value),'changed task missing from brief')
+  const systemCopy=document.execCommand
+  let selectedText=''
+  document.execCommand=command=>{
+   const field=document.activeElement
+   if(command!=='copy'||field.id!=='copyText')return false
+   selectedText=field.value.slice(field.selectionStart,field.selectionEnd)
+   return true
+  }
+  try{act('copyText')}finally{document.execCommand=systemCopy}
+  assert(selectedText===$('#copyText').value&&!$('#shareOriginal').open,'copy complete brief')
+  setTool('pen')
   if(launch){
-   $('#copyText').value='SHOULD_NOT_APPEAR_IN_ARGV'
    launch.click()
    await wait(()=>!dialog.open,'prepare local agent')
   }else act('dismiss')

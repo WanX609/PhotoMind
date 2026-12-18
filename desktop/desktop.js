@@ -505,25 +505,51 @@ globalThis.photoMind=(()=>{
   }catch(e){el.disabled=false;$('#shareNote').textContent=e.message}
  }
  function handoff(p){
+  if(!idle(p)){toast('请等当前编辑完成后再交接');return}
   if(p.external){reportExternal(p);return}
   if(!p.path||dirty(p)){
    modal('交给 Agent','<p>请先保存当前版本，Agent 才能打开同一份原生工程继续绘制。</p>',ok('saveShare','保存并继续'))
    return
   }
   const title=p.path.split(/[\\/]/).at(-1)
-  const text=[p.cmd?.trim(),`在 PhotoMind 工作区继续编辑 ${title}。当前版本 ${p.revision}。`,
-   read('guide',baseGuide)].filter(Boolean).join('\n\n')
+  const layer=p.layers.find(l=>l.id===p.sel)
+  const view={project:title,revision:p.revision}
+  if(p.rect)view.box=clip(p)
+  const guide=read('guide',baseGuide).trim()
+  const context=['PhotoMind '+JSON.stringify(view),
+   layer&&'选中层 '+JSON.stringify(layer.name.slice(0,48))+' · '+layer.ref,
+   p.rect&&'仅改选区时，apply 的 within 取上述 box。'].filter(Boolean).join('\n')
+  const summary=[title,layer&&layer.name,p.rect&&`选区 ${p.rect[2]} × ${p.rect[3]} px`].filter(Boolean).join(' · ')
   const supported=(host.clients||[]).filter(k=>clientNames[k])
   const target=supported.find(k=>clientNames[k]===provider)??supported.find(k=>k==='codex')??supported[0]
   const agent=provider==='Codex'?'codex':'json'
   const launch=target?ok('openClient:'+target,'复制并打开 '+clientNames[target]):''
-  modal('交给 Agent',`<p>工作目录 · ${esc(folder(p))}</p><textarea class="field handoff" id="copyText" aria-label="交接指令">${esc(text)}</textarea>
+  modal('交给 Agent',`<p>工作目录 · ${esc(folder(p))}</p>
+   <div class="briefHead"><label for="briefTask">编辑任务</label><i class="spacer"></i>${guide?'<button data-act="appendGuide" aria-pressed="false">附加工程约定</button>':''}</div>
+   <textarea class="field handoff" id="briefTask" placeholder="希望 Agent 修改哪些地方？">${esc(p.cmd||'')}</textarea>
+   <details class="mcp" id="shareOriginal"><summary>交接原文 <span title="${esc(summary)}">${esc(summary)}</span></summary>
+    <textarea id="copyText" class="field" readonly aria-label="将复制的完整交接指令"></textarea>
+   </details>
    <details class="mcp"><summary>本机 MCP 配置</summary>
    <label class="row">格式<select id="clientFormat"><option value="json">通用 JSON</option><option value="codex">Codex · TOML</option></select></label>
    <textarea class="field" id="config" readonly>${esc(configText(p,agent))}</textarea>
    <button data-act="copyConfig" class="chip">复制配置</button></details>
    <p id="shareNote">${launch?'本次打开会自动带上绘画工具。请在终端粘贴指令，确认后发送。':'请将 MCP 配置和指令复制给已有的 Agent。'}工程保存后，未修改的画布会自动刷新。</p>`,
    launch?'<button data-act="copyText">仅复制指令</button>'+launch:ok('copyText','复制交接指令'))
+  const task=$('#briefTask'),add=$('[data-act="appendGuide"]')
+  const update=()=>{
+   const full=add?.getAttribute('aria-pressed')==='true'
+   $('#copyText').value=[task.value.trim(),context,full&&guide].filter(Boolean).join('\n')
+  }
+  task.oninput=update
+  if(add)add.onclick=()=>{
+   const include=add.getAttribute('aria-pressed')==='false'
+   add.setAttribute('aria-pressed',String(include))
+   add.textContent=include?'✓ 已附加工程约定':'附加工程约定'
+   update()
+  }
+  update()
+  if(!task.value)task.focus()
   $('#clientFormat').value=agent
   $('#clientFormat').onchange=e=>{$('#config').value=configText(p,e.target.value)}
  }
@@ -812,6 +838,17 @@ globalThis.photoMind=(()=>{
    case 'takeBrush':takeBrush(p);break
    case 'pickSaved':takeBrush(p,p.pens[+arg]);break
    case 'handoff':handoff(p);break
+   case 'copyText':{
+    const original=$('#shareOriginal')
+    if(!original)return false
+    const expanded=original.open
+    original.open=true
+    $('#copyText').select()
+    if(document.execCommand('copy')){
+     original.open=expanded;el.focus();el.textContent='已复制'
+    }else el.textContent='请按 Ctrl C'
+    break
+   }
    case 'openClient':openClient(p,arg,el);break
    case 'saveShare':dialog.close();saveProject(p).then(ok=>{if(ok&&current===p&&!dirty(p))handoff(p)});break
    case 'save':case 'saveAs':dialog.close();saveProject(p,a==='saveAs');break
