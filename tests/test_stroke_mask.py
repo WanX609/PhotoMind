@@ -7,6 +7,39 @@ from impasto._native import Surface
 from impasto.model import stroke_op
 
 
+@pytest.mark.parametrize("preset", ["pencil", "loaded_oil", "wash", "wet_push", "eraser"])
+@pytest.mark.parametrize("tile,mask", [(32, True), (128, False)])
+def test_parallel_batches_match_serial_and_count_crossings_once(preset, tile, mask):
+    w, h = 353, 308
+    box = (0, 0, w, h)
+    rng = np.random.default_rng(512)
+    selection = rng.integers(0, 256, (h, w), dtype="u1").tobytes() if mask else None
+    brush = Brush.preset(preset)
+    records = b"".join(
+        stroke_op(
+            [(x, y), (x + 18, y - 9), (x + 45, y + 33)] if i % 19 else [(-8, -4), (380, 330)],
+            brush=brush,
+            size=6 + i % 12,
+            color_value=(i, 101, 190, 80 + i),
+            seed=i,
+        ).data
+        for i, (x, y) in enumerate(rng.integers((-60, -30), (w, h), (120, 2)))
+    )
+    source = Surface(w, h, tile)
+    source.ramp((0, 0), (w, h), (91, 17, 24, 199), (42, 77, 32, 121), False, False)
+    source.set_clip((17, 15, 323, 298))
+
+    def render(parallel):
+        dest = source.fork()
+        count = dest.paint(
+            brush.settings(), records, brush.tip, True, brush.texture, selection, parallel
+        )
+        return count, dest.read(box, True, False)
+
+    assert len(records) > 8192
+    assert render(True) == render(False)
+
+
 @pytest.mark.parametrize("tile", [32, 128])
 @pytest.mark.parametrize("preset", ["loaded_oil", "wash", "pencil", "wet_push", "eraser"])
 def test_repeated_feather_per_mark_matches_fork_and_restrict(preset, tile):

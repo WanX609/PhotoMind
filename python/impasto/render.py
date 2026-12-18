@@ -122,7 +122,13 @@ class Renderer:
                 marks = list(group)
                 records = b"".join(op.data for op in marks)
                 self.stats["dabs"] += s.paint(
-                    brush.settings(), records, brush.tip, lock, brush.texture, marks[0].selection
+                    brush.settings(),
+                    records,
+                    brush.tip,
+                    lock,
+                    brush.texture,
+                    marks[0].selection,
+                    self.parallel,
                 )
                 self.stats["operations"] += len(marks)
                 self.stats["paint_calls"] += 1

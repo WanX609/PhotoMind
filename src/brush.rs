@@ -1,6 +1,6 @@
 //! A continuous path produces a single stream of imprints, independent of tile boundaries.
 use crate::color::{blend, decode, lerp, scale, Mode, Pixel, CLEAR};
-use crate::surface::Surface;
+use crate::surface::{Rect, Surface};
 use serde::Deserialize;
 
 #[derive(Deserialize, PartialEq)]
@@ -478,25 +478,19 @@ impl Stroke<'_> {
 
 /// Binary records: point count (u32 LE), size (f32 LE), RGBA8, seed (u32 LE), then points.
 /// A record is independent of input chunking or surrounding strokes.
-pub fn run(
-    s: &mut Surface,
-    b: &Brush,
-    mut buf: &[u8],
-    tip: &[u8],
-    lock: bool,
-    texture: &[u8],
-    selection: Option<&[u8]>,
-) -> Result<usize, String> {
-    b.validate(tip, texture)?;
-    if selection.is_some_and(|mask| mask.len() != s.w * s.h) {
-        return Err("invalid selection".into());
-    }
-    let mut scratch: Vec<Pixel> = Vec::new();
-    let secondary = b
-        .secondary
-        .map(|[r, g, b]| [decode(r), decode(g), decode(b), 1.]);
-    let mut dabs = 0;
-    while !buf.is_empty() {
+// Parse each stored trajectory once. Parallel bands share the original sample bytes.
+struct Path<'a> {
+    data: &'a [u8],
+    area: Rect,
+    length: f32,
+    size: f32,
+    opacity: f32,
+    rgb: Pixel,
+    seed: u32,
+}
+
+impl<'a> Path<'a> {
+    fn read(buf: &mut &'a [u8], s: &Surface, b: &Brush) -> Result<Self, String> {
         if buf.len() < 16 {
             return Err("short stroke header".into());
         }
@@ -505,13 +499,13 @@ pub fn run(
         let opacity = b.opacity * buf[11] as f32 / 255.;
         let rgb = [decode(buf[8]), decode(buf[9]), decode(buf[10]), 1.];
         let seed = u32::from_le_bytes(buf[12..16].try_into().unwrap());
-        buf = &buf[16..];
+        *buf = &buf[16..];
         if n == 0 || n > 1_000_000 || n * POINT_BYTES > buf.len() || !(0.01..=4096.).contains(&size)
         {
             return Err("invalid stroke length or diameter".into());
         }
         let (data, tail) = buf.split_at(n * POINT_BYTES);
-        buf = tail;
+        *buf = tail;
         let first = point(data);
         let mut last = first;
         let mut length = 0.;
@@ -544,9 +538,56 @@ pub fn run(
             (r + pad).ceil() as usize,
             (bot + pad).ceil() as usize,
         ));
+        Ok(Self {
+            data,
+            area: (x0, y0, x1, y1),
+            length,
+            size,
+            opacity,
+            rgb,
+            seed,
+        })
+    }
+}
+
+pub struct Batch<'a> {
+    pub brush: &'a Brush,
+    pub tip: &'a [u8],
+    pub lock: bool,
+    pub texture: &'a [u8],
+    pub selection: Option<&'a [u8]>,
+}
+
+impl Batch<'_> {
+    fn paint(
+        &self,
+        s: &mut Surface,
+        path: &Path<'_>,
+        secondary: Option<Pixel>,
+        scratch: &mut Vec<Pixel>,
+    ) -> usize {
+        let Self {
+            brush: b,
+            tip,
+            lock,
+            texture,
+            selection,
+        } = *self;
+        let Path {
+            data,
+            area,
+            length,
+            size,
+            opacity,
+            rgb,
+            seed,
+        } = *path;
+        let (x0, y0, x1, y1) = s.bounds(area);
         if x0 >= x1 || y0 >= y1 || opacity == 0. {
-            continue;
+            return 0;
         }
+        let first = point(data);
+        let n = data.len() / POINT_BYTES;
         // A feathered mask is applied after EACH stroke, including wet pickup.
         // For small marks reuse a contiguous row-major buffer. Bound its
         // size for long diagonals by falling back to the sparse copy-on-write path.
@@ -556,7 +597,7 @@ pub fn run(
             if (x1 - x0) * (y1 - y0) > 65536 {
                 before = Some(s.clone());
             } else {
-                s.capture(area, &mut scratch);
+                s.capture(area, scratch);
             }
         }
         let mut stroke = Stroke {
@@ -630,14 +671,76 @@ pub fn run(
                 });
             }
         }
-        dabs += stroke.count as usize;
+        stroke.count as usize
     }
-    Ok(dabs)
+
+    pub fn run(&self, s: &mut Surface, mut buf: &[u8], parallel: bool) -> Result<usize, String> {
+        let b = self.brush;
+        b.validate(self.tip, self.texture)?;
+        if self.selection.is_some_and(|mask| mask.len() != s.w * s.h) {
+            return Err("invalid selection".into());
+        }
+        let secondary = b
+            .secondary
+            .map(|[r, g, b]| [decode(r), decode(g), decode(b), 1.]);
+        let mut scratch = Vec::new();
+        let mut dabs = 0;
+        // No scheduling for interactive marks. A brush that picks up colour from its
+        // neighbours must see the previous dab, even across row boundaries.
+        if !parallel || b.wet > 0. || buf.len() < 8192 || !s.can_split_rows() {
+            while !buf.is_empty() {
+                let path = Path::read(&mut buf, s, b)?;
+                dabs += self.paint(s, &path, secondary, &mut scratch);
+            }
+            return Ok(dabs);
+        }
+        // Keep preparation bounded independently of the total recording length.
+        let mut paths = Vec::new();
+        while !buf.is_empty() {
+            paths.clear();
+            while !buf.is_empty() && paths.len() < 16384 {
+                let path = Path::read(&mut buf, s, b)?;
+                if path.area.0 < path.area.2 && path.area.1 < path.area.3 && path.opacity != 0. {
+                    paths.push(path);
+                }
+            }
+            if paths.len() < 16 {
+                for path in &paths {
+                    dabs += self.paint(s, path, secondary, &mut scratch);
+                }
+                continue;
+            }
+            dabs += s.parallel_rows(|band| {
+                let mut scratch = Vec::new();
+                let mut count = 0;
+                for path in &paths {
+                    if path.area.1 < band.clip.3 && path.area.3 > band.clip.1 {
+                        let n = self.paint(band, path, secondary, &mut scratch);
+                        // Report a crossing stroke's imprints exactly once.
+                        if path.area.1 >= band.clip.1 {
+                            count += n;
+                        }
+                    }
+                }
+                count
+            });
+        }
+        Ok(dabs)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn batch(brush: &Brush) -> Batch<'_> {
+        Batch {
+            brush,
+            tip: &[],
+            lock: false,
+            texture: &[],
+            selection: None,
+        }
+    }
     fn test_brush() -> Brush {
         Brush {
             shape: Shape::Bristle,
@@ -700,7 +803,7 @@ mod tests {
                 false,
                 false,
             );
-            assert!(run(&mut s, &test_brush(), &example(), &[], false, &[], None).unwrap() > 50);
+            assert!(batch(&test_brush()).run(&mut s, &example(), true).unwrap() > 50);
             let mut out = vec![0; 128 * 128 * 16];
             s.pixels_into(s.clip, true, false, &mut out);
             out
@@ -710,15 +813,8 @@ mod tests {
     #[test]
     fn rejects_truncated_record() {
         let mut s = Surface::empty(8, 8, 16);
-        assert!(run(
-            &mut s,
-            &test_brush(),
-            &example()[..24],
-            &[],
-            false,
-            &[],
-            None
-        )
-        .is_err());
+        assert!(batch(&test_brush())
+            .run(&mut s, &example()[..24], true)
+            .is_err());
     }
 }
