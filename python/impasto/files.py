@@ -1,0 +1,40 @@
+"""Shared file types and atomic publication without loading the painting engine."""
+
+import os
+import tempfile
+from pathlib import Path
+
+FORMATS = {
+    "png": "PNG",
+    "jpg": "JPEG",
+    "jpeg": "JPEG",
+    "webp": "WEBP",
+    "tiff": "TIFF",
+    "tif": "TIFF",
+    "psd": "PSD",
+    "ora": "ORA",
+}
+
+
+def publish(path, write, overwrite):
+    """Publish a finished file. Exclusive creation must also win a concurrent race."""
+    if type(overwrite) is not bool:
+        raise TypeError("overwrite must be bool")
+    if not overwrite and path.exists():
+        raise FileExistsError(f"{path} already exists")
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, suffix=".tmp") as output:
+            temporary = Path(output.name)
+            write(output)
+            output.flush()
+            os.fsync(output.fileno())
+        if overwrite:
+            os.replace(temporary, path)
+        elif os.name == "nt":
+            os.rename(temporary, path)
+        else:
+            os.link(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)

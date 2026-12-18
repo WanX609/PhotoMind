@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 
-from .exporting import publish
+from .files import publish
 
 _MAX_BYTES = 128 * 1024
 _NAME = re.compile(r"[\w-]{1,64}")

@@ -3,27 +3,14 @@
 from __future__ import annotations
 
 import io
-import os
-import tempfile
-import zipfile
 from pathlib import Path
-from xml.etree import ElementTree as ET
 
 from PIL import Image, features
 
+from .files import FORMATS, publish
 from .model import Layer, State, color, uid
 from .render import pixels
 
-FORMATS = {
-    "png": "PNG",
-    "jpg": "JPEG",
-    "jpeg": "JPEG",
-    "webp": "WEBP",
-    "tiff": "TIFF",
-    "tif": "TIFF",
-    "psd": "PSD",
-    "ora": "ORA",
-}
 _ORA_OP = {
     "normal": "src-over",
     "multiply": "multiply",
@@ -256,6 +243,9 @@ def _png(im):
 
 
 def write_ora(plan, file):
+    import zipfile
+    from xml.etree import ElementTree as ET
+
     w, h = plan.size
     root = ET.Element("image", w=str(w), h=str(h), version="0.0.3", name="Impasto")
     with zipfile.ZipFile(file, "w", compression=zipfile.ZIP_STORED) as archive:
@@ -313,27 +303,3 @@ def export(
         raise ValueError("cannot replace an editable project with an export")
     publish(path, lambda output: plan.write(output, quality), overwrite)
     return plan.report
-
-
-def publish(path, write, overwrite):
-    """Publish a finished file. Exclusive creation must also win a concurrent race."""
-    if type(overwrite) is not bool:
-        raise TypeError("overwrite must be bool")
-    if not overwrite and path.exists():
-        raise FileExistsError(f"{path} already exists")
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, suffix=".tmp") as output:
-            temporary = Path(output.name)
-            write(output)
-            output.flush()
-            os.fsync(output.fileno())
-        if overwrite:
-            os.replace(temporary, path)
-        elif os.name == "nt":
-            os.rename(temporary, path)
-        else:
-            os.link(temporary, path)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)

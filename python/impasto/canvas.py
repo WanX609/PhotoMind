@@ -12,7 +12,7 @@ from PIL import Image
 
 from .document import ConflictError, mask_bytes
 from .drawing import Drawing, _box, _brush, _coordinates
-from .exporting import publish
+from .files import publish
 from .focus import Focus
 from .model import Block, Page, point
 from .overpaint import coverage, plan

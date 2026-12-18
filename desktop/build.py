@@ -6,9 +6,11 @@ import hashlib
 import json
 import math
 import os
+import py_compile
 import shutil
 import subprocess
 import sys
+import tempfile
 from importlib.metadata import distribution
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -128,7 +130,34 @@ def package_python():
     )
 
 
-def engine():
+def cache_stdlib(files):
+    """Cache only standard modules used by the startup check, inside the new zip."""
+    binary = f"python{sys.version_info.major}{sys.version_info.minor}"
+    archive = RUNTIME / (binary + ".zip")
+    std = Path(sys.base_prefix) / "Lib"
+    with (
+        ZipFile(archive, "a", compression=ZIP_DEFLATED, compresslevel=2) as out,
+        tempfile.TemporaryDirectory() as tmp,
+    ):
+        sources = set(out.namelist())
+        for path in sorted(set(map(Path, files))):
+            if not path.is_relative_to(archive):
+                continue
+            rel = path.relative_to(archive).as_posix()
+            if rel not in sources or not rel.endswith(".py"):
+                continue
+            # Source and bytecode always ship together in this isolated archive.
+            binary_file = py_compile.compile(
+                str(std / rel),
+                cfile=str(Path(tmp) / "module.pyc"),
+                dfile=rel,
+                doraise=True,
+                invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH,
+            )
+            out.write(binary_file, rel + "c")
+
+
+def engine(*, fresh):
     for source in (ROOT / "python" / "impasto").rglob("*"):
         if (
             source.suffix in (".py", ".pyd", ".html", ".js", ".css")
@@ -137,19 +166,33 @@ def engine():
             copy(source, RUNTIME / source.relative_to(ROOT / "python"))
     for name in ["__init__.py", "engine.py", "playback.py"]:
         copy(HERE / name, RUNTIME / "desktop" / name)
-    subprocess.run(
+    # Cache our mutable files with source hashes, even across same-second --fast builds.
+    for folder in ("impasto", "desktop"):
+        for path in (RUNTIME / folder).rglob("*.py"):
+            py_compile.compile(
+                str(path),
+                doraise=True,
+                invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH,
+            )
+    # The installed app still runs with -B. Only this build step writes dependency caches.
+    loaded = subprocess.check_output(
         [
             RUNTIME / "python.exe",
             "-I",
-            "-B",
             "-X",
             "utf8",
             "-c",
-            "from desktop.engine import Studio; from impasto.mcp_server import build; build('.')",
+            (
+                "import sys,json; from desktop.engine import Studio; import impasto.cli,impasto.storage;"
+                "from impasto.mcp_server import build; build('.');"
+                "print(json.dumps([m.__file__ for m in sys.modules.copy().values() "
+                "if getattr(m,'__file__',None)]))"
+            ),
         ],
         cwd=OUT,
-        check=True,
     )
+    if fresh:
+        cache_stdlib(json.loads(loaded))
 
 
 def assets(refresh):
@@ -272,7 +315,7 @@ def main():
     if not args.fast:
         package_python()
         assets(args.refresh)
-    engine()
+    engine(fresh=not args.fast)
     if not args.assets_only:
         ui()
         if not args.no_restore:

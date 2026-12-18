@@ -7,10 +7,8 @@ import json
 import sys
 from pathlib import Path
 
-from . import ConflictError, ExportError, Viewer, __version__
-from .bridge import Workspace, reference
-from .exporting import FORMATS, publish
-from .guide import guide_topics, painting_guide
+from . import __version__
+from .files import FORMATS, publish
 
 
 def parser():
@@ -271,12 +269,9 @@ def _read_actions(args):
 
 
 def invoke(command, args):
-    ws = Workspace(source="CLI")
-    if command == "reference":
-        return reference(*args["topics"])
-    if command == "technique":
-        return ws.create(f"techniques/{args['name']}.json", actions=_read_actions(args))
     if command == "guide":
+        from .guide import guide_topics, painting_guide
+
         if args.get("list"):
             return {"topics": guide_topics()}
         return {"painting_guide": painting_guide(args.get("topic"))}
@@ -285,7 +280,16 @@ def invoke(command, args):
 
         serve(args["root"], full=args["full"])
         return None
+    from .bridge import Workspace, reference
+
+    ws = Workspace(source="CLI")
+    if command == "reference":
+        return reference(*args["topics"])
+    if command == "technique":
+        return ws.create(f"techniques/{args['name']}.json", actions=_read_actions(args))
     if command == "view":
+        from .viewer import Viewer
+
         with Viewer.watch(ws.path(args.pop("project")), **args) as viewer:
             print(viewer.url, flush=True)
             viewer.wait()
@@ -405,6 +409,8 @@ def main(argv=None):
     except KeyboardInterrupt:
         return 130
     except Exception as exc:  # noqa: BLE001 - serialize SDK and IO failures at the CLI boundary
+        from . import ConflictError, ExportError
+
         error = {"error": type(exc).__name__, "message": str(exc)}
         if isinstance(exc, ExportError):
             error["report"] = exc.report

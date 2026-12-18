@@ -16,7 +16,7 @@ import numpy as np
 from .brush import PRESETS, Brush
 from .canvas import Canvas, _box
 from .document import ConflictError
-from .exporting import FORMATS
+from .files import FORMATS
 from .focus import Focus
 from .geometry import path as sample_path
 from .guide import guide_topics, painting_guide
