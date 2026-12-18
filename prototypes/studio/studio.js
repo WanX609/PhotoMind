@@ -143,7 +143,7 @@ function home(){
   current.draft=input.value
   $('.composer .send').disabled=!input.value.trim()
   input.style.height='auto'
-  input.style.height=Math.min(112,input.scrollHeight)+'px'
+  input.style.height=input.scrollHeight+'px'
  }
  input.oninput()
  const observer=new ResizeObserver(entries=>{
