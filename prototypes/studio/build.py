@@ -114,5 +114,5 @@ if __name__ == "__main__":
     for name in ["studio.css", "icons.js", "studio.js"]:
         source = (HERE / name).read_text(encoding="utf8")
         page = page.replace("{{" + name + "}}", source)
-    (OUT / "Impasto.html").write_text(page.replace("{{samples}}", data), encoding="utf8")
-    print(OUT / "Impasto.html")
+    (OUT / "PhotoMind.html").write_text(page.replace("{{samples}}", data), encoding="utf8")
+    print(OUT / "PhotoMind.html")
