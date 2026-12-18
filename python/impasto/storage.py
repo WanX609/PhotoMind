@@ -10,6 +10,7 @@ import json
 import os
 import sqlite3
 import struct
+import sys
 import zlib
 from contextlib import closing
 from dataclasses import fields
@@ -34,13 +35,20 @@ def _json(data):
 
 
 def _freeze(v):
-    return tuple(map(_freeze, v)) if isinstance(v, list) else v
+    if isinstance(v, list):
+        return tuple(map(_freeze, v)) if v else ()
+    return v
 
 
 def _hash(kind, data):
     h = sha256(kind.encode())
     h.update(data)
     return h.hexdigest()
+
+
+def _packed_hash(key, data):
+    # A Save As can change the encoding. Bind compressed bytes to their raw digest.
+    return key, sha256(data).digest()
 
 
 def _packed(db, key, kind):
@@ -65,8 +73,7 @@ def _read_blob(db, key, kind):
 def _resources(entries):
     """Record the stored keys, including those of brushes from older encoders."""
     refs = set()
-    for entry in entries:
-        brush, selection, asset = entry[5:8]
+    for _, _, _, _, _, brush, selection, asset, _ in entries:
         if brush:
             refs.add(("brush", brush))
         if selection is not None:
@@ -82,13 +89,14 @@ class _Writer:
         self.known = set()
         self.identities = {}
 
-    def put(self, kind, data):
+    def put(self, kind, data, *, page=None):
         key = _hash(kind, data)
         if key not in self.known:
             if not self.db.execute("SELECT 1 FROM objects WHERE digest=?", (key,)).fetchone():
-                self.db.execute(
-                    "INSERT INTO objects VALUES (?,?,?)", (key, kind, zlib.compress(data, 3))
-                )
+                packed = zlib.compress(data, 3)
+                self.db.execute("INSERT INTO objects VALUES (?,?,?)", (key, kind, packed))
+                if page is not None and len(data) < MAX_BYTES:
+                    page.packed_hash = _packed_hash(key, packed)
             self.known.add(key)
         return key
 
@@ -137,7 +145,7 @@ class _Writer:
             if n:
                 raw.extend(op.data)
         head = _json(entries)
-        page.digest = self.put("page", struct.pack("<I", len(head)) + head + raw)
+        page.digest = self.put("page", struct.pack("<I", len(head)) + head + raw, page=page)
         page.resources = _resources(entries)
         return page.digest
 
@@ -194,10 +202,11 @@ class _Reader:
         self.prior = resident.objects if resident else {}
         self.remaining = resident.budget if resident else 0
         self.verified = {} if self.remaining else None
-        self.shared = {}
-        if reuse is not None and reuse.size == size:
-            self.shared = {
-                page.digest: page
+        if reuse is not None and reuse.size == size and resident is None:
+            # A saved trial usually shares most pages with the canvas. Borrow these
+            # objects only for this read; the canvas owns them, not the MCP cache.
+            self.prior = {
+                ("page", page.digest): (page.packed_hash, page, 0)
                 for layer in reuse._state.nodes.values()
                 for block in layer.blocks
                 for page in block.pages
@@ -207,7 +216,7 @@ class _Reader:
     def get(self, kind, key, decode):
         idx = kind, key
         if idx not in self.cache:
-            if self.verified is not None and kind in ("page", "brush", "asset"):
+            if kind == "page" or (self.verified is not None and kind in ("brush", "asset")):
                 self.cache[idx] = self._verified(idx, decode)
             else:
                 self.cache[idx] = decode(_read_blob(self.db, key, kind))
@@ -218,10 +227,12 @@ class _Reader:
         # Always read this transaction's bytes. A valid manifest, filename, mtime or
         # revision alone would not detect a damaged page or a changed linked mask.
         data = _packed(self.db, key, kind)
-        fingerprint = sha256(data).digest()
+        fingerprint = _packed_hash(key, data)
         entry = self.prior.get(idx)
-        if entry is not None and entry[0] == fingerprint:
-            _, value, cost = entry
+        if entry is not None:
+            previous, value, cost = entry
+            if previous != fingerprint:
+                _unpack(data, key, kind)
             if kind == "page":
                 self._dependencies(value)
         else:
@@ -231,11 +242,14 @@ class _Reader:
             cost = len(raw) + 512
             if kind == "page":
                 cost += 640 * len(value.ops)
-        self.remaining -= cost
-        if self.remaining < 0:
-            self.verified = None
-        elif self.verified is not None:
-            self.verified[idx] = fingerprint, value, cost
+        if kind == "page":
+            value.packed_hash = fingerprint
+        if self.verified is not None:
+            self.remaining -= cost
+            if self.remaining < 0:
+                self.verified = None
+            else:
+                self.verified[idx] = fingerprint, value, cost
         return value
 
     def _dependencies(self, page):
@@ -254,18 +268,16 @@ class _Reader:
         return self.asset(key, self.size[0] * self.size[1])
 
     def page(self, data, digest):
-        # get() has verified this file's page bytes. Also verify every linked resource
-        # in this file before reusing the immutable operations from the live canvas.
-        if digest in self.shared:
-            page = self.shared[digest]
-            self._dependencies(page)
-            return page
         length = struct.unpack_from("<I", data)[0]
         start = 4 + length
         entries = json.loads(data[4:start])
         result = []
+        # Consecutive marks typically share a brush. Resolve its stored key once per run.
+        previous = brush = None
         for key, kind, box, args, lock, bkey, sel, asset, n in entries:
-            brush = self.get("brush", bkey, Brush.unpack) if bkey else None
+            if bkey != previous:
+                brush = self.get("brush", bkey, Brush.unpack) if bkey else None
+                previous = bkey
             args = _freeze(args)
             if not isinstance(n, int) or n < 0 or start + n > len(data):
                 raise ValueError("invalid page length")
@@ -287,7 +299,8 @@ class _Reader:
             else:
                 raise ValueError(f"unknown or invalid operation {kind!r}")
             start += n
-            result.append(Op(key, kind, tuple(box), args, payload, brush, lock, self.mask(sel)))
+            mask = None if sel is None else self.mask(sel)
+            result.append(Op(key, sys.intern(kind), tuple(box), args, payload, brush, lock, mask))
         if start != len(data):
             raise ValueError("trailing page data")
         page = Page(result, digest)

@@ -6,7 +6,7 @@ from contextlib import closing
 
 import numpy as np
 import pytest
-from impasto import Canvas
+from impasto import Canvas, storage
 from impasto.storage import load
 
 
@@ -54,10 +54,16 @@ def test_reuse_only_unchanged_pages_and_persist_independent_copy(tmp_path, reope
 @pytest.mark.parametrize("reopen", [False, True])
 @pytest.mark.parametrize("target", ["page", "brush", "raster", "selection"])
 @pytest.mark.parametrize("damage", ["missing", "corrupt"])
-def test_reuse_verifies_linked_data_before_adoption(tmp_path, target, damage, reopen):
+@pytest.mark.parametrize("warm", [False, True])
+def test_reuse_verifies_linked_data_before_adoption(tmp_path, target, damage, reopen, warm):
     c, path, pigment, _ = candidate(tmp_path, reopen=reopen)
     original, v = c.read(), c.version
     source = c._state.nodes[pigment].blocks[0].pages[0]
+    if warm:
+        load(Canvas, path, reuse=c)
+        assert source.packed_hash is not None
+    else:
+        source.packed_hash = None
     key = source.digest
     kind = target
     with closing(sqlite3.connect(path)) as db, db:
@@ -78,3 +84,48 @@ def test_reuse_verifies_linked_data_before_adoption(tmp_path, target, damage, re
     with pytest.raises(ValueError, match=f"{damage} {kind}"):
         c.accept(path, choice="cold")
     assert c.version == v and np.array_equal(c.read(), original)
+
+
+@pytest.mark.parametrize("reopen", [False, True])
+def test_switch_revalidates_new_encodings_only_once(tmp_path, monkeypatch, reopen):
+    c, path, pigment, _ = candidate(tmp_path, reopen=reopen)
+    page = c._state.nodes[pigment].blocks[0].pages[0]
+    unpack = storage._unpack
+    decoded = []
+
+    def trace(data, key, kind):
+        if key == page.digest:
+            decoded.append(key)
+        return unpack(data, key, kind)
+
+    monkeypatch.setattr(storage, "_unpack", trace)
+    c.accept(path, choice="cold")
+    assert not decoded
+    c.accept(path, choice="warm", replace="cold")
+    assert not decoded
+    with closing(sqlite3.connect(path)) as db, db:
+        (raw,) = db.execute("SELECT data FROM objects WHERE digest=?", (page.digest,)).fetchone()
+        encoded = zlib.compress(zlib.decompress(raw), 0)
+        assert encoded != raw
+        db.execute("UPDATE objects SET data=? WHERE digest=?", (encoded, page.digest))
+    c.accept(path, choice="cold", replace="warm")
+    assert decoded == [page.digest]
+    c.accept(path, choice="warm", replace="cold")
+    assert decoded == [page.digest]
+    assert c._state.nodes[pigment].blocks[0].pages[0] is page
+
+
+def test_shared_brush_run_resets_at_shapes_and_other_brushes(tmp_path):
+    c = Canvas(128, 90)
+    with c.edit("ink and oil"):
+        first = c.stroke([(8, 20), (110, 25)], "red", 10, brush="ink")
+        c.stroke([(8, 35), (110, 35)], "red", 10, brush="ink")
+        shape = c.ellipse(50, 50, 15, 18, "blue")
+        oil = c.stroke([(8, 53), (110, 53)], "green", 10, brush="ridged_oil")
+        last = c.stroke([(8, 68), (110, 68)], "red", 10, brush="ink")
+    path = tmp_path / "mixed.impasto"
+    c.save(path)
+    reopened = Canvas.open(path)
+    for key in (first, shape, oil, last):
+        assert reopened.inspect(key) == c.inspect(key)
+    np.testing.assert_array_equal(reopened.read(linear=True), c.read(linear=True))

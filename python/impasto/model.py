@@ -158,7 +158,15 @@ _BOX = struct.Struct("<iiii")
 class Page:
     """Shared run of immutable marks. Its optional digest describes the exact persisted data."""
 
-    __slots__ = ("_bounds", "digest", "lookup", "ops", "reads_neighbors", "resources")
+    __slots__ = (
+        "_bounds",
+        "digest",
+        "lookup",
+        "ops",
+        "packed_hash",
+        "reads_neighbors",
+        "resources",
+    )
 
     def __init__(self, ops, digest=None):
         self.ops = tuple(ops)
@@ -174,6 +182,7 @@ class Page:
         self.digest = digest
         # Dependencies of the exact serialized page, populated by the storage codec.
         self.resources = None
+        self.packed_hash = None
 
     def within(self, box):
         if self._bounds is not None:
