@@ -60,6 +60,20 @@ impl Surface {
     fn fork(&self) -> Self {
         self.clone()
     }
+    /// Share only tiles intersecting a read window. Preserve canvas coordinates so
+    /// existing masks and group blending still address exactly the same pixels.
+    fn window_tiles(&self, area: Rect) -> PyResult<Self> {
+        check(valid(self, area), "invalid tile window")?;
+        let mut out = Self::empty(self.w, self.h, self.side);
+        let first = area.0 / self.side;
+        let end = area.2.div_ceil(self.side);
+        for row in area.1 / self.side..area.3.div_ceil(self.side) {
+            let start = row * self.cols + first;
+            let stop = row * self.cols + end;
+            out.tiles[start..stop].clone_from_slice(&self.tiles[start..stop]);
+        }
+        Ok(out)
+    }
     fn tile_count(&self) -> usize {
         self.allocated()
     }

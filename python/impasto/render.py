@@ -225,7 +225,7 @@ class Renderer:
             self.cache.popitem(last=False)
         return s
 
-    def draw(self, state: State, source=None, point=None, *, committed=False):
+    def draw(self, state: State, source=None, point=None, *, committed=False, window=None):
         # Only a committed state is immutable. During an edit the same object can
         # change after each call, so it must never be a composite-cache key.
         if committed and source is None and self.composite is not None:
@@ -235,8 +235,22 @@ class Renderer:
                 return image.one(*point) if point is not None else image.fork()
         self.composite = None
 
-        if point is not None and any(n.adjustment for n in state.nodes.values()):
-            return self.draw(state, source, committed=committed).one(*point)
+        # A layer is always replayed in full, including wet paint and filters.
+        # Restrict only the pointwise compositing step. Adjustment layers can
+        # depend on distant pixels (contrast, blur), so keep their full context.
+        parallel = self.parallel
+        if window is not None or point is not None:
+            if any(n.adjustment for n in state.nodes.values()):
+                if point is not None:
+                    return self.draw(state, source, committed=committed).one(*point)
+                window = None
+            elif window is not None:
+                x, y, r, b = window
+                area = (r - x) * (b - y)
+                if area * 2 >= self.size[0] * self.size[1]:
+                    window = None
+                elif area < 4 * self.size[2] ** 2:
+                    parallel = False
 
         def render_layer(node):
             raw = self.layer(node) if node.children is None else stack(node.children)
@@ -247,6 +261,8 @@ class Renderer:
                 if mask:
                     offset = point[1] * self.size[0] + point[0]
                     mask = mask[offset : offset + 1]
+            elif window is not None and node.children is None:
+                raw = raw.window_tiles(window)
             if node.mask is not None or node.opacity != 1:
                 raw = raw.fork()
                 raw.mask(mask, node.opacity)
@@ -282,18 +298,21 @@ class Renderer:
                     while i < len(ids) and state.nodes[ids[i]].clip:
                         overlay = state.nodes[ids[i]]
                         if overlay.visible:
-                            base.composite(
-                                render_layer(overlay), 1, overlay.mode, self.parallel, True
-                            )
+                            base.composite(render_layer(overlay), 1, overlay.mode, parallel, True)
                         i += 1
-                combined.composite(base, 1, node.mode, self.parallel)
+                combined.composite(base, 1, node.mode, parallel)
             return combined
 
-        if source is not None:
-            return render_layer(state.nodes[source]).fork()
-        combined = stack(state.roots)
+        try:
+            if source is not None:
+                return render_layer(state.nodes[source]).fork()
+            combined = stack(state.roots)
+        finally:
+            # Break the mutual closure so closed editors promptly release large tile caches.
+            stack = None
         if (
             committed
+            and window is None
             and point is None
             and len(state.nodes) > 1
             and self.cached_bytes + combined.tile_count() * self.size[2] ** 2 * 16 <= self.budget

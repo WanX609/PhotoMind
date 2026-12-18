@@ -848,6 +848,11 @@ class Canvas(Drawing):
         Subsequent wet strokes, filters, masks and occlusion
         are evaluated normally. An omitted mark can have no effect on the final image.
         """
+        return self._snapshot(None, layer, revision, without, only)
+
+    def _snapshot(self, window, layer, revision, without, only):
+        # Only read/image may consume a windowed result. A public snapshot or
+        # view can be sampled anywhere later, so it always retains all tiles.
         if only is not None and without is not None:
             raise ValueError("choose only or without")
         if layer is not None:
@@ -871,7 +876,7 @@ class Canvas(Drawing):
                 node.blocks = [Block(tuple(keep))] if keep else []
             if wanted:
                 raise KeyError(f"unknown operations {sorted(wanted)!r}")
-        surface = self._renderer.draw(state, layer, committed=committed)
+        surface = self._renderer.draw(state, layer, committed=committed, window=window)
         return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
 
     def view(self, box=None, *, size=None, layer=None, revision=None, without=None, only=None):
@@ -882,9 +887,8 @@ class Canvas(Drawing):
 
     def read(self, box=None, *, linear=False, layer=None, revision=None, only=None, without=None):
         """Read RGBA pixels with the same filtering options as image() and sample()."""
-        return self.snapshot(layer=layer, revision=revision, only=only, without=without).read(
-            box, linear=linear
-        )
+        window = _box(box, self.size) if box is not None else None
+        return self._snapshot(window, layer, revision, without, only).read(window, linear=linear)
 
     def sample(self, x, y, *, layer=None, revision=None, without=None, only=None):
         """Read one composited pixel, optionally omitting marks or sampling a past revision."""
@@ -967,8 +971,9 @@ class Canvas(Drawing):
 
     def image(self, box=None, *, layer=None, revision=None, max_side=None, only=None, without=None):
         """Render a crop or full image. For overview, detail and editable paths use focus(box)."""
-        return self.snapshot(layer=layer, revision=revision, only=only, without=without).image(
-            box, max_side=max_side
+        window = _box(box, self.size) if box is not None else None
+        return self._snapshot(window, layer, revision, without, only).image(
+            window, max_side=max_side
         )
 
     def export_info(

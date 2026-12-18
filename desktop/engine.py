@@ -134,6 +134,16 @@ def _new(body):
     return doc
 
 
+def _thumbnail(doc, layer):
+    # At 86px, a full RGBA export and Lanczos resize dominated pen latency.
+    # Use the native, alpha-weighted linear overview even on smaller canvases.
+    snap = doc.snapshot(layer=layer)
+    scale = min(1, 86 / max(doc.size))
+    size = tuple(max(1, round(d * scale)) for d in doc.size)
+    data = snap._surface.overview((0, 0, *doc.size), size, snap.parallel)
+    return Image.frombytes("RGBA", size, data)
+
+
 def _layer_key(node):
     return (tuple(id(b) for b in node.blocks), id(node.mask), node.opacity)
 
@@ -205,7 +215,7 @@ class Session:
                 continue
             keys[ref] = _layer_key(node)
             if force or keys[ref] != prev.get(ref):
-                layer["thumb"] = _png(doc.image(layer=ref, max_side=86))
+                layer["thumb"] = _png(_thumbnail(doc, ref))
         self.thumbs = keys
         if paint:
             result.update(image=doc.image(box), box=box)
@@ -351,8 +361,8 @@ class Studio:
 
     def _register(self, key, doc, path=None, sample=None):
         session = Session(doc, path)
-        result = session.display(cached=sample)
         self._activate(key)
+        result = session.display(cached=sample)
         self.sessions[key] = session
         return result
 
@@ -372,7 +382,11 @@ class Studio:
         body = body or {}
         s = self.sessions.get(key)
         if cmd == "close":
-            self.sessions.pop(key, None)
+            if s:
+                s.doc.clear_cache()
+                self.sessions.pop(key)
+            if self.active == key:
+                self.active = None
             return {}
         if cmd == "new":
             return self._register(key, _new(body))
