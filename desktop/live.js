@@ -3,10 +3,23 @@
 // Read-only view. Incoming pictures never enter an editor's layers, history or undo cursor.
 globalThis.photoMindLive=(()=>{
  let state={enabled:true,selected:0,rows:[]},liveTab=null,epoch=0,tick=0,pending=false,rendered=''
- let queued=false
+ let queued=false,collaboration
+ const client=r=>r?.agent&&r.agent!=='其他 Agent'?r.agent:r?.source
+ const savedAt=r=>r?.savedAt?new Date(r.savedAt).toLocaleTimeString('zh-CN',{hour12:false}):''
+ function syncLock(p){
+  if(!p?.native||!p.path||p.running)return
+  const old=p.writer
+  p.writer=desktop.plugins.collaboration&&state.rows.find(r=>r.connected&&!r.stopped&&r.path?.toLowerCase()===p.path.toLowerCase())?.id||0
+  if(current!==p||!$('#viewport'))return
+  if(p.writer&&gesture)$('#viewport').cancelGesture?.()
+  if(!old&&!p.writer&&!page.classList.contains('externalLock'))return
+  page.classList.toggle('externalLock',!!p.writer)
+  for(const node of $$('.rail,.options,#side,.agentbox'))node.inert=!!p.writer
+  if(p.writer!==old||p.writer)renderStatus()
+ }
  const paired=-2
  const idle=row=>row.age>=12
- const activeCount=()=>state.rows.filter(row=>row.connected&&row.status!=='pending'&&!idle(row)).length
+ const activeCount=()=>state.rows.filter(row=>row.connected&&!row.stopped&&row.status!=='pending'&&!idle(row)).length
  const selectedRow=()=>state.rows.find(r=>r.id===state.selected)
  const phase=row=>row.failed?'画面暂不可用':({
   preview:'绘制中',committed:'未保存',saved:'已保存',trial:'试画',rollback:'已回退',failed:'未写入',unsaved:'保存失败'
@@ -22,7 +35,7 @@ globalThis.photoMindLive=(()=>{
  function rowDetail(r){
   if(r.status==='pending')return '等待其他会话绘画'
   const detail=r.connected?(idle(r)?'已连接 · 等待下一笔':phase(r)):r.saved?'已断开 · 有保存版':'连接已结束'
-  return [r.source,r.size.join(' × '),detail].join(' · ')
+  return [client(r),r.source!==client(r)?r.source:'',r.size.join(' × '),r.stopped?'已停止':detail].filter(Boolean).join(' · ')
  }
  function listMarkup(){
   const rows=state.rows.filter(r=>r.connected||r.saved||r.id===state.selected||r.id===paired)
@@ -108,20 +121,33 @@ globalThis.photoMindLive=(()=>{
  function accept(data){
   const {image,shot,version,...info}=data
   state=info
+  if(desktop.plugins.collaboration||current?.writer)syncLock(current)
   header()
+  for(const id of data.incoming||[]){
+   if(!tabs.some(t=>t.live&&t.target===id)&&state.rows.some(r=>r.id===id)){
+    addWatch(id);renderHead()
+   }
+  }
+  for(const tab of tabs){
+   if(!tab.live||tab.target===-1)continue
+   const source=state.rows.find(r=>r.id===tab.target)
+   if(!source)continue
+   const name='观看 · '+title(source)
+   if(tab.name===name)continue
+   tab.name=name
+   const button=$('[data-tab="'+tab.id+'"]')
+   if(button){button.title=name;button.querySelector('span').textContent=name}
+   if(current===tab)document.title=name+' · PhotoMind'
+  }
   const p=liveTab
   if(!p)return
   const row=selectedRow()
+  if(row&&p.target!==row.id&&p.target!==-1)return
   const name=row&&'观看 · '+title(row)
   if(row&&p.target!==row.id){
    p.target=row.id
    p.name=name
    renderHead()
-   if(current===p)document.title=p.name+' · PhotoMind'
-  }else if(row&&p.name!==name){
-   p.name=name
-   const tab=$('[data-tab="'+p.id+'"]')
-   if(tab){tab.title=p.name;tab.querySelector('span').textContent=p.name}
    if(current===p)document.title=p.name+' · PhotoMind'
   }
   if(image&&shot&&version&&shot.id===p.target&&!p.paused&&current===p){
@@ -147,7 +173,7 @@ globalThis.photoMindLive=(()=>{
    const pixels=!!(p&&visible&&p===current&&!p.paused)
    const mode=liveMode()
    const result=await desktop.send(cmd,null,{
-    ...params,since:p?.version||0,pixels,step:visible&&(pixels||params.select>0||params.select===-1)&&mode!=='fast',natural:mode==='natural'
+    ...params,watching:tabs.filter(t=>t.live).map(t=>t.target),since:p?.version||0,pixels,inspect:pixels&&desktop.plugins.collaboration,step:visible&&(pixels||params.select>0||params.select===-1)&&mode!=='fast',natural:mode==='natural'
    },null,data=>{
     if(ticket!==epoch||p!==liveTab||!p||p.paused||current!==p)return false
     return p.target===data.shot?.id?p.image:null
@@ -177,27 +203,34 @@ globalThis.photoMindLive=(()=>{
   if(p.image){p.image.width=1;p.image.height=1}
   p.image=null;p.shot=null;p.version=0;p.paused=false;p.fit=true;p.dx=p.dy=0
  }
+ function addWatch(target){
+  const name=target===-1?'等待绘画':target===paired?'工作文件夹':'观看 · '+(state.rows.find(r=>r.id===target)?.name||'画布')
+  const p={id:++seq,kind:'live',target,live:true,name,returnTo:current.id}
+  reset(p);tabs.push(p)
+  return p
+ }
  function follow(target,resume=false){
   if(!state.enabled){toast('请先开启本机实时预览');return}
-  if(!liveTab){
-   liveTab={id:++seq,kind:'live',live:true,name:'实时绘画',returnTo:current.id}
-   tabs.push(liveTab)
+  let p=tabs.find(t=>t.live&&t.target===target)
+  if(!p&&target!==-1&&current.live&&current.target===-1&&!current.shot){
+   p=current;p.target=target;p.name=target===paired?'工作文件夹':'正在连接'
   }
-  const p=liveTab
-  if(p.target!==target||resume){
-   reset(p);p.target=target
-   p.name=target===-1?'等待绘画':target===paired?'工作文件夹':(state.rows.find(r=>r.id===target)?.name||'画布')
-   state.selected=target
-   refresh('liveSelect',{select:target,resume})
-  }
+  p??=addWatch(target)
   if(current!==p)p.returnTo=current.id
-  activate(p)
+  p.resume=resume
+  if(resume&&(current.layers||current.draft||current.live&&current!==p)){
+   liveTab=p;state.selected=target
+   refresh('liveSelect',{select:target,resume,armed:true})
+   renderHead()
+  }else activate(p)
  }
  function stop(p){
-  if(p!==liveTab)return
-  reset(p);liveTab=null
-  state.selected=0;state.pair=null
-  refresh('liveSelect',{select:0})
+  reset(p)
+  if(p===liveTab){
+   liveTab=null;state.selected=0
+   refresh('liveSelect',{select:0,unpair:p.target===paired})
+  }else if(p.target===paired)refresh('liveSelect',{select:state.selected,unpair:true})
+  if(p.target===paired)state.pair=null
  }
  function display(p,view){
   const image=p.image
@@ -234,10 +267,13 @@ globalThis.photoMindLive=(()=>{
   layout(p,true)
  }
  function mount(p){
+  const select=p!==liveTab||p.target!==state.selected||p.resume
+  liveTab=p;state.selected=p.target
+  if(desktop.plugins.collaboration)p.paused=false
   page.className='livePage'
   page.innerHTML=`<div class="liveTop bar">
     <button data-act="liveMenu" title="切换观看的画布"><strong class="cut" id="liveName"></strong>${icon('down',13)}</button>
-    <i class="line"></i><span class="cut" id="liveInfo"></span><i class="spacer"></i>
+    <i class="line"></i><button class="cut" data-act="liveInfo" id="liveInfo" title="查看会话与保存位置"></button><i class="spacer"></i>
     <span class="liveReadonly">${icon('eye',15)}只读</span>
     <button id="liveSaved" data-act="liveOpen">${icon('folder',15)}<span>打开保存版</span></button>
     <i class="line"></i><button data-act="close:${p.id}" title="退出观看，不影响绘画">退出观看</button></div>
@@ -258,6 +294,14 @@ globalThis.photoMindLive=(()=>{
    </div>
    <div class="liveMeta cut" id="liveDetail"></div></div>`
   const stage=$('#liveStage')
+  collaboration=null
+  if(desktop.plugins.collaboration){
+   import('./collaboration.js').then(module=>{
+    if(current!==p||!stage.isConnected||!desktop.plugins.collaboration)return
+    collaboration=module.attach(stage)
+    status(p);layout(p);changed()
+   }).catch(error=>{console.error(error);toast('人机协作未能加载')})
+  }
   let drag=null
   stage.onwheel=e=>{
    e.preventDefault()
@@ -278,7 +322,10 @@ globalThis.photoMindLive=(()=>{
   stage.ondblclick=()=>{p.fit=true;layout(p)}
   if(p.image)display(p,$('#liveImage'))
   status(p)
-  changed()
+  if(select){
+   refresh('liveSelect',{select:p.target,resume:!!p.resume})
+   p.resume=false
+  }else changed()
  }
  function textAt(selector,value){
   const el=$(selector)
@@ -292,7 +339,8 @@ globalThis.photoMindLive=(()=>{
   const behind=state.behind&&!p.paused
   const saved=offline&&shown?.status==='saved'&&!behind
   textAt('#liveName',r?title(r):'实时绘画')
-  textAt('#liveInfo',folder&&waiting?'等待连接':r?r.source+' · '+r.size.join(' × ')+' px':'本机')
+  textAt('#liveInfo',folder&&waiting?'等待连接':r?[client(r),r.size.join(' × ')+' px',savedAt(r)&&'保存于 '+savedAt(r)].filter(Boolean).join(' · '):'本机')
+  $('#liveInfo').disabled=!r
   const existing=r?.saved&&tabs.find(q=>q.path===r.path)
   textAt('#liveSaved span',existing?'返回编辑器':'打开保存版')
   $('#liveSaved').hidden=!r?.saved
@@ -308,20 +356,21 @@ globalThis.photoMindLive=(()=>{
    textAt('#liveEmpty button',folder?'查看连接说明':'如何让其他会话画画')
   }
   const mode=$('#liveMode')
-  const live=!!r&&!waiting&&!offline&&!p.paused&&!r.failed
+  const live=!!r&&!waiting&&!offline&&!p.paused&&!r.failed&&!r.stopped
   mode.classList.toggle('on',live)
   mode.title=live?liveModes[liveMode()]:''
   const resting=live&&p.image&&idle(r)
   const ended=saved?'已保存 · 等待续画':r?.status==='preview'?'预览已中断':'连接已结束'
-  textAt('#liveMode',p.paused?'已暂停观看':r?.failed?'画面暂不可用':behind?(offline&&!state.more?'最后画面未送达':'正在同步'):offline?ended:waiting?'等待中':resting?'已连接 · 等待下一笔':p.image?'实时':'连接中')
+  textAt('#liveMode',r?.stopping?'正在停止…':r?.stopped&&!behind?'已停止':p.paused?'已暂停观看':r?.failed?'画面暂不可用':behind?(offline&&!state.more?'最后画面未送达':'正在同步'):offline?ended:waiting?'等待中':resting?'已连接 · 等待下一笔':p.image?'实时':'连接中')
   const toggle=$('#livePause')
   if(toggle.dataset.paused!==String(p.paused)){
    toggle.dataset.paused=String(p.paused)
-   toggle.innerHTML=p.paused?icon('play',15)+'回到实时':icon('pause',15)+'暂停'
+   toggle.innerHTML=p.paused?icon('play',15)+'回到实时':icon('pause',15)+'暂停观看'
   }
   const note=p.paused?'':behind?(offline&&!state.more&&r?.saved?'打开保存版查看最新内容':''):resting?age(r.age)+'更新':''
   const stage=behind||saved||offline&&shown?.status==='preview'?'':phase(shown||{})
   textAt('#liveDetail',shown&&!waiting?[note,shown.layer,shown.count.toLocaleString()+' 个绘制动作',stage].filter(Boolean).join(' · '):'')
+  collaboration?.(p,r,shown,behind,state.more)
   $('#liveDetail').title=shown?[shown.label,phase(shown),age(r?.age||0)].filter(Boolean).join(' · '):''
  }
  function pause(p){
@@ -331,8 +380,62 @@ globalThis.photoMindLive=(()=>{
   if(pending)queued=true
   else refresh()
  }
+ function details(){
+  const row=selectedRow()
+  if(!row)return
+  modal('绘画会话',`<p>${esc([title(row),client(row),row.source!==client(row)?row.source:''].filter(Boolean).join(' · '))}</p>
+    <p>${esc([phase(row),row.savedAt&&'最近保存 '+new Date(row.savedAt).toLocaleString('zh-CN')].filter(Boolean).join(' · '))}</p>
+    ${row.path?'<textarea class="field pathText" readonly aria-label="保存位置">'+esc(row.path)+'</textarea>':''}`,
+    row.path?ok('livePath','复制路径'):'')
+ }
+ function confirmStop(){
+  const r=selectedRow()
+  if(!r?.writer||r.stopped||!r.connected||!desktop.plugins.collaboration)return
+  modal('停止「'+title(r)+'」本轮绘画？',
+   '<p>将回到'+esc(savedAt(r)||'最近一次')+'保存的版本。尚未保存的笔触不会写入原稿。</p><p>只停止当前画布的写入，其他会话和程序会继续运行。</p>',ok('liveStopConfirm','停止绘画'))
+  const button=dialog.querySelector('[data-act=liveStopConfirm]')
+  button.onclick=async event=>{
+   event.stopPropagation();button.disabled=true
+   try{await desktop.send('liveStop',null,{session:r.id,writer:r.writer});dialog.close();changed()}
+   catch(e){button.disabled=false;toast(e.message)}
+  }
+ }
+ async function take(p,fork){
+  const row=selectedRow()
+  if(!desktop.plugins.collaboration||!p.live||!row?.saved||p.taking)return
+  if(!fork&&(row.connected&&!row.stopped||p.paused||state.behind||!p.shot||p.shot.revision!==row.revision))return
+  p.taking=true
+  try{
+   const options=fork?{}:{path:row.path,preview:p.image,revision:row.revision}
+   const opened=await desktop.open(fork?'liveFork':'liveOpen',{session:row.id},options)
+   if(!opened||fork)return
+   await opened.queue
+   if(opened.closed||!tabs.includes(p)||opened.revision!==row.revision||dirty(opened)||opened.writer)return
+   const index=tabs.indexOf(p)
+   tabs.splice(tabs.indexOf(opened),1);tabs.splice(index,0,opened)
+   if(p.returnTo!==opened.id)opened.returnTo=p.returnTo
+   closeTab(p.id)
+   renderHead()
+  }finally{p.taking=false}
+ }
+ function leaving(p){
+  if(p===liveTab)collaboration=null
+  p.seen=Date.now()
+  for(const old of tabs.filter(t=>t.live&&t.image&&!t.paused).sort((a,b)=>(b.seen||0)-(a.seen||0)).slice(3)){
+   old.image.width=old.image.height=1;old.image=null;old.version=0;old.shot=null
+  }
+ }
  function handle(a,arg,el,p){
   switch(a){
+   case 'liveInfo':details();break
+   case 'livePath':{
+    const text=dialog.querySelector('textarea');text.select()
+    if(document.execCommand('copy')){dialog.close();toast('已复制路径')}
+    break
+   }
+   case 'liveStop':confirmStop();break
+   case 'liveTake':take(p,false);break
+   case 'liveFork':take(p,true);break
    case 'liveMenu':menu(el,rendered=listMarkup(),el.classList.contains('liveButton'));break
    case 'liveNext':follow(-1,arg==='resume');break
    case 'follow':follow(+arg);break
@@ -340,7 +443,7 @@ globalThis.photoMindLive=(()=>{
    case 'liveCopy':copyInstructions(arg==='wait');break
    case 'livePair':pair();break
    case 'liveToggle':
-    if(liveTab&&state.enabled)closeTab(liveTab.id)
+    if(state.enabled)for(const watch of tabs.filter(t=>t.live))closeTab(watch.id)
     refresh('liveEnable',{enabled:!state.enabled});break
    case 'liveOpen':{
     const r=arg?state.rows.find(row=>row.id===+arg):selectedRow()
@@ -363,7 +466,7 @@ globalThis.photoMindLive=(()=>{
  function key(e,k){
   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return false
   if(k==='escape')closeTab(current.id)
-  else if(k===' '){if(!e.repeat)pause(current)}
+  else if(k===' '){if(!e.repeat&&!desktop.plugins.collaboration)pause(current)}
   else if(k==='0'){current.fit=true;layout(current)}
   else if(k==='1')scale(current,1)
   else return false
@@ -375,5 +478,5 @@ globalThis.photoMindLive=(()=>{
   if(state.selected&&!state.error&&!liveTab&&current?.main&&!current.draft)follow(state.selected)
   document.addEventListener('visibilitychange',()=>{if(!pending&&state.enabled)refresh()})
  })
- return {button,mount,handle,key,layout,stop,changed}
+ return {button,mount,handle,key,layout,stop,changed,leaving,syncLock}
 })()

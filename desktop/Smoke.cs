@@ -95,7 +95,7 @@ internal sealed partial class MainForm
         {
             if (phase=="live-disabled" && (live!=null || Directory.EnumerateFiles(LiveFolder).Any()))
                 return Wire.Failure("Discovery marker still present after opt-out");
-            if (phase=="live-cold") ActivateLaunch("--watch");
+            if (phase is "live-cold" or "live-guest") ActivateLaunch("--watch");
             string target=Path.Combine(profile,$"{phase}-{Environment.ProcessId}.json");
             File.WriteAllText(target+".tmp",Wire.Json(new {phase,workspace,pid=Environment.ProcessId}));
             File.Move(target+".tmp",target,true);
@@ -116,6 +116,8 @@ internal sealed partial class MainForm
         {
             Directory.CreateDirectory(workspace);
             bool watch=Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1";
+            if (watch && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_COLLABORATION")=="1")
+                await Web.ExecuteScriptAsync("window.__collaboration=true");
             bool paintingTest=ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out _);
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1"?"PhotoMind.workspace-smoke.js":

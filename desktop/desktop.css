@@ -301,3 +301,16 @@
 #packUrl { gap:6px;margin:18px 0 }
 #packUrl input { flex:1 }
 #pluginPane :is(.chip,.primary) { white-space:nowrap }
+.coEdit #liveStage {min-width:0;min-height:0}
+.coEdit .liveBottom {grid-column:1/-1}
+.coEdit .rail,.coEdit #colors,.externalLock :is(.rail,.options,#side,.agentbox) { opacity:.55 }
+.coEdit .tabs2>span {border-bottom:2px solid currentColor;padding:9px 0}
+.coEdit .layer {display:flex;align-items:center;gap:9px;padding:0 11px;min-height:35px;height:36px;cursor:default}
+.coEdit .layer span {flex:1}
+.coEdit .layer small {font-size:11px;font-variant-numeric:tabular-nums}
+.coEdit #liveSaved {background:var(--accent);color:white}
+.coEdit #liveStop::before {content:"";width:9px;height:9px;border-radius:1px;background:currentColor}
+.externalLock #viewport {cursor:grab!important}
+#liveInfo {color:var(--soft);font-size:12px;white-space:nowrap;min-width:0}
+#liveInfo:disabled {opacity:1}
+.pathText {min-height:76px;resize:vertical;overflow-wrap:anywhere}

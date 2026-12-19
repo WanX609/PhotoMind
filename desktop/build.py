@@ -367,6 +367,7 @@ def ui():
         "tracker.js",
         "creation.js",
         "tools.js",
+        "collaboration.js",
         "tools.css",
         "desktop.css",
         "live.js",

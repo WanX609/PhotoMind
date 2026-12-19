@@ -351,7 +351,7 @@ globalThis.photoMind=(()=>{
   return work
  }
  function mutate(p,cmd,body,stroke=null){
-  if(p.running||p.preparing){toast('请先停止本轮创作。');return}
+  if(p.running||p.preparing||p.writer){toast('请先停止本轮创作。');return}
   if(p.panel){toast('请先采用或取消当前试画');return}
   return enqueue(p,async()=>{
    let received=false,region
@@ -759,6 +759,7 @@ globalThis.photoMind=(()=>{
  const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index,resume:true},valid)
  const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision},valid)
  function status(p){
+  if(p.writer)return `<button data-act="follow:${p.writer}" title="切换到实时画布">${icon('lock',13)}已锁定</button>`
   if(p.loading)return '预览 · 正在载入原图和图层…'
   if(p.running){
    if(!p.liveFrame)return '等待画面更新'
@@ -1222,6 +1223,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  }
  function handle(a,arg,el,p,l){
+  if(p.writer&&['handoff','agentStart','submit','resize','sizeMenu','applySize','save','mirror','gray','paintPanel','toolShelf','cut','adopt'].includes(a)){toast('已锁定');return true}
   if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
   if(output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
   if(a==='toolShelf'){

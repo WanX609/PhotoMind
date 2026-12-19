@@ -166,6 +166,9 @@ internal sealed partial class MainForm
         if (cmd=="hello") return Wire.Success(new {
             plugins=Contributions(),workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
         });
+        if (CollaborationEnabled && cmd is ("edit" or "navigate" or "adopt" or "agentStart" or "save" or "agentSave") &&
+            paths.TryGetValue(doc,out var original) && live?.Writing(original)==true)
+            return Wire.Failure("Agent 正在使用此工程。可先停止本轮或另存副本。");
         if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
             "reload" or "preview" or "adopt" or "agentSave" or "openClient"))
             return Wire.Failure("正在创作，请先停止本轮。");
@@ -173,25 +176,31 @@ internal sealed partial class MainForm
             or "agentState" or "agentFinish" or "agentRecovery")
             return await PaintingCommand(cmd,doc,body);
         if (cmd=="openClient") return OpenClient(doc,body);
-        if (cmd is "liveState" or "liveSelect" or "liveEnable" or "livePair") return ReadLive(cmd,body);
+        if (cmd is "liveState" or "liveSelect" or "liveEnable" or "livePair" or "liveStop") return ReadLive(cmd,body);
         if (cmd is "importTool" or "exportTool")
         {
             var path = PickTool(cmd=="exportTool", cmd=="exportTool" ? body.Field("name") : "");
             if (path==null) return Wire.Success(null!);
             return await engine.Request(cmd,doc,body,path);
         }
-        if (cmd is "open" or "liveOpen" or "recentOpen" or "initial" or "drop")
+        if (cmd is "open" or "liveOpen" or "liveFork" or "recentOpen" or "initial" or "drop")
         {
             string? selected=cmd switch
             {
                 "recentOpen"=>recent.Keys.Concat(listedProjects.Keys).FirstOrDefault(s=>string.Equals(s,body.Field("path"),StringComparison.OrdinalIgnoreCase)),
-                "liveOpen"=>live?.SavedFile(body.GetProperty("session").GetInt32()),
+                "liveOpen" or "liveFork"=>live?.SavedFile(body.GetProperty("session").GetInt32()),
                 "initial"=>initial,
                 "drop"=>dropped,
                 _=>PickOpen()
             };
             if (selected is null) return Wire.Success(null!);
             if (!File.Exists(selected)) throw new FileNotFoundException("找不到该文件，它可能已移动。");
+            if (cmd=="liveFork")
+            {
+                if (!CollaborationEnabled) return Wire.Failure("请先启用人机协作。");
+                return await engine.Request("recoverAgent",doc,
+                    JsonSerializer.SerializeToElement(new { title=Path.GetFileNameWithoutExtension(selected)+" 副本" }),selected);
+            }
             string response=await engine.Request("open",doc,body,selected);
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;

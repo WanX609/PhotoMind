@@ -5,14 +5,16 @@ using Microsoft.Web.WebView2.Core;
 
 namespace PhotoMind;
 
-// The UI owns the receiver. It never asks a drawing process to execute an
-// action, read a file or save a document. Keep only the selected canvas and,
+// The UI can revoke a consenting writer, never request code execution, file
+// access or a save from the producer. Keep only the selected canvas and,
 // during startup, its first nonempty preview until it can be displayed.
 internal sealed partial class LiveFeed : IDisposable
 {
     private sealed record Notice(string key, long seq, int[] size, string revision, string status,
         string label, string path, bool saved, string source, string layer, int count,
-        bool canStep=false, int[]? focus=null, long generation=0, bool canPace=false);
+        bool canStep=false, int[]? focus=null, long generation=0, bool canPace=false,
+        string writer="", bool stopped=false, bool canInspect=false, string agent="", long savedAt=0);
+    private sealed record LayerInfo(string name,int count,int depth,bool active,bool locked,bool visible,bool group);
     private sealed class Row(int id, long client, Notice note)
     {
         internal readonly int Id=id;
@@ -20,10 +22,12 @@ internal sealed partial class LiveFeed : IDisposable
         internal Notice Note=note;
         internal long Changed=Environment.TickCount64;
         internal bool Failed;
+        internal string? Stopping;
+        internal long LastSave=note.savedAt;
         // Only connected publishers have cursors. A heartbeat is not a new stroke.
         internal readonly Dictionary<long,long> Seen=[];
     }
-    private sealed record ImageFrame(Row Row, Notice Note, long Serial, int[] Size, byte[] Pixels);
+    private sealed record ImageFrame(Row Row, Notice Note, long Serial, int[] Size, byte[] Pixels, LayerInfo[]? Layers=null);
 
     private readonly object gate = new();
     private readonly List<Row> rows = [];
@@ -34,7 +38,20 @@ internal sealed partial class LiveFeed : IDisposable
     private int nextId, selected; // -1 waits for a fresh event, 0 browses without rendering
     private long nextClient, serial, stepUntil;
     private ImageFrame? last, opening;
-    private bool firstMark, natural, skipPreviews;
+    // At most two cold previews, never a backlog of animations for hidden tabs.
+    private readonly List<ImageFrame> parked=[];
+    private readonly HashSet<int> watched=[];
+    private readonly HashSet<int> incoming=[];
+    private long armUntil;
+
+    private void Park(ImageFrame? frame)
+    {
+        if (frame==null || frame.Row.Id<=0) return;
+        parked.RemoveAll(f=>f.Row.Id==frame.Row.Id);
+        parked.Insert(0,frame);
+        if (parked.Count>2) parked.RemoveAt(2);
+    }
+    private bool firstMark, natural, skipPreviews, inspect;
     private bool armed;
     private readonly Action? wake;
     private int wakePending;
@@ -119,6 +136,8 @@ internal sealed partial class LiveFeed : IDisposable
         var n = JsonSerializer.Deserialize<Notice>(raw) ?? throw new InvalidDataException();
         static bool Identifier(string? value) => value is {Length:32} && value.All(char.IsAsciiHexDigit);
         if (!Identifier(n.key) || !Identifier(n.revision) || n.seq<1 || n.count<0 || n.generation is <0 or >=9007199254740992 ||
+            n.writer==null || n.writer.Length>0 && !Identifier(n.writer) || n.agent is not {Length:<=64} ||
+            n.savedAt is <0 or >253402300799999 || n.stopped && (n.writer.Length==0 || n.status!="saved" || !n.saved) ||
             n.focus is {Length: not 4} || n.size is not [>0 and <=100000,>0 and <=100000] ||
             n.label is not { Length:<=240 } || n.layer is not { Length:<=200 } ||
             n.path is not { Length:<8192 } ||
@@ -141,6 +160,7 @@ internal sealed partial class LiveFeed : IDisposable
         var row=rows.FirstOrDefault(x=>x.Id>0 && x.Note.key==news.key &&
             (x.Note.path.Length==0 ? x.Client==client :
                 string.Equals(x.Note.path,news.path,StringComparison.OrdinalIgnoreCase)));
+        bool newWriter=row==null || row.Client!=client || news.writer!=row.Note.writer && news.writer.Length>0;
         if (row!=null)
         {
             if (news.seq<=row.Seen.GetValueOrDefault(client))
@@ -167,12 +187,21 @@ internal sealed partial class LiveFeed : IDisposable
         else
         {
             rows.Remove(row);
+            if (row.Client!=client || row.Note.writer!=news.writer || news.stopped) row.Stopping=null;
+            if (news.savedAt>0) row.LastSave=news.savedAt;
             row.Client=client;
             row.Note=news;
             row.Changed=Environment.TickCount64;
             row.Failed=false;
         }
         rows.Insert(0,row);
+        if (armUntil>Environment.TickCount64 && newWriter && row.Id!=selected)
+        {
+            armUntil=0;
+            Ready(false);
+            incoming.Add(row.Id);
+            Notify();
+        }
         if (selected==-1)
         {
             Ready(false);
@@ -184,14 +213,23 @@ internal sealed partial class LiveFeed : IDisposable
 
     // A second instance may activate us while the WebView is busy. Start
     // listening now, not when the tab eventually handles its notification.
-    public void AwaitNext()
+    public bool AwaitNext()
     {
         lock(gate)
         {
+            if (selected>0 || selected==Paired)
+            {
+                // A second --watch must not detach the active writer or steal
+                // the foreground from a stroke, another Agent or a modal.
+                armUntil=Environment.TickCount64+15000;
+                Ready(true);
+                return false;
+            }
             selected=-1;
             last=opening=null;
             skipPreviews=false;
             Ready(false);
+            return true;
         }
     }
 
@@ -212,7 +250,7 @@ internal sealed partial class LiveFeed : IDisposable
                     await pipe.ReadExactlyAsync(header,cancel);
                     var news=Parse(header);
                     Row? row;
-                    bool send;
+                    bool send,details,revoke;
                     int pace;
                     lock(gate)
                     {
@@ -223,15 +261,35 @@ internal sealed partial class LiveFeed : IDisposable
                             ? (natural && news.canPace ? 4 : 2) : 0;
                         // Pausing and background tabs still receive authoritative
                         // saves, rollbacks and disconnects. Skip transient renders.
-                        send=row!=null && selected==row.Id && !row.Failed &&
-                            (!skipPreviews || news.status is not ("preview" or "trial")) &&
-                            row.Note.seq==news.seq && !ReferenceEquals(last?.Note,row.Note);
+                        revoke=row!=null && row.Client==client && row.Stopping==news.writer &&
+                            news.writer.Length>0 && !news.stopped && row.Note.seq==news.seq;
+                        details=news.canInspect && inspect;
+                        bool visible=row!=null && selected==row.Id;
+                        var shown=visible ? last : parked.Find(f=>f.Row==row);
+                        bool capture=visible ? !skipPreviews || news.status is not ("preview" or "trial") :
+                            row!=null && news.status=="saved" && (watched.Contains(row.Id)||incoming.Contains(row.Id));
+                        send=!revoke && capture && row!=null && !row.Failed && row.Note.seq==news.seq &&
+                            (!ReferenceEquals(shown?.Note,row.Note) || details && shown?.Layers==null);
                     }
                     byte response=pace switch {
                         4 => (byte)(send?4:5), 2 => (byte)(send?2:3), _ => (byte)(send?1:0)
                     };
+                    if (revoke) response=6;
+                    else if (send&&details) response|=8;
                     await pipe.WriteAsync(new byte[]{response},cancel);
                     if (!send || row==null) continue;
+                    LayerInfo[]? inventory=null;
+                    if (details)
+                    {
+                        await pipe.ReadExactlyAsync(prefix.AsMemory(0,4),cancel);
+                        int n=ReadInt(prefix);
+                        if (n is <2 or >196608) return;
+                        var data=new byte[n];
+                        await pipe.ReadExactlyAsync(data,cancel);
+                        inventory=JsonSerializer.Deserialize<LayerInfo[]>(data);
+                        if (inventory==null || inventory.Length>256 || inventory.Any(l=>l==null ||
+                            l.name is not {Length:<=192} || l.count<0 || l.depth<0)) return;
+                    }
                     await pipe.ReadExactlyAsync(prefix,cancel);
                     int w=ReadInt(prefix),h=ReadInt(prefix,4);
                     if (w==0 && h==0)
@@ -247,9 +305,16 @@ internal sealed partial class LiveFeed : IDisposable
                     await pipe.ReadExactlyAsync(rgba,cancel);
                     lock(gate)
                     {
-                        if (row.Id==selected && row.Client==client && row.Note.seq==news.seq)
+                        if (row.Client==client && row.Note.seq==news.seq)
                         {
-                            last=new ImageFrame(row,row.Note,++serial,[w,h],rgba);
+                            var arrived=new ImageFrame(row,row.Note,++serial,[w,h],rgba,inventory);
+                            if (row.Id!=selected)
+                            {
+                                Park(arrived);
+                                continue;
+                            }
+                            last=arrived;
+                            if (news.stopped) opening=null;
                             // Retain at most the first nonempty picture and the
                             // newest one until the waiting tab is on screen.
                             if (firstMark && news.count>0)
@@ -277,6 +342,7 @@ internal sealed partial class LiveFeed : IDisposable
                     if (row.Client==client)
                     {
                         row.Client=0;
+                        row.Stopping=null;
                         if (selected==row.Id) Notify();
                     }
                 }
@@ -285,18 +351,46 @@ internal sealed partial class LiveFeed : IDisposable
         }
     }
 
-    private static object Info(Row row, Notice n) => new {
+    public void RequestStop(int id,string writer)
+    {
+        lock(gate)
+        {
+            var row=rows.FirstOrDefault(x=>x.Id==id);
+            if (row==null || id<=0 || row.Client==0 || writer.Length==0 ||
+                row.Note.writer!=writer || row.Note.stopped || !row.Note.saved)
+                throw new InvalidOperationException("绘画会话已变化，请确认当前画布。");
+            row.Stopping=writer;
+        }
+    }
+
+    private static object Info(Row row, Notice n, LayerInfo[]? layers=null) => new {
         id=row.Id,n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,n.focus,n.generation,
         name=n.path.Length>0 ? Path.GetFileNameWithoutExtension(n.path) : "未命名画布",
         path=n.path, saved=n.saved, connected=row.Client!=0, failed=row.Failed,
+        n.writer,n.stopped,n.agent,stopping=row.Stopping!=null,savedAt=row.LastSave,layers,
         age=Math.Max(0,(Environment.TickCount64-row.Changed)/1000)
     };
 
-    public string State(JsonElement request, bool select, out byte[]? pixels)
+    public string State(JsonElement request, bool select, out byte[]? pixels, bool collaboration=false)
     {
         lock(gate)
         {
             Interlocked.Exchange(ref wakePending,0);
+            bool updateTabs=request.TryGetProperty("watching",out var ids) && ids.ValueKind==JsonValueKind.Array;
+            bool standby=false;
+            if (updateTabs)
+            {
+                watched.Clear();
+                foreach (var watchId in ids.EnumerateArray().Take(24))
+                    if (watchId.TryGetInt32(out int openId))
+                    {
+                        if (openId>0) watched.Add(openId);
+                        else if (openId==-1) standby=true;
+                    }
+                incoming.RemoveWhere(watched.Contains);
+                parked.RemoveAll(f=>!watched.Contains(f.Row.Id)&&!incoming.Contains(f.Row.Id));
+            }
+            if (request.TryGetProperty("unpair",out var unpair) && unpair.GetBoolean()) Unpair();
             if (select)
             {
                 int id=request.GetProperty("select").GetInt32();
@@ -306,25 +400,30 @@ internal sealed partial class LiveFeed : IDisposable
                     id=selected;
                 if (selected!=id)
                 {
-                    last=opening=null;
+                    var restore=parked.Find(f=>f.Row.Id==id);
+                    if (restore!=null) parked.Remove(restore);
+                    if (watched.Contains(selected)) Park(last);
+                    last=restore;
+                    opening=null;
                     firstMark=false;
                     selected=id;
                 }
-                if (id==0) Unpair();
+                if (id==0 && !updateTabs) Unpair();
             }
             if (request.TryGetProperty("step",out var step))
             {
                 stepUntil=step.GetBoolean() && selected!=0 ? Environment.TickCount64+1200 : 0;
                 natural=request.TryGetProperty("natural",out var mode) && mode.GetBoolean();
+                inspect=collaboration && selected>0 && request.TryGetProperty("inspect",out var enabled) && enabled.GetBoolean();
             }
             if (selected==Paired) ReadWorkspace();
-            rows.RemoveAll(r=>r.Id>0 && r.Client==0 && r.Id!=selected &&
+            rows.RemoveAll(r=>r.Id>0 && r.Client==0 && r.Id!=selected && !watched.Contains(r.Id) &&
                 Environment.TickCount64-r.Changed>600000);
             long since=request.TryGetProperty("since",out var item)?item.GetInt64():0;
             bool visible=request.TryGetProperty("pixels",out var want) && want.GetBoolean();
             if (request.TryGetProperty("step",out _))
                 skipPreviews=!visible && !select && selected>0 && !firstMark;
-            Ready(visible && selected==-1);
+            if (updateTabs) Ready(selected==-1&&(visible||standby) || armUntil>Environment.TickCount64);
             var frame=last!=null && last.Serial!=since && visible ? last : null;
             if (visible && opening!=null)
             {
@@ -334,9 +433,9 @@ internal sealed partial class LiveFeed : IDisposable
             bool more=frame!=null && frame!=last;
             pixels=frame?.Pixels;
             return Wire.Success(new {
-                enabled=true,error,selected,pair=shared?.Name,rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
+                enabled=true,error,selected,pair=shared?.Name,incoming=incoming.ToArray(),rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
                 more,behind=more || selected>0 && rows.Any(r=>r.Id==selected && !ReferenceEquals(last?.Note,r.Note)),
-                shot=frame==null?null:Info(frame.Row,frame.Note),version=frame?.Serial,
+                shot=frame==null?null:Info(frame.Row,frame.Note,frame.Layers),version=frame?.Serial,
                 image=frame?.Size
             });
         }
@@ -344,7 +443,8 @@ internal sealed partial class LiveFeed : IDisposable
 
     public bool Writing(string path)
     {
-        lock(gate) return rows.Any(r=>r.Seen.Count>0 && string.Equals(r.Note.path,path,StringComparison.OrdinalIgnoreCase));
+        lock(gate) return rows.Any(r=>r.Client!=0 && !r.Note.stopped &&
+            string.Equals(r.Note.path,path,StringComparison.OrdinalIgnoreCase));
     }
 
     public string SavedFile(int id)
@@ -431,7 +531,13 @@ internal sealed partial class MainForm
             else live??=new LiveFeed(LiveFolder,WakeViewer);
         }
         if (live==null) return Wire.Success(new {enabled=false,selected=0,rows=Array.Empty<object>()});
-        string result=live.State(body,command=="liveSelect",out byte[]? pixels);
+        if (command=="liveStop")
+        {
+            if (!CollaborationEnabled) return Wire.Failure("请先启用人机协作。");
+            live.RequestStop(body.GetProperty("session").GetInt32(),body.Field("writer"));
+            return Wire.Success(true);
+        }
+        string result=live.State(body,command=="liveSelect",out byte[]? pixels,CollaborationEnabled);
         SharePixels(pixels);
         return result;
     }

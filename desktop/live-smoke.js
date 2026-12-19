@@ -27,6 +27,71 @@
  const rgb=()=>Array.from($('#liveImage').getContext('2d').getImageData(160,190,1,1).data).join(',')
  const shot=()=>current.shot
  const showList=()=>click('liveMenu',head)
+ async function coEdit(){
+  verify(!desktop.plugins.collaboration&&!document.querySelector('.coEdit'),'plugin enabled by default')
+  connection('plugins')
+  for(const op of ['official','install','enable']){
+   const button=()=>$('#pluginPane [data-plugin="'+op+'"]:not([disabled])')
+   await until(button,'plugin '+op);button().click()
+  }
+  await until(()=>desktop.plugins.collaboration,'enabled')
+  closeTab(current.id)
+  showList();click('liveNext',pop)
+  await until(()=>$('#liveStage')&&page.classList.contains('coEdit'),'live workspace')
+  await signal('ready')
+  await until(()=>shot()?.status==='preview'&&shot().saved&&shot().count===3&&shot().layers?.length===2,'awaiting real layer list')
+  const viewer=current
+  verify($('.rail').inert&&$('#colors').inert&&$('#liveSaved').hidden&&!$('#liveStop').hidden,'writable before handover')
+  verify($('.layer.selected').innerText.includes('近景'),'wrong active layer')
+  await capture('collaboration')
+  const original=shot().id
+  await signal('guest')
+  await until(()=>tabs.some(t=>t.live&&t.target!==original&&t.name.includes('另一幅')),'no background watcher for concurrent request')
+  const guest=tabs.find(t=>t.live&&t.target!==original)
+  verify(current===viewer&&shot().id===original,'second Agent stole live focus')
+  activate(guest)
+  await until(()=>shot()?.name==='另一幅'&&shot().status==='saved','switch to second watcher')
+  verify(shot().id!==original,'mixed streams')
+  activate(viewer)
+  await until(()=>shot()?.id===original&&!$('#liveStop')?.hidden&&$('#liveStop'),'resume first view')
+  closeTab(guest.id)
+  verify(current===viewer&&shot().id===original,'closing other watcher interrupted first')
+  const originalProject=await desktop.open('liveOpen',{session:original},{path:shot().path})
+  await until(()=>current===originalProject&&originalProject.writer,'existing editor was not locked')
+  let rejected=false
+  try{await desktop.send('edit',current,{kind:'stroke',layer:selected().ref,args:{path:[[6,6]],size:6,color:'red'}})}catch(e){rejected=e.message.includes('Agent')}
+  verify(rejected&&$('.rail').inert,'background edited a reserved file')
+  closeTab(originalProject.id,true)
+  await until(()=>current===viewer&&$('#liveStop')&&!$('#liveStop').hidden,'resume after locked editor')
+  click('liveInfo');verify(dialog.querySelector('textarea').value.endsWith('潮汐.photomind'),'copyable path')
+  click('dismiss',dialog)
+  click('liveFork')
+  await until(()=>current.native,'opened a draft')
+  verify(!current.path&&current.layers.length===2&&dirty(current),'fork must be detached')
+  closeTab(current.id,true)
+  await until(()=>current===viewer&&$('#liveStop')&&!$('#liveStop').hidden,'return to locked view')
+  click('liveStop')
+  click('dismiss',dialog)
+  verify(!shot().stopped,'cancel did not restore viewer')
+  click('liveStop')
+  click('liveStopConfirm',dialog)
+  await until(()=>shot()?.stopped&&!$('#liveSaved').hidden,'stop acknowledged')
+  verify(shot().status==='saved'&&shot().count===2&&shot().layers[0].count===1,'stale preview or partial edit survived stop')
+  await signal('stopped')
+  click('liveTake')
+  await until(()=>current.native&&!current.loading&&!tabs.includes(viewer),'take over in editor')
+  verify(!current.writer&&!$('.rail').inert&&current.layers.length===2,'editor remained locked')
+  const art=current
+  await desktop.edit(art,selected(),'stroke','用户续画',{path:[[15,30],[190,91]],size:12,color:'red'})
+  verify(dirty(art)&&selected().count===2,'manual stroke')
+  const strokeRev=art.revision
+  await desktop.edit(art,selected(),'move','移动图层',{translate:[10,15]})
+  verify(art.revision!==strokeRev&&selected().count===2,'layer transform after handover')
+  verify(await desktop.saveProject(art),'save after handover')
+  await signal('taken')
+  await capture('taken')
+  log.ok=!log.errors.length
+ }
  async function pairing(){
   await until(()=>current.live&&current.target===-1,'--watch should arm before the first drawing')
   showList()
@@ -111,6 +176,7 @@
  window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
  try{
   await until(()=>desktop.enginePath()&&(window.__pairOnly||window.__perf||$('.allProjects')),'startup')
+  if(window.__collaboration){await coEdit();return}
   if(window.__perf){await checkProject();return}
   verify((await state()).enabled,'live must be on')
   if(window.__pairOnly){await pairing();return}
@@ -335,7 +401,8 @@
   const choice=$$('#pop .watchEntry').find(b=>b.innerText.includes('MCP'))
   verify(choice.innerText.includes('海岬灯塔'),'stream names')
   choice.click()
-  await until(()=>current===watch&&shot()?.source==='MCP'&&shot().status==='trial','MCP trial canvas')
+  await until(()=>current.live&&current!==watch&&shot()?.source==='MCP'&&shot().status==='trial','MCP trial canvas')
+  verify(tabs.includes(watch)&&watch.shot?.source==='Python','second Agent overwrote first watcher')
   verify(shot().size[0]===1800&&current.image.width===1440&&current.image.height===960,'large preview scale')
   verify(shot().layer==='海鸥'&&!current.paused,'MCP layer')
   log.trial=shot()
@@ -427,6 +494,9 @@
   },'pending --watch missed a short-lived writer')
   verify(dialog.open&&current===editor&&dirty(editor),'activation discarded local work')
   click('dismiss',dialog)
+  await until(()=>tabs.some(t=>t.live&&t.name.includes('海岬灯塔')),'background launch missing')
+  verify(current===editor&&dirty(editor),'watch activation stole focus')
+  activate(tabs.find(t=>t.live&&t.name.includes('海岬灯塔')))
   await until(()=>shot()?.source==='CLI'&&shot().name==='海岬灯塔'&&shot().status==='saved','final frame of short script on large project')
   verify(shot().count===log.saved.count+1&&current.image.width===1440,'cold CLI final image')
   log.cold=shot()
@@ -440,7 +510,7 @@
   verify(!log.errors.length,'runtime errors')
   log.ok=true
  }catch(e){
-  log.failure=String(e);log.stack=e.stack;log.message=$('#toast')?.textContent
+  log.tabs=tabs.map(t=>[t.id,t.name,t.target,t.writer]);log.failure=String(e);log.stack=e.stack;log.message=$('#toast')?.textContent
   log.mode=$('#liveMode')?.textContent
   log.detail=$('#liveDetail')?.textContent
   try{log.state=await state();await capture('failed')}catch{}

@@ -206,6 +206,7 @@ function lockReplayTools(locked){
 }
 function activate(p){
  if(current===p&&$('#replay[open]'))return
+ if(current?.live&&p!==current)liveUI.leaving(current)
  if(current?.kind==='directory')current.scroll=$('.projectScroll')?.scrollTop||0
  coverObserver?.disconnect()
  $('#replay')?.leave(current!==p&&tabs.includes(current))
@@ -706,6 +707,10 @@ function bindSideGrip(){
  }
 }
 
+function inspectorMarkup(){return ` <aside id="side"><div id="colors"></div><div id="layers"></div></aside>
+ <div id="sideGrip" role="separator" tabindex="0" aria-label="右侧面板宽度" aria-orientation="vertical" aria-controls="side" aria-valuemin="228" title="左右拖动调整面板宽度，双击恢复默认"></div>`}
+function railMarkup(){return Object.entries(toolList).map(([k,[title,key]])=>(['pen','hand'].includes(k)?'<hr>':'')+btn('tool:'+k,k,title+'  '+key,'square '+active(k===tool),19)).join('')+
+ `<hr><div class="chips"><button class="back" data-act="bg" title="背景色" style="--swatch:${bg}"></button><button data-act="fg" title="前景色" style="--swatch:${fg}"></button>${btn('swap','swap','交换颜色  X','flip',12)}</div>`}
 function editor(){
  page.className='editor'+(!showSide?' hideSide':'')+(focus?' focus':'')
  page.innerHTML=`<section class="options"></section><nav class="rail"></nav><section class="workspace">
@@ -713,14 +718,13 @@ function editor(){
  <div class="agentbox" ${hideBar?'hidden':''}>${agentControls(current)}<i class="line"></i>
  <input id="cmd" aria-label="编辑指令" value="${esc(current.cmd)}" placeholder="输入编辑指令，或按 / 查看操作">
  ${btn('commands','sliders','快捷操作')+btn('submit','up','发送指令','primary square send',18)}</div></section>
- <aside id="side"><div id="colors"></div><div id="layers"></div></aside>
- <div id="sideGrip" role="separator" tabindex="0" aria-label="右侧面板宽度" aria-orientation="vertical" aria-controls="side" aria-valuemin="228" title="左右拖动调整面板宽度，双击恢复默认"></div>
+${inspectorMarkup()}
  <footer class="status"></footer>`
  bindSideGrip()
  $('#cmd').oninput=e=>current.cmd=e.target.value
  bindViewport();if(current.native&&current.panel)desktop.mountPanel(current)
  if(current.native)desktop.creation.mount(current)
- renderColors();refresh();$('#viewport').focus({preventScroll:true})
+ renderColors();refresh();liveUI?.syncLock(current);$('#viewport').focus({preventScroll:true})
 }
 function refresh(){renderOptions();renderLayers();paint();renderStatus();layout()}
 function selected(){return current.layers.find(l=>l.id===current.sel)}
@@ -734,8 +738,7 @@ function renderOptions(){
  ['select','crop'].includes(tool)?`<span class="tip">${p.rect?p.rect.slice(2).join(' × ')+' px':'拖动以选择矩形区域'}</span><button class="chip" data-act="cut" ${p.rect?'':'disabled'}>${p.native?'从选区新建':'裁剪到选区'}</button><button data-act="clear">取消</button>`:
  `<span class="tip">${({zoom:'单击放大 · Alt 单击缩小',move:'拖动当前图层',pick:'点击画面拾取前景色',hand:'拖动画布 · 滚轮缩放'})[tool]}</span>`)+
  `${p.native?desktop.options():''}<i class="spacer"></i><button class="square" data-act="undo" title="撤销  Ctrl Z" ${p.index?'':'disabled'}>${icon('undo')}</button><button class="square" data-act="redo" title="重做  Ctrl Shift Z" ${p.index+1<p.history.length?'':'disabled'}>${icon('redo')}</button><i class="line"></i>${btn('side','panel','显示或隐藏面板') }`
- $('.rail').innerHTML=Object.entries(toolList).map(([k,[title,key]])=>(['pen','hand'].includes(k)?'<hr>':'')+btn('tool:'+k,k,title+'  '+key,'square '+active(k===tool),19)).join('')+
- `<hr><div class="chips"><button class="back" data-act="bg" title="背景色" style="--swatch:${bg}"></button><button data-act="fg" title="前景色" style="--swatch:${fg}"></button>${btn('swap','swap','交换颜色  X','flip',12)}</div>`
+ $('.rail').innerHTML=railMarkup()
  $('#viewport').updateCursor()
 }
 function setBrushSize(value){
@@ -890,7 +893,7 @@ function drawColors(){
  $('.chips .back')?.style.setProperty('--swatch',bg)
 }
 function renderColors(){
- const p=current,l=selected(),color=topPane==='color'
+ const p=current,l=p.layers&&selected(),color=p.live||topPane==='color'
  $('#colors').innerHTML=`<div class="tabs2"><button class="${active(color)}" data-act="color">颜色</button><button class="${active(!color)}" data-act="props">属性</button><i class="spacer"></i>${btn(color?'tool:pick':'rename',color?'pick':'edit',color?'吸管':'重命名工程','square',16)}</div>`+
  (color?`<div class="colorContent"><div id="sv"><i id="pin"></i></div><div id="hue"><i id="huePin"></i></div><div class="hueRow"><button id="squareColor" data-act="fg" class="swatch" title="前景色"></button><input aria-label="颜色十六进制" id="hex" maxlength="7"><i class="spacer"></i>${['#efead8','#d16a43','#506f76','#242e3d'].map(v=>`<button class="swatch" title="${v}" data-act="swatch:${v}" style="--swatch:${v}"></button>`).join('')}</div></div>`:
  `<div class="props"><div class="row">画布 <span>${p.w} × ${p.h} px</span></div><div class="row muted">当前图层 <span class="cut">${esc(l.name)}</span></div>
@@ -965,7 +968,7 @@ function bindViewport(){
   if(e.button>1||gesture)return
   v.focus({preventScroll:true});v.bounds=v.getBoundingClientRect()
   altHeld=e.altKey
-  const l=selected(),[x,y]=point(e),t=e.button===1||p.running||p.preparing?'hand':mode()
+  const l=selected(),[x,y]=point(e),t=e.button===1||p.running||p.preparing||p.writer?'hand':mode()
   v.updateCursor()
   if(t==='zoom'){zoom(p.zoom*(e.altKey ? .8 : 1.25),hover[0]-v.bounds.width/2,hover[1]-v.bounds.height/2);return}
   if(t!=='hand'&&(x<0||x>=p.w||y<0||y>=p.h))return

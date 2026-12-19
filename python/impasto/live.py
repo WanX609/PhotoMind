@@ -3,7 +3,8 @@
 The app owns a per-user named pipe and a delete-on-close discovery marker.
 A one-byte marker signals that the waiting tab is on screen. A reply byte asks for an advertised frame or skips it. Alternatively an
 explicitly paired workspace can receive one temporary frame file. Neither
-transport accepts commands, asks for a save or modifies a drawing.
+transport accepts commands or paths. A negotiated stop revokes this producer's
+write permission, keeping the last saved project available for takeover.
 """
 
 from __future__ import annotations
@@ -188,6 +189,50 @@ def _write(fd, data):
         view = view[n:]
 
 
+class DrawingStopped(RuntimeError):
+    """The desktop requested a handover of this writer's last saved version."""
+
+
+class _WritePermit:
+    """One-way stop for one producer only. Never mutates a document from the reader."""
+
+    def __init__(self, doc):
+        from .projects import agent_folder
+
+        self.token = secrets.token_hex(16)
+        self.lock = threading.Lock()
+        self.stopped = False
+        self.saved = None
+        self.agent = agent_folder(getattr(doc, "_live_agent", None))
+        if doc._live_path and doc._live_saved and not doc._live_saved_at:
+            try:
+                doc._live_saved_at = doc._live_path.stat().st_mtime_ns // 1_000_000
+            except OSError:
+                pass
+        self.remember(doc)
+
+    def remember(self, doc):
+        # Immutable revision, independent of a currently open batch or trial.
+        if doc._live_saved and doc._live_path in doc._file_versions:
+            frame = _capture(doc, "saved", stable=doc._live_saved)
+            if not frame.saved:
+                return
+            self.saved = frame
+
+    def check(self):
+        if self.stopped:
+            raise DrawingStopped("本轮绘画已由用户停止。请等待交接，重新打开最新工程后再继续。")
+
+    def revoke(self):
+        # A save already inside the transaction finishes first. Never wait
+        # inside the sender's condition lock or for a synchronous preview.
+        with self.lock:
+            if self.saved is None or self.stopped:
+                return None
+            self.stopped = True
+            return replace(self.saved, permit=self, stopped=True, reset=True)
+
+
 @dataclass(slots=True)
 class _Frame:
     key: str
@@ -209,6 +254,39 @@ class _Frame:
     added: int = 0
     reset: bool = False
     implicit: bool = False
+    permit: _WritePermit | None = None
+    stopped: bool = False
+    saved_at: int = 0
+
+    def inventory(self):
+        """Only requested by an active collaboration view. Match this exact frame."""
+        layers = []
+        stack = [(key, 0) for key in self.state.roots]
+        active = self.layer or self.state.active
+        added = 0
+        if self.pending:
+            _, _, pages, tail = self.pending
+            added = len(pages) * PAGE_SIZE + len(tail)
+        while stack and len(layers) < 256:
+            key, depth = stack.pop()
+            row = self.state.nodes[key]
+            layers.append(
+                {
+                    "name": str(row.name)[:96],
+                    "count": row.count + (added if key == self.layer else 0),
+                    "visible": row.visible,
+                    "locked": row.locked,
+                    "group": row.children is not None,
+                    "active": key == active,
+                    "depth": depth,
+                }
+            )
+            if row.children:
+                stack.extend((child, depth + 1) for child in row.children)
+        body = json.dumps(layers, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf8", "replace"
+        )
+        return struct.pack("<I", len(body)) + body
 
     def before(self, remaining):
         """Return a real intermediate state of an append, on the preview worker."""
@@ -253,6 +331,11 @@ class _Frame:
                 "key": self.key,
                 "canStep": True,
                 "canPace": True,
+                "canInspect": True,
+                "writer": self.permit.token if self.permit and self.saved else "",
+                "agent": self.permit.agent if self.permit else "",
+                "stopped": self.stopped,
+                "savedAt": self.saved_at,
                 "seq": self.serial,
                 "generation": self.generation,
                 "size": self.size[:2],
@@ -283,12 +366,14 @@ class _Frame:
         return state
 
 
-def _capture(doc, status, *, failed_base=None, appended=0):
-    revision = failed_base or doc.version
+def _capture(doc, status, *, failed_base=None, appended=0, stable=None):
+    revision = stable or failed_base or doc.version
     record = doc._history[revision]
     label = record.label
     pending = layer = None
-    if failed_base:
+    if stable:
+        state = record.state
+    elif failed_base:
         state, status = record.state, "failed"
     elif status == "preview":
         if doc._pending:
@@ -363,6 +448,7 @@ def _capture(doc, status, *, failed_base=None, appended=0):
         focus=focus,
         generation=doc._live_generation,
         added=appended if layer else 0,
+        saved_at=doc._live_saved_at,
     )
 
 
@@ -520,7 +606,11 @@ class _Sender:
 
     def put(self, frame):
         with self.changed:
-            if self.closed:
+            current = self.frames.get(frame.key)
+            superseded = frame.stopped and current and current.permit is not frame.permit
+            if self.closed or superseded or (frame.permit and frame.permit.stopped and not frame.stopped):
+                if frame.sent:
+                    frame.sent.set()
                 return
             if self.pair_steps and self.stepping != frame.key:
                 self.samples.clear()
@@ -620,6 +710,16 @@ class _Sender:
             for frame in frames:
                 _write(fd, frame.header())
                 reply = os.read(fd, 1)
+                if reply == b"\x06" and frame.permit and frame.saved:
+                    settled = frame.permit.revoke()
+                    if settled:
+                        self.put(settled)
+                    if frame.sent:
+                        frame.sent.set()
+                    continue
+                if reply in (b"\x09", b"\x0a", b"\x0c"):
+                    _write(fd, frame.inventory())
+                    reply = bytes([reply[0] & 7])
                 if not reply or reply[0] > 5:
                     raise BrokenPipeError()
                 # Only opt-in senders receive 4/5. Old readers still request 2/3.
@@ -770,6 +870,15 @@ def publish(doc, status, *, failed_base=None, appended=0, reset=False, selected_
             return
         if sender:
             frame = _capture(doc, status, failed_base=failed_base, appended=appended)
+            if isinstance(sender, _Sender) and not sender.paired and not doc._live_trial:
+                if doc._live_permit is None:
+                    doc._live_permit = _WritePermit(doc)
+                frame.permit = doc._live_permit
+                frame.saved_at = doc._live_saved_at
+                if getattr(doc, "_live_agent", None) and frame.permit.agent == "其他 Agent":
+                    from .projects import agent_folder
+
+                    frame.permit.agent = agent_folder(doc._live_agent)
             frame.reset = reset
             frame.implicit = selected_only
             if getattr(sender, "sync", False):

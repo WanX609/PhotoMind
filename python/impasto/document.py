@@ -128,6 +128,8 @@ class Document:
         self._live_preview = None
         self._live_path = self._live_saved = None
         self._live_generation = 0
+        self._live_permit = None
+        self._live_saved_at = 0
 
     @property
     def _state(self):
@@ -233,7 +235,12 @@ class Document:
         if self._pending is not None:
             raise RuntimeError("a generation batch may only append drawing operations")
 
+    def _writable(self):
+        if self._live_permit is not None:
+            self._live_permit.check()
+
     def _commit(self, label, *, origin=None, request=None, digest=None, runs=()):
+        self._writable()
         head = uid()
         previous = self._head
         old_redo = self._redo
@@ -270,6 +277,7 @@ class Document:
     def edit(self, label="Edit", *, base=None):
         """Group writes as one undoable action. An exception aborts the entire edit."""
         self._idle()
+        self._writable()
         if base is not None and base != self.version:
             raise ConflictError("stale base revision")
         before = self._state
@@ -295,6 +303,7 @@ class Document:
     @contextmanager
     def _change(self, label, *, appended=0):
         self._check_owner()
+        self._writable()
         if self._in_edit:
             yield
             self._notify("preview", appended=appended)
@@ -307,6 +316,7 @@ class Document:
 
     def _move_history(self, head, redo):
         self._idle()
+        self._writable()
         prior = self._head, self._state, self._redo
         self._head, self._state, self._redo = head, self._history[head].state, redo
         self._epoch += 1
@@ -655,6 +665,7 @@ class Document:
     ):
         """Generate into one isolated batch. On replacement, reads start without the old marks."""
         self._idle()
+        self._writable()
         if request_id is not None and (not isinstance(request_id, str) or not request_id):
             raise ValueError("request_id must be a nonempty string")
         retry = self._requests.get(request_id)
@@ -800,18 +811,30 @@ class Document:
         return [op.id for op in ops]
 
     def save(self, path):
+        from contextlib import nullcontext
+
         from .storage import save
 
         self._idle()
+        permission = self._live_permit
         try:
-            destination = save(self, Path(path))
+            with permission.lock if permission else nullcontext():
+                self._writable()
+                self._live_path = save(self, Path(path))
+                self._live_saved = self.version
+                self._live_saved_at = time.time_ns() // 1_000_000
+                self._live_trial = False
+                if permission:
+                    # A preview failure cannot invalidate a completed save.
+                    try:
+                        permission.remember(self)
+                    except Exception:
+                        permission.saved = None
+                        logging.getLogger(__name__).debug("Live checkpoint failed", exc_info=True)
         except Exception:
             if live._ENABLED and self._auto is None:
                 live.publish(self, "save_failed")
             raise
-        self._live_path = destination
-        self._live_saved = self.version
-        self._live_trial = False
         if live._ENABLED:
             live.publish(self, "saved")
 

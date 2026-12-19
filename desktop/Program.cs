@@ -58,8 +58,7 @@ internal sealed class StudioApp : WindowsFormsApplicationBase
             false, CommandLineArgs.Contains("--watch"));
         StartupNextInstance += (_, args) =>
         {
-            args.BringToForeground = true;
-            editor?.ActivateLaunch(args.CommandLine.FirstOrDefault() ?? "");
+            args.BringToForeground = editor?.ActivateLaunch(args.CommandLine.FirstOrDefault() ?? "")??false;
         };
     }
 
@@ -81,14 +80,15 @@ internal sealed partial class MainForm : Form
     private readonly Dictionary<int,string> paths = [];
     private string? initial;
     private readonly Queue<string> launches = new();
-    internal void ActivateLaunch(string arg)
+    internal bool ActivateLaunch(string arg)
     {
-        if (IsDisposed || approvedClose) return;
+        if (IsDisposed || approvedClose) return false;
+        if (arg is not ("" or "--watch") && !Path.IsPathFullyQualified(arg)) return false;
+        if (arg=="--watch" && live?.AwaitNext()==false) return false;
         if (WindowState==FormWindowState.Minimized) WindowState=FormWindowState.Normal;
-        if (arg is not ("" or "--watch") && !Path.IsPathFullyQualified(arg)) return;
-        if (arg=="--watch") live?.AwaitNext();
         launches.Enqueue(arg);
         if (ready) Web.PostWebMessageAsJson("""{"activation":true}""");
+        return true;
     }
 
     private int idleTicket;
@@ -259,7 +259,7 @@ internal sealed partial class MainForm : Form
                     Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");
                 return;
             }
-            if (cmd is "new" or "open" or "liveOpen" or "recoveryOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion")
+            if (cmd is "new" or "open" or "liveOpen" or "liveFork" or "recoveryOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion")
             {
                 idleTicket++;
                 Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;

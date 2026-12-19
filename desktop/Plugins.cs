@@ -80,6 +80,7 @@ internal sealed partial class MainForm
         }
     }
 
+    private bool CollaborationEnabled=>plugins.TryGetValue(Pack.FirstParty,out var pack)&&pack.enabled;
     private object Contributions()=>plugins.Values.Where(r=>r.enabled).Select(r=>r.pack).ToArray();
     private object PluginState()=>new {
         installed=plugins.Values.Select(x=>new { x.pack,x.enabled,source=x.source==OfflineChannel?"PhotoMind":x.source,previous=x.previous?.version }),

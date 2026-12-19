@@ -70,6 +70,44 @@ async def check(process, fixture):
     from impasto import Canvas, ConflictError, live
 
     assert live.watch(timeout=4), "viewer never became ready"
+    if os.getenv("PHOTOMIND_TEST_COLLABORATION") == "1":
+        from impasto import DrawingStopped
+
+        project = root / "潮汐.photomind"
+        doc = Canvas(640, 400)
+        doc.fill("#2c4651")
+        doc.layer("近景")
+        doc.stroke([(100, 120), (300, 250)], "#ea7147", 22)
+        doc.save(project)
+        saved = doc.version
+        try:
+            with doc.edit("模拟绘画中的未保存笔触"):
+                doc.stroke([(40, 20), (480, 180)], "#abcdef", 18)
+                await phase("guest")
+                assert live.watch(timeout=2), "second writer cannot rendezvous"
+                extra = Canvas(110, 75)
+                extra.fill("teal")
+                extra.save(root / "另一幅.photomind")
+                await phase("stopped")
+                doc.stroke([(21, 51)], "#2244cc", 10)
+        except DrawingStopped:
+            pass
+        else:
+            raise AssertionError("revoked producer could still write")
+        assert doc.version == saved
+        await phase("taken")
+        assert Canvas.open(project).version != saved
+        try:
+            doc.save()
+        except DrawingStopped:
+            pass
+        else:
+            raise AssertionError("writer overwrote the human edit")
+        result = await asyncio.to_thread(process.wait, 35)
+        data = json.loads((CHECK / "report.json").read_bytes())
+        assert result == 0 and data["ok"], data
+        print("OK. Opt-in layer inspection, detached copy, cooperative stop and human edits.")
+        return
     if fixture:
         # Exercise the real saved project on a disposable branch. Do not replay
         # any of the scripts that originally created it or write to the original.
@@ -349,7 +387,11 @@ async def check(process, fixture):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path)
-    fixture = parser.parse_args().project
+    parser.add_argument("--collaboration", action="store_true")
+    options = parser.parse_args()
+    fixture = options.project
+    if options.collaboration:
+        os.environ["PHOTOMIND_TEST_COLLABORATION"] = "1"
     app = launch(fixture)
     try:
         asyncio.run(check(app, fixture))

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from .exporting import ExportError
     from .guide import guide_topics, painting_guide
     from .kit import Kit
+    from .live import DrawingStopped
     from .techniques import TechniqueBook
     from .viewer import Viewer
 
@@ -21,6 +22,7 @@ _EXPORTS = {
     "Canvas": "canvas",
     "ConflictError": "document",
     "Conversion": "brush",
+    "DrawingStopped": "live",
     "ExportError": "exporting",
     "Kit": "kit",
     "PRESETS": "brush",
@@ -40,6 +42,7 @@ __all__ = [
     "Canvas",
     "ConflictError",
     "Conversion",
+    "DrawingStopped",
     "ExportError",
     "Kit",
     "Snapshot",

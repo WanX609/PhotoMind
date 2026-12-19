@@ -800,6 +800,7 @@ class Canvas(Drawing):
             else:
                 from .projects import new_project
 
+                self._live_agent = agent
                 with new_project(name, agent) as destination:
                     super().save(destination)
             return self._live_path if feedback is None else result
