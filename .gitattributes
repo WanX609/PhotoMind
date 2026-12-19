@@ -4,5 +4,6 @@
 *.jpg binary
 *.webp binary
 *.impasto binary
+*.photomind binary
 *.psd binary
 *.ora binary

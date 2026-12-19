@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, features
 
-from .files import FORMATS, publish
+from .files import FORMATS, PROJECT_SUFFIX, publish
 from .model import Layer, State, color, uid
 from .render import pixels
 
@@ -276,7 +276,7 @@ def write_ora(plan, file):
     from xml.etree import ElementTree as ET
 
     w, h = plan.size
-    root = ET.Element("image", w=str(w), h=str(h), version="0.0.3", name="Impasto")
+    root = ET.Element("image", w=str(w), h=str(h), version="0.0.3", name="PhotoMind")
     with zipfile.ZipFile(file, "w", compression=zipfile.ZIP_STORED) as archive:
         archive.writestr("mimetype", "image/openraster")
 
@@ -390,7 +390,12 @@ def deliver(doc, folder, *, policy="strict", proof=False, psd_depth=None):
     # filename in this canvas's autosave, version guard or live viewer.
     stage = target.with_name(f".photomind-{uid()}.tmp")
     stage.mkdir()
-    names = {ext: f"{target.name}.{ext}" for ext in ("psd", "png", "impasto")}
+    # Keep the existing machine-readable receipt key for older agents.
+    names = {
+        "psd": f"{target.name}.psd",
+        "png": f"{target.name}.png",
+        "impasto": target.name + PROJECT_SUFFIX,
+    }
     try:
         publish(stage / names["psd"], lambda f: plan.write(f, 95), False)
         publish(

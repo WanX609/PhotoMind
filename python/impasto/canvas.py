@@ -12,7 +12,7 @@ from PIL import Image
 
 from .document import ConflictError, mask_bytes
 from .drawing import Drawing, _box, _brush, _coordinates
-from .files import publish
+from .files import is_project, publish
 from .focus import Focus
 from .model import Block, Page, point
 from .overpaint import coverage, plan
@@ -570,11 +570,11 @@ class Canvas(Drawing):
         path = Path(project)
         dest = Path(preview) if preview is not None else path.with_suffix(".preview.png")
         if (
-            path.suffix.lower() != ".impasto"
+            not is_project(path)
             or dest.suffix.lower() != ".png"
             or path.resolve() == dest.resolve()
         ):
-            raise ValueError("use separate .impasto and .png paths")
+            raise ValueError("use separate .photomind and .png paths")
         if type(max_side) is not int or not 1 <= max_side <= 8192:
             raise ValueError("max_side must be 1..8192")
         area = _box(box, self.size)
@@ -726,7 +726,7 @@ class Canvas(Drawing):
 
         A function shows before/after/difference. 2..4 named functions show the original
         and numbered choices in insertion order. keep saves the exact candidate(s) in a
-        new .impasto for accept(path, choice=name). Reopen it with review_versions()
+        new .photomind for accept(path, choice=name). Reopen it with review_versions()
         to see the original and choices in order. Box only crops the view.
         """
         if isinstance(paint, dict):
@@ -1016,13 +1016,19 @@ class Canvas(Drawing):
             window, max_side=max_side
         )
 
-    def deliver(self, folder, *, revision=None, policy="strict", proof=False, psd_depth=None):
+    def deliver(self, folder=None, *, revision=None, policy="strict", proof=False, psd_depth=None):
         """Write PSD, PNG and native history for the current revision to a new folder."""
         from .exporting import deliver
 
         self._idle()
         if revision is not None and revision != self.version:
             raise ConflictError("delivery requires the current revision")
+        if folder is None:
+            from .projects import export_path
+
+            folder = export_path(self._live_path, bundle=True)
+            result = deliver(self, folder, policy=policy, proof=proof, psd_depth=psd_depth)
+            return {**result, "output": str(folder)}
         return deliver(self, folder, policy=policy, proof=proof, psd_depth=psd_depth)
 
     def export_info(
@@ -1043,8 +1049,9 @@ class Canvas(Drawing):
 
     def export(
         self,
-        path,
+        path=None,
         *,
+        format=None,
         revision=None,
         layer=None,
         policy="strict",
@@ -1059,7 +1066,15 @@ class Canvas(Drawing):
         """Export a committed revision. MP4 uses its history, duration=0 includes every step."""
         from .exporting import export
 
-        return export(
+        automatic = path is None
+        if automatic:
+            from .projects import export_path
+
+            path = export_path(self._live_path, format)
+            overwrite = False
+        elif format is not None:
+            raise ValueError("specify an output file or format, not both")
+        result = export(
             self,
             path,
             revision=revision,
@@ -1073,6 +1088,7 @@ class Canvas(Drawing):
             duration=duration,
             resolution=resolution,
         )
+        return {**result, "output": str(path)} if automatic else result
 
     def summary(self):
         return {

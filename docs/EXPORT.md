@@ -8,11 +8,13 @@ PSD 默认使用 16 位线性 sRGB。在 Photoshop 中保留嵌入的 `PhotoMind
 
 [0.9 独立读取复验](../experiments/evidence/native-loop/wheel.json)使用站台和浮标两份真实工程，核对 12 层与 5 层的名称、内嵌预览及单层显隐。两份 PSD 和 ORA 的内嵌预览都与原图一致。psd-tools 重合成站台时每通道平均绝对差 3.39，最大 74。下文的 Photoshop 测量来自之前的样图。
 
-继续逐笔修改请交付 `.impasto`。给 Photoshop 或其他绘图软件接手时，一并交付分层 PSD 和用来核对外观的 PNG。可直接试用同一版的[原生工程](../gallery/canopy.impasto)、[分层 PSD](../gallery/canopy.psd)与[合成图](../gallery/canopy.png)。
+继续逐笔修改请交付 `.photomind`。给 Photoshop 或其他绘图软件接手时，一并交付分层 PSD 和用来核对外观的 PNG。可直接试用同一版的[原生工程](../gallery/canopy.impasto)、[分层 PSD](../gallery/canopy.psd)与[合成图](../gallery/canopy.png)。
 
 ## 一次交付给 Photoshop
 
-桌面版在「导出 → 交付 Photoshop」选一个存放位置。程序新建同名文件夹，重名时自动加序号。里面有同一版的分层 PSD、用来核色的 PNG 和可继续改稿的 `.impasto`。交付不会切换正在编辑的工程，也不会替你保存对原工程的修改。原生工程含历史版本，发给外部人员前请确认是否要分享这些内容。
+默认输出到工程旁的「导出」目录，重名自动编号。Python 可用 `doc.export(format="png")`、`doc.export(format="mp4")` 或 `doc.deliver()`，也可以继续传入完整输出路径。
+
+桌面版在「导出 → 交付 Photoshop」选一个存放位置。程序新建同名文件夹，重名时自动加序号。里面有同一版的分层 PSD、用来核色的 PNG 和可继续改稿的 `.photomind`。交付不会切换正在编辑的工程，也不会替你保存对原工程的修改。原生工程含历史版本，发给外部人员前请确认是否要分享这些内容。
 
 ```powershell
 impasto export gallery/koi.impasto Lotus --bundle

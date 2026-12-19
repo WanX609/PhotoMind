@@ -126,7 +126,7 @@ async def check(process, fixture):
         os.write(bad, b"\xff\xff\xff\xff")
     finally:
         os.close(bad)
-    project = root / "码头.impasto"
+    project = root / "码头.photomind"
     doc = Canvas(640, 400)
     doc.save(project)
     original = doc.version

@@ -26,11 +26,13 @@ Python 用 `c.save("art.impasto", feedback="changes", since=v).save("pair.png")`
 
 ## 新作品放在哪里
 
-`.impasto` 保留图层、可编辑笔迹和版本历史。首次保存才产生文件。可用 `project = doc.save(name="湖边", agent="Claude Code")` 创建独立工程目录并取得文件路径，之后用 `doc.save()` 写回同一工程。空白画布直接 `doc.save()` 也会自动命名。显式传入路径仍按原有规则保存。
+`.photomind` 保留图层、可编辑笔迹和版本历史。首次保存才产生文件。可用 `project = doc.save(name="湖边", agent="Claude Code")` 创建独立工程目录并取得文件路径，之后用 `doc.save()` 写回同一工程。空白画布直接 `doc.save()` 也会自动命名。显式传入路径仍按原有规则保存。
 
-- CLI 可用 `impasto new 湖边 2400 1600 --agent Codex`，也可省略标题。Python 和 CLI 默认写入系统文档目录下的 `PhotoMind/Codex/湖边/湖边.impasto`。
-- MCP 的 `create` 用 `project="湖边"` 和 `agent="Codex"` 时只在授权工作区内分目录。使用返回的 `project` 继续绘制，重复创建会得到另一个工程。明确填写 `.impasto` 路径时不会改写位置。
+- CLI 可用 `impasto new 湖边 2400 1600 --agent Codex`，也可省略标题。Python 和 CLI 默认写入系统文档目录下的 `PhotoMind/Codex/湖边/湖边.photomind`。
+- MCP 的 `create` 用 `project="湖边"` 和 `agent="Codex"` 时只在授权工作区内分目录。使用返回的 `project` 继续绘制，重复创建会得到另一个工程。明确填写 `.photomind` 或旧版 `.impasto` 路径时不会改写位置。
 - 优先使用指定的客户端名，然后是环境变量 `PHOTOMIND_AGENT`，最后尝试辨认会话环境。DSH 归到 DeepSeek Harness。无法识别时统一归到「其他 Agent」。客户端名称不代表模型版本。工作文件夹配对时请明确传入可写的配对路径。
+
+新工程默认用 `.photomind`。已有 `.impasto` 继续读写，应用不批量迁移文件。`doc.export()` 默认生成 PNG，可用 `doc.export(format="psd")`、`doc.export(format="mp4")` 或 `doc.deliver()`。CLI 示例为 `impasto export 湖边.photomind --format mp4`。MCP 的 `export` 省略 `output` 时同样按 `format` 选择。默认存入工程同级的「导出」，重名加编号，回执中的 `output` 是实际位置。显式提供文件路径时沿用原规则。
 
 ## 边改边看
 

@@ -6,10 +6,15 @@ namespace PhotoMind;
 
 internal sealed partial class MainForm
 {
-    private const string Native = "PhotoMind 原生工程|*.impasto";
+    private const string Native = "PhotoMind 原生工程|*.photomind";
+    private const string ReadNative = Native+";*.impasto";
+
+    internal static bool IsProject(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".photomind" or ".impasto";
+
     private const string Images = "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.avif";
     private const string Drafts = "*.photomind.json;*.impasto-ui.json";
-    private const string Filters = "所有支持的文件|*.impasto;" + Images + ";" + Drafts + "|" + Native +
+    private const string Filters = "所有支持的文件|*.photomind;*.impasto;" + Images + ";" + Drafts + "|" + ReadNative +
         "|图像|" + Images + "|分层草稿|" + Drafts;
     private static readonly string[] Deliveries = ["PNG 图像|*.png", "Photoshop 分层文档|*.psd",
         "OpenRaster 分层文档|*.ora", "JPEG 图像（白底）|*.jpg", "WebP 图像|*.webp", "TIFF 图像|*.tiff",
@@ -37,7 +42,7 @@ internal sealed partial class MainForm
 
     private string? PickOpen()
     {
-        if (check) return Path.Combine(workspace, "舟与海.impasto");
+        if (check) return Path.Combine(workspace, "舟与海.photomind");
         using var dialog = new OpenFileDialog
         {
             Title="打开工程或图像",Filter=Filters,CheckFileExists=true,RestoreDirectory=true,
@@ -62,14 +67,16 @@ internal sealed partial class MainForm
         string name = SafeName(rawName);
         int index=Array.IndexOf(Formats,extension);
         if (extension != null && index<0) throw new ArgumentException("不支持此导出格式");
-        if (check) return Path.Combine(workspace, name+"."+(extension??"impasto"));
-        Directory.CreateDirectory(workspace);
+        string folder=extension==null ? ProjectFolder(doc) : ExportFolder(doc);
+        Directory.CreateDirectory(folder);
+        if (extension!=null) name=FreeName(folder,name,"."+extension);
+        if (check) return Path.Combine(folder, name+"."+(extension??"photomind"));
         using var dialog=new SaveFileDialog
         {
             Title=extension==null?"保存原生工程 · 请选择新文件名":extension=="mp4"?"导出绘画过程":"导出图像",
             Filter=extension==null?Native:Deliveries[index],
-            OverwritePrompt=extension!=null, FileName=name, DefaultExt=extension??"impasto",
-            RestoreDirectory=true,InitialDirectory=ProjectFolder(doc),AddExtension=true
+            OverwritePrompt=extension!=null, FileName=name, DefaultExt=extension??"photomind",
+            RestoreDirectory=true,InitialDirectory=folder,AddExtension=true
         };
         while (dialog.ShowDialog(this)==DialogResult.OK)
         {
@@ -78,6 +85,11 @@ internal sealed partial class MainForm
                 if (Path.GetExtension(dialog.FileName).Equals("."+extension,StringComparison.OrdinalIgnoreCase))
                     return dialog.FileName;
                 MessageBox.Show(this,"请使用 ."+extension+" 扩展名。要更换格式，请返回导出菜单。","导出");
+                continue;
+            }
+            if (!IsProject(dialog.FileName))
+            {
+                MessageBox.Show(this,"请使用 .photomind 扩展名。","保存工程");
                 continue;
             }
             if (!File.Exists(dialog.FileName)) return dialog.FileName;
@@ -100,7 +112,7 @@ internal sealed partial class MainForm
 
     private async Task<string> Deliver(int doc,JsonElement body)
     {
-        string parent=ProjectFolder(doc);
+        string parent=ExportFolder(doc);
         if (!check)
         {
             using var dialog=new FolderBrowserDialog {
@@ -111,12 +123,31 @@ internal sealed partial class MainForm
             parent=dialog.SelectedPath;
         }
         string name=SafeName(body.Field("name"));
-        string dest=Path.Combine(parent,name);
-        for (int i=2;Path.Exists(dest);i++) dest=Path.Combine(parent,$"{name} ({i})");
+        string dest=Path.Combine(parent,FreeName(parent,name,""));
         string response=await engine.Request("deliver",doc,body,dest);
         if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
             deliveries[doc]=Path.Combine(dest,Path.GetFileName(dest)+".psd");
         return response;
+    }
+
+    private static string FreeName(string parent,string name,string suffix)
+    {
+        string stem=name;
+        for (int i=2;Path.Exists(Path.Combine(parent,stem+suffix));i++) stem=$"{name} ({i})";
+        return stem;
+    }
+
+    private string ExportFolder(int doc)
+    {
+        // A read-only project should never prevent choosing another destination.
+        string folder=Path.Combine(ProjectFolder(doc),"导出");
+        try
+        {
+            if ((Directory.CreateDirectory(folder).Attributes & FileAttributes.ReparsePoint)==0)
+                return folder;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return workspace;
     }
 
     private string ProjectFolder(int doc)
@@ -150,7 +181,7 @@ internal sealed partial class MainForm
 
     private void Remember(int doc,string path)
     {
-        if (!Path.GetExtension(path).Equals(".impasto",StringComparison.OrdinalIgnoreCase)) return;
+        if (!IsProject(path)) return;
         paths[doc]=path;
         recent.RemoveAll(p=>string.Equals(p,path,StringComparison.OrdinalIgnoreCase));
         recent.Insert(0,path);

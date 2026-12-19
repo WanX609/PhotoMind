@@ -87,7 +87,7 @@ def build(root, *, full=False):
     app = PaintingMCP(
         "Impasto",
         instructions=(
-            "Relative .impasto files. apply base = info/preview revision. "
+            "Relative .photomind or .impasto files. apply base = info/preview revision. "
             "Paths: canvas points or one absolute M/L/Q/C/Z contour per mark. "
             "Use frame for local points. box on writes returns a PNG crop."
         ),
@@ -135,7 +135,7 @@ def build(root, *, full=False):
         ppi: int | None = None,
         agent: str | None = None,
     ) -> dict[str, Any]:
-        """Title auto-files under the workspace and returns project. Or specify .impasto or techniques/name.json. No overwrite."""
+        """Title auto-files under the workspace and returns project. Or specify .photomind, .impasto or techniques/name.json. No overwrite."""
         return with_crop(
             files.create(
                 project, width, height, actions, box=box, preset=preset, ppi=ppi, agent=agent
@@ -558,7 +558,7 @@ def build(root, *, full=False):
     @expose(annotations=write)
     def export(
         project: str,
-        output: str,
+        output: str | None = None,
         revision: str | None = None,
         layer: str | None = None,
         policy: Literal["strict", "merge"] = "strict",
@@ -568,11 +568,13 @@ def build(root, *, full=False):
         bundle: bool = False,
         proof: bool = False,
         psd_depth: Literal[8, 16] | None = None,
+        format: str | None = None,
     ) -> dict[str, Any]:
-        """Write PNG/WebP/JPEG/TIFF/PSD/ORA or a 30s MP4 time-lapse. Bundle: PSD + PNG + project. PSD defaults to 16-bit linear RGB. 8-bit sRGB for older clients."""
+        """Write PNG/WebP/JPEG/TIFF/PSD/ORA or 30s MP4. Omit output to file by format (default png) beside the project. Bundle: PSD + PNG + project. PSD defaults to 16-bit linear RGB."""
         return files.export(
             project,
             output,
+            format=format,
             revision=revision,
             layer=layer,
             policy=policy,

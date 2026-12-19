@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 from impasto import Canvas, ConflictError, ExportError, TechniqueBook
+from impasto.files import is_project
 from impasto.render import items
 from impasto.storage import load, read_continuation, working_copy
 from PIL import Image, ImageOps
@@ -120,7 +121,7 @@ def _fingerprint(path):
 
 
 def _from_path(path):
-    if path.suffix.lower() == ".impasto":
+    if is_project(path):
         doc = Canvas.open(path, cache_mb=BUDGET)
         _dimensions(*doc.size)
         return doc
@@ -522,7 +523,7 @@ class Studio:
         if cmd == "open":
             path = Path(path).resolve()
             doc = _from_path(path)
-            native = path if path.suffix.lower() == ".impasto" else None
+            native = path if is_project(path) else None
             return self._register(key, doc, native, preview=body.get("preview")) | {
                 "name": path.stem
             }
@@ -618,8 +619,8 @@ class Studio:
                 return self.request("save", key, body, dest)
         if cmd == "save":
             dest = Path(path).resolve() if path else s.path
-            if not dest or dest.suffix.lower() != ".impasto":
-                raise ValueError("需要 .impasto 工程路径")
+            if not dest or not is_project(dest):
+                raise ValueError("请选择 .photomind 或 .impasto 工程")
             if s.path == dest and s.stamp and not dest.exists():
                 raise ConflictError("磁盘上的工程已移动，请使用另存为")
             s.doc.save(dest)

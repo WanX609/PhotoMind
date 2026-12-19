@@ -306,7 +306,7 @@ class Viewer:
     """Local read-only viewer. Start with canvas.viewer() or Viewer.watch(path)."""
 
     def __init__(
-        self, canvas, *, title="Impasto", port=0, fps=8, max_side=2048, open_browser=False
+        self, canvas, *, title="PhotoMind", port=0, fps=8, max_side=2048, open_browser=False
     ):
         canvas._idle()
         if not (0 < fps <= 60 and type(max_side) is int and 16 <= max_side <= 8192):

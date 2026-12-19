@@ -75,7 +75,7 @@ internal sealed partial class MainForm
         {
             // An interrupted app or a conflicting writer may have left saved
             // work behind. Expose its folder, but never import it implicitly.
-            var last=Directory.Exists(folder) ? Directory.EnumerateFiles(folder,"canvas-*.impasto")
+            var last=Directory.Exists(folder) ? Directory.EnumerateFiles(folder,"canvas-*.*").Where(IsProject)
                 .FirstOrDefault(f=>Guid.TryParseExact(Path.GetFileNameWithoutExtension(f)[7..],"N",out _)) : null;
             if (last!=null) recoveries[doc]=last;
             return Wire.Success(new {resume=previous!="",recovery=last!=null});
@@ -85,7 +85,7 @@ internal sealed partial class MainForm
         CheckFolder(home);
         CheckFolder(folder);
         Directory.CreateDirectory(threads);
-        string file=Path.Combine(folder,$"canvas-{Guid.NewGuid():N}.impasto");
+        string file=Path.Combine(folder,$"canvas-{Guid.NewGuid():N}.photomind");
         var start=new ProcessStartInfo(exe) {WorkingDirectory=folder};
         if (check) ConfigureTestAgent(start);
         string result=await engine.Request("agentDraft",doc,body,file);

@@ -721,7 +721,7 @@ def test_desktop_preflights_effects_before_delivery_and_rechecks_version(desk, t
     result = call(desk, "deliver", dest=folder, policy="merge")
     assert result["count"] == 2 and result["folder"] == str(folder)
     assert desk.sessions["a"].path is None
-    assert Canvas.open(folder / "移交.impasto").version == doc.version
+    assert Canvas.open(folder / "移交.photomind").version == doc.version
 
 
 def test_agent_copy_accepts_only_appended_native_history_and_keeps_saved_cas(desk, tmp_path):

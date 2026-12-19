@@ -13,6 +13,8 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 *.impasto
+*.photomind
+*.photomind-*
 !gallery/headland.impasto
 !gallery/citrus.impasto
 !gallery/summer.impasto

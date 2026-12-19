@@ -26,11 +26,11 @@ def parser():
                 "project",
                 nargs="?",
                 default="未命名",
-                help="title for automatic filing, or an explicit .impasto path",
+                help="title for automatic filing, or an explicit .photomind path (legacy .impasto supported)",
             )
             p.add_argument("--agent", help="client name for automatic filing, e.g. Codex or DSH")
         else:
-            p.add_argument("project", help="editable .impasto file")
+            p.add_argument("project", help="editable .photomind or .impasto file")
         return p
 
     def box(p):
@@ -245,7 +245,12 @@ def parser():
         if name == "preflight":
             out.add_argument("format", choices=sorted(EXPORT_FORMATS))
         else:
-            out.add_argument("output", help="filename ending in " + ", ".join(EXPORT_FORMATS))
+            out.add_argument("output", nargs="?", help="explicit output path or bundle folder")
+            out.add_argument(
+                "--format",
+                choices=EXPORT_FORMATS,
+                help="omit output to export beside the project (default: png)",
+            )
             out.add_argument(
                 "--duration", type=int, help="MP4 seconds, default 30. 0 = one frame per step"
             )

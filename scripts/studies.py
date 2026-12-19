@@ -178,7 +178,7 @@ def check(root: Path):
                 pass
             case ("projects", file) if file.endswith(".zip"):
                 pass
-            case ("projects", _, _, *_) if path.suffix == ".impasto":
+            case ("projects", _, _, *_) if path.suffix.lower() in (".photomind", ".impasto"):
                 pass
             case _:
                 yield f"Unexpected file: {rel}"

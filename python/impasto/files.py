@@ -3,6 +3,14 @@
 import os
 from pathlib import Path
 
+NATIVE_FORMATS = ("photomind", "impasto")
+PROJECT_SUFFIX = "." + NATIVE_FORMATS[0]
+
+
+def is_project(path):
+    return path.suffix[1:].lower() in NATIVE_FORMATS
+
+
 FORMATS = {
     "png": "PNG",
     "jpg": "JPEG",

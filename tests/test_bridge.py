@@ -287,7 +287,7 @@ def test_bundle_stays_in_workspace_and_never_overwrites(ws):
             ws.export("a.impasto", "edit", bundle=True, **options)
     saved = ws.export("a.impasto", "edit", bundle=True)
     assert saved["output"] == "edit"
-    assert ws.info("edit/edit.impasto")["revision"] == saved["revision"]
+    assert ws.info("edit/edit.photomind")["revision"] == saved["revision"]
     with pytest.raises(FileExistsError):
         ws.export("a.impasto", "edit", bundle=True)
 

@@ -10,6 +10,7 @@ description = "Programmable painting with persistent, editable strokes"
 dependencies = ["numpy>=1.26", "Pillow>=10"]
 
 [project.scripts]
+photomind = "impasto.cli:main"
 impasto = "impasto.cli:main"
 impasto-mcp = "impasto.mcp_server:main"
 

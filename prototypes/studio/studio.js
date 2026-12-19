@@ -20,7 +20,7 @@ let provider=read('provider')
 if(provider==='DSH')provider='DeepSeek Harness'
 if(!agents.includes(provider))provider=''
 let method=read('method')==='mcp'?'mcp':'cli'
-const baseGuide='先用 info 查看已有 .impasto 工程。有新建需求时，按用户指定的尺寸调用 create，例如 {"project":"art.impasto","width":1600,"height":1000}。使用相对路径，保留已有原笔和分层。\n\n用 apply 提交修改，base 取 info 或 preview 的 revision。观察和试稿方式由你选择。交付原生工程，并用 export 另存 PNG。'
+const baseGuide='先用 info 查看已有 .impasto 工程。有新建需求时，按用户指定的尺寸调用 create，例如 {"project":"art.photomind","width":1600,"height":1000}。使用相对路径，保留已有原笔和分层。\n\n用 apply 提交修改，base 取 info 或 preview 的 revision。观察和试稿方式由你选择。交付原生工程，并用 export 另存 PNG。'
 const presets={
  auto:['自动',1600,1000],hd:['高清 · 16:9',1920,1080],qhd:['QHD · 16:9',2560,1440],
  '4k':['4K · 16:9',3840,2160],square:['方形 · 1:1',2048,2048],small:['方形 · 1:1',1080,1080],
@@ -1417,7 +1417,7 @@ function run(action,el){
    if(arg==='rename'){p.name=v;document.title=v+' · PhotoMind';renderHead()}
    else{l.name=v;change('图层命名')}break
   }
-  case 'export':modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px · ${p.layers.length} 个图层</p><button class="menuitem" data-act="download:png">${icon('image')}PNG 图像<i class="spacer"></i><small>可见图层合成</small></button><button class="menuitem" data-act="download:draft">${icon('layers')}分层草稿<i class="spacer"></i><small>.photomind.json</small></button><p>草稿可以拖回本原型继续编辑，保留图层和属性，不含撤销历史。原生 .impasto 工程请使用现有画室。</p>`);break
+  case 'export':modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px · ${p.layers.length} 个图层</p><button class="menuitem" data-act="download:png">${icon('image')}PNG 图像<i class="spacer"></i><small>可见图层合成</small></button><button class="menuitem" data-act="download:draft">${icon('layers')}分层草稿<i class="spacer"></i><small>.photomind.json</small></button><p>草稿可以拖回本原型继续编辑，保留图层和属性，不含撤销历史。原生 .photomind 和 .impasto 工程请使用桌面版。</p>`);break
   case 'download':exportFile(arg);break
   case 'tool':setTool(arg);break
   case 'side':showSide=!showSide;page.classList.toggle('hideSide',!showSide);layout();break

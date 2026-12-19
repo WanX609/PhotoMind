@@ -63,7 +63,7 @@ async def signal(process, phase):
                 project = Path(state["path"]).resolve(strict=True)
                 assert (
                     project.is_relative_to((CHECK / "runs").resolve())
-                    and project.name == "舟与海.impasto"
+                    and project.name == "舟与海.photomind"
                 )
                 return project
         except (OSError, json.JSONDecodeError):
@@ -76,6 +76,7 @@ def check_exports(project):
     """Read actual Windows save-dialog outputs independently before the external edit."""
     doc = Canvas.open(project)
     expected = doc.read()
+    project = project.parent / "导出" / project.name
     if encoder():
         (movie,) = project.parent.glob("*.mp4")
         assert not list(project.parent.glob("*.tmp"))
@@ -127,7 +128,7 @@ def check_exports(project):
     assert [layer.name for layer in layered] == labels
     merged = project.parent / "合并预检" / "合并预检"
     assert len(PSDImage.open(merged.with_suffix(".psd"))) == 1
-    native_layers = Canvas.open(merged.with_suffix(".impasto")).layers()
+    native_layers = Canvas.open(merged.with_suffix(".photomind")).layers()
     assert len(native_layers) == 2 and native_layers[-1]["mode"] == "erase"
     print("Six exports, Photoshop delivery, approved merge and native history verified", flush=True)
 
@@ -236,7 +237,7 @@ async def check(process):
     }
     assert report["agentRevision"] == first["revision"] and list(color) == report["agentColor"]
     original = Canvas.open(project)
-    local = Canvas.open(project.with_name("手工副本.impasto"))
+    local = Canvas.open(project.with_name("手工副本.photomind"))
     assert original.version == final["revision"] and original.layers()[-1]["name"] == "Agent · 海鸥"
     assert original.layers()[-1]["count"] == 2
     agent = original.layers()[-1]["id"]

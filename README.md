@@ -12,8 +12,8 @@
 
 ## 怎么用
 
-- **看 Agent 画画**　打开 `dist\PhotoMind\PhotoMind.exe`，点右上角「实时绘画」。可先等下一幅画，也可以中途加入。实时预览会合并快速落笔，打开保存版后可逐笔回放。
-- **接着改**　在画布上把任务交给本机 Codex，或用已有的 Agent 打开 `.impasto` 工程。能查找原笔迹、试画多个方案，再决定保留哪一稿。
+- **看 Agent 画画**　打开 `dist\PhotoMind\PhotoMind.exe`，点右上角「实时绘画」。可先等下一幅画，也可以中途加入。默认按落笔顺序展开密集笔触，打开保存版后可逐笔回放。
+- **接着改**　在画布上把任务交给本机 Codex，或用已有的 Agent 打开 `.photomind` 工程（兼容 `.impasto`）。能查找原笔迹、试画多个方案，再决定保留哪一稿。
 - **导出绘画视频**　打开有历史的工程，点「导出 → 绘画过程视频…」。默认生成 30 秒 MP4，也能逐步完整导出。需要本机 FFmpeg。[视频选项](docs/EXPORT.md#绘画过程视频)
 - **交给 Photoshop**　点「导出 → 交付 Photoshop」，得到分层 PSD、核色 PNG 和原生工程。逐笔编辑和历史保留在原生工程里。[导出说明](docs/EXPORT.md)
 
@@ -39,7 +39,7 @@ from impasto import Canvas
 c = Canvas.open("gallery/summer.impasto")
 with c.edit("移动高光"):
     c.transform(c.tags()["高光·近眼"], translate=(-21, 9))
-c.save("retouched.impasto")
+c.save("retouched.photomind")
 ```
 
 [从零画一幅](docs/START.md#第一幅画) · [工具库](desktop/README.md#工具库) · [自建技法](docs/KIT.md) · [SDK](docs/SDK.md) · [设计](DESIGN.md) · [架构](ARCHITECTURE.md) · [依赖和素材](docs/DEPENDENCIES.md)

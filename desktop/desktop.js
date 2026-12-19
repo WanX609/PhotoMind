@@ -11,7 +11,7 @@ globalThis.photoMind=(()=>{
  // independent of the order or translated text of the preset menu.
  const trails={round:'硬边圆笔',soft:'柔边圆笔',flat:'扁头笔',pencil:'铅笔',fan:'排刷',
   palette_knife:'扁头笔',dry_knife:'扁头笔',eraser:'硬边圆笔',ink:'硬边圆笔',airbrush:'柔边圆笔'}
- const basename=path=>path.split(/[\\/]/).at(-1).replace(/\.impasto$/i,'')
+ const basename=path=>path.split(/[\\/]/).at(-1).replace(/\.(photomind|impasto)$/i,'')
  const folder=p=>p?.path?p.path.slice(0,p.path.lastIndexOf('\\')+1):host.workspace
  const clip=p=>p.rect&&[p.rect[0],p.rect[1],p.rect[0]+p.rect[2],p.rect[1]+p.rect[3]]
  const names=['PNG','PSD','ORA','JPEG','WebP','TIFF']
@@ -462,7 +462,7 @@ globalThis.photoMind=(()=>{
    if(p===current){thumbnail(p);document.title=p.name+' · PhotoMind'}
    rememberPreview(p)
    await updateRecent()
-   if(p===current)toast('已保存 · '+p.name+'.impasto')
+   if(p===current)toast('已保存 · '+result.path.split(/[\\/]/).at(-1))
    return true
   })
  }

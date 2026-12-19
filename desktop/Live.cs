@@ -126,10 +126,10 @@ internal sealed partial class LiveFeed : IDisposable
             n.status is not ("preview" or "committed" or "saved" or "trial" or "rollback" or "failed" or "unsaved"))
             throw new InvalidDataException("Invalid live frame");
         // Stream names are data, never commands. Only an explicit Open click can
-        // load a saved local .impasto project. Reject UNC paths, devices and ADS.
+        // load a saved local PhotoMind project. Reject UNC paths, devices and ADS.
         var p=n.path;
         if (p.Length>3 && char.IsAsciiLetter(p[0]) && p[1]==':' && p[2]=='\\' &&
-            !p.AsSpan(2).Contains(':') && p.EndsWith(".impasto",StringComparison.OrdinalIgnoreCase))
+            !p.AsSpan(2).Contains(':') && MainForm.IsProject(p))
             return n with {path=Path.GetFullPath(p)};
         return n with {path="",saved=false};
     }

@@ -44,7 +44,7 @@ class Fixture(BaseHTTPRequestHandler):
         )
         # The server only supplies hardcoded local test commands. Never echo
         # arbitrary prompt content, paths, environment values or shell fragments.
-        files = re.findall(r"canvas-[0-9a-f]{32}\.impasto", transcript)
+        files = re.findall(r"canvas-[0-9a-f]{32}\.photomind", transcript)
         assert files and "Authorization" not in self.headers
         file = files[-1]
         # A steer can cancel an in-flight response and replay the request.
@@ -121,7 +121,7 @@ class Fixture(BaseHTTPRequestHandler):
             original = Path(json.loads(marker.read_bytes())["path"]).resolve(strict=True)
             assert (
                 original.is_relative_to((CHECK / "runs").resolve())
-                and original.name == "水面.impasto"
+                and original.name == "水面.photomind"
             )
             other = Canvas.open(original)
             other.layer("External")
@@ -229,11 +229,11 @@ def check():
             "External",
         ]
         delivery = Path(report["delivery"])
-        baseline = Canvas.open(delivery / (delivery.name + ".impasto"))
+        baseline = Canvas.open(delivery / (delivery.name + ".photomind"))
         previous = [record | {"current": False} for record in baseline.history()]
         assert previous == doc.history()[:-1]
-        assert original.parts[-3:] == ("Codex", "水面", "水面.impasto")
-        (copy,) = (original.parents[2] / "Agent").rglob("*.impasto")
+        assert original.parts[-3:] == ("Codex", "水面", "水面.photomind")
+        (copy,) = (original.parents[2] / "Agent").rglob("*.photomind")
         assert copy == Path(report["recovery"])
         separate = Canvas.open(copy)
         assert separate.history()[:-2] == previous

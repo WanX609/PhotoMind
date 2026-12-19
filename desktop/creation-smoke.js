@@ -73,9 +73,9 @@
   click('agentStart')
   await started(p)
   log.path=p.path
-  assert(p.path.endsWith('水面.impasto')&&p.revision===base,'project save')
+  assert(p.path.endsWith('水面.photomind')&&p.revision===base,'project save')
   assert((await desktop.send('projectFolder',p)).endsWith('\\Codex\\水面'),'current project folder')
-  assert((await desktop.send('projectFolder'))+'\\Codex\\水面\\水面.impasto'===p.path,'library folder')
+  assert((await desktop.send('projectFolder'))+'\\Codex\\水面\\水面.photomind'===p.path,'library folder')
   assert(desktop.inFlight(),'closing guard')
   log.steps.push('steer')
   type('#cmd','再加一笔亮色。')

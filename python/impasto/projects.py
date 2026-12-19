@@ -6,6 +6,8 @@ from contextlib import contextmanager, suppress
 from itertools import count
 from pathlib import Path
 
+from .files import EXPORT_FORMATS, PROJECT_SUFFIX
+
 _CLIENTS = {
     "Codex": ("codex",),
     "Claude Code": ("claude", "claude code"),
@@ -75,8 +77,35 @@ def new_project(title=None, agent=None, *, root=None):
         except FileExistsError:
             continue
         try:
-            yield folder / (stem + ".impasto")
+            yield folder / (stem + PROJECT_SUFFIX)
         finally:
             with suppress(OSError):
                 folder.rmdir()
         return
+
+
+def export_path(project=None, format=None, *, bundle=False):
+    """Choose a free name near the project. Callers still use exclusive publication."""
+    if bundle:
+        if format is not None:
+            raise ValueError("omit format when exporting a bundle")
+        suffix = ""
+    else:
+        ext = "png" if format is None else str(format).removeprefix(".").lower()
+        if ext not in EXPORT_FORMATS:
+            raise ValueError("unsupported export format")
+        suffix = "." + ext
+    if project is None:
+        base, name = projects_root(), "未命名"
+        base.mkdir(parents=True, exist_ok=True)
+    else:
+        path = Path(project).resolve()
+        base, name = path.parent, path.stem
+    folder = base / "导出"
+    if folder.is_symlink() or folder.resolve() != folder:
+        raise ValueError("导出目录不能指向其他位置")
+    folder.mkdir(exist_ok=True)
+    for n in count(1):
+        target = folder / ((name if n == 1 else f"{name} ({n})") + suffix)
+        if not os.path.lexists(target):
+            return target

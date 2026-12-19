@@ -241,7 +241,7 @@ def test_delivery_stays_on_one_head_and_never_reassigns_the_project(tmp_path, mo
     assert receipt["revision"] == receipt["psd"]["revision"] == revision
     assert c._file_versions == owners and c._live_path == owner
     assert set(receipt["files"].values()) == {p.name for p in folder.iterdir()}
-    project = Canvas.open(folder / "样稿 1.impasto")
+    project = Canvas.open(folder / "样稿 1.photomind")
     assert project.version == revision and project.history() == c.history()
     assert project.inspect(mark) == c.inspect(mark)
     psd = PSDImage.open(folder / "样稿 1.psd")
@@ -254,7 +254,7 @@ def test_delivery_stays_on_one_head_and_never_reassigns_the_project(tmp_path, mo
         c.deliver(folder)
     c.fill("blue")
     assert Canvas.open(owner).version == c.version
-    assert Canvas.open(folder / "样稿 1.impasto").version == revision
+    assert Canvas.open(folder / "样稿 1.photomind").version == revision
 
 
 def test_bundle_never_publishes_partial_output_and_preserves_unmerged_history(
@@ -284,7 +284,7 @@ def test_bundle_never_publishes_partial_output_and_preserves_unmerged_history(
     result = c.deliver(folder, policy="merge")
     assert result["psd"]["layer_count"] == 2
     assert len(PSDImage.open(folder / "ship.psd")) == 2
-    native = Canvas.open(folder / "ship.impasto")
+    native = Canvas.open(folder / "ship.photomind")
     assert native.layers() == c.layers() and native.version == c.version
     assert len(native.layers()) == 3
 

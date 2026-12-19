@@ -124,7 +124,7 @@ internal sealed partial class MainForm : Form
                 var items = JsonSerializer.Deserialize<string[]>(File.ReadAllText(RecentFile));
                 if (items != null)
                     recent.AddRange(items.Where(p => !string.IsNullOrEmpty(p) && Path.IsPathFullyQualified(p)
-                        && Path.GetExtension(p).Equals(".impasto",StringComparison.OrdinalIgnoreCase)).Take(10));
+                        && IsProject(p)).Take(10));
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
         }

@@ -66,7 +66,7 @@ globalThis.photoMindLive=(()=>{
   const prompt=[intro,path&&`import os\nos.environ["IMPASTO_LIVE_FILE"] = ${JSON.stringify(path)}`,
     path&&liveMode()!=='natural'&&`os.environ["IMPASTO_LIVE_MODE"] = "${liveMode()}"`,
     path&&'用下面的 PowerShell 命令运行脚本。',command,
-    '脚本用 from impasto import Canvas。按需分层，分阶段保存 .impasto 工程。无需逐笔保存。',
+    '脚本用 from impasto import Canvas。按需分层，分阶段保存 .photomind 工程。无需逐笔保存。',
     path?'把工程保存在上面配对的工作文件夹内。':
     '未指定路径时，首次用 project = doc.save(name="作品名", agent="实际客户端名")，替换两个名称，之后 doc.save()。CLI new 或 MCP create 可直接给作品名和 agent，沿用返回的 project。'].filter(Boolean).join('\n')
   modal(path?'工作文件夹连接':'让其他会话画画',`

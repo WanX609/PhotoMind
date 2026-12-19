@@ -16,7 +16,7 @@ import numpy as np
 from .brush import Brush, preset_names
 from .canvas import Canvas, _box
 from .document import ConflictError
-from .files import EXPORT_FORMATS
+from .files import EXPORT_FORMATS, NATIVE_FORMATS
 from .focus import Focus
 from .geometry import path as sample_path
 from .guide import guide_topics, painting_guide
@@ -162,7 +162,11 @@ def reference(*topics, root=None):
                     details[name]["capture"] = {
                         "project": "techniques/sky.json",
                         "actions": {
-                            "from": {"project": "art.impasto", "revision": "REV", "id": "stroke-id"}
+                            "from": {
+                                "project": "art.photomind",
+                                "revision": "REV",
+                                "id": "stroke-id",
+                            }
                         },
                     }
                     details[name]["create"] = {
@@ -225,17 +229,17 @@ def reference(*topics, root=None):
                     ],
                     "stage": "MCP apply with base and actions below. Use a fresh file for 2..4 choices.",
                     "actions": {
-                        "stage": "options.impasto",
+                        "stage": "options.photomind",
                         "choices": {
                             "warm": [{"op": "fill", "color": "orange"}],
                             "cool": [{"op": "fill", "color": "navy"}],
                         },
                     },
                     "select": "Use the same base with apply and the following actions to accept one edit.",
-                    "accept_actions": {"accept": "options.impasto", "choice": "warm"},
+                    "accept_actions": {"accept": "options.photomind", "choice": "warm"},
                     "switch": "After adopting warm and painting on separate top layers, apply with current base and actions below.",
                     "switch_actions": {
-                        "accept": "options.impasto",
+                        "accept": "options.photomind",
                         "choice": "cool",
                         "replace": "warm",
                     },
@@ -536,7 +540,7 @@ class Workspace:
     def techniques(self):
         return TechniqueBook(self.root or ".")
 
-    def path(self, value, extensions=("impasto",)):
+    def path(self, value, extensions=NATIVE_FORMATS):
         path = Path(value)
         if self.root is not None:
             # Check raw components before resolving. Exclude drives, UNC, ADS and DOS devices.
@@ -1119,7 +1123,20 @@ class Workspace:
     def preflight(self, project, format, **options):
         return self.open(project).export_info(format, **options)
 
-    def export(self, project, output, *, overwrite=False, bundle=False, **options):
+    def export(
+        self, project, output=None, *, format=None, overwrite=False, bundle=False, **options
+    ):
+        if output is None:
+            from .projects import export_path
+
+            source = self.path(project)
+            if not source.is_file():
+                raise FileNotFoundError(source)
+            dest = export_path(source, format, bundle=bundle)
+            output = str(dest.relative_to(self.root) if self.root else dest)
+            overwrite = False
+        elif format is not None:
+            raise ValueError("specify an output file or format, not both")
         if bundle:
             if (
                 overwrite

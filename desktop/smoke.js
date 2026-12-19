@@ -518,7 +518,7 @@
   const brief=$('#copyText').value
   log.view=JSON.parse(brief.split('\n')[1].slice('PhotoMind '.length))
   assert(brief.startsWith($('#cmd').value)&&brief.includes('within')&&log.view.box.join()==='96,20,186,82','region and instruction')
-  assert(log.view.revision===revision&&log.view.project==='舟与海.impasto','saved version')
+  assert(log.view.revision===revision&&log.view.project==='舟与海.photomind','saved version')
   change('#shareMethod','mcp')
   assert(!$('#shareMcp').hidden&&!$('#copyText').value.includes('-m impasto info'),'MCP handoff')
   $('#clientFormat').value='codex';$('#clientFormat').dispatchEvent(new Event('change'))

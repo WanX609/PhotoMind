@@ -408,7 +408,7 @@ class _Reader:
 
 def _metadata(db):
     if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
-        raise ValueError("not an Impasto project")
+        raise ValueError("not a PhotoMind project")
     if db.execute("PRAGMA user_version").fetchone()[0] != FORMAT:
         raise ValueError("unsupported project format")
     row = db.execute("SELECT token,manifest,digest FROM current WHERE id=1").fetchone()
@@ -525,7 +525,7 @@ def save(doc, path: Path):
     path = path.resolve()
     if suffix in EXPORT_FORMATS and path not in doc._file_versions:
         raise ValueError(
-            f"save() writes native projects. Use save('art.impasto') and export('final.{suffix}')."
+            f"save() writes native projects. Use save('art.photomind') and export('final.{suffix}')."
         )
     token = uid()
     if path.exists():
