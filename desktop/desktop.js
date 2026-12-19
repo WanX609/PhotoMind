@@ -1340,6 +1340,7 @@ globalThis.photoMind=(()=>{
   Object.assign(blend,{soft_light:'柔光',add:'线性减淡'})
   try{
    host=await send('hello')
+   plugins.use(host.plugins)
    frameState(host.maximized)
    if(isSession(current))home()
    window.addEventListener('focus',refreshRecents)
@@ -1353,6 +1354,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  })
  const updates=createUpdateUI(send)
+ const plugins=createPluginUI(send)
  function locationSettings(project){
   const pane=$('#locationPane')
   let state,busy=false
@@ -1419,7 +1421,7 @@ globalThis.photoMind=(()=>{
  const protection=createProtection({send,open,saveProject,hidePanel,port,busy:()=>desktop.inFlight()})
  const output=createExportUI({send,formatExport:exportFile,videoStart,getItems:()=>shelf.items})
  const library=createLibrary({send,updateRecent})
- return {creation,updates,protection,library,output,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
+ return {creation,updates,plugins,protection,library,output,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,refreshRecents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   get exportingVideo(){return !!movieJob},

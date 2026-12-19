@@ -340,10 +340,10 @@ function home(){
 function blank(choose=false){
  const saved=read('lastCanvas').split('x').map(Number)
  const [,w,h]=canvasSize(current)
- const options=sizes.slice(1)
+ const options=sizes.slice(1).concat(desktop?.plugins.canvases()||[])
  if(valid(...saved))options.unshift(['上次使用',...saved])
  modal(choose?'画布尺寸':'新建画布',(choose?'':input('title','工程名称','未命名工程','text','autofocus maxlength="70"'))+
- `<label>预设<select id="canvasPreset"><option value="">自定义</option>${options.map(([name,x,y],i)=>`<option value="${i}">${name}　${x} × ${y}</option>`).join('')}</select></label>
+ `<label>预设<select id="canvasPreset"><option value="">自定义</option>${options.map(([name,x,y],i)=>`<option value="${i}">${esc(name)}　${x} × ${y}</option>`).join('')}</select></label>
  <div class="row" style="align-items:end">${input('width','宽度 · px',w,'number','min="1" max="8192"')}<button id="rotateSize" type="button" aria-label="交换宽高" title="交换宽高" style="height:40px">⇄</button>${input('height','高度 · px',h,'number','min="1" max="8192"')}</div>`+
  (choose||!desktop?'':input('newPpi','打印分辨率 · 像素/英寸',w===2480&&h===3508?300:72,'number','min="1" max="12000"'))+
  (choose?'':'<label>背景<select id="base"><option>白色</option><option>透明</option><option>黑色</option></select></label>')+
@@ -1190,7 +1190,7 @@ function editConnection(r={}){
 const pages={
  appearance:['sun','外观'],...(desktop?{locations:['folder','保存与导出']}:{}),
  agents:['link','Agent 连接'],api:['api','API 配置'],
- brief:['file','工程约定'],help:['command','快捷键'],...(desktop?{updates:['box','软件更新']}:{})
+ brief:['file','工程约定'],help:['command','快捷键'],...(desktop?{plugins:['grid','插件'],updates:['box','软件更新']}:{})
 }
 function settingsPage(){
  const p=current,tab=p.section
@@ -1225,6 +1225,8 @@ function settingsPage(){
   content='<section id="apiList"></section>'
  }else if(tab==='locations'){
   content='<section id="locationPane" aria-label="默认文件夹"></section>'
+ }else if(tab==='plugins'){
+  content='<section id="pluginPane" aria-label="插件"></section>'
  }else if(tab==='updates'){
   content='<section id="updatePane"></section>'
  }else if(tab==='brief'){
@@ -1247,7 +1249,7 @@ function settingsPage(){
  <section class="prefBody"><div class="prefContent"><div class="prefTitle row"><h2>${pages[tab][1]}</h2>
  ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>${content}</div></section></div>`
  const search=$('#findSetting')
- const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',locations:'作品文件夹 工程目录 默认位置 默认路径 存储位置 新建工程 导出路径 图片 视频 交付 PNG PSD MP4 folder location',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',updates:'关于 版本 检查 更新 安装 下载'}
+ const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',locations:'作品文件夹 工程目录 默认位置 默认路径 存储位置 新建工程 导出路径 图片 视频 交付 PNG PSD MP4 folder location',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',plugins:'人机协作 下载 扩展 安装 停用 移除 更新 插件 交接',updates:'关于 版本 检查 更新 安装 下载'}
  search.oninput=()=>{
   const buttons=$$('.prefLayout nav [data-act^="section:"]')
   for(const b of buttons)b.hidden=!(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase().includes(search.value.trim().toLowerCase())
@@ -1267,6 +1269,7 @@ function settingsPage(){
  }
  if(tab==='brief')$('#guide').oninput=()=>{p.guide=$('#guide').value}
  if(tab==='updates')desktop.updates.open()
+ if(tab==='plugins')desktop.plugins.open()
  if(tab==='locations')desktop.locationSettings(tabs.find(t=>t.id===p.returnTo))
  if(tab==='appearance')bindVisualSettings()
 
@@ -1356,7 +1359,7 @@ function chooseProvider(name){
  else syncAgentControls()
  renderHead()
 }
-function shortcuts(){return [['新建图层','新建图层'],['当前图层去色','去色'],['水平翻转画布','水平翻转'],['适应窗口','适应窗口']]}
+function shortcuts(){return [['新建图层','新建图层'],['当前图层去色','去色'],['水平翻转画布','水平翻转'],['适应窗口','适应窗口'],...(desktop?.plugins.commands()||[])]}
 
 const brushes=['硬边圆笔','柔边圆笔','扁头笔','铅笔','干刷','排刷']
 function brushSegment(ctx,preset,width,color,x,y,u,v){

@@ -288,3 +288,16 @@
 .batchFiles{margin-right:-6px}
 #dialog:has(.outputBar){width:min(510px,95vw)}
 #dialog:has(.outputBar) .menuitem{padding-block:7px}
+#pluginPane .sources { justify-content:flex-end;gap:8px }
+#pluginPane .pack { align-items:flex-start;gap:24px;padding:18px 0;flex-wrap:wrap }
+#pluginPane .pack>div:first-child { flex:1 1 280px;min-width:0 }
+#pluginPane .pack .row { flex-wrap:wrap;gap:5px;justify-content:flex-end }
+#pluginPane :is(.packSource,p,summary,.packHint,#packMessage) { font-size:13px;color:var(--soft);margin:6px 0;line-height:1.55;overflow-wrap:anywhere }
+#pluginPane .packName { font-size:15px;font-weight:540 }
+#pluginPane .packName small { margin-left:5px;font-weight:400 }
+#pluginPane .packSource { font-size:12px }
+#pluginPane .packHint { margin-top:22px }
+#pluginPane summary { cursor:pointer;width:fit-content }
+#packUrl { gap:6px;margin:18px 0 }
+#packUrl input { flex:1 }
+#pluginPane :is(.chip,.primary) { white-space:nowrap }

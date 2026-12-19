@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "id": "photomind.collaboration",
+  "version": "1.0.0",
+  "name": "人机协作",
+  "description": "在编辑器里观看 Agent 落笔。停止并同步后，可以画画、移动图层，再交给 Agent。",
+  "liveEditor": true
+}

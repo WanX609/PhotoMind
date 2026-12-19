@@ -127,6 +127,7 @@ internal sealed partial class MainForm : Form
         Shown += async (_,_) => await Init();
         LoadRecent();
         LoadLibrary();
+        LoadPlugins();
         FindRecovery();
     }
 
@@ -237,7 +238,7 @@ internal sealed partial class MainForm : Form
             int doc=data.GetProperty("doc").GetInt32();
             string cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
-            if (cmd is "connections" or "modelList" or "updates" or "recent" or "recentCover")
+            if (cmd is "plugins" or "connections" or "modelList" or "updates" or "recent" or "recentCover")
             {
                 // Configuration and downloads must not block painting or take its frame buffer.
                 queue.Release();
@@ -245,6 +246,7 @@ internal sealed partial class MainForm : Form
                 try
                 {
                     answer=cmd switch {
+                        "plugins"=>await PluginCommand(body),
                         "recent"=>await ReadRecent(body.Field("stamp")),
                         "recentCover"=>await ReadCover(body.Field("path")),
                         "updates"=>await UpdateCommand(body,doc),

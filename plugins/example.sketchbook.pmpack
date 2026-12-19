@@ -1,0 +1,15 @@
+{
+  "api": 1,
+  "id": "example.sketchbook",
+  "version": "1.0.0",
+  "name": "风景写生",
+  "description": "增加两种画布尺寸和两条改稿指令。",
+  "canvases": [
+    { "name": "宽幅写生", "width": 2560, "height": 1080 },
+    { "name": "竖幅速写", "width": 1440, "height": 1920 }
+  ],
+  "commands": [
+    { "name": "检查明暗", "text": "缩小观察画面，检查亮部和暗部的关系，先描述判断，暂不改稿。" },
+    { "name": "试画远景", "text": "保留原稿，在独立图层试画远景，减弱对比，让空气透出来。" }
+  ]
+}

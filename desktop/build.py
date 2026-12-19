@@ -333,6 +333,8 @@ def ui():
         "<style>{{studio.css}}</style>",
         '<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="tools.css">',
     )
+    for pack in (ROOT / "plugins").glob("*.pmpack"):
+        copy(pack, OUT / "plugins" / pack.name)
     files = [
         "samples.js",
         "icons.js",
@@ -342,6 +344,7 @@ def ui():
         "creation.js",
         "exports.js",
         "library.js",
+        "plugins.js",
         "protection.js",
         "desktop.js",
         "live.js",
@@ -357,6 +360,7 @@ def ui():
     for file in [
         "exports.js",
         "library.js",
+        "plugins.js",
         "protection.js",
         "desktop.js",
         "updates.js",

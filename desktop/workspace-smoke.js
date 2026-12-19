@@ -20,6 +20,7 @@
   const home=current
   if(window.__resumeTest){
    log.steps.push('restart')
+   assert(desktop.plugins.collaboration&&desktop.plugins.commands().length===2,'plugin persistence after restart')
    await wait(()=>dialog.open&&$('[data-act^="rescue:"]'),'recovery offer')
    assert(dialog.textContent.includes('重启恢复'),'title')
    await capture('recover-after-restart')
@@ -33,6 +34,46 @@
    log.ok=!log.errors.length
    return
   }
+  log.steps.push('plugins')
+  assert(!desktop.plugins.collaboration,'collaboration must be opt-in')
+  connection('plugins')
+  const pluginButton=op=>$('#pluginPane [data-plugin="'+op+'"]:not([disabled])')
+  const press=async op=>{
+   await wait(()=>pluginButton(op),'missing plugin '+op)
+   pluginButton(op).click()
+  }
+  await press('official');await press('install')
+  await wait(()=>pluginButton('enable'),'enable install')
+  assert(!desktop.plugins.collaboration,'install silently enabled')
+  await press('enable')
+  await wait(()=>desktop.plugins.collaboration,'enable plugin')
+  await press('disable')
+  await wait(()=>!desktop.plugins.collaboration,'disable plugin')
+  await press('ask');await press('remove')
+  await wait(()=>pluginButton('official'),'removed')
+  const signal=phase=>desktop.send('signal',null,{phase:'plugin-'+phase})
+  const plugin=(op,extra)=>desktop.send('plugins',null,{op,...extra})
+  for(const fixture of ['code','bad']){
+   await signal(fixture)
+   let rejected=false
+   try{await plugin('file')}catch{rejected=true}
+   assert(rejected,'untrusted '+fixture)
+  }
+  await signal('v1')
+  await press('file');await press('install');await press('enable')
+  await wait(()=>desktop.plugins.commands().length===2,'new commands')
+  await signal('v2')
+  await press('check');await press('install')
+  await wait(()=>pluginButton('rollback'),'updated')
+  assert(desktop.plugins.commands().length===2,'update lost enabled state')
+  await press('rollback')
+  await wait(()=>pluginButton('check')&&!pluginButton('rollback'),'rolled back')
+  await press('official');await press('install');await press('enable')
+  await wait(()=>desktop.plugins.collaboration,'official enabled')
+  await capture('plugins')
+  activate(home);blank()
+  assert($('#canvasPreset').textContent.includes('宽幅写生'),'plugin presets missing')
+  dialog.close()
   log.steps.push('recovery')
   const a=await desktop.create('星星',320,240,'白色')
   await desktop.edit(a,selected(),'stroke','暖光',{path:[[10,15],[70,90]],size:10,color:'red'})

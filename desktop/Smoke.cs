@@ -72,6 +72,19 @@ internal sealed partial class MainForm
 
     private string Signal(int doc, string phase)
     {
+        if (phase.StartsWith("plugin-") && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
+        {
+            string path=Path.Combine(workspace,"fixture.pmpack");
+            string sample=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"plugins","example.sketchbook.pmpack"));
+            string body=phase switch {
+                "plugin-v2"=>sample.Replace("1.0.0","1.0.1"),
+                "plugin-code"=>sample.Replace("\"api\": 1","\"api\": 1, \"script\": \"test\""),
+                "plugin-bad"=>sample.Replace("example.sketchbook","photomind.collaboration"),
+                _=>sample
+            };
+            File.WriteAllText(path,body);
+            return Wire.Success(true);
+        }
         if (phase=="disconnect" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
         {
             File.Move(Path.Combine(workspace,"移走测试.photomind"),Path.Combine(workspace,"重新定位.photomind"));
