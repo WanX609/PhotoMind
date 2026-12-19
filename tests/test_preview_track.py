@@ -390,6 +390,25 @@ def test_patch_refuses_incompatible_dimensions_or_excess_bytes():
     assert view.patch(raw, (7, 11, 2, 1), 10000) is None
 
 
+def test_cold_scaled_seek_uses_view_coordinates_for_far_edge_strokes():
+    doc = Canvas(2304, 128)
+    doc.fill("red")
+    doc.layer("right")
+    doc.strokes([[(2, 2), (4, 2)]] * 1024, "red", 1)
+    doc.stroke([(2176, 64)], "blue", 48)
+    doc.stroke([(2176, 64)], "red", 48)
+    session = Session(doc)
+    session.display()
+    views = session.views
+    assert views.size == (1152, 64)
+    timeline = playback.Timeline(doc)
+    for offset, color in ((1, (0, 0, 255)), (2, (255, 0, 0)), (1, (0, 0, 255))):
+        _, image = views.frame(timeline, timeline.count - offset)
+        assert image.size == views.size
+        assert image.getpixel((1088, 32))[:3] == color
+    assert views.viewport.used is not None
+
+
 def test_overflow_uses_native_layer_only_and_keeps_other_tracks(monkeypatch):
     doc = scene()
     old = doc._state.roots[0]
