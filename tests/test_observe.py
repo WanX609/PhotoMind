@@ -51,6 +51,27 @@ def test_overview_reduction_and_inputs():
         s.differences(s, (0, 0, 78, 66), (0, 0, 1, 1), 0, False, False)
 
 
+@pytest.mark.parametrize("tile", [16, 64, 256])
+def test_overview_odd_offsets_and_dirty_regions_stay_on_the_full_sampling_grid(tile):
+    c = Canvas(311, 259, tile_size=tile)
+    c.write(Image.new("RGBA", (109, 101), (104, 133, 77, 146)), (29, 36))
+    c.write(Image.new("RGBA", (123, 153), (34, 180, 233, 213)), (133, 82))
+    s = c.snapshot()._surface
+    box = (9, 5, 291, 217)
+    for width, height in ((282, 212), (59, 27), (3, 1)):
+        raw = s.overview(box, (width, height), False)
+        assert raw == s.overview(box, (width, height), True)
+
+        def span(i, low, high, count):
+            return low + (i * (high - low) + count // 2) // count
+
+        for i, j in ((0, 0), (width - 1, height - 1), (width // 2, height // 3)):
+            left, right = (span(col, 9, 291, width) for col in (i, i + 1))
+            top, bottom = (span(row, 5, 217, height) for row in (j, j + 1))
+            offset = (j * width + i) * 4
+            assert raw[offset : offset + 4] == s.overview((left, top, right, bottom), (1, 1), False)
+
+
 def test_sparse_8k_overview_catches_one_pixel_in_each_corner(tmp_path, monkeypatch):
     from impasto import Snapshot
 

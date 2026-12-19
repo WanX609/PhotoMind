@@ -86,8 +86,11 @@ impl Surface {
     #[inline]
     pub fn pixel(&self, x: usize, y: usize) -> Pixel {
         let t = self.side;
-        let tile = &self.tiles[(y / t) * self.cols + x / t];
-        tile.as_ref().map_or(CLEAR, |p| p[(y % t) * t + x % t])
+        // Tiles and the one-pixel sampler both use power-of-two strides.
+        let shift = t.trailing_zeros();
+        let tile = &self.tiles[(y >> shift) * self.cols + (x >> shift)];
+        tile.as_ref()
+            .map_or(CLEAR, |p| p[(y & (t - 1)) * t + (x & (t - 1))])
     }
     pub fn allocated(&self) -> usize {
         self.tiles.iter().filter(|x| x.is_some()).count()

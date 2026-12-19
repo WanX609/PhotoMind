@@ -157,9 +157,12 @@ pub fn blend(b: Pixel, s: Pixel, mode: Mode, lock: bool) -> Pixel {
     }
     let mut out = scale(b, 1. - s[3]);
     if mode == Mode::Normal {
-        let k = if lock { b[3] } else { 1. };
+        // Ordinary source-over uses identical arithmetic for all four channels.
+        if !lock {
+            return std::array::from_fn(|i| out[i] + s[i]);
+        }
         for i in 0..3 {
-            out[i] += s[i] * k;
+            out[i] += s[i] * b[3];
         }
     } else {
         for i in 0..3 {

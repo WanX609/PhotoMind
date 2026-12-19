@@ -137,15 +137,34 @@ impl Surface {
         let (left, top, right, bottom) = region;
         let stride = (right - left) * 4;
         debug_assert_eq!(out.len(), stride * (bottom - top));
-        let x_at = |i: usize| area.0 + (i * (area.2 - area.0) + w / 2) / w;
+        if (area.2 - area.0, area.3 - area.1) == size {
+            self.pixels_into(
+                (area.0 + left, area.1 + top, area.0 + right, area.1 + bottom),
+                false,
+                parallel,
+                out,
+            );
+            return;
+        }
+        // All rows sample the same column boundaries. Compute each once,
+        // even when a brush moves by a fraction of the viewport scale.
+        let columns: Vec<_> = (left..=right)
+            .map(|i| area.0 + (i * (area.2 - area.0) + w / 2) / w)
+            .collect();
+        let shift = self.side.trailing_zeros();
         let y_at = |j: usize| area.1 + (j * (area.3 - area.1) + h / 2) / h;
         let row = |(j, buffer): (usize, &mut [u8])| {
             let (y, b) = (y_at(j + top), y_at(j + top + 1));
-            for (i, cell) in buffer.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                let (x, r) = (x_at(i + left), x_at(i + left + 1));
+            for (cell, pair) in buffer
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(columns.windows(2))
+            {
+                let (x, r) = (pair[0], pair[1]);
                 let mut sum = [0_f64; 4];
-                for ty in y / self.side..b.div_ceil(self.side) {
-                    for tx in x / self.side..r.div_ceil(self.side) {
+                for ty in (y >> shift)..=((b - 1) >> shift) {
+                    for tx in (x >> shift)..=((r - 1) >> shift) {
                         let Some(tile) = &self.tiles[ty * self.cols + tx] else {
                             continue;
                         };
