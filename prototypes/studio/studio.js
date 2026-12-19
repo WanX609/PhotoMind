@@ -13,7 +13,7 @@ let gesture,space=false,altHeld=false,timer,toastTimer,hideBar=false
 const dialog=$('#dialog'), pop=$('#pop'), page=$('#page'),head=$('#head')
 const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
-let projectScope='recent'
+let coverObserver
 list=read('recentView')==='list'
 hideBar=read('hideBar')==='true'
 showSide=read('showSide',String(showSide))==='true'
@@ -161,7 +161,7 @@ function renderHead(){
  if(current?.kind==='settings'){head.replaceChildren();return}
  const dark=document.documentElement.dataset.theme==='dark'
  head.innerHTML=`<button class="appBtn" data-act="menu" title="PhotoMind 菜单" aria-label="PhotoMind 菜单">${logo}${icon('down',12)}</button><div class="line"></div>
- <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${p.running?'painting':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
+ <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${p.running?'painting':''} ${dirty(p)?'dirty':''} ${p.main||p.kind==='directory'?'pinned':p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':p.kind==='directory'?'folder':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main||p.kind==='directory'?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
  ${btn('new','plus','新建或打开','square',20)}<i class="spacer"></i>
  ${desktop&&isSession(current)?`<button class="connection shelfShortcut" data-act="toolShelf" title="工具库  Ctrl K">${icon('grid',16)}<span>工具库</span></button>`:''}
  ${liveUI?.button()||''}
@@ -182,7 +182,9 @@ function dirty(p){return p.native?!!p.pending||p.revision!==p.saved:p.layers && 
 function newTab(){
  const main=tabs.length===0
  const p={id:++seq,kind:'session',main,name:main?'主会话':'会话 '+(++sessionCounter),draft:'',ratio:0}
- tabs.push(p);activate(p)
+ tabs.push(p)
+ if(main)tabs.push({id:++seq,kind:'directory',name:'工程目录',query:'',scroll:0})
+ activate(p)
 }
 function remember(p){
  p.lastUsed=Date.now()
@@ -203,6 +205,8 @@ function lockReplayTools(locked){
  for(const el of head.children)if(!el.matches('.tabs,.spacer'))el.inert=locked
 }
 function activate(p){
+ if(current?.kind==='directory')current.scroll=$('.projectScroll')?.scrollTop||0
+ coverObserver?.disconnect()
  $('#replay')?.leave(current!==p&&tabs.includes(current))
  globalThis.photoMindTracker?.clear()
  if(gesture)$('#viewport')?.cancelGesture()
@@ -213,6 +217,7 @@ function activate(p){
  renderHead()
  document.title=p.name+' · PhotoMind'
  if(p.kind==='settings')settingsPage()
+ else if(p.kind==='directory')projectDirectory(p)
  else if(p.live)liveUI.mount(p)
  else if(p.layers){
   editor()
@@ -225,7 +230,7 @@ function activate(p){
 }
 function closeTab(id,force=false){
  const pos=tabs.findIndex(p=>p.id===+id),p=tabs[pos]
- if(!p||p.main)return
+ if(!p||p.main||p.kind==='directory')return
  if(p.live)liveUI.stop(p)
  if(p.native)return desktop.close(p,force)
  if(dirty(p)&&!force)return modal('关闭「'+p.name+'」？','<p>未保存的编辑会丢失。你可以先导出 PNG 或下载分层草稿。</p>',ok('discard:'+id,'直接关闭'))
@@ -245,37 +250,63 @@ function closeTab(id,force=false){
  if(current===p)activate(tabs.find(t=>t.id===p.returnTo)||tabs[Math.min(pos,tabs.length-1)])
  else {renderHead();if(isSession(current))home()}
 }
-function renderGallery(){
+function projectDirectory(p){
+ page.className='directoryPage'
+ page.innerHTML=`<div class="directoryBody">
+ <div class="directoryHead"><h1>工程目录</h1><i class="spacer"></i>
+ <label>${icon('search',16)}<input type="search" id="projectQuery" placeholder="搜索工程" aria-label="搜索工程" value="${esc(p.query)}"></label>
+ <button data-act="open" class="primary">${icon('folder',16)}打开工程</button></div>
+ <section class="shelf"></section></div>`
+ $('#projectQuery').oninput=e=>{p.query=e.target.value;p.scroll=0;renderGallery(true)}
+ renderGallery()
+ desktop?.refreshRecents()
+}
+function loadCovers(region){
+ coverObserver?.disconnect()
+ if(!desktop)return
+ coverObserver=new IntersectionObserver((entries,observer)=>{
+  for(const {target, isIntersecting} of entries){
+   if(!isIntersecting||!target.isConnected)continue
+   observer.unobserve(target)
+   desktop.send('recentCover',null,{path:target.title}).then(data=>{
+    if(!data?.thumb||!target.isConnected)return
+    const img=new Image()
+    img.alt='';img.src=data.thumb
+    target.firstElementChild.replaceWith(img)
+    target.querySelector('.dimensions').textContent=data.size.join(' × ')
+   }).catch(()=>{})
+  }
+ },{root:region,rootMargin:'120px'})
+ region.querySelectorAll('[data-cover]').forEach(el=>coverObserver.observe(el))
+}
+function renderGallery(reset=false){
  const shelf=$('.shelf')
  if(!shelf)return
- const scroll=shelf.querySelector('.projectScroll')?.scrollTop||0
- const directory=projectScope==='directory'
- const latest=directory?[]:opened.map(p=>({title:p.name,path:p.path,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,pos:50,time:p.lastUsed||0}))
- if(desktop)for(const row of desktop.recents(projectScope)){
-  const tab=latest.find(x=>x.path?.toLowerCase()===row.path.toLowerCase())
+ const directory=current.kind==='directory'
+ const scroll=reset?0:(shelf.querySelector('.projectScroll')?.scrollTop??current.scroll??0)
+ const latest=opened.map(p=>({title:p.name,path:p.path,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,time:p.lastUsed||0}))
+ const byPath=new Map(latest.filter(x=>x.path).map(x=>[x.path.toLowerCase(),x]))
+ if(desktop)for(const row of desktop.recents()){
+  const tab=byPath.get(row.path.toLowerCase())
   if(tab)tab.time=Math.max(tab.time,row.time)
   else latest.push(row)
  }
  latest.sort((a,b)=>b.time-a.time)
+ const query=directory?current.query.trim().toLowerCase():''
+ const rows=directory?latest.filter(s=>!query||[s.title,s.path].some(t=>t?.toLowerCase().includes(query))):latest.slice(0,4)
  const formatTime=new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
- const gallery=rows=>`<div class="gallery ${list?'list':''}">${rows.map(s=>`<button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}">${s.thumb?`<img loading="lazy" src="${s.thumb}" style="object-position:50% ${s.pos}%" alt="">`:'<div class="checker blankThumb"></div>'}<span class="detail"><span class="cut">${esc(s.title)}</span>${list&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small>${s.size.join(' × ')}</small></span></button>`).join('')}</div>`
- const label=directory?'工程目录':'最近打开'
- const headings=desktop?`<div class="projectTabs" role="tablist" aria-label="工程来源">
- ${[['recent','最近打开'],['directory','工程目录']].map(([name,title])=>`<button role="tab" data-act="projects:${name}" aria-controls="projectPanel" aria-selected="${projectScope===name}" tabindex="${projectScope===name?0:-1}">${title}</button>`).join('')}</div>`:`<b>${label}</b>`
- const empty=`<div class="emptyProjects">${directory?'工程目录中还没有工程':'还没有打开过工程'}<button data-act="open">打开工程…</button></div>`
- shelf.innerHTML=`<div class="bar">${headings}<i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
- <div class="projectScroll" id="projectPanel" tabindex="0" role="${desktop?'tabpanel':'region'}" aria-label="${label}">${latest.length?gallery(latest):empty}</div>`
- shelf.querySelector('.projectScroll').scrollTop=scroll
- const strip=shelf.querySelector('.projectTabs')
- if(strip)strip.onkeydown=e=>{
-  if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
-   e.preventDefault()
-   const target=e.key==='Home'?0:e.key==='End'?1:directory?0:1
-   strip.children[target].click()
-   $('.projectTabs [aria-selected=true]').focus({preventScroll:true})
-  }
- }
-
+ const asList=directory&&list
+ const gallery=`<div class="gallery ${asList?'list':''}">${rows.map(s=>`<button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}" ${s.cover?'data-cover':''}>
+ ${s.thumb?`<img loading="lazy" src="${s.thumb}" alt="">`:'<div class="checker blankThumb"></div>'}
+ <span class="detail"><span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small class="dimensions">${s.size.join(' × ')}</small></span></button>`).join('')}</div>`
+ const empty=`<div class="emptyProjects">${query?'没有匹配的工程':'还没有工程'}${directory?'':'<button data-act="open">打开工程…</button>'}</div>`
+ const bar=directory?`<b>${rows.length} 个工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}`:
+  `<b>最近打开</b><i class="spacer"></i><button class="allProjects" data-act="directory">查看全部 ${icon('right',15)}</button>`
+ shelf.innerHTML=`<div class="bar">${bar}</div>
+ <div class="projectScroll" tabindex="0" role="region" aria-label="${directory?'工程目录':'最近打开'}">${rows.length?gallery:empty}</div>`
+ const region=shelf.querySelector('.projectScroll')
+ region.scrollTop=scroll
+ loadCovers(region)
 }
 function home(){
  page.className='home'
@@ -1418,11 +1449,7 @@ function run(action,el){
   case 'close':closeTab(arg);break
   case 'discard':dialog.close();closeTab(arg,true);break
   case 'dismiss':dialog.close();break
-  case 'projects':
-   if(projectScope!==arg){
-    projectScope=arg;$('.projectScroll').scrollTop=0;renderGallery();desktop.refreshRecents()
-   }
-   break
+  case 'directory':activate(tabs.find(t=>t.kind==='directory'));break
   case 'grid':case 'list':list=a==='list';save('recentView',a);$('.projectScroll').scrollTop=0;renderGallery();break
   case 'open':case 'attach':$('#file').click();break
   case 'blank':blank();break

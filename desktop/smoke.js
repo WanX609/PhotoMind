@@ -46,7 +46,7 @@
  }
  try{
   step("home")
-  await wait(()=>$('.projectTabs')&&$('.emptyProjects')&&!$('.sample'),'clean recent projects')
+  await wait(()=>$('.tabs .pinned')&&$('.emptyProjects')&&!$('.sample'),'clean recent projects')
   if(window.__canvasBench){
    const small=await desktop.create('小画布',640,480,'白色')
    const large=await desktop.create('4K',3840,2160,'白色')

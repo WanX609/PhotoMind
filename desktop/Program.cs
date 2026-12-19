@@ -235,7 +235,7 @@ internal sealed partial class MainForm : Form
             int doc=data.GetProperty("doc").GetInt32();
             string cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
-            if (cmd is "connections" or "modelList" or "updates" or "recent")
+            if (cmd is "connections" or "modelList" or "updates" or "recent" or "recentCover")
             {
                 // Configuration and downloads must not block painting or take its frame buffer.
                 queue.Release();
@@ -243,7 +243,8 @@ internal sealed partial class MainForm : Form
                 try
                 {
                     answer=cmd switch {
-                        "recent"=>await ReadRecent(body.Field("stamp"),body.Field("scope")=="directory"),
+                        "recent"=>await ReadRecent(body.Field("stamp")),
+                        "recentCover"=>await ReadCover(body.Field("path")),
                         "updates"=>await UpdateCommand(body,doc),
                         "modelList"=>await ListModels(body),
                         _=>await Connections(body)

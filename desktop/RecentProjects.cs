@@ -6,9 +6,9 @@ namespace PhotoMind;
 
 internal sealed partial class MainForm
 {
-    private const int RecentLimit=40;
+    private const int CoverLimit=40;
     private readonly Dictionary<string,long> recent=new(StringComparer.OrdinalIgnoreCase);
-    private string[] listedProjects=[];
+    private Dictionary<string,Entry> listedProjects=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,(long stamp,string image,int[] size)> covers=new(StringComparer.OrdinalIgnoreCase);
 
     private void LoadRecent()
@@ -20,12 +20,12 @@ internal sealed partial class MainForm
             if (root.ValueKind==JsonValueKind.Array)
             {
                 // Old versions kept paths only. Use file times until the next actual open.
-                foreach (var item in root.EnumerateArray().Take(RecentLimit))
+                foreach (var item in root.EnumerateArray())
                     if (item.ValueKind==JsonValueKind.String && item.GetString() is string path &&
                         Path.IsPathFullyQualified(path) && IsProject(path)) recent[path]=0;
             }
             else if (root.ValueKind==JsonValueKind.Object)
-                foreach (var item in root.EnumerateObject().Take(RecentLimit))
+                foreach (var item in root.EnumerateObject())
                     if (Path.IsPathFullyQualified(item.Name) && IsProject(item.Name) &&
                         item.Value.ValueKind==JsonValueKind.Number && item.Value.TryGetInt64(out long time))
                         recent[item.Name]=time;
@@ -38,7 +38,6 @@ internal sealed partial class MainForm
         if (!IsProject(path)) return;
         paths[doc]=path;
         recent[path]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        if (recent.Count>RecentLimit) recent.Remove(recent.MinBy(p=>p.Value).Key);
         if (check) return;
         string temp=RecentFile+"."+Guid.NewGuid().ToString("N");
         try
@@ -50,30 +49,27 @@ internal sealed partial class MainForm
     }
 
     private sealed record Entry(string path,long time,string? cover,long stamp);
-    private static Entry[] Discover(string? root,Dictionary<string,long> opened)
+    private static Entry[] Discover(string root,Dictionary<string,long> opened)
     {
-        // Directory discovery is opt-in. It must never populate the open history.
-        if (root!=null)
+        // Merge saved work with explicit opens, without treating a scan as an open.
+        var options=new EnumerationOptions { RecurseSubdirectories=true, MaxRecursionDepth=2,
+            IgnoreInaccessible=true, AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.System|FileAttributes.Hidden };
+        try
         {
-            var options=new EnumerationOptions { RecurseSubdirectories=true, MaxRecursionDepth=2,
-                IgnoreInaccessible=true, AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.System|FileAttributes.Hidden };
-            try
-            {
-                foreach (string path in Directory.EnumerateFiles(root,"*",options).Where(IsProject))
-                    opened.TryAdd(path,0);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            foreach (string path in Directory.EnumerateFiles(root,"*",options).Where(IsProject))
+                opened.TryAdd(path,0);
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         var files=new List<Entry>();
         foreach (var (path,used) in opened)
         {
             var file=new FileInfo(path);
             if (!file.Exists) continue;
-            var time=used>0 ? used : new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds();
+            var time=Math.Max(used,new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds());
             files.Add(new(path,time,null,0));
         }
         return files.OrderByDescending(f=>f.time).ThenBy(f=>f.path,StringComparer.OrdinalIgnoreCase)
-            .Take(RecentLimit).Select(f=>{
+            .Select(f=>{
                 string png=Path.ChangeExtension(f.path,".png");
                 string export=Path.Combine(Path.GetDirectoryName(png)!,"导出",Path.GetFileName(png));
                 var image=new FileInfo(File.Exists(export)?export:png);
@@ -82,9 +78,8 @@ internal sealed partial class MainForm
             }).ToArray();
     }
 
-    private object Card(Entry f,int index)
+    private object Cover(Entry f)
     {
-        string name=Path.GetFileNameWithoutExtension(f.path);
         if (f.cover!=null && (!covers.TryGetValue(f.path,out var prior)||prior.stamp!=f.stamp))
         {
             try
@@ -97,6 +92,7 @@ internal sealed partial class MainForm
                     using var thumb=new Bitmap(image,Math.Max(1,(int)(image.Width*scale)),Math.Max(1,(int)(image.Height*scale)));
                     using var buffer=new MemoryStream();
                     thumb.Save(buffer,ImageFormat.Jpeg);
+                    if (covers.Count>=CoverLimit && !covers.ContainsKey(f.path)) covers.Remove(covers.Keys.First());
                     covers[f.path]=(f.stamp,"data:image/jpeg;base64,"+Convert.ToBase64String(buffer.ToArray()),[image.Width,image.Height]);
                 }
             }
@@ -104,26 +100,35 @@ internal sealed partial class MainForm
         }
         covers.TryGetValue(f.path,out var cached);
         bool valid=f.cover!=null && cached.stamp==f.stamp;
-        return new {index,name,f.path,f.time,thumb=valid?cached.image:null,size=valid?cached.size:null};
+        return new {thumb=valid?cached.image:null,size=valid?cached.size:null};
     }
 
     private readonly SemaphoreSlim recentGate=new(1,1);
-    private async Task<string> ReadRecent(string previous,bool directory)
+    private async Task<string> ReadRecent(string previous)
     {
         await recentGate.WaitAsync();
         try
         {
-            string? root=directory ? ProjectsRoot : null;
-            var snapshot=directory ? new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase)
-                : new Dictionary<string,long>(recent,StringComparer.OrdinalIgnoreCase);
+            string root=ProjectsRoot;
+            var snapshot=new Dictionary<string,long>(recent,StringComparer.OrdinalIgnoreCase);
             var files=await Task.Run(()=>Discover(root,snapshot));
             string stamp=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(files)));
             if (previous==stamp) return Wire.Success(new {stamp});
-            string answer=await Task.Run(()=>Wire.Success(new {stamp,items=files.Select(Card).ToArray()}));
-            if (directory) listedProjects=files.Select(f=>f.path).ToArray();
-            foreach (string key in covers.Keys.Except(listedProjects,StringComparer.OrdinalIgnoreCase)
-                         .Where(k=>!recent.ContainsKey(k)).ToArray()) covers.Remove(key);
-            return answer;
+            listedProjects=files.ToDictionary(f=>f.path,StringComparer.OrdinalIgnoreCase);
+            var items=files.Select((f,index)=>new {index,name=Path.GetFileNameWithoutExtension(f.path),
+                f.path,f.time,cover=f.cover!=null});
+            return Wire.Success(new {stamp,items});
+        }
+        finally { recentGate.Release(); }
+    }
+
+    private async Task<string> ReadCover(string path)
+    {
+        await recentGate.WaitAsync();
+        try
+        {
+            if (!listedProjects.TryGetValue(path,out var file)) return Wire.Success(null!);
+            return await Task.Run(()=>Wire.Success(Cover(file)));
         }
         finally { recentGate.Release(); }
     }

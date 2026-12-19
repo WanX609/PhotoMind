@@ -98,10 +98,21 @@ kbd{font:11px "Segoe UI",sans-serif;color:var(--dim);letter-spacing:.2px;margin-
 .shelf .square{width:4cqw;height:4cqw;color:var(--dim)}
 .shelf .square.active{color:var(--white);background:var(--field)}
 .projectScroll{max-height:clamp(160px,calc(30dvh - 36px),420px);overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--outline) transparent;padding:2px 8px 4px 2px;margin:0 -14px 0 -2px}
-.projectTabs{display:flex;gap:1.4em;align-self:stretch}
-.projectTabs button{font-size:.94em;font-weight:500;color:var(--dim);background:none;padding:0;border-radius:0;border-bottom:2px solid transparent}
-.projectTabs button:hover:not(:disabled){background:none;color:var(--ink)}
-.projectTabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-color:currentColor}
+.allProjects{color:var(--dim);font-size:.83em;gap:4px;padding:6px}
+.directoryPage{overflow:hidden;padding:clamp(24px,4vw,64px);background:var(--bg)}
+.directoryBody{height:100%;max-width:1440px;margin:auto;display:flex;flex-direction:column;container-type:inline-size}
+.directoryHead{display:flex;gap:16px;align-items:center;margin-bottom:30px}
+.directoryHead h1{font-size:24px;letter-spacing:0;margin:0}
+.directoryHead label{display:flex;align-items:center;gap:9px;padding:0 12px;background:var(--field);border-radius:7px;color:var(--dim);height:34px}
+.directoryHead input{background:none;border:0;outline:0;color:var(--text);width:220px}
+.directoryHead label:focus-within{outline:1px solid var(--accent)}
+.directoryHead .primary{padding:0 14px;gap:6px;height:34px}
+.directoryBody .shelf{margin:0;min-height:0;display:flex;flex-direction:column;align-self:stretch;padding:0;font-size:16px;flex:1}
+.directoryBody .bar{margin:0 0 14px;flex:none}
+.directoryBody .square{width:34px;height:34px}
+.directoryBody .projectScroll{max-height:none;flex:1}
+.directoryBody .gallery:not(.list){grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:24px 20px}
+.home .projectScroll{overflow:visible;max-height:none;margin:0;padding:0}
 .emptyProjects{display:flex;align-items:center;gap:1em;color:var(--dim);font-size:.88em;padding:1.25em 0;border-top:1px solid var(--line)}
 .emptyProjects button{color:var(--ink);border:1px solid var(--outline);padding:.4em .8em}
 .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:1.79cqw}

@@ -133,7 +133,7 @@ async def check(process, fixture):
         live._ENABLED = False
         blank = Canvas(64, 48)
         blank.fill("#395273")
-        for i in range(8):
+        for i in range(48):
             folder = root / "Codex" / f"岸线{i}"
             folder.mkdir(parents=True)
             saved = folder / f"岸线{i}.photomind"

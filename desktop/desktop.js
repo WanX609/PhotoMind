@@ -111,31 +111,30 @@ globalThis.photoMind=(()=>{
   covers[p.path]={thumb:p.cover,size:[p.w,p.h],revision:p.revision}
   save('nativeCovers',JSON.stringify(Object.fromEntries(Object.entries(covers).slice(-10))))
  }
- const shelves={recent:{items:[]},directory:{items:[]}}
- async function updateRecent(scope='recent'){
-  const shelf=shelves[scope]
+ const shelf={items:[]}
+ async function updateRecent(){
   if(shelf.pending){shelf.again=true;return shelf.pending}
-  shelf.pending=send('recent',null,{scope,stamp:shelf.stamp}).then(data=>{
+  shelf.pending=send('recent',null,{stamp:shelf.stamp}).then(data=>{
    if(!data.items)return
    shelf.stamp=data.stamp
    shelf.items=data.items
-   if(isSession(current)&&projectScope===scope)renderGallery()
+   if(isSession(current)||current.kind==='directory')renderGallery()
   }).finally(()=>{
    shelf.pending=null
-   if(shelf.again){shelf.again=false;updateRecent(scope).catch(printError)}
+   if(shelf.again){shelf.again=false;updateRecent().catch(printError)}
   })
   return shelf.pending
  }
  function refreshRecents(){
-  if(host.python&&!document.hidden&&isSession(current))updateRecent(projectScope).catch(printError)
+  if(host.python&&!document.hidden&&(isSession(current)||current.kind==='directory'))updateRecent().catch(printError)
  }
- function recents(scope){
+ function recents(){
   let covers={}
   try{covers=JSON.parse(read('nativeCovers','{}'))}catch{}
-  return shelves[scope].items.map(({index,name,path,time,thumb,size})=>{
+  return shelf.items.map(({index,name,path,time,cover})=>{
    const saved=covers[path]
    const cached=/^data:image\/(webp|png);base64,[\w+/=]+$/.test(saved?.thumb)?saved.thumb:''
-   return {act:'disk:'+index,title:name,path,time,thumb:thumb||cached,size:size||saved?.size||[],pos:50}
+   return {act:'disk:'+index,title:name,path,time,cover,thumb:cached,size:saved?.size||[],pos:50}
   })
  }
  // Display the native buffer directly on idle tabs. A stroke or temporary
@@ -520,7 +519,7 @@ globalThis.photoMind=(()=>{
   if(opened.includes(p))opened.splice(opened.indexOf(p),1)
   send('close',p).catch(printError)
   if(current===p)activate(tabs.find(q=>q.id===p.returnTo)||tabs[Math.min(at,tabs.length-1)])
-  else{renderHead();if(isSession(current))home()}
+  else{renderHead();if(isSession(current)||current.kind==='directory')renderGallery()}
   releaseFrame(p.frame);p.frame=null;p.layers=null
  }
  function leaving(p){
@@ -1211,7 +1210,7 @@ globalThis.photoMind=(()=>{
   }
   if(a==='open'||a==='attach'){open('open',{},{brief:p.draft});return true}
   if(a==='disk'){
-   const entry=shelves[projectScope].items.find(r=>r.index===+arg)
+   const entry=shelf.items.find(r=>r.index===+arg)
    if(entry)open('recentOpen',{path:entry.path},{path:entry.path})
    return true
   }
@@ -1323,7 +1322,7 @@ globalThis.photoMind=(()=>{
    frameState(host.maximized)
    if(isSession(current))home()
    window.addEventListener('focus',refreshRecents)
-   setInterval(()=>{if(projectScope==='directory')refreshRecents()},10000)
+   setInterval(refreshRecents,10000)
    if(host.file)await open('initial')
    accepting=true;activateLaunches()
    setInterval(poll,1800)
