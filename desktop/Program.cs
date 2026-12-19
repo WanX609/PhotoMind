@@ -113,7 +113,7 @@ internal sealed partial class MainForm : Form
         }
         Controls.Add(browser);
         FormClosing += ConfirmClose;
-        FormClosed += (_,_) => { painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
+        FormClosed += (_,_) => { modelLifetime.Cancel(); modelLifetime.Dispose(); painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
         StartLive(watch);
         Shown += async (_,_) => await Init();
         if (!check && File.Exists(RecentFile))
@@ -232,12 +232,12 @@ internal sealed partial class MainForm : Form
             int doc=data.GetProperty("doc").GetInt32();
             string cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
-            if (cmd=="connections")
+            if (cmd is "connections" or "modelList")
             {
                 // An explicit model lookup must not block painting or take its frame buffer.
                 queue.Release();
                 released=true;
-                try { answer=await Connections(body); }
+                try { answer=cmd=="modelList"?await ListModels(body):await Connections(body); }
                 catch (Exception) { answer=Wire.Failure("无法读取或保存本机配置，请检查 Windows 账户和文件权限。"); }
                 if (!IsDisposed && Web.Source==Page)
                     Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");

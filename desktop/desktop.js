@@ -601,7 +601,7 @@ globalThis.photoMind=(()=>{
   if(!idle(p)||p.external||dirty(p)){dialog.close();toast('请先同步或保存当前工程');return}
   el.disabled=true
   try{
-   await send('openClient',p,{client,mcp:$('#shareMethod').value==='mcp',brief:$('#copyText').value})
+   await send('openClient',p,{client,model:agentModel(clientNames[client]),mcp:$('#shareMethod').value==='mcp',brief:$('#copyText').value})
    dialog.close()
    toast('已复制交接指令，在 '+clientNames[client]+' 中粘贴后确认发送')
   }catch(e){el.disabled=false;$('#shareNote').textContent=e.message}
@@ -652,7 +652,8 @@ globalThis.photoMind=(()=>{
    copy.classList.toggle('primary',!allowLaunch)
    copy.textContent=allowLaunch?'仅复制指令':'复制交接指令'
    $('#shareMcp').hidden=cli
-   $('#shareNote').textContent=(cli?'指令包含本机绘画命令。':allowLaunch?'本次启动会附带 MCP 配置。':'先在客户端配置 MCP。')+
+   const model=allowLaunch&&agentModel(clientNames[target])
+   $('#shareNote').textContent=(model?'模型 · '+model+'。':'')+(cli?'指令包含本机绘画命令。':allowLaunch?'本次启动会附带 MCP 配置。':'先在客户端配置 MCP。')+
     '复制后粘贴到'+(provider||' Agent ')+'，确认后发送。'
    $('#copyText').value=[task.value.trim(),context,cli&&cliBrief(p),full&&guide].filter(Boolean).join('\n')
   }

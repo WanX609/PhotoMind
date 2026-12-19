@@ -162,7 +162,16 @@ dialog .tabs2{margin-bottom:16px}
 #cursor:not(.sampling) svg{display:none}
 #cursor.sampling{border:0;box-shadow:none;color:#fff;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 1px #000)}
 .agentbox{margin:1px auto 17px;background:var(--surface);border:1px solid var(--outline);border-radius:12px;gap:4px;width:min(660px,92%);padding:6px 7px;box-shadow:0 3px 12px #0002}
-.agentbox input{flex:1;background:none;box-shadow:none;padding:5px 6px}
+.agentChoice{display:flex;align-items:center;min-width:0;flex:none;max-width:48%}
+.agentChoice button,.modelPick{min-width:0;gap:5px;padding:5px 6px;white-space:nowrap}
+.agentChoice button svg,.modelPick svg{flex:none}
+.agentChoice .modelPick{font-size:12px;color:var(--soft);max-width:52%}
+.agentChoice .modelPick:disabled{opacity:.8}
+.modelRows{max-height:min(320px,52vh);overflow:auto}
+.modelRows button{display:flex;align-items:center;gap:9px;text-align:left;width:100%;max-width:330px;overflow-wrap:anywhere;min-height:34px}
+.modelRows button svg{flex:none}
+.visual .modelPick{max-width:55%;border:1px solid var(--outline);border-radius:24px;padding:7px 12px}
+.agentbox input{min-width:0;flex:1;background:none;box-shadow:none;padding:5px 6px}
 .agentbox .send{width:28px;height:28px;border-radius:8px}
 .agentbox .line{margin:0;height:14px}
 .status{border-top:1px solid var(--field);background:var(--panel);color:var(--dim);font-size:11.5px;gap:3px;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}

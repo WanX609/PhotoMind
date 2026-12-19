@@ -82,6 +82,7 @@ internal sealed partial class MainForm
             if (last!=null) recoveries[doc]=last;
             return Wire.Success(new {resume=previous!="",recovery=last!=null});
         }
+        string model=RequestedModel(body);
         Directory.CreateDirectory(folder);
         CheckFolder(home);
         CheckFolder(folder);
@@ -98,7 +99,7 @@ internal sealed partial class MainForm
             start.Environment["IMPASTO_LIVE_FILE"]=feed.Pair(folder);
             using var prepared=JsonDocument.Parse(result);
             var draft=prepared.RootElement.GetProperty("data");
-            var run=new CodexRun(start,threadFile,previous,Instruction(file,body,draft,previous!=""),draft.Field("preview"));
+            var run=new CodexRun(start,threadFile,previous,Instruction(file,body,draft,previous!=""),draft.Field("preview"),model);
             painting=new Painting(doc,file,run,feed);
             return Wire.Success(new {resume=previous!=""});
         }

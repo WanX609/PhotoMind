@@ -28,7 +28,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   badge.classList.toggle('working',on)
   badge.textContent=title(p)||''
   bar.querySelector('[data-act=commands]').hidden=on
-  bar.querySelector('[data-act=provider]').disabled=on
+  syncAgentControls(p)
   const stop=bar.querySelector('.stopTask'),go=bar.querySelector('[data-act=submit]')
   stop.hidden=!on
   stop.disabled=state.stopping||p.finishing
@@ -67,7 +67,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    const label=resume?'继续创作':'开始创作'
    const guide=read('guide',baseGuide).trim()
    const attach=p.rect||p.layers.some(l=>l.count&&!l.locked)
-   modal('用 Codex 绘画',`<p>${esc(p.name)} · ${p.w} × ${p.h} px${p.rect?' · 已框选区域':''}</p>
+   modal('用 Codex 绘画 · '+modelLabel('Codex'),`<p>${esc(p.name)} · ${p.w} × ${p.h} px${p.rect?' · 已框选区域':''}</p>
     <textarea class="field handoff" id="taskText" autofocus aria-label="绘画要求" maxlength="32000" placeholder="描述你希望画面如何变化…">${esc(task)}</textarea>
     <div class="taskOptions">
      <label><input type="checkbox" id="taskPreview" ${attach?'checked':''}>附上${p.rect?'选区':'画布'}预览</label>
@@ -92,6 +92,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
  }
  async function start(p){
   if(!dialog.open||dialog.dataset.runDoc!==String(p.id)||dialog.dataset.runRevision!==p.revision)return
+  const model=agentModel('Codex')
   const text=$('#taskText')?.value.trim(),fresh=!!$('#freshThread')?.checked
   const attach=!!$('#taskPreview')?.checked,guide=$('#taskGuide')?.checked?read('guide',baseGuide).trim():''
   if(!text||running||p.closed||p.pending||p.checking||p.panel||p.external)return
@@ -105,9 +106,9 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
     if(!await saveProject(p,false,!p.path))return
    }
    if(dirty(p)||p.closed)throw Error('画布已有新修改，请重新确认任务。')
-   Object.assign(p,{running:true,runState:{},lastRun:null,liveSerial:0,runText:text})
+   Object.assign(p,{running:true,runModel:model,runState:{},lastRun:null,liveSerial:0,runText:text})
    mount(p);renderHead();if(current===p)renderStatus()
-   const info=await send('agentStart',p,{text,fresh,layer,box:clip(p),attach,guide})
+   const info=await send('agentStart',p,{text,model,fresh,layer,box:clip(p),attach,guide})
    p.resumed=info.resume
    setText(p,'')
    poll(p)

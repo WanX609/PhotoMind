@@ -224,7 +224,7 @@ function home(){
  <div class="controls">${btn('attach','plus','添加图像','square',20)}
  ${btn('submit','up','发送创作指令  Enter','send square primary',18)}</div></div>
  <div class="sessionOptions" role="group" aria-label="会话选项">
- <button data-act="provider" title="选择 Agent">${icon('box',16)}${esc(provider||"选择 Agent")}${icon('down',12)}</button>
+ ${agentControls(current)}
  <button data-act="ratio" title="画布比例">${icon('ratio',16)}${current.customSize?current.customSize[0]:current.ratio?sizes[current.ratio][0]:'自动比例'}${icon('down',12)}</button>
  </div></div>
  <section class="shelf"><div class="bar"><b>最近工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
@@ -445,7 +445,7 @@ function editor(){
  page.className='editor'+(!showSide?' hideSide':'')+(focus?' focus':'')
  page.innerHTML=`<section class="options"></section><nav class="rail"></nav><section class="workspace">
  <div id="viewport" tabindex="0" aria-label="绘画区域"><canvas id="art" class="checker"></canvas><div id="marquee" hidden></div><div id="cursor" aria-hidden="true" hidden>${icon('pick',21)}</div></div>
- <div class="agentbox" ${hideBar?'hidden':''}>${btn('provider','box',provider?'首选 · '+provider:'选择 Agent')}<i class="line"></i>
+ <div class="agentbox" ${hideBar?'hidden':''}>${agentControls(current)}<i class="line"></i>
  <input id="cmd" aria-label="编辑指令" value="${esc(current.cmd)}" placeholder="输入编辑指令，或按 / 查看操作">
  ${btn('commands','sliders','快捷操作')+btn('submit','up','发送指令','primary square send',18)}</div></section>
  <aside id="side"><div id="colors"></div><div id="layers"></div></aside><footer class="status"></footer>`
@@ -937,6 +937,7 @@ function settingsPage(){
   const automatic=desktop?.canLaunch(provider)
   content=`<div class="prefrow visual"><div>首选 Agent${automatic?'<small>'+(method==='cli'&&provider==='Codex'?'可在画布内创作':'可直接打开')+'</small>':''}</div>
    <select id="prefAgent" aria-label="首选 Agent"><option value="">不指定</option>${agents.map(name=>`<option ${provider===name?'selected':''}>${name}</option>`).join('')}</select></div>
+   ${desktop&&provider?`<div class="prefrow visual"><div>模型</div>${modelButton(provider)}</div>`:''}
    <div class="prefrow visual"><div>接入方式</div>
    <select id="prefMethod" aria-label="接入方式"><option value="cli">CLI</option><option value="mcp" ${method==='mcp'?'selected':''}>MCP</option></select></div>
    <div class="configTitle row"><h3>${method==='cli'?'PowerShell':desktop&&client==='codex'?'TOML':'JSON'}</h3>
@@ -1001,11 +1002,74 @@ function setTheme(name){
  appearance=name;save('appearance',name);applyTheme();renderHead()
  if(current.kind==='settings')settingsPage()
 }
+const clientKey=name=>({'Codex':'codex','Claude Code':'claude','Google Antigravity':'agy'})[name]
+const effectiveAgent=()=>provider||((method==='cli'&&desktop?.canLaunch('Codex'))?'Codex':'')
+const validModel=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9._:+/-]{0,127}$/i.test(id)
+function agentModel(name){
+ const id=read('model.'+name)
+ return clientKey(name)&&validModel(id)?id:''
+}
+function catalog(name){
+ if(name==='Claude Code')return ['sonnet','opus','haiku'].map(id=>({id,label:id[0].toUpperCase()+id.slice(1)}))
+ try{
+  const list=JSON.parse(read('models.'+name,'[]'))
+  return list.filter(m=>validModel(m?.id)&&typeof m.label==='string').slice(0,128)
+ }catch{return []}
+}
+function modelLabel(name,id=agentModel(name)){
+ return id?catalog(name).find(m=>m.id===id)?.label||id:'默认模型'
+}
+function modelButton(name,p={}){
+ if(!name||!desktop)return ''
+ const direct=desktop.canLaunch(name),label=direct?modelLabel(name,p.running?p.runModel:agentModel(name)):'客户端选择'
+ const title=direct?'选择模型 · '+label:'手动交接时，在 '+name+' 中选择模型'
+ return `<button class="modelPick" title="${esc(title)}" aria-label="${esc(title)}" data-act="modelMenu" ${!direct||p.running?'disabled':''}><span class="cut">${esc(label)}</span>${direct?icon('down',12):''}</button>`
+}
+function agentControls(p){
+ const name=p.running?'Codex':effectiveAgent()
+ return `<div class="agentChoice"><button data-act="provider" title="${esc(name||'选择 Agent')}" ${p.running?'disabled':''}>${icon('box',15)}<span class="cut">${esc(name||'选择 Agent')}</span>${icon('down',12)}</button>${modelButton(name,p)}</div>`
+}
+function syncAgentControls(p=current){
+ if(p!==current)return
+ const el=$('.agentChoice')
+ if(el)el.outerHTML=agentControls(p)
+}
+function setModel(name,id){
+ save('model.'+name,id)
+ if(current.kind==='settings')settingsPage()
+ else syncAgentControls()
+}
+let modelQuery=''
+function modelMenu(el){
+ const name=effectiveAgent(),id=agentModel(name)
+ if(!name||!desktop?.canLaunch(name))return
+ const list=catalog(name)
+ if(id&&!list.some(m=>m.id===id))list.unshift({id,label:id})
+ const choices=[{id:'',label:'默认模型'},...list]
+ const buttons=choices.map(({id:key,label},index)=>item('modelSet:'+index,'box',label,key===id?icon('check',14):'')).join('')
+ const refresh=name==='Claude Code'?'':item('modelFetch','down',modelQuery===name?'正在查询…':'从 '+name+' 获取模型')
+ menu(el,'<div class="sectionTitle">'+esc(name)+'</div><div class="modelRows">'+buttons+'</div><hr>'+refresh+item('modelCustom','edit','输入模型 ID…'))
+ pop.querySelectorAll('.modelRows button').forEach((b,i)=>{b.dataset.model=choices[i].id;b.title=choices[i].id||'由客户端决定'})
+}
+async function fetchModels(){
+ const name=effectiveAgent(),client=clientKey(name)
+ if(modelQuery||!client)return
+ modelQuery=name
+ const button=$('[data-act=modelMenu]')
+ if(button)modelMenu(button)
+ try{
+  const list=await desktop.send('modelList',null,{client})
+  save('models.'+name,JSON.stringify(list))
+  if(name!==effectiveAgent()||!pop.matches(':popover-open')||!$('.modelRows'))return
+  modelQuery='';modelMenu($('[data-act=modelMenu]'))
+ }catch(e){if($('.modelRows'))closeMenu();toast(e.message)}
+ finally{modelQuery=''}
+}
 function chooseProvider(name){
  provider=name;save('provider',provider)
  if(current.kind==='settings'){settingsPage()}
  else if(isSession(current))home()
- else $('[data-act=provider]').title=provider?'首选 · '+provider:'选择 Agent'
+ else syncAgentControls()
  renderHead()
 }
 function shortcuts(){return [['新建图层','新建图层'],['当前图层去色','去色'],['水平翻转画布','水平翻转'],['适应窗口','适应窗口']]}
@@ -1168,6 +1232,20 @@ function run(action,el){
   case 'toggleTheme':setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');break
   case 'theme':setTheme(arg);break
   case 'agent':chooseProvider(agents[+arg]);break
+  case 'modelMenu':modelMenu(el);break
+  case 'modelSet':setModel(effectiveAgent(),el.dataset.model);break
+  case 'modelFetch':fetchModels();break
+  case 'modelCustom':{
+   const name=effectiveAgent()
+   modal(name,input('modelID','模型 ID',agentModel(name),'text','autofocus maxlength="128" spellcheck="false"'),ok('modelSave','使用模型'))
+   $('#modelID').oninput=()=>{dialog.querySelector('.primary').disabled=!validModel($('#modelID').value.trim())}
+   $('#modelID').oninput();break
+  }
+  case 'modelSave':{
+   const id=$('#modelID').value.trim()
+   if(validModel(id)){dialog.close();setModel(effectiveAgent(),id)}
+   break
+  }
   case 'defaultGuide':p.guide=$('#guide').value=baseGuide;break
   case 'saveGuide':save('guide',p.guide);toast('已保存到本机');break
   case 'copyGuide':case 'copyConfig':case 'copyText':{

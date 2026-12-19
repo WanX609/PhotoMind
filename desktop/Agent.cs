@@ -85,6 +85,12 @@ internal sealed partial class MainForm
             return Wire.Failure("没有找到本机客户端，请复制配置到已有的 Agent。");
         bool useMcp=body.TryGetProperty("mcp",out var flag) && flag.ValueKind==JsonValueKind.True;
         var start = AgentStart(name, exe, Path.GetDirectoryName(file)!,useMcp);
+        string model=RequestedModel(body);
+        if (model!="")
+        {
+            start.ArgumentList.Add("--model");
+            start.ArgumentList.Add(model);
+        }
         // Self-tests inspect the real argument list. They never touch the
         // clipboard, launch an interactive client, or submit prompts.
         if (check)

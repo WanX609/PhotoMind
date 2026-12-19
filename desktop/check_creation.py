@@ -35,6 +35,7 @@ class Fixture(BaseHTTPRequestHandler):
 
             body = zstandard.ZstdDecompressor().decompress(body, max_output_size=8_000_000)
         request = json.loads(body)
+        self.server.request_models.add(request["model"])
         transcript = "\n".join(
             part.get("text", "")
             for row in request["input"]
@@ -187,6 +188,7 @@ def check():
         server.prompt_lengths = {}
         server.external = False
         server.failed = server.steered = server.resumed = server.fresh = server.crop = False
+        server.request_models = set()
         server.closed = threading.Event()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         startup = subprocess.STARTUPINFO()
@@ -212,6 +214,7 @@ def check():
         report = json.loads((CHECK / "report.json").read_bytes())
         print(report["steps"], flush=True)
         assert result.returncode == 0 and report["ok"], report
+        assert server.request_models == {"gpt-5.4-mini"}, server.request_models
         assert server.stages == set(range(8)) and not server.failed and server.external
         print(f"Input characters by stage {server.prompt_lengths}")
         assert server.prompt_lengths[3] < server.prompt_lengths[0]

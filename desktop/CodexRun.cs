@@ -13,7 +13,7 @@ internal sealed class CodexRun : IDisposable
     private readonly Channel<string> outgoing = Channel.CreateUnbounded<string>();
     private readonly CancellationTokenSource deadline = new();
     private readonly object gate = new();
-    private readonly string folder, threadFile;
+    private readonly string folder, threadFile, model;
     private string thread, turn="", phase="正在连接", message="", error="", pending="", rejected="";
     private bool stopping, completed, ended, failed, disposed;
     private int steerId=10;
@@ -26,10 +26,11 @@ internal sealed class CodexRun : IDisposable
         };
     }
 
-    public CodexRun(ProcessStartInfo start, string threadFile, string previous, string text, string preview)
+    public CodexRun(ProcessStartInfo start, string threadFile, string previous, string text, string preview, string model)
     {
         folder=start.WorkingDirectory;
         this.threadFile=threadFile;
+        this.model=model;
         thread=previous;
         start.ArgumentList.Add("app-server");
         start.ArgumentList.Add("--stdio");
@@ -107,6 +108,7 @@ internal sealed class CodexRun : IDisposable
                     ["cwd"]=folder, ["approvalPolicy"]="never", ["sandbox"]="workspace-write",
                     ["config"]=new {web_search="disabled", mcp_servers=new {}}
                 };
+                if (model!="") opts["model"]=model;
                 if (thread!="") { opts["threadId"]=thread;opts["excludeTurns"]=true; }
                 Call(2,thread==""?"thread/start":"thread/resume",opts);
             }

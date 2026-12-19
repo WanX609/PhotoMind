@@ -32,6 +32,12 @@
 
 回放按实际记录排序。内置《海岬灯塔》有 58,159 步，包括画笔、形状和渐变。预生成的逐笔回放以半分辨率按需解码，速度以步数计。新工程会保存一次编辑跨多个图层落笔的先后次序。旧工程只在能够确定先后的地方逐笔展开，无法排序的混合修改、删除和整体调整保留为一次编辑。普通图片从导入后的操作开始记录。回放不改变撤销位置。
 
+## 会话与模型
+
+再次启动桌面应用会在原窗口开一个会话。带工程路径时打开或定位该文件，`--watch` 进入实时观看。Windows 使用 [WinForms 单实例激活](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.applicationservices.windowsformsapplicationbase.issingleinstance?view=windowsdesktop-9.0)，独立自测窗口不参与转发。
+
+在画布指令栏直接查看 Agent 和模型。模型随客户端分别记住，选「默认模型」可交还给客户端。[Codex](https://developers.openai.com/codex/app-server/) 与 [Antigravity](https://antigravity.google/docs/cli/reference/?app=antigravity) 可点「获取模型」更新列表，查询不发送工程。Claude Code 可选 [模型别名](https://code.claude.com/docs/en/model-config) 或手填 ID。Codex 在画布内启动或恢复会话时会传入模型，本机外部命令行启动通过 `--model` 指定。手动交接需在实际客户端选择。已开始的创作沿用当轮模型。
+
 ## 实时绘画
 
 从顶部「实时绘画」进入。观看标签只读，收到新画面时不会抢走当前标签的焦点。交互参考了 [Miro 的跟随功能](https://help.miro.com/hc/en-us/articles/360013358479-Attention-management) 和 [Visual Studio Live Share 的主动跟随](https://learn.microsoft.com/en-us/visualstudio/liveshare/use/coedit-follow-focus-visual-studio)。在 PhotoMind 里放大、平移仍能继续观看。
