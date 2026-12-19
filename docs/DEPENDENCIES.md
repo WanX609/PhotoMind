@@ -11,6 +11,7 @@
 | 原生引擎 | 自编 Rust 画笔、颜色、分块与变换，绑定 PyO3 0.25.1，多线程 Rayon 1.12.0，参数解码 Serde 1.0.230 / serde_json 1.0.157。这四项的包元数据均声明 MIT 或 Apache-2.0。33 个 Rust 依赖的逐项记录另见清单，其中还涉及 Unicode-3.0、LLVM 例外等 |
 | Python | 在 Python 3.12.14 用标准库 sqlite3 访问 SQLite 3.53.1，未引入 rusqlite。NumPy 2.5.5 的安装元数据列出 BSD-3-Clause、0BSD、MIT、Zlib、CC0-1.0。Pillow 13.0.0 标注 MIT-CMU。Python 依赖单独安装，未复制进仓库。开发工具另列 |
 | 可选 MCP | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) 1.30.0，已安装包标注 MIT。仅在启动 MCP 时载入。CLI、Viewer、Python SDK 运行时不依赖它 |
+| 可选视频导出 | 调用用户本机的 [FFmpeg](https://ffmpeg.org/) 和其 `libx264` 编码器。项目不下载、不链接、不随桌面包分发这些二进制文件。若将来打包，须按选定构建的实际配置重新核对许可 |
 | 独立解码与验收 | psd-tools 1.28.0（MIT）用于独立解析。Playwright 1.66.0（Apache-2.0）和 pywin32 312（PSF）分别控制本机浏览器与 Photoshop。客户端、浏览器和 Photoshop 由本机提供。分层 PSD 编码由项目自行实现 |
 | 对照实验 | [MSYS2 UCRT64 libmypaint 1.6.1-5](https://packages.msys2.org/package/mingw-w64-ucrt-x86_64-libmypaint) 仅由独立基准程序加载。包 SHA-256 为 `d57648965eaba901deee3bd596c150162085b396ced6530bedcff836897bd258`，DLL 摘要见[实验数据](../gallery/comparison.json)。[原包 COPYING](notices/libmypaint-1.6.1.txt) 保留该库声明。未分发其依赖树 |
 | 作品与样例 | 画廊作品由仓库中自编程序生成，未使用外部成图、生成图底稿、第三方笔刷包、图层模板或 Klad 源码。图谱标题与对照标签使用本机可用字体由 Pillow 栅格化，仓库无字体文件。纸纹和笔尖测试数据由程序生成 |

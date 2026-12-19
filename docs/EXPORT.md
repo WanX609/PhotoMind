@@ -20,6 +20,22 @@ impasto export gallery/koi.impasto Lotus --bundle
 
 SDK 使用 `doc.deliver("Lotus", revision=doc.version)`。MCP 在 `export` 中传 `bundle=true`。输出为新目录，三种入口都遵守 PSD 合并策略。三份文件复用同一个版本的合成结果，三个文件全部写完才发布目录。CLI 和 SDK 不覆盖已有目录。指定的版本必须是当前版本。导出旧版或单独图层时用下方的单文件接口。
 
+## 绘画过程视频
+
+打开有至少两个回放步骤的工程，选「导出 → 绘画过程视频…」。在实时观看页先点「打开保存版」。导出锁定开始时的版本，之后可以继续改稿。视频只含画面，不录界面、指令或声音。**历史中曾出现而后来覆盖的画面也可能出现在视频里**，分享前请先看一遍。
+
+- 参考 [Procreate 的延时视频](https://help.procreate.com/procreate/handbook/5.2/actions/actions-video)，默认 30 秒，另有 15 秒、60 秒和完整回放。定长模式沿当前分支均匀取样，密集笔触会合在一帧。完整回放每步一帧，30 帧/秒，保留已记录的跨层落笔顺序。无法拆开的旧记录和复合编辑各占一步。两种模式都省去思考等待，片尾展示成稿 2 秒。
+- 输出为 MP4（H.264、BT.709、YUV 4:2:0）。按画布方向适配 720p、1080p 或 4K 的边界，方形和竖构图也保留，界面显示实际像素。原尺寸选项的上限是横向 3840 × 2160 或竖向 2160 × 3840，奇数边补齐到偶数。历史画布尺寸变化时居中适配。透明区域默认白底，可改颜色。
+- 本机需安装带 `libx264` 的 [FFmpeg](https://ffmpeg.org/download.html)，将可执行文件目录加入 `PATH` 后重启 PhotoMind。Windows 也会查找 `%LOCALAPPDATA%\ffmpeg\bin`。没有编码器时仍可保存工程、回放和导出图片。视频先在目标目录写临时文件，完成后才替换目标。可用进度条旁的「取消」终止。
+
+```powershell
+impasto preflight scene.impasto mp4
+impasto export scene.impasto process.mp4 --duration 30 --resolution 1080
+impasto export scene.impasto all.mp4 --duration 0 --resolution 0 --background "#202020"
+```
+
+Python 可用 `doc.export("process.mp4", duration=30, resolution=1080)`。时长可选 1 到 3600 整秒，短于 8 秒时片尾最多占四分之一。`duration=0` 为完整回放，`resolution=0` 为原尺寸（最高 4K）。通过 `revision` 选择截止版本。MCP 复用 `export`，输出名以 `.mp4` 结尾即可使用 30 秒、1080p 默认值。
+
 ## 单文件导出
 
 ```python

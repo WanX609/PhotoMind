@@ -105,6 +105,10 @@ internal sealed partial class MainForm
                 await Web.ExecuteScriptAsync($"window.__modelsPort={port}");
             if (watch && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PAIR")=="1")
                 await Web.ExecuteScriptAsync("window.__pairOnly=true");
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_VIDEO")=="1")
+                await Web.ExecuteScriptAsync("window.__testVideo=true");
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_CANVAS")=="1")
+                await Web.ExecuteScriptAsync("window.__canvasBench=true");
             if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_HANDOFF")=="1")
                 await Web.ExecuteScriptAsync("window.__handoff=true");
             if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PERF")=="1")

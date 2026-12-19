@@ -47,6 +47,46 @@
  try{
   step("home")
   await wait(()=>$$('.sample img').length===4&&$$('.sample img').every(n=>n.naturalWidth),'home thumbs')
+  if(window.__canvasBench){
+   const small=await desktop.create('小画布',640,480,'白色')
+   const large=await desktop.create('4K',3840,2160,'白色')
+   const digest=()=>Array.from(sampleArt($('#art'),90,125)).join()
+   assert(digest()==='255,255,255,255','invalid initial frame')
+   log.switchMs=[];log.activateMs=[];log.readbackMs=[];log.zoomMs=[]
+   const source=CanvasRenderingContext2D.prototype.drawImage
+   let copies=0
+   CanvasRenderingContext2D.prototype.drawImage=function(im,...args){
+    if(this.canvas.id==='art'&&im.width===3840)copies++
+    return source.call(this,im,...args)
+   }
+   for(let i=0;i<7;i++){
+    activate(small)
+    const start=performance.now()
+    activate(large)
+    const mounted=performance.now()
+    log.activateMs.push(+(mounted-start).toFixed(2))
+    assert(digest()==='255,255,255,255','lost large frame')
+    const checked=performance.now()
+    log.readbackMs.push(+(checked-mounted).toFixed(2))
+    log.switchMs.push(+(checked-start).toFixed(2))
+    const view=$('#viewport'),r=view.getBoundingClientRect(),before=large.zoom
+    const t=performance.now()
+    for(let j=0;j<120;j++)view.dispatchEvent(new WheelEvent('wheel',{
+     clientX:r.left+r.width*.4,clientY:r.top+r.height*.6,deltaY:j%2?10:-10,cancelable:true}))
+    view.getBoundingClientRect()
+    log.zoomMs.push(+(performance.now()-t).toFixed(2))
+    assert(Math.abs(large.zoom-before)<1e-6,'unbalanced zoom')
+    await delay(50)
+   }
+   const test=surface(3,3),ctx=test.getContext('2d')
+   ctx.fillStyle='#123456';ctx.fillRect(1,1,1,1)
+   assert(sampleArt(test,1.9,1.1).join()==='18,52,86,255','eyedropper should floor coordinates')
+   assert(sampleArt(test,1,0)[3]===0,'eyedropper leaked previous color')
+   log.copies=copies
+   CanvasRenderingContext2D.prototype.drawImage=source
+   log.ok=!log.errors.length
+   return
+  }
   await measure('home')
   log.viewport=[innerWidth,innerHeight,devicePixelRatio]
   log.initialAssets=performance.getEntriesByType('resource').map(r=>r.name.split('/').slice(-2).join('/'))
@@ -386,6 +426,47 @@
   const revision=p.revision
   for (const fmt of ['psd','psd8','png','ora','webp','tiff','jpg']) {
    act('export');act('deliver:'+fmt);await p.queue
+  }
+  if(window.__testVideo){
+   step('video export')
+   const options=async()=>{
+    act('export')
+    visible('[data-act=videoOptions]')
+    visible('[data-act="deliver:tiff"]')
+    await capture('export-options')
+    act('videoOptions')
+    await wait(()=>dialog.open&&$('#movieDuration'),'video options')
+    fits('.movieOptions')
+    visible('[data-act=videoStart]')
+    assert($('#movieDuration').value==='30'&&$('#movieSize').value==='1080','default MP4')
+   }
+   await options()
+   await capture('export-video')
+   change('#movieDuration','0')
+   assert($('#movieNote').textContent.includes('一帧'),'full playback describes one frame per step')
+   change('#movieSize','2160')
+   change('#movieDuration','60')
+   act('videoStart')
+   await wait(()=>$('#movieProgress progress'),'start encode')
+   assert(desktop.exportingVideo&&desktop.inFlight(),'close guard while exporting')
+   $('#movieProgress button').click()
+   await wait(()=>!$('#movieProgress'),'cancel video export')
+   assert(p.revision===revision&&!dirty(p),'cancel changed the project')
+   await options()
+   change('#movieSize','0')
+   change('#movieDuration','15')
+   act('videoStart')
+   await wait(()=>$('#movieProgress progress'),'restart encode')
+   act('settings')
+   assert($('#prefFollow'),'settings blocked by video')
+   closeTab(current.id)
+   assert(current===p,'resume project while encoding')
+   await wait(()=>$('#movieProgress .movieFolder')||$('#movieProgress .movieError'),'encode',35000)
+   assert(!$('#movieProgress .movieError'),$('#movieProgress').textContent)
+   assert(!desktop.exportingVideo,'video close guard released')
+   assert((await desktop.send('videoFolder')).endsWith(p.path.slice(0,p.path.lastIndexOf('\\'))),'video export folder')
+   await capture('video-complete')
+   $('#movieProgress .square').click()
   }
   const savedPath=p.path
   act('export');act('deliver:bundle');await p.queue

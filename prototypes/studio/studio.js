@@ -287,6 +287,15 @@ function surface(w,h,src){
  if(src)c.getContext('2d').drawImage(src,0,0,w,h)
  return c
 }
+// Keep eyedropper readbacks off the full-size display surface. Repeated
+// getImageData calls on the artwork can move an entire 4K canvas to the CPU.
+let pickerContext
+function sampleArt(art,x,y){
+ const ctx=pickerContext??=surface(1,1).getContext('2d',{willReadFrequently:false})
+ ctx.globalCompositeOperation='copy'
+ ctx.drawImage(art,Math.floor(x),Math.floor(y),1,1,0,0,1,1)
+ return ctx.getImageData(0,0,1,1).data
+}
 const layer=(name,c)=>({id:++seq,name,c,alpha:100,visible:true,mode:'source-over',locked:false,x:0,y:0})
 const pic=url=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('无法读取图片'));im.src=url})
 function targetTab(){
@@ -559,6 +568,9 @@ function layout(){
   const margin=innerWidth<740?26:66
   p.zoom=Math.max(.01,Math.min((v.bounds.width-margin)/p.w,(v.bounds.height-margin)/p.h));p.dx=p.dy=0
  }
+ updateZoom(p,v)
+}
+function updateZoom(p,v){
  positionArt(p,v)
  const button=$('.status [data-act=zoomMenu]'),text=Math.round(p.zoom*1000)/10+'%'
  if(button&&button.textContent!==text)button.textContent=text
@@ -578,7 +590,10 @@ function place(n,x,y,w,h){
 }
 function zoom(f,x=0,y=0){
  const p=current,old=p.zoom
- p.fit=false;p.zoom=clamp(f,.01,18);p.dx=x-(x-p.dx)*p.zoom/old;p.dy=y-(y-p.dy)*p.zoom/old;layout()
+ p.fit=false;p.zoom=clamp(f,.01,18);p.dx=x-(x-p.dx)*p.zoom/old;p.dy=y-(y-p.dy)*p.zoom/old
+ // Zoom changes the artwork, never its viewport. Resize and panel changes
+ // already refresh these bounds in layout().
+ updateZoom(p,$('#viewport'))
 }
 function paint(p=current,c=$('#art')){
  if(p.native)return desktop.draw(p,c)
@@ -736,7 +751,7 @@ function bindViewport(){
  v.onwheel=e=>{
   e.preventDefault()
   if(gesture)return
-  const r=v.bounds=v.getBoundingClientRect();point(e)
+  const r=v.bounds;point(e)
   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?r.height:1)
   zoom(p.zoom*Math.exp(-delta*.0015),hover[0]-r.width/2,hover[1]-r.height/2)
  }
@@ -756,7 +771,7 @@ function bindViewport(){
   if(t==='zoom'){zoom(p.zoom*(e.altKey ? .8 : 1.25),hover[0]-v.bounds.width/2,hover[1]-v.bounds.height/2);return}
   if(t!=='hand'&&(x<0||x>=p.w||y<0||y>=p.h))return
   if(t==='pick'){
-   const px=$('#art').getContext('2d').getImageData(x,y,1,1).data
+   const px=sampleArt($('#art'),x,y)
    if(px[3])setFG(rgbaHex(px));else toast('此处透明')
    return
   }

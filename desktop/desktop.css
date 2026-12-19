@@ -202,3 +202,33 @@
 .anchors button[aria-pressed=true] { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,transparent); border-color:var(--accent) }
 #resizeNote { margin-top:14px }
 #resizeNote.warning { color:var(--text) }
+
+.moviePreview { display:flex;align-items:center;justify-content:center;background:var(--stage);height:clamp(86px,23vh,168px);overflow:hidden;border-radius:5px }
+.moviePreview canvas { max-height:100%;max-width:100%;object-fit:contain;min-height:0 }
+.movieCaption { display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums }
+.movieOptions { display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px }
+#dialog .movieMatte { display:flex;align-items:center;gap:8px;width:max-content;cursor:pointer }
+#dialog .movieMatte input { appearance:none;width:20px;height:20px;padding:0;cursor:pointer;overflow:hidden }
+.movieMatte input::-webkit-color-swatch-wrapper { padding:0 }
+.movieMatte input::-webkit-color-swatch { border:0 }
+#movieProgress { position:fixed;right:18px;bottom:96px;z-index:24;width:min(362px,90vw);background:var(--surface);color:var(--text);border:1px solid var(--outline);border-radius:9px;box-shadow:0 4px 16px #0002;font-size:13px;padding:7px 9px 7px 14px }
+#movieProgress .row { gap:6px;min-height:29px }
+#movieProgress button { flex:none;padding:6px 9px;color:var(--ink);font-size:12px }
+#movieProgress .movieError { overflow-wrap:anywhere;white-space:normal;user-select:text }
+#movieProgress progress { display:block;appearance:none;width:calc(100% - 6px);height:4px;margin:5px 0 7px }
+#movieProgress progress::-webkit-progress-bar { background:var(--line);border-radius:2px }
+#movieProgress progress::-webkit-progress-value { background:var(--accent);border-radius:2px }
+
+@media(max-height:570px) {
+ #dialog:has(.exportFormats,.movieOptions) { padding-block:14px }
+ #dialog:has(.exportFormats,.movieOptions) .bar { margin-bottom:10px }
+ #dialog:has(.exportFormats) p { margin:4px 0 }
+ #dialog:has(.exportFormats) .menuitem { padding:6px 8px;min-height:30px }
+ .exportFormats { display:grid;grid-template-columns:1fr 1fr;column-gap:10px }
+ .exportFormats button { min-width:0 }
+ #dialog:has(.movieOptions) .actions { margin-top:10px }
+ #dialog .movieOptions label,#dialog .movieMatte { margin-top:8px }
+ #dialog #movieNote { margin-top:6px }
+ .moviePreview { height:clamp(54px,calc(90dvh - 266px),140px) }
+}
+@media(max-height:340px) { .moviePreview { display:none } }

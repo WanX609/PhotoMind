@@ -185,14 +185,19 @@ internal sealed partial class MainForm : Form
         e.Cancel=true;
         if (closing) return;
         closing=true;
-        bool clean=false;
+        bool clean=false, exportingVideo=false;
         try
         {
-            clean=await Web.ExecuteScriptAsync("!tabs.some(dirty) && !gesture && !desktop.inFlight()")=="true";
+            var status=await Web.ExecuteScriptAsync("desktop.exportingVideo?'video':!tabs.some(dirty) && !gesture && !desktop.inFlight()");
+            clean=status=="true";
+            exportingVideo=status=="\"video\"";
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
         string question=painting==null?"仍有未保存或处理中的编辑。确认放弃并退出？":
             "Codex 正在绘画。现在退出会中断任务，工作副本不会自动写回工程。确认退出？";
+        if (exportingVideo)
+            question=painting==null?"退出将取消正在导出的视频，并放弃未保存的修改。确认退出？":
+                "退出将取消视频导出和正在进行的绘画任务。确认退出？";
         if (clean && painting==null || MessageBox.Show(this,question,"PhotoMind",
             MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
         {

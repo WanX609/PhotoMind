@@ -17,6 +17,7 @@ from xml.etree import ElementTree as ET
 
 import numpy as np
 from impasto import Canvas
+from impasto.video import encoder
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from PIL import Image
@@ -39,7 +40,11 @@ def launch():
     return subprocess.Popen(
         [str(APP / "PhotoMind.exe"), "--self-test"],
         cwd=APP,
-        env={**os.environ, "PHOTOMIND_TEST_HANDOFF": "1"},
+        env={
+            **os.environ,
+            "PHOTOMIND_TEST_HANDOFF": "1",
+            "PHOTOMIND_TEST_VIDEO": str(int(bool(encoder()))),
+        },
         startupinfo=startup,
     )
 
@@ -71,6 +76,15 @@ def check_exports(project):
     """Read actual Windows save-dialog outputs independently before the external edit."""
     doc = Canvas.open(project)
     expected = doc.read()
+    if encoder():
+        (movie,) = project.parent.glob("*.mp4")
+        assert not list(project.parent.glob("*.tmp"))
+        subprocess.run(
+            [encoder(), "-v", "error", "-xerror", "-i", movie, "-f", "null", "-"],
+            check=True,
+            timeout=30,
+        )
+        print("MP4 completed, decoded and cancel left no temporary frames", flush=True)
     labels = [layer["name"] for layer in doc.layers()]
     assert len(labels) == 3
 

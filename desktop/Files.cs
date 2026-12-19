@@ -12,8 +12,9 @@ internal sealed partial class MainForm
     private const string Filters = "所有支持的文件|*.impasto;" + Images + ";" + Drafts + "|" + Native +
         "|图像|" + Images + "|分层草稿|" + Drafts;
     private static readonly string[] Deliveries = ["PNG 图像|*.png", "Photoshop 分层文档|*.psd",
-        "OpenRaster 分层文档|*.ora", "JPEG 图像（白底）|*.jpg", "WebP 图像|*.webp", "TIFF 图像|*.tiff"];
-    private static readonly string[] Formats = ["png","psd","ora","jpg","webp","tiff"];
+        "OpenRaster 分层文档|*.ora", "JPEG 图像（白底）|*.jpg", "WebP 图像|*.webp", "TIFF 图像|*.tiff",
+        "绘画过程视频|*.mp4"];
+    private static readonly string[] Formats = ["png","psd","ora","jpg","webp","tiff","mp4"];
 
     private string? PickTool(bool save, string name)
     {
@@ -65,7 +66,7 @@ internal sealed partial class MainForm
         Directory.CreateDirectory(workspace);
         using var dialog=new SaveFileDialog
         {
-            Title=extension==null?"保存原生工程 · 请选择新文件名":"导出图像",
+            Title=extension==null?"保存原生工程 · 请选择新文件名":extension=="mp4"?"导出绘画过程":"导出图像",
             Filter=extension==null?Native:Deliveries[index],
             OverwritePrompt=extension!=null, FileName=name, DefaultExt=extension??"impasto",
             RestoreDirectory=true,InitialDirectory=workspace,AddExtension=true
@@ -86,6 +87,7 @@ internal sealed partial class MainForm
     }
 
     private readonly Dictionary<int,string> deliveries = [];
+    private string? videoFile;
     private static string? Photoshop()
     {
         string? path = (Registry.GetValue(
@@ -117,14 +119,15 @@ internal sealed partial class MainForm
         return response;
     }
 
-    private string OpenDelivery(int doc,bool inEditor)
+    private string OpenDelivery(int doc,bool inEditor,bool video=false)
     {
-        if (!deliveries.TryGetValue(doc,out string? psd) || !File.Exists(psd))
+        string? file=video?videoFile:deliveries.GetValueOrDefault(doc);
+        if (file==null || !File.Exists(file))
             return Wire.Failure("找不到刚导出的文件。");
         string? exe=inEditor?Photoshop():Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
         if (exe==null) return Wire.Failure("找不到 Photoshop，请从文件夹打开。");
         var start=new ProcessStartInfo(exe){UseShellExecute=false};
-        start.ArgumentList.Add(inEditor?psd:Path.GetDirectoryName(psd)!);
+        start.ArgumentList.Add(inEditor?file:Path.GetDirectoryName(file)!);
         if (check) return Wire.Success(start.ArgumentList[0]);
         using var child=Process.Start(start);
         return Wire.Success(true);
@@ -194,6 +197,7 @@ internal sealed partial class MainForm
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;
         }
+        if (cmd=="videoFolder") return OpenDelivery(doc,false,true);
         if (cmd=="deliver") return await Deliver(doc,body);
         if (cmd is "openPSD" or "openBundle") return OpenDelivery(doc,cmd=="openPSD");
         if (cmd is "save" or "saveAs" or "export")
@@ -202,12 +206,15 @@ internal sealed partial class MainForm
                 ? existing : PickSave(body.Field("name"),cmd=="export"?body.Field("format"):null);
             if (path==null) return Wire.Success(null!);
             var response=await engine.Request(cmd=="export"?"export":"save",doc,body,path);
+            if (cmd=="export" && body.Field("format")=="mp4" && response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+                videoFile=path;
             if (cmd!="export" && response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,path);
             return response;
         }
         if (cmd=="close") { paths.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc); }
         // No path from page data is forwarded as a filesystem argument.
         if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or
+            "videoInfo" or "videoStatus" or "videoCancel" or
             "warm" or "sync" or "preflight" or "status" or "reload" or "edit" or "navigate" or
             "toolCatalog" or "toolTargets" or "inspectTool" or "prepareTool" or
             "readRecipe" or "extractBrush" or "saveRecipe" or "preview" or "discard" or

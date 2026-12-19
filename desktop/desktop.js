@@ -104,7 +104,22 @@ globalThis.photoMind=(()=>{
    return {act:'disk:'+index,title:name,thumb,size:saved?.size||[],pos:50}
   })
  }
+ // Display the native buffer directly on idle tabs. A stroke or temporary
+ // comparison gets its own display surface, so it cannot change saved pixels.
+ function mountFrame(view,frame){
+  if(view!==frame){
+   frame.id='art';frame.className=view.className;frame.style.cssText=view.style.cssText
+   view.removeAttribute('id');view.replaceWith(frame)
+  }
+  return frame
+ }
  function draw(p,c){
+  if(c.id==='art'&&p.frame){
+   const overlay=p.liveFrame&&!p.showOriginal||p.trial&&p.showTrial||p.ink.length||
+    gesture?.native&&gesture.p===p&&gesture.t!=='move'
+   if(!overlay){mountFrame(c,p.frame);return}
+   if(c===p.frame)c=mountFrame(c,document.createElement('canvas'))
+  }
   if(c.width!==p.w||c.height!==p.h){c.width=p.w;c.height=p.h}
   const ctx=c.getContext('2d')
   ctx.clearRect(0,0,p.w,p.h)
@@ -323,7 +338,7 @@ globalThis.photoMind=(()=>{
  function finishDisplay(p,stroke,region){
   const canvas=$('#art')
   if(p.ink.length||gesture?.p===p)draw(p,canvas)
-  else{
+  else if(canvas!==p.frame){
    // Clear the union of the engine's exact bounds and the temporary preview.
    // On some presets the lightweight trail is wider than the final bristles.
    let [l,t,r,b]=region
@@ -392,7 +407,11 @@ globalThis.photoMind=(()=>{
   if(l.group||l.adjustment){toast('请选择一个绘画图层');return}
   const g=gesture={native:true,id:e.pointerId,tracing,p,l,t,x,y,dx:0,dy:0,path:[[x,y,pressure(e)]],
    width:brush,opacity:alpha/100,tip,color:fg,clip:p.rect?.slice(),recipe:t==='pen'?p.pen:null}
-  if(t!=='move')trace($('#art').getContext('2d'),g)
+  if(t!=='move'){
+   const view=$('#art')
+   if(view===p.frame)draw(p,view)
+   else trace(view.getContext('2d'),g)
+  }
  }
  function move(e,g,x,y){
   if(g.t==='move'){
@@ -448,6 +467,7 @@ globalThis.photoMind=(()=>{
   })
  }
  function close(p,force){
+  if(movieJob?.project===p){toast('请先取消视频导出，或等待导出完成');return}
   if(p.running||p.preparing){activate(p);toast('请先停止本轮创作，再关闭工程。');return}
   if(p.pending||p.checking){toast('编辑仍在处理，完成后即可关闭');return}
   if(!force&&p.panel&&(p.trial||p.calculating)){
@@ -514,10 +534,102 @@ globalThis.photoMind=(()=>{
   const details=['透明背景','16 位 · 线性 sRGB','分层工程','白色背景','透明背景','合成图像']
   modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px</p>
    <button class="menuitem" data-act="deliver:bundle">${icon('folder')}交付 Photoshop<i class="spacer"></i><small>PSD、PNG 和原生工程</small></button>
-   <button class="menuitem" data-act="deliver:psd8" title="用于不支持嵌入色彩配置的应用。重新混合半透明图层时颜色可能不同。">${icon('layers')}PSD 兼容版<i class="spacer"></i><small>8 位 · sRGB</small></button><hr>`+
-   names.map((n,i)=>`<button class="menuitem" data-act="deliver:${formats[i]}">${icon(i===1||i===2?'layers':'image')}${n}<i class="spacer"></i><small>${details[i]}</small></button>`).join(''))
+   <button class="menuitem" data-act="videoOptions">${icon('play')}绘画过程视频…<i class="spacer"></i><small>MP4 · 延时回放</small></button>
+   <button class="menuitem" data-act="deliver:psd8" title="用于不支持嵌入色彩配置的应用。重新混合半透明图层时颜色可能不同。">${icon('layers')}PSD 兼容版<i class="spacer"></i><small>8 位 · sRGB</small></button><hr><div class="exportFormats">`+
+   names.map((n,i)=>`<button class="menuitem" data-act="deliver:${formats[i]}">${icon(i===1||i===2?'layers':'image')}${n}<i class="spacer"></i><small>${details[i]}</small></button>`).join('')+'</div>')
  }
 
+ let movieJob=null
+ async function videoOptions(p){
+  if(movieJob){dialog.close();toast('已有视频正在导出');return}
+  modal('导出绘画过程','<p id="videoWait">正在读取绘画历史…</p>')
+  const wait=$('#videoWait')
+  try{
+   await p.queue
+   if(!wait.isConnected||!dialog.open||p.closed)return
+   const info=await send('videoInfo',p)
+   if(!wait.isConnected||!dialog.open||current!==p)return
+   const full=Math.round(info.count/info.fps)+2
+   const duration=[Math.floor(full/60),String(full%60).padStart(2,'0')].join(':')
+   const choices=[[720,'高清'],[1080,'全高清'],[2160,'4K']]
+   if(p.w<=3840&&p.h<=3840&&Math.min(p.w,p.h)<=2160)choices.unshift([0,'原画尺寸'])
+   const sizes=choices.map(([key,name])=>`<option value="${key}" ${key===1080?'selected':''}>${name}　${info.sizes[key].join(' × ')}</option>`).join('')
+   modal('导出绘画过程',`<div class="moviePreview"><canvas></canvas></div>
+    <div class="movieCaption"><span>MP4 · H.264 · ${info.fps} fps</span><span>${info.count.toLocaleString()} 步</span></div>
+    <div class="movieOptions">
+     <label>时长<select id="movieDuration">
+      <option value="15">15 秒</option><option value="30" selected>30 秒</option>
+      <option value="60">60 秒</option><option value="0">完整回放 · ${duration}</option>
+     </select></label>
+     <label>分辨率<select id="movieSize">${sizes}</select></label>
+    </div>
+    <label class="movieMatte"><input type="color" id="movieColor" value="#ffffff">透明区域底色</label>
+    <p id="movieNote" class="note"></p>`,ok('videoStart','导出视频…'))
+   const canvas=$('.moviePreview canvas'),matte=$('#movieColor')
+   const scale=Math.min(820/p.w,300/p.h)
+   canvas.width=Math.max(1,Math.round(p.w*scale));canvas.height=Math.max(1,Math.round(p.h*scale))
+   canvas.getContext('2d').drawImage(p.frame,0,0,canvas.width,canvas.height)
+   matte.oninput=()=>{canvas.style.backgroundColor=matte.value}
+   matte.oninput()
+   const length=$('#movieDuration')
+   length.onchange=()=>{
+    const seconds=+length.value
+    const detail=seconds?
+     info.count>(seconds-2)*info.fps?'按顺序压缩绘画过程。':'按时长均匀展示每一步。':
+     info.marks?'每笔一帧，复合编辑按一步播放。':'每次编辑一帧。'
+    $('#movieNote').textContent=detail+'片尾展示成稿 2 秒。'
+   }
+   length.onchange()
+   dialog.dataset.revision=info.revision
+  }catch(err){if(wait.isConnected)wait.textContent=err.message}
+ }
+ async function videoStart(p){
+  if(movieJob||!$('#movieDuration'))return
+  const body={format:'mp4',name:p.name+'-绘画过程',duration:+$('#movieDuration').value,
+   resolution:+$('#movieSize').value,background:$('#movieColor').value}
+  const base=dialog.dataset.revision
+  const job=movieJob={project:p}
+  dialog.close()
+  try{
+   if(p.revision!==base||p.closed||p.pending)throw Error('画布已变化，请重新导出。')
+   const state=await send('export',p,body)
+   if(!state){movieJob=null;return}
+   $('#movieProgress')?.remove()
+   const box=document.createElement('aside')
+   box.id='movieProgress'
+   box.innerHTML=`<div class="row"><span class="cut"></span><i class="spacer"></i><button>取消</button></div><progress max="100" value="0" aria-label="导出视频"></progress>`
+   document.body.append(box)
+   const cancel=box.querySelector('button'),label=box.querySelector('span'),progress=box.querySelector('progress')
+   cancel.onclick=async()=>{
+    if(movieJob!==job)return
+    cancel.disabled=true;cancel.textContent='正在取消…'
+    try{await send('videoCancel',p)}catch(err){printError(err)}
+   }
+   const update=async result=>{
+    if(movieJob!==job)return
+    if(result.status==='running'){
+     progress.value=result.percent
+     label.textContent='导出视频 · '+result.percent+'%　'+p.name
+     setTimeout(()=>send('videoStatus',p).then(update).catch(err=>update({status:'error',message:err.message})),250)
+     return
+    }
+    movieJob=null
+    if(result.status==='cancelled'){box.remove();toast('已取消视频导出');return}
+    const done=result.status==='done'
+    box.innerHTML=`<div class="row" role="status"><span class="cut"></span><i class="spacer"></i>${done?'<button class="movieFolder">打开文件夹</button>':''}<button class="square" aria-label="关闭">${icon('close',14)}</button></div>`
+    const message=box.querySelector('span')
+    message.textContent=done?'已导出 · '+result.file:result.message
+    message.title=message.textContent
+    if(!done)message.className='movieError'
+    box.querySelector('.square').onclick=()=>box.remove()
+    if(done){
+     box.querySelector('.movieFolder').onclick=()=>send('videoFolder').catch(printError)
+     setTimeout(()=>{if(!box.matches(':hover,:focus-within'))box.remove()},12000)
+    }
+   }
+   update(state)
+  }catch(err){movieJob=null;printError(err)}
+ }
  async function play(p,edits=false){
   if(p.panel||p.replaying||$('#replay'))return
   p.replaying=true
@@ -1120,6 +1232,8 @@ globalThis.photoMind=(()=>{
    case 'reload':dialog.close();reload(p).catch(printError);break
    case 'play':play(p,arg==='edits');break
    case 'export':showExport(p);break
+   case 'videoOptions':videoOptions(p);break
+   case 'videoStart':videoStart(p);break
    case 'deliver':exportFile(p,arg);break
    case 'confirmMerge':exportFile(p,arg,dialog.dataset.revision);break
    case 'openBundle':case 'openPSD':send(a,p).then(()=>dialog.close()).catch(printError);break
@@ -1171,5 +1285,6 @@ globalThis.photoMind=(()=>{
  return {creation,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
-  inFlight:()=>!!(creation.busy()||opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating||p.trial))}
+  get exportingVideo(){return !!movieJob},
+  inFlight:()=>!!(movieJob||creation.busy()||opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating||p.trial))}
 })()

@@ -203,29 +203,31 @@ globalThis.photoMindLive=(()=>{
    image.id='liveImage';image.className='checker'
    view.replaceWith(image)
   }
-  layout(p)
+  layout(p,true)
   photoMindTracker.show($('#liveStage'),image,p.shot.focus,p.shot.size,!p.shot.focus)
  }
- function layout(p){
+ function layout(p,reuse=false){
   const canvas=$('#liveImage'),stage=$('#liveStage')
   if(!p.image||!canvas||!stage)return
+  if(!reuse||!stage.bounds)stage.bounds=stage.getBoundingClientRect()
+  const {width,height}=stage.bounds
   const [w,h]=p.shot.size
   if(p.fit){
-   p.zoom=Math.min((stage.clientWidth-64)/w,(stage.clientHeight-52)/h)
+   p.zoom=Math.max(.01,Math.min((width-64)/w,(height-52)/h))
    p.dx=p.dy=0
   }
   const x=w*p.zoom,y=h*p.zoom
-  p.dx=clamp(p.dx,-(stage.clientWidth+x)*.5+32,(stage.clientWidth+x)*.5-32)
-  p.dy=clamp(p.dy,-(stage.clientHeight+y)*.5+32,(stage.clientHeight+y)*.5-32)
-  place(canvas,(stage.clientWidth-x)/2+p.dx,(stage.clientHeight-y)/2+p.dy,x,y)
-  $('#liveScale').textContent=Math.round(p.zoom*100)+'%'
+  p.dx=clamp(p.dx,-(width+x)*.5+32,(width+x)*.5-32)
+  p.dy=clamp(p.dy,-(height+y)*.5+32,(height+y)*.5-32)
+  place(canvas,(width-x)/2+p.dx,(height-y)/2+p.dy,x,y)
+  textAt('#liveScale',Math.round(p.zoom*100)+'%')
  }
  function scale(p,k,x=0,y=0){
   if(!p.image)return
   const old=p.zoom
   p.fit=false;p.zoom=clamp(k,.01,Math.max(12,old))
   p.dx=x-(x-p.dx)*p.zoom/old;p.dy=y-(y-p.dy)*p.zoom/old
-  layout(p)
+  layout(p,true)
  }
  function mount(p){
   page.className='livePage'
@@ -255,8 +257,9 @@ globalThis.photoMindLive=(()=>{
   let drag=null
   stage.onwheel=e=>{
    e.preventDefault()
-   const r=stage.getBoundingClientRect()
-   scale(p,p.zoom*Math.exp(-e.deltaY*.0015),e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)
+   const r=stage.bounds||stage.getBoundingClientRect()
+   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?r.height:1)
+   scale(p,p.zoom*Math.exp(-delta*.0015),e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)
   }
   stage.onpointerdown=e=>{
    if(!p.image||e.button>1)return
@@ -265,7 +268,7 @@ globalThis.photoMindLive=(()=>{
   }
   stage.onpointermove=e=>{
    if(!drag)return
-   p.fit=false;p.dx=e.clientX-drag.x;p.dy=e.clientY-drag.y;layout(p)
+   p.fit=false;p.dx=e.clientX-drag.x;p.dy=e.clientY-drag.y;layout(p,true)
   }
   stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=()=>{drag=null;stage.classList.remove('panning')}
   stage.ondblclick=()=>{p.fit=true;layout(p)}
