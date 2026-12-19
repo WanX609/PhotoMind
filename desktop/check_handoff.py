@@ -8,7 +8,6 @@ import asyncio
 import base64
 import io
 import json
-import os
 import subprocess
 import time
 import zipfile
@@ -16,6 +15,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import numpy as np
+from check_runtime import APP, CHECK, ROOT, isolated_run, start
 from impasto import Canvas
 from impasto.video import encoder
 from mcp import ClientSession, StdioServerParameters
@@ -23,30 +23,7 @@ from mcp.client.stdio import stdio_client
 from PIL import Image
 from psd_tools import PSDImage
 
-ROOT = Path(__file__).resolve().parents[1]
-APP = (
-    ROOT
-    / "dist"
-    / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
-)
-CHECK = ROOT / ".artifacts" / "desktop-check"
 STARTED = time.time_ns()
-
-
-def launch():
-    startup = subprocess.STARTUPINFO()
-    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    startup.wShowWindow = subprocess.SW_HIDE
-    return subprocess.Popen(
-        [str(APP / "PhotoMind.exe"), "--self-test"],
-        cwd=APP,
-        env={
-            **os.environ,
-            "PHOTOMIND_TEST_HANDOFF": "1",
-            "PHOTOMIND_TEST_VIDEO": str(int(bool(encoder()))),
-        },
-        startupinfo=startup,
-    )
 
 
 async def signal(process, phase):
@@ -268,4 +245,11 @@ async def check(process):
 
 
 if __name__ == "__main__":
-    asyncio.run(check(launch()))
+    with isolated_run():
+        process = start(HANDOFF=1, VIDEO=int(bool(encoder())))
+        try:
+            asyncio.run(check(process))
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=10)

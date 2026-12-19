@@ -14,37 +14,14 @@ import subprocess
 import time
 from pathlib import Path
 
+from check_runtime import APP, CHECK, isolated_run, start
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-ROOT = Path(__file__).resolve().parents[1]
-APP = (
-    ROOT
-    / "dist"
-    / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
-)
-CHECK = ROOT / ".artifacts" / "desktop-check"
-# Windows can recycle a PID while a previous check's signal files still exist.
 STARTED = time.time_ns()
 
 
-def launch(project):
-    startup = subprocess.STARTUPINFO()
-    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    startup.wShowWindow = subprocess.SW_HIDE
-    return subprocess.Popen(
-        [str(APP / "PhotoMind.exe"), "--self-test", *(["--watch"] if project else [])],
-        cwd=APP,
-        env={
-            **os.environ,
-            "PHOTOMIND_TEST_LIVE": "1",
-            "PHOTOMIND_TEST_PERF": str(int(bool(project))),
-        },
-        startupinfo=startup,
-    )
-
-
-async def check(process, fixture):
+async def check(process, fixture, collaboration):
     async def phase(name):
         clock = time.monotonic()
         signal = CHECK / f"live-{name}-{process.pid}.json"
@@ -70,7 +47,7 @@ async def check(process, fixture):
     from impasto import Canvas, ConflictError, live
 
     assert live.watch(timeout=4), "viewer never became ready"
-    if os.getenv("PHOTOMIND_TEST_COLLABORATION") == "1":
+    if collaboration:
         from impasto import DrawingStopped
 
         project = root / "潮汐.photomind"
@@ -399,12 +376,16 @@ if __name__ == "__main__":
     parser.add_argument("--collaboration", action="store_true")
     options = parser.parse_args()
     fixture = options.project
-    if options.collaboration:
-        os.environ["PHOTOMIND_TEST_COLLABORATION"] = "1"
-    app = launch(fixture)
-    try:
-        asyncio.run(check(app, fixture))
-    finally:
-        if app.poll() is None:
-            app.terminate()
-            app.wait(timeout=10)
+    with isolated_run():
+        app = start(
+            *(["--watch"] if fixture else []),
+            LIVE=1,
+            PERF=int(bool(fixture)),
+            COLLABORATION=int(options.collaboration),
+        )
+        try:
+            asyncio.run(check(app, fixture, options.collaboration))
+        finally:
+            if app.poll() is None:
+                app.terminate()
+                app.wait(timeout=10)

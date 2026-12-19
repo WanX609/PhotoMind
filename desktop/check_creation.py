@@ -3,7 +3,6 @@
 import base64
 import io
 import json
-import os
 import re
 import subprocess
 import threading
@@ -12,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from uuid import uuid4
 
-from check_handoff import APP, CHECK
+from check_runtime import APP, CHECK, isolated_run, start
 from impasto import Canvas
 from PIL import Image
 
@@ -191,16 +190,8 @@ def check():
         server.request_models = set()
         server.closed = threading.Event()
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        startup = subprocess.STARTUPINFO()
-        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = subprocess.SW_HIDE
         try:
-            result = subprocess.Popen(
-                [str(APP / "PhotoMind.exe"), "--self-test"],
-                env={**os.environ, "PHOTOMIND_TEST_AGENT": str(server.server_port)},
-                cwd=APP,
-                startupinfo=startup,
-            )
+            result = start(AGENT=server.server_port)
             server.pid = result.pid
             try:
                 result.wait(timeout=210)
@@ -245,4 +236,5 @@ def check():
 
 
 if __name__ == "__main__":
-    check()
+    with isolated_run():
+        check()

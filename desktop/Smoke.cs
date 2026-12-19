@@ -24,6 +24,10 @@ internal sealed partial class MainForm
             wire_api="responses"
             requires_openai_auth=false
             supports_websockets=false
+            [features]
+            plugins=false
+            remote_plugin=false
+            apps=false
             [analytics]
             enabled=false
             [windows]
@@ -105,7 +109,7 @@ internal sealed partial class MainForm
         // A separate per-process file for each phase avoids replacing a file
         // while a Windows test client holds an open read handle to it.
         string file=Path.Combine(profile,$"handoff-{Environment.ProcessId}-{phase}.json");
-        File.WriteAllText(file+".tmp",Wire.Json(new { phase,path=paths[doc],pid=Environment.ProcessId }));
+        File.WriteAllText(file+".tmp",Wire.Json(new { phase,path=paths[doc],workspace,pid=Environment.ProcessId }));
         File.Move(file+".tmp",file,true);
         return Wire.Success(true);
     }

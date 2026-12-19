@@ -1,0 +1,171 @@
+"""Shared Windows desktop self-test runner. Own only the current run's scratch directory."""
+
+import argparse
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = (
+    ROOT
+    / "dist"
+    / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
+)
+CHECK = ROOT / ".artifacts" / "desktop-check"
+
+
+def ordinary(path):
+    info = path.lstat()
+    return not (
+        stat.S_ISLNK(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def _remove(root, identity):
+    # Never expand a wildcard over previous runs. Keep the run for inspection
+    # if it was moved, replaced or acquired an unexpected junction.
+    base = CHECK / "runs"
+    if (
+        root.parent != base
+        or root.resolve() != root
+        or not ordinary(root)
+        or not os.path.samestat(root.stat(), identity)
+    ):
+        raise ValueError(f"Test folder changed, left untouched: {root}")
+    for folder, dirs, files in os.walk(root):
+        for name in dirs + files:
+            entry = Path(folder) / name
+            if not ordinary(entry):
+                raise ValueError(f"Unexpected link in test folder, left untouched: {root}")
+            if os.name == "nt":
+                # Local test clients may create read-only Git pack files.
+                # Never change the attributes of a link to another file.
+                meta = entry.lstat()
+                if meta.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY and meta.st_nlink == 1:
+                    entry.chmod(stat.S_IWRITE)
+    # A closed Agent helper or the Windows file indexer can keep a handle
+    # for a few seconds after the last test assertion has passed.
+    for delay in (0, 0.1, 0.3, 0.6, 1, 2, 3, 4):
+        time.sleep(delay)
+        try:
+            shutil.rmtree(root)
+            return
+        except PermissionError:
+            if delay == 4:
+                raise
+
+
+@contextmanager
+def isolated_run():
+    base = CHECK / "runs"
+    if base.resolve() != base or not base.is_relative_to(ROOT):
+        raise ValueError("The test directory must be inside this checkout")
+    base.mkdir(parents=True, exist_ok=True)
+    token = uuid4().hex
+    root = base / ("test-" + token)
+    root.mkdir()
+    identity = root.stat()
+    flags = {k: v for k, v in os.environ.items() if k.startswith("PHOTOMIND_TEST_")}
+    for k in flags:
+        del os.environ[k]
+    os.environ["PHOTOMIND_TEST_SESSION"] = token
+    os.environ["PHOTOMIND_TEST_COMPACT"] = flags.get("PHOTOMIND_TEST_COMPACT", "0")
+    start = time.time_ns()
+    try:
+        yield root
+    finally:
+        for k in list(os.environ):
+            if k.startswith("PHOTOMIND_TEST_"):
+                del os.environ[k]
+        os.environ.update(flags)
+        if os.environ.get("PHOTOMIND_KEEP_TEST_DATA") == "1":
+            print(f"Retained test folder: {root}", file=sys.stderr)
+        else:
+            _remove(root, identity)
+            # Live producer signals can have recycled PIDs. Only remove a signal
+            # when its JSON explicitly identifies this run's generated folder.
+            for signal in (*CHECK.glob("live-*.json"), *CHECK.glob("handoff-*.json")):
+                try:
+                    if signal.stat().st_mtime_ns < start or not ordinary(signal):
+                        continue
+                    data = json.loads(signal.read_bytes())
+                    if isinstance(data, dict) and data.get("workspace") == str(root):
+                        signal.unlink()
+                except (OSError, ValueError):
+                    pass
+
+
+def start(*args, **flags):
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = subprocess.SW_HIDE
+    return subprocess.Popen(
+        [str(APP / "PhotoMind.exe"), "--self-test", *args],
+        cwd=APP,
+        env={**os.environ, **{"PHOTOMIND_TEST_" + k: str(v) for k, v in flags.items()}},
+        startupinfo=startup,
+    )
+
+
+def window(**flags):
+    clock = time.time_ns()
+    with start(**flags) as app:
+        try:
+            rc = app.wait(timeout=205)
+        except subprocess.TimeoutExpired:
+            app.terminate()
+            raise
+    path = CHECK / "report.json"
+    if not path.is_file() or path.stat().st_mtime_ns < clock:
+        raise RuntimeError("Desktop window did not produce a new report")
+    result = json.loads(path.read_bytes())
+    if rc or not result.get("ok"):
+        raise RuntimeError(result.get("failure") or result.get("errors") or "Desktop check failed")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--workspace", action="store_true", help="recovery, plugins, restart")
+    mode.add_argument("--all", action="store_true", help="include live, Agent and handoff tests")
+    parser.add_argument("--compact", action="store_true")
+    parser.add_argument("--keep", action="store_true", help="keep disposable test projects")
+    parser.add_argument("--video", action="store_true")
+    parser.add_argument("--canvas", action="store_true", help="benchmark canvas events")
+    args = parser.parse_args()
+    if args.compact:
+        os.environ["PHOTOMIND_TEST_COMPACT"] = "1"
+    if args.keep:
+        os.environ["PHOTOMIND_KEEP_TEST_DATA"] = "1"
+    if not args.workspace and not args.all:
+        with isolated_run():
+            print(window(VIDEO=int(args.video), CANVAS=int(args.canvas))["steps"])
+        return
+    with isolated_run():
+        for resume in (0, 1):
+            print(window(WORKSPACE=1, RESUME=resume)["steps"], flush=True)
+    if args.all:
+        for entry in (
+            "check_creation",
+            "check_handoff",
+            "check_live",
+            "check_pair",
+            "check_live --collaboration",
+        ):
+            script, *argv = entry.split()
+            subprocess.run(
+                [sys.executable, str(ROOT / "desktop" / (script + ".py")), *argv], check=True
+            )
+
+
+if __name__ == "__main__":
+    main()

@@ -12,11 +12,6 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = (
-    ROOT
-    / "dist"
-    / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
-)
 CHECK = ROOT / ".artifacts" / "desktop-check"
 
 
@@ -63,16 +58,12 @@ def write(pid):
 
 
 def host(separate):
-    startup = subprocess.STARTUPINFO()
-    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    startup.wShowWindow = subprocess.SW_HIDE
+    # The isolated --join process uses the packaged interpreter. It cannot
+    # import from the checkout. Only the development host owns the workspace.
+    from check_runtime import APP, start
+
     started = time.time_ns()
-    app = subprocess.Popen(
-        [str(APP / "PhotoMind.exe"), "--self-test", "--watch"],
-        env={**os.environ, "PHOTOMIND_TEST_LIVE": "1", "PHOTOMIND_TEST_PAIR": "1"},
-        startupinfo=startup,
-        cwd=APP,
-    )
+    app = start("--watch", LIVE=1, PAIR=1)
     try:
         root = wait(app.pid, "paired", timeout=35, since=started)
         print("Paired test PID", app.pid, flush=True)
@@ -114,4 +105,7 @@ if __name__ == "__main__":
     if args.join:
         write(args.join)
     else:
-        host(args.host)
+        from check_runtime import isolated_run
+
+        with isolated_run():
+            host(args.host)
