@@ -204,7 +204,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    Object.assign(p,{running:false,finishing:false,liveFrame:null,liveCount:0,showOriginal:false,runText:''})
    running=null
    mount(p);repaint(p)
-   if(current===p){thumbnail(p);rememberPreview(p)}
+   rememberPreview(p)
    renderHead();desktop.poll()
   }
  }

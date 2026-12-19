@@ -5,14 +5,55 @@ globalThis.createLibrary=({send,updateRecent})=>{
  const visible=path=>tabs.find(t=>t.path?.toLowerCase()===path.toLowerCase())
  const action=(name,row=chosen)=>send('library',null,{action:name,path:row.path,
   name:name==='rename'?$('#projectName').value.trim():undefined})
- function moveCover(oldPath,newPath,copy){
-  try{
-   const covers=JSON.parse(read('nativeCovers','{}'))
-   if(!covers[oldPath])return
-   if(newPath)covers[newPath]=covers[oldPath]
-   if(!copy)delete covers[oldPath]
-   save('nativeCovers',JSON.stringify(Object.fromEntries(Object.entries(covers).slice(-10))))
-  }catch{}
+ // Covers are disposable. Never let a stale export or an older draft take
+ // precedence over a thumbnail captured from this exact saved file.
+ const previews=new Map()
+ const limit=1536*1024
+ const key=path=>path.toLowerCase()
+ try{
+  for(const [path,item] of Object.entries(JSON.parse(read('nativeCovers','{}')))){
+   if(typeof item?.stamp==='string'&&/^data:image\/(webp|png);base64,[\w+/=]+$/.test(item.thumb)&&
+      item.size?.length===2&&item.size.every?.(Number.isSafeInteger))previews.set(key(path),item)
+  }
+ }catch{}
+ function persist(){
+  let remaining=limit
+  for(const [id,entry] of [...previews].reverse()){
+   remaining-=id.length+entry.thumb.length+150
+   if(remaining<0)previews.delete(id)
+  }
+  while(previews.size>160)previews.delete(previews.keys().next().value)
+  save('nativeCovers',JSON.stringify(Object.fromEntries(previews)))
+ }
+ function cache(path,entry){
+  previews.delete(key(path))
+  previews.set(key(path),entry)
+  persist()
+ }
+ function preview(path,stamp){
+  const entry=previews.get(key(path))
+  return entry&&stamp===entry.stamp?entry:null
+ }
+ function remember(p,path=p.path,stamp=p.fileStamp,revision=p.saved){
+  if(!path||!stamp||!revision||p.revision!==revision||p.closed||!p.frame)return
+  const existing=preview(path,stamp)
+  if(existing?.revision===revision&&[...previews.keys()].at(-1)===key(path))return
+  thumbnail(p)
+  if(!p.cover?.startsWith('data:image/')||p.coverRevision!==revision)return
+  cache(path,{thumb:p.cover,size:[p.w,p.h],revision,stamp})
+ }
+ function moveCover(row,result,copy){
+  const old=previews.get(key(row.path)),owner=visible(row.path)
+  if(!copy)previews.delete(key(row.path))
+  if(result.path&&old&&(copy?old.revision===result.revision:old.stamp===result.fileStamp)){
+   cache(result.path,{...old,stamp:result.fileStamp})
+  }else if(copy&&owner&&owner.revision===result.revision){
+   remember(owner,result.path,result.fileStamp,result.revision)
+  }else if(!copy)persist()
+ }
+ function clearCovers(){
+  previews.clear()
+  persist()
  }
  async function apply(name){
   const row=chosen
@@ -25,11 +66,11 @@ globalThis.createLibrary=({send,updateRecent})=>{
    if(name==='remove'){
     const live=visible(row.path)
     if(live)live.unlisted=true
-    moveCover(row.path,null,false)
+    moveCover(row,result,false)
     toast('已从目录移除，磁盘文件已保留')
    }
    if(result.path){
-    moveCover(row.path,result.path,name==='copy')
+    moveCover(row,result,name==='copy')
     if(name==='rename'||name==='locate'){
      desktop.views.move(row.path,result.path)
      desktop.workspace.move(row.path,result.path)
@@ -78,5 +119,5 @@ globalThis.createLibrary=({send,updateRecent})=>{
    }
   })
  }
- return {bind,handle}
+ return {bind,handle,remember,preview,clearCovers}
 }

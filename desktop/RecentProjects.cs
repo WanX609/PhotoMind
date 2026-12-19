@@ -45,7 +45,11 @@ internal sealed partial class MainForm
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    private sealed record Entry(string path,long time,string? cover,long stamp,bool missing=false,bool pinned=false);
+    private static string FileStamp(FileInfo file) =>
+        FormattableString.Invariant($"{file.LastWriteTimeUtc.Ticks-DateTime.UnixEpoch.Ticks}-{file.Length}");
+
+    private sealed record Entry(string path,long time,string? cover,long stamp,bool missing=false,
+        bool pinned=false,string? fileStamp=null);
     private static Entry[] Discover(string root,Dictionary<string,long> opened)
     {
         // Merge saved work with explicit opens, without treating a scan as an open.
@@ -69,7 +73,7 @@ internal sealed partial class MainForm
                 continue;
             }
             var time=Math.Max(used,new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds());
-            files.Add(new(path,time,null,0));
+            files.Add(new(path,time,null,0,fileStamp:FileStamp(file)));
         }
         return files.OrderByDescending(f=>f.time).ThenBy(f=>f.path,StringComparer.OrdinalIgnoreCase)
             .Select(f=>{
@@ -126,7 +130,7 @@ internal sealed partial class MainForm
             if (previous==stamp) return Wire.Success(new {stamp});
             listedProjects=files.ToDictionary(f=>f.path,StringComparer.OrdinalIgnoreCase);
             var items=files.Select((f,index)=>new {index,name=Path.GetFileNameWithoutExtension(f.path),
-                f.path,f.time,f.pinned,f.missing,cover=f.cover!=null});
+                f.path,f.time,f.fileStamp,f.pinned,f.missing,cover=f.cover!=null});
             return Wire.Success(new {stamp,items});
         }
         finally { recentGate.Release(); }

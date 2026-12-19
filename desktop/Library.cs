@@ -112,7 +112,9 @@ internal sealed partial class MainForm
                     if (!result.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) return result;
                     recent[dest]=0;
                     StoreRecent();
-                    return Wire.Success(new {path=dest});
+                    using var reply=JsonDocument.Parse(result);
+                    string revision=reply.RootElement.GetProperty("data").Field("revision");
+                    return Wire.Success(new {path=dest,fileStamp=FileStamp(new FileInfo(dest)),revision});
                 }
                 if (action!="rename") return Wire.Failure("未知的工程操作。");
                 if (owner!=0 || live?.Writing(file)==true)
@@ -135,7 +137,7 @@ internal sealed partial class MainForm
             recent[dest]=Math.Max(recent.GetValueOrDefault(dest),entry.time);
             StoreRecent();
             StoreLibrary();
-            return Wire.Success(new {path=dest});
+            return Wire.Success(new {path=dest,fileStamp=FileStamp(new FileInfo(dest))});
         }
         finally { recentGate.Release(); }
     }

@@ -106,13 +106,6 @@ globalThis.photoMind=(()=>{
   },240)
   return op.finally(()=>{pendingOps.delete(op);clearTimeout(delay);if(note){note.remove();busyCount--}})
  }
- function rememberPreview(p){
-  if(!p.path||!p.cover?.startsWith('data:image/'))return
-  let covers={}
-  try{covers=JSON.parse(read('nativeCovers','{}'))}catch{}
-  covers[p.path]={thumb:p.cover,size:[p.w,p.h],revision:p.revision}
-  save('nativeCovers',JSON.stringify(Object.fromEntries(Object.entries(covers).slice(-10))))
- }
  const shelf={items:[]}
  async function updateRecent(){
   if(shelf.pending){shelf.again=true;return shelf.pending}
@@ -131,12 +124,10 @@ globalThis.photoMind=(()=>{
   if(host.python&&!document.hidden&&(isSession(current)||current.kind==='directory'))updateRecent().catch(printError)
  }
  function recents(){
-  let covers={}
-  try{covers=JSON.parse(read('nativeCovers','{}'))}catch{}
-  return shelf.items.map(({index,name,path,time,cover,pinned,missing})=>{
-   const saved=covers[path]
-   const cached=/^data:image\/(webp|png);base64,[\w+/=]+$/.test(saved?.thumb)?saved.thumb:''
-   return {act:'disk:'+index,title:name,path,time,cover,pinned,missing,thumb:cached,size:saved?.size||[],pos:50}
+  return shelf.items.map(({index,name,path,time,fileStamp,cover,pinned,missing})=>{
+   const saved=library.preview(path,fileStamp)
+   return {act:'disk:'+index,title:name,path,time,cover:!saved&&cover,pinned,missing,
+    thumb:saved?.thumb||'',size:saved?.size||[],pos:50}
   })
  }
  // Display the native buffer directly on idle tabs. A stroke or temporary
@@ -214,7 +205,7 @@ globalThis.photoMind=(()=>{
    data.history=p.history
   }
   Object.assign(p,{w,h,ppi:data.ppi||72,layers,sel:selected.id,path:data.path,index:data.index,history:data.history,
-   revision:data.revision,saved:data.saved,initial:data.initial,versionCount:data.versionCount})
+   revision:data.revision,saved:data.saved,fileStamp:data.fileStamp,initial:data.initial,versionCount:data.versionCount})
   protection.check(p)
  }
  function repaint(p){
@@ -288,7 +279,7 @@ globalThis.photoMind=(()=>{
    }else tabs.push(p)
    if(stage?current===place:current===owner||!tabs.includes(owner)){pane='layers';activate(p)}
    thumbnail(p);renderHead()
-   if(p.path){rememberPreview(p);updateRecent().catch(printError)}
+   if(p.path){library.remember(p);updateRecent().catch(printError)}
    if(data.cached)send('warm',p).catch(printError)
    if(p.cmd&&options.submit)creation.offer(p)
    else if(p.cmd)toast('指令已保留，可在画布下方发送。')
@@ -504,10 +495,10 @@ globalThis.photoMind=(()=>{
   return enqueue(p,async()=>{
    const result=await send(agent?'agentSave':as?'saveAs':'save',p,{name:p.name,agent})
    if(!result)return
-   Object.assign(p,{unlisted:false,saved:result.saved,path:result.path,name:basename(result.path),external:false})
+   Object.assign(p,{unlisted:false,saved:result.saved,path:result.path,fileStamp:result.fileStamp,name:basename(result.path),external:false})
    protection.check(p)
    if(p===current){thumbnail(p);document.title=p.name+' · PhotoMind'}
-   rememberPreview(p)
+   library.remember(p)
    updateRecent().catch(printError)
    if(p===current)toast('已保存 · '+result.path.split(/[\\/]/).at(-1))
    return true
@@ -818,7 +809,7 @@ globalThis.photoMind=(()=>{
    catch{await display(p,await send('sync',p))}
    p.external=false;p.rect=null;p.deferRefresh=false
    repaint(p)
-   thumbnail(p);rememberPreview(p)
+   thumbnail(p);library.remember(p)
    if(p===current)toast('已同步磁盘版本 · '+p.history[p.index].label)
   }catch(e){
    p.external=true;p.deferRefresh=true
@@ -1482,10 +1473,10 @@ globalThis.photoMind=(()=>{
   }
   run('status')
  }
- const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview,handoff})
+ const library=createLibrary({send,updateRecent})
+ const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview:library.remember,handoff})
  const protection=createProtection({send,open,saveProject,hidePanel,port,busy:()=>desktop.inFlight()})
  const output=createExportUI({send,formatExport:exportFile,videoStart,getItems:()=>shelf.items})
- const library=createLibrary({send,updateRecent})
  const views=createViews()
  const workspace=createDeskTabs({open,send,updateRecent,getItems:()=>shelf.items})
  return {creation,updates,plugins,protection,library,output,views,workspace,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,

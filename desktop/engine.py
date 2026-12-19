@@ -254,6 +254,9 @@ class Session:
     def info(self):
         return {
             "path": str(self.path) if self.path else None,
+            # Windows FILETIME has 100 ns ticks. Keep them in a string so
+            # WebView never rounds a file identity to a JavaScript Number.
+            "fileStamp": f"{self.stamp[0] // 100}-{self.stamp[1]}" if self.stamp else None,
             "saved": self.saved,
             "revision": self.doc.version,
         }
@@ -868,7 +871,7 @@ class Studio:
             else:
                 doc = _from_path(source)
                 working_copy(doc, source, Path(path))
-            return {}
+            return {"revision": s.doc.version if s else doc.version}
         if cmd == "discardAll":
             # Validate the entire group before retiring a single checkpoint. If a
             # canvas changed, all sessions and their rescue copies stay usable.

@@ -45,7 +45,7 @@ function workspaceOptions(pane,send,restore,change){
   if(clearing)disk.querySelector('button').disabled=true
   try{
    const data=await send('support',null,{action})
-   if(clearing)save('nativeCovers','{}')
+   if(clearing)desktop.library.clearCovers()
    if(!pane.isConnected)return
    const bytes=data.bytes+(local().length>2?local().length*2:0)
    disk.innerHTML=row(t.cache+' · '+(bytes?formatBytes(bytes):t.empty),t.safe,act('clearCache',t.clear))

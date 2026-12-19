@@ -180,6 +180,12 @@
   activate(tabs.find(t=>t.kind==='directory'))
   const entry=name=>$$('.projectEntry').find(card=>card.querySelector('.detail .cut').textContent===name)
   await wait(()=>entry('星星'),'saved item')
+  const preview=name=>desktop.recents().find(item=>item.title===name)
+  await wait(()=>preview('星星')?.thumb,'file identity after save')
+  const savedPreview=preview('星星')
+  assert(savedPreview.size.join('x')==='320x240'&&!savedPreview.cover,
+   'export settings replaced the native thumbnail')
+  assert(!desktop.library.preview(a.path,'different-size-or-time'),'stale thumbnail after another save')
   entry('星星').querySelector('.sample').click()
   await wait(()=>current.native&&current.path===a.path,'reopen saved view')
   assert(current.history[0].label==='第一稿'&&Math.abs(current.dx-35)<.1&&Math.abs(current.dy+22)<.1&&current.zoom===1.7,'view or name lost')
@@ -196,6 +202,7 @@
   entry('星星').querySelector('.entryMenu').click()
   act('manage:copy')
   await wait(()=>entry('星星 副本'),'independent copy')
+  assert(preview('星星 副本').thumb===savedPreview.thumb,'missing cover after duplicate')
   entry('星星').querySelector('.entryMenu').click()
   act('manage:pin')
   await wait(()=>entry('星星').querySelector('svg'),'pin')
@@ -205,6 +212,7 @@
   $('#projectName').value='移走测试'
   act('manageConfirm:rename')
   await wait(()=>entry('移走测试'),'renamed file')
+  assert(preview('移走测试').thumb===savedPreview.thumb,'missing cover after rename')
   await desktop.send('signal',null,{phase:'disconnect'})
   desktop.refreshRecents()
   await wait(()=>entry('移走测试')?.classList.contains('missing'),'external move')
