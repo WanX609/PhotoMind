@@ -208,12 +208,15 @@ function remember(p){
  if(i>=0)opened.splice(i,1)
  opened.unshift(p)
 }
+function frameCover(frame,width,height){
+ const w=360,h=Math.round(w*height/width)
+ const scale=Math.min(1,400/Math.max(1,h))
+ return surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),frame).toDataURL('image/webp',.88)
+}
 function thumbnail(p){
  if(!p.layers||(!p.native&&!$('#art')))return
  if(p.native&&(!p.frame||p.closed||p.coverRevision===p.revision))return
- const w=360,h=Math.round(w*p.h/p.w)
- const scale=Math.min(1,400/Math.max(1,h))
- p.cover=surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),p.native?p.frame:$('#art')).toDataURL('image/webp',.88)
+ p.cover=frameCover(p.native?p.frame:$('#art'),p.w,p.h)
  if(p.native)p.coverRevision=p.revision
 }
 function lockReplayTools(locked){

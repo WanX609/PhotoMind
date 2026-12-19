@@ -20,7 +20,7 @@ from threading import Event, get_ident
 
 import numpy as np
 from impasto import Canvas, ConflictError, ExportError, TechniqueBook
-from impasto.files import is_project
+from impasto.files import is_project, project_stamp
 from impasto.render import items
 from impasto.storage import ReadCache, load, read_continuation, working_copy
 from PIL import Image, ImageOps
@@ -256,7 +256,7 @@ class Session:
             "path": str(self.path) if self.path else None,
             # Windows FILETIME has 100 ns ticks. Keep them in a string so
             # WebView never rounds a file identity to a JavaScript Number.
-            "fileStamp": f"{self.stamp[0] // 100}-{self.stamp[1]}" if self.stamp else None,
+            "fileStamp": project_stamp(*self.stamp[:2]) if self.stamp else None,
             "saved": self.saved,
             "revision": self.doc.version,
         }

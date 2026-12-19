@@ -38,6 +38,8 @@ def test_nonblocking_undo_trial_and_save_metadata(tmp_path, frames):
     c = Canvas(48, 32)
     path = tmp_path / "海风.impasto"
     c.save(path)
+    stat = path.stat()
+    assert header(frames[-1])["fileStamp"] == f"{stat.st_mtime_ns // 100}-{stat.st_size}"
     version = c.version
     with c.edit("底色"):
         lower = c.active
@@ -62,6 +64,7 @@ def test_nonblocking_undo_trial_and_save_metadata(tmp_path, frames):
     assert white.revision == version and frames[-1].revision == c.version
     assert Canvas.open(path).version == version
     assert header(white)["saved"] and white.status == "preview"
+    assert "fileStamp" not in header(white) and "fileStamp" not in header(frames[-1])
     assert frames[-1].status == "committed" and frames[-1].path == str(path.resolve())
     copy = c.draft()
     copy.fill("black")
@@ -95,6 +98,9 @@ def test_generations_order_saves_even_after_undo_and_stale_writes(tmp_path, fram
     with pytest.raises(ConflictError):
         a.save(file)
     assert header(frames[-1])["generation"] == initial["generation"] == 1
+    a.undo()
+    published = header(frames[-1])
+    assert published["fileStamp"] == initial["fileStamp"] != second["fileStamp"]
     b.undo()
     b.save(file)
     undone = header(frames[-1])

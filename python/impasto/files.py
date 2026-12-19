@@ -7,6 +7,11 @@ NATIVE_FORMATS = ("photomind", "impasto")
 PROJECT_SUFFIX = "." + NATIVE_FORMATS[0]
 
 
+def project_stamp(modified_ns, size):
+    """Match Windows file times (100 ns since Unix epoch) without JS rounding."""
+    return f"{modified_ns // 100}-{size}"
+
+
 def is_project(path):
     return path.suffix[1:].lower() in NATIVE_FORMATS
 

@@ -131,6 +131,7 @@ class Document:
         self._live_generation = 0
         self._live_permit = None
         self._live_saved_at = 0
+        self._live_file_stamp = ""
 
     @property
     def _state(self):
@@ -861,6 +862,7 @@ class Document:
                 self._live_saved = self.version
                 if live._ENABLED:
                     self._live_saved_at = int(datetime.now(timezone.utc).timestamp() * 1000)
+                    self._live_file_stamp = None
                 self._live_trial = False
                 if permission:
                     # A preview failure cannot invalidate a completed save.

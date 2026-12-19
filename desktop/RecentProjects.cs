@@ -48,6 +48,31 @@ internal sealed partial class MainForm
     private static string FileStamp(FileInfo file) =>
         FormattableString.Invariant($"{file.LastWriteTimeUtc.Ticks-DateTime.UnixEpoch.Ticks}-{file.Length}");
 
+    private async Task RememberWatch(string path,string stamp)
+    {
+        // Live metadata is untrusted. Register only a displayed, up-to-date local
+        // save. Never open a document, follow a link, or revive a removed record.
+        if (recent.ContainsKey(path) || removedPaths.Contains(path) ||
+            Path.GetFileName(path).StartsWith("canvas-",StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)),"Agent",StringComparison.OrdinalIgnoreCase)) return;
+        bool matches=await Task.Run(()=>
+        {
+            try
+            {
+                if (new DriveInfo(path[..1]).DriveType is not (DriveType.Fixed or DriveType.Removable)) return false;
+                var file=new FileInfo(path);
+                var parents=new Stack<DirectoryInfo>();
+                for (var parent=file.Directory;parent!=null;parent=parent.Parent) parents.Push(parent);
+                foreach (var parent in parents)
+                    if (!parent.Exists || parent.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+                return file.Exists && (file.Attributes & (FileAttributes.ReparsePoint|FileAttributes.Hidden|FileAttributes.System))==0
+                    && FileStamp(file)==stamp;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+        });
+        if (matches && !IsDisposed && !removedPaths.Contains(path) && recent.TryAdd(path,0)) StoreRecent();
+    }
+
     private sealed record Entry(string path,long time,string? cover,long stamp,bool missing=false,
         bool pinned=false,string? fileStamp=null);
     private static Entry[] Discover(string root,Dictionary<string,long> opened)

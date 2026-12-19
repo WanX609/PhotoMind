@@ -42,6 +42,16 @@ globalThis.createLibrary=({send,updateRecent})=>{
   if(!p.cover?.startsWith('data:image/')||p.coverRevision!==revision)return
   cache(path,{thumb:p.cover,size:[p.w,p.h],revision,stamp})
  }
+ function rememberShot(p){
+  const {id,path,fileStamp:stamp,size,status,saved,revision}=p.shot
+  if(id<=0||status!=='saved'||!saved||!stamp||!path||preview(path,stamp))return
+  const version=p.version
+  requestIdleCallback(()=>{
+   // The player reuses its canvas. A new packet may already have replaced it.
+   if(p.version!==version||!p.image||p.closed||preview(path,stamp))return
+   cache(path,{thumb:frameCover(p.image,...size),size,revision,stamp})
+  },{timeout:700})
+ }
  function moveCover(row,result,copy){
   const old=previews.get(key(row.path)),owner=visible(row.path)
   if(!copy)previews.delete(key(row.path))
@@ -119,5 +129,5 @@ globalThis.createLibrary=({send,updateRecent})=>{
    }
   })
  }
- return {bind,handle,remember,preview,clearCovers}
+ return {bind,handle,remember,rememberShot,preview,clearCovers}
 }

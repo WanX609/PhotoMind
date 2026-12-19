@@ -155,6 +155,7 @@ globalThis.photoMindLive=(()=>{
   }
   if(image&&shot&&version&&shot.id===p.target&&!p.paused&&current===p){
    p.image=image;p.shot=shot;p.version=version
+   if(!info.behind)desktop.library.rememberShot(p)
    const view=$('#liveImage')
    if(view)display(p,view)
   }

@@ -40,6 +40,10 @@
   await until(()=>$('#liveStage')&&page.classList.contains('coEdit'),'live workspace')
   await signal('ready')
   await until(()=>shot()?.status==='saved'&&shot().saved&&shot().count===1,'first saved revision')
+  await until(async()=>{
+   const file=(await desktop.send('recent',null,{})).items.find(row=>row.path===shot().path)
+   return file&&file.fileStamp===shot().fileStamp&&desktop.library.preview(file.path,file.fileStamp)?.size.join('x')==='640x400'
+  },'watch outside library with no exported PNG')
   const viewer=current,original=shot().id
   const originalProject=await desktop.open('liveOpen',{session:original},{path:shot().path})
   await until(()=>current===originalProject&&originalProject.writer,'existing editor was not locked')

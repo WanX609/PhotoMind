@@ -13,7 +13,8 @@ internal sealed partial class LiveFeed : IDisposable
     private sealed record Notice(string key, long seq, int[] size, string revision, string status,
         string label, string path, bool saved, string source, string layer, int count,
         bool canStep=false, int[]? focus=null, long generation=0, bool canPace=false,
-        string writer="", bool stopped=false, bool canInspect=false, string agent="", long savedAt=0, string[]? retired=null);
+        string writer="", bool stopped=false, bool canInspect=false, string agent="", long savedAt=0, string[]? retired=null,
+        string fileStamp="");
     private sealed record LayerInfo(string name,int count,int depth,bool active,bool locked,bool visible,bool group);
     private sealed class Row(int id, long client, Notice note)
     {
@@ -144,7 +145,8 @@ internal sealed partial class LiveFeed : IDisposable
             n.savedAt is <0 or >253402300799999 || n.stopped && (n.writer.Length==0 || n.status!="saved" || !n.saved) ||
             n.focus is {Length: not 4} || n.size is not [>0 and <=100000,>0 and <=100000] ||
             n.label is not { Length:<=240 } || n.layer is not { Length:<=200 } ||
-            n.path is not { Length:<8192 } ||
+            n.path is not { Length:<8192 } || n.fileStamp is not {Length:<=48} ||
+            n.fileStamp.Any(c=>!char.IsAsciiDigit(c) && c!='-') ||
             n.source is not ("MCP" or "Python" or "CLI") ||
             n.status is not ("preview" or "committed" or "saved" or "trial" or "rollback" or "failed" or "unsaved"))
             throw new InvalidDataException("Invalid live frame");
@@ -385,11 +387,12 @@ internal sealed partial class LiveFeed : IDisposable
         id=row.Id,n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,n.focus,n.generation,
         name=n.path.Length>0 ? Path.GetFileNameWithoutExtension(n.path) : "未命名画布",
         path=n.path, saved=n.saved, connected=row.Client!=0, failed=row.Failed,
-        n.writer,n.stopped,n.agent,stopping=row.Stopping!=null,savedAt=row.LastSave,layers,
+        n.writer,n.stopped,n.agent,stopping=row.Stopping!=null,savedAt=row.LastSave,n.fileStamp,layers,
         age=Math.Max(0,(Environment.TickCount64-row.Changed)/1000)
     };
 
-    public string State(JsonElement request, bool select, out byte[]? pixels, bool collaboration=false)
+    public string State(JsonElement request, bool select, out byte[]? pixels,
+        out (string path,string stamp)? watchedSave, bool collaboration=false)
     {
         lock(gate)
         {
@@ -450,6 +453,9 @@ internal sealed partial class LiveFeed : IDisposable
             }
             bool more=frame!=null && frame!=last;
             pixels=frame?.Pixels;
+            watchedSave=!more && frame!=null && frame.Row.Id>0 && ReferenceEquals(frame.Note,frame.Row.Note)
+                && frame.Note is {saved:true,status:"saved",fileStamp.Length:>0,path.Length:>0}
+                ? (frame.Note.path,frame.Note.fileStamp) : null;
             return Wire.Success(new {
                 enabled=true,error,selected,pair=shared?.Name,incoming=incoming.ToArray(),rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
                 more,behind=more || selected>0 && rows.Any(r=>r.Id==selected && !ReferenceEquals(last?.Note,r.Note)),
@@ -555,8 +561,9 @@ internal sealed partial class MainForm
             live.RequestStop(body.GetProperty("session").GetInt32(),body.Field("writer"));
             return Wire.Success(true);
         }
-        string result=live.State(body,command=="liveSelect",out byte[]? pixels,CollaborationEnabled);
+        string result=live.State(body,command=="liveSelect",out byte[]? pixels,out var watchedSave,CollaborationEnabled);
         SharePixels(pixels);
+        if (watchedSave is { } saved) _=RememberWatch(saved.path,saved.stamp);
         return result;
     }
 

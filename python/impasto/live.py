@@ -22,6 +22,7 @@ from collections import OrderedDict, deque
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 
+from .files import project_stamp
 from .model import PAGE_SIZE, Block, Page, State
 from .playback import _prefix
 from .render import StackRenderer as _LiveRenderer
@@ -257,6 +258,7 @@ class _Frame:
     permit: _WritePermit | None = None
     stopped: bool = False
     saved_at: int = 0
+    file_stamp: str = ""
     retired: tuple[str, ...] = ()
 
     def inventory(self):
@@ -314,6 +316,7 @@ class _Frame:
             state=state,
             pending=pending,
             focus=mark.bbox,
+            file_stamp="",
             packet=None,
             sent=None,
             added=0,
@@ -338,6 +341,7 @@ class _Frame:
                 "agent": self.permit.agent if self.permit else "",
                 "stopped": self.stopped,
                 "savedAt": self.saved_at,
+                **({"fileStamp": self.file_stamp} if self.file_stamp else {}),
                 "seq": self.serial,
                 "generation": self.generation,
                 "size": self.size[:2],
@@ -428,6 +432,13 @@ def _capture(doc, status, *, failed_base=None, appended=0, stable=None):
         if node and node.blocks and node.blocks[-1].pages:
             focus = node.blocks[-1].pages[-1].ops[-1].bbox
     path = doc._live_path
+    if path and status == "saved" and doc._live_file_stamp is None:
+        # Bind to the writer's own save, never to a later file observed on undo.
+        try:
+            stat = path.stat()
+            doc._live_file_stamp = project_stamp(stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            doc._live_file_stamp = ""
     if doc._live_trial and status not in ("saved", "rollback", "failed"):
         status = "trial"
     elif status == "committed" and doc._live_saved == revision:
@@ -451,6 +462,7 @@ def _capture(doc, status, *, failed_base=None, appended=0, stable=None):
         generation=doc._live_generation,
         added=appended if layer else 0,
         saved_at=doc._live_saved_at,
+        file_stamp=(doc._live_file_stamp or "") if status == "saved" else "",
     )
 
 
