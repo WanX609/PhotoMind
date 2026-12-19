@@ -212,6 +212,18 @@ async def check(process):
     code = await asyncio.to_thread(process.wait, timeout=50)
     report = json.loads((CHECK / "report.json").read_text(encoding="utf8"))
     assert code == 0 and report["ok"], report.get("failure")
+    # Inspect real files independently of the location text shown by the UI.
+    custom = project.parent / "作品位置/Codex/云海"
+    fixed = project.parent / "固定导出"
+    assert Path(report["locations"]["here"]) == custom
+    assert (custom / "云海.photomind").is_file()
+    assert (fixed / "云海/云海.psd").is_file()
+    png = (fixed / "云海.png").read_bytes()
+    assert png == (fixed / "云海 (2).png").read_bytes() == (custom / "导出/云海.png").read_bytes()
+    assert json.loads((project.parent / "locations.json").read_bytes()) == {
+        "projects": None,
+        "exports": None,
+    }
     if report["agy"]:
         agy = json.loads((CHECK / "launch-agy-cli.json").read_bytes())
         assert Path(agy["exe"]).name == "agy.exe" and not agy["args"]

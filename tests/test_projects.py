@@ -1,5 +1,6 @@
 """Titles can be filed automatically. Explicit paths and existing projects stay in place."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -9,6 +10,13 @@ from impasto.bridge import Workspace
 from impasto.cli import invoke, parser
 
 from desktop.engine import Studio
+
+
+@pytest.fixture(autouse=True)
+def locations(tmp_path, monkeypatch):
+    settings = tmp_path / "locations.json"
+    monkeypatch.setattr(projects, "_locations_file", lambda: settings)
+    return settings
 
 
 def test_agent_group(monkeypatch):
@@ -128,3 +136,98 @@ def test_desktop_continues_old_project_then_saves_photomind_copy(tmp_path):
     studio.request("save", 1, {"base": doc.version}, new)
     assert Canvas.open(new).history() == Canvas.open(old).history()
     assert studio.sessions[1].path == new
+
+
+def test_shared_locations_and_live_changes(tmp_path, locations):
+    root = tmp_path / "我的作品"
+    fixed = tmp_path / "图片与视频"
+    root.mkdir()
+    fixed.mkdir()
+    locations.write_text(json.dumps({"projects": str(root), "exports": str(fixed)}))
+
+    def cli(*values):
+        args = vars(parser().parse_args(values))
+        return invoke(args.pop("command"), args)
+
+    source = Path(cli("new", "春水", "36", "24", "--agent", "Codex")["project"])
+    assert source == root / "Codex/春水/春水.photomind"
+    doc = Canvas.open(source)
+    assert Path(doc.export()["output"]) == fixed / "春水.png"
+    assert Path(cli("export", str(source))["output"]) == fixed / "春水 (2).png"
+    assert Path(doc.deliver()["output"]) == fixed / "春水"
+    assert projects.export_path(source, "mp4") == fixed / "春水.mp4"
+    assert projects.export_path(None, "psd") == fixed / "未命名.psd"
+    explicit = tmp_path / "单次.png"
+    doc.export(explicit)
+    assert explicit.exists() and not (fixed / explicit.name).exists()
+    locations.write_text(json.dumps({"projects": str(root), "exports": None}))
+    assert Path(doc.export()["output"]) == source.parent / "导出/春水.png"
+    assert projects.export_path() == root / "导出/未命名.png"
+    locations.write_text(json.dumps({"projects": str(fixed)}))
+    assert doc.save() == source
+    assert (
+        Canvas(32, 24).save(name="晚霞", agent="DSH")
+        == fixed / "DeepSeek Harness/晚霞/晚霞.photomind"
+    )
+    assert (fixed / "春水.png").exists()
+
+
+def test_custom_locations_respect_explicit_and_confined_paths(tmp_path, locations):
+    missing = tmp_path / "已断开的磁盘"
+    locations.write_text(json.dumps({"projects": str(missing), "exports": str(missing)}))
+    doc = Canvas(32, 16)
+    manual = tmp_path / "自选.photomind"
+    with pytest.raises(OSError, match="不可用"):
+        doc.save(name="云")
+    doc.save(manual)
+    with pytest.raises(OSError, match="不可用"):
+        doc.export()
+    doc.export(tmp_path / "自选.png")
+    ws = Workspace(tmp_path, source="MCP")
+    result = ws.create("近岸", 20, 16, agent="Cursor")
+    assert Path(ws.export(result["project"])["output"]) == Path("Cursor/近岸/导出/近岸.png")
+    assert not missing.exists()
+    outside = tmp_path.parent
+    locations.write_text(json.dumps({"exports": str(outside)}))
+    assert Path(ws.export(manual.name)["output"]) == Path("导出/自选.png")
+    assert (tmp_path / "导出/自选.png").is_file()
+    assert doc.save() == manual
+
+
+@pytest.mark.parametrize("value", ['{"projects":"relative/folder"}', "[]", "{bad"])
+def test_invalid_location_does_not_redirect_automatic_saves(locations, value):
+    locations.write_text(value)
+    with pytest.raises((ValueError, OSError), match="保存"):
+        projects.projects_root()
+
+
+def test_desktop_new_location_does_not_move_open_sessions(tmp_path):
+    studio = Studio(tmp_path)
+    dest = tmp_path / "新位置"
+    dest.mkdir()
+    first = Canvas(22, 18)
+    studio._register(1, first)
+    body = {"base": first.version, "name": "月", "agent": "Codex", "path": "ignored"}
+    old = studio.request("agentSave", 1, body)["path"]
+    second = Canvas(22, 18)
+    studio._register(2, second)
+    body["base"] = second.version
+    new = studio.request("agentSave", 2, body, str(dest))["path"]
+    assert Path(old) == tmp_path / "Codex/月/月.photomind"
+    assert Path(new) == dest / "Codex/月/月.photomind"
+    assert studio.sessions[1].path == Path(old)
+    assert studio.workspace == tmp_path
+
+
+def test_alternate_storage_does_not_require_default_directory(tmp_path):
+    home = tmp_path / "原作品位置"
+    library = tmp_path / "自选位置"
+    library.mkdir()
+    studio = Studio(home)
+    doc = Canvas(16, 16)
+    studio._register(1, doc)
+    result = studio.request("agentSave", 1, {"base": doc.version, "name": "光"}, str(library))
+    assert Path(result["path"]).is_relative_to(library)
+    assert not home.exists()
+    assert studio.request("toolCatalog", 1, {})["ignored"] == []
+    assert home.is_dir()

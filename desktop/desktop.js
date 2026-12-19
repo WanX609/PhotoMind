@@ -1309,8 +1309,70 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  })
  const updates=createUpdateUI(send)
+ function locationSettings(project){
+  const pane=$('#locationPane')
+  let state,busy=false
+  const button=(action,text,kind='chip')=>`<button type="button" class="${kind}" data-location="${action}">${text}</button>`
+  const pathRow=(name,path,label)=>`<div class="folderPath">
+   <button class="square" data-location="open${name}" aria-label="${label}" title="${label}">${icon('folder',16)}</button>
+   <span dir="ltr" id="${name}Path">${esc(path).replaceAll('\\','\\<wbr>')}</span></div>`
+  function render(){
+   const {projects,exports:dest,customProjects,fixedExports,saved,locationError}=state
+   pane.innerHTML=`<div class="locationGroup">
+     <div class="prefrow visual"><div>新工程位置</div>
+      <div class="row">${customProjects||locationError?button('resetProjects','恢复默认','quiet'):''}${button('chooseProjects','更改文件夹')}</div></div>
+     ${pathRow('Projects',projects,'打开作品文件夹')}
+     <p>按 Agent 和作品名分文件夹，已有工程保留在原处。</p>
+    </div>
+    <div class="locationGroup">
+     <div class="prefrow visual"><div>导出位置</div>
+      <div class="row">${fixedExports?button('chooseExports','更改文件夹'):''}
+       <select id="exportLocation" aria-label="导出位置">
+        <option value="follow" ${fixedExports?'':'selected'}>跟随工程</option>
+        <option value="fixed" ${fixedExports?'selected':''}>固定文件夹</option>
+       </select></div></div>
+     ${pathRow('Exports',dest,'打开导出文件夹')}
+     <p>${fixedExports?'图片、视频和交付包都存到这里，同名文件自动编号。':
+       saved?'图片、视频和交付包存到当前工程旁的「导出」文件夹。':'保存工程后，导出位置会跟随工程。'}</p>
+    </div>
+    <p role="alert">${locationError?'无法读取之前的保存位置，请恢复默认或重新选择文件夹。':''}</p>`
+   $('#exportLocation').onchange=e=>run(e.target.value==='fixed'?'chooseExports':'resetExports','exportLocation')
+  }
+  async function run(action,focus){
+   if(busy)return
+   busy=true
+   pane.setAttribute('aria-busy','true')
+   pane.querySelectorAll('button,select').forEach(el=>el.disabled=true)
+   try{
+    if(action==='openProjects')await send('projectFolder')
+    else if(action==='openExports')await send('locations',project,{action})
+    else{
+     state=await send('locations',project,{action})
+     host.workspace=state.projects
+    }
+    if(pane.isConnected)render()
+   }catch(e){
+    if(!pane.isConnected)return
+    if(!state)pane.innerHTML='<p role="alert"></p>'+button('status','重试')
+    else render()
+    pane.querySelector('[role=alert]').textContent=e.message
+   }finally{
+    pane.removeAttribute('aria-busy')
+    busy=false
+    if(focus&&pane.isConnected){
+     const control=focus==='exportLocation'?'#exportLocation':'[data-location="'+(focus==='resetProjects'?'chooseProjects':focus)+'"]'
+     pane.querySelector(control)?.focus({preventScroll:true})
+    }
+   }
+  }
+  pane.onclick=e=>{
+   const action=e.target.closest('[data-location]')?.dataset.location
+   if(action)run(action,action)
+  }
+  run('status')
+ }
  const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview,handoff})
- return {creation,updates,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
+ return {creation,updates,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   get exportingVideo(){return !!movieJob},

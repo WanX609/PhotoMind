@@ -1132,7 +1132,7 @@ class Workspace:
             source = self.path(project)
             if not source.is_file():
                 raise FileNotFoundError(source)
-            dest = export_path(source, format, bundle=bundle)
+            dest = export_path(source, format, bundle=bundle, confined=self.root is not None)
             output = str(dest.relative_to(self.root) if self.root else dest)
             overwrite = False
         elif format is not None:

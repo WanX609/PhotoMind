@@ -249,7 +249,7 @@ def parser():
             out.add_argument(
                 "--format",
                 choices=EXPORT_FORMATS,
-                help="omit output to export beside the project (default: png)",
+                help="omit output to use the PhotoMind export location (default: png)",
             )
             out.add_argument(
                 "--duration", type=int, help="MP4 seconds, default 30. 0 = one frame per step"

@@ -52,7 +52,13 @@ def book_for(workspace, session, scope=None):
     folder = session.path.parent if session and session.path else None
     if scope == "project" and folder is None:
         raise ValueError("请先保存工程")
-    return TechniqueBook(workspace if scope == "workspace" or folder is None else folder)
+    if scope == "workspace" or folder is None:
+        # Shared techniques keep their original home when the artist changes
+        # the projects root. Don't recreate this folder on every engine launch.
+        if not workspace.is_dir():
+            workspace.mkdir(parents=True, exist_ok=True)
+        folder = workspace
+    return TechniqueBook(folder)
 
 
 def library(workspace, session, cmd, body, path):

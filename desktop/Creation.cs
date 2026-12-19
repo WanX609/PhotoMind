@@ -15,7 +15,7 @@ internal sealed partial class MainForm
     private async Task<string> SaveForAgent(int doc,JsonElement body)
     {
         if (paths.ContainsKey(doc)) return Wire.Failure("当前工程已有保存位置。");
-        var response=await engine.Request("agentSave",doc,body);
+        var response=await engine.Request("agentSave",doc,body,EnsureFolder(doc));
         using var reply=JsonDocument.Parse(response);
         if (reply.RootElement.GetProperty("ok").GetBoolean())
             Remember(doc,reply.RootElement.GetProperty("data").Field("path"));

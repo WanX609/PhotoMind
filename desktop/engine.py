@@ -456,7 +456,6 @@ class Studio:
 
     def __init__(self, workspace, gallery=None):
         self.workspace = Path(workspace).resolve()
-        self.workspace.mkdir(parents=True, exist_ok=True)
         self.gallery = Path(gallery) if gallery else None
         self.samples = json.loads((self.gallery / "samples.json").read_bytes()) if gallery else {}
         self.sessions = {}
@@ -614,7 +613,7 @@ class Studio:
             if s.path is not None:
                 raise ValueError("当前工程已有保存位置")
             with new_project(
-                body.get("name"), body.get("agent") or "other", root=self.workspace
+                body.get("name"), body.get("agent") or "other", root=path or self.workspace
             ) as dest:
                 return self.request("save", key, body, dest)
         if cmd == "save":

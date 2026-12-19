@@ -12,7 +12,9 @@ PSD 默认使用 16 位线性 sRGB。在 Photoshop 中保留嵌入的 `PhotoMind
 
 ## 一次交付给 Photoshop
 
-默认输出到工程旁的「导出」目录，重名自动编号。Python 可用 `doc.export(format="png")`、`doc.export(format="mp4")` 或 `doc.deliver()`，也可以继续传入完整输出路径。
+默认输出到工程旁的「导出」目录，重名自动编号。要集中管理成品，在「设置 → 保存与导出 → 导出位置」中选择「固定文件夹」。Windows 桌面、CLI 和 Python 共用此选择。手动指定的路径优先，受限工作区内的 MCP 仍在工程旁导出。
+
+Python 可用 `doc.export(format="png")`、`doc.export(format="mp4")` 或 `doc.deliver()`，也可以继续传入完整输出路径。
 
 桌面版在「导出 → 交付 Photoshop」选一个存放位置。程序新建同名文件夹，重名时自动加序号。里面有同一版的分层 PSD、用来核色的 PNG 和可继续改稿的 `.photomind`。交付不会切换正在编辑的工程，也不会替你保存对原工程的修改。原生工程含历史版本，发给外部人员前请确认是否要分享这些内容。
 

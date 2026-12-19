@@ -16,10 +16,22 @@
  content:"";position:absolute;right:4px;top:4px;width:6px;height:6px;background:var(--accent);border-radius:50%
 }
 .hasUpdate .prefLayout [data-act="section:updates"]::after { top:calc(50% - 3px);right:14px }
-#updatePane { border-top:1px solid var(--line) }
+:is(#updatePane,#locationPane) { border-top:1px solid var(--line) }
 #updatePane .prefrow { gap:12px;padding-block:10px }
 #updatePane .prefrow>div:first-child { flex:1;min-width:150px;overflow-wrap:anywhere }
-#updatePane button { border-radius:16px;padding-inline:14px }
+:is(#updatePane,#locationPane) button:not(.square) { border-radius:16px;padding-inline:14px }
+#locationPane .locationGroup { padding:17px 0 20px;border-bottom:1px solid var(--line) }
+#locationPane .prefrow { min-height:32px;border:0;gap:8px }
+#locationPane .prefrow>div:first-child { font-weight:550 }
+#locationPane .folderPath { display:flex;align-items:baseline;gap:6px;margin:7px 0 4px -5px;font-size:13px;line-height:1.55;overflow-wrap:anywhere }
+#locationPane .folderPath button { flex:none;width:26px;height:26px;align-self:flex-start;color:var(--soft) }
+#locationPane .folderPath span { align-self:center }
+#locationPane .quiet { color:var(--soft) }
+#locationPane .row { gap:8px;flex-wrap:wrap }
+#locationPane select { min-width:138px }
+#locationPane p { margin:0;font-size:13px }
+#locationPane [role=alert]:empty { display:none }
+#locationPane [role=alert] { color:var(--white);white-space:pre-wrap;overflow-wrap:anywhere }
 .desktop #head>.tabs { max-width:none; min-width:0; flex:0 1 auto }
 .desktop #head>:not(.tabs,.spacer) { flex-shrink:0 }
 .desktop .tab.watching { min-width:165px; flex-basis:182px }

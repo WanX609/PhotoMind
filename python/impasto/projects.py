@@ -1,5 +1,6 @@
 """Allocate a private folder for each new painting, without relocating existing work."""
 
+import json
 import os
 import re
 from contextlib import contextmanager, suppress
@@ -44,7 +45,41 @@ def agent_folder(agent=None):
     return "其他 Agent"
 
 
+def _locations_file():
+    # The Windows app keeps preferences outside the workspace and its updates.
+    local = os.environ.get("LOCALAPPDATA")
+    if os.name == "nt" and local and Path(local).is_absolute():
+        return Path(local) / "PhotoMind" / "locations.json"
+    return None
+
+
+def _chosen_folder(key):
+    """Consult preferences at save time, including in long-lived Agent sessions."""
+    settings = _locations_file()
+    if settings is None:
+        return None
+    try:
+        data = json.loads(settings.read_bytes())
+    except FileNotFoundError:
+        return None
+    except (ValueError, OSError) as exc:
+        raise OSError("无法读取 PhotoMind 保存位置，请在「保存与导出」中重新设置") from exc
+    value = data.get(key) if isinstance(data, dict) else False
+    if value is None:
+        return None
+    if not isinstance(value, str) or not Path(value).is_absolute() or "\0" in value:
+        raise ValueError("PhotoMind 保存位置无效，请在「保存与导出」中重新设置")
+    path = Path(value)
+    resolved = path.resolve()
+    if not path.is_dir() or (resolved != path and resolved != path.parent.resolve() / path.name):
+        raise OSError(f"指定的文件夹不可用，请检查磁盘或更改「保存与导出」设置：{path}")
+    return resolved
+
+
 def projects_root():
+    chosen = _chosen_folder("projects")
+    if chosen is not None:
+        return chosen
     if os.name == "nt":
         import ctypes
 
@@ -84,8 +119,8 @@ def new_project(title=None, agent=None, *, root=None):
         return
 
 
-def export_path(project=None, format=None, *, bundle=False):
-    """Choose a free name near the project. Callers still use exclusive publication."""
+def export_path(project=None, format=None, *, bundle=False, confined=False):
+    """Choose an unused export name. Callers still use exclusive publication."""
     if bundle:
         if format is not None:
             raise ValueError("omit format when exporting a bundle")
@@ -95,16 +130,21 @@ def export_path(project=None, format=None, *, bundle=False):
         if ext not in EXPORT_FORMATS:
             raise ValueError("unsupported export format")
         suffix = "." + ext
-    if project is None:
-        base, name = projects_root(), "未命名"
-        base.mkdir(parents=True, exist_ok=True)
-    else:
-        path = Path(project).resolve()
-        base, name = path.parent, path.stem
-    folder = base / "导出"
-    if folder.is_symlink() or folder.resolve() != folder:
-        raise ValueError("导出目录不能指向其他位置")
-    folder.mkdir(exist_ok=True)
+    path = Path(project).resolve() if project is not None else None
+    name = path.stem if path else "未命名"
+    # A confined workspace (including MCP) must never even create a directory
+    # outside its root based on the desktop user's preferences.
+    folder = None if confined else _chosen_folder("exports")
+    if folder is None:
+        if confined and path is None:
+            raise ValueError("需要工作区内的工程")
+        base = path.parent if path else projects_root()
+        if not path:
+            base.mkdir(parents=True, exist_ok=True)
+        folder = base / "导出"
+        if folder.is_symlink() or folder.resolve() != folder:
+            raise ValueError("导出目录不能指向其他位置")
+        folder.mkdir(exist_ok=True)
     for n in count(1):
         target = folder / ((name if n == 1 else f"{name} ({n})") + suffix)
         if not os.path.lexists(target):

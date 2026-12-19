@@ -1057,7 +1057,8 @@ function editConnection(r={}){
 }
 
 const pages={
- appearance:['sun','外观'],agents:['link','Agent 连接'],api:['api','API 配置'],
+ appearance:['sun','外观'],...(desktop?{locations:['folder','保存与导出']}:{}),
+ agents:['link','Agent 连接'],api:['api','API 配置'],
  brief:['file','工程约定'],help:['command','快捷键'],...(desktop?{updates:['box','软件更新']}:{})
 }
 function settingsPage(){
@@ -1091,6 +1092,8 @@ function settingsPage(){
    `
  }else if(tab==='api'){
   content='<section id="apiList"></section>'
+ }else if(tab==='locations'){
+  content='<section id="locationPane" aria-label="默认文件夹"></section>'
  }else if(tab==='updates'){
   content='<section id="updatePane"></section>'
  }else if(tab==='brief'){
@@ -1113,7 +1116,7 @@ function settingsPage(){
  <section class="prefBody"><div class="prefContent"><div class="prefTitle row"><h2>${pages[tab][1]}</h2>
  ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>${content}</div></section></div>`
  const search=$('#findSetting')
- const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',updates:'关于 版本 检查 更新 安装 下载'}
+ const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',locations:'作品文件夹 工程目录 默认位置 默认路径 存储位置 新建工程 导出路径 图片 视频 交付 PNG PSD MP4 folder location',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',updates:'关于 版本 检查 更新 安装 下载'}
  search.oninput=()=>{
   const buttons=$$('.prefLayout nav [data-act^="section:"]')
   for(const b of buttons)b.hidden=!(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase().includes(search.value.trim().toLowerCase())
@@ -1133,6 +1136,7 @@ function settingsPage(){
  }
  if(tab==='brief')$('#guide').oninput=()=>{p.guide=$('#guide').value}
  if(tab==='updates')desktop.updates.open()
+ if(tab==='locations')desktop.locationSettings(tabs.find(t=>t.id===p.returnTo))
  if(tab==='appearance')bindVisualSettings()
 
 }

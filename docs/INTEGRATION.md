@@ -2,6 +2,8 @@
 
 ## 默认入口与兼容方式
 
+Windows 上，CLI 和 Python 省略保存路径时使用 PhotoMind「设置 → 保存与导出」里的位置。创建后沿用返回的 `project` 路径，改动设置不会搬迁已有工程。显式路径优先。MCP 和指定根目录的 `Workspace` 始终在各自工作区内建稿、导出。
+
 MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作，create 建稿，info 取版本，preview 看图，find 定位，apply 修改，navigate 撤销恢复，export 导出。无 topics 时只给名称索引，传 full=true 可取原有详细参考。原来直接调用专用工具的客户端可在启动参数加 `--full` 恢复全部 23 项。CLI、Python 方法不受此开关影响。[专用工具记录](TOOLS.md)
 
 长动作可以试画一次，再用短编号采用。通过同一条 MCP 连接先 `preview`，用当前版本替换 `REV`。

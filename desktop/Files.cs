@@ -46,7 +46,7 @@ internal sealed partial class MainForm
         using var dialog = new OpenFileDialog
         {
             Title="打开工程或图像",Filter=Filters,CheckFileExists=true,RestoreDirectory=true,
-            InitialDirectory=Directory.Exists(workspace)?workspace:null
+            InitialDirectory=Directory.Exists(ProjectsRoot)?ProjectsRoot:null
         };
         return dialog.ShowDialog(this)==DialogResult.OK?dialog.FileName:null;
     }
@@ -67,8 +67,7 @@ internal sealed partial class MainForm
         string name = SafeName(rawName);
         int index=Array.IndexOf(Formats,extension);
         if (extension != null && index<0) throw new ArgumentException("不支持此导出格式");
-        string folder=extension==null ? ProjectFolder(doc) : ExportFolder(doc);
-        Directory.CreateDirectory(folder);
+        string folder=DialogFolder(doc,extension!=null);
         if (extension!=null) name=FreeName(folder,name,"."+extension);
         if (check) return Path.Combine(folder, name+"."+(extension??"photomind"));
         using var dialog=new SaveFileDialog
@@ -112,7 +111,7 @@ internal sealed partial class MainForm
 
     private async Task<string> Deliver(int doc,JsonElement body)
     {
-        string parent=ExportFolder(doc);
+        string parent=DialogFolder(doc,true);
         if (!check)
         {
             using var dialog=new FolderBrowserDialog {
@@ -137,23 +136,20 @@ internal sealed partial class MainForm
         return stem;
     }
 
-    private string ExportFolder(int doc)
+    private string DialogFolder(int doc,bool export)
     {
-        // A read-only project should never prevent choosing another destination.
-        string folder=Path.Combine(ProjectFolder(doc),"导出");
+        // A disconnected drive or read-only document must not prevent a
+        // one-time Save As. Never silently redirect an automatic Agent save.
         try
         {
-            if ((Directory.CreateDirectory(folder).Attributes & FileAttributes.ReparsePoint)==0)
-                return folder;
+            return EnsureFolder(doc,export);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        return workspace;
-    }
-
-    private string ProjectFolder(int doc)
-    {
-        string? parent=paths.TryGetValue(doc,out var project)?Path.GetDirectoryName(project):null;
-        return Directory.Exists(parent)?parent:workspace;
+        catch (Exception ex) when (!check && ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this,"默认位置暂不可用，请为本次保存另选文件夹。默认设置不会改变。\n\n"+
+                (export?ExportFolder(doc):ProjectFolder(doc)),"PhotoMind",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        }
     }
 
     private string OpenDelivery(int doc,bool inEditor,bool video=false)
@@ -206,7 +202,7 @@ internal sealed partial class MainForm
             return Wire.Success(new {kind="file",path=arg});
         }
         if (cmd=="hello") return Wire.Success(new {
-            workspace, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
+            workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
         });
         if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
             "reload" or "preview" or "adopt" or "agentSave" or "openClient"))
@@ -239,11 +235,8 @@ internal sealed partial class MainForm
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;
         }
-        if (cmd=="projectFolder")
-        {
-            Directory.CreateDirectory(workspace);
-            return OpenLocation(ProjectFolder(doc));
-        }
+        if (cmd=="locations") return await LocationCommand(doc,body);
+        if (cmd=="projectFolder") return OpenLocation(EnsureFolder(doc));
         if (cmd=="videoFolder") return OpenDelivery(doc,false,true);
         if (cmd=="deliver") return await Deliver(doc,body);
         if (cmd is "openPSD" or "openBundle") return OpenDelivery(doc,cmd=="openPSD");

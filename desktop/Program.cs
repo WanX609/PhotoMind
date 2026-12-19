@@ -105,6 +105,7 @@ internal sealed partial class MainForm : Form
         this.workspace = workspace;
         this.initial = initial;
         this.check = check;
+        LoadLocations();
         engine = new EngineProcess(workspace,bytes=>Web.Environment.CreateSharedBuffer(bytes));
         Text = "PhotoMind";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
