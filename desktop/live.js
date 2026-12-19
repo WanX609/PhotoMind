@@ -11,11 +11,14 @@ globalThis.photoMindLive=(()=>{
   const old=p.writer
   p.writer=desktop.plugins.collaboration&&state.rows.find(r=>r.connected&&!r.stopped&&r.path?.toLowerCase()===p.path.toLowerCase())?.id||0
   if(current!==p||!$('#viewport'))return
-  if(p.writer&&gesture)$('#viewport').cancelGesture?.()
-  if(!old&&!p.writer&&!page.classList.contains('externalLock'))return
-  page.classList.toggle('externalLock',!!p.writer)
-  for(const node of $$('.rail,.options,#side,.agentbox'))node.inert=!!p.writer
-  if(p.writer!==old||p.writer)renderStatus()
+  if(old&&!p.writer)desktop.poll(true)
+  const locked=!!(p.writer||p.checking)
+  if(locked&&gesture)$('#viewport').cancelGesture?.()
+  if(!old&&!locked&&!page.classList.contains('externalLock'))return
+  const changed=page.classList.contains('externalLock')!==locked
+  page.classList.toggle('externalLock',locked)
+  for(const node of $$('.rail,.options,#side,.agentbox'))node.inert=locked
+  if(changed||p.writer!==old)renderStatus()
  }
  const paired=-2
  const idle=row=>row.age>=12
@@ -343,11 +346,11 @@ globalThis.photoMindLive=(()=>{
   $('#liveInfo').disabled=!r
   const existing=r?.saved&&tabs.find(q=>q.path===r.path)
   textAt('#liveSaved span',existing?'返回编辑器':'打开保存版')
-  $('#liveSaved').hidden=!r?.saved
+  $('#liveSaved').hidden=!r?.saved||desktop.plugins.collaboration&&!collaboration
   $('#liveSaved').title=r?.path||''
   $('#liveEmpty').hidden=!!p.image
   $('.liveZoom').hidden=!p.image
-  $('#livePause').hidden=!p.image||(!p.paused&&offline)
+  $('#livePause').hidden=desktop.plugins.collaboration||!p.image||(!p.paused&&offline)
   if(!p.image){
    textAt('#liveEmpty h2',waiting?'正在等待下一幅画':r?.failed?'本次预览失败':offline?'绘画连接已结束':'正在接收画面')
    textAt('#liveEmpty p',waiting?(folder?'把连接说明发到另一个会话，第一笔会显示在这里。':'还没收到第一笔。请在另一个会话里让 Agent 使用 PhotoMind 绘画，画面会自动出现。'):offline?(r.saved?'可以打开保存版，查看笔触回放。':'没有收到可预览的画面。'):'工程不会被修改。')
@@ -403,16 +406,17 @@ globalThis.photoMindLive=(()=>{
  async function take(p,fork){
   const row=selectedRow()
   if(!desktop.plugins.collaboration||!p.live||!row?.saved||p.taking)return
-  if(!fork&&(row.connected&&!row.stopped||p.paused||state.behind||!p.shot||p.shot.revision!==row.revision))return
+  if(!fork&&(row.connected&&!row.stopped||p.paused||state.behind||row.failed||p.shot?.id!==row.id||
+   p.shot.revision!==row.revision||p.shot.generation!==row.generation||p.shot.status!=='saved'))return
   p.taking=true
   try{
    const options=fork?{}:{path:row.path,preview:p.image}
    const opened=await desktop.open(fork?'liveFork':'liveOpen',{session:row.id},options)
-   if(!opened||fork)return
+   if(!opened?.native||fork)return
    await opened.queue
-   if(opened.closed||!tabs.includes(p)||opened.revision!==row.revision||dirty(opened)||opened.writer)return
-   const index=tabs.indexOf(p)
-   tabs.splice(tabs.indexOf(opened),1);tabs.splice(index,0,opened)
+   if(opened.closed||!tabs.includes(p)||!tabs.includes(opened)||opened.revision!==row.revision||dirty(opened)||opened.writer||opened.checking||opened.external)return
+   tabs.splice(tabs.indexOf(opened),1)
+   tabs.splice(tabs.indexOf(p),0,opened)
    if(p.returnTo!==opened.id)opened.returnTo=p.returnTo
    closeTab(p.id)
    renderHead()

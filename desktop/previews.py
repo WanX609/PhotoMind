@@ -210,7 +210,8 @@ class PreviewStore:
             track = _native.ViewTrack(doc.size, views.size)
             track.restore(data, count)
             views.tracks[key] = track
-            views.used += len(data) + 8 * count
+            views.costs[key] = len(data) + 8 * count
+            views.used += views.costs[key]
         return views
 
     def save(self, path, session, result):

@@ -104,6 +104,52 @@ def test_cancel_queued_and_started_open_no_stale_session_during_other_edit(tmp_p
         app.request("openPoll", 1)
 
 
+def test_async_reload_keeps_last_document_until_verified_or_cancelled(tmp_path):
+    path = tmp_path / "lake.photomind"
+    doc = landscape(path)
+    app = Studio(tmp_path)
+    app.request("openStart", 1, path=path)
+    old = finish(app, 1)
+    previous = app.sessions[1]
+    assert previous.views
+    doc.layer("雨")
+    doc.stroke([(3, 50), (5, 20)], "white", 3)
+    doc.save(path)
+    comment = {"backgroundOpen": True}
+    assert app.request("reload", 1, comment)["opening"]
+    assert app.sessions[1] is previous
+    with pytest.raises(ValueError, match="正在打开"):
+        app.request("save", 1, path=path)
+    with pytest.raises(ValueError, match="已取消"):
+        app.request("openPoll", 1)
+    app.request("reloadCancel", 1)
+    assert app.sessions[1] is previous
+    assert previous.doc.version == old["revision"]
+    assert app.request("status", 1)["changed"]
+
+    app.request("reload", 1, comment)
+    app.opening[1].future.result(timeout=10)
+    doc.stroke([(100, 0), (103, 40)], "gray", 8)
+    doc.save(path)
+    with pytest.raises(ConflictError):
+        app.request("reloadPoll", 1)
+    assert app.sessions[1] is previous
+    app.request("reload", 1, comment)
+    app.opening[1].future.result(timeout=10)
+    result = app.request("reloadPoll", 1)
+    assert result["revision"] == doc.version
+    assert np.array_equal(np.asarray(result["image"]), doc.read())
+    assert not app.request("status", 1)["changed"]
+    updated = app.sessions[1]
+    assert updated is not previous and updated.views
+    for key, track in previous.views.tracks.items():
+        assert updated.views.tracks[key] is track
+    assert updated.views.used == sum(updated.views.costs.values())
+    updated.doc.fill("yellow")
+    with pytest.raises(ConflictError):
+        app.request("reload", 1, comment)
+
+
 def test_source_update_while_loading_cannot_publish_old_pixels(tmp_path):
     path = tmp_path / "change.photomind"
     doc = Canvas(120, 100)

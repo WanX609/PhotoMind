@@ -286,7 +286,15 @@ class Session:
         }
 
     def display(
-        self, box=None, *, cached=None, force=False, paint=True, parent=None, progress=None
+        self,
+        box=None,
+        *,
+        cached=None,
+        force=False,
+        paint=True,
+        parent=None,
+        progress=None,
+        previous=None,
     ):
         doc = self.doc
         result = self.metadata(parent)
@@ -297,11 +305,20 @@ class Session:
         prev = self.thumbs
         if not prev and paint and box is None:
             views = Views(doc._state) if Views.eligible(doc) and not doc._renderer.cache else None
+            record = None
             if views:
                 views.progress = progress
+                record = views.record
+                if previous:
+                    traces, layers = previous
+                    views.inherit(traces)
+
+                    def record(renderer, node):
+                        return views.record(renderer, node, layers.get(node.id))
+
             doc._renderer.warm_layers(
                 (doc._state.nodes[layer["id"]] for layer in result["layers"]),
-                record=views.record if views else None,
+                record=record,
             )
             if views and views.tracks:
                 views.progress = None
@@ -529,7 +546,7 @@ class VideoJob:
 class OpenJob:
     """Build a private document on the loader. Only a finished job may change owner."""
 
-    def __init__(self, path, studio, intent, title):
+    def __init__(self, path, studio, intent, title, previous=None):
         self.path = path
         self.intent = intent
         self.title = title
@@ -541,8 +558,8 @@ class OpenJob:
         self.preview_sent = False
         # Recovery snapshots can be the only copy of unsaved work. Never put
         # a presentation copy of them into the general disk preview cache.
-        previews = studio.previews if intent in ("project", "liveFork") else None
-        self.future = studio.loader.submit(self._load, previews, studio.resident)
+        previews = studio.previews if intent in ("project", "liveFork", "refresh") else None
+        self.future = studio.loader.submit(self._load, previews, studio.resident, previous)
 
     def cancel(self):
         self.stop.set()
@@ -552,7 +569,7 @@ class OpenJob:
         data = {"opening": True, "phase": self.phase}
         if self.total:
             data["percent"] = min(99, 100 * sum(self.counts.copy().values()) // self.total)
-        if self.preview and not self.preview_sent:
+        if self.intent != "refresh" and self.preview and not self.preview_sent:
             self.preview_sent = True
             data["image"] = self.preview
         return data
@@ -565,7 +582,7 @@ class OpenJob:
         self._check()
         self.counts[key] = count
 
-    def _load(self, store, resident):
+    def _load(self, store, resident, previous):
         self._check()
         self.phase = "loading"
         path = self.path
@@ -607,7 +624,7 @@ class OpenJob:
             self.total = (
                 sum(n.count for n in doc._state.nodes.values()) if Views.eligible(doc) else 0
             )
-            result = session.display(progress=self._progress)
+            result = session.display(progress=self._progress, previous=previous)
         self._check()
         if _fingerprint(path) != initial:
             raise ConflictError("打开时工程有更新，请重新打开最新版本。")
@@ -673,7 +690,11 @@ class Studio:
         session.doc._owner = get_ident()
         if _fingerprint(job.path) != session.stamp:
             raise ConflictError("打开时工程有更新，请重新打开最新版本。")
-        if job.intent != "project":
+        if job.intent == "refresh":
+            source = self.sessions[key]
+            if source.path != session.path or source.doc.version != source.saved or source.trial:
+                raise ConflictError("本地有新的修改，已保留当前工程。")
+        elif job.intent != "project":
             session.path = session.stamp = session.saved = None
             result.update(name=job.title, path=None, saved=None)
             if job.intent == "liveFork":
@@ -763,7 +784,13 @@ class Studio:
                 "path": str(path) if intent == "project" else None,
                 "name": title,
             }
-        if cmd == "openPoll":
+        if cmd in ("openPoll", "reloadPoll", "reloadCancel"):
+            job = self.opening.get(key)
+            if not job or (cmd != "openPoll") != (job.intent == "refresh"):
+                raise ValueError("打开已取消")
+            if cmd == "reloadCancel":
+                self.opening.pop(key).cancel()
+                return {}
             return self._open_poll(key, body.get("previewReceived") is True)
         if key in self.opening and cmd != "close":
             raise ValueError("正在打开工程")
@@ -902,6 +929,19 @@ class Studio:
         if cmd == "reload":
             if not s.path or s.trial or s.doc.version != s.saved:
                 raise ConflictError("有未保存的修改，请先另存为新工程")
+            if body.get("backgroundOpen"):
+                if len(self.opening) >= 12:
+                    raise ValueError("请等待当前工程加载完成后再试。")
+                # Keep the last working document until the changed file is fully
+                # validated, rendered and still current. No editor is shared.
+                previous = None
+                if s.views:
+                    # No cursor is live while the loader borrows these buffers.
+                    # A tab switch may now safely drop the old renderer.
+                    s.views.release()
+                    previous = s.views, s.doc._renderer.cache.copy()
+                self.opening[key] = OpenJob(s.path, self, "refresh", s.path.stem, previous)
+                return {"opening": True}
             doc = load(Canvas, s.path, reuse=s.doc, cache_mb=BUDGET)
             _dimensions(*doc.size)
             doc._live_path, doc._live_saved = s.path, doc.version

@@ -77,6 +77,8 @@ async def check(process, fixture):
         doc = Canvas(640, 400)
         doc.fill("#2c4651")
         doc.layer("近景")
+        doc.save(project)
+        await phase("older")
         doc.stroke([(100, 120), (300, 250)], "#ea7147", 22)
         doc.save(project)
         saved = doc.version

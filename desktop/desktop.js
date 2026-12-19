@@ -4,7 +4,7 @@
 // per open tab, tiny layer previews and any pen gestures still in flight.
 globalThis.photoMind=(()=>{
  const port=window.chrome.webview, waiting=new Map()
- let counter=0,host={},opening=0,busyCount=0,polling=false
+ let counter=0,host={},opening=0,busyCount=0
  const pendingOps=new Set(),openingPaths=new Set()
  const tips=desktopTips
  // The transient trail is a cheap pointer preview only. Match by brush ID,
@@ -228,7 +228,7 @@ globalThis.photoMind=(()=>{
    if(prior&&prior!==options.sleeping){
     if(prior.sleeping)return workspace.wake(prior)
     activate(prior)
-    if(cmd==='liveOpen')await poll()
+    if(cmd==='liveOpen'&&prior.native)await poll(true)
     return prior
    }
    if(openingPaths.has(key))return
@@ -360,6 +360,7 @@ globalThis.photoMind=(()=>{
   return work
  }
  function mutate(p,cmd,body,stroke=null){
+  if(p.checking){toast('正在同步工程');return}
   if(p.running||p.preparing||p.writer){toast('请先停止本轮创作。');return}
   if(p.panel){toast('请先采用或取消当前试画');return}
   return enqueue(p,async()=>{
@@ -498,7 +499,7 @@ globalThis.photoMind=(()=>{
   return edit(p,l,t==='eraser'?'erase':'stroke',t==='eraser'?'橡皮擦':g.tip,args,{selection},g)
  }
  async function saveProject(p,as=false,agent=null){
-  if(p.running)return
+  if(p.running||p.checking)return
   if(p.panel||gesture){toast('请先结束当前绘制或试画');return}
   return enqueue(p,async()=>{
    const result=await send(agent?'agentSave':as?'saveAs':'save',p,{name:p.name,agent})
@@ -705,7 +706,7 @@ globalThis.photoMind=(()=>{
   }catch(err){movieJob=null;printError(err)}
  }
  async function play(p,edits=false){
-  if(p.panel||p.replaying||$('#replay'))return
+  if(p.checking||p.panel||p.replaying||$('#replay'))return
   p.replaying=true
   try{
    await p.queue
@@ -771,6 +772,11 @@ globalThis.photoMind=(()=>{
  const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index,resume:true,viewport:true},valid)
  const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision,viewport:!!c.closest('#replay')},valid)
  function status(p){
+  if(p.refreshTask){
+   const percent=p.refreshTask.percent
+   return `<button data-act="cancelReload" title="取消读取，保留当前画面">${icon('lock',13)}正在同步${typeof percent==='number'?' '+percent+'%':''}　取消</button>`
+  }
+  if(p.checking)return icon('lock',13)+'已锁定'
   if(p.writer)return `<button data-act="follow:${p.writer}" title="切换到实时画布">${icon('lock',13)}已锁定</button>`
   if(p.running){
    if(!p.liveFrame)return '等待画面更新'
@@ -788,35 +794,69 @@ globalThis.photoMind=(()=>{
    ok(dirty(p)?'saveAs':'reload',dirty(p)?'另存本地副本':'读取磁盘版本'))
  }
  async function reload(p){
-  if(!idle(p)||p.panel||dirty(p))return
+  if(!idle(p)||p.panel||dirty(p)||p.writer)return
   p.checking=true
+  const task=p.refreshTask={cancel:false}
+  liveUI.syncLock(p)
   try{
-   const data=await send('reload',p)
+   let data=await send('reload',p,{backgroundOpen:true})
+   while(data.opening){
+    if(task.cancel){
+     await send('reloadCancel',p)
+     p.external=true
+     p.deferRefresh=true
+     return
+    }
+    task.percent=data.percent
+    if(current===p)renderStatus()
+    await new Promise(done=>setTimeout(done,current===p?55:200))
+    if(!task.cancel)data=await send('reloadPoll',p)
+   }
    if(data.revision!==p.revision&&data.history.some(h=>h.revision===p.revision))
     p.lastAgentChange=[p.revision,data.revision]
-   await display(p,data)
-   p.external=false;p.rect=null
+   try{await display(p,data)}
+   catch{await display(p,await send('sync',p))}
+   p.external=false;p.rect=null;p.deferRefresh=false
    repaint(p)
-   if(p===current){
-    thumbnail(p);rememberPreview(p)
-    toast('已同步磁盘版本 · '+p.history[p.index].label)
-   }
-  }finally{p.checking=false}
+   thumbnail(p);rememberPreview(p)
+   if(p===current)toast('已同步磁盘版本 · '+p.history[p.index].label)
+  }catch(e){
+   p.external=true;p.deferRefresh=true
+   throw e
+  }finally{
+   p.checking=false;p.refreshTask=null
+   liveUI.syncLock(p)
+   if(p===current)renderStatus()
+  }
  }
- async function poll(){
+ function poll(handover=false){
   const p=current
-  if(polling||p.running||p.preparing||document.hidden||!p.native||!p.path||p.panel||!idle(p)||$('#replay')||dialog.open)return
-  polling=true
-  try{
-   const state=await send('status',p)
-   if(current!==p||p.closed||!idle(p)||p.panel||$('#replay')||dialog.open)return
-   if(state.changed&&!state.conflict&&!state.missing&&!dirty(p)){
-    await reload(p)
-   }else if(!!p.external!==state.changed){
-    p.external=state.changed;renderStatus()
+  if(p?.pollTask)return p.pollTask
+  if(p.running||p.preparing||p.writer||document.hidden||!p.native||!p.path||p.panel||!idle(p)||$('#replay')||dialog.open)return
+  // Lock the transition only when a real writer is handing the file back.
+  // An unchanged file check on the regular timer must never interrupt a pen.
+  if(handover===true){p.checking=true;p.deferRefresh=false;liveUI.syncLock(p)}
+  return p.pollTask=(async()=>{
+   try{
+    const state=await send('status',p)
+    if(p.refreshTask)return
+    p.checking=false
+    if(current!==p||p.closed||p.writer||!idle(p)||p.panel||$('#replay')||dialog.open)return
+    if(state.changed&&!state.conflict&&!state.missing&&!dirty(p)&&!p.deferRefresh){
+     await reload(p)
+    }else if(!!p.external!==state.changed){
+     p.external=state.changed
+     if(!p.external)p.deferRefresh=false
+     renderStatus()
+    }
+   }catch(e){
+    if(p===current){p.external=true;renderStatus();if(handover===true)printError(e)}
+   }finally{
+    p.pollTask=null
+    if(!p.refreshTask)p.checking=false
+    if(handover===true){liveUI.syncLock(p);if(current===p)renderStatus()}
    }
-  }catch{if(p===current){p.external=true;renderStatus()}}
-  finally{polling=false}
+  })()
  }
  const config=p=>({mcpServers:{photomind:{command:host.python,
   args:['-I','-B','-X','utf8','-m','impasto','mcp','--root',folder(p)]}}})
@@ -1237,7 +1277,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  }
  function handle(a,arg,el,p,l){
-  if(p.writer&&['handoff','agentStart','submit','resize','sizeMenu','applySize','save','mirror','gray','paintPanel','toolShelf','cut','adopt'].includes(a)){toast('已锁定');return true}
+  if((p.writer||p.checking)&&['handoff','agentStart','submit','resize','sizeMenu','applySize','save','mirror','gray','paintPanel','toolShelf','cut','adopt'].includes(a)){toast('已锁定');return true}
   if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
   if(workspace.handle(a,arg)||output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
   if(a==='toolShelf'){
@@ -1317,6 +1357,7 @@ globalThis.photoMind=(()=>{
    case 'openClient':openClient(p,arg,el);break
    case 'saveShare':dialog.close();saveProject(p,false,p.path||arg==='pick'?null:provider||'other').then(ok=>{if(ok&&current===p&&!dirty(p))handoff(p)});break
    case 'save':case 'saveAs':dialog.close();saveProject(p,a==='saveAs');break
+   case 'cancelReload':if(p.refreshTask)p.refreshTask.cancel=true;break
    case 'resolve':reportExternal(p);break
    case 'reload':dialog.close();reload(p).catch(printError);break
    case 'play':play(p,arg==='edits');break

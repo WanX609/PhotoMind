@@ -40,12 +40,12 @@ export async function browse(p,{send,historyFrame,mutate,open,releaseFrame},targ
  const release=()=>{++epoch;releaseFrame(before);releaseFrame(after)}
  dialog.addEventListener('close',release,{once:true})
  const update=()=>{
-  const locked=!!(busy||loading||!selected||p.writer)
+  const locked=!!(busy||loading||!selected||p.writer||p.checking)
   input.disabled=locked
   name.disabled=locked||input.value.trim()===(selected?.name||'')
   restore.disabled=locked||wanted===base
   fork.disabled=!selected||busy||loading
-  if(p.writer)note.textContent='已锁定'
+  if(p.writer||p.checking)note.textContent='已锁定'
   if(!page)return
   q('[data-page="-1"]').disabled=busy||loading||!page.offset
   q('[data-page="1"]').disabled=busy||loading||page.offset+page.items.length>=page.total

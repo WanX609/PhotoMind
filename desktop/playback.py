@@ -65,6 +65,7 @@ class Views:
         self.source = source
         self.size = extent(source.size)
         self.tracks = {}
+        self.costs = {}
         self.used = 0
         self.checked = {}
         self.viewport = None
@@ -84,10 +85,30 @@ class Views:
             return False
         return 1024 <= sum(n.count for n in nodes) <= 500000
 
-    def record(self, renderer, node):
+    def inherit(self, earlier):
+        """Reuse completed traces only when every paint operation is unchanged."""
+        if not earlier or earlier.source.size != self.source.size:
+            return
+        for key, track in earlier.tracks.items():
+            node = self.source.nodes.get(key)
+            before = earlier.source.nodes[key]
+            if node and node.count == before.count and _prefix(before.blocks, node.blocks):
+                self.tracks[key] = track
+                self.costs[key] = earlier.costs[key]
+                self.used += self.costs[key]
+
+    def record(self, renderer, node, cached=None):
         # Called by Renderer.warm_layers. Full brush math stays on the source
         # canvas; the display stream is never a base for the next brush.
+        if node.id in self.tracks:
+            if self.progress:
+                self.progress(node.id, 0)
+            surface = renderer._redraw(cached, tuple(node.blocks))
+            if self.progress:
+                self.progress(node.id, node.count)
+            return surface
         track = _native.ViewTrack(self.source.size, self.size)
+        total = 0
         renderer.stats["full"] += 1
         surface = _native.Surface(*renderer.size)
         rest = items(node.blocks)
@@ -104,10 +125,12 @@ class Views:
                 renderer._paint(surface, rest)
                 break
             self.used += cost
+            total += cost
         else:
             if self.used <= MAX_TRACK_BYTES:
                 track.finish()
                 self.tracks[node.id] = track
+                self.costs[node.id] = total
         if self.progress:
             self.progress(node.id, node.count)
         return surface

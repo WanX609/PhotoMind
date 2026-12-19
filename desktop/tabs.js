@@ -140,7 +140,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    e.preventDefault()
    const el=tab(e),p=lookup(el)
    const actions=[
-    p?.native&&!p.writer&&!p.running&&item('saveTab:'+p.id,'save','保存工程'),
+    p?.native&&!p.writer&&!p.checking&&!p.running&&item('saveTab:'+p.id,'save','保存工程'),
     p?.path&&item('showTab:'+p.id,'folder','打开所在文件夹'),
     p?.path&&item('pathTab:'+p.id,'copy','复制工程路径'),
     moveable(p)&&item('close:'+p.id,'close','关闭标签',current===p?'<kbd>Ctrl W</kbd>':''),

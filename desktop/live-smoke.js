@@ -39,12 +39,17 @@
   showList();click('liveNext',pop)
   await until(()=>$('#liveStage')&&page.classList.contains('coEdit'),'live workspace')
   await signal('ready')
+  await until(()=>shot()?.status==='saved'&&shot().saved&&shot().count===1,'first saved revision')
+  const viewer=current,original=shot().id
+  const originalProject=await desktop.open('liveOpen',{session:original},{path:shot().path})
+  await until(()=>current===originalProject&&originalProject.writer,'existing editor was not locked')
+  const initialRevision=originalProject.revision
+  activate(viewer)
+  await signal('older')
   await until(()=>shot()?.status==='preview'&&shot().saved&&shot().count===3&&shot().layers?.length===2,'awaiting real layer list')
-  const viewer=current
   verify($('.rail').inert&&$('#colors').inert&&$('#liveSaved').hidden&&!$('#liveStop').hidden,'writable before handover')
   verify($('.layer.selected').innerText.includes('近景'),'wrong active layer')
   await capture('collaboration')
-  const original=shot().id
   await signal('guest')
   await until(()=>tabs.some(t=>t.live&&t.target!==original&&t.name.includes('另一幅')),'no background watcher for concurrent request')
   const guest=tabs.find(t=>t.live&&t.target!==original)
@@ -56,12 +61,13 @@
   await until(()=>shot()?.id===original&&!$('#liveStop')?.hidden&&$('#liveStop'),'resume first view')
   closeTab(guest.id)
   verify(current===viewer&&shot().id===original,'closing other watcher interrupted first')
-  const originalProject=await desktop.open('liveOpen',{session:original},{path:shot().path})
-  await until(()=>current===originalProject&&originalProject.writer,'existing editor was not locked')
+  activate(originalProject)
+  await until(()=>current===originalProject&&originalProject.writer,'locked editor reopened too early')
+  verify(initialRevision===current.revision,'advanced under a writer')
   let rejected=false
   try{await desktop.send('edit',current,{kind:'stroke',layer:selected().ref,args:{path:[[6,6]],size:6,color:'red'}})}catch(e){rejected=e.message.includes('Agent')}
   verify(rejected&&$('.rail').inert,'background edited a reserved file')
-  closeTab(originalProject.id,true)
+  activate(viewer)
   await until(()=>current===viewer&&$('#liveStop')&&!$('#liveStop').hidden,'resume after locked editor')
   click('liveInfo');verify(dialog.querySelector('textarea').value.endsWith('潮汐.photomind'),'copyable path')
   click('dismiss',dialog)
@@ -78,9 +84,19 @@
   await until(()=>shot()?.stopped&&!$('#liveSaved').hidden,'stop acknowledged')
   verify(shot().status==='saved'&&shot().count===2&&shot().layers[0].count===1,'stale preview or partial edit survived stop')
   await signal('stopped')
+  const expected=shot().revision
+  click('liveTake')
+  await until(()=>current===originalProject&&$('[data-act=cancelReload]'),'show background sync')
+  verify($('.rail').inert&&current.revision===initialRevision,'released old canvas before refresh')
+  click('cancelReload')
+  await until(()=>!current.checking&&current.external,'cancel sync')
+  verify(current.revision===initialRevision&&tabs.includes(viewer),'cancel lost editor or viewer')
+  activate(viewer)
+  await until(()=>shot()?.stopped&&$('[data-act=liveTake]:not([hidden])')&&!viewer.taking,'resume handover')
   click('liveTake')
   await until(()=>current.native&&current.layers&&!tabs.includes(viewer),'take over in editor')
-  verify(!current.writer&&!$('.rail').inert&&current.layers.length===2,'editor remained locked')
+  verify(current.revision===expected&&current.revision!==initialRevision,'stale revision after handover')
+  verify(current===originalProject&&!current.checking&&!current.writer&&!$('.rail').inert&&current.layers.length===2,'editor remained locked or duplicate')
   const art=current
   await desktop.edit(art,selected(),'stroke','用户续画',{path:[[15,30],[190,91]],size:12,color:'red'})
   verify(dirty(art)&&selected().count===2,'manual stroke')

@@ -1001,7 +1001,7 @@ function bindViewport(){
   if(e.button>1||gesture)return
   v.focus({preventScroll:true});v.bounds=v.getBoundingClientRect()
   altHeld=e.altKey
-  const l=selected(),[x,y]=point(e),t=e.button===1||p.running||p.preparing||p.writer?'hand':mode()
+  const l=selected(),[x,y]=point(e),t=e.button===1||p.running||p.preparing||p.writer||p.checking?'hand':mode()
   v.updateCursor()
   if(t==='zoom'){zoom(p.zoom*(e.altKey ? .8 : 1.25),hover[0]-v.bounds.width/2,hover[1]-v.bounds.height/2);return}
   if(t!=='hand'&&(x<0||x>=p.w||y<0||y>=p.h))return

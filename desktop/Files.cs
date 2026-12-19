@@ -273,7 +273,7 @@ internal sealed partial class MainForm
         // No path from page data is forwarded as a filesystem argument.
         if (cmd is "new" or "sample" or "paste" or "copyRegion" or "versionPage" or "versionCopy" or
             "videoInfo" or
-            "recoveryState" or "warm" or "sync" or "preflight" or "status" or "reload" or "edit" or "navigate" or
+            "recoveryState" or "warm" or "sync" or "preflight" or "status" or "reload" or "reloadPoll" or "reloadCancel" or "edit" or "navigate" or
             "toolCatalog" or "toolTargets" or "inspectTool" or "prepareTool" or
             "readRecipe" or "extractBrush" or "saveRecipe" or "preview" or "discard" or
             "adopt" or "timeline" or "frame" or "historyFrame" or "endReplay")
