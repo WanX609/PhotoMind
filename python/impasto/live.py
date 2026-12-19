@@ -480,7 +480,8 @@ def _raster(renderer, frame):
 class _Preview:
     """One active composition. Saving or accepting a trial can reuse its pixels."""
 
-    def __init__(self):
+    def __init__(self, sender=None):
+        self.sender = sender
         self.clear()
 
     def clear(self):
@@ -493,6 +494,9 @@ class _Preview:
             self.clear()
 
     def pixels(self, frame):
+        if self.sender:
+            self.sender.painting = True
+            self.sender._progress()
         try:
             source = frame.key, frame.size
             if self.source != source:
@@ -503,6 +507,8 @@ class _Preview:
                 tiles = ((w + tile - 1) // tile) * ((h + tile - 1) // tile)
                 budget = (tiles * tile * tile * 32 + (1 << 20) - 1) >> 20
                 self.renderer = _LiveRenderer(*frame.size, cache_mb=min(256, max(96, budget)))
+                if self.sender:
+                    self.renderer.check = self.sender._progress
                 self.source = source
             # A pending batch shares its base state across *different* tails.
             # Only compare complete states. Block equality requires object identity.
@@ -515,6 +521,10 @@ class _Preview:
             logging.getLogger(__name__).debug("Live preview unavailable", exc_info=True)
             self.clear()
             return (0, 0), b""
+        finally:
+            if self.sender:
+                self.sender._progress()
+                self.sender.painting = False
 
 
 @dataclass(slots=True)
@@ -547,6 +557,7 @@ class _Sender:
         self.closed = False
         self.dirty = False
         self.painting = False
+        self.progress = 0.0
         self.thread = threading.Thread(target=self._run, name="PhotoMind live", daemon=True)
         self.thread.start()
 
@@ -682,6 +693,10 @@ class _Sender:
             if fd is not None:
                 os.close(fd)
 
+    def _progress(self):
+        # Called by the renderer between layers and batches, never by a reader.
+        self.progress = time.monotonic()
+
     def _updates(self):
         sent = {}
         last_poll = next_tick = 0
@@ -693,6 +708,18 @@ class _Sender:
                     frames = [
                         f for f in self.frames.values() if refresh or sent.get(f.key) != f.serial
                     ]
+                    # A command editing an existing file often commits several
+                    # revisions and saves them in one turn. Coalesce just that
+                    # initial commit, not an armed first stroke or a saved frame.
+                    if (
+                        not next_tick
+                        and frames
+                        and not self.sync
+                        and not self.samples
+                        and frames[0].saved
+                        and frames[0].status == "committed"
+                    ):
+                        next_tick = now + _NATURAL_INTERVAL
                     if self.closed or (frames and now >= next_tick):
                         break
                     wait = next_tick - now if frames else _PULSE
@@ -727,7 +754,7 @@ class _Sender:
                         return
 
     def _serve(self, fd):
-        preview = _Preview()
+        preview = _Preview(self)
         for frames in self._updates():
             for frame in frames:
                 _write(fd, frame.header())
@@ -756,9 +783,7 @@ class _Sender:
                     if frame.sent:
                         frame.sent.set()
                     continue
-                self.painting = True
                 size, rgba = preview.pixels(frame)
-                self.painting = False
                 _write(fd, struct.pack("<II", *size))
                 _write(fd, rgba)
                 if frame.sent:
@@ -833,7 +858,7 @@ class _Sender:
 
         last = 0
         pulse = b""
-        preview = _Preview()
+        preview = _Preview(self)
         for frames in self._updates():
             frame = frames[-1]
             if frame.serial > last:
@@ -842,9 +867,7 @@ class _Sender:
                 if not last and write((bytes(8), frame.header())) is None:
                     last = frame.serial
                     continue
-                self.painting = True
                 size, rgba = preview.pixels(frame)
-                self.painting = False
                 dimensions = struct.pack("<II", *size) if rgba else b"\xff" * 8
                 if write((dimensions, frame.header(), rgba)) is not False:
                     last = frame.serial
@@ -918,14 +941,21 @@ def publish(doc, status, *, failed_base=None, appended=0, reset=False, selected_
 
 
 def _finish():
-    if _sender:
-        _sender.close()
-        _sender.thread.join(timeout=1.5)
-        if _sender.painting:
-            # A short script can exit before even the first complex composition
-            # is available. Only allow extra drain time for a requested render,
-            # never for a stalled receiver or ordinary, unobserved work.
-            _sender.thread.join(timeout=10.5)
+    sender = _sender
+    if not sender:
+        return
+    sender.close()
+    # A watched large painting may take longer than 12 seconds even on a
+    # healthy machine. Only active native work can extend the exit deadline.
+    # A hung reader, absent viewer or stalled renderer cannot keep the CLI alive.
+    deadline = time.monotonic() + 90
+    sender.thread.join(timeout=1.5)
+    while sender.thread.is_alive():
+        now = time.monotonic()
+        remaining = min(deadline, sender.progress + (12 if sender.painting else 1.5)) - now
+        if remaining <= 0:
+            break
+        sender.thread.join(timeout=min(remaining, 1.5))
 
 
 if _ENABLED:

@@ -78,6 +78,24 @@ internal sealed partial class LiveFeed : IDisposable
         catch (Exception e) when (e is IOException or ObjectDisposedException) { }
     }
 
+    private void RetireMarker()
+    {
+        if (marker is not { } file) return;
+        Ready(false);
+        marker=null;
+        // DeleteOnClose can leave the name visible while a scanner has a shared
+        // handle. Withdraw it from discovery before releasing our own handle.
+        try
+        {
+            File.Move(file.Name,Path.Combine(Path.GetDirectoryName(file.Name)!,"."+name+".closed"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The pipe is stopped. DeleteOnClose still removes the marker.
+        }
+        finally { file.Dispose(); }
+    }
+
     public LiveFeed(string folder, Action notify, bool watch=false)
     {
         wake=notify;
@@ -126,7 +144,7 @@ internal sealed partial class LiveFeed : IDisposable
             lock(gate)
             {
                 error="实时连接已中断，关闭后重新开启即可重试。";
-                marker?.Dispose();
+                RetireMarker();
             }
         }
         finally { pipe?.Dispose(); }
@@ -492,7 +510,7 @@ internal sealed partial class LiveFeed : IDisposable
         lock(gate)
         {
             Unpair();
-            marker?.Dispose();
+            RetireMarker();
             rows.Clear();
             last=opening=null;
             selected=0;

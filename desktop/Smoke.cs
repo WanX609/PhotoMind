@@ -97,7 +97,7 @@ internal sealed partial class MainForm
         if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1" &&
             Regex.IsMatch(phase,@"^live-[a-z-]{1,30}$"))
         {
-            if (phase=="live-disabled" && (live!=null || Directory.EnumerateFiles(LiveFolder).Any()))
+            if (phase=="live-disabled" && (live!=null || Directory.EnumerateFiles(LiveFolder,"PhotoMind-Live-*").Any()))
                 return Wire.Failure("Discovery marker still present after opt-out");
             if (phase is "live-cold" or "live-guest") ActivateLaunch("--watch");
             string target=Path.Combine(profile,$"{phase}-{Environment.ProcessId}.json");

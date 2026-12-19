@@ -124,7 +124,7 @@ async def check(process, fixture, collaboration):
         # any of the scripts that originally created it or write to the original.
         source = Canvas.open(fixture)
         moves = len(source.recent_versions(5)) - 1
-        assert moves > 0 and max(source.size) <= 1440, "use a small multi-revision painting"
+        assert moves > 0, "use a multi-revision painting"
         final_id = source.version
         live._ENABLED = False
         try:
@@ -158,10 +158,22 @@ async def check(process, fixture, collaboration):
         assert await asyncio.to_thread(process.wait, 60) == 0
         data = json.loads((CHECK / "report.json").read_bytes())
         assert data["ok"] and data["final"]["revision"] == final_id
-        assert data["watchHash"] == data["editorHash"]
-        image = Canvas.open(copy).image()
-        if image.getextrema()[3] == (255, 255):
-            assert hashlib.sha256(image.tobytes()).hexdigest() == data["watchHash"]
+        # Derive both expected images directly from the saved revision. For
+        # transparency the browser's premultiplied pixels can round differently.
+        snapshot = Canvas.open(copy).snapshot()
+        assert data["editorSize"] == list(snapshot.size)
+        pixels = snapshot.read()
+        if pixels[..., 3].min() == 255:
+            assert hashlib.sha256(pixels.tobytes()).hexdigest() == data["editorHash"]
+        scale = min(1, live._MAX_SIDE / max(snapshot.size))
+        size = tuple(max(1, round(n * scale)) for n in snapshot.size)
+        assert data["watchSize"] == list(size)
+        if size == snapshot.size:
+            assert data["watchHash"] == data["editorHash"]
+        else:
+            preview = snapshot._surface.overview((0, 0, *snapshot.size), size, snapshot.parallel)
+            if min(preview[3::4]) == 255:
+                assert hashlib.sha256(preview).hexdigest() == data["watchHash"]
         print(
             f"{data['final']['count']} actions, open {data['openMs']} ms, "
             f"settings {data['settingsMs']} ms, RGBA {data['watchHash'][:16]}"
@@ -290,9 +302,15 @@ async def check(process, fixture, collaboration):
         final = await call("apply", base=base, actions={"accept": trial["trial"]})
         await phase("accepted")
         assert Canvas.open(scene).version == final["revision"] != base
-    await phase("disabled")
+        # A scanner can retain a shared handle after the owner closes the marker.
+        # Disabling discovery must still hide the old name before the next scan.
+        reader = os.fdopen(live._open_existing(str(rendezvous / initial_marker), 7, 0), "r+b")
+    with reader:
+        await phase("disabled")
+        assert not (rendezvous / initial_marker).exists()
     await phase("restart")
     assert live._marker() and live._marker() != initial_marker
+    assert not list(rendezvous.glob(".*.closed")), "retired marker leaked after reader exited"
     await asyncio.sleep(0.86)
     doc.stroke([(36, 20)], "#773322", 10)
     await phase("cli")

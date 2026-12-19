@@ -189,7 +189,9 @@
   await until(()=>shot()?.status==='saved'&&shot().generation>log.prior.generation,'last save',55000)
   log.final=shot()
   verify(log.prior.id===log.final.id,'lost project identity')
-  log.watchHash=await digest($('#liveImage'))
+  const preview=$('#liveImage')
+  log.watchSize=[preview.width,preview.height]
+  log.watchHash=await digest(preview)
   await capture('final')
   const start=performance.now()
   click('liveOpen',$('.liveTop'))
@@ -203,8 +205,12 @@
   closeTab(current.id)
   await until(()=>current.native&&current.frame&&current.layers,'full native frame',55000)
   log.completeMs=Math.round(performance.now()-start)
+  log.editorSize=[current.frame.width,current.frame.height]
   log.editorHash=await digest(current.frame)
-  verify(log.editorHash===log.watchHash,'live pixels differ from the opened canvas')
+  // The driver checks each surface against the native file at its own resolution.
+  if(log.watchSize.join()===log.editorSize.join())
+   verify(log.editorHash===log.watchHash,'live pixels differ from the opened canvas')
+  await capture('editor-final')
   await signal('delivered')
   verify(!log.errors.length,'runtime errors')
   log.ok=true

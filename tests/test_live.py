@@ -304,6 +304,58 @@ def test_live_handoff_retries_only_transient_pipe_failures(monkeypatch, errors, 
     assert not errors and seen == ([frame] if delivered else [])
 
 
+def test_short_edit_coalesces_initial_commit_before_cold_render(tmp_path, frames, monkeypatch):
+    doc = Canvas(32, 24)
+    doc.fill("orange")
+    doc.save(tmp_path / "coalesce.photomind")
+    doc.fill("blue")
+    commit = frames[-1]
+    doc.save()
+    saved = frames[-1]
+    assert commit.saved and commit.status == "committed" and saved.status == "saved"
+    monkeypatch.setattr(threading.Thread, "start", lambda _: None)
+    sender = live._Sender("test")
+    sender.put(commit)
+    waits = []
+
+    def before_first_frame(timeout):
+        waits.append(timeout)
+        sender.put(saved)
+        sender.close()
+
+    monkeypatch.setattr(sender.changed, "wait", before_first_frame)
+    assert list(sender._updates()) == [[saved]]
+    assert waits == pytest.approx([live._NATURAL_INTERVAL])
+
+
+@pytest.mark.parametrize(
+    "active,duration,progress,expected",
+    [(True, 29, True, 29), (False, 200, False, 1.5), (True, 200, False, 12), (True, 200, True, 90)],
+)
+def test_exit_waits_only_for_active_composition(monkeypatch, active, duration, progress, expected):
+    # Model a slow last composite, a blocked reader, a stalled render and an
+    # endless stream. No actual wall-clock delay or worker thread.
+    elapsed = 0.0
+    monkeypatch.setattr(live, "time", SimpleNamespace(monotonic=lambda: 100 + elapsed))
+    monkeypatch.setattr(threading.Thread, "start", lambda _: None)
+    sender = live._Sender("test")
+    monkeypatch.setattr(live, "_sender", sender)
+    sender.painting = active
+    if active:
+        sender._progress()
+
+    def advance(timeout):
+        nonlocal elapsed
+        assert 0 < timeout <= 1.5
+        elapsed = min(duration, elapsed + timeout)
+        if progress:
+            sender._progress()
+
+    sender.thread = SimpleNamespace(is_alive=lambda: elapsed < duration, join=advance)
+    live._finish()
+    assert sender.closed and elapsed == pytest.approx(expected)
+
+
 def test_writer_only_serves_selected_frames(monkeypatch):
     c = Canvas(32, 25)
     c.fill("blue")
@@ -322,7 +374,7 @@ def test_writer_only_serves_selected_frames(monkeypatch):
         yield [frame]
         assert frame.sent.is_set()
 
-    fake = SimpleNamespace(_updates=updates, stepping=None)
+    fake = SimpleNamespace(_updates=updates, stepping=None, _progress=lambda: None)
     live._Sender._serve(fake, 0)
     assert sent == [frame.header(), frame.header(), struct.pack("<II", 32, 25), c.read().tobytes()]
 
@@ -359,7 +411,9 @@ def test_pairing_refuses_other_paths_and_invalid_signature(tmp_path, monkeypatch
     c = Canvas(32, 32)
     frame = live._capture(c, "saved")
     frame.serial = 1
-    fake = SimpleNamespace(name=str(marker), _updates=lambda: iter([[frame]]))
+    fake = SimpleNamespace(
+        name=str(marker), _progress=lambda: None, _updates=lambda: iter([[frame]])
+    )
     with pytest.raises(ValueError):
         live._Sender._file(fake, live._pair_signature(str(marker)))
     assert marker.read_bytes() == bytes(68)
@@ -379,7 +433,9 @@ def test_workspace_rejects_late_previous_save(tmp_path, frames):
     second = frames[-1]
     for frame in [second, first]:
         frame.serial = 1
-        fake = SimpleNamespace(name=str(marker), _updates=lambda f=frame: iter([[f]]))
+        fake = SimpleNamespace(
+            name=str(marker), _progress=lambda: None, _updates=lambda f=frame: iter([[f]])
+        )
         live._Sender._file(fake, signature)
         assert marker.read_bytes()[64:] == second.header() + rgba(second)
 
@@ -416,6 +472,45 @@ def test_raster_reuse_for_save_and_trial_but_not_for_batch_tails(tmp_path, frame
     preview.expire()
     assert preview.renderer is preview.previous is preview.result is None
     assert preview.pixels(frames[-1]) == orange and len(calls) == 5
+
+
+@pytest.mark.parametrize("shutting_down", [False, True])
+def test_cold_live_stack_reuses_editor_pass_and_survives_pool_shutdown(monkeypatch, shutting_down):
+    from concurrent.futures import ThreadPoolExecutor
+
+    import numpy as np
+
+    doc = Canvas(128, 72)
+    doc.fill("#f1ece5")
+    doc.layer("hidden", visible=False)
+    doc.fill("#e04a17")
+    paint = doc.layer("shore")
+    paths = [[(3 + i % 111, 4 + i % 62), (8 + i % 111, 4 + i % 62)] for i in range(540)]
+    doc.strokes(paths, "#254a8a", 4)
+    doc.configure(paint, opacity=0.77, mask=np.full((72, 128), 184, dtype="u1"))
+    doc.layer("light", clip=True)
+    doc.stroke([(48, 11), (53, 43)], "white", 12)
+    doc.layer("wake")
+    doc.stroke([(33, 60), (80, 68)], "#ecc999", 4)
+    expected = doc.read().tobytes()
+    jobs = []
+    submit = ThreadPoolExecutor.submit
+
+    def run(pool, *args):
+        jobs.append(1)
+        if shutting_down:
+            raise RuntimeError("cannot schedule new futures after interpreter shutdown")
+        return submit(pool, *args)
+
+    monkeypatch.setattr(ThreadPoolExecutor, "submit", run)
+    renderer = live._LiveRenderer(*doc._renderer.size)
+    frame = live._capture(doc, "saved")
+    assert live._raster(renderer, frame)[1] == expected
+    assert jobs and renderer.backdrop is not None
+    assert renderer.composite is None and renderer.cached_bytes <= renderer.budget
+    count = len(jobs)
+    assert live._raster(renderer, frame)[1] == expected
+    assert len(jobs) == count
 
 
 def test_new_layer_promotes_live_backdrop(frames):
