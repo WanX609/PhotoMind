@@ -168,6 +168,7 @@ function renderHead(){
  ${btn('settings','gear','设置','square',18)}
  ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程">${icon('play',15)}回放</button>${current.native?btn('save','save','保存工程  Ctrl S'):''}<button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
  const strip=$('.tabs')
+ if($('#replay[open]'))lockReplayTools(true)
  strip.onwheel=e=>{
   if(strip.scrollWidth>strip.clientWidth && Math.abs(e.deltaY)>Math.abs(e.deltaX)){
    e.preventDefault();strip.scrollLeft+=e.deltaY
@@ -199,18 +200,29 @@ function thumbnail(p){
  p.cover=surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),p.native?p.frame:$('#art')).toDataURL('image/webp',.88)
  if(p.native)p.coverRevision=p.revision
 }
+function lockReplayTools(locked){
+ page.inert=locked
+ for(const el of head.children)if(!el.matches('.tabs,.spacer'))el.inert=locked
+}
 function activate(p){
+ $('#replay')?.leave(current!==p&&tabs.includes(current))
  globalThis.photoMindTracker?.clear()
  if(gesture)$('#viewport')?.cancelGesture()
  historyObserver?.disconnect();historyObserver=null
  if(current?.layers && current!==p){desktop?.leaving(current);thumbnail(current)}
- $('#replay')?.close();closeMenu();gesture=null;space=altHeld=false;focus=false;current=p
+ closeMenu();gesture=null;space=altHeld=false;focus=false;current=p
  if(p.layers)remember(p)
  renderHead()
  document.title=p.name+' · PhotoMind'
  if(p.kind==='settings')settingsPage()
  else if(p.live)liveUI.mount(p)
- else if(p.layers)editor()
+ else if(p.layers){
+  editor()
+  if(p.replayPosition){
+   if(p.native)desktop.play(p)
+   else replay()
+  }
+ }
  else home()
 }
 function closeTab(id,force=false){
@@ -400,6 +412,10 @@ function scheduledMarks(clock,i,exact,elapsed){
 
 function replay(preferEdits=false,original=replays[current.sample]){
  const p=current,edits=p.history.length>1
+ const saved=p.replayPosition
+ delete p.replayPosition
+ const resume=saved&&saved.version===(p.native?p.revision:p.history[p.index])&&
+  (saved.track==='original'?original:edits)?saved:null
  if(!original&&!edits){toast('还没有可回放的编辑。画几笔后再试试。');return}
  const player=document.createElement('dialog')
  player.id='replay'
@@ -492,21 +508,24 @@ function replay(preferEdits=false,original=replays[current.sample]){
   running=true;toggle.innerHTML=icon('pause',18);toggle.title='暂停  Space'
   frame(from)
  }
- function start(){
+ function start(position){
   const marks=track.value==='original'
   const recorded=marks&&original.clock
   rate.title=recorded?'自动缩短停顿并展开大批笔触。实录保留提交间隔，同批同时显示。缺失时间时估算。':marks?'自动按工程各轮耗时估算，缺少计时时按总步数调整。':'工程历史播放速度'
   rate.innerHTML=(marks?'<option value="auto" selected>自动</option>':'')+(recorded?'<option value="recorded">实录</option>':'')+(marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
    `<option value="${n}" ${!marks&&n===1?'selected':''}>${n}${marks?' 步/秒':'×'}</option>`).join('')
   seek.max=marks?original.count:p.history.length-1
-  play(0)
+  if(position){
+   if([...rate.options].some(o=>o.value===position.rate))rate.value=position.rate
+   pause();frame(position.step)
+  }else play(0)
  }
  toggle.onclick=()=>running?pause():play(+seek.value===+seek.max?0:+seek.value)
  function step(by){pause();frame(+seek.value+by)}
  prev.onclick=()=>step(-1)
  next.onclick=()=>step(1)
  seek.oninput=()=>step(0)
- track.onchange=start
+ track.onchange=()=>start()
  rate.onchange=schedule
  $('#endReplay').onclick=()=>player.close()
  player.onkeydown=e=>{
@@ -515,9 +534,21 @@ function replay(preferEdits=false,original=replays[current.sample]){
    e.preventDefault();step(e.key==='ArrowRight'?1:-1)
   }
  }
- player.onclose=()=>{globalThis.photoMindTracker?.clear(canvas.parentElement);pause();token++;resize.disconnect();player.remove();showMark?.dispose?.();canvas.width=canvas.height=1;if(original?.native)desktop.endReplay(p)}
- if(edits&&(preferEdits||!original))track.value='edits'
- player.showModal();start()
+ // Release the renderer on tab changes. Only the position belongs to the tab.
+ player.leave=remember=>{
+  if(remember&&player.open)p.replayPosition={version:p.native?p.revision:p.history[p.index],track:track.value,rate:rate.value,step:+seek.value}
+  player.onclose=null
+  player.close()
+  globalThis.photoMindTracker?.clear(canvas.parentElement)
+  pause();token++;resize.disconnect();player.remove();showMark?.dispose?.()
+  canvas.width=canvas.height=1
+  lockReplayTools(false)
+  if(original?.native)desktop.endReplay(p)
+ }
+ player.onclose=()=>player.leave(false)
+ if(resume)track.value=resume.track
+ else if(edits&&(preferEdits||!original))track.value='edits'
+ player.show();lockReplayTools(true);start(resume)
 }
 
 // Width is a workspace preference. Only change placement of the existing
@@ -1508,7 +1539,11 @@ document.addEventListener('keydown',e=>{
   else if(ctrl||k===' ')e.preventDefault()
   return
  }
- if($('#replay')||tag==='OPTION'||tag==='SELECT'&&e.target.matches(':open'))return
+ if(tag==='OPTION'||tag==='SELECT'&&e.target.matches(':open'))return
+ if($('#replay')){
+  if(k==='escape'&&!dialog.open&&!pop.matches(':popover-open')){e.preventDefault();$('#replay').close()}
+  return
+ }
  if(ctrl&&k===','&&!dialog.open){e.preventDefault();connection();return}
  if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
  if(desktop&&ctrl&&k==='k'&&!current.live&&current.kind!=='settings'){e.preventDefault();run('toolShelf');return}

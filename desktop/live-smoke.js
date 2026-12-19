@@ -255,6 +255,25 @@
   verify(side.offsetWidth===width&&!read('sideWidth'),'reset sidebar')
   click('fit')
   verify(!dirty(editor)&&editor.name==='码头'&&editor.revision===watch.shot.revision,'saved editor state')
+  await desktop.play(editor)
+  await until(()=>$('#replay[open]')&&$('#seek').max>0,'open native replay')
+  $('#seek').value=1
+  $('#seek').dispatchEvent(new Event('input'))
+  const switchTo=tab=>{
+   const node=head.querySelector('[data-tab="'+tab.id+'"]')
+   const rect=node.getBoundingClientRect()
+   const hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)
+   verify(node.contains(hit),'tab blocked by replay')
+   hit.click()
+   verify(current===tab,'tab did not switch')
+  }
+  switchTo(watch)
+  verify(!$('#replay')&&!page.inert,'background replay still active')
+  switchTo(editor)
+  await until(()=>$('#replay output')?.dataset.step==='1','restore replay position')
+  verify($('#toggleReplay').title.includes('播放'),'returned replay must be paused')
+  $('#endReplay').click()
+  await until(()=>!$('#replay')&&!page.inert,'release editor after replay')
   await desktop.edit(editor,selected(),'stroke','本地修改',{path:[[80,94]],color:'teal',size:14})
   const revision=editor.revision
   verify(dirty(editor),'dirty editor')
