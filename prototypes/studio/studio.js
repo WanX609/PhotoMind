@@ -443,8 +443,11 @@ function replay(preferEdits=false,original=replays[current.sample]){
     const label=await showMark(i,valid)
     if(!valid())return
     const screen=canvas.parentElement
-    if(i)globalThis.photoMindTracker?.show(screen,canvas,canvas.mark,canvas.extent||[p.w,p.h],!original.native)
-    else globalThis.photoMindTracker?.clear(screen)
+    if(i){
+     const size=original.native?canvas.extent:[p.w,p.h]
+     const mark=original.native?canvas.mark:canvas.mark?.map((v,k)=>v*size[k%2]/(k%2?canvas.height:canvas.width))
+     globalThis.photoMindTracker?.show(screen,canvas,mark,size||[p.w,p.h],false,!running)
+    }else globalThis.photoMindTracker?.clear(screen)
     counter.dataset.step=i
     counter.value=label+'  '+i+' / '+seek.max
    }catch(error){if(valid()){console.error(error);player.close();toast('逐笔回放读取失败')}return}
@@ -1277,7 +1280,7 @@ function run(action,el){
   }
 
   case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop&&!p.live?item('toolShelf','grid','工具库','<kbd>Ctrl K</kbd>'):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
-  case 'provider':menu(el,agents.map((s,i)=>item('agent:'+i,'terminal',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','Agent 设置'));break
+  case 'provider':menu(el,agents.map((s,i)=>item('agent:'+i,'terminal',s,effectiveAgent()===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','Agent 设置'));break
   case 'settings':connection();break
   case 'help':case 'agents':case 'brief':connection(a);break
   case 'section':connection(arg);break

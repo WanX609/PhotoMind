@@ -78,8 +78,12 @@ function markPlayer(tape,canvas){
   if(cursor){
    const {first,marks}=await block(locate(cursor-1))
    if(!valid())return
-   kind=marks[cursor-1-first].type
-  }else kind=0
+   const {type,x,y,w,h}=marks[cursor-1-first]
+   kind=type
+   // The final delta is the last mark, even when a seek skips thousands of
+   // steps. Keep its bounds in tape coordinates until the host fits the art.
+   canvas.mark=w&&h?[x,y,x+w,y+h]:null
+  }else{kind=0;canvas.mark=null}
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
   ctx.putImageData(image,0,0)
   return ['起稿','笔触','形状','渐变','调整'][kind]

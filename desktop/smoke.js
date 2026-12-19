@@ -545,6 +545,11 @@
   assert(log.track>=58159,'sample track')
   $('#seek').value=36000;$('#seek').dispatchEvent(new Event('input'))
   await wait(()=>+$('#replay output').dataset.step===36000,'seek',45000)
+  const screenMark=$('#replay canvas').mark
+  assert(screenMark?.length===4,'gallery seek did not supply a local rectangle')
+  const [x0,y0,x1,y1]=screenMark
+  const frame=$('#replay canvas'),spot=Math.floor((x0+x1)*sample.w/(2*frame.width))+', '+Math.floor((y0+y1)*sample.h/(2*frame.height))
+  await wait(()=>$('#replay .followLocation')?.textContent===spot,'gallery uses the last mark after seek')
   await capture('replay')
   $('#endReplay').click()
   await wait(()=>!$('#replay'),'close sample replay')

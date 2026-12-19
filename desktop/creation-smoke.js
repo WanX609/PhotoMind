@@ -27,12 +27,23 @@
  try{
   await wait(()=>desktop.canLaunch('Codex')&&$('#prompt'),'installed Codex',11000)
   provider='Codex';method='cli';syncAgentControls()
+  save('model.Claude Code','')
   save('model.Codex','')
   save('models.Codex','[]')
   click('modelMenu');click('modelFetch')
   await wait(()=>$('.modelRows [data-model="gpt-5.4-mini"]'),'model list',6000)
   $('.modelRows [data-model="gpt-5.4-mini"]').click()
   assert(agentModel('Codex')==='gpt-5.4-mini','model was not selected')
+  const agent=name=>{click('provider');click('agent:'+agents.indexOf(name))}
+  agent('Claude Code')
+  assert(!agentModel('Claude Code')&&$('.agentChoice').innerText.includes('Claude Code'),'model must belong to the selected client')
+  if(desktop.canLaunch('Claude Code')){
+   click('modelMenu');$('.modelRows [data-model="sonnet"]').click()
+   assert(agentModel('Claude Code')==='sonnet','Claude alias')
+  }
+  agent('Codex')
+  assert(agentModel('Codex')==='gpt-5.4-mini'&&$('.modelPick').innerText.includes('Fixture Mini'),'restore per-client selection')
+  save('model.Claude Code','')
   log.steps.push('local setup')
   type('#prompt','创建 108 × 84 透明画布，命名为海报')
   await wait(()=>current.native&&current.name==='海报','blank canvas',10000)

@@ -65,7 +65,7 @@ globalThis.photoMindTracker=(()=>{
    placePanel(box.offsetLeft+delta[0]*d,box.offsetTop+delta[1]*d);savePosition()
   }
  }
- // A gallery recording or older sender may have no geometry. Estimate the
+ // Older senders may have no geometry. Estimate the
  // changed area from a small downsample. Never read back the whole image.
  function difference(src,w,h){
   const x=80,y=48
@@ -90,7 +90,7 @@ globalThis.photoMindTracker=(()=>{
   const full=Math.max(w,h*ratio)
   if(!bounds){trail=[];return {x:w/2,y:h/2,span:full}}
   const [l,t,r,b]=bounds.map((v,i)=>clamp(v,0,i%2?h:w))
-  if(r<=l||b<=t)return camera(null,w,h,now)
+  if(r<=l||b<=t||(r-l)*(b-t)>.85*w*h)return camera(null,w,h,now)
   const px=(l+r)/2,py=(t+b)/2
   let span=Math.min(full,Math.max(full*.21,Math.min(80,full),1.65*(r-l),1.65*(b-t)*ratio))
   // Keep nearby marks inside a dead zone. A flurry of scattered strokes
@@ -127,7 +127,7 @@ globalThis.photoMindTracker=(()=>{
   c.drawImage(src,ox,oy,w*s,h*s)
   const marked=px!=null
   marker.hidden=!marked
-  location.textContent=marked?Math.floor(px)+', '+Math.floor(py):'全景'
+  location.textContent=marked?(bounds?'':'≈ ')+Math.floor(px)+', '+Math.floor(py):'全景'
   if(marked){
    marker.style.left=(px/w*100)+'%';marker.style.top=(py/h*100)+'%'
    // A hollow sight keeps the new paint visible. No overlay is ever written
@@ -138,10 +138,13 @@ globalThis.photoMindTracker=(()=>{
   }
   drawn=now
  }
- function show(stage,src,bounds,size,fallback=false){
+ function show(stage,src,bounds,size,fallback=false,jump=false){
   enabled??=read('followDetail','1')!=='0'
   if(!enabled||!stage||!src)return
   if(stage!==host){clear();create(stage)}
+  if(jump||latest&&(size[0]!==latest.size[0]||size[1]!==latest.size[1])){
+   view=previous=null;trail=[]
+  }
   latest={src,bounds,size,fallback}
   if(timer)return
   const remaining=period-(performance.now()-drawn)

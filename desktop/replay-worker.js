@@ -16,7 +16,7 @@ self.onmessage=async({data:{tape,id,index}})=>{
   if(ticket!==id)return
   const frame=surface.transferToImageBitmap()
   const loaded=id<=3?performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.bin')).length:null
-  self.postMessage({id,label,frame,loaded},[frame])
+  self.postMessage({id,label,frame,loaded,mark:surface.mark},[frame])
  }catch(e){
   self.postMessage({id,error:e.message})
  }

@@ -510,11 +510,12 @@ globalThis.photoMind=(()=>{
   const worker=new Worker('replay-worker.js')
   let seq=0,request
   worker.postMessage({tape})
-  worker.onmessage=({data:{id,label,frame,error,loaded}})=>{
+  worker.onmessage=({data:{id,label,frame,error,loaded,mark}})=>{
    try{
     if(request?.id!==id||!request.valid())return
     if(error){request.reject(Error(error));return}
     if(loaded!=null)canvas.dataset.loaded=loaded
+    canvas.mark=mark
     if(canvas.width!==frame.width||canvas.height!==frame.height){
      canvas.width=frame.width;canvas.height=frame.height
     }
