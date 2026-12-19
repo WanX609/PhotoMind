@@ -18,6 +18,18 @@ internal sealed class StudioUpdates
     private VelopackAsset? ready;
     private bool busy,checkedFeed;
     internal bool Busy => busy;
+    internal static bool HasFeed(string folder)
+    {
+        // A shared folder can contain several products. Never report "up to date"
+        // when the location is offline or belongs to a different application.
+        var manifest=new FileInfo(Path.Combine(folder,"releases.win.json"));
+        if (!manifest.Exists || manifest.Length>4*1024*1024) return false;
+        using var stream=manifest.OpenRead();
+        using var feed=JsonDocument.Parse(stream);
+        return feed.RootElement.GetProperty("Assets").EnumerateArray().Any(item=>
+            item.Field("PackageId")==Product && item.Field("Type")=="Full");
+    }
+
     internal bool Installed => VelopackLocator.Current.AppId==Product && VelopackLocator.Current.CurrentlyInstalledVersion!=null;
     private string? Source => preferences.Folder??publisher;
 
@@ -105,7 +117,10 @@ internal sealed class StudioUpdates
             }
             checkedFeed=false;
             available=null;
-            var result=await Task.Run(()=>manager.CheckForUpdatesAsync(),token);
+            var result=await Task.Run(async ()=>{
+                if (Path.IsPathFullyQualified(Source) && !HasFeed(Source)) throw new InvalidDataException();
+                return await manager.CheckForUpdatesAsync();
+            },token);
             if (result!=null && (!ValidPackage(result.TargetFullRelease) ||
                 result.DeltasToTarget.Any(d=>!ValidPackage(d)) || result.TargetFullRelease.SHA256?.Length!=64))
                 throw new InvalidDataException();
@@ -145,7 +160,7 @@ internal sealed partial class MainForm
                     {
                         if (dialog.ShowDialog(this)!=DialogResult.OK) break;
                         var path=dialog.SelectedPath;
-                        if (!await Task.Run(()=>File.Exists(Path.Combine(path,"releases.win.json"))))
+                        if (!await Task.Run(()=>StudioUpdates.HasFeed(path)))
                             return Wire.Failure("这里没有找到 PhotoMind 更新清单，请选择发布文件夹。");
                         service.Configure(path,true);
                     }
@@ -161,8 +176,8 @@ internal sealed partial class MainForm
                     break;
                 case "restart":
                     if (check || closing || painting!=null ||
-                        await Web.ExecuteScriptAsync("!dialog.open && !gesture && !desktop.inFlight() && !tabs.some(p=>dirty(p)||p.live||p.replaying)")!="true")
-                        return Wire.Failure("请先保存修改、结束观看并等待创作和导出完成，再重启更新。");
+                        await Web.ExecuteScriptAsync("desktop.updates.canRestart()")!="true")
+                        return Wire.Failure("请先保存修改、处理未发送的指令，结束观看并等待创作和导出完成。");
                     service.Restart(paths.TryGetValue(doc,out string? pathToOpen)?[pathToOpen]:[]);
                     approvedClose=true;
                     BeginInvoke(Close);

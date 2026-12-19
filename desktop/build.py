@@ -171,6 +171,7 @@ def engine(*, fresh):
         for path in (RUNTIME / folder).rglob("*.py"):
             py_compile.compile(
                 str(path),
+                dfile=path.relative_to(RUNTIME).as_posix(),
                 doraise=True,
                 invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH,
             )
@@ -436,7 +437,7 @@ def main():
                 "--icon",
                 HERE / "PhotoMind.ico",
                 "--framework",
-                "net9.0-x64-desktop",
+                "net9.0-x64-desktop,webview2",
                 "--shortcuts",
                 "StartMenuRoot",
             ],
@@ -481,7 +482,8 @@ def build(args, folder):
         for name in ["LICENSE.txt", "NOTICE.txt"]:
             copy(sdk / name, OUT / "WebView2" / name)
         copy(HERE / "Velopack-LICENSE.txt", OUT / "Velopack-LICENSE.txt")
-        print(OUT / "PhotoMind.exe")
+        if not args.release:
+            print(OUT / "PhotoMind.exe")
 
 
 if __name__ == "__main__":

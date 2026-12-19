@@ -6,9 +6,9 @@
 
 ## 安装和更新
 
-- **安装版**　在 Windows x64 运行 `PhotoMind.Studio-win-Setup.exe`，使用当前账户安装，从开始菜单打开。安装版向 Windows 注册 `.photomind` 工程的打开方式。保留已有的文件关联。
+- **安装版**　在 Windows x64 运行 `PhotoMind.Studio-win-Setup.exe`，使用当前账户安装，从开始菜单打开。安装程序会检查 [.NET 桌面运行时和 WebView2](https://docs.velopack.io/packaging/bootstrapping)，缺少组件时可能需要联网。安装版向 Windows 注册 `.photomind` 工程的打开方式。保留已有的文件关联。
 - **便携版**　完整解压 `PhotoMind.Studio-win-Portable.zip`，启动最外层的 `PhotoMind.exe`。不要拆出内部的 `current` 文件夹，也不要用新版覆盖正在运行的便携目录。
-- **设置 → 软件更新**　选择可信的发布文件夹，其中应有 `releases.win.json` 和对应的更新包。可使用团队共享或同步的文件夹。若发布时已预设更新地址，可直接检查。可以关闭启动时自动检查。发现新版本时齿轮上会出现小蓝点，点击「下载更新」，有空再选「重启更新」。先保存修改、退出观看，等创作和导出结束。配置和工程存放在应用目录之外。
+- **设置 → 软件更新**　选择可信的发布文件夹，其中应有 `releases.win.json` 和对应的更新包。可使用团队共享或同步的文件夹。若发布时已预设更新地址，可直接检查。可以关闭启动时自动检查。发现新版本时齿轮上会出现小圆点，点击「下载更新」，有空再选「重启更新」。先保存修改和工程约定、处理未发送的指令、退出观看，等创作和导出结束。配置和工程存放在应用目录之外。
 - 仓库里的开发版用于调试。已发布的更新只替换安装版或便携版，外部 Agent 独立安装的 SDK 和自建环境保持原样。
 
 ## 在画布里用 Codex 创作
@@ -145,7 +145,7 @@ dotnet tool install vpk --version 1.2.161 --tool-path .tools\vpk --configfile de
 .\.venv\Scripts\python.exe desktop\build.py --release
 ```
 
-`dist\Releases` 保存安装程序、便携包、完整更新包和索引。保留上版更新包，后续可生成差分。运行 `.\desktop\shortcut.ps1 -Portable` 可首次解压到相邻的 `dist\PhotoMind-Portable` 并建立桌面入口，由它跟踪本地发布文件夹。再次运行只更新快捷方式。已在使用的便携版从应用内升级。
+`dist\Releases` 保存安装程序、便携包、完整更新包和索引。保留上版更新包，后续可生成差分。有可用的旧包时会优先尝试差分更新，首次更新或无法复用旧包时可能需要下载完整版本。运行 `.\desktop\shortcut.ps1 -Portable` 可首次解压到相邻的 `dist\PhotoMind-Portable` 并建立桌面入口，由它跟踪本地发布文件夹。再次运行只更新快捷方式。已在使用的便携版从应用内升级。
 
 分发给其他电脑时，发布者可以用 `--update-url` 预设专用的 HTTPS 目录，或让使用者在设置中选择可信文件夹。先同步 `.nupkg`，再同步 `releases.win.json`。参阅 [Velopack 更新源](https://docs.velopack.io/integrating/update-sources)。构建本身不上传任何文件，不在客户端保存私有仓库访问令牌。当前构建未做 Windows 发行签名，仅供本地或可信私有环境使用。
 

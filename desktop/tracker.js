@@ -75,8 +75,10 @@ globalThis.photoMindTracker=(()=>{
   box.onwheel=e=>{
    e.stopPropagation();e.preventDefault()
    if(!e.deltaY)return
-   zoom=clamp(zoom*1.2**-Math.sign(e.deltaY),.5,4)
-   save('followZoom',zoom);paint()
+   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?100:1)
+   const value=clamp(zoom*1.2**clamp(-delta/100,-1,1),.5,4)
+   if(value===zoom)return
+   zoom=value;save('followZoom',zoom);paint()
   }
   box.ondblclick=e=>{
    e.stopPropagation();position=[1,0];width=0;zoom=1

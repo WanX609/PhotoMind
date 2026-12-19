@@ -9,7 +9,18 @@ $desktop = [Environment]::GetFolderPath('DesktopDirectory')
 $target = Join-Path $desktop 'PhotoMind.lnk'
 $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut($target)
-$appPaths = @((Join-Path $dist 'PhotoMind\PhotoMind.exe'),(Join-Path $dist 'PhotoMind-0.11\PhotoMind.exe'),(Join-Path $dist 'PhotoMind-Portable\PhotoMind.exe'))
+# Allow a checkout to be opened through a renamed junction. Only recognize a
+# shortcut from this checkout or its exact target, never an unrelated install.
+$root = Get-Item -LiteralPath (Split-Path -Parent $dist)
+$locations = @($dist)
+if ($root.LinkType -eq 'Junction') {
+    $locations += Join-Path ($root.Target | Select-Object -First 1) 'dist'
+}
+$appPaths = foreach ($location in $locations) {
+    foreach ($build in 'PhotoMind','PhotoMind-0.11','PhotoMind-Portable') {
+        Join-Path $location "$build\PhotoMind.exe"
+    }
+}
 if ((Test-Path -LiteralPath $target) -and ($link.TargetPath -notin $appPaths -or $link.Arguments)) {
     throw "There is already a different shortcut at $target"
 }

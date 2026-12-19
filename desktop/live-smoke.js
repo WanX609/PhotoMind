@@ -136,6 +136,11 @@
   click('section:updates')
   await until(()=>$('#updatePane')?.textContent.includes('PhotoMind'),'version in settings')
   log.updatesPage=$('#updatePane').textContent
+  verify(desktop.updates.canRestart(),'clean session blocks updates')
+  const guide=current.guide
+  current.guide+='未保存'
+  verify(!desktop.updates.canRestart(),'unsaved settings lost on restart')
+  current.guide=guide
   await capture('updates')
   click('section:appearance')
   const hex=$('.uiColor input[type=text]')
@@ -165,6 +170,7 @@
   await until(()=>shot()?.status==='preview'&&shot().layer==='灯火'&&rgb()==='234,113,71,255','unsaved orange paint')
   log.early=shot()
   verify(getComputedStyle($('#liveMode'),'::before').backgroundColor==='rgb(25, 139, 245)','blue live indicator')
+  verify(!desktop.updates.canRestart(),'update interrupted live viewing')
   const liveCanvas=$('#liveImage')
   const detail=$('#liveStage .followPanel')
   verify(shot().focus?.length===4&&detail?.offsetWidth>160,'loupe geometry')
