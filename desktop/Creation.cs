@@ -15,12 +15,10 @@ internal sealed partial class MainForm
     private async Task<string> SaveForAgent(int doc,JsonElement body)
     {
         if (paths.ContainsKey(doc)) return Wire.Failure("当前工程已有保存位置。");
-        Directory.CreateDirectory(workspace);
-        string name=SafeName(body.Field("name"));
-        string path=Path.Combine(workspace,name+".impasto");
-        for (int n=2;Path.Exists(path);n++) path=Path.Combine(workspace,$"{name} ({n}).impasto");
-        var response=await engine.Request("save",doc,body,path);
-        if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,path);
+        var response=await engine.Request("agentSave",doc,body);
+        using var reply=JsonDocument.Parse(response);
+        if (reply.RootElement.GetProperty("ok").GetBoolean())
+            Remember(doc,reply.RootElement.GetProperty("data").Field("path"));
         return response;
     }
 

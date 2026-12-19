@@ -105,7 +105,11 @@ Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mod
 
 ## 数据与界面
 
-默认保存位置为系统「文档」下的 `PhotoMind`。最近工程列表和 WebView2 配置位于 `%LOCALAPPDATA%\PhotoMind`。桌面编辑目前限制单边 8,192 像素、总计 1,600 万像素。文字按像素落到画面，裁切和翻转创建合成副本，原工程保留。独立的[网页原型](../prototypes/studio/README.md)和[旧版画室](../docs/VIEWER.md)仍可使用。
+左上角菜单的「作品文件夹」打开系统「文档」下的 `PhotoMind`。保存过的画布还可选「打开当前工程目录」。从桌面首次确认 Agent 创作，或选择交接的「保存并继续」，默认保存到 `PhotoMind / 客户端名 / 作品名 / 作品名.impasto`。例如 `Codex / 水面 / 水面.impasto`。重名从 `水面 (2)` 起另建目录。手动保存可选位置，已有工程换人续画仍存回原处。导出默认从当前工程目录开始选位置。
+
+外部 Agent 直接指定的路径优先。没有指定位置时可用[自动归档](../docs/INTEGRATION.md#新作品放在哪里)。实时观看本身不会替外部会话另存工程。`PhotoMind / Agent` 中是桌面创作的隔离工作副本，保留给恢复流程使用。
+
+最近工程列表和 WebView2 配置位于 `%LOCALAPPDATA%\PhotoMind`。桌面编辑目前限制单边 8,192 像素、总计 1,600 万像素。文字按像素落到画面，裁切和翻转创建合成副本，原工程保留。独立的[网页原型](../prototypes/studio/README.md)和[旧版画室](../docs/VIEWER.md)仍可使用。
 
 布局参考 [Photoshop 工作区](https://helpx.adobe.com/photoshop/desktop/get-started/learn-the-basics/workspace-overview.html)，工具参数靠近顶部画笔，试画和技法共用侧栏。最近用笔参考 [Krita 的弹出调色板](https://docs.krita.org/en/reference_manual/popup-palette.html)。[Photoshop 油画滤镜](https://helpx.adobe.com/photoshop/desktop/effects-filters/artistic-stylize-filters/oil-paint-filter-settings.html)提供了边看效果边调参数的交互参考，PhotoMind 用原生笔触记录结果。
 

@@ -232,12 +232,13 @@ def check():
         baseline = Canvas.open(delivery / (delivery.name + ".impasto"))
         previous = [record | {"current": False} for record in baseline.history()]
         assert previous == doc.history()[:-1]
-        (copy,) = (original.parent / "Agent").rglob("*.impasto")
+        assert original.parts[-3:] == ("Codex", "水面", "水面.impasto")
+        (copy,) = (original.parents[2] / "Agent").rglob("*.impasto")
         assert copy == Path(report["recovery"])
         separate = Canvas.open(copy)
         assert separate.history()[:-2] == previous
         assert separate.layers()[-1]["name"] == "Foam"
-        assert not list((original.parent / "Agent").rglob("*.pmlive"))
+        assert not list((original.parents[2] / "Agent").rglob("*.pmlive"))
         print(
             "Codex start, preview, steer, resume, stop, no-op, delivery and concurrent recovery verified"
         )

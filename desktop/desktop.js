@@ -452,11 +452,11 @@ globalThis.photoMind=(()=>{
   const args={path,brush:tips[g.tip],size:g.width,opacity:g.opacity,color:g.color}
   return edit(p,l,t==='eraser'?'erase':'stroke',t==='eraser'?'橡皮擦':g.tip,args,{selection},g)
  }
- async function saveProject(p,as=false,auto=false){
+ async function saveProject(p,as=false,agent=null){
   if(p.running)return
   if(p.panel||gesture){toast('请先结束当前绘制或试画');return}
   return enqueue(p,async()=>{
-   const result=await send(auto?'agentSave':as?'saveAs':'save',p,{name:p.name})
+   const result=await send(agent?'agentSave':as?'saveAs':'save',p,{name:p.name,agent})
    if(!result)return
    Object.assign(p,{saved:result.saved,path:result.path,name:basename(result.path),external:false})
    if(p===current){thumbnail(p);document.title=p.name+' · PhotoMind'}
@@ -750,7 +750,7 @@ globalThis.photoMind=(()=>{
   const quote=s=>"'"+s.replaceAll("'","''")+"'"
   const cmd='& '+quote(host.python)+' -I -B -X utf8 -m impasto '
   const project=p?.path
-  return '# '+(project?'修改前核对工程版本 revision。':'用 PhotoMind 绘画，保留 .impasto 工程。')+'\n'+
+  return '# '+(project?'修改前核对工程版本 revision。':'用 PhotoMind 绘画。new 作品名 宽 高 --agent 客户端名 可自动分目录，沿用返回的 project。')+'\n'+
    cmd+(project?'info '+quote(project):'--help')
  }
  function configText(p,client){
@@ -774,7 +774,10 @@ globalThis.photoMind=(()=>{
   if(!idle(p)){toast('请等当前编辑完成后再交接');return}
   if(p.external){reportExternal(p);return}
   if(!p.path||dirty(p)){
-   modal('交给 Agent','<p>请先保存当前版本，Agent 才能打开同一份原生工程继续绘制。</p>',ok('saveShare','保存并继续'))
+   const group=agents.includes(provider)?provider:'其他 Agent'
+   modal('交给 Agent',p.path?'<p>保存当前版本后继续交接。</p>':
+    '<p>新工程将保存到「文档 → PhotoMind → '+esc(group)+'」的独立文件夹。</p>',
+    (p.path?'':'<button data-act="saveShare:pick">选择位置…</button>')+ok('saveShare','保存并继续'))
    return
   }
   const title=p.path.split(/[\\/]/).at(-1)
@@ -1157,6 +1160,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  }
  function handle(a,arg,el,p,l){
+  if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
   if(creation.handle(a,p))return true
   if(a==='toolShelf'){
    if(!idle(p)||p.calculating){toast('正在处理当前编辑');return true}
@@ -1226,7 +1230,7 @@ globalThis.photoMind=(()=>{
     break
    }
    case 'openClient':openClient(p,arg,el);break
-   case 'saveShare':dialog.close();saveProject(p).then(ok=>{if(ok&&current===p&&!dirty(p))handoff(p)});break
+   case 'saveShare':dialog.close();saveProject(p,false,p.path||arg==='pick'?null:provider||'other').then(ok=>{if(ok&&current===p&&!dirty(p))handoff(p)});break
    case 'save':case 'saveAs':dialog.close();saveProject(p,a==='saveAs');break
    case 'resolve':reportExternal(p);break
    case 'reload':dialog.close();reload(p).catch(printError);break

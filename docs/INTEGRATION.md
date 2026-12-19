@@ -24,6 +24,14 @@ MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作
 
 Python 用 `c.save("art.impasto", feedback="changes", since=v).save("pair.png")`，v 为本轮开始的版本，默认比较上一版本。试画与采用详见下节。在会话间保存画法和搜索参数见[共享技法库](KIT.md)。
 
+## 新作品放在哪里
+
+`.impasto` 保留图层、可编辑笔迹和版本历史。首次保存才产生文件。可用 `project = doc.save(name="湖边", agent="Claude Code")` 创建独立工程目录并取得文件路径，之后用 `doc.save()` 写回同一工程。空白画布直接 `doc.save()` 也会自动命名。显式传入路径仍按原有规则保存。
+
+- CLI 可用 `impasto new 湖边 2400 1600 --agent Codex`，也可省略标题。Python 和 CLI 默认写入系统文档目录下的 `PhotoMind/Codex/湖边/湖边.impasto`。
+- MCP 的 `create` 用 `project="湖边"` 和 `agent="Codex"` 时只在授权工作区内分目录。使用返回的 `project` 继续绘制，重复创建会得到另一个工程。明确填写 `.impasto` 路径时不会改写位置。
+- 优先使用指定的客户端名，然后是环境变量 `PHOTOMIND_AGENT`，最后尝试辨认会话环境。DSH 归到 DeepSeek Harness。无法识别时统一归到「其他 Agent」。客户端名称不代表模型版本。工作文件夹配对时请明确传入可写的配对路径。
+
 ## 边改边看
 
 使用 Windows 桌面版时，本机用户可以从[实时绘画](../desktop/README.md#实时绘画)观看外部 Python、CLI 和 MCP 的绘制过程。Agent 仍按通常方式调用引擎，无需发送截图、增加保存次数或刻意放慢落笔。独立沙箱可通过用户选定的工作文件夹，把当次连接说明中的 `IMPASTO_LIVE_FILE` 值传给绘画进程。不要把一次性的路径留在全局配置里。

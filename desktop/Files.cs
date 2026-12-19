@@ -57,7 +57,7 @@ internal sealed partial class MainForm
         return name;
     }
 
-    private string? PickSave(string rawName, string? extension)
+    private string? PickSave(string rawName, string? extension, int doc)
     {
         string name = SafeName(rawName);
         int index=Array.IndexOf(Formats,extension);
@@ -69,7 +69,7 @@ internal sealed partial class MainForm
             Title=extension==null?"保存原生工程 · 请选择新文件名":extension=="mp4"?"导出绘画过程":"导出图像",
             Filter=extension==null?Native:Deliveries[index],
             OverwritePrompt=extension!=null, FileName=name, DefaultExt=extension??"impasto",
-            RestoreDirectory=true,InitialDirectory=workspace,AddExtension=true
+            RestoreDirectory=true,InitialDirectory=ProjectFolder(doc),AddExtension=true
         };
         while (dialog.ShowDialog(this)==DialogResult.OK)
         {
@@ -100,12 +100,12 @@ internal sealed partial class MainForm
 
     private async Task<string> Deliver(int doc,JsonElement body)
     {
-        string parent=workspace;
+        string parent=ProjectFolder(doc);
         if (!check)
         {
             using var dialog=new FolderBrowserDialog {
                 Description="选择交付位置，PhotoMind 将在此新建文件夹", UseDescriptionForTitle=true,
-                InitialDirectory=Directory.Exists(workspace)?workspace:""
+                InitialDirectory=parent
             };
             if (dialog.ShowDialog(this)!=DialogResult.OK) return Wire.Success(null!);
             parent=dialog.SelectedPath;
@@ -119,15 +119,26 @@ internal sealed partial class MainForm
         return response;
     }
 
+    private string ProjectFolder(int doc)
+    {
+        string? parent=paths.TryGetValue(doc,out var project)?Path.GetDirectoryName(project):null;
+        return Directory.Exists(parent)?parent:workspace;
+    }
+
     private string OpenDelivery(int doc,bool inEditor,bool video=false)
     {
         string? file=video?videoFile:deliveries.GetValueOrDefault(doc);
         if (file==null || !File.Exists(file))
             return Wire.Failure("找不到刚导出的文件。");
+        return OpenLocation(inEditor?file:Path.GetDirectoryName(file)!,inEditor);
+    }
+
+    private string OpenLocation(string target,bool inEditor=false)
+    {
         string? exe=inEditor?Photoshop():Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
         if (exe==null) return Wire.Failure("找不到 Photoshop，请从文件夹打开。");
         var start=new ProcessStartInfo(exe){UseShellExecute=false};
-        start.ArgumentList.Add(inEditor?file:Path.GetDirectoryName(file)!);
+        start.ArgumentList.Add(target);
         if (check) return Wire.Success(start.ArgumentList[0]);
         using var child=Process.Start(start);
         return Wire.Success(true);
@@ -197,13 +208,18 @@ internal sealed partial class MainForm
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;
         }
+        if (cmd=="projectFolder")
+        {
+            Directory.CreateDirectory(workspace);
+            return OpenLocation(ProjectFolder(doc));
+        }
         if (cmd=="videoFolder") return OpenDelivery(doc,false,true);
         if (cmd=="deliver") return await Deliver(doc,body);
         if (cmd is "openPSD" or "openBundle") return OpenDelivery(doc,cmd=="openPSD");
         if (cmd is "save" or "saveAs" or "export")
         {
             string? path=cmd=="save" && paths.TryGetValue(doc,out string? existing)
-                ? existing : PickSave(body.Field("name"),cmd=="export"?body.Field("format"):null);
+                ? existing : PickSave(body.Field("name"),cmd=="export"?body.Field("format"):null,doc);
             if (path==null) return Wire.Success(null!);
             var response=await engine.Request(cmd=="export"?"export":"save",doc,body,path);
             if (cmd=="export" && body.Field("format")=="mp4" && response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))

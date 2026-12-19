@@ -607,6 +607,15 @@ class Studio:
             return toolbox.inspect_tool(s.doc, body)
         if cmd == "adopt":
             return s.adopt(body)
+        if cmd == "agentSave":
+            from impasto.projects import new_project
+
+            if s.path is not None:
+                raise ValueError("当前工程已有保存位置")
+            with new_project(
+                body.get("name"), body.get("agent") or "other", root=self.workspace
+            ) as dest:
+                return self.request("save", key, body, dest)
         if cmd == "save":
             dest = Path(path).resolve() if path else s.path
             if not dest or dest.suffix.lower() != ".impasto":

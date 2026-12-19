@@ -1302,7 +1302,7 @@ function run(action,el){
    break
   }
 
-  case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop&&!p.live?item('toolShelf','grid','工具库','<kbd>Ctrl K</kbd>'):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
+  case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop?item('projectFolder','folder','作品文件夹')+(p.path&&p.native?item('projectFolder:current','folder','打开当前工程目录'):''):'')+(desktop&&!p.live?item('toolShelf','grid','工具库','<kbd>Ctrl K</kbd>'):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
   case 'provider':menu(el,agents.map((s,i)=>item('agent:'+i,'terminal',s,effectiveAgent()===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','Agent 设置'));break
   case 'settings':connection();break
   case 'help':case 'agents':case 'brief':connection(a);break

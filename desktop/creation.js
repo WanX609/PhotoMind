@@ -82,7 +82,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
      ${resume?'<label><input type="checkbox" id="freshThread">开启新会话</label>':''}
     </div>
     ${recovery?'<button class="chip" data-act="agentRecovery">查看未写回的工作副本</button>':''}
-    <p>使用本机 Codex 额度。${!p.path||dirty(p)?'先保存工程，':''}在副本中运行命令，结束后写回新版本。</p>`,
+    <p>使用本机 Codex 额度。${!p.path?'新工程存入「文档 → PhotoMind → Codex」的独立文件夹。':dirty(p)?'先保存工程，':''}在副本中运行命令，结束后写回新版本。</p>`,
     '<button data-act="agentManual">手动交接</button>'+ok('agentStart',label))
    dialog.dataset.runDoc=p.id
    dialog.dataset.runRevision=revision
@@ -110,7 +110,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   try{
    if(!p.path||dirty(p)){
     p.preparing=true
-    if(!await saveProject(p,false,!p.path))return
+    if(!await saveProject(p,false,p.path?null:'Codex'))return
    }
    if(dirty(p)||p.closed)throw Error('画布已有新修改，请重新确认任务。')
    Object.assign(p,{running:true,runModel:model,runState:{},lastRun:null,liveSerial:0,runText:text})

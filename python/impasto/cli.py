@@ -21,7 +21,16 @@ def parser():
 
     def command(name, desc, *, extra=None):
         p = menus.add_parser(name, help=desc, description=desc, epilog=extra)
-        p.add_argument("project", help="editable .impasto file")
+        if name == "new":
+            p.add_argument(
+                "project",
+                nargs="?",
+                default="未命名",
+                help="title for automatic filing, or an explicit .impasto path",
+            )
+            p.add_argument("--agent", help="client name for automatic filing, e.g. Codex or DSH")
+        else:
+            p.add_argument("project", help="editable .impasto file")
         return p
 
     def box(p):
@@ -324,6 +333,8 @@ def invoke(command, args):
             viewer.wait()
         return None
     if command == "new":
+        if args["project"].isdecimal() and args["width"] is not None and args["height"] is None:
+            args.update(project="未命名", width=int(args["project"]), height=args["width"])
         if args["input"] is not None or args["json"] is not None:
             data = _read_actions(args)
             if data.keys() != {"actions"}:

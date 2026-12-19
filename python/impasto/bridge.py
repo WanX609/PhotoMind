@@ -583,7 +583,16 @@ class Workspace:
         return result
 
     def create(
-        self, project, width=None, height=None, actions=None, *, box=None, preset=None, ppi=None
+        self,
+        project,
+        width=None,
+        height=None,
+        actions=None,
+        *,
+        box=None,
+        preset=None,
+        ppi=None,
+        agent=None,
     ):
         if preset is not None:
             if width is not None or height is not None:
@@ -624,6 +633,17 @@ class Workspace:
             ):
                 raise ValueError("expected technique actions, optional description and defaults")
             return self.techniques.save(name, **spec)
+        if (
+            isinstance(project, str)
+            and re.fullmatch(r'[^/\\:*?"<>|\x00-\x1f]+', project)
+            and "." not in project
+        ):
+            from .projects import new_project
+
+            with new_project(project, agent, root=self.root) as dest:
+                assigned = str(dest.relative_to(self.root)) if self.root else str(dest)
+                result = self.create(assigned, width, height, actions, box=box, ppi=ppi)
+                return {**result, "project": assigned}
         path = self.path(project)
         if type(width) is not int or type(height) is not int:
             raise ValueError("width and height must be integer pixels")

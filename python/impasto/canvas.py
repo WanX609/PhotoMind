@@ -775,8 +775,9 @@ class Canvas(Drawing):
                 self._timing.extend(change.timing)
         return self.version
 
-    def save(self, path, *, feedback=None, since=None, size=384):
-        """Save a native project and return None. Use export() to write an image.
+    def save(self, path=None, *, name=None, agent=None, feedback=None, since=None, size=384):
+        """Save a native project. Omit path to reuse its file or allocate a named project.
+        With no path or feedback, return the chosen Path. Explicit paths still return None.
         Optional preview, changes or look returns a detached PIL image.
         A look compares with the parent by default, or shows the first canvas on its own."""
         self._idle()
@@ -793,6 +794,17 @@ class Canvas(Drawing):
             result = self.look(
                 size=size, since=since if since is not None else self._history[self.version].parent
             )
+        if path is None:
+            if self._live_path in self._file_versions:
+                super().save(self._live_path)
+            else:
+                from .projects import new_project
+
+                with new_project(name, agent) as destination:
+                    super().save(destination)
+            return self._live_path if feedback is None else result
+        if name is not None or agent is not None:
+            raise ValueError("choose an explicit path or a project name")
         super().save(path)
         return result
 

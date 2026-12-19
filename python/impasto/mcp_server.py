@@ -133,10 +133,13 @@ def build(root, *, full=False):
         box: list[int] | None = None,
         preset: str | None = None,
         ppi: int | None = None,
+        agent: str | None = None,
     ) -> dict[str, Any]:
-        """New .impasto (width,height in px or preset, see reference canvas) or techniques/name.json. No overwrite."""
+        """Title auto-files under the workspace and returns project. Or specify .impasto or techniques/name.json. No overwrite."""
         return with_crop(
-            files.create(project, width, height, actions, box=box, preset=preset, ppi=ppi)
+            files.create(
+                project, width, height, actions, box=box, preset=preset, ppi=ppi, agent=agent
+            )
         )
 
     @expose(annotations=read)
