@@ -128,6 +128,7 @@ class _Frame:
     pending: tuple | None
     packet: bytes | None = None
     sent: threading.Event | None = None
+    focus: tuple | None = None
 
     def header(self):
         if self.packet is not None:
@@ -151,6 +152,7 @@ class _Frame:
                 "source": self.source,
                 "layer": active.name[:100] if active else "",
                 "count": total,
+                "focus": self.focus,
             },
             ensure_ascii=False,
             separators=(",", ":"),
@@ -200,6 +202,32 @@ def _capture(doc, status, *, failed_base=None, appended=False):
             doc._live_preview = state
     else:
         state = record.state
+    # Locate a mark in this exact snapshot, never in a later mutable document.
+    # No pixel transfer or additional rendering is needed for the loupe.
+    focus = None
+    if pending:
+        _, _, pages, tail = pending
+        if tail or pages:
+            focus = (tail or pages[-1].ops)[-1].bbox
+    elif status == "preview" and layer:
+        focus = state.nodes[layer].blocks[-1].pages[-1].ops[-1].bbox
+    elif status in ("committed", "saved") and record.timing and record.parent:
+        prior = doc._history[record.parent].state.nodes
+        key = (
+            record.runs[-1][0]
+            if record.runs
+            else next(
+                (
+                    k
+                    for k, node in state.nodes.items()
+                    if node.count > (prior[k].count if k in prior else 0)
+                ),
+                None,
+            )
+        )
+        node = state.nodes.get(key)
+        if node and node.blocks and node.blocks[-1].pages:
+            focus = node.blocks[-1].pages[-1].ops[-1].bbox
     path = doc._live_path
     if doc._live_trial and status not in ("saved", "rollback", "failed"):
         status = "trial"
@@ -220,6 +248,7 @@ def _capture(doc, status, *, failed_base=None, appended=False):
         doc._live_source,
         layer,
         pending,
+        focus=focus,
     )
 
 
@@ -577,6 +606,7 @@ def demonstrate(doc, target, ops):
                 replace(
                     base,
                     layer=target.id,
+                    focus=ops[end - 1].bbox,
                     pending=(index, key, tuple(recording.sealed), tuple(recording.tail)),
                 )
             )

@@ -201,6 +201,7 @@ def test_old_compound_revision_without_order_stays_atomic(desk):
     result = call(desk, "timeline")
     assert result == {"count": 2, "marks": 1}
     final = call(desk, "frame", index=result["count"])
+    assert final["focus"] is None and final["size"] == doc.size
     assert final["label"] == "编辑"
     np.testing.assert_array_equal(rgba(final["image"]), doc.read())
     call(desk, "endReplay")

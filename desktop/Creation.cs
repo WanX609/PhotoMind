@@ -159,7 +159,7 @@ internal sealed partial class MainForm
         {
             var preview=task.Preview.Frame(body,task.File,out var pixels);
             SharePixels(pixels);
-            return Wire.Success(new {state=task.Run.State(),preview.version,preview.image,preview.count});
+            return Wire.Success(new {state=task.Run.State(),preview.version,preview.image,preview.count,preview.focus,preview.size});
         }
         if (cmd!="agentFinish" || !task.Run.Ended) return Wire.Failure("请先停止本轮创作。");
         painting=null;

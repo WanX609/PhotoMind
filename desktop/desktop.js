@@ -503,7 +503,7 @@ globalThis.photoMind=(()=>{
   let data
   try{data=await task}
   finally{if(pendingFrames.get(canvas)===task)pendingFrames.delete(canvas)}
-  if(valid())return data.label
+  if(valid()){canvas.mark=data.focus;canvas.extent=data.size;return data.label}
  }
  function galleryPlayer(tape,canvas){
   const worker=new Worker('replay-worker.js')

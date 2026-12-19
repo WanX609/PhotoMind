@@ -337,6 +337,7 @@ def ui():
         "samples.js",
         "icons.js",
         "tips.js",
+        "tracker.js",
         "creation.js",
         "desktop.js",
         "live.js",
@@ -351,6 +352,7 @@ def ui():
         copy(UI / file, WEB / file)
     for file in [
         "desktop.js",
+        "tracker.js",
         "creation.js",
         "tools.js",
         "tools.css",

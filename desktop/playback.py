@@ -258,6 +258,7 @@ class Timeline:
             self._recent.move_to_end(key)
             label, image = self._recent[key]
             return label, image.copy()
+        last = None
         if not index:
             image = Image.new("RGBA", self.size)
             label = "起稿"
@@ -278,6 +279,8 @@ class Timeline:
                 }.get(last.kind, "编辑")
             self._prepare(pos, step, state)
             image = Image.fromarray(pixels(self.renderer.draw(state), (0, 0, *self.size)))
+        image.info["focus"] = last.bbox if last else None
+        image.info["extent"] = self.size
         if max_side:
             image.thumbnail((max_side, max_side), Image.Resampling.BILINEAR)
         self._remember(key, label, image)

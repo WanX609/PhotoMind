@@ -569,7 +569,12 @@ class Studio:
             if not s.timeline or s.timeline.revision != s.doc.version:
                 raise ConflictError("回放已关闭，请重新打开")
             label, image = s.timeline.frame(body["index"])
-            return {"label": label, "image": image}
+            return {
+                "label": label,
+                "image": image,
+                "focus": image.info["focus"],
+                "size": image.info["extent"],
+            }
         if cmd == "historyFrame":
             return {"image": s.doc.image(revision=body["revision"], max_side=1152)}
         raise ValueError("未知的编辑请求")

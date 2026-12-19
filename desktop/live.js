@@ -151,6 +151,7 @@ globalThis.photoMindLive=(()=>{
   }
  }
  function reset(p){
+  if(p===current)photoMindTracker.clear()
   if(p.image){p.image.width=1;p.image.height=1}
   p.image=null;p.shot=null;p.version=0;p.paused=false;p.fit=true;p.dx=p.dy=0
  }
@@ -185,6 +186,7 @@ globalThis.photoMindLive=(()=>{
    view.replaceWith(image)
   }
   layout(p)
+  photoMindTracker.show($('#liveStage'),image,p.shot.focus,p.shot.size,!p.shot.focus)
  }
  function layout(p){
   const canvas=$('#liveImage'),stage=$('#liveStage')

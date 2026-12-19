@@ -111,6 +111,14 @@
   log.early=shot()
   verify(getComputedStyle($('#liveMode'),'::before').backgroundColor==='rgb(25, 139, 245)','blue live indicator')
   const liveCanvas=$('#liveImage')
+  const detail=$('#liveStage .followPanel')
+  verify(shot().focus?.length===4&&detail?.offsetWidth>160,'loupe geometry')
+  const right=detail.offsetLeft
+  detail.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))
+  verify(detail.offsetLeft<right&&read('followPosition'),'move loupe')
+  detail.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))
+  verify(detail.offsetLeft===right,'reset loupe')
+  await capture('follow')
   verify(shot().name==='码头'&&shot().source==='Python','SDK stream name')
   verify(!$('#liveSaved').hidden&&$('#liveMode').classList.contains('on'),'read-only preview and open saved')
   click('liveOne')
@@ -194,6 +202,8 @@
   await until(async()=> (await state()).selected===-1,'wait for CLI activity')
   const cliViewer=current
   connection('appearance')
+  verify($('#prefFollow').checked,'follow default')
+  $('#prefFollow').click()
   const mode=$('#prefLiveMode')
   verify(mode?.value==='follow','follow preference')
   mode.value='fast'
@@ -203,6 +213,7 @@
   verify(current===cliViewer&&current.live,'return to live drawing')
   await signal('cli')
   await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='234,113,71,255','short CLI process')
+  verify(!$('.followPanel')&&read('followDetail')==='0','disabled loupe should allocate nothing')
   const stream=shot().id
   await signal('cli-first')
   await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='35,94,162,255','CLI reconnect')
@@ -217,6 +228,8 @@
   verify(shot().count===log.saved.count+1&&current.image.width===1440,'cold CLI final image')
   log.cold=shot()
   connection('appearance')
+  verify(!$('#prefFollow').checked,'restore disabled loupe')
+  $('#prefFollow').click()
   verify($('#prefLiveMode').value==='fast','restore fast mode')
   $('#prefLiveMode').value='follow'
   $('#prefLiveMode').dispatchEvent(new Event('change'))

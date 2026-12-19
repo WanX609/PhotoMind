@@ -11,8 +11,15 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   p.cmd=text
   if(current===p&&$('#cmd'))$('#cmd').value=text
  }
+ function follow(p){
+  if(current!==p||!p.liveFrame)return
+  const stage=$('#viewport')
+  if(p.showOriginal)photoMindTracker.clear(stage)
+  else photoMindTracker.show(stage,p.liveFrame,p.liveFocus,p.liveSize||[p.w,p.h])
+ }
  function mount(p){
   if(current!==p||!p.native)return
+  follow(p)
   const bar=$('.agentbox')
   if(!bar)return
   let badge=bar.querySelector('.taskBadge')
@@ -157,7 +164,8 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
      p.liveFrame=data.image
      p.liveSerial=data.version
      p.liveCount=data.count
-     if(current===p){paint();renderStatus()}
+     p.liveFocus=data.focus;p.liveSize=data.size
+     if(current===p){paint();follow(p);renderStatus()}
     }
     if(state.ended)break
     const next=JSON.stringify(state)
@@ -188,6 +196,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    p.lastRun={title:'未写回工程',detail:e.message,recovery:true}
    if(current===p)toast('未写回工程，点任务状态查看副本。')
   }finally{
+   if(current===p)photoMindTracker.clear($('#viewport'))
    releaseFrame(p.liveFrame)
    Object.assign(p,{running:false,finishing:false,liveFrame:null,liveCount:0,showOriginal:false,runText:''})
    running=null
@@ -199,7 +208,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
  function handle(a,p){
   if(!p.native)return false
   if(a==='agentCompare'){
-   if(p.liveFrame){p.showOriginal=!p.showOriginal;paint();renderStatus()}
+   if(p.liveFrame){p.showOriginal=!p.showOriginal;paint();follow(p);renderStatus()}
    return true
   }
   if(a==='agentManual'){

@@ -20,7 +20,7 @@ internal sealed partial class LiveFeed
     private LiveFeed() { }
     public static LiveFeed PrivatePreview() => new();
 
-    public (long version,int[]? image,int count) Frame(JsonElement request,string file,out byte[]? pixels)
+    public (long version,int[]? image,int count,int[]? focus,int[]? size) Frame(JsonElement request,string file,out byte[]? pixels)
     {
         lock (gate)
         {
@@ -32,10 +32,10 @@ internal sealed partial class LiveFeed
                     string.Equals(last.Note.path,file,StringComparison.OrdinalIgnoreCase))
                 {
                     pixels=last.Pixels;
-                    return (last.Serial,last.Size,last.Note.count);
+                    return (last.Serial,last.Size,last.Note.count,last.Note.focus,last.Note.size);
                 }
             }
-            return (0,null,0);
+            return (0,null,0,null,null);
         }
     }
 

@@ -97,11 +97,15 @@ function visualSettings(modes){
   row('字体','用于菜单和界面文字。',select('uiFont','字体',Object.fromEntries(uiFonts.map(f=>[f,f])),read('uiFont')))+
   '<div class="uiReset"><button id="uiReset">恢复默认</button></div></div>'+
   (desktop?'<h3>实时绘画</h3>'+row('本机观看模式','跟随笔触会尽量展示落笔过程。快速预览合并连续更新，降低观看开销。',
-   select('prefLiveMode','本机观看模式',{follow:'跟随笔触',fast:'快速预览'},read('liveMode','follow'))):'')
+   select('prefLiveMode','本机观看模式',{follow:'跟随笔触',fast:'快速预览'},read('liveMode','follow')))+
+   `<label class="prefrow" title="实时绘画和逐笔回放时放大当前落笔区域。关闭后停止跟踪。">跟笔放大镜<input type="checkbox" id="prefFollow" ${read('followDetail','1')!=='0'?'checked':''}></label>`:'')
 }
 function bindVisualSettings(){
  const refresh=()=>{applyPalette();settingsPage()}
- if(desktop)$('#prefLiveMode').onchange=e=>save('liveMode',e.target.value)
+ if(desktop){
+  $('#prefLiveMode').onchange=e=>save('liveMode',e.target.value)
+  $('#prefFollow').onchange=e=>photoMindTracker.toggle(e.target.checked)
+ }
  $('#uiPreset').onchange=e=>{
   save(paletteKey(),palettes[e.target.value][document.documentElement.dataset.theme]);refresh()
  }
@@ -177,6 +181,7 @@ function thumbnail(p){
  p.cover=surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),p.native?p.frame:$('#art')).toDataURL('image/webp',.88)
 }
 function activate(p){
+ globalThis.photoMindTracker?.clear()
  if(gesture)$('#viewport')?.cancelGesture()
  historyObserver?.disconnect();historyObserver=null
  if(current?.layers && current!==p){desktop?.leaving(current);thumbnail(current)}
@@ -432,6 +437,9 @@ function replay(preferEdits=false,original=replays[current.sample]){
     if(Math.abs(i-(+counter.dataset.step||0))>1000)counter.value='定位中…'
     const label=await showMark(i,valid)
     if(!valid())return
+    const screen=canvas.parentElement
+    if(i)globalThis.photoMindTracker?.show(screen,canvas,canvas.mark,canvas.extent||[p.w,p.h],!original.native)
+    else globalThis.photoMindTracker?.clear(screen)
     counter.dataset.step=i
     counter.value=label+'  '+i+' / '+seek.max
    }catch(error){if(valid()){console.error(error);player.close();toast('逐笔回放读取失败')}return}
@@ -440,6 +448,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
     try{await desktop.historyFrame(p,canvas,p.history[i].revision,valid)}catch(e){if(valid()){player.close();toast(e.message)}return}
     if(!valid())return
    }else paint(p.history[i],canvas)
+   globalThis.photoMindTracker?.clear(canvas.parentElement)
    counter.value=(i+1)+' / '+p.history.length
   }
   canvas.style.setProperty('--aspect',canvas.width/canvas.height)
@@ -474,7 +483,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
    e.preventDefault();step(e.key==='ArrowRight'?1:-1)
   }
  }
- player.onclose=()=>{pause();token++;resize.disconnect();player.remove();showMark?.dispose?.();canvas.width=canvas.height=1;if(original?.native)desktop.endReplay(p)}
+ player.onclose=()=>{globalThis.photoMindTracker?.clear(canvas.parentElement);pause();token++;resize.disconnect();player.remove();showMark?.dispose?.();canvas.width=canvas.height=1;if(original?.native)desktop.endReplay(p)}
  if(edits&&(preferEdits||!original))track.value='edits'
  player.showModal();start()
 }

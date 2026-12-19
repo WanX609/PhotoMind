@@ -10,7 +10,7 @@ namespace PhotoMind;
 internal sealed partial class LiveFeed : IDisposable
 {
     private sealed record Notice(string key, long seq, int[] size, string revision, string status,
-        string label, string path, bool saved, string source, string layer, int count, bool canStep=false);
+        string label, string path, bool saved, string source, string layer, int count, bool canStep=false, int[]? focus=null);
     private sealed class Row(int id, long client, Notice note)
     {
         internal readonly int Id=id;
@@ -93,7 +93,7 @@ internal sealed partial class LiveFeed : IDisposable
         var n = JsonSerializer.Deserialize<Notice>(raw) ?? throw new InvalidDataException();
         static bool Identifier(string? value) => value is {Length:32} && value.All(char.IsAsciiHexDigit);
         if (!Identifier(n.key) || !Identifier(n.revision) || n.seq<1 || n.count<0 ||
-            n.size is not [>0 and <=100000,>0 and <=100000] ||
+            n.focus is {Length: not 4} || n.size is not [>0 and <=100000,>0 and <=100000] ||
             n.label is not { Length:<=240 } || n.layer is not { Length:<=200 } ||
             n.path is not { Length:<8192 } ||
             n.source is not ("MCP" or "Python" or "CLI") ||
@@ -202,7 +202,7 @@ internal sealed partial class LiveFeed : IDisposable
     }
 
     private static object Info(Row row, Notice n) => new {
-        id=row.Id,n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,
+        id=row.Id,n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,n.focus,
         name=n.path.Length>0 ? Path.GetFileNameWithoutExtension(n.path) : "未命名画布",
         path=n.path, saved=n.saved, connected=row.Client!=0, failed=row.Failed,
         age=Math.Max(0,(Environment.TickCount64-row.Changed)/1000)

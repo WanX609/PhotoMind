@@ -344,6 +344,10 @@ def test_follow_strokes_never_waits_for_viewer(monkeypatch):
         frames = [frame for _, frame in sender.samples]
         assert [header(frame)["count"] for frame in frames] == list(range(2, 10))
         assert len({rgba(frame) for frame in frames}) == 8
+        for frame, path in zip(frames, paths, strict=True):
+            left, top, right, bottom = header(frame)["focus"]
+            assert (left + right) / 2 == path[0][0] and top <= 3 and bottom >= 28
+    assert header(sender.frames[c._doc_id])["focus"] == header(frames[-1])["focus"]
     assert rgba(frames[-1]) == rgba(sender.frames[c._doc_id])
     c.undo()
     assert c.version == before

@@ -172,3 +172,17 @@
 .agentRunning #viewport {cursor:grab!important}
 .agentRunning #cursor {display:none}
 .desktop .tab.painting::before {content:"";background:var(--accent);width:6px;height:6px;flex-shrink:0;border-radius:50%}
+
+.screen { position:relative }
+.followPanel {
+ position:absolute; z-index:5; width:min(clamp(180px,22%,260px),calc(100% - 24px));
+ background:var(--panel);color:var(--text);border:1px solid var(--outline);border-radius:9px;
+ box-shadow:0 3px 16px #0003;overflow:hidden;touch-action:none;cursor:grab;user-select:none
+}
+.followPanel:active { cursor:grabbing }
+.followPanel:focus-visible { outline:2px solid var(--accent) }
+.followPanel header { display:flex;align-items:center;gap:7px;font-size:12px;height:32px;padding:0 10px;white-space:nowrap }
+.followPanel .followMap { width:24px;height:15px;position:relative;border:1px solid var(--outline);border-radius:2px }
+.followMap i { position:absolute;border-radius:100%;width:6px;height:6px;transform:translate(-50%,-50%);background:var(--accent);box-shadow:0 0 0 1px var(--panel) }
+.followLocation { margin-left:auto;color:var(--soft);font-variant-numeric:tabular-nums;font-size:11px }
+.followPanel canvas.checker { display:block;width:100%;height:auto;box-shadow:none;pointer-events:none }
