@@ -15,7 +15,7 @@ from importlib.metadata import distribution
 from pathlib import Path
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 # Asset construction is not an external painting session.
 os.environ["IMPASTO_LIVE"] = "0"
@@ -140,7 +140,7 @@ def cache_stdlib(files):
         tempfile.TemporaryDirectory() as tmp,
     ):
         sources = set(out.namelist())
-        for path in sorted(set(map(Path, files))):
+        for path in files:
             if not path.is_relative_to(archive):
                 continue
             rel = path.relative_to(archive).as_posix()
@@ -154,7 +154,18 @@ def cache_stdlib(files):
                 doraise=True,
                 invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH,
             )
-            out.write(binary_file, rel + "c")
+            entry = ZipInfo(rel + "c", date_time=out.getinfo(rel).date_time)
+            out.writestr(entry, Path(binary_file).read_bytes(), ZIP_DEFLATED, compresslevel=2)
+
+
+def cache_module(path):
+    """Keep unique build directories out of bytecode and incremental updates."""
+    py_compile.compile(
+        str(path),
+        dfile=path.relative_to(RUNTIME).as_posix(),
+        doraise=True,
+        invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH,
+    )
 
 
 def engine(*, fresh):
@@ -178,17 +189,14 @@ def engine(*, fresh):
     # Cache our mutable files with source hashes, even across same-second --fast builds.
     for folder in ("impasto", "desktop"):
         for path in (RUNTIME / folder).rglob("*.py"):
-            py_compile.compile(
-                str(path),
-                dfile=path.relative_to(RUNTIME).as_posix(),
-                doraise=True,
-                invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH,
-            )
-    # The installed app still runs with -B. Only this build step writes dependency caches.
+            cache_module(path)
+    # Discover dependencies without letting CPython embed the staging path.
+    # Fast builds reuse the same dependency environment.
     loaded = subprocess.check_output(
         [
             RUNTIME / "python.exe",
             "-I",
+            "-B",
             "-X",
             "utf8",
             "-c",
@@ -202,7 +210,11 @@ def engine(*, fresh):
         cwd=OUT,
     )
     if fresh:
-        cache_stdlib(json.loads(loaded))
+        startup = sorted(set(map(Path, json.loads(loaded))))
+        for path in startup:
+            if path.suffix == ".py" and path.is_relative_to(RUNTIME / "packages"):
+                cache_module(path)
+        cache_stdlib(startup)
 
 
 def assets(refresh):
