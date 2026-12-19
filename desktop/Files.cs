@@ -226,7 +226,7 @@ internal sealed partial class MainForm
         }
         if (cmd=="close") { paths.Remove(doc); transientOutputs.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc); }
         // No path from page data is forwarded as a filesystem argument.
-        if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or
+        if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or "versionPage" or "versionCopy" or
             "videoInfo" or
             "recoveryState" or "warm" or "sync" or "preflight" or "status" or "reload" or "edit" or "navigate" or
             "toolCatalog" or "toolTargets" or "inspectTool" or "prepareTool" or

@@ -392,6 +392,7 @@ def deliver(doc, folder, *, policy="strict", proof=False, psd_depth=None):
     """Publish a PSD, its exact reference render and editable history as one new folder."""
     snapshot = doc.draft()
     snapshot._choices = doc._choices.copy()
+    snapshot._version_names = doc._version_names.copy()
     plan = Plan(doc, "psd", doc.version, None, policy, None, proof, psd_depth)
     return publish_delivery(plan, snapshot, folder)
 

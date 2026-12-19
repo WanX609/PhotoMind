@@ -67,6 +67,12 @@ Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mod
 
 在画布指令栏直接查看 Agent 和模型。模型随客户端分别记住，选「默认模型」可交还给客户端。[Codex](https://developers.openai.com/codex/app-server/) 与 [Antigravity](https://antigravity.google/docs/cli/reference/?app=antigravity) 可点「获取模型」更新列表，查询不发送工程。Claude Code 可选 [模型别名](https://code.claude.com/docs/en/model-config) 或手填 ID。Codex 在画布内启动或恢复会话时会传入模型，本机外部命令行启动通过 `--model` 指定。通过 Cursor、DeepSeek Harness 等手动交接时，请在对应客户端选择模型。画布只显示 Agent 名称，设置中也会说明在哪里选择。已开始的创作沿用当轮模型。
 
+## 持续改稿
+
+打开右侧「历史记录」，点一行可在当前分支内前后移动。点行末的「···」或底部「全部版本」可以浏览所有分支，拖动中间分隔线比较两个画面。每页按需取 60 个版本。可给一稿起名，下一次保存时写入原生工程。命名不添加笔画或撤销步骤。点「从此版本创建副本」会另开标签，点「恢复为新版本」会保留现有历史。
+
+Agent 在本机完成一次可识别的改稿后，历史面板可以直接比较本轮前后的画面。已保存工程还会在本机记住缩放、画布位置和选中图层，移动文件或改变尺寸时可能重新适应窗口。
+
 ## 实时绘画
 
 从顶部「实时绘画」进入。观看标签只读，收到新画面时不会抢走当前标签的焦点。交互参考了 [Miro 的跟随功能](https://help.miro.com/hc/en-us/articles/360013358479-Attention-management) 和 [Visual Studio Live Share 的主动跟随](https://learn.microsoft.com/en-us/visualstudio/liveshare/use/coedit-follow-focus-visual-studio)。在 PhotoMind 里放大、平移仍能继续观看。

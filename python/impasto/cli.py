@@ -235,6 +235,10 @@ def parser():
         action.add_argument("--base", help="required revision unless included in JSON")
         action.add_argument("--label", help="history or batch name")
         payload(action)
+    naming = command("name-version", "name a historical revision without adding a painting step")
+    naming.add_argument("revision")
+    naming.add_argument("name", help="display name, or an empty string to remove it")
+    naming.add_argument("--base", required=True)
     for name in ("undo", "redo", "restore"):
         nav = command(name, f"{name} the saved project using an expected head revision")
         nav.add_argument("--base", required=True)
@@ -447,6 +451,7 @@ def invoke(command, args):
         "find": ws.find,
         "inspect": ws.inspect,
         "history": ws.history,
+        "name-version": ws.name_version,
         "sample": ws.sample,
         "diff": ws.changes,
         "probe": ws.probe,

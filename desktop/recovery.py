@@ -20,6 +20,7 @@ def frozen(doc):
         _doc_id=doc._doc_id,
         _history=doc._history.copy(),
         _choices=doc._choices.copy(),
+        _version_names=doc._version_names.copy(),
         _redo=doc._redo.copy(),
         _renderer=SimpleNamespace(size=doc._renderer.size),
         _file_versions={},

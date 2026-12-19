@@ -128,6 +128,12 @@ apply 支持动作 `{"op":"impasto","path":[[16,22],[80,30]],"color":"#b45624","
 
 如希望 Agent 在开始时看到少量绘画建议，可单独提供[可选 Skill](../extras/impasto-paint/SKILL.md)。它只列出常用入口，安装包不会向客户端写入提示或配置。
 
+## 给长期改稿留名字
+
+`doc.name_version(doc.version, "第一稿")` 给已提交的版本命名，随后正常保存。CLI 可用 `impasto name-version "画.photomind" 版本ID "第一稿" --base 当前ID`。清空名称即可移除。原操作名、笔触时间、撤销栈和版本 ID 都不改变，`history` 在有名字时额外返回 `name`。
+
+`doc.fork(版本ID)` 从旧稿创建独立工程，保留到该稿为止的图层和历史，需另选文件保存。`doc.restore(版本ID)` 在当前分支末尾追加一次恢复，可撤销，保留之后的改稿。
+
 ## 命令行入门
 
 连续改稿时，`impasto review art.photomind compare.png REV1 REV2 HEAD --size 320` 将 2 到 6 个版本按顺序排成一张图。REV1 和 REV2 替换为历史记录里的版本 ID，HEAD 指当前稿。可加 `--box 0 0 300 200`。MCP 调用 `review` 传同样的 `revisions` 列表。把整张图的横坐标减去对应的 `panels[i].left`，再使用该项的 `frame` 取色或落笔。历史稿的坐标框不能直接改写当前稿。

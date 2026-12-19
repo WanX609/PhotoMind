@@ -113,6 +113,7 @@ class Document:
         self._redo = []
         self._requests = {}
         self._choices = {}
+        self._version_names: dict[str, str] = {}
         self._selection = None
         self._in_edit = False
         self._pending = None
@@ -340,6 +341,41 @@ class Document:
             raise IndexError("no redo available")
         return self._move_history(self._redo[-1], self._redo[:-1])
 
+    @staticmethod
+    def _version_title(value: str) -> str:
+        if not isinstance(value, str) or not value.isprintable() or len(value) > 80:
+            raise ValueError("a version name must be a single line up to 80 characters")
+        return value.strip()
+
+    def name_version(self, revision: str, name: str) -> None:
+        """Name an existing version without editing its operation, time, or undo stack.
+
+        Save normally to persist the name. An empty string removes it.
+        """
+        self._idle()
+        self._writable()
+        if revision not in self._history:
+            raise KeyError("unknown revision")
+        title = self._version_title(name)
+        previous = self._version_names
+        if previous.get(revision, "") == title:
+            return
+        self._version_names = previous.copy()
+        if title:
+            self._version_names[revision] = title
+        else:
+            self._version_names.pop(revision)
+        try:
+            if self._auto:
+                self.save(self._auto)
+        except BaseException:
+            self._version_names = previous
+            raise
+
+    def version_title(self, revision: str) -> str:
+        """Display title, falling back to the original operation label."""
+        return self._version_names.get(revision, self._history[revision].label)
+
     def restore(self, revision: str) -> str:
         """Make a historical state current in a new commit, retaining its successors."""
         self._idle()
@@ -371,6 +407,7 @@ class Document:
                 "id": r.id,
                 "parent": r.parent,
                 "label": r.label,
+                **({"name": self._version_names[r.id]} if r.id in self._version_names else {}),
                 "time": r.created,
                 "current": r.id == self.version,
                 "restored_from": r.restored_from,
@@ -822,7 +859,8 @@ class Document:
                 self._writable()
                 self._live_path = save(self, Path(path))
                 self._live_saved = self.version
-                self._live_saved_at = time.time_ns() // 1_000_000
+                if live._ENABLED:
+                    self._live_saved_at = int(datetime.now(timezone.utc).timestamp() * 1000)
                 self._live_trial = False
                 if permission:
                     # A preview failure cannot invalidate a completed save.

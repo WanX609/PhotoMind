@@ -192,6 +192,17 @@ class Session:
         self.trial = None
         self.timeline = None
 
+    @property
+    def saved(self):
+        # A title changes the manifest only. It must protect the file on close
+        # without adding a fake drawing step or disturbing redo.
+        return self._saved if self._saved_names == self.doc._version_names else None
+
+    @saved.setter
+    def saved(self, version):
+        self._saved = version
+        self._saved_names = self.doc._version_names
+
     def updated(self, doc):
         """Share verified pages, raster caches and unchanged thumbnails across a disk edit."""
         other = Session(doc, self.path)
@@ -233,7 +244,7 @@ class Session:
             chain = branch(doc)
             history = {
                 "history": [
-                    {"label": doc._history[k].label, "revision": k} for k in chain + doc._redo[::-1]
+                    {"label": doc.version_title(k), "revision": k} for k in chain + doc._redo[::-1]
                 ],
                 "index": len(chain) - 1,
             }
@@ -251,6 +262,7 @@ class Session:
             "active": doc.active,
             **history,
             "initial": self.initial,
+            "versionCount": len(doc._history),
             **self.info(),
         }
 
@@ -353,6 +365,33 @@ class Session:
         self.trial = None
         return self.display(box, paint=paint, parent=body["base"]) | {"select": select}
 
+    def version_page(self, body):
+        doc = self.doc
+        start = body.get("offset", 0)
+        if focus := body.get("focus"):
+            if focus not in doc._history:
+                raise ValueError("所选版本已不在该工程中")
+            at = next(i for i, k in enumerate(reversed(doc._history)) if k == focus)
+            start = (at // 60) * 60
+        if type(start) is not int or not 0 <= start <= len(doc._history):
+            raise ValueError("无效的版本页")
+        keys = islice(reversed(doc._history), start, start + 60)
+        return {
+            "total": len(doc._history),
+            "offset": start,
+            "items": [
+                {
+                    "revision": key,
+                    "title": doc.version_title(key),
+                    "name": doc._version_names.get(key),
+                    "time": doc._history[key].created,
+                    "count": len(doc._history) - start - i,
+                    "size": doc._size_at(key),
+                }
+                for i, key in enumerate(keys)
+            ],
+        }
+
     def navigate(self, body):
         doc = self.doc
         key = body["revision"]
@@ -361,12 +400,15 @@ class Session:
             _dimensions(*doc._size_at(key))
             if doc._size_at(key) != doc.size:
                 self.thumbs.clear()
-        if key in ids:
-            while doc.version != key:
-                doc.undo()
-        elif key in doc._redo:
-            while doc.version != key:
-                doc.redo()
+        mode = body.get("mode", "jump")
+        if mode == "name":
+            doc.name_version(key, body["name"])
+            return self.metadata()
+        if mode == "restore" and key in doc._history:
+            doc.restore(key)
+        elif mode == "jump" and (key in ids or key in doc._redo):
+            full = ids + doc._redo[::-1]
+            doc._move_history(key, full[full.index(key) + 1 :][::-1])
         else:
             raise ConflictError("所选历史已不在当前分支")
         self.trial = None
@@ -501,7 +543,7 @@ class Studio:
             return self.recovery.state(key) if self.recovery else {}
         result = self._request(cmd, key, body, path)
         if self.recovery:
-            if cmd in ("edit", "adopt", "navigate", "paste", "copyRegion"):
+            if cmd in ("edit", "adopt", "navigate", "paste", "copyRegion", "versionCopy"):
                 self.recovery.changed(key, self.sessions[key], (body or {}).get("title"))
             elif cmd in ("close", "save", "agentSave"):
                 self.recovery.release(key)
@@ -597,6 +639,14 @@ class Studio:
             }
         if cmd == "paste":
             result = self._register(key, _from_image(_decode(body["image"])))
+            self.sessions[key].saved = result["saved"] = None
+            return result
+        if cmd == "versionCopy":
+            original = self.sessions[body["source"]].doc
+            if key in self.sessions or body["base"] != original.version:
+                raise ConflictError("工程已变化，请重新选择版本")
+            _dimensions(*original._size_at(body["revision"]))
+            result = self._register(key, original.fork(body["revision"]))
             self.sessions[key].saved = result["saved"] = None
             return result
         if cmd == "copyRegion":
@@ -757,6 +807,8 @@ class Studio:
                 "focus": image.info["focus"],
                 "size": image.info["extent"],
             }
+        if cmd == "versionPage":
+            return s.version_page(body)
         if cmd == "historyFrame":
             return {"image": s.doc.image(revision=body["revision"], max_side=1152)}
         raise ValueError("未知的编辑请求")

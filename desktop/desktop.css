@@ -314,3 +314,41 @@
 #liveInfo {color:var(--soft);font-size:12px;white-space:nowrap;min-width:0}
 #liveInfo:disabled {opacity:1}
 .pathText {min-height:76px;resize:vertical;overflow-wrap:anywhere}
+
+/* One comparison surface, two full frames only while the dialog is open. */
+dialog:has(.versions){width:min(1120px,94vw);padding:18px 22px}
+.versions{display:grid;grid-template-columns:clamp(208px,24%,264px) minmax(0,1fr);height:min(calc(90dvh - 136px),700px);gap:18px}
+.versions aside{min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--line);padding-right:12px}
+.versionPages{padding:0 0 8px 8px}
+.versionPages button{font-size:19px;padding:0;width:30px;line-height:28px}
+.versionItems{min-height:0;overflow:auto;overscroll-behavior:contain}
+.versionItems button{display:block;text-align:left;width:100%;padding:10px 12px}
+.versionItems button[aria-pressed=true]{background:var(--active);color:var(--white)}
+.versionItems button[aria-pressed=true] b{font-weight:600}
+.versionItems b{font-weight:400;display:block}
+.versionItems small,.versions section small,.compareLegend{display:block;margin-top:4px;color:var(--soft);font-size:11px;font-variant-numeric:tabular-nums}
+.versions section{min-width:0;display:flex;flex-direction:column}
+.versionTitle{padding-bottom:9px;gap:6px}
+.versionTitle input{min-width:0;flex:0 1 320px;padding:6px 10px;background:var(--field);border-radius:5px;color:var(--text)}
+.versionTitle input::placeholder{color:var(--soft)}
+.versionTitle small{white-space:nowrap}
+.compareStage{flex:1;position:relative;overflow:hidden;border-radius:4px;background:var(--stage)}
+.compareStage canvas,.compareStage input{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}
+.compareStage canvas{background:var(--stage)}
+.compareStage .before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.compareStage input{opacity:0;cursor:ew-resize}
+.compareStage:focus-within{outline:2px solid var(--accent)}
+.compareStage .divider{position:absolute;top:0;bottom:0;left:var(--split);width:1px;background:#fff9;box-shadow:0 0 1px #0009}
+.compareStage .divider:after{content:"‹  ›";position:absolute;left:0;top:50%;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--outline);border-radius:30px;text-align:center;width:29px;line-height:29px;font-size:18px;box-shadow:0 2px 6px var(--shadow)}
+.compareStage:is(.pending,.single) :is(.divider,input){display:none}
+.compareStage .notice:not(:empty){position:absolute;left:10px;bottom:10px;padding:4px 8px;background:var(--surface);border-radius:5px;font-size:12px}
+.versions .compareLegend{display:flex;font-size:12px;gap:8px}
+@media(max-height:590px){
+ dialog:has(.versions){padding:14px 17px;max-height:96dvh}
+ dialog:has(.versions) .bar{margin-bottom:10px;font-size:15px}
+ dialog:has(.versions) .actions{margin-top:12px}
+ .versions{height:calc(96dvh - 108px);grid-template-columns:195px minmax(0,1fr);gap:13px}
+ .versionItems button{padding:6px 7px}
+}
+.compareLegend span{max-width:48%}
+.versionActions span{font-size:12px;color:var(--soft);user-select:text}

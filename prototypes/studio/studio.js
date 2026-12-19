@@ -778,6 +778,7 @@ function updateZoom(p,v){
  if(button&&button.textContent!==text)button.textContent=text
 }
 function positionArt(p,v){
+ if(p.native)desktop.views.changed(p)
  p.left=(v.bounds.width-p.w*p.zoom)/2+p.dx;p.top=(v.bounds.height-p.h*p.zoom)/2+p.dy
  place($('#art'),p.left,p.top,p.zoom*p.w,p.zoom*p.h)
  positionSelection(p)
@@ -815,7 +816,9 @@ function drawThumb(canvas,layer,p){
  ctx.drawImage(layer.c,(82-p.w*scale)/2,(60-p.h*scale)/2,p.w*scale,p.h*scale)
 }
 function historyRow(p,i){
- return `<button class="historyrow ${i===p.index?'selected':''}" data-act="jump:${i}"><small>${pad(i+1)}</small><span class="cut">${esc(p.history[i].label)}</span></button>`
+ const step=p.history[i]
+ return `<div class="historyrow ${i===p.index?'selected':''}"><button data-act="jump:${i}" title="${esc(step.label)}"><small>${pad(i+1)}</small><span class="cut">${esc(step.label)}</span></button>
+  ${p.native?'<button data-act="versions:'+step.revision+'" title="命名、比较或从此处创建副本" aria-label="版本选项">···</button>':''}</div>`
 }
 function scrollHistory(p,container,top){
  const row=36,total=p.history.length
@@ -840,12 +843,13 @@ function scrollHistory(p,container,top){
 }
 let historyObserver
 function renderLayers(){
+ if(current.native)desktop.views.changed(current)
  historyObserver?.disconnect();historyObserver=null
  const p=current,l=selected(),history=pane==='history',scroll=$('.stack')?.scrollTop||0
  const windowed=history&&p.native&&p.history.length>120
  $('#layers').innerHTML=`<div class="tabs2"><button data-act="layers" class="${active(!history)}">图层</button><button data-act="history" class="${active(history)}">历史记录</button><i class="spacer"></i>
  ${history?btn('play:edits','play',p.native?'回放工程历史':'回放本次编辑','square',15):btn('add','plus','新建图层','square',17)}</div>`+
- (history?`<div class="stack">${windowed?'':p.history.map((_,i)=>historyRow(p,i)).join('')}</div><div class="panelFoot"><small>${p.native?'当前分支':'仅本次编辑'} · ${p.history.length} 步</small>${btn('undo','undo','撤销')+btn('redo','redo','重做')}</div>`:
+ (history?`<div class="stack">${windowed?'':p.history.map((_,i)=>historyRow(p,i)).join('')}</div><div class="panelFoot">${p.native?'<button class="allVersions" data-act="versions">全部版本 · '+(p.versionCount||p.history.length)+'</button>'+(p.lastAgentChange?btn('compareAgent','history','比较本轮改稿前后'):''):'<small>仅本次编辑 · '+p.history.length+' 步</small>'}${btn('undo','undo','撤销')+btn('redo','redo','重做')}</div>`:
  `<div class="layerHead"><select aria-label="混合模式" id="mode" ${l.locked?'disabled':''}>${Object.entries(blend).map(([k,name])=>`<option value="${k}" ${k===l.mode?'selected':''}>${name}</option>`).join('')}</select>
  <label>不透明度<input id="opacity" type="number" value="${l.alpha}" min="0" max="100" ${l.locked?'disabled':''}>%</label></div>
  <div class="stack">${p.layers.slice().reverse().map(a=>`<div class="layer ${a.id===p.sel?'selected':''} ${a.visible?'':'dim'}" data-layer="${a.id}" draggable="true">${btn('eye:'+a.id,a.visible?'eye':'off',a.visible?'隐藏图层':'显示图层','square',16)}

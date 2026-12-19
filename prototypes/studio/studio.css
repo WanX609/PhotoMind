@@ -245,7 +245,10 @@ dialog .tabs2{margin-bottom:16px}
 .layer .cut{flex:1}
 .panelFoot{height:39px;border-top:1px solid var(--line);padding:0 9px;gap:6px;justify-content:flex-end;flex:none}
 .panelFoot small{margin-right:auto;font-size:11px}
-.historyrow{display:flex;margin:4px 6px;gap:11px;padding:8px;justify-content:flex-start;width:calc(100% - 12px);font-size:12px}
+.historyrow{display:flex;margin:4px 6px;align-items:center;border-radius:5px;height:32px;font-size:12px}
+.historyrow>button:first-child{min-width:0;flex:1;justify-content:flex-start;gap:11px;color:inherit;padding:6px 8px}
+.historyrow>button+button{font-weight:700;letter-spacing:1px;height:24px;margin-right:4px;color:var(--soft)}
+.panelFoot .allVersions{margin-right:auto;padding:5px 4px;font-size:12px}
 .historyrow small{font:11px Consolas,monospace}
 .editor.focus{grid-template-columns:0 1fr 0;grid-template-rows:0 1fr 27px}
 .focus .options,.focus .rail,.focus .agentbox,.focus #side{visibility:hidden;height:0;padding:0;margin:0}

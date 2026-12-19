@@ -450,6 +450,7 @@ def _publish(db, doc, token, indices):
             "count": len(doc._history),
             **indices,
             **({"choices": list(doc._choices.items())} if doc._choices else {}),
+            **({"version_names": doc._version_names} if doc._version_names else {}),
         }
     )
     db.execute(
@@ -594,6 +595,7 @@ def read_continuation(doc, source: Path, target: Path, **options):
         or next(iter(doc._history.values())).state.size
         != next(iter(candidate._history.values())).state.size
         or doc._choices != candidate._choices
+        or any(doc._version_names.get(k) != candidate._version_names.get(k) for k in doc._history)
     ):
         raise ConflictError("工作副本已被替换，原工程保持不变")
     with (
@@ -681,6 +683,13 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
             raise ValueError("paint order for unknown revision")
         if len(doc._history) != m["count"] or m["head"] not in doc._history:
             raise ValueError("incomplete history")
+        names = m.get("version_names", {})
+        if not isinstance(names, dict) or any(
+            key not in doc._history or not text or doc._version_title(text) != text
+            for key, text in names.items()
+        ):
+            raise ValueError("invalid version names")
+        doc._version_names = names
         if "choices" in m:
             from .trials import load_choices
 

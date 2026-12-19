@@ -19,7 +19,7 @@ globalThis.photoMind=(()=>{
  const printError=e=>toast(e.message||String(e))
  const idle=p=>!p.pending&&!p.loading&&!p.checking&&!p.replaying&&!gesture
  function send(cmd,p,body={},file=null,pixelTarget=null){
-  if(p&&['edit','adopt','navigate','paste','copyRegion'].includes(cmd))body={title:p.name,...body}
+  if(p&&['edit','adopt','navigate','paste','copyRegion','versionCopy'].includes(cmd))body={title:p.name,...body}
   const id=++counter,packet={id,cmd,doc:p?.id||0,body:{base:p?.revision,...body}}
   return new Promise((resolve,reject)=>{
    waiting.set(id,{resolve,reject,pixelTarget})
@@ -213,7 +213,7 @@ globalThis.photoMind=(()=>{
    data.history=p.history
   }
   Object.assign(p,{w,h,ppi:data.ppi||72,layers,sel:selected.id,path:data.path,index:data.index,history:data.history,
-   revision:data.revision,saved:data.saved,initial:data.initial})
+   revision:data.revision,saved:data.saved,initial:data.initial,versionCount:data.versionCount})
   protection.check(p)
  }
  function repaint(p){
@@ -279,6 +279,7 @@ globalThis.photoMind=(()=>{
    })
    if(!data)return
    p.cover=options.sample!=null?samples[options.sample].thumb:''
+   views.restore(p)
    tabs.push(p)
    // Synchronize before any queued native edit. Other tabs stay interactive.
    if(p.loading)p.queue=loadOriginal(p)
@@ -520,6 +521,7 @@ globalThis.photoMind=(()=>{
   }
   if(p.panel)hidePanel(p)
   const at=tabs.indexOf(p)
+  views.keep(p)
   clearTimeout(p.protectTimer)
   p.closed=true;tabs.splice(at,1)
   if(opened.includes(p))opened.splice(opened.indexOf(p),1)
@@ -529,6 +531,7 @@ globalThis.photoMind=(()=>{
   releaseFrame(p.frame);p.frame=null;p.layers=null
  }
  function leaving(p){
+  views.keep(p)
   if(!p.panel)return
   // Keep just the form, not the previous editor DOM, while this tab is hidden.
   p.panel.scrollOffset=p.panel.querySelector('#techBody').scrollTop
@@ -781,6 +784,8 @@ globalThis.photoMind=(()=>{
   p.checking=true
   try{
    const data=await send('reload',p)
+   if(data.revision!==p.revision&&data.history.some(h=>h.revision===p.revision))
+    p.lastAgentChange=[p.revision,data.revision]
    await display(p,data)
    p.external=false;p.rect=null
    repaint(p)
@@ -845,7 +850,8 @@ globalThis.photoMind=(()=>{
   }
   const title=p.path.split(/[\\/]/).at(-1)
   const layer=p.layers.find(l=>l.id===p.sel)
-  const view={project:title,revision:p.revision}
+  const view={project:title,revision:p.revision,size:[p.w,p.h]}
+  if(p.history[p.index]?.label)view.version=p.history[p.index].label.slice(0,80)
   if(p.rect)view.box=clip(p)
   const guide=read('guide',baseGuide).trim()
   const context=['PhotoMind '+JSON.stringify(view),
@@ -1247,6 +1253,13 @@ globalThis.photoMind=(()=>{
    return true
   }
   if(!p.native)return false
+  if(a==='versions'||a==='compareAgent'){
+   if(!idle(p)||p.panel||p.running||p.preparing){toast('请先结束当前操作');return true}
+   import('./versions.js').then(({browse})=>{
+    if(p===current&&!p.closed)browse(p,{send,historyFrame,mutate,open,releaseFrame},arg,a==='compareAgent')
+   }).catch(printError)
+   return true
+  }
   if(p.accepting&&!['scale','fit','in','out'].includes(a))return true
   if(a==='cancelTrial'){hidePanel(p);return true}
   if(p.panel&&['side','focus','clear'].includes(a)){hidePanel(p);return true}
@@ -1423,7 +1436,8 @@ globalThis.photoMind=(()=>{
  const protection=createProtection({send,open,saveProject,hidePanel,port,busy:()=>desktop.inFlight()})
  const output=createExportUI({send,formatExport:exportFile,videoStart,getItems:()=>shelf.items})
  const library=createLibrary({send,updateRecent})
- return {creation,updates,plugins,protection,library,output,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
+ const views=createViews()
+ return {creation,updates,plugins,protection,library,output,views,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,refreshRecents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   get exportingVideo(){return !!movieJob},

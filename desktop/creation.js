@@ -187,6 +187,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   try{
    const data=await send('agentFinish',p)
    if(data.changed){
+    p.lastAgentChange=[p.revision,data.revision]
     await display(p,data)
     p.rect=null;p.external=false
    }

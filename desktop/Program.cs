@@ -259,7 +259,7 @@ internal sealed partial class MainForm : Form
                     Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");
                 return;
             }
-            if (cmd is "new" or "open" or "liveOpen" or "liveFork" or "recoveryOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion")
+            if (cmd is "new" or "open" or "liveOpen" or "liveFork" or "recoveryOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion" or "versionCopy")
             {
                 idleTicket++;
                 Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;

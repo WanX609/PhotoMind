@@ -670,7 +670,7 @@ class Workspace:
             raise ValueError("recent must be in 0..32")
         if recent:
             result["recent"] = [
-                {"revision": key, "label": doc._history[key].label}
+                {"revision": key, "label": doc.version_title(key)}
                 for key in doc.recent_versions(recent)
             ]
         if tags:
@@ -1104,6 +1104,14 @@ class Workspace:
         _page(limit)
         doc = self.open(project)
         return {"revision": doc.version, "history": doc.history(limit)}
+
+    def name_version(self, project, revision, name, base):
+        path = self.path(project)
+        doc = self._open(path)
+        _require_head(doc, base)
+        doc.name_version(revision, name)
+        doc.save(path)
+        return {"revision": doc.version, "named": revision, "title": doc.version_title(revision)}
 
     def navigate(self, project, action, base, *, revision=None, box=None):
         path = self.path(project)

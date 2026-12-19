@@ -831,10 +831,31 @@ class Canvas(Drawing):
         copy._history = self._history.copy()
         copy._redo = self._redo.copy()
         copy._requests = self._requests.copy()
+        copy._version_names = self._version_names.copy()
         # Renderer copies tiles on first write and never mutates a cache entry in place.
         copy._renderer.cache = renderer.cache.copy()
         copy._renderer.composite = renderer.composite
         return copy
+
+    def fork(self, revision=None):
+        """Start an independent project at a version. Keep its history through that point."""
+        key = self.version if revision is None else revision
+        if key not in self._history:
+            raise KeyError("unknown revision")
+        result = self.draft()
+        result._live_trial = False
+        result._live_path = None
+        result._head = key
+        result._state = result._history[key].state
+        result._redo.clear()
+        # Retain earlier branches too. Restores can reference a non-ancestor.
+        while next(reversed(result._history)) != key:
+            result._history.popitem()
+        result._requests = {k: v for k, v in self._requests.items() if v in result._history}
+        result._version_names = {
+            k: v for k, v in self._version_names.items() if k in result._history
+        }
+        return result
 
     def _observation(self, revision, without, source=None):
         self._check_owner()
@@ -1100,6 +1121,11 @@ class Canvas(Drawing):
             "revision": self.version,
             "active": self.active,
             "history": len(self._history),
+            **(
+                {"version_name": self._version_names[self.version]}
+                if self.version in self._version_names
+                else {}
+            ),
             "undo": self._history[self._head].parent is not None,
             "redo": bool(self._redo),
             "layers": self.layers(),
