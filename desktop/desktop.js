@@ -19,6 +19,7 @@ globalThis.photoMind=(()=>{
  const printError=e=>toast(e.message||String(e))
  const idle=p=>!p.pending&&!p.loading&&!p.checking&&!p.replaying&&!gesture
  function send(cmd,p,body={},file=null,pixelTarget=null){
+  if(p&&['edit','adopt','navigate','paste','copyRegion'].includes(cmd))body={title:p.name,...body}
   const id=++counter,packet={id,cmd,doc:p?.id||0,body:{base:p?.revision,...body}}
   return new Promise((resolve,reject)=>{
    waiting.set(id,{resolve,reject,pixelTarget})
@@ -213,6 +214,7 @@ globalThis.photoMind=(()=>{
   }
   Object.assign(p,{w,h,ppi:data.ppi||72,layers,sel:selected.id,path:data.path,index:data.index,history:data.history,
    revision:data.revision,saved:data.saved,initial:data.initial})
+  protection.check(p)
  }
  function repaint(p){
   if(p===current&&$('#art')){renderHead();refresh();if(topPane==='props')renderColors()}
@@ -250,6 +252,7 @@ globalThis.photoMind=(()=>{
   const owner=current
   const p={id:++seq,kind:'project',returnTo:owner.id,native:true,rect:null,zoom:1,dx:0,dy:0,fit:true,
     ink:[],pending:0,queue:Promise.resolve(),sample:options.sample,cmd:options.brief||'',brief:options.brief||''}
+  p.name=options.title
   opening++
   let preview
   try{
@@ -492,6 +495,7 @@ globalThis.photoMind=(()=>{
    const result=await send(agent?'agentSave':as?'saveAs':'save',p,{name:p.name,agent})
    if(!result)return
    Object.assign(p,{saved:result.saved,path:result.path,name:basename(result.path),external:false})
+   protection.check(p)
    if(p===current){thumbnail(p);document.title=p.name+' · PhotoMind'}
    rememberPreview(p)
    updateRecent().catch(printError)
@@ -515,6 +519,7 @@ globalThis.photoMind=(()=>{
   }
   if(p.panel)hidePanel(p)
   const at=tabs.indexOf(p)
+  clearTimeout(p.protectTimer)
   p.closed=true;tabs.splice(at,1)
   if(opened.includes(p))opened.splice(opened.indexOf(p),1)
   send('close',p).catch(printError)
@@ -746,7 +751,7 @@ globalThis.photoMind=(()=>{
   }
   if(p.external)return '<button class="external" data-act="resolve">磁盘版本已变化</button>'
   if(p.pending)return '正在处理…'
-  return `${p.layers.reduce((n,l)=>n+l.count,0).toLocaleString('zh-CN')} 个绘制动作　·　${p.index+1} / ${p.history.length} 版本`
+  return `${protection.status(p)}${p.layers.reduce((n,l)=>n+l.count,0).toLocaleString('zh-CN')} 个绘制动作　·　${p.index+1} / ${p.history.length} 版本`
  }
  function reportExternal(p){
   modal('磁盘上的工程有变化',dirty(p)?
@@ -817,7 +822,7 @@ globalThis.photoMind=(()=>{
   if(!p.path||dirty(p)){
    const group=agents.includes(provider)?provider:'其他 Agent'
    modal('交给 Agent',p.path?'<p>保存当前版本后继续交接。</p>':
-    '<p>新工程将保存到「文档 → PhotoMind → '+esc(group)+'」的独立文件夹。</p>',
+    '<p>新工程位置</p><div class="readPath">'+esc(host.workspace+'\\'+group)+'</div>',
     (p.path?'':'<button data-act="saveShare:pick">选择位置…</button>')+ok('saveShare','保存并继续'))
    return
   }
@@ -1202,7 +1207,7 @@ globalThis.photoMind=(()=>{
  }
  function handle(a,arg,el,p,l){
   if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
-  if(creation.handle(a,p))return true
+  if(protection.handle(a,arg,p)||creation.handle(a,p))return true
   if(a==='toolShelf'){
    if(!idle(p)||p.calculating){toast('正在处理当前编辑');return true}
    browseTools(p,{initial:p.recipe?.id})
@@ -1324,6 +1329,7 @@ globalThis.photoMind=(()=>{
    window.addEventListener('focus',refreshRecents)
    setInterval(refreshRecents,10000)
    if(host.file)await open('initial')
+   await protection.init().catch(printError)
    accepting=true;activateLaunches()
    setInterval(poll,1800)
    setTimeout(updates.start,7000)
@@ -1394,7 +1400,8 @@ globalThis.photoMind=(()=>{
   run('status')
  }
  const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview,handoff})
- return {creation,updates,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
+ const protection=createProtection({send,open,saveProject,hidePanel,port,busy:()=>desktop.inFlight()})
+ return {creation,updates,protection,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,refreshRecents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   get exportingVideo(){return !!movieJob},

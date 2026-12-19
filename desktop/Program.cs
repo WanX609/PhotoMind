@@ -30,6 +30,8 @@ internal static class Program
         string? initial = !check && !watch && args.Length == 1 && File.Exists(args[0]) ? Path.GetFullPath(args[0]) : null;
         if (check)
         {
+            if (Guid.TryParseExact(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SESSION"),"N",out var run))
+                workspace=Path.Combine(settings,"runs","test-"+run.ToString("N"));
             using var editor = new MainForm(clock, settings, workspace, null, true, watch);
             Application.Run(editor);
             return editor.Status;
@@ -105,7 +107,7 @@ internal sealed partial class MainForm : Form
         this.initial = initial;
         this.check = check;
         LoadLocations();
-        engine = new EngineProcess(workspace,bytes=>Web.Environment.CreateSharedBuffer(bytes));
+        engine = new EngineProcess(workspace,RecoveryRoot,bytes=>Web.Environment.CreateSharedBuffer(bytes));
         Text = "PhotoMind";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(246,246,246);
@@ -124,6 +126,7 @@ internal sealed partial class MainForm : Form
         StartLive(watch);
         Shown += async (_,_) => await Init();
         if (!check) LoadRecent();
+        FindRecovery();
     }
 
     private async Task Init()
@@ -181,26 +184,24 @@ internal sealed partial class MainForm : Form
         e.Cancel=true;
         if (closing) return;
         closing=true;
-        bool clean=false, exportingVideo=false;
         try
         {
-            var status=await Web.ExecuteScriptAsync("desktop.exportingVideo?'video':!tabs.some(dirty) && !gesture && !desktop.inFlight()");
-            clean=status=="true";
-            exportingVideo=status=="\"video\"";
+            if (await Web.ExecuteScriptAsync("desktop.protection.askQuit()")=="true" && painting==null)
+            {
+                approvedClose=true;
+                BeginInvoke(Close);
+            }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
-        string question=painting==null?"仍有未保存或处理中的编辑。确认放弃并退出？":
-            "Codex 正在绘画。现在退出会中断任务，工作副本不会自动写回工程。确认退出？";
-        if (exportingVideo)
-            question=painting==null?"退出将取消正在导出的视频，并放弃未保存的修改。确认退出？":
-                "退出将取消视频导出和正在进行的绘画任务。确认退出？";
-        if (clean && painting==null || MessageBox.Show(this,question,"PhotoMind",
-            MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
-            approvedClose=true;
-            BeginInvoke(Close);
+            if (MessageBox.Show(this,"无法连接编辑器。退出后可重新打开恢复副本，尚未备份的修改可能丢失。继续退出？",
+                "PhotoMind",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+            {
+                approvedClose=true;
+                BeginInvoke(Close);
+            }
         }
-        closing=false;
+        finally { closing=false; }
     }
 
     private async Task ReleaseIdle(int ticket)
@@ -255,7 +256,7 @@ internal sealed partial class MainForm : Form
                     Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");
                 return;
             }
-            if (cmd is "new" or "open" or "liveOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion")
+            if (cmd is "new" or "open" or "liveOpen" or "recoveryOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion")
             {
                 idleTicket++;
                 Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;

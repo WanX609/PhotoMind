@@ -454,7 +454,8 @@ class VideoJob:
 class Studio:
     """One process per app window. Document identifiers carry no filesystem authority."""
 
-    def __init__(self, workspace, gallery=None):
+    def __init__(self, workspace, gallery=None, recovery=None):
+        self.recovery = recovery
         self.workspace = Path(workspace).resolve()
         self.gallery = Path(gallery) if gallery else None
         self.samples = json.loads((self.gallery / "samples.json").read_bytes()) if gallery else {}
@@ -495,6 +496,17 @@ class Studio:
         return {"changed": True}
 
     def request(self, cmd, key, body=None, path=None):
+        if cmd == "recoveryState":
+            return self.recovery.state(key) if self.recovery else {}
+        result = self._request(cmd, key, body, path)
+        if self.recovery:
+            if cmd in ("edit", "adopt", "navigate", "paste", "copyRegion"):
+                self.recovery.changed(key, self.sessions[key], (body or {}).get("title"))
+            elif cmd in ("close", "save", "agentSave"):
+                self.recovery.release(key)
+        return result
+
+    def _request(self, cmd, key, body=None, path=None):
         body = body or {}
         s = self.sessions.get(key)
         if cmd in ("videoStatus", "videoCancel"):
@@ -519,6 +531,24 @@ class Studio:
             sample = self.samples[name]
             doc = Canvas.open(self.gallery / (name + ".impasto"), cache_mb=BUDGET)
             return self._register(key, doc, sample=sample)
+        if cmd in ("recover", "recoverAgent"):
+            path = Path(path).resolve()
+            doc = _from_path(path)
+            session = Session(doc)
+            session.saved = None
+            result = session.display()
+            self._activate(key)
+            title = str(body.get("title", "恢复的工程"))[:150]
+            if self.recovery:
+                if cmd == "recover":
+                    self.recovery.resume(key, doc, path, title)
+                else:
+                    self.recovery.changed(key, session, title)
+            # A restored document always needs a new destination, even for Ctrl+S.
+            doc._file_versions.clear()
+            doc._live_path = None
+            self.sessions[key] = session
+            return result | {"name": title}
         if cmd == "open":
             path = Path(path).resolve()
             doc = _from_path(path)
@@ -527,7 +557,9 @@ class Studio:
                 "name": path.stem
             }
         if cmd == "paste":
-            return self._register(key, _from_image(_decode(body["image"])))
+            result = self._register(key, _from_image(_decode(body["image"])))
+            self.sessions[key].saved = result["saved"] = None
+            return result
         if cmd == "copyRegion":
             source = self.sessions[body["source"]].doc
             if body["base"] != source.version:
@@ -535,7 +567,9 @@ class Studio:
             image = source.image(body.get("box"))
             if body.get("mirror"):
                 image = ImageOps.mirror(image)
-            return self._register(key, _from_image(image, "合并副本"))
+            result = self._register(key, _from_image(image, "合并副本"))
+            self.sessions[key].saved = result["saved"] = None
+            return result
         if cmd in toolbox.LIBRARY:
             return toolbox.library(self.workspace, s, cmd, body, path)
         if s is None:
@@ -701,28 +735,40 @@ def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("--workspace", required=True, type=Path)
     parser.add_argument("--gallery", required=True, type=Path)
+    parser.add_argument("--recovery", type=Path)
     args = parser.parse_args()
-    app = Studio(args.workspace, args.gallery)
-    for line in sys.stdin:
-        try:
-            data = json.loads(line)
-            result = {
-                "ok": True,
-                "data": app.request(data["cmd"], data["doc"], data.get("body"), data.get("path")),
-            }
-        except Exception as exc:  # noqa: BLE001 - report one rejected request without terminating other projects
-            message = str(exc)
-            if isinstance(exc, ConflictError) and message.startswith(
-                ("file changed", "target exists", "another writer")
-            ):
-                message = "目标工程已存在或已被其他程序更新。请另存为新文件，或重新打开最新工程。"
-            if isinstance(exc, ExportError):
-                message = "该格式无法完整保留这些图层，请保留原工程或改用 PNG。" + message
-            result = {"ok": False, "error": message[:480], "type": type(exc).__name__}
-        write_reply(sys.stdout.buffer, result)
-        del result
-    if app.video:
-        app.video.stop.set()
+    from .recovery import Recovery
+
+    recovery = Recovery(args.recovery) if args.recovery else None
+    app = Studio(args.workspace, args.gallery, recovery)
+    try:
+        for line in sys.stdin:
+            try:
+                data = json.loads(line)
+                result = {
+                    "ok": True,
+                    "data": app.request(
+                        data["cmd"], data["doc"], data.get("body"), data.get("path")
+                    ),
+                }
+            except Exception as exc:  # noqa: BLE001 - report one rejected request without terminating other projects
+                message = str(exc)
+                if isinstance(exc, ConflictError) and message.startswith(
+                    ("file changed", "target exists", "another writer")
+                ):
+                    message = (
+                        "目标工程已存在或已被其他程序更新。请另存为新文件，或重新打开最新工程。"
+                    )
+                if isinstance(exc, ExportError):
+                    message = "该格式无法完整保留这些图层，请保留原工程或改用 PNG。" + message
+                result = {"ok": False, "error": message[:480], "type": type(exc).__name__}
+            write_reply(sys.stdout.buffer, result)
+            del result
+    finally:
+        if app.video:
+            app.video.stop.set()
+        if recovery:
+            recovery.flush()
 
 
 if __name__ == "__main__":

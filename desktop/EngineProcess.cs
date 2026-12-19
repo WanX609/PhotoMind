@@ -23,7 +23,7 @@ internal static class Wire
             ? part.GetString()! : "";
 }
 
-internal sealed class EngineProcess(string workspace, Func<ulong,CoreWebView2SharedBuffer> allocate) : IDisposable
+internal sealed class EngineProcess(string workspace, string recovery, Func<ulong,CoreWebView2SharedBuffer> allocate) : IDisposable
 {
     private Process? child;
     private CoreWebView2SharedBuffer? pixels;
@@ -51,7 +51,7 @@ internal sealed class EngineProcess(string workspace, Func<ulong,CoreWebView2Sha
         };
         foreach (var item in new[] {
             "-I", "-B", "-X", "utf8", "-u", "-m", "desktop.engine",
-            "--workspace", workspace, "--gallery", Path.Combine(AppContext.BaseDirectory, "gallery")
+            "--workspace", workspace, "--recovery", recovery, "--gallery", Path.Combine(AppContext.BaseDirectory, "gallery")
         }) start.ArgumentList.Add(item);
         // Small edits do not need a second pool of BLAS workers in addition to the renderer.
         start.Environment["IMPASTO_LIVE"] = "0"; // Local editing must not appear as another Agent.
@@ -101,7 +101,7 @@ internal sealed class EngineProcess(string workspace, Func<ulong,CoreWebView2Sha
         if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
         {
             if (cmd=="close") active.Remove(doc);
-            if (cmd is "new" or "open" or "sample" or "copyRegion" or "paste") active.Add(doc);
+            if (cmd is "new" or "open" or "recover" or "recoverAgent" or "sample" or "copyRegion" or "paste") active.Add(doc);
         }
         return response;
     }

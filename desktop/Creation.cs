@@ -18,7 +18,10 @@ internal sealed partial class MainForm
         var response=await engine.Request("agentSave",doc,body,EnsureFolder(doc));
         using var reply=JsonDocument.Parse(response);
         if (reply.RootElement.GetProperty("ok").GetBoolean())
+        {
             Remember(doc,reply.RootElement.GetProperty("data").Field("path"));
+            CompleteRescue(doc);
+        }
         return response;
     }
 

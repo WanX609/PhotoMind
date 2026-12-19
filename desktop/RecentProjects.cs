@@ -57,7 +57,9 @@ internal sealed partial class MainForm
         try
         {
             foreach (string path in Directory.EnumerateFiles(root,"*",options).Where(IsProject))
-                opened.TryAdd(path,0);
+                if (!path.StartsWith(Path.Combine(root,"Agent")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)
+                    || !Path.GetFileName(path).StartsWith("canvas-",StringComparison.OrdinalIgnoreCase))
+                    opened.TryAdd(path,0);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         var files=new List<Entry>();

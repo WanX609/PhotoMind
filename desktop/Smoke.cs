@@ -100,6 +100,7 @@ internal sealed partial class MainForm
             bool watch=Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1";
             bool paintingTest=ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out _);
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
+                Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1"?"PhotoMind.workspace-smoke.js":
                 paintingTest?"PhotoMind.creation-smoke.js":watch?"PhotoMind.live-smoke.js":"PhotoMind.smoke.js");
             using var reader=new StreamReader(stream!);
             string script=await reader.ReadToEndAsync();
@@ -115,6 +116,8 @@ internal sealed partial class MainForm
                 await Web.ExecuteScriptAsync("window.__handoff=true");
             if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PERF")=="1")
                 await Web.ExecuteScriptAsync("window.__perf=true");
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESUME")=="1")
+                await Web.ExecuteScriptAsync("window.__resumeTest=true");
             await Web.ExecuteScriptAsync(script);
             while (clock.Elapsed.TotalSeconds<180)
             {

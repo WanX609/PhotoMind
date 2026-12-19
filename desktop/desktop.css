@@ -264,3 +264,10 @@
  .moviePreview { height:clamp(54px,calc(90dvh - 266px),140px) }
 }
 @media(max-height:340px) { .moviePreview { display:none } }
+
+.readPath,.agentReport,dialog [role=alert],#toast{user-select:text;overflow-wrap:anywhere;cursor:text}
+.readPath{font-size:12px;line-height:1.55;color:var(--soft);display:block}
+.rescueList{max-height:50vh;overflow:auto}
+.rescueList section{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.rescueList small{color:var(--soft)}
+.rescueList strong{font-weight:550;min-width:0}

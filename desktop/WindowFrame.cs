@@ -48,6 +48,9 @@ internal sealed partial class MainForm
                 WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;
                 break;
             case "\"close\"": BeginInvoke(Close); break;
+            case "\"quitConfirmed\"":
+                if (painting==null) { approvedClose=true; BeginInvoke(Close); }
+                break;
             default: return false;
         }
         return true;

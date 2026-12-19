@@ -216,6 +216,8 @@ internal sealed partial class MainForm
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;
         }
+        if (cmd is "recoveryOpen" or "recoveryList" or "recoveryFolder" or "recoveryRemove")
+            return await RecoveryCommand(cmd,doc,body);
         if (cmd=="locations") return await LocationCommand(doc,body);
         if (cmd=="projectFolder") return OpenLocation(EnsureFolder(doc));
         if (cmd=="videoFolder") return OpenDelivery(doc,false,true);
@@ -229,14 +231,14 @@ internal sealed partial class MainForm
             var response=await engine.Request(cmd=="export"?"export":"save",doc,body,path);
             if (cmd=="export" && body.Field("format")=="mp4" && response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
                 videoFile=path;
-            if (cmd!="export" && response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,path);
+            if (cmd!="export" && response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) { Remember(doc,path); CompleteRescue(doc); }
             return response;
         }
         if (cmd=="close") { paths.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc); }
         // No path from page data is forwarded as a filesystem argument.
         if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or
             "videoInfo" or "videoStatus" or "videoCancel" or
-            "warm" or "sync" or "preflight" or "status" or "reload" or "edit" or "navigate" or
+            "recoveryState" or "warm" or "sync" or "preflight" or "status" or "reload" or "edit" or "navigate" or
             "toolCatalog" or "toolTargets" or "inspectTool" or "prepareTool" or
             "readRecipe" or "extractBrush" or "saveRecipe" or "preview" or "discard" or
             "adopt" or "timeline" or "frame" or "historyFrame" or "endReplay")
