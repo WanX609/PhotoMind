@@ -7,9 +7,9 @@ from xml.etree import ElementTree as ET
 import numpy as np
 import pytest
 from impasto import Canvas, ConflictError, ExportError
-from PIL import Image
+from PIL import Image, ImageCms
 from psd_tools import PSDImage
-from psd_tools.constants import BlendMode
+from psd_tools.constants import BlendMode, Resource
 
 
 def assert_same(actual, expected):
@@ -70,8 +70,8 @@ def test_psd_tree_mask_hidden_empty_and_unicode(tmp_path):
     before = c.summary()
     dest = tmp_path / "灯火.psd"
     assert c.export_info("psd")["ready"]
-    report = c.export(dest)
-    assert report["layer_count"] == 6
+    report = c.export(dest, psd_depth=8)
+    assert report["depth"] == 8 and report["layer_count"] == 6
     assert not report["flattened"] and "history" in report["omitted"]
     psd = PSDImage.open(dest)
     assert psd.size == c.size and psd.depth == 8
@@ -98,7 +98,7 @@ def test_psd_external_recomposition_and_toggle(tmp_path):
     c.layer("hidden", visible=False)
     c.fill("white")
     f = tmp_path / "tree.psd"
-    c.export(f)
+    c.export(f, psd_depth=8)
     p = PSDImage.open(f)
     assert_same(p.composite(force=True, apply_icc=False), c.read())
     p[1].visible = False
@@ -118,7 +118,7 @@ def test_psd_partial_alpha_and_saved_version(tmp_path):
     rev = c.version
     c.update(key, color="yellow")
     out = tmp_path / "a.psd"
-    c.export(out, revision=rev)
+    c.export(out, revision=rev, psd_depth=8)
     p = PSDImage.open(out)
     assert p.topil().getpixel((0, 0))[3] == 0
     assert p[0].topil().getpixel((30, 30)) == (35, 175, 222, 128)
@@ -152,7 +152,7 @@ def test_lossy_stack_must_be_approved_and_is_scoped(tmp_path, fmt):
         p = PSDImage.open(out)
         assert [n.name for n in p] == ["Paint", "Cloud", "Sky"]
         assert [n.name for n in p[1]] == ["Merged · Holes", "Birds"]
-        assert_same(p.topil(), c.read())
+        assert_linear(p, c.read(linear=True))
     else:
         with zipfile.ZipFile(out) as z:
             assert_same(Image.open(io.BytesIO(z.read("mergedimage.png"))), c.read())
@@ -246,7 +246,7 @@ def test_delivery_stays_on_one_head_and_never_reassigns_the_project(tmp_path, mo
     assert project.inspect(mark) == c.inspect(mark)
     psd = PSDImage.open(folder / "样稿 1.psd")
     assert [n.name for n in psd] == ["Paint", "灯"]
-    assert_same(psd.topil(), c.read())
+    assert_linear(psd, c.read(linear=True))
     with Image.open(folder / "样稿 1.png") as im:
         assert_same(im, c.read())
     assert project.redo() == latest and project.inspect(future)
@@ -289,20 +289,64 @@ def test_bundle_never_publishes_partial_output_and_preserves_unmerged_history(
     assert len(native.layers()) == 3
 
 
-def test_psd_proof_is_an_optional_separate_residual(tmp_path):
+def assert_linear(psd, expected):
+    # Use 16-bit samples directly. The PIL preview path can quantize to 8 bits
+    # *before* the ICC transform, discarding much of the dark tones.
+    assert psd.depth == 16
+    icc = psd.image_resources.get_data(Resource.ICC_PROFILE)
+    assert (
+        ImageCms.getProfileName(ImageCms.ImageCmsProfile(io.BytesIO(icc))).strip()
+        == "PhotoMind Linear sRGB"
+    )
+    np.testing.assert_allclose(psd.numpy("color"), expected[..., :3], atol=1 / 65535)
+    np.testing.assert_allclose(psd.numpy("shape"), expected[..., 3:], atol=1 / 65535)
+
+
+@pytest.mark.parametrize("proof", [False, True])
+def test_linear_psd_recomposes_after_layer_edit_without_color_layer(tmp_path, proof):
     c = Canvas(16, 16)
-    c.fill("black")
+    c.fill("#050203")
     c.layer("light")
     c.fill("#ffffff80")
     original = c.version
-    path = tmp_path / "proof.psd"
-    report = c.export(path, proof=True)
+    path = tmp_path / "linear.psd"
+    report = c.export(path, proof=proof)
     psd = PSDImage.open(path)
-    assert len(psd) == report["layer_count"] == 3
-    assert psd[-1].blend_mode == BlendMode.LINEAR_DODGE
-    assert 58 <= psd[-1].topil().getpixel((2, 2))[0] <= 61
-    assert psd[1].topil().getpixel((2, 2)) == (255, 255, 255, 128)
-    assert c.version == original and len(c.layers()) == 2
+    assert len(psd) == report["layer_count"] == 2 and report["depth"] == 16
+    assert all(layer.blend_mode == BlendMode.NORMAL for layer in psd)
+    assert_linear(psd, c.read(linear=True))
+    lower, upper = psd
+    # Recompose two independent layer planes, including a change in opacity.
+    for opacity in (1, 0.4, 0):
+        alpha = upper.numpy("shape") * opacity
+        expected = lower.numpy("color") * (1 - alpha) + upper.numpy("color") * alpha
+        c.configure(opacity=opacity)
+        np.testing.assert_allclose(expected, c.read(linear=True)[..., :3], atol=2 / 65535)
+    assert [n.name for n in psd] == ["Paint", "light"] and report["revision"] == original
     assert not c.export_info("png", proof=True)["ready"]
-    with pytest.raises(ExportError):
-        Canvas(16, 16).export(tmp_path / "transparent.psd", proof=True)
+    with pytest.raises(ValueError):
+        c.export(tmp_path / "bad.psd", psd_depth=32)
+
+
+def test_linear_psd_half_alpha_mask_and_nested_groups_at_old_revision(tmp_path):
+    c = Canvas(121, 83)
+    group = c.group("夜灯")
+    light = c.layer("藏色", parent=group)
+    c.stroke([(40, 46)], "#23afde80", 60)
+    raw = c.read(linear=True)
+    mask = np.tile(np.arange(c.width, dtype="u1"), (c.height, 1))
+    c.configure(light, mask=mask)
+    revision = c.version
+    c.configure(light, visible=False)
+    path = tmp_path / "group.psd"
+    c.export(path, revision=revision)
+    psd = PSDImage.open(path)
+    lamp = psd[1][0]
+    assert psd.depth == 16 and lamp.visible and lamp.name == "藏色" and lamp.has_mask()
+    x, y, r, b = lamp.bbox
+    np.testing.assert_allclose(lamp.numpy("shape"), raw[y:b, x:r, 3:], atol=1 / 65535)
+    np.testing.assert_allclose(lamp.numpy("color"), raw[y:b, x:r, :3], atol=1 / 65535)
+    np.testing.assert_array_equal(lamp.mask.topil(), mask)
+    np.testing.assert_allclose(
+        psd.numpy("shape"), c.read(linear=True, revision=revision)[..., 3:], atol=1 / 65535
+    )

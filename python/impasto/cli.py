@@ -246,7 +246,13 @@ def parser():
         out.add_argument(
             "--proof",
             action="store_true",
-            help="PSD only: add a removable sRGB correction layer for Photoshop",
+            help=argparse.SUPPRESS,
+        )
+        out.add_argument(
+            "--psd-depth",
+            type=int,
+            choices=(8, 16),
+            help="linear RGB (16, default) or sRGB (8)",
         )
         out.add_argument("--revision")
         out.add_argument("--layer")

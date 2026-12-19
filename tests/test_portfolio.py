@@ -69,7 +69,7 @@ def test_stale_masked_paint_prevents_publication_even_if_composite_matches(study
     for layer in reversed(ids):
         doc.configure(layer, locked=True)
     np.testing.assert_array_equal(doc.read(), expected)
-    doc.export(tmp_path / "stars.psd")
+    doc.export(tmp_path / "stars.psd", psd_depth=8)
     doc.export(tmp_path / "stars.ora")
     with pytest.raises(AssertionError, match="Arrays are not equal"):
         bundle(tmp_path / "wrong", layers=tmp_path)

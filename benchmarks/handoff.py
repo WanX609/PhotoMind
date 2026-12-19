@@ -105,7 +105,7 @@ def run(mode):
         final.export(dest.with_suffix(".png"))
         row["png_ms"] = elapsed(png)
         psd = perf_counter()
-        final.export(dest.with_suffix(".psd"))
+        final.export(dest.with_suffix(".psd"), psd_depth=8)
         row["psd_ms"] = elapsed(psd)
         row["total_ms"] = elapsed(start)
         memory = psutil.Process().memory_info()

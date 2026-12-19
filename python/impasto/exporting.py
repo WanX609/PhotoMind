@@ -33,7 +33,7 @@ class ExportError(ValueError):
 
 
 class Plan:
-    def __init__(self, doc, fmt, revision, layer, policy, background, proof=False):
+    def __init__(self, doc, fmt, revision, layer, policy, background, proof=False, psd_depth=None):
         doc._idle()
         fmt = FORMATS.get(str(fmt).lower().lstrip("."))
         if not fmt:
@@ -52,7 +52,10 @@ class Plan:
         self.layer = layer
         self.fmt = fmt
         self.policy = policy
-        self.proof = proof
+        if psd_depth is not None and (type(psd_depth) is not int or psd_depth not in (8, 16)):
+            raise ValueError("psd_depth must be 8 or 16")
+        self.linear = fmt == "PSD" and psd_depth != 8
+        self._surface = None
         self.merged = {}
         self.revision = doc.version if revision is None else revision
         self.source = doc._history[self.revision].state
@@ -68,8 +71,12 @@ class Plan:
             "size": self.size,
             "revision": self.revision,
             "layer": layer,
-            "depth": 8,
-            "color": "sRGB RGB" if fmt == "JPEG" else "sRGB RGBA",
+            "depth": 16 if self.linear else 8,
+            "color": "PhotoMind Linear sRGB"
+            if self.linear
+            else "sRGB RGB"
+            if fmt == "JPEG"
+            else "sRGB RGBA",
             "flattened": not layered,
             "policy": policy,
             "ready": True,
@@ -95,7 +102,9 @@ class Plan:
             self.issue("PSD supports at most 30000 pixels per side. PSB is not available.")
         if layered:
             self.report["warnings"].append(
-                "Linear sRGB compositing can differ from external editor blending. "
+                "Keep the embedded linear sRGB profile when editing. External blending, layer opacity and clipping can vary."
+                if self.linear
+                else "Linear sRGB compositing can differ from external editor blending. "
                 "Compare the saved preview and the recomposed layers."
             )
             self._plan_stack(self.tree.roots)
@@ -117,26 +126,12 @@ class Plan:
                 self.report["preserved"] += ["supported blend modes", "layer masks", "clipping"]
             else:
                 self.report["omitted"].append("layer locks")
-        if proof:
-            if (
-                fmt != "PSD"
-                or layer is not None
-                or self.merged
-                or any(
-                    n.children is not None or n.mode != "normal" or n.clip or n.adjustment
-                    for n in self.tree.nodes.values()
-                )
-            ):
-                self.issue("sRGB proof requires a full PSD with ungrouped normal paint layers")
-            elif len(self.tree.roots) >= 8000 or max(self.size) > 8192 or w * h > 16_000_000:
-                self.issue("sRGB proof exceeds the desktop canvas or layer limit")
-            elif self.composite().getextrema()[3][0] != 255:
-                self.issue("sRGB proof requires an opaque composite")
-            else:
-                self.report["layer_count"] += 1
-                self.report["proof"] = (
-                    "Static sRGB correction. Hide before editing or blending at gamma 1."
-                )
+        if psd_depth is not None and fmt != "PSD":
+            self.issue("psd_depth is only available for PSD")
+        if proof and not self.linear:
+            self.issue("proof requires a 16-bit linear PSD")
+        if self.linear and not features.check("littlecms2"):
+            self.issue("16-bit PSD needs Pillow with ImageCms. Use an 8-bit PSD for compatibility.")
         self.report["ready"] = not self.report["issues"]
 
     def nodes(self):
@@ -208,13 +203,17 @@ class Plan:
     def _read(self, surface):
         return Image.fromarray(pixels(surface, (0, 0, *self.size), parallel=self.renderer.parallel))
 
+    def composite_surface(self):
+        if self._surface is None:
+            self._surface = self.renderer.draw(self.source, self.layer, committed=True)
+        return self._surface
+
     def composite(self):
         if self._image is None:
-            self._image = self._read(self.renderer.draw(self.source, self.layer, committed=True))
+            self._image = self._read(self.composite_surface())
         return self._image
 
-    def cropped_paint(self, node):
-        """Read allocated tiles only, then trim to visible bytes in canvas coordinates."""
+    def paint_surface(self, node):
         if node.id in self.merged:
             part = State(self.merged[node.id], self.source.nodes, self.source.active)
             surface = self.renderer.draw(part)
@@ -223,6 +222,11 @@ class Plan:
             if self.fmt == "ORA" and node.mask is not None:
                 surface = surface.fork()
                 surface.mask(node.mask, 1)
+        return surface
+
+    def cropped_paint(self, node):
+        """Read allocated tiles only, then trim to visible bytes in canvas coordinates."""
+        surface = self.paint_surface(node)
         area = surface.tile_bounds()
         if area is None:
             return None, (0, 0)
@@ -314,9 +318,10 @@ def export(
     quality=95,
     overwrite=True,
     proof=False,
+    psd_depth=None,
 ):
     path = Path(path)
-    plan = Plan(doc, path.suffix, revision, layer, policy, background, proof)
+    plan = Plan(doc, path.suffix, revision, layer, policy, background, proof, psd_depth)
     if not plan.report["ready"]:
         raise ExportError(plan.report)
     if not isinstance(quality, int) or not 1 <= quality <= 100:
@@ -327,14 +332,14 @@ def export(
     return plan.report
 
 
-def deliver(doc, folder, *, policy="strict", proof=False):
+def deliver(doc, folder, *, policy="strict", proof=False, psd_depth=None):
     """Publish a PSD, its exact reference render and editable history as one new folder."""
     import os
     import shutil
 
     from .storage import save
 
-    plan = Plan(doc, "psd", doc.version, None, policy, None, proof)
+    plan = Plan(doc, "psd", doc.version, None, policy, None, proof, psd_depth)
     if not plan.report["ready"]:
         raise ExportError(plan.report)
     target = Path(folder)

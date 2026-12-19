@@ -1,5 +1,11 @@
 # 交付成图与可编辑文件
 
+PSD 默认使用 16 位线性 sRGB。在 Photoshop 中保留嵌入的 `PhotoMind Linear sRGB`，可以直接显隐、调不透明度、另存和继续编辑。无需全局修改 Photoshop 的混合设置。文件会比常规 8 位大。要交给只支持传统 PSD 的应用，在桌面选「PSD 兼容版」，或使用 `--psd-depth 8`、`psd_depth=8`。旧 `--proof` 和 `proof=True` 仍可传入，改为使用相同的 16 位线性输出，取消静态对色层。
+
+浮点画面直接量化为 16 位通道，保留原生图层、独立蒙版和透明度。文件使用 [Adobe PSD 规范的 Lr16 结构](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/)，通过 [ICC.1 的单位色调曲线](https://archive.color.org/specification/ICC.1-2022-05.pdf)表达线性光。忽略 ICC 的阅读器会显示过暗。预览工具先压到 8 位再转色也可能损失暗部精度。出版时建议保留原 PSD，将合成副本转换至目标配置。
+
+用 [《赤岸》改稿和重开对照](../experiments/reports/SALT_CAPE.md#可编辑的-16-位-psd)检查 21 个图层和 2 个蒙版。在 Photoshop 24.5 中，16 位版显隐和修改顶层不透明度后的单通道最大差均为 1/255，8 位版为 60/255。
+
 [0.9 独立读取复验](../experiments/evidence/native-loop/wheel.json)使用站台和浮标两份真实工程，核对 12 层与 5 层的名称、内嵌预览及单层显隐。两份 PSD 和 ORA 的内嵌预览都与原图一致。psd-tools 重合成站台时每通道平均绝对差 3.39，最大 74。下文的 Photoshop 测量来自之前的样图。
 
 继续逐笔修改请交付 `.impasto`。给 Photoshop 或其他绘图软件接手时，一并交付分层 PSD 和用来核对外观的 PNG。可直接试用同一版的[原生工程](../gallery/canopy.impasto)、[分层 PSD](../gallery/canopy.psd)与[合成图](../gallery/canopy.png)。
@@ -12,7 +18,7 @@
 impasto export gallery/koi.impasto Lotus --bundle
 ```
 
-SDK 使用 `doc.deliver("Lotus", revision=doc.version)`。MCP 在 `export` 中传 `bundle=true`。输出为新目录，三种入口都遵守 PSD 合并策略。程序只读一次合成画面，三个文件全部写完才发布目录。CLI 和 SDK 不覆盖已有目录。指定的版本必须是当前版本。导出旧版或单独图层时用下方的单文件接口。
+SDK 使用 `doc.deliver("Lotus", revision=doc.version)`。MCP 在 `export` 中传 `bundle=true`。输出为新目录，三种入口都遵守 PSD 合并策略。三份文件复用同一个版本的合成结果，三个文件全部写完才发布目录。CLI 和 SDK 不覆盖已有目录。指定的版本必须是当前版本。导出旧版或单独图层时用下方的单文件接口。
 
 ## 单文件导出
 
@@ -37,7 +43,7 @@ else:
 | JPEG / JPG | 8 位 RGB，`quality=95`，范围 1 到 100 | 有透明像素时须传入不透明的 `background="white"` 等底色，有损编码 |
 | WebP | 8 位无损 RGBA | 需要启用 WebP 的 Pillow，单边至多 16,383 像素 |
 | TIFF / TIF | 8 位 RGBA，Deflate | 单幅合成 |
-| PSD | 8 位 RGB、透明度、栅格图层、嵌套组、名称、显隐、层序、不透明度、常规剪贴、图层蒙版和合成预览 | 边长不超过 30,000，总文件小于 2 GiB，至多 8,000 个含分组标记的记录，层名最多 255 个 UTF-16 码元 |
+| PSD | 默认 16 位线性 sRGB，可选 8 位 sRGB、透明度、栅格图层、嵌套组、名称、显隐、层序、不透明度、常规剪贴、图层蒙版和合成预览 | 边长不超过 30,000，总文件小于 2 GiB，至多 8,000 个含分组标记的记录，层名最多 255 个 UTF-16 码元 |
 | OpenRaster / ORA | 图层 PNG、层序、组、名称、显隐、不透明度、合成图与缩略图 | 普通层的蒙版烘焙入透明度并列入 `baked_masks`。不传递锁定状态。剪贴及组蒙版需要显式合并 |
 
 以上交换格式均不保留可独立操作的原生笔触、生成批次、笔刷参数、标签和历史。图层内部的笔刷与滤镜按该修订栅格化。PSD 依据 [Adobe 格式说明](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/) 独立写入，ORA 依据 [OpenRaster 文件布局](https://www.openraster.org/baseline/file-layout-spec.html) 和[图层栈](https://www.openraster.org/baseline/layer-stack-spec.html)组织文件。
@@ -46,9 +52,9 @@ else:
 
 图层级擦除依赖下方颜色，不能单独把擦除层转换成一层透明像素。默认 `policy="strict"` 返回 `ready=False` 并阻止导出。捕获 `ExportError` 可读 `error.report`。先核对 `merged_layers` 中的原因和每个受影响 ID。明确接受后可用同一修订与 `policy="merge"` 重试，合并范围是当前隔离组内从底层到相关效果及其剪贴链。上方无关层与其他组继续独立。全部内容都被迫合并时 `flattened` 为真。绘画层内部的一笔橡皮不触发整层合并。
 
-普通、正片叠底、滤色、叠加、变暗、变亮、线性减淡、差值、柔光分别映射到目标格式的对应混合模式。独立编辑器可能使用不同的混合色彩空间、透明度精度和剪贴规则。Impasto 使用线性 sRGB，不能承诺外部重合成逐点相同。PSD 的半透明合成预览还存在 8 位白底消色的量化误差。没有 PSD 导入和无损往返承诺。
+普通、正片叠底、滤色、叠加、变暗、变亮、线性减淡、差值、柔光分别映射到目标格式的对应混合模式。独立编辑器可能使用不同的混合色彩空间、透明度精度和剪贴规则。Impasto 使用线性 sRGB，不能承诺外部重合成逐点相同。合成预览从白底消色时极低透明度处仍有量化误差。没有 PSD 导入和无损往返承诺。
 
-## 实测
+## 早期 8 位兼容版实测
 
 在 Windows 的 Photoshop 24.5.0 打开一次性测试副本。下图从左到右是原图、隐藏树冠、把树冠向右移 24 像素且向下移 11 像素。两次隐藏树冠后背景与树干的像素差为 0。移动引起 178,384 个像素变化，旧轮廓和新轮廓外的变化为 0。原始测试 PSD 摘要未变。[原始记录](photoshop.json)
 

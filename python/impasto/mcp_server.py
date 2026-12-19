@@ -535,6 +535,7 @@ def build(root, *, full=False):
         policy: Literal["strict", "merge"] = "strict",
         background: str | None = None,
         proof: bool = False,
+        psd_depth: Literal[8, 16] | None = None,
     ) -> dict[str, Any]:
         """Check export support and any affected layers or lost features without writing files."""
         return files.preflight(
@@ -545,6 +546,7 @@ def build(root, *, full=False):
             policy=policy,
             background=background,
             proof=proof,
+            psd_depth=psd_depth,
         )
 
     @expose(annotations=write)
@@ -559,8 +561,9 @@ def build(root, *, full=False):
         overwrite: bool = False,
         bundle: bool = False,
         proof: bool = False,
+        psd_depth: Literal[8, 16] | None = None,
     ) -> dict[str, Any]:
-        """Write PNG/WebP/JPEG/TIFF/PSD/ORA. Bundle: PSD + PNG + project. proof adds static sRGB compensation to PSD."""
+        """Write PNG/WebP/JPEG/TIFF/PSD/ORA. Bundle: PSD + PNG + project. PSD defaults to 16-bit linear RGB. 8-bit sRGB for older clients."""
         return files.export(
             project,
             output,
@@ -572,6 +575,7 @@ def build(root, *, full=False):
             overwrite=overwrite,
             bundle=bundle,
             proof=proof,
+            psd_depth=psd_depth,
         )
 
     return app

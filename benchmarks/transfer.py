@@ -96,7 +96,7 @@ def case(dense):
     del studio
     with tempfile.TemporaryDirectory() as td:
         psd, ora = (Path(td) / name for name in ("art.psd", "art.ora"))
-        timed(row, "psd_ms", c.export, psd)
+        timed(row, "psd_ms", c.export, psd, psd_depth=8)
         timed(row, "ora_ms", c.export, ora)
         row["peak_mib"] = memory()
         row["layers_hash"] = decoded(psd, ora, len(c.layers()))

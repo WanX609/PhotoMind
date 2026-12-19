@@ -47,9 +47,25 @@ def audit(folder):
     with Image.open(project.with_suffix(".png")) as png:
         np.testing.assert_array_equal(image, png)
     psd = PSDImage.open(project.with_suffix(".psd"))
-    np.testing.assert_array_equal(image, psd.topil(apply_icc=False))
+    if psd.depth == 16:
+        linear = result.read(linear=True)
+        np.testing.assert_allclose(psd.numpy("color"), linear[..., :3], atol=1 / 65535)
+        np.testing.assert_allclose(psd.numpy("shape"), linear[..., 3:], atol=1 / 65535)
+    else:
+        np.testing.assert_array_equal(image, psd.topil(apply_icc=False))
     assert [node.name for node in psd] == [n["name"] for n in target.layers()]
     for node, layer in zip(psd, result.layers(), strict=True):
+        if psd.depth == 16:
+            goal = result.read(linear=True, layer=layer["id"])
+            actual = np.zeros_like(goal)
+            if node.has_pixels():
+                l, t, r, b = node.bbox
+                actual[t:b, l:r, :3] = node.numpy("color")
+                actual[t:b, l:r, 3:] = node.numpy("shape")
+            np.testing.assert_allclose(actual[..., 3], goal[..., 3], atol=1 / 65535)
+            keep = goal[..., 3] > 1 / 65535
+            np.testing.assert_allclose(actual[keep], goal[keep], atol=1 / 65535)
+            continue
         actual = Image.new("RGBA", image.shape[1::-1])
         actual.paste(node.topil(apply_icc=False), (node.left, node.top))
         goal = result.read(layer=layer["id"])

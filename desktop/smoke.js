@@ -345,7 +345,7 @@
   assert(p.path&&!dirty(p),'native save')
   log.path=p.path
   const revision=p.revision
-  for (const fmt of ['psd','png','ora','webp','tiff','jpg']) {
+  for (const fmt of ['psd','psd8','png','ora','webp','tiff','jpg']) {
    act('export');act('deliver:'+fmt);await p.queue
   }
   const savedPath=p.path

@@ -433,11 +433,12 @@ globalThis.photoMind=(()=>{
  }
  function exportFile(p,format,approval){
   dialog.close()
-  const bundle=format==='bundle',proof=format==='proof',fmt=bundle||proof?'psd':format
+  const bundle=format==='bundle',compact=format==='psd8',fmt=bundle||compact?'psd':format
+  const psd_depth=compact?8:undefined
   return enqueue(p,async()=>{
    if(approval&&approval!==p.revision)throw Error('画面已变化，请重新导出。')
    if(!approval&&(fmt==='psd'||fmt==='ora')){
-    const report=await send('preflight',p,{format:fmt,proof})
+    const report=await send('preflight',p,{format:fmt,psd_depth})
     if(current!==p||p.closed)return
     if(!report.ready){
      modal('无法导出 '+fmt.toUpperCase(),report.issues.map(i=>`<p>${esc(i.name||'')} ${esc(i.reason)}</p>`).join(''))
@@ -452,19 +453,19 @@ globalThis.photoMind=(()=>{
      return
     }
    }
-   const data=await send(bundle?'deliver':'export',p,{name:p.name+(proof?'-对色版':''),format:fmt,proof,policy:approval?'merge':'strict'})
+   const data=await send(bundle?'deliver':'export',p,{name:p.name+(compact?'-8bit':''),format:fmt,psd_depth,policy:approval?'merge':'strict'})
    if(!data)return
    if(!bundle||current!==p){toast('已导出 · '+(data.file||data.folder));return}
    modal('Photoshop 文件已导出',`<p class="deliveryPath">${esc(data.folder)}</p>
-    <p>PSD · ${data.count} 个图层及组<br>PNG · 核对原画颜色<br>原生工程 · 保留笔迹和历史</p>
+    <p>16 位 PSD · ${data.count} 个图层及组<br>PNG · 核对原画颜色<br>原生工程 · 保留笔迹和历史</p>
     <div class="actions"><button data-act="openBundle">打开文件夹</button>${host.photoshop?ok('openPSD','在 Photoshop 中打开'):''}</div>`)
   })
  }
  function showExport(p){
-  const details=['透明背景','保留支持的图层','分层工程','白色背景','透明背景','合成图像']
-  modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px · sRGB · 8 位</p>
+  const details=['透明背景','16 位 · 线性 sRGB','分层工程','白色背景','透明背景','合成图像']
+  modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px</p>
    <button class="menuitem" data-act="deliver:bundle">${icon('folder')}交付 Photoshop<i class="spacer"></i><small>PSD、PNG 和原生工程</small></button>
-   <button class="menuitem" data-act="deliver:proof" title="适用于不透明、无组的正常混合画布。使用 Photoshop 默认混合方式，改稿前隐藏对色层。">${icon('layers')}PSD 对色版<i class="spacer"></i><small>附加静态对色层，改稿前隐藏</small></button><hr>`+
+   <button class="menuitem" data-act="deliver:psd8" title="用于不支持嵌入色彩配置的应用。重新混合半透明图层时颜色可能不同。">${icon('layers')}PSD 兼容版<i class="spacer"></i><small>8 位 · sRGB</small></button><hr>`+
    names.map((n,i)=>`<button class="menuitem" data-act="deliver:${formats[i]}">${icon(i===1||i===2?'layers':'image')}${n}<i class="spacer"></i><small>${details[i]}</small></button>`).join(''))
  }
 

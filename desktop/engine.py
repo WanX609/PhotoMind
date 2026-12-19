@@ -542,7 +542,9 @@ class Studio:
             s.stamp = _fingerprint(dest)
             return s.info()
         if cmd == "preflight":
-            return s.doc.export_info(body["format"], policy="merge", proof=body.get("proof", False))
+            return s.doc.export_info(
+                body["format"], policy="merge", psd_depth=body.get("psd_depth")
+            )
         if cmd == "deliver":
             result = s.doc.deliver(path, policy=body.get("policy", "strict"))
             return {"folder": str(path), "count": result["psd"]["layer_count"]}
@@ -550,7 +552,7 @@ class Studio:
             if not path:
                 raise ValueError("请选择导出位置")
             dest = Path(path)
-            options = {"proof": body.get("proof", False)}
+            options = {"psd_depth": body.get("psd_depth")}
             if dest.suffix.lower() in (".jpg", ".jpeg"):
                 options["background"] = "white"
             s.doc.export(dest, policy=body.get("policy", "strict"), **options)

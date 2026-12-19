@@ -1100,6 +1100,7 @@ class Workspace:
                 revision=options.get("revision"),
                 policy=options.get("policy", "strict"),
                 proof=options.get("proof", False),
+                psd_depth=options.get("psd_depth"),
             )
             return {**result, "output": str(output)}
         path = self.path(output, FORMATS)

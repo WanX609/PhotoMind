@@ -73,7 +73,7 @@ def handoff(name, c, folder, photoshop=False):
     psd = folder / (name + ".psd")
     ora = folder / (name + ".ora")
     start = perf_counter()
-    report = c.export(psd)
+    report = c.export(psd, psd_depth=8)
     psd_ms = 1000 * (perf_counter() - start)
     info = c.export(ora)
     assert c.summary() == before

@@ -162,7 +162,8 @@ def collect(row, assets, source):
         if source:
             shutil.copyfile(source / file.name, file)
         else:
-            doc.export(file)
+            # Published gallery checks the raw 8-bit channels against PNG/ORA.
+            doc.export(file, psd_depth=8 if ext == "psd" else None)
     check_layers(doc, layers, assets / (key + ".psd"), assets / (key + ".ora"))
     groups = sum(n["group"] for n in layers)
     strokes = sum(

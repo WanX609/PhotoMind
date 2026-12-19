@@ -987,14 +987,14 @@ class Canvas(Drawing):
             window, max_side=max_side
         )
 
-    def deliver(self, folder, *, revision=None, policy="strict", proof=False):
+    def deliver(self, folder, *, revision=None, policy="strict", proof=False, psd_depth=None):
         """Write PSD, PNG and native history for the current revision to a new folder."""
         from .exporting import deliver
 
         self._idle()
         if revision is not None and revision != self.version:
             raise ConflictError("delivery requires the current revision")
-        return deliver(self, folder, policy=policy, proof=proof)
+        return deliver(self, folder, policy=policy, proof=proof, psd_depth=psd_depth)
 
     def export_info(
         self,
@@ -1005,11 +1005,12 @@ class Canvas(Drawing):
         policy="strict",
         background=None,
         proof=False,
+        psd_depth=None,
     ):
         """List retained features, rasterization and any required layer merges before export."""
         from .exporting import Plan
 
-        return Plan(self, format, revision, layer, policy, background, proof).report
+        return Plan(self, format, revision, layer, policy, background, proof, psd_depth).report
 
     def export(
         self,
@@ -1021,6 +1022,7 @@ class Canvas(Drawing):
         background=None,
         quality=95,
         proof=False,
+        psd_depth=None,
         overwrite=True,
     ):
         """Export a committed revision atomically. Native history and IDs are unchanged."""
@@ -1035,6 +1037,7 @@ class Canvas(Drawing):
             background=background,
             quality=quality,
             proof=proof,
+            psd_depth=psd_depth,
             overwrite=overwrite,
         )
 

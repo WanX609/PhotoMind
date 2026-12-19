@@ -68,7 +68,7 @@ def test_sparse_empty_and_erased_layers_keep_positions(tmp_path):
     assert 800 < area[0] <= 980 and 450 < area[1] <= 600
     assert area[2:] == c.size
     expected = raw.image()
-    c.export(tmp_path / "corner.psd")
+    c.export(tmp_path / "corner.psd", psd_depth=8)
     c.export(tmp_path / "corner.ora")
     psd = PSDImage.open(tmp_path / "corner.psd")
     assert not psd[0].has_pixels() and not psd[1].has_pixels()

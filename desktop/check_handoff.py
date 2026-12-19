@@ -78,7 +78,17 @@ def check_exports(project):
             compare(image)
     psd = PSDImage.open(project.with_suffix(".psd"))
     assert [layer.name for layer in psd] == labels
-    compare(psd.topil())
+
+    def check_psd(reader):
+        assert reader.depth == 16
+        linear = doc.read(linear=True)
+        np.testing.assert_allclose(reader.numpy("color"), linear[..., :3], atol=1 / 65535)
+        np.testing.assert_allclose(reader.numpy("shape"), linear[..., 3:], atol=1 / 65535)
+
+    check_psd(psd)
+    compat = PSDImage.open(project.with_name(project.stem + "-8bit.psd"))
+    assert compat.depth == 8
+    compare(compat.topil())
     with zipfile.ZipFile(project.with_suffix(".ora")) as archive:
         tree = ET.fromstring(archive.read("stack.xml"))
         assert [n.attrib["name"] for n in tree.iter("layer")] == labels[::-1]
@@ -95,7 +105,7 @@ def check_exports(project):
     with Image.open(bundle.with_suffix(".png")) as image:
         compare(image)
     layered = PSDImage.open(bundle.with_suffix(".psd"))
-    compare(layered.topil())
+    check_psd(layered)
     assert [layer.name for layer in layered] == labels
     merged = project.parent / "合并预检" / "合并预检"
     assert len(PSDImage.open(merged.with_suffix(".psd"))) == 1

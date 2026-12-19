@@ -1,0 +1,73 @@
+{
+  "size": [
+    1800,
+    1100
+  ],
+  "revision": "751cd016d16e462095f0789a4f3df2da",
+  "16": {
+    "photoshop": "24.5.0",
+    "profile": "PhotoMind Linear sRGB",
+    "layers": 21,
+    "masks": 2,
+    "bytes": 59280496,
+    "export_ms": 2531,
+    "shown": {
+      "rgb_mae": 0.24968,
+      "max_channel_delta": 1,
+      "p99_pixel_delta": 1.0,
+      "pixels_over_10": 0
+    },
+    "hidden": {
+      "rgb_mae": 0.24998,
+      "max_channel_delta": 1,
+      "p99_pixel_delta": 1.0,
+      "pixels_over_10": 0
+    },
+    "changed_on_hide": 7582,
+    "opacity_55": {
+      "rgb_mae": 0.24996,
+      "max_channel_delta": 1,
+      "p99_pixel_delta": 1.0,
+      "pixels_over_10": 0
+    },
+    "reopened_vs_edited": {
+      "rgb_mae": 0.0,
+      "max_channel_delta": 0,
+      "p99_pixel_delta": 0.0,
+      "pixels_over_10": 0
+    }
+  },
+  "8": {
+    "photoshop": "24.5.0",
+    "profile": "sRGB built-in",
+    "layers": 21,
+    "masks": 2,
+    "bytes": 22788252,
+    "export_ms": 1236,
+    "shown": {
+      "rgb_mae": 1.12021,
+      "max_channel_delta": 60,
+      "p99_pixel_delta": 21.0,
+      "pixels_over_10": 78548
+    },
+    "hidden": {
+      "rgb_mae": 1.12114,
+      "max_channel_delta": 60,
+      "p99_pixel_delta": 21.0,
+      "pixels_over_10": 78612
+    },
+    "changed_on_hide": 7562,
+    "opacity_55": {
+      "rgb_mae": 1.12572,
+      "max_channel_delta": 60,
+      "p99_pixel_delta": 21.0,
+      "pixels_over_10": 79211
+    },
+    "reopened_vs_edited": {
+      "rgb_mae": 0.0,
+      "max_channel_delta": 0,
+      "p99_pixel_delta": 0.0,
+      "pixels_over_10": 0
+    }
+  }
+}

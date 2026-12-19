@@ -26,7 +26,7 @@
 
 「新建画布」支持预设、上次尺寸、自定义像素、交换宽高和透明背景。主会话的比例菜单可先选尺寸，也可输入「新建 4K 画布」。桌面编辑上限为单边 8192 px 且不超过 1600 万像素。A4 预设提供 2480 × 3508 像素，按 300 ppi 换算，未改变导出文件的分辨率标签。菜单列出的单层大小仅计 RGBA8 像素，实际内存还包括渲染、历史和预览。参考 [Procreate 新建画布](https://help.procreate.com/procreate/handbook/gallery/gallery-create/)。
 
-「PSD 对色版」保留原画层，额外附带静态线性减淡层，用于 Photoshop 默认的 sRGB 混合。仅限整体不透明、无组、无剪贴的正常混合绘画工程。改稿或使用 [Gamma 1.00 混合](https://helpx.adobe.com/photoshop/desktop/adjust-color/color-effects-techniques/color-conversion-and-advanced-color-controls.html) 前先关掉对色层。普通 PSD 和交付包默认不添加这个图层。
+「交付 Photoshop」和「PSD」默认使用 16 位线性 sRGB，不加静态对色层。Photoshop 询问色彩配置时选保留嵌入的配置。继续编辑时保留该配置，发布单张图时再转换到目标色彩空间。旧应用不支持时可选「PSD 兼容版」，该版本使用 8 位 sRGB，部分半透明图层叠加可能偏暗。见[导出实测](../docs/EXPORT.md)。
 
 在「设置 → 外观 → 实时绘画」中开关「跟笔放大镜」。实时观看、创作和逐笔回放时，右上角的小窗显示当前笔迹附近的细节。拖动或用方向键移动，双击回到右上角。圆环指向这笔覆盖范围的中心，旧版预览没有坐标时用画面差异估计。连续跨区会拉远，预览每秒最多更新约 12 次，关掉后停止取样并释放小窗。位置标记不会写入画面。
 
