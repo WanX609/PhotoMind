@@ -15,6 +15,26 @@ def profile(tmp_path, monkeypatch):
     monkeypatch.delenv("PHOTOMIND_KEEP_TEST_DATA", raising=False)
 
 
+def test_staging_targets_only_complete_unpacked_copies(tmp_path, monkeypatch):
+    current = tmp_path / ".artifacts" / "upgrade" / "current"
+    current.mkdir(parents=True)
+    monkeypatch.setenv("PHOTOMIND_TEST_APP", str(current))
+    with pytest.raises(FileNotFoundError):
+        runner.app_dir()
+    (current / "PhotoMind.exe").touch()
+    (current / "runtime").mkdir()
+    (current / "runtime" / "python.exe").touch()
+    assert runner.app_dir() == current
+    monkeypatch.setattr(runner, "APP", current)
+    with runner.isolated_run():
+        assert runner.app_dir() == current
+    installed = tmp_path / "dist" / "current"
+    installed.mkdir(parents=True)
+    monkeypatch.setenv("PHOTOMIND_TEST_APP", str(installed))
+    with pytest.raises(ValueError, match="never an installed"):
+        runner.app_dir()
+
+
 def test_canvas_benchmark_does_not_skip_requested_video(monkeypatch):
     seen = []
 

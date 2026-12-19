@@ -12,7 +12,12 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CHECK = ROOT / ".artifacts" / "desktop-check"
+# The isolated writer cannot import check_runtime from its host.
+PACKAGE = os.getenv("PHOTOMIND_TEST_APP")
+BASE = Path(PACKAGE).resolve().parents[1] if PACKAGE else ROOT
+if not BASE.is_relative_to(ROOT):
+    raise ValueError("Pairing tests must run inside the checkout")
+CHECK = BASE / ".artifacts" / "desktop-check"
 
 
 def wait(pid, phase, timeout=24, *, since=0):

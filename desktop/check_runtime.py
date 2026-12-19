@@ -13,12 +13,31 @@ from pathlib import Path
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = (
-    ROOT
-    / "dist"
-    / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
-)
-CHECK = ROOT / ".artifacts" / "desktop-check"
+
+
+def app_dir():
+    # Run the identical suite on a freshly extracted or upgraded package.
+    # The optional override is restricted to disposable copies in this checkout.
+    stage = os.getenv("PHOTOMIND_TEST_APP")
+    if not stage:
+        return (
+            ROOT
+            / "dist"
+            / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
+        )
+    app = Path(stage).resolve(strict=True)
+    if not app.parent.is_relative_to(ROOT / ".artifacts"):
+        raise ValueError("Use a test package under .artifacts, never an installed application")
+    for name in ("PhotoMind.exe", "runtime/python.exe"):
+        binary = app / name
+        if binary.resolve(strict=True) != binary or not binary.is_file():
+            raise ValueError("Expected a local, unpacked PhotoMind package")
+    return app
+
+
+APP = app_dir()
+# Mirror the isolated profile chosen by Program.cs for --self-test.
+CHECK = APP.parents[1] / ".artifacts" / "desktop-check"
 
 
 def ordinary(path):
@@ -76,6 +95,9 @@ def isolated_run():
     flags = {k: v for k, v in os.environ.items() if k.startswith("PHOTOMIND_TEST_")}
     for k in flags:
         del os.environ[k]
+    # The isolated pairing writer must resolve the same package as the viewer.
+    if flags.get("PHOTOMIND_TEST_APP"):
+        os.environ["PHOTOMIND_TEST_APP"] = str(APP)
     os.environ["PHOTOMIND_TEST_SESSION"] = token
     os.environ["PHOTOMIND_TEST_COMPACT"] = flags.get("PHOTOMIND_TEST_COMPACT", "0")
     start = time.time_ns()
