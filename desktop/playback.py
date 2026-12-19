@@ -1,7 +1,7 @@
 """Interactive viewport acceleration. Editing, SDK playback and exports keep native pixels."""
 
 from dataclasses import replace
-from itertools import chain
+from itertools import chain, groupby, islice
 from threading import Lock
 
 from impasto import _native
@@ -30,6 +30,18 @@ def _prefix(before, after):
         return True
     rest = items(after[pos:])
     return all(op == next(rest, None) for op in items(before[pos:]))
+
+
+def _packets(blocks):
+    # Never batch across paper frames or non-stroke effects. A native packet
+    # still records one reversible delta for each individual brush path.
+    for paint, run in groupby(items(blocks), lambda op: op.kind == "stroke" and op.frame is None):
+        if paint:
+            while packet := tuple(islice(run, 64)):
+                yield packet
+        else:
+            for op in run:
+                yield (op,)
 
 
 def _display_size(state):
@@ -126,7 +138,10 @@ class Views:
 
     @staticmethod
     def eligible(doc):
-        if not hasattr(_native, "ViewTrack") or not doc._renderer.parallel:
+        if (
+            not hasattr(getattr(_native, "ViewTrack", None), "footprint")
+            or not doc._renderer.parallel
+        ):
             return False
         nodes = doc._state.nodes.values()
         if any(n.adjustment for n in nodes):
@@ -166,28 +181,36 @@ class Views:
         total = 0
         renderer.stats["full"] += 1
         surface = _native.Surface(*renderer.size)
-        rest = items(node.blocks)
-        for i, op in enumerate(rest):
-            if i % 32 == 0:
+        packets = _packets(node.blocks)
+        done = 0
+        check_at = 0
+        for marks in packets:
+            if done >= check_at:
                 if renderer.check:
                     renderer.check()
                 if self.progress:
-                    self.progress(node.id, i)
-            if self.used >= MAX_TRACK_BYTES or op.frame is not None:
-                rest = chain((op,), rest)
+                    self.progress(node.id, done)
+                check_at = done + 32
+            if self.used >= MAX_TRACK_BYTES or marks[0].frame is not None:
+                packets = chain((marks,), packets)
                 break
-            renderer._paint_run(surface, (op,), renderer.full)
-            try:
-                cost = track.append(surface, op.bbox)
-            except (ValueError, OverflowError):
-                break
-            with self.lock:
-                total += cost
-                self.used += cost
-                if self.used > MAX_TRACK_BYTES:
-                    self.used -= total
-                    total = 0
+            if len(marks) > 1:
+                renderer._paint_run(surface, marks, renderer.full, trace=track)
+                current = track.footprint
+                if current is None:
                     break
+            else:
+                renderer._paint_run(surface, marks, renderer.full)
+                try:
+                    current = total + track.append(surface, marks[0].bbox)
+                except (ValueError, OverflowError):
+                    break
+            done += len(marks)
+            with self.lock:
+                if self.used + current - total > MAX_TRACK_BYTES:
+                    break
+                self.used += current - total
+                total = current
         else:
             track.finish()
             if self.progress:
@@ -196,7 +219,7 @@ class Views:
         with self.lock:
             self.used -= total
         if needed:
-            renderer._paint(surface, rest)
+            renderer._paint(surface, chain.from_iterable(packets))
         if self.progress:
             self.progress(node.id, node.count)
         return surface, None, 0

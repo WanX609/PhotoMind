@@ -237,7 +237,7 @@ impl Surface {
         Ok(())
     }
     #[allow(clippy::too_many_arguments)]
-    #[pyo3(signature=(settings, records, tip, lock, texture, selection=None, parallel=true))]
+    #[pyo3(signature=(settings, records, tip, lock, texture, selection=None, parallel=true, trace=None))]
     fn paint(
         &mut self,
         py: Python<'_>,
@@ -248,6 +248,7 @@ impl Surface {
         texture: &[u8],
         selection: Option<&[u8]>,
         parallel: bool,
+        trace: Option<&mut preview::ViewTrack>,
     ) -> PyResult<usize> {
         let brush: brush::Brush =
             serde_json::from_str(settings).map_err(|e| PyValueError::new_err(e.to_string()))?;
@@ -258,8 +259,11 @@ impl Surface {
             texture,
             selection,
         };
-        py.allow_threads(|| batch.run(self, records, parallel))
-            .map_err(PyValueError::new_err)
+        py.allow_threads(|| match trace {
+            Some(track) => track.paint(self, &batch, records, parallel),
+            None => batch.run(self, records, parallel),
+        })
+        .map_err(PyValueError::new_err)
     }
     #[pyo3(signature=(source,opacity,mode,parallel,clip=false))]
     fn composite(

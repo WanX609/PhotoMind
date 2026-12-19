@@ -21,6 +21,32 @@ pub struct ViewTrack {
 }
 
 impl ViewTrack {
+    pub(crate) fn paint(
+        &mut self,
+        layer: &mut Surface,
+        batch: &crate::brush::Batch<'_>,
+        records: &[u8],
+        parallel: bool,
+    ) -> Result<usize, String> {
+        if self.source != (layer.w, layer.h) || self.cursor + 1 != self.starts.len() {
+            return Err("invalid recording state".into());
+        }
+        // A viewport pixel averages a whole source cell, with one additional
+        // cell on each edge. Reserve the sampling neighbourhood too, so no
+        // early preview can see a later stroke on a neighbouring tile.
+        let margin = 3 * layer
+            .w
+            .div_ceil(self.size.0)
+            .max(layer.h.div_ceil(self.size.1))
+            + 1;
+        batch.ordered(layer, records, parallel, margin, |s, (l, t, r, b)| {
+            // Keep painting the editable surface if a display budget runs out.
+            if self.footprint().is_some() {
+                self.record(s, (l as i64, t as i64, r as i64, b as i64));
+            }
+        })
+    }
+
     fn record(&mut self, s: &Surface, bounds: Bounds) {
         let (w, h) = self.size;
         let span = |low: i64, high: i64, scale: usize, n: usize| {
@@ -33,7 +59,7 @@ impl ViewTrack {
         let first = self.words.len();
         self.words.push(0);
         self.pixels.resize(w * h, 0);
-        if l < r && t < b {
+        if bounds.0 < bounds.2 && bounds.1 < bounds.3 && l < r && t < b {
             let width = r - l;
             self.scratch.resize(width * (b - t) * 4, 0);
             s.overview_region(
@@ -161,6 +187,12 @@ impl ViewTrack {
             scratch: vec![],
         })
     }
+    #[getter]
+    fn footprint(&self) -> Option<usize> {
+        (self.words.len() < MAX_WORDS && self.cursor < MAX_STEPS)
+            .then_some(self.words.len() * 4 + self.cursor * std::mem::size_of::<usize>())
+    }
+
     fn append(&mut self, py: Python<'_>, layer: &Surface, area: Bounds) -> PyResult<usize> {
         check(
             self.source == (layer.w, layer.h)

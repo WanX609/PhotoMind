@@ -95,6 +95,8 @@ def test_offline_gallery_viewer():
         assert "train-rounds.png" in page.locator("#main").get_attribute("src")
         page.locator("#close").click()
         page.locator('nav a[href="#landscapes"]').click()
+        # Anchor navigation queues hashchange, which mounts the new collection.
+        page.locator('nav a[href="#landscapes"][aria-current="page"]').wait_for()
         scenes = page.locator(".collection .frame")
         assert scenes.count() == 10
         scenes.first.click()

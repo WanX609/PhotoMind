@@ -53,6 +53,71 @@ def test_every_view_step_matches_same_native_layer_even_backwards_with_odd_dimen
         track.frame(len(snapshots) + 1, 64)
 
 
+@pytest.mark.parametrize(
+    "tile,view,wet,lock,mask",
+    [
+        (16, (173, 83), 0.67, False, False),
+        (32, (301, 173), 0.0, True, False),
+        (64, (73, 45), 0.12, True, False),
+        (128, (17, 11), 1, False, False),
+        (32, (87, 51), 0.5, False, True),
+    ],
+)
+def test_disjoint_packets_keep_pickup_and_never_show_a_future_mark(tile, view, wet, lock, mask):
+    from impasto import PRESETS
+    from impasto.render import items
+
+    w, h = 301, 173
+    full = (0, 0, w, h)
+    brush = PRESETS["wet_oil"].with_settings(
+        relief=0.65, bristles=512, scatter=0.24, pooling=0.31, wet=wet
+    )
+    doc = Canvas(w, h, tile_size=tile)
+    rng = np.random.default_rng(842)
+    # Alternate corners, cross tile boundaries and revisit exactly the same
+    # pixels. Include off-paper and zero-alpha paths to check the step count.
+    with doc.edit("足迹"):
+        for i in range(80):
+            x = [-1000, 250, 40, 133, 22, 127, 277, 296, 133, 450][i % 10]
+            y = [85, 155, 10, 70, 110, 65, 0, 43, 70, 450][i % 10]
+            delta = rng.integers(-16, 17, (3, 2))
+            doc.stroke(
+                delta + (x, y),
+                "#ca412600" if i % 13 == 0 else "#ca4126be",
+                [0.4, 6.2, 13.1, 18.0][i % 4],
+                seed=17184 + i,
+                brush=brush,
+            )
+    paths = list(items(doc._state.nodes[doc.active].blocks))
+    assert len(paths) == 80
+    base = rng.integers(0, 256, (h, w, 4), dtype="u1").tobytes()
+    selection = rng.integers(0, 256, (h, w), dtype="u1").tobytes() if mask else None
+    expected = _native.Surface(w, h, tile)
+    expected.write((0, 0), (w, h), base, True, False)
+    plain, actual = expected.fork(), expected.fork()
+    index = _native.ViewTrack((w, h), view)
+    index.append(actual, full)
+    params = (brush.tip, lock, brush.texture, selection)
+    records = b"".join(op.data for op in paths)
+    dabs = actual.paint(brush.settings(), records, *params, True, trace=index)
+    assert plain.paint(brush.settings(), records, *params, True) == dabs
+    assert index.footprint == len(index.store()) + 8 * (1 + len(paths))
+    index.finish()
+    sequential = 0
+    reference = _native.ViewTrack((w, h), view)
+    reference.append(expected, full)
+    for step, op in enumerate(paths, 2):
+        sequential += expected.paint(brush.settings(), op.data, *params, False)
+        reference.append(expected, op.bbox)
+        assert index.frame(step, 32).read((0, 0, *view), False, False) == expected.overview(
+            full, view, False
+        )
+    assert index.store() == reference.store()
+    assert dabs == sequential
+    exact = expected.read(full, True, False)
+    assert actual.read(full, True, False) == plain.read(full, True, False) == exact
+
+
 def test_rapid_seek_uses_native_order_and_never_repaints_completed_layers(tmp_path):
     path = tmp_path / "pond.photomind"
     doc = scene()

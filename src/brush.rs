@@ -160,14 +160,44 @@ fn acceptance(b: &Brush, texture: &[u8], x: usize, y: usize) -> f32 {
 
 // Smoothly varying bundles sampled in brush space. Limit the bundle frequency
 // to the diameter of this stroke so thin bristles cannot alias into a grid.
-fn fiber_load(seed: u32, coord: f32) -> f32 {
-    let i = coord.floor();
-    let f = coord - i;
-    let phase = (i as i32 as u32).wrapping_mul(7919);
-    let a = random(seed ^ phase);
-    let b = random(seed ^ phase.wrapping_add(7919));
-    a + (b - a) * (f * f * (3. - 2. * f))
+// The random knot values are fixed for a stroke. Cache both scales without
+// quantizing the interpolation coordinate or the light across the fibres.
+struct Fibers {
+    count: f32,
+    shift: i32,
+    knots: Vec<[f32; 2]>,
 }
+
+impl Fibers {
+    fn new(seed: u32, count: f32) -> Self {
+        // pixel_edge <= 1 and |v| <= 2 in the accepted brush fringe.
+        // Include +/-0.28 for the relief and one upper interpolation knot.
+        let shift = (0.5 * count).ceil() as i32 + 1;
+        let last = (1.5 * count).ceil() as i32 + 2;
+        let knots = (-shift..=last)
+            .map(|i| {
+                let phase = (i as u32).wrapping_mul(7919);
+                [random(seed ^ phase), random((seed ^ 0xfade) ^ phase)]
+            })
+            .collect();
+        Self {
+            count,
+            shift,
+            knots,
+        }
+    }
+
+    #[inline]
+    fn load(&self, coord: f32, channel: usize) -> f32 {
+        let i = coord.floor();
+        let f = coord - i;
+        let k = (i as i32 + self.shift) as usize;
+        let a = self.knots[k][channel];
+        let b = self.knots[k + 1][channel];
+        a + (b - a) * (f * f * (3. - 2. * f))
+    }
+}
+
 fn distance(a: Point, b: Point) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
@@ -227,6 +257,7 @@ struct Stroke<'a> {
     length: f32,
     carried: Pixel,
     count: u32,
+    fibers: Option<Fibers>,
     // Per-stroke coverage is distinct from the opacity of the entire stroke.
     coverage: Coverage,
     origin: (usize, usize),
@@ -365,8 +396,8 @@ impl Stroke<'_> {
                 }
             }
             let pixel_edge = (0.5 / half_y).min(1.);
-            let fibers = (self.size * b.aspect * 0.67).clamp(1., b.bristles as f32);
-            let resolved = (2. * half_y / fibers).min(1.);
+            let fibers = self.fibers.as_ref();
+            let resolved = fibers.map_or(0., |f| (2. * half_y / f.count).min(1.));
             let grain = b.grain;
             let coverage = &mut self.coverage;
             let alpha = if b.pooling > 0. && b.wet != 1. {
@@ -414,18 +445,17 @@ impl Stroke<'_> {
                         let strand = ((v + 1.) * 0.5 * b.bristles as f32) as i32 as u32;
                         let load = random(self.seed ^ strand.wrapping_mul(7919));
                         strength *= (load * 1.6 - 0.28).clamp(0., 1.);
-                    } else if b.shape == Shape::Fiber {
-                        let at = (v + 1.) * 0.5 * fibers;
-                        let fine = fiber_load(self.seed, at);
-                        let coarse = fiber_load(self.seed ^ 0xfade, at * 0.31);
+                    } else if let Some(profile) = fibers {
+                        let at = (v + 1.) * 0.5 * profile.count;
+                        let fine = profile.load(at, 0);
+                        let coarse = profile.load(at * 0.31, 1);
                         let load = (1.56 * fine + 0.48 * coarse - 0.46).clamp(0.04, 1.);
                         strength *= 0.56 + resolved * (load - 0.56);
                         if b.relief > 0. && b.wet < 1. {
                             // A slope across a continuous bundle catches light from
                             // upper left. Project it onto the brush normal, keeping
                             // highlights fixed to canvas space on a turning stroke.
-                            let slope =
-                                fiber_load(self.seed, at + 0.28) - fiber_load(self.seed, at - 0.28);
+                            let slope = profile.load(at + 0.28, 0) - profile.load(at - 0.28, 0);
                             let light = 0.82 * cos - 0.57 * sin;
                             let amount = b.relief
                                 * resolved
@@ -613,6 +643,8 @@ impl Batch<'_> {
             length,
             carried: CLEAR,
             count: 0,
+            fibers: (b.shape == Shape::Fiber)
+                .then(|| Fibers::new(seed, (size * b.aspect * 0.67).clamp(1., b.bristles as f32))),
             coverage: if opacity < 1.
                 || b.pooling > 0.
                 || !texture.is_empty()
@@ -674,20 +706,128 @@ impl Batch<'_> {
         stroke.count as usize
     }
 
-    pub fn run(&self, s: &mut Surface, mut buf: &[u8], parallel: bool) -> Result<usize, String> {
-        let b = self.brush;
-        b.validate(self.tip, self.texture)?;
+    fn setup(&self, s: &Surface) -> Result<Option<Pixel>, String> {
+        self.brush.validate(self.tip, self.texture)?;
         if self.selection.is_some_and(|mask| mask.len() != s.w * s.h) {
             return Err("invalid selection".into());
         }
-        let secondary = b
+        Ok(self
+            .brush
             .secondary
-            .map(|[r, g, b]| [decode(r), decode(g), decode(b), 1.]);
+            .map(|[r, g, b]| [decode(r), decode(g), decode(b), 1.]))
+    }
+
+    // A wet stroke must see the final colour of every previous stroke it
+    // can touch. Only dispatch consecutive paths with entirely disjoint
+    // tile footprints, including the pickup neighbourhood and any display
+    // sampling margin. Each worker temporarily owns whole tiles, no copies.
+    pub(crate) fn ordered(
+        &self,
+        s: &mut Surface,
+        mut buf: &[u8],
+        parallel: bool,
+        margin: usize,
+        mut observe: impl FnMut(&Surface, Rect),
+    ) -> Result<usize, String> {
+        let secondary = self.setup(s)?;
         let mut scratch = Vec::new();
         let mut dabs = 0;
-        // No scheduling for interactive marks. A brush that picks up colour from its
-        // neighbours must see the previous dab, even across row boundaries.
-        if !parallel || b.wet > 0. || buf.len() < 8192 || !s.can_split_rows() {
+        if !parallel
+            || buf.len() < 1024
+            || !s.can_split_rows()
+            || s.clip != (0, 0, s.w, s.h)
+            || s.tiles.len() > 8192
+            || self.selection.is_some()
+        {
+            while !buf.is_empty() {
+                let path = Path::read(&mut buf, s, self.brush)?;
+                dabs += self.paint(s, &path, secondary, &mut scratch);
+                observe(s, path.area);
+            }
+            return Ok(dabs);
+        }
+
+        use rayon::prelude::*;
+
+        let (side, cols, w, h) = (s.side, s.cols, s.w, s.h);
+        let limit = (rayon::current_num_threads() * 2).min(16);
+        let mut local = Vec::new();
+        let mut paths: Vec<Path<'_>> = Vec::with_capacity(limit);
+        let mut busy = vec![0_usize; s.tiles.len()];
+        let mut group = 1;
+        let tile_rows = |(l, t, r, b): Rect| {
+            let (x, y) = (
+                l.saturating_sub(margin) / side,
+                t.saturating_sub(margin) / side,
+            );
+            let end = (r + margin).min(w).div_ceil(side);
+            (y..(b + margin).min(h).div_ceil(side)).map(move |j| j * cols + x..j * cols + end)
+        };
+        let flush = |s: &mut Surface,
+                     paths: &[Path<'_>],
+                     local: &mut Vec<(Surface, Vec<Pixel>)>,
+                     scratch: &mut Vec<Pixel>,
+                     observe: &mut dyn FnMut(&Surface, Rect)| {
+            let count: usize;
+            if paths.len() < 2 {
+                count = paths
+                    .iter()
+                    .map(|p| self.paint(s, p, secondary, scratch))
+                    .sum();
+            } else {
+                while local.len() < paths.len() {
+                    local.push((Surface::empty(s.w, s.h, side), Vec::new()));
+                }
+                let slots = &mut local[..paths.len()];
+                let exchange = |s: &mut Surface, slots: &mut [(Surface, Vec<Pixel>)]| {
+                    for (path, (layer, _)) in paths.iter().zip(slots) {
+                        for row in tile_rows(path.area) {
+                            s.tiles[row.clone()].swap_with_slice(&mut layer.tiles[row]);
+                        }
+                    }
+                };
+                exchange(s, slots);
+                count = slots
+                    .par_iter_mut()
+                    .zip(paths)
+                    .map(|((layer, patch), path)| self.paint(layer, path, secondary, patch))
+                    .sum();
+                exchange(s, slots);
+            }
+            for path in paths {
+                observe(s, path.area);
+            }
+            count
+        };
+        while !buf.is_empty() {
+            let mut path = Path::read(&mut buf, s, self.brush)?;
+            if path.area.0 >= path.area.2 || path.area.1 >= path.area.3 {
+                path.area = (0, 0, 0, 0);
+            }
+            if paths.len() == limit || tile_rows(path.area).any(|row| busy[row].contains(&group)) {
+                dabs += flush(s, &paths, &mut local, &mut scratch, &mut observe);
+                paths.clear();
+                group += 1;
+            }
+            for row in tile_rows(path.area) {
+                busy[row].fill(group);
+            }
+            paths.push(path);
+        }
+        dabs += flush(s, &paths, &mut local, &mut scratch, &mut observe);
+        Ok(dabs)
+    }
+
+    pub fn run(&self, s: &mut Surface, mut buf: &[u8], parallel: bool) -> Result<usize, String> {
+        let b = self.brush;
+        if b.wet > 0. {
+            return self.ordered(s, buf, parallel, 0, |_, _| {});
+        }
+        let secondary = self.setup(s)?;
+        let mut scratch = Vec::new();
+        let mut dabs = 0;
+        // No scheduling for interactive marks.
+        if !parallel || buf.len() < 8192 || !s.can_split_rows() {
             while !buf.is_empty() {
                 let path = Path::read(&mut buf, s, b)?;
                 dabs += self.paint(s, &path, secondary, &mut scratch);
@@ -791,6 +931,27 @@ mod tests {
         }
         data
     }
+    #[test]
+    fn cached_knots_keep_original_fiber_interpolation() {
+        for count in [1., 1.27, 13., 31.49, 511.999, 512.] {
+            let seed = 0xffff_ffee;
+            let fibers = Fibers::new(seed, count);
+            for step in -1024..=1024 {
+                let at = (step as f32 / 512. + 1.) * 0.5 * count;
+                for (channel, coord) in [(0, at), (0, at - 0.28), (0, at + 0.28), (1, at * 0.31)] {
+                    let seed = if channel == 0 { seed } else { seed ^ 0xfade };
+                    let i = coord.floor();
+                    let f = coord - i;
+                    let phase = (i as i32 as u32).wrapping_mul(7919);
+                    let a = random(seed ^ phase);
+                    let b = random(seed ^ phase.wrapping_add(7919));
+                    let expected = a + (b - a) * (f * f * (3. - 2. * f));
+                    assert_eq!(fibers.load(coord, channel).to_bits(), expected.to_bits());
+                }
+            }
+        }
+    }
+
     #[test]
     fn wet_crosses_tiles() {
         let draw = |side| {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Iterable
+from functools import partial
 from itertools import chain, groupby, islice
 from operator import attrgetter
 
@@ -158,12 +159,13 @@ class Renderer:
             self.check()
             self._paint_run(surface, batch, full)
 
-    def _paint_run(self, s, ops, full):
+    def _paint_run(self, s, ops, full, *, trace=None):
+        paint = s.paint if trace is None else partial(s.paint, trace=trace)
         for (kind, brush, lock, _), group in groupby(ops, key=_draw_key):
             if kind == "stroke":
                 marks = list(group)
                 records = b"".join(op.data for op in marks)
-                self.stats["dabs"] += s.paint(
+                self.stats["dabs"] += paint(
                     brush.settings(),
                     records,
                     brush.tip,
@@ -325,9 +327,14 @@ class Renderer:
         per_layer = budget // max(1, capacity)
 
         def consume(pool):
-            upcoming = iter(layers)
-            first = sorted(islice(upcoming, ahead), key=cost, reverse=True)
-            pending = {node.id: pool.submit(prepare, node) for node in first}
+            # Issue the longest layers early even when they're at the very top
+            # of the stack. Leave slots for ordered progress in every window.
+            ordered = sorted(layers, key=cost, reverse=True)
+            early = ordered[: min(workers - 1, ahead // 2)]
+            running_first = {n.id for n in early}
+            upcoming = (n for n in layers if n.id not in running_first)
+            reserved = running_first | {n.id for n in islice(upcoming, ahead - len(early))}
+            pending = {n.id: pool.submit(prepare, n) for n in ordered if n.id in reserved}
             try:
                 for layer in layers:
                     key, (blocks, raw), stats = pending.pop(layer.id).result()
