@@ -23,7 +23,7 @@ try {
     }
     $env:PYO3_PYTHON = Join-Path $bin 'python.exe'
     if (-not (Test-Path -LiteralPath $env:PYO3_PYTHON)) {
-        throw 'Create .venv and install the dev extra as described in README.md.'
+        throw 'Create .venv and install the dev extra as described in docs/START.md.'
     }
     $env:PYTHONUTF8 = '1'
     $env:IMPASTO_LIVE = '0'

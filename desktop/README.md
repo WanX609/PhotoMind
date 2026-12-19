@@ -42,7 +42,7 @@ Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mod
 
 再次启动桌面应用会在原窗口开一个会话。带工程路径时打开或定位该文件，`--watch` 进入实时观看。Windows 使用 [WinForms 单实例激活](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.applicationservices.windowsformsapplicationbase.issingleinstance?view=windowsdesktop-9.0)，独立自测窗口不参与转发。
 
-在画布指令栏直接查看 Agent 和模型。模型随客户端分别记住，选「默认模型」可交还给客户端。[Codex](https://developers.openai.com/codex/app-server/) 与 [Antigravity](https://antigravity.google/docs/cli/reference/?app=antigravity) 可点「获取模型」更新列表，查询不发送工程。Claude Code 可选 [模型别名](https://code.claude.com/docs/en/model-config) 或手填 ID。Codex 在画布内启动或恢复会话时会传入模型，本机外部命令行启动通过 `--model` 指定。手动交接需在实际客户端选择。已开始的创作沿用当轮模型。
+在画布指令栏直接查看 Agent 和模型。模型随客户端分别记住，选「默认模型」可交还给客户端。[Codex](https://developers.openai.com/codex/app-server/) 与 [Antigravity](https://antigravity.google/docs/cli/reference/?app=antigravity) 可点「获取模型」更新列表，查询不发送工程。Claude Code 可选 [模型别名](https://code.claude.com/docs/en/model-config) 或手填 ID。Codex 在画布内启动或恢复会话时会传入模型，本机外部命令行启动通过 `--model` 指定。通过 Cursor、DeepSeek Harness 等手动交接时，请在对应客户端选择模型。画布只显示 Agent 名称，设置中也会说明在哪里选择。已开始的创作沿用当轮模型。
 
 ## 实时绘画
 
@@ -51,7 +51,7 @@ Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mod
 |你现在想做什么|怎么操作|
 |---|---|
 |Agent 已经在画|点「实时绘画」，选正在画的工程。可随时从画面左上角切换来源。|
-|还没发指令|点「等待下一幅画」。可点「如何让其他会话画画」复制本机运行说明，连同你的任务发给 Agent。|
+|还没发指令|点「如何让其他会话画画 → 复制并等待绘画」，把说明连同任务发给 Agent。已接入的会话可直接用「等待下一幅画」。|
 |另一个会话在独立沙箱里|点「通过工作文件夹连接」，选择那个会话能读写的本地目录。点「复制说明」发给它，在这个目录里运行绘画脚本。一个连接供一个绘画进程使用。|
 |停下来看细节|空格暂停观看，再按一次回到最新画面。滚轮缩放，拖动画面平移，`0` 适应窗口，`1` 原始尺寸。暂停、切换标签和退出观看都不影响对方创作。|
 |画完了想继续改或看每一笔|点「打开保存版」，在编辑器内点「回放」。如果该工程已打开，切回原标签并保留本地修改。|
@@ -111,7 +111,7 @@ WinForms 宿主使用 [WebView2 本地目录映射](https://learn.microsoft.com/
 
 ## 在本机重新构建
 
-先按[根目录说明](../README.md#安装和打开)装好开发环境。桌面版使用 x64 CPython 3.12 和 .NET 9 SDK 构建。首次构建通过锁文件还原 [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50)。从仓库根目录运行，更新前先退出正在使用同一份程序文件的 PhotoMind。
+先按[入门指南](../docs/START.md#安装和打开)装好开发环境。桌面版使用 x64 CPython 3.12 和 .NET 9 SDK 构建。首次构建通过锁文件还原 [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50)。从仓库根目录运行，更新前先退出正在使用同一份程序文件的 PhotoMind。
 
 ```powershell
 .\.venv\Scripts\python.exe desktop\build.py
@@ -134,7 +134,7 @@ WinForms 宿主使用 [WebView2 本地目录映射](https://learn.microsoft.com/
 .\.venv\Scripts\python.exe -m benchmarks.desktop_edits --output .artifacts\desktop-check\engine.json
 ```
 
-离线引擎检查要求依赖已缓存。`check_handoff.py` 在隔离目录启动实际窗口，检查手绘、试稿、保存、回放、六种导出、MCP 交接和并发冲突。`check_live.py` 验证外部 Python、MCP 和两次 CLI 调用的连续观看。`check_pair.py` 验证临时文件传输、保存和清理。要用两个不同的会话复测，在桌面账户下用 `--host` 启动它，在已有工作区写权限的另一会话中用 `--join PID` 连接。自测不改用户剪贴板。
+离线引擎检查要求依赖已缓存。`check_handoff.py` 在隔离目录启动实际窗口，检查手绘、试稿、保存、回放、六种导出、MCP 交接和并发冲突。`check_live.py` 验证外部 Python、MCP、CLI 接力、同时写入、回退、另存副本和传输中断，也会模拟已有窗口在弹窗关闭前收到整幅画。加 `--project 工程路径` 可用长边不超过 1,440 像素的多版本工程复测，程序在独立目录保存测试副本，核对观看画面、打开后的原图与耗时。`check_pair.py` 验证临时文件传输、保存和清理。要用两个不同的会话复测，在桌面账户下用 `--host` 启动它，在已有工作区写权限的另一会话中用 `--join PID` 连接。自测不改用户剪贴板。
 
 `check_creation.py` 需要本机 Codex。它在单独的用户配置和测试工程中连接本机模拟模型，执行随包绘画命令，验证选区、进度、补充要求、中断、续画、并发冲突与交付，不使用个人模型凭据。最后一项只测绘画进程。要测桌面端，在 PowerShell 运行以下命令。
 

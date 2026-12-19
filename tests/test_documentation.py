@@ -13,7 +13,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("relative", ["README.md", "docs/SDK.md", "docs/EXPORT.md"])
+@pytest.mark.parametrize(
+    "relative", ["README.md", "docs/START.md", "docs/SDK.md", "docs/EXPORT.md"]
+)
 def test_python_fences(relative, tmp_path, monkeypatch):
     blocks = re.findall(r"```python\n(.*?)```", (ROOT / relative).read_text("utf-8"), re.DOTALL)
     assert blocks
@@ -28,6 +30,11 @@ def test_python_fences(relative, tmp_path, monkeypatch):
         script.write_text(block, encoding="utf-8")
         runpy.run_path(str(script))
     if relative == "README.md":
+        edited = Canvas.open("retouched.impasto")
+        original = Canvas.open("gallery/summer.impasto")
+        assert edited.version != original.version
+        assert edited.undo() == original.version
+    elif relative == "docs/START.md":
         assert Canvas.open("breeze.impasto").tags()["高光"]
         with Image.open("eye.png") as patch:
             assert patch.size == (295, 229)
