@@ -272,6 +272,27 @@
   switchTo(editor)
   await until(()=>$('#replay output')?.dataset.step==='1','restore replay position')
   verify($('#toggleReplay').title.includes('播放'),'returned replay must be paused')
+  const choose=(selector,value)=>{
+   $(selector).value=value;$(selector).dispatchEvent(new Event('change'))
+  }
+  choose('#rate','30')
+  switchTo(watch);switchTo(editor)
+  verify($('#replay output')?.dataset.step==='1'&&$('#rate').value==='30','restore rendered frame and rate synchronously')
+  switchTo(editor)
+  verify($('#replay[open]'),'clicking own tab must not dismiss player')
+  if(!$('#track').disabled){
+   choose('#track','edits')
+   $('#seek').value=1;$('#seek').dispatchEvent(new Event('input'))
+   choose('#rate','2')
+   switchTo(watch);switchTo(editor)
+   await until(()=>$('#replay output')?.dataset.track==='edits','restore project history mode')
+   verify(+$('#seek').value===1&&$('#rate').value==='2','restore history speed and step')
+   choose('#track','original')
+   await until(()=>$('#replay output')?.dataset.track==='original','restore independent stroke position')
+   verify(+$('#seek').value===1&&$('#rate').value==='30','switching tracks reset the stroke position')
+  }
+  $('#prevMark').click()
+  await until(()=>$('#replay output')?.dataset.step==='0','move after resuming renderer')
   $('#endReplay').click()
   await until(()=>!$('#replay')&&!page.inert,'release editor after replay')
   switchTo(tabs.find(t=>t.main))

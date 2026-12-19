@@ -744,6 +744,10 @@ class Studio:
                 **({"pace": s.timeline.pace} if s.timeline.pace else {}),
             }
         if cmd == "frame":
+            # Inactive tabs release their renderer. A resumed player can
+            # rebuild it only after the revision guard above has succeeded.
+            if not s.timeline and body.get("resume") is True:
+                s.timeline = Timeline(s.doc)
             if not s.timeline or s.timeline.revision != s.doc.version:
                 raise ConflictError("回放已关闭，请重新打开")
             label, image = s.timeline.frame(body["index"])

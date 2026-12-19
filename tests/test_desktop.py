@@ -232,6 +232,13 @@ def test_old_compound_revision_without_order_stays_atomic(desk):
     np.testing.assert_array_equal(rgba(final["image"]), doc.read())
     call(desk, "endReplay")
     assert desk.sessions["a"].timeline is None
+    with pytest.raises(ConflictError):
+        call(desk, "frame", index=1)
+    with pytest.raises(ConflictError):
+        call(desk, "frame", index=1, base="old", resume=True)
+    assert desk.sessions["a"].timeline is None
+    recovered = call(desk, "frame", index=result["count"], resume=True)
+    np.testing.assert_array_equal(rgba(recovered["image"]), doc.read())
 
 
 def test_interleaved_paint_order_survives_trial_save_reopen_and_undo(tmp_path):

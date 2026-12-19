@@ -205,6 +205,7 @@ function lockReplayTools(locked){
  for(const el of head.children)if(!el.matches('.tabs,.spacer'))el.inert=locked
 }
 function activate(p){
+ if(current===p&&$('#replay[open]'))return
  if(current?.kind==='directory')current.scroll=$('.projectScroll')?.scrollTop||0
  coverObserver?.disconnect()
  $('#replay')?.leave(current!==p&&tabs.includes(current))
@@ -222,8 +223,10 @@ function activate(p){
  else if(p.layers){
   editor()
   if(p.replayPosition){
-   if(p.native)desktop.play(p)
-   else replay()
+   if(!p.native)replay()
+   else if(p.replayPosition.version!==p.revision)delete p.replayPosition
+   else if('source' in p.replayPosition)replay(false,p.replayPosition.source)
+   else desktop.play(p)
   }
  }
  else home()
@@ -500,14 +503,16 @@ function replay(preferEdits=false,original=replays[current.sample]){
  resize.observe(stage)
  const showMark=original&&(original.native?desktop.showMark(p,canvas):original.external?desktop.galleryPlayer(original,canvas):markPlayer(original,canvas))
  const counter=player.querySelector('output'),prev=$('#prevMark'),next=$('#nextMark')
- let running=false,clock,token=0,renderMs=0
+ const positions=resume?.positions||{}
+ let activeTrack,displayed,running=false,clock,token=0,renderMs=0,busy=false
+ const position=()=>({rate:rate.value,step:+seek.value})
  function pause(){
   clearTimeout(clock);running=false
   toggle.innerHTML=icon('play',18);toggle.title='播放  Space'
  }
  function schedule(){
   clearTimeout(clock)
-  if(!running)return
+  if(!running||busy)return
   const marks=track.value==='original',i=+seek.value,exact=rate.value==='recorded',auto=exact||rate.value==='auto'
   const plan=marks&&auto&&original.clock&&scheduledMarks(original.clock,i,exact,Math.max(1000/30,renderMs))
   if(plan?.index!=null){
@@ -531,21 +536,19 @@ function replay(preferEdits=false,original=replays[current.sample]){
  async function frame(index){
   clearTimeout(clock)
   const begin=performance.now(),ticket=++token,valid=()=>ticket===token&&player.open
-  seek.value=clamp(index,0,+seek.max)
-  const i=+seek.value
-  prev.disabled=i===0;next.disabled=i===+seek.max
+  const i=cursor(index)
+  if(displayed?.track===track.value&&displayed.step===i){
+   busy=false;renderMs=0;counter.value=displayed.label
+   if(i===+seek.max)pause()
+   else schedule()
+   return
+  }
+  busy=true
+  counter.value=(track.value==='original'?i:i+1)+' / '+(+seek.max+(track.value==='edits'?1:0))
   if(track.value==='original'){
    try{
-    if(Math.abs(i-(+counter.dataset.step||0))>1000)counter.value='定位中…'
     const label=await showMark(i,valid)
     if(!valid())return
-    const screen=canvas.parentElement
-    if(i){
-     const size=original.native?canvas.extent:[p.w,p.h]
-     const mark=original.native?canvas.mark:canvas.mark?.map((v,k)=>v*size[k%2]/(k%2?canvas.height:canvas.width))
-     globalThis.photoMindTracker?.show(screen,canvas,mark,size||[p.w,p.h],false,!running)
-    }else globalThis.photoMindTracker?.clear(screen)
-    counter.dataset.step=i
     counter.value=label+'  '+i+' / '+seek.max
    }catch(error){if(valid()){console.error(error);player.close();toast('逐笔回放读取失败')}return}
   }else{
@@ -553,10 +556,9 @@ function replay(preferEdits=false,original=replays[current.sample]){
     try{await desktop.historyFrame(p,canvas,p.history[i].revision,valid)}catch(e){if(valid()){player.close();toast(e.message)}return}
     if(!valid())return
    }else paint(p.history[i],canvas)
-   globalThis.photoMindTracker?.clear(canvas.parentElement)
    counter.value=(i+1)+' / '+p.history.length
   }
-  canvas.style.setProperty('--aspect',canvas.width/canvas.height)
+  busy=false;present(i)
   renderMs=performance.now()-begin
   if(i===+seek.max)pause()
   else schedule()
@@ -565,16 +567,42 @@ function replay(preferEdits=false,original=replays[current.sample]){
   running=true;toggle.innerHTML=icon('pause',18);toggle.title='暂停  Space'
   frame(from)
  }
- function start(position){
-  const marks=track.value==='original'
+ function cursor(index){
+  seek.value=clamp(index,0,+seek.max)
+  prev.disabled=+seek.value===0;next.disabled=+seek.value===+seek.max
+  return +seek.value
+ }
+ function present(i){
+  displayed={step:i,track:track.value,label:counter.value}
+  counter.dataset.step=i;counter.dataset.track=track.value
+  canvas.style.setProperty('--aspect',canvas.width/canvas.height)
+  const screen=canvas.parentElement
+  if(i&&track.value==='original'){
+   const size=original.native?canvas.extent:[p.w,p.h]
+   const mark=original.native?canvas.mark:canvas.mark?.map((v,k)=>v*size[k%2]/(k%2?canvas.height:canvas.width))
+   globalThis.photoMindTracker?.show(screen,canvas,mark,size||[p.w,p.h],false,!running)
+  }else globalThis.photoMindTracker?.clear(screen)
+ }
+ function start(savedFrame){
+  activeTrack=track.value
+  const pos=positions[activeTrack]
+  const marks=activeTrack==='original'
   const recorded=marks&&original.clock
   rate.title=recorded?'自动缩短停顿并展开大批笔触。实录保留提交间隔，同批同时显示。缺失时间时估算。':marks?'自动按工程各轮耗时估算，缺少计时时按总步数调整。':'工程历史播放速度'
   rate.innerHTML=(marks?'<option value="auto" selected>自动</option>':'')+(recorded?'<option value="recorded">实录</option>':'')+(marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
    `<option value="${n}" ${!marks&&n===1?'selected':''}>${n}${marks?' 步/秒':'×'}</option>`).join('')
   seek.max=marks?original.count:p.history.length-1
-  if(position){
-   if([...rate.options].some(o=>o.value===position.rate))rate.value=position.rate
-   pause();frame(position.step)
+  if(pos){
+   if([...rate.options].some(o=>o.value===pos.rate))rate.value=pos.rate
+   pause()
+   if(savedFrame){
+    const src=savedFrame.canvas
+    canvas.width=src.width;canvas.height=src.height
+    canvas.getContext('2d').drawImage(src,0,0)
+    canvas.mark=src.mark;canvas.extent=src.extent
+    src.width=src.height=1
+    counter.value=savedFrame.label;present(cursor(pos.step))
+   }else frame(pos.step)
   }else play(0)
  }
  toggle.onclick=()=>running?pause():play(+seek.value===+seek.max?0:+seek.value)
@@ -582,7 +610,10 @@ function replay(preferEdits=false,original=replays[current.sample]){
  prev.onclick=()=>step(-1)
  next.onclick=()=>step(1)
  seek.oninput=()=>step(0)
- track.onchange=()=>start()
+ track.onchange=()=>{
+  positions[activeTrack]=position()
+  start()
+ }
  rate.onchange=schedule
  $('#endReplay').onclick=()=>player.close()
  player.onkeydown=e=>{
@@ -591,21 +622,33 @@ function replay(preferEdits=false,original=replays[current.sample]){
    e.preventDefault();step(e.key==='ArrowRight'?1:-1)
   }
  }
- // Release the renderer on tab changes. Only the position belongs to the tab.
+ // Keep the user's target even if the render is still in flight. Superseded
+ // frames and workers are released. Only two recent previews stay resident.
  player.leave=remember=>{
-  if(remember&&player.open)p.replayPosition={version:p.native?p.revision:p.history[p.index],track:track.value,rate:rate.value,step:+seek.value}
+  if(remember&&player.open){
+   positions[activeTrack]=position()
+   const state=p.replayPosition={version:p.native?p.revision:p.history[p.index],track:activeTrack,positions,used:performance.now()}
+   if(p.native&&(!original||original.native))state.source=original
+   if(p.native&&displayed?.track===activeTrack&&displayed.step===+seek.value&&canvas.width*canvas.height<=2e6)
+    state.preview={canvas,label:displayed.label}
+   for(const old of tabs.map(t=>t.replayPosition).filter(Boolean).sort((a,b)=>b.used-a.used).slice(2)){
+    if(old.preview)old.preview.canvas.width=old.preview.canvas.height=1
+    delete old.preview;delete old.source
+   }
+  }
   player.onclose=null
   player.close()
   globalThis.photoMindTracker?.clear(canvas.parentElement)
   pause();token++;resize.disconnect();player.remove();showMark?.dispose?.()
-  canvas.width=canvas.height=1
+  if(!p.replayPosition?.preview)canvas.width=canvas.height=1
+  else canvas.remove()
   lockReplayTools(false)
   if(original?.native)desktop.endReplay(p)
  }
  player.onclose=()=>player.leave(false)
  if(resume)track.value=resume.track
  else if(edits&&(preferEdits||!original))track.value='edits'
- player.show();lockReplayTools(true);start(resume)
+ player.show();lockReplayTools(true);start(resume?.preview)
 }
 
 // Width is a workspace preference. Only change placement of the existing

@@ -756,7 +756,7 @@ globalThis.photoMind=(()=>{
   seek.dispose=()=>{request?.resolve();request=null;worker.terminate()}
   return seek
  }
- const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index},valid)
+ const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index,resume:true},valid)
  const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision},valid)
  function status(p){
   if(p.loading)return '预览 · 正在载入原图和图层…'
