@@ -150,7 +150,7 @@
   await wait(()=>!next.running,'finish new')
   log.last=snapshot(next)
   assert(!next.resumed&&next.revision===revision&&next.lastRun.title==='没有新版本','false success')
-  click('export');click('deliver:bundle');await next.queue
+  click('export');click('deliver:bundle');await next.queue;await next.exportTask
   log.delivery=$('.deliveryPath')?.textContent
   assert(log.delivery,'delivery')
   await capture('creation-delivery')

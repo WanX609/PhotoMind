@@ -148,7 +148,7 @@ def test_ppi_only_is_non_visual_and_survives_delivery(tmp_path):
     np.testing.assert_array_equal(c.read(), ref)
     c.deliver(tmp_path / "sheet")
     stem = tmp_path / "sheet" / "sheet"
-    check = Canvas.open(stem.with_suffix(".impasto"))
+    check = Canvas.open(stem.with_suffix(".photomind"))
     assert check.ppi == 300 and check.undo() == old and check.ppi == 72
     for ext in (".png", ".tiff", ".jpg"):
         path = stem.with_suffix(ext)

@@ -245,6 +245,8 @@ async def check(process):
     assert report["view"] == {
         "project": project.name,
         "revision": info["revision"],
+        "size": [640, 400],
+        "version": "海风",
         "box": fragment["box"],
     }
     assert report["agentRevision"] == first["revision"] and list(color) == report["agentColor"]

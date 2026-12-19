@@ -2,10 +2,11 @@
 
 import subprocess
 import threading
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from impasto import Canvas, ConflictError, video
+from impasto import Canvas, ConflictError, document, video
 from impasto.bridge import Workspace
 from impasto.cli import invoke, parser
 from impasto.playback import Timeline
@@ -48,9 +49,6 @@ def decode(path, size):
 
 @codec
 def test_elapsed_evenly_distributes_bursts(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    import impasto.document as document
-
     times = iter([1_000_000_000, 1_000_001_000, 3_500_000_000])
     monkeypatch.setattr(document, "time", SimpleNamespace(time_ns=lambda: next(times)))
     doc = painting()
@@ -59,14 +57,11 @@ def test_elapsed_evenly_distributes_bursts(tmp_path, monkeypatch):
     doc.export(out, resolution=0)
     frames = decode(out, doc.size)
     assert len(frames) == 75
-    assert list(frames[:, 12, 12].argmax(axis=1)) == [0]*25 + [1]*25 + [2]*25
+    assert list(frames[:, 12, 12].argmax(axis=1)) == [0] * 25 + [1] * 25 + [2] * 25
 
 
 @codec
 def test_no_measurable_clock_falls_back_to_30_seconds(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    import impasto.document as document
-
     monkeypatch.setattr(document, "time", SimpleNamespace(time_ns=lambda: 1_000_000_000))
     doc = painting()
     assert doc.export_info("mp4")["creationFrames"] is None

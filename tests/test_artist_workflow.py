@@ -20,7 +20,7 @@ def test_painting_quick_start_works_in_an_empty_folder(tmp_path, monkeypatch):
     script.write_text(sample, encoding="utf8")
     runpy.run_path(str(script))
     with Image.open("final.png") as image:
-        np.testing.assert_array_equal(Canvas.open("art.impasto").read(), image.convert("RGBA"))
+        np.testing.assert_array_equal(Canvas.open("art.photomind").read(), image.convert("RGBA"))
 
 
 @pytest.mark.parametrize("ext", ("png", "JpG", "jpeg", "WebP", "PSD", "ora", "tiff", "tif"))

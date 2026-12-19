@@ -30,12 +30,12 @@ def test_python_fences(relative, tmp_path, monkeypatch):
         script.write_text(block, encoding="utf-8")
         runpy.run_path(str(script))
     if relative == "README.md":
-        edited = Canvas.open("retouched.impasto")
+        edited = Canvas.open("retouched.photomind")
         original = Canvas.open("gallery/summer.impasto")
         assert edited.version != original.version
         assert edited.undo() == original.version
     elif relative == "docs/START.md":
-        assert Canvas.open("breeze.impasto").tags()["高光"]
+        assert Canvas.open("breeze.photomind").tags()["高光"]
         with Image.open("eye.png") as patch:
             assert patch.size == (295, 229)
     elif relative == "docs/SDK.md":
