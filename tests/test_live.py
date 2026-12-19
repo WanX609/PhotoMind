@@ -303,3 +303,32 @@ def test_live_lower_cache_matches_full_composition_across_changes(frames, budget
     compare()
     c.undo()
     compare()
+
+
+def test_follow_strokes_never_waits_for_viewer(monkeypatch):
+    monkeypatch.setattr(threading.Thread, "start", lambda _: None)
+    sender = live._Sender("test")
+    monkeypatch.setattr(live, "_sender", sender)
+    monkeypatch.setattr(live, "_get_sender", lambda: sender)
+    monkeypatch.setattr(live, "_ENABLED", True)
+    monkeypatch.setattr(live, "_INTERVAL", 0)
+    c = Canvas(56, 32)
+    sender.stepping = c._doc_id
+    paths = [[(x, 3), (x, 28)] for x in range(4, 52, 6)]
+    before = c.version
+    with c.batch("ink"):
+        c.stroke([(2, 2)], "black", 2)
+        sender.samples.clear()
+        c.strokes(paths, "gold", 3)
+        frames = [frame for _, frame in sender.samples]
+        assert [header(frame)["count"] for frame in frames] == list(range(2, 10))
+        assert len({rgba(frame) for frame in frames}) == 8
+    assert rgba(frames[-1]) == rgba(sender.frames[c._doc_id])
+    c.undo()
+    assert c.version == before
+    sender.stepping = None
+    with c.edit("fast"):
+        sender.samples.clear()
+        c.strokes(paths, "gold", 3)
+        assert not sender.samples
+    sender.close()

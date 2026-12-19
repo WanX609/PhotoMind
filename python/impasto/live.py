@@ -17,10 +17,10 @@ import struct
 import sys
 import threading
 import time
-from collections import OrderedDict
-from dataclasses import dataclass
+from collections import OrderedDict, deque
+from dataclasses import dataclass, replace
 
-from .model import PAGE_SIZE, Block, Page, State
+from .model import PAGE_SIZE, Block, Page, Recording, State
 from .render import Renderer
 
 _ENABLED = sys.platform == "win32" and os.getenv("IMPASTO_LIVE", "1") != "0"
@@ -139,6 +139,7 @@ class _Frame:
         raw = json.dumps(
             {
                 "key": self.key,
+                "canStep": True,
                 "seq": self.serial,
                 "size": self.size[:2],
                 "revision": self.revision,
@@ -324,10 +325,12 @@ class _Preview:
 
 
 class _Sender:
-    """One worker per active process. Keep only the newest update for each drawing."""
+    """Latest frame per document plus a short queue for one visible drawing."""
 
     def __init__(self, name):
         self.name = name
+        self.stepping = None
+        self.samples = deque(maxlen=9)
         self.changed = threading.Condition()
         self.frames = OrderedDict()
         self.serial = 0
@@ -343,6 +346,11 @@ class _Sender:
                 return
             self.serial += 1
             frame.serial = self.serial
+            if self.stepping == frame.key:
+                if frame.status in ("rollback", "failed"):
+                    self.samples.clear()
+                elif frame.status in ("preview", "trial"):
+                    self.samples.append((time.monotonic(), frame))
             self.frames[frame.key] = frame
             self.frames.move_to_end(frame.key)
             while len(self.frames) > _LIMIT:
@@ -399,8 +407,21 @@ class _Sender:
                     return
                 if refresh:
                     last_poll = now
-                next_tick = now + _INTERVAL
-                sent = {f.key: f.serial for f in self.frames.values()}
+                # Bound lag and memory independently of how fast the agent draws.
+                while self.samples:
+                    when, sample = self.samples.popleft()
+                    if (
+                        self.closed
+                        or sample.key != self.stepping
+                        or now - when > 0.45
+                        or sample.serial <= (sent.get(sample.key) or 0)
+                    ):
+                        continue
+                    frames = [sample if f.key == sample.key else f for f in frames]
+                    break
+                next_tick = now + (0.04 if self.stepping else _INTERVAL)
+                sent = {k: sent.get(k) for k in self.frames}
+                sent.update((f.key, f.serial) for f in frames)
                 self.dirty = False
             yield frames
             if self.closed:
@@ -414,10 +435,15 @@ class _Sender:
             for frame in frames:
                 _write(fd, frame.header())
                 reply = os.read(fd, 1)
-                if reply == b"\x00":
-                    continue
-                if reply != b"\x01":
+                if reply not in (b"\x00", b"\x01", b"\x02", b"\x03"):
                     raise BrokenPipeError()
+                # 2 and 3 request paced append previews, with or without new pixels.
+                if reply in (b"\x02", b"\x03"):
+                    self.stepping = frame.key
+                elif getattr(self, "stepping", None) == frame.key:
+                    self.stepping = None
+                if reply in (b"\x00", b"\x03"):
+                    continue
                 self.painting = True
                 size, rgba = preview.pixels(frame)
                 self.painting = False
@@ -513,6 +539,43 @@ def _get_sender():
             if name and _sender is None:
                 _sender = _Sender(name)
     return _sender
+
+
+def demonstrate(doc, target, ops):
+    """Sample only the selected drawing. Never split the actual recording or commit."""
+    sender = _sender
+    if len(ops) < 2 or sender is None or sender.closed or sender.stepping != doc._doc_id:
+        return
+    if doc._pending and doc._pending[0].replayed:
+        return
+    try:
+        base = _capture(doc, "preview")
+        recording = Recording()
+        if base.pending:
+            index, key, pages, tail = base.pending
+            recording.sealed = list(pages)
+            recording.tail = list(tail)
+        else:
+            index, key = len(target.blocks), None
+        # Sample at most seven intermediate prefixes. The normal publish path
+        # supplies the final stroke. No waits or rendering on the drawing thread.
+        steps = min(8, len(ops))
+        start = 0
+        for i in range(1, steps):
+            if sender.closed or sender.stepping != base.key:
+                break
+            end = len(ops) * i // steps
+            recording.extend(ops[start:end])
+            start = end
+            sender.put(
+                replace(
+                    base,
+                    layer=target.id,
+                    pending=(index, key, tuple(recording.sealed), tuple(recording.tail)),
+                )
+            )
+    except Exception:
+        logging.getLogger(__name__).debug("Stroke demonstration unavailable", exc_info=True)
 
 
 def publish(doc, status, *, failed_base=None, appended=False):

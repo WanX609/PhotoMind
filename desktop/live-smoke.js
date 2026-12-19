@@ -1,6 +1,8 @@
 // Runs only in a hidden --self-test WebView. Python and MCP use the real installed SDK.
 (async()=>{
  window.__liveCheck=true
+ const previousMode=localStorage.getItem('photomind.ui.liveMode')
+ localStorage.removeItem('photomind.ui.liveMode')
  const log={ok:false,steps:[],errors:[]}
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  const verify=(ok,msg)=>{if(!ok)throw Error(msg)}
@@ -8,7 +10,7 @@
   const end=performance.now()+ms
   while(!await fn()){
    if(performance.now()>end)throw Error(msg)
-   await pause(36)
+   await pause(10)
   }
  }
  const state=()=>desktop.send('liveState',null,{pixels:false})
@@ -121,7 +123,17 @@
   click('livePause')
   await until(()=>rgb()==='35,94,162,255','resume after stroke')
   verify(current.zoom===1,'zoom reset')
+  verify(read('liveMode','follow')==='follow','default follow')
+  await pause(750)
+  const initial=shot().count,counts=new Set()
   await signal('second')
+  await until(()=>{
+   if(shot()?.label==='逐笔验证')counts.add(shot().count-initial)
+   return counts.has(8)
+  },'paced batch')
+  log.strokes=[...counts]
+  verify(log.strokes.join()==='1,2,3,4,5,6,7,8','missed an intermediate stroke '+log.strokes)
+  await signal('strokes')
   await until(()=>shot().status==='preview'&&shot().label==='试一笔'&&rgb()==='30,41,59,255','batch preview')
   await signal('batch')
   await until(()=>shot().status==='rollback'&&rgb()==='35,94,162,255','rollback after failed batch')
@@ -180,6 +192,15 @@
   verify(current===editor&&current.revision===revision,'reconnection stole focus')
   showList();click('liveNext',pop)
   await until(async()=> (await state()).selected===-1,'wait for CLI activity')
+  const cliViewer=current
+  connection('appearance')
+  const mode=$('#prefLiveMode')
+  verify(mode?.value==='follow','follow preference')
+  mode.value='fast'
+  mode.dispatchEvent(new Event('change'))
+  verify(read('liveMode')==='fast','save fast mode')
+  closeTab(current.id)
+  verify(current===cliViewer&&current.live,'return to live drawing')
   await signal('cli')
   await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='234,113,71,255','short CLI process')
   const stream=shot().id
@@ -195,6 +216,10 @@
   await until(()=>shot()?.source==='CLI'&&shot().name==='海岬灯塔'&&shot().status==='saved','final frame of short script on large project')
   verify(shot().count===log.saved.count+1&&current.image.width===1440,'cold CLI final image')
   log.cold=shot()
+  connection('appearance')
+  verify($('#prefLiveMode').value==='fast','restore fast mode')
+  $('#prefLiveMode').value='follow'
+  $('#prefLiveMode').dispatchEvent(new Event('change'))
   await signal('cold-final')
   verify(!log.errors.length,'runtime errors')
   log.ok=true
@@ -203,5 +228,9 @@
   log.mode=$('#liveMode')?.textContent
   log.detail=$('#liveDetail')?.textContent
   try{log.state=await state();await capture('failed')}catch{}
- }finally{window.__report=log}
+ }finally{
+  if(previousMode===null)localStorage.removeItem('photomind.ui.liveMode')
+  else save('liveMode',previousMode)
+  window.__report=log
+ }
 })()

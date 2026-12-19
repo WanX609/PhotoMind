@@ -676,6 +676,8 @@ class Document:
             return []
         with self._change(label, appended=True):
             target = self._target(layer)
+            if live._ENABLED and live._sender is not None:
+                live.demonstrate(self, target, ops)
             if self._pending:
                 recording = self._pending[2]
                 if self._viewers and len(ops) > 1024 and not self._pending[0].replayed:

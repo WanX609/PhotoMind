@@ -84,6 +84,13 @@ async def check(process):
         assert Canvas.open(project).version == doc.version == original
     committed = doc.version
     try:
+        with doc.edit("逐笔验证"):
+            doc.strokes([[(x, 80), (x, 120)] for x in range(50, 450, 50)], "gold", 12)
+            await phase("strokes")
+            raise ValueError("Discard demo")
+    except ValueError as e:
+        assert str(e) == "Discard demo"
+    try:
         with doc.batch("试一笔"):
             doc.stroke([(70, 190), (355, 190)], "#1e293b", 30)
             await phase("batch")

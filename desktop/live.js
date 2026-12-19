@@ -4,7 +4,8 @@
 globalThis.photoMindLive=(()=>{
  let state={enabled:true,selected:0,rows:[]},liveTab=null,epoch=0,tick=0,pending=false,rendered=''
  const paired=-2
- const activeCount=()=>state.rows.filter(row=>row.connected&&row.status!=='pending'&&row.age<=12).length
+ const idle=row=>row.age>=12
+ const activeCount=()=>state.rows.filter(row=>row.connected&&row.status!=='pending'&&!idle(row)).length
  const selectedRow=()=>state.rows.find(r=>r.id===state.selected)
  const phase=row=>row.failed?'画面暂不可用':({
   preview:'绘制中',committed:'未保存',saved:'已保存',trial:'试画',rollback:'已回退',failed:'未写入',unsaved:'保存失败'
@@ -19,7 +20,7 @@ globalThis.photoMindLive=(()=>{
  }
  function rowDetail(r){
   if(r.status==='pending')return '等待其他会话绘画'
-  const detail=r.connected?(r.age<12?phase(r):'等待更新'):r.saved?'已结束 · 有保存版':'连接已结束'
+  const detail=r.connected?(idle(r)?'已连接 · 等待下一笔':phase(r)):r.saved?'已断开 · 有保存版':'连接已结束'
   return [r.source,r.size.join(' × '),detail].join(' · ')
  }
  function listMarkup(){
@@ -125,8 +126,9 @@ globalThis.photoMindLive=(()=>{
   pending=true
   const visible=!document.hidden||window.__liveCheck
   try{
+   const pixels=!!(p&&visible&&p===current&&!p.paused)
    const result=await desktop.send(cmd,null,{
-    ...params,since:p?.version||0,pixels:!!(p&&visible&&p===current&&!p.paused)
+    ...params,since:p?.version||0,pixels,step:visible&&(pixels||params.select>0||params.select===-1)&&read('liveMode')!=='fast'
    },null,data=>{
     if(ticket!==epoch||p!==liveTab||!p||p.paused||current!==p)return false
     return p.target===data.shot?.id?p.image:null
@@ -143,7 +145,7 @@ globalThis.photoMindLive=(()=>{
     pending=false
     const row=selectedRow()
     const delay=!visible?2200:liveTab&&liveTab===current&&!liveTab.paused?
-     (state.selected===-1||row?.status==='pending'?180:!row?.connected?700:row.age>5?300:75):1200
+     (state.selected===-1||row?.status==='pending'?180:!row?.connected?700:row.age>5?150:read('liveMode')==='fast'?75:20):1200
     if(state.enabled||cmd!=='liveState')tick=setTimeout(()=>refresh(),delay)
    }
   }
@@ -271,21 +273,23 @@ globalThis.photoMindLive=(()=>{
   $('#livePause').hidden=!p.image||(!p.paused&&offline)
   if(!p.image){
    textAt('#liveEmpty h2',waiting?'正在等待下一幅画':r?.failed?'本次预览失败':offline?'绘画连接已结束':'正在接收画面')
-   textAt('#liveEmpty p',waiting?(folder?'把连接说明发到另一个会话，第一笔会显示在这里。':'去另一个会话下达绘画指令。画布更新后会在这里显示。'):offline?(r.saved?'可以打开保存版，查看笔触回放。':'没有收到可预览的画面。'):'工程不会被修改。')
+   textAt('#liveEmpty p',waiting?(folder?'把连接说明发到另一个会话，第一笔会显示在这里。':'还没收到第一笔。请在另一个会话里让 Agent 使用 PhotoMind 绘画，画面会自动出现。'):offline?(r.saved?'可以打开保存版，查看笔触回放。':'没有收到可预览的画面。'):'工程不会被修改。')
    $('#liveEmpty button').hidden=!waiting
    $('#liveEmpty [data-act=livePair]').hidden=!waiting||folder
    textAt('#liveEmpty button',folder?'查看连接说明':'如何让其他会话画画')
   }
   const mode=$('#liveMode')
-  const live=!waiting&&!offline&&!p.paused&&!r?.failed
+  const live=!!r&&!waiting&&!offline&&!p.paused&&!r.failed
   mode.classList.toggle('on',live)
-  textAt('#liveMode',p.paused?'已暂停观看':offline?'连接已结束':waiting?'等待中':r?.failed?'画面暂不可用':p.image?'实时':'连接中')
+  const resting=live&&p.image&&idle(r)
+  textAt('#liveMode',p.paused?'已暂停观看':offline?'连接已结束':waiting?'等待中':r?.failed?'画面暂不可用':resting?'已连接 · 等待下一笔':p.image?'实时':'连接中')
   const toggle=$('#livePause')
   if(toggle.dataset.paused!==String(p.paused)){
    toggle.dataset.paused=String(p.paused)
    toggle.innerHTML=p.paused?icon('play',15)+'回到实时':icon('pause',15)+'暂停'
   }
-  textAt('#liveDetail',shown&&!waiting?[shown.layer,shown.count.toLocaleString()+' 个绘制动作',phase(shown)].filter(Boolean).join(' · '):'')
+  const note=p.paused?'':offline&&r.path&&p.image?'等待续画':resting?age(r.age)+'更新':''
+  textAt('#liveDetail',shown&&!waiting?[note,shown.layer,shown.count.toLocaleString()+' 个绘制动作',phase(shown)].filter(Boolean).join(' · '):'')
   $('#liveDetail').title=shown?[shown.label,phase(shown),age(r?.age||0)].filter(Boolean).join(' · '):''
  }
  function pause(p){

@@ -10,7 +10,7 @@ namespace PhotoMind;
 internal sealed partial class LiveFeed : IDisposable
 {
     private sealed record Notice(string key, long seq, int[] size, string revision, string status,
-        string label, string path, bool saved, string source, string layer, int count);
+        string label, string path, bool saved, string source, string layer, int count, bool canStep=false);
     private sealed class Row(int id, long client, Notice note)
     {
         internal readonly int Id=id;
@@ -28,7 +28,7 @@ internal sealed partial class LiveFeed : IDisposable
     private FileStream? marker;
     private readonly string name = "PhotoMind-Live-" + Guid.NewGuid().ToString("N");
     private int nextId, selected; // -1 waits for a fresh event, 0 browses without rendering
-    private long nextClient, serial;
+    private long nextClient, serial, stepUntil;
     private ImageFrame? last;
     private string error = "";
 
@@ -159,14 +159,15 @@ internal sealed partial class LiveFeed : IDisposable
                     await pipe.ReadExactlyAsync(header,cancel);
                     var news=Parse(header);
                     Row? row;
-                    bool send;
+                    bool send, paced;
                     lock(gate)
                     {
                         row=Update(news,client);
+                        paced=news.canStep && row!=null && selected==row.Id && Environment.TickCount64<stepUntil;
                         send=row!=null && selected==row.Id && !row.Failed &&
                             row.Note.seq==news.seq && !ReferenceEquals(last?.Note,row.Note);
                     }
-                    await pipe.WriteAsync(new byte[]{send?(byte)1:(byte)0},cancel);
+                    await pipe.WriteAsync(new byte[]{paced?(send?(byte)2:(byte)3):(send?(byte)1:(byte)0)},cancel);
                     if (!send || row==null) continue;
                     await pipe.ReadExactlyAsync(prefix,cancel);
                     int w=ReadInt(prefix),h=ReadInt(prefix,4);
@@ -201,7 +202,7 @@ internal sealed partial class LiveFeed : IDisposable
     }
 
     private static object Info(Row row, Notice n) => new {
-        id=row.Id, n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,
+        id=row.Id,n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,
         name=n.path.Length>0 ? Path.GetFileNameWithoutExtension(n.path) : "未命名画布",
         path=n.path, saved=n.saved, connected=row.Client!=0, failed=row.Failed,
         age=Math.Max(0,(Environment.TickCount64-row.Changed)/1000)
@@ -220,6 +221,8 @@ internal sealed partial class LiveFeed : IDisposable
                 selected=id;
                 if (id==0) Unpair();
             }
+            if (request.TryGetProperty("step",out var step))
+                stepUntil=step.GetBoolean() && selected!=0 ? Environment.TickCount64+1200 : 0;
             if (selected==Paired) ReadWorkspace();
             rows.RemoveAll(r=>r.Id>0 && r.Client==0 && r.Id!=selected &&
                 Environment.TickCount64-r.Changed>600000);

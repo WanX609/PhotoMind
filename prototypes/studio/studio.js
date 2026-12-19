@@ -88,10 +88,13 @@ function visualSettings(modes){
   ['强调色','背景','前景'].map((name,i)=>row(name,['用于连接状态和选中控件。','应用内容和面板的底色。','主要文字和图标的颜色。'][i],
    `<div class="uiColor"><input type="color" aria-label="选择${name}" value="${colors[i]}"><input type="text" spellcheck="false" aria-label="${name}色值" maxlength="7" value="${colors[i]}"></div>`)).join('')+
   row('字体','用于菜单和界面文字。',select('uiFont','字体',Object.fromEntries(uiFonts.map(f=>[f,f])),read('uiFont')))+
-  '<div class="uiReset"><button id="uiReset">恢复默认</button></div></div>'
+  '<div class="uiReset"><button id="uiReset">恢复默认</button></div></div>'+
+  (desktop?'<h3>实时绘画</h3>'+row('本机观看模式','跟随笔触会尽量展示落笔过程。快速预览合并连续更新，降低观看开销。',
+   select('prefLiveMode','本机观看模式',{follow:'跟随笔触',fast:'快速预览'},read('liveMode','follow'))):'')
 }
 function bindVisualSettings(){
  const refresh=()=>{applyPalette();settingsPage()}
+ if(desktop)$('#prefLiveMode').onchange=e=>save('liveMode',e.target.value)
  $('#uiPreset').onchange=e=>{
   save(paletteKey(),palettes[e.target.value][document.documentElement.dataset.theme]);refresh()
  }
@@ -928,7 +931,7 @@ function settingsPage(){
  <section class="prefBody"><div class="prefContent"><div class="prefTitle row"><h2>${pages[tab][1]}</h2>
  ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>${content}</div></section></div>`
  const search=$('#findSetting')
- const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作'}
+ const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 快速预览',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作'}
  search.oninput=()=>{
   const buttons=$$('.prefLayout nav [data-act^="section:"]')
   for(const b of buttons)b.hidden=!(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase().includes(search.value.trim().toLowerCase())
