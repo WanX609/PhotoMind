@@ -518,12 +518,12 @@ def _persist(doc, path, token, *, created):
 
 
 def save(doc, path: Path):
-    from .files import FORMATS
+    from .files import EXPORT_FORMATS
 
-    # Avoid putting SQLite under an image extension. Keep old, misnamed documents editable.
+    # Avoid putting SQLite under an export extension. Keep old, misnamed documents editable.
     suffix = path.suffix[1:].lower()
     path = path.resolve()
-    if suffix in FORMATS and path not in doc._file_versions:
+    if suffix in EXPORT_FORMATS and path not in doc._file_versions:
         raise ValueError(
             f"save() writes native projects. Use save('art.impasto') and export('final.{suffix}')."
         )

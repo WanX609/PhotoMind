@@ -16,7 +16,7 @@ import numpy as np
 from .brush import Brush, preset_names
 from .canvas import Canvas, _box
 from .document import ConflictError
-from .files import FORMATS
+from .files import EXPORT_FORMATS
 from .focus import Focus
 from .geometry import path as sample_path
 from .guide import guide_topics, painting_guide
@@ -1106,6 +1106,8 @@ class Workspace:
                 or options.get("layer") is not None
                 or options.get("background") is not None
                 or options.get("quality", 95) != 95
+                or options.get("duration") is not None
+                or options.get("resolution") is not None
             ):
                 raise ValueError("a bundle needs a new folder, full project and no JPEG options")
             folder = self.path(output, extensions=None)
@@ -1117,6 +1119,6 @@ class Workspace:
                 psd_depth=options.get("psd_depth"),
             )
             return {**result, "output": str(output)}
-        path = self.path(output, FORMATS)
+        path = self.path(output, EXPORT_FORMATS)
         info = self.open(project).export(path, overwrite=overwrite, **options)
         return {**info, "output": str(output), "bytes": path.stat().st_size}

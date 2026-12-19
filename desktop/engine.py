@@ -415,6 +415,41 @@ class Session:
         }
 
 
+class VideoJob:
+    """One background encode per desktop. No canvas owner or UI locks on this worker."""
+
+    def __init__(self, key, movie, path, body):
+        from threading import Event, Thread
+
+        self.key = key
+        self.stop = Event()
+        self.state = {"status": "running", "percent": 0}
+        self.worker = Thread(target=self._run, args=(movie, Path(path), body), name="MP4 export")
+        self.worker.start()
+
+    def _run(self, movie, path, body):
+        from impasto.video import Cancelled
+
+        def progress(done, total):
+            self.state = {"status": "running", "percent": min(99, done * 100 // total)}
+
+        try:
+            result = movie.encode(
+                path,
+                duration=body["duration"],
+                resolution=body["resolution"],
+                background=body.get("background"),
+                overwrite=True,
+                progress=progress,
+                cancel=self.stop,
+            )
+            self.state = {"status": "done", "file": path.name, **result}
+        except Cancelled:
+            self.state = {"status": "cancelled"}
+        except Exception as exc:  # noqa: BLE001 - surface worker failures to the originating UI
+            self.state = {"status": "error", "message": str(exc)[:480]}
+
+
 class Studio:
     """One process per app window. Document identifiers carry no filesystem authority."""
 
@@ -425,6 +460,7 @@ class Studio:
         self.samples = json.loads((self.gallery / "samples.json").read_bytes()) if gallery else {}
         self.sessions = {}
         self.active = None
+        self.video = None
 
     def _activate(self, key):
         if key != self.active:
@@ -461,7 +497,15 @@ class Studio:
     def request(self, cmd, key, body=None, path=None):
         body = body or {}
         s = self.sessions.get(key)
+        if cmd in ("videoStatus", "videoCancel"):
+            if not self.video or self.video.key != key:
+                raise ValueError("该视频导出任务已结束")
+            if cmd == "videoCancel":
+                self.video.stop.set()
+            return self.video.state
         if cmd == "close":
+            if self.video and self.video.key == key and self.video.worker.is_alive():
+                raise ValueError("请先取消视频导出，或等待导出完成")
             if s:
                 s.doc.clear_cache()
                 self.sessions.pop(key)
@@ -581,6 +625,18 @@ class Studio:
         if cmd == "deliver":
             result = s.doc.deliver(path, policy=body.get("policy", "strict"))
             return {"folder": str(path), "count": result["psd"]["layer_count"]}
+        if cmd == "videoInfo" or (cmd == "export" and body.get("format") == "mp4"):
+            from impasto.video import Movie
+
+            if self.video and self.video.worker.is_alive():
+                raise ValueError("已有视频正在导出")
+            movie = Movie(s.doc)
+            if cmd == "videoInfo":
+                return movie.info()
+            if not path or Path(path).suffix.lower() != ".mp4":
+                raise ValueError("请选择 MP4 文件")
+            self.video = VideoJob(key, movie, path, body)
+            return self.video.state
         if cmd == "export":
             if not path:
                 raise ValueError("请选择导出位置")
@@ -656,6 +712,8 @@ def run():
             result = {"ok": False, "error": message[:480], "type": type(exc).__name__}
         write_reply(sys.stdout.buffer, result)
         del result
+    if app.video:
+        app.video.stop.set()
 
 
 if __name__ == "__main__":

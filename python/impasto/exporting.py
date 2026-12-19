@@ -37,7 +37,7 @@ class Plan:
         doc._idle()
         fmt = FORMATS.get(str(fmt).lower().lstrip("."))
         if not fmt:
-            raise ValueError("supported formats: PNG, JPEG, WebP, TIFF, PSD, ORA")
+            raise ValueError("supported formats: PNG, JPEG, WebP, TIFF, PSD, ORA, MP4")
         if policy not in ("strict", "merge"):
             raise ValueError("policy must be 'strict' or 'merge'")
         if fmt != "JPEG" and background is not None:
@@ -311,6 +311,26 @@ def write_ora(plan, file):
         archive.writestr("Thumbnails/thumbnail.png", _png(thumb))
 
 
+def _check_video_options(layer, policy, proof, psd_depth, quality=95):
+    if layer is not None or policy != "strict" or quality != 95 or proof or psd_depth is not None:
+        raise ValueError("MP4 uses the entire canvas and does not take image-only options")
+
+
+def preflight(doc, fmt, revision, layer, policy, background, proof, psd_depth):
+    if str(fmt).lower().lstrip(".") != "mp4":
+        return Plan(doc, fmt, revision, layer, policy, background, proof, psd_depth).report
+    from .video import Movie, Unavailable, matte_color
+
+    _check_video_options(layer, policy, proof, psd_depth)
+    report = {"format": "MP4", "background": matte_color(background), "issues": [], "ready": False}
+    try:
+        info = Movie(doc, revision).info()
+    except Unavailable as exc:
+        report["issues"].append({"reason": str(exc)})
+        return report
+    return {**report, **info, "ready": True, "size": info["sizes"]["1080"]}
+
+
 def export(
     doc,
     path,
@@ -323,8 +343,25 @@ def export(
     overwrite=True,
     proof=False,
     psd_depth=None,
+    duration=None,
+    resolution=None,
 ):
     path = Path(path)
+    if path.suffix.lower() == ".mp4":
+        from .video import Movie
+
+        _check_video_options(layer, policy, proof, psd_depth, quality)
+        if path.resolve() in doc._file_versions:
+            raise ValueError("cannot replace an editable project with an export")
+        return Movie(doc, revision).encode(
+            path,
+            duration=30 if duration is None else duration,
+            resolution=1080 if resolution is None else resolution,
+            background=background,
+            overwrite=overwrite,
+        )
+    if duration is not None or resolution is not None:
+        raise ValueError("duration and resolution are only available for MP4")
     plan = Plan(doc, path.suffix, revision, layer, policy, background, proof, psd_depth)
     if not plan.report["ready"]:
         raise ExportError(plan.report)

@@ -1025,9 +1025,9 @@ class Canvas(Drawing):
         psd_depth=None,
     ):
         """List retained features, rasterization and any required layer merges before export."""
-        from .exporting import Plan
+        from .exporting import preflight
 
-        return Plan(self, format, revision, layer, policy, background, proof, psd_depth).report
+        return preflight(self, format, revision, layer, policy, background, proof, psd_depth)
 
     def export(
         self,
@@ -1041,8 +1041,10 @@ class Canvas(Drawing):
         proof=False,
         psd_depth=None,
         overwrite=True,
+        duration=None,
+        resolution=None,
     ):
-        """Export a committed revision atomically. Native history and IDs are unchanged."""
+        """Export a committed revision. MP4 uses its history, duration=0 includes every step."""
         from .exporting import export
 
         return export(
@@ -1056,6 +1058,8 @@ class Canvas(Drawing):
             proof=proof,
             psd_depth=psd_depth,
             overwrite=overwrite,
+            duration=duration,
+            resolution=resolution,
         )
 
     def summary(self):

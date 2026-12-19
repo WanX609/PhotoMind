@@ -566,7 +566,7 @@ def build(root, *, full=False):
         proof: bool = False,
         psd_depth: Literal[8, 16] | None = None,
     ) -> dict[str, Any]:
-        """Write PNG/WebP/JPEG/TIFF/PSD/ORA. Bundle: PSD + PNG + project. PSD defaults to 16-bit linear RGB. 8-bit sRGB for older clients."""
+        """Write PNG/WebP/JPEG/TIFF/PSD/ORA or a 30s MP4 time-lapse. Bundle: PSD + PNG + project. PSD defaults to 16-bit linear RGB. 8-bit sRGB for older clients."""
         return files.export(
             project,
             output,

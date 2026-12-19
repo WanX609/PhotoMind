@@ -407,3 +407,60 @@ class Renderer:
         ):
             self.composite = state, combined
         return combined
+
+
+class StackRenderer(Renderer):
+    """Reuse the composite below an independent top paint layer within one tile budget."""
+
+    def __init__(self, *size, cache_mb=96):
+        super().__init__(*size, cache_mb=cache_mb)
+        self.limit = self.budget
+        self.lower = self.backdrop = None
+
+    def _matches(self, state, top):
+        old = self.lower
+        return (
+            old is not None
+            and old.roots == state.roots[:-1]
+            and len(old.nodes) == len(state.nodes) - 1
+            and all(
+                node is old.nodes.get(key) or node.matches(old.nodes.get(key))
+                for key, node in state.nodes.items()
+                if key != top
+            )
+        )
+
+    def compose(self, state, target):
+        top = state.nodes[state.roots[-1]] if len(state.roots) > 1 else None
+        if (
+            not top
+            or top.clip
+            or top.adjustment
+            or top.children is not None
+            or top.id != (target or state.active)
+        ):
+            self.lower = self.backdrop = None
+            self.budget = self.limit
+            return self.draw(state)
+
+        if not self._matches(state, top.id):
+            self.lower = self.backdrop = None
+            self.budget = self.limit
+            nodes = state.nodes.copy()
+            del nodes[top.id]
+            lower = State(state.roots[:-1], nodes, state.roots[-2])
+            base = self.draw(lower)
+            cost = base.tile_count() * self.size[2] ** 2 * 16
+            if cost <= self.limit:
+                self.lower, self.backdrop = lower, base
+                self.budget -= cost
+                while self.cache and self.cached_bytes > self.budget:
+                    self.cache.popitem(last=False)
+        else:
+            base = self.backdrop
+        if not top.visible:
+            return base
+        result = base.fork()
+        # Isolated rendering applies layer opacity, alpha mask and wet brushes.
+        result.composite(self.draw(state, source=top.id), 1, top.mode, self.parallel)
+        return result

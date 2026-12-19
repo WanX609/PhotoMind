@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .files import FORMATS, publish
+from .files import EXPORT_FORMATS, publish
 
 
 def parser():
@@ -231,12 +231,21 @@ def parser():
             name,
             "check format compatibility"
             if name == "preflight"
-            else "write an image or layered PSD/ORA",
+            else "write an image, layered PSD/ORA, or MP4 painting time-lapse",
         )
         if name == "preflight":
-            out.add_argument("format", choices=sorted(FORMATS))
+            out.add_argument("format", choices=sorted(EXPORT_FORMATS))
         else:
-            out.add_argument("output", help="filename ending in " + ", ".join(FORMATS))
+            out.add_argument("output", help="filename ending in " + ", ".join(EXPORT_FORMATS))
+            out.add_argument(
+                "--duration", type=int, help="MP4 seconds, default 30. 0 = one frame per step"
+            )
+            out.add_argument(
+                "--resolution",
+                type=int,
+                choices=(0, 720, 1080, 2160),
+                help="MP4 resolution, default 1080. 0 = original up to 4K",
+            )
             out.add_argument(
                 "--bundle",
                 action="store_true",
@@ -258,7 +267,7 @@ def parser():
         out.add_argument("--revision")
         out.add_argument("--layer")
         out.add_argument("--policy", choices=["strict", "merge"], default="strict")
-        out.add_argument("--background", help="explicit matte for transparent JPEGs")
+        out.add_argument("--background", help="matte for transparent JPEG or MP4")
     view = command("view", "watch saved edits in a local read-only studio until Ctrl+C")
     view.add_argument("--no-browser", dest="open_browser", action="store_false")
     view.add_argument("--port", type=int, default=0)

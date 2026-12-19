@@ -13,6 +13,7 @@ FORMATS = {
     "psd": "PSD",
     "ora": "ORA",
 }
+EXPORT_FORMATS = (*FORMATS, "mp4")
 
 
 def publish(path, write, overwrite):
