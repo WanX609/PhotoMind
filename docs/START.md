@@ -46,7 +46,7 @@
 ```python
 from impasto import Canvas
 
-c = Canvas(800, 640)  # 改稿用 Canvas.open("art.impasto")
+c = Canvas(800, 640)  # 改稿用 Canvas.open("art.photomind")
 c.fill("#244360")  # 仅新画打底
 print([(l["name"], l["id"], l["count"]) for l in c.layers()])
 # 改稿可按唯一层名或 ID 操作
@@ -55,10 +55,10 @@ print([(l["name"], l["id"], l["count"]) for l in c.layers()])
 with c.edit("调整亮部"):
     c.layer("反光")
     c.stroke([(35, 52), (60, 45)], "#ffebba", 6, brush="oil")
-c.checkpoint("art.impasto")  # 写入工程，另存 art.preview.png 观察
+c.checkpoint("art.photomind")  # 写入工程，另存 art.preview.png 观察
 ```
 
-用 `c.operations(layer_id, box=(x0,y0,x1,y1))` 查候选操作，用 `c.inspect(id)` 看细节。`c.transform(ids, translate=(dx,dy))` 移动多笔，`c.image(without=ids)` 预演移除。用 `c.undo()` 回退，`c.save("art.impasto")` 保存，`c.export("art.png")` 输出全图。Python 可读 `impasto.painting_guide()`，CLI 可用 `impasto guide`，未启用则为空。
+用 `c.operations(layer_id, box=(x0,y0,x1,y1))` 查候选操作，用 `c.inspect(id)` 看细节。`c.transform(ids, translate=(dx,dy))` 移动多笔，`c.image(without=ids)` 预演移除。用 `c.undo()` 回退，`c.save("art.photomind")` 保存，`c.export("art.png")` 输出全图。Python 可读 `impasto.painting_guide()`，CLI 可用 `impasto guide`，未启用则为空。
 
 ## 局部绘制与改稿
 
@@ -102,9 +102,9 @@ Windows 双击[打开画室.cmd](../打开画室.cmd)看《海岬》，或把工
 
 ![查看画面、图层和历史](studio.png)
 
-画布可用 `impasto new coast.impasto --preset 4k` 或 `impasto new coast.impasto 3600 2400` 创建。`impasto reference canvas` 列出预设和桌面尺寸限制。MCP 使用 `painting_reference(topics=["canvas"])` 查询，同一个 `create` 支持 `preset` 或像素宽高。Python 可用 `Canvas(3600, 2400)`，从 `doc.size` 读取原始尺寸。透明画布可用第一笔 `fill` 铺底。
+画布可用 `impasto new coast.photomind --preset 4k` 或 `impasto new coast.photomind 3600 2400` 创建。`impasto reference canvas` 列出预设和桌面尺寸限制。MCP 使用 `painting_reference(topics=["canvas"])` 查询，同一个 `create` 支持 `preset` 或像素宽高。Python 可用 `Canvas(3600, 2400)`，从 `doc.size` 读取原始尺寸。透明画布可用第一笔 `fill` 铺底。
 
-导出 PSD 默认使用 16 位线性 sRGB，保留可编辑图层和蒙版。Photoshop 打开时保留嵌入的色彩配置。需要兼容旧应用时可用 `impasto export coast.impasto coast.psd --psd-depth 8` 或 `doc.export("coast.psd", psd_depth=8)`。见[导出说明](EXPORT.md)。
+导出 PSD 默认使用 16 位线性 sRGB，保留可编辑图层和蒙版。Photoshop 打开时保留嵌入的色彩配置。需要兼容旧应用时可用 `impasto export coast.photomind coast.psd --psd-depth 8` 或 `doc.export("coast.psd", psd_depth=8)`。见[导出说明](EXPORT.md)。
 
 有终端的 Agent 可以直接执行 `impasto reference index`。在支持 MCP 的客户端中按[接入说明](INTEGRATION.md)配置后，默认提供 8 个工具，用 `--full` 可以展开到 23 个。需要简短绘画提示时再选用[可选 Skill](../extras/impasto-paint/SKILL.md)。安装 Impasto 不会修改客户端或自动加载 Skill。
 
@@ -136,10 +136,10 @@ with c.batch("三道风") as wind:
 glint = c.stroke([(452, 95), (478, 90)], "white", 5, brush="ink")
 c.tag("高光", [glint])
 c.export("breeze.png")
-c.save("breeze.impasto")
+c.save("breeze.photomind")
 ```
 
-`c.save` 保护同名工程。继续编辑已有文件用 `Canvas.open("breeze.impasto")`。在同一会话的同一路径再次保存会增量提交。原生工程保留历史，PNG 是合成图。
+`c.save` 保护同名工程。继续编辑已有文件用 `Canvas.open("breeze.photomind")`。在同一会话的同一路径再次保存会增量提交。原生工程保留历史，PNG 是合成图。
 
 ## 让程序读画布、重画和精修
 

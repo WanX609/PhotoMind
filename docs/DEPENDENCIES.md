@@ -1,8 +1,12 @@
 # 技术选型 01 · 候选依赖与素材许可
 
-核查日期 2026-12-18。Impasto 自身许可仍待项目所有者确定。目前只同步到私密仓库，未发布安装包、可再分发的画笔包或第三方原生库。
+核查日期 2026-12-19。PhotoMind 与 Impasto 引擎的项目许可仍待所有者确定。安装包目前只在本地构建，源码同步到私密仓库，未公开发布。
 
-## 0.9 实际使用
+## 桌面版 0.12
+
+桌面端按 [NuGet 锁文件](../desktop/packages.lock.json)使用 WebView2 SDK 1.0.4402.50 和 [Velopack 1.2.161](https://www.nuget.org/packages/Velopack/1.2.161)。前者随包保留 SDK 的 LICENSE 和 NOTICE，后者的 [MIT 声明](../desktop/Velopack-LICENSE.txt)复制到程序目录。安装工具 vpk 与运行库使用同版本。桌面构建携带私有 Python 运行时、引擎和所需依赖，不从用户环境复制密钥或配置。
+
+## 引擎 0.9 实际使用
 
 具体版本及包声明见 [dependencies.json](dependencies.json)。在有本地构建缓存的环境运行 `python scripts/dependencies.py` 可重建。Rust 校验和见 [Cargo.lock](../Cargo.lock)。该清单同时包含构建期和某些条件依赖。
 

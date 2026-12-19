@@ -76,7 +76,7 @@ button.primary:hover:not(:disabled){background:var(--white);color:black}
 .promptBox{padding:.85em .6em .55em;border:1px solid var(--outline);background:var(--raised);border-radius:1.3em;box-shadow:0 3px 12px #0000000a,0 1px 3px #00000008;transition:border-color .15s}
 :root[data-theme=light] .promptBox{border-color:#dedede}
 .home .promptBox:focus-within{border-color:var(--dim)}
-.promptBox textarea{display:block;width:100%;padding:0 .5em;line-height:1.4;min-height:2.8em;max-height:8.4em}
+.promptBox textarea{display:block;width:100%;field-sizing:content;padding:0 .5em;line-height:1.4;min-height:2.8em;max-height:8.4em}
 .promptBox textarea::placeholder{color:var(--dim)}
 .promptBox .controls{justify-content:space-between;margin-top:.4em}
 .promptBox .square{width:2em;height:2em;border-radius:50%}

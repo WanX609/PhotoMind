@@ -464,7 +464,7 @@
    await wait(()=>$('#movieProgress .movieFolder')||$('#movieProgress .movieError'),'encode',35000)
    assert(!$('#movieProgress .movieError'),$('#movieProgress').textContent)
    assert(!desktop.exportingVideo,'video close guard released')
-   assert((await desktop.send('videoFolder')).endsWith(p.path.slice(0,p.path.lastIndexOf('\\'))),'video export folder')
+   assert((await desktop.send('videoFolder'))===desktop.folder(p)+'导出','video export folder')
    await capture('video-complete')
    $('#movieProgress .square').click()
   }

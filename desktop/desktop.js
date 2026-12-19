@@ -63,6 +63,7 @@ globalThis.photoMind=(()=>{
  }
  port.addEventListener('message',e=>{
   if('maximized' in e.data)frameState(e.data.maximized)
+  else if('updateProgress' in e.data)updates.progress(e.data.updateProgress)
   else if(e.data.liveChanged)liveUI.changed()
   else if(e.data.activation)activateLaunches()
   else resolvePacket(e.data)
@@ -1303,11 +1304,13 @@ globalThis.photoMind=(()=>{
    if(host.file)await open('initial')
    accepting=true;activateLaunches()
    setInterval(poll,1800)
+   setTimeout(updates.start,7000)
    document.addEventListener('visibilitychange',poll)
   }catch(e){printError(e)}
  })
+ const updates=createUpdateUI(send)
  const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview,handoff})
- return {creation,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
+ return {creation,updates,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   get exportingVideo(){return !!movieJob},

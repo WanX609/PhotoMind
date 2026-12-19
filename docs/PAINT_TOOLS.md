@@ -11,17 +11,17 @@
 按需看图、试画、修改（在 edit 外调用）：
 
 - `c.look((30,40,160,190),(310,80,490,240),grid=40).save("areas.png")` 一张图看全局与放大局部，最多四框。坐标用原画布像素，网格可省略。
-- `c.try_edit(lambda d:d.transform(ids,translate=(8,0)),keep="a.impasto").save("try.png")` 看原图、试稿、差异，自动裁变化区。也能传自写绘画函数，在 d 上直接画多笔。keep 可省略，指定时用新文件名。
-- 看完想采用时重新打开原稿，`c.accept("a.impasto"); c.save("art.impasto")`，精确保留试稿，一次撤销。原稿版本须与试画起点一致。
+- `c.try_edit(lambda d:d.transform(ids,translate=(8,0)),keep="a.photomind").save("try.png")` 看原图、试稿、差异，自动裁变化区。也能传自写绘画函数，在 d 上直接画多笔。keep 可省略，指定时用新文件名。
+- 看完想采用时重新打开原稿，`c.accept("a.photomind"); c.save("art.photomind")`，精确保留试稿，一次撤销。原稿版本须与试画起点一致。
 
 ```python
 from impasto import Canvas, reference
-c=Canvas.open("art.impasto")
+c=Canvas.open("art.photomind")
 v=c.version
 with c.edit("灯光"):
     c.layer("light")
     c.stroke([(40,50,.2),(60,62,1),(90,90,.1)],"#ffc683",6,brush="silk",opacity=.8)
-c.save("art.impasto")
+c.save("art.photomind")
 ```
 
 - 坐标为画布像素，颜色 #rrggbb 或 #rrggbbaa。用 `print(reference("shade","ribbon","gouache"))` 查选定接口与笔刷。图层可用唯一名字，c.activate("light") 切换，c.layers() 看列表。

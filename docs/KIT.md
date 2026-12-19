@@ -56,7 +56,7 @@ MCP 仍用现有工具。以下三步可跨会话。
 如果眼前已经有一笔想复用，SDK 可以直接用 `book.capture("foam", c, mark)`。MCP 调 `create` 即可，不用先读出笔刷参数。
 
 ```json
-{"project":"techniques/foam.json","actions":{"from":{"project":"wave.impasto","revision":"源工程当前版本","id":"笔迹编号"},"description":"浪尖泡沫"}}
+{"project":"techniques/foam.json","actions":{"from":{"project":"wave.photomind","revision":"源工程当前版本","id":"笔迹编号"},"description":"浪尖泡沫"}}
 ```
 
 把示例里的版本和编号替换为源工程返回的值。仅提取该笔的画笔、颜色、大小、随机种子等参数，复用时提供新的 `path`。不保存原路径、像素和工程引用。桌面版也能在工具库中保存当前层最后一笔的设置，两个入口共用工作区内的文件。
@@ -84,7 +84,7 @@ c.layer("远岸")
 spruce(c, 146, 146, 130, seed=73)
 c.layer("水面")
 reflection(c, 146, 151, 70, 76, "#2a446d", seed=73)
-c.save("lake.impasto", feedback="preview").save("lake.png")
+c.save("lake.photomind", feedback="preview").save("lake.png")
 ```
 
 ## 自己写一个工具
@@ -128,7 +128,7 @@ print(kit.describe("weather"))
 c.try_edit(weather).save("rain-review.png")
 c.try_edit(lambda d: weather(d, "snow")).save("snow-review.png")
 kit.call("weather", c, "snow")  # 等同于 weather(c, "snow")
-c.save("forest-snow.impasto")
+c.save("forest-snow.photomind")
 c.undo()  # 在内存中撤销整层飞雪
 ```
 

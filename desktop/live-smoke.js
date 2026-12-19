@@ -133,6 +133,11 @@
   const token=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   verify(token('--accent')==='#1F6FEB'&&token('--stage')==='#151515','dark GitHub palette')
   await capture('appearance')
+  click('section:updates')
+  await until(()=>$('#updatePane')?.textContent.includes('PhotoMind'),'version in settings')
+  log.updatesPage=$('#updatePane').textContent
+  await capture('updates')
+  click('section:appearance')
   const hex=$('.uiColor input[type=text]')
   hex.value='34abcd'
   hex.dispatchEvent(new Event('change'))

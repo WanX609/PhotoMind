@@ -27,7 +27,7 @@ Windows 桌面版请直接使用[实时绘画](../desktop/README.md#实时绘画
 .\.venv\Scripts\impasto.exe view gallery/headland.impasto
 ```
 
-Windows 下双击[打开画室.cmd](../打开画室.cmd)默认打开《海岬》，也可将任意 `.impasto` 文件拖放到这个启动器。命令行追加 `--no-browser` 只打印链接，追加 `--max-side 4096` 可提高传输分辨率。
+Windows 下双击[打开画室.cmd](../打开画室.cmd)默认打开《海岬》，也可将`.photomind` 或旧版 `.impasto` 工程拖放到这个启动器。命令行追加 `--no-browser` 只打印链接，追加 `--max-side 4096` 可提高传输分辨率。
 
 要看见保存之前的绘画过程，把 Viewer 接在画布会话上。以下示例分批添加星光，预览期间标记为暂存。取消或异常退出批次时，观看者会看到最近一次提交。提交、撤销和重做都会推送画面状态。
 

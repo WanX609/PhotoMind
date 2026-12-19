@@ -20,7 +20,7 @@ let provider=read('provider')
 if(provider==='DSH')provider='DeepSeek Harness'
 if(!agents.includes(provider))provider=''
 let method=read('method')==='mcp'?'mcp':'cli'
-const baseGuide='先用 info 查看已有 .impasto 工程。有新建需求时，按用户指定的尺寸调用 create，例如 {"project":"art.photomind","width":1600,"height":1000}。使用相对路径，保留已有原笔和分层。\n\n用 apply 提交修改，base 取 info 或 preview 的 revision。观察和试稿方式由你选择。交付原生工程，并用 export 另存 PNG。'
+const baseGuide='先用 info 查看已有 .photomind 或 .impasto 工程。有新建需求时，按用户指定的尺寸调用 create，例如 {"project":"art.photomind","width":1600,"height":1000}。使用相对路径，保留已有原笔和分层。\n\n用 apply 提交修改，base 取 info 或 preview 的 revision。观察和试稿方式由你选择。交付原生工程，并用 export 另存 PNG。'
 const presets={
  auto:['自动',1600,1000],hd:['高清 · 16:9',1920,1080],qhd:['QHD · 16:9',2560,1440],
  '4k':['4K · 16:9',3840,2160],square:['方形 · 1:1',2048,2048],small:['方形 · 1:1',1080,1080],
@@ -258,16 +258,12 @@ function home(){
  input.oninput=()=>{
   current.draft=input.value
   $('.composer .send').disabled=!input.value.trim()
-  input.style.height='auto'
-  input.style.height=input.scrollHeight+'px'
+  if(!CSS.supports('field-sizing','content')){
+   input.style.height='auto'
+   input.style.height=input.scrollHeight+'px'
+  }
  }
  input.oninput()
- const observer=new ResizeObserver(entries=>{
-  if(!input.isConnected){observer.disconnect();return}
-  if(width!==entries[0].contentRect.width){width=entries[0].contentRect.width;input.oninput()}
- })
- let width=input.clientWidth
- observer.observe(input)
 }
 function blank(choose=false){
  const saved=read('lastCanvas').split('x').map(Number)
@@ -1062,7 +1058,7 @@ function editConnection(r={}){
 
 const pages={
  appearance:['sun','外观'],agents:['link','Agent 连接'],api:['api','API 配置'],
- brief:['file','工程约定'],help:['command','快捷键']
+ brief:['file','工程约定'],help:['command','快捷键'],...(desktop?{updates:['box','软件更新']}:{})
 }
 function settingsPage(){
  const p=current,tab=p.section
@@ -1095,6 +1091,8 @@ function settingsPage(){
    `
  }else if(tab==='api'){
   content='<section id="apiList"></section>'
+ }else if(tab==='updates'){
+  content='<section id="updatePane"></section>'
  }else if(tab==='brief'){
   content=`<textarea class="field" id="guide" aria-label="工程约定" maxlength="5000">${esc(p.guide)}</textarea>
     <div class="row"><button data-act="defaultGuide">恢复默认</button><i class="spacer"></i>
@@ -1115,7 +1113,7 @@ function settingsPage(){
  <section class="prefBody"><div class="prefContent"><div class="prefTitle row"><h2>${pages[tab][1]}</h2>
  ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>${content}</div></section></div>`
  const search=$('#findSetting')
- const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作'}
+ const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',updates:'关于 版本 检查 更新 安装 下载'}
  search.oninput=()=>{
   const buttons=$$('.prefLayout nav [data-act^="section:"]')
   for(const b of buttons)b.hidden=!(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase().includes(search.value.trim().toLowerCase())
@@ -1134,6 +1132,7 @@ function settingsPage(){
   renderConnections()
  }
  if(tab==='brief')$('#guide').oninput=()=>{p.guide=$('#guide').value}
+ if(tab==='updates')desktop.updates.open()
  if(tab==='appearance')bindVisualSettings()
 
 }

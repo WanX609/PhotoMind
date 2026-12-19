@@ -7,7 +7,6 @@ namespace PhotoMind;
 internal sealed partial class MainForm
 {
     private sealed record ModelChoice(string id,string label);
-    private readonly CancellationTokenSource modelLifetime = new();
     private bool listingModels;
 
     private static bool ValidId(string id) => id.Length is >0 and <=128 &&
@@ -31,7 +30,7 @@ internal sealed partial class MainForm
         listingModels=true;
         try
         {
-            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(modelLifetime.Token);
+            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(appLifetime.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(20));
             var ct=deadline.Token;
             var start=new ProcessStartInfo(exe) {

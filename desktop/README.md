@@ -2,7 +2,14 @@
 
 [山湖小屋同底稿对照](../experiments/reports/BRUSHWORK.md) · [画廊](../experiments/gallery.html#brushwork) · [Agent 接入](../docs/INTEGRATION.md) · [自建技法](../docs/KIT.md) · [导出限制](../docs/EXPORT.md)
 
-双击桌面上的 **PhotoMind**，或打开 `dist\PhotoMind\PhotoMind.exe`。可将一份工程或图像拖到程序图标上。运行时请保留整个目录。本机版仅构建了 Windows x64，依赖 .NET 9 Windows Desktop Runtime 和 Edge WebView2 Runtime。绘画、回放和文件保存都在本机完成。无需另开浏览器、启动服务或配置模型。
+双击桌面上的 **PhotoMind**，也可以从开始菜单打开安装版。可将一份工程或图像拖到程序图标上。运行时请保留整个目录。本机版仅构建了 Windows x64，依赖 .NET 9 Windows Desktop Runtime 和 Edge WebView2 Runtime。绘画、回放和文件保存都在本机完成。无需另开浏览器、启动服务或配置模型。
+
+## 安装和更新
+
+- **安装版**　在 Windows x64 运行 `PhotoMind.Studio-win-Setup.exe`，使用当前账户安装，从开始菜单打开。安装版向 Windows 注册 `.photomind` 工程的打开方式。保留已有的文件关联。
+- **便携版**　完整解压 `PhotoMind.Studio-win-Portable.zip`，启动最外层的 `PhotoMind.exe`。不要拆出内部的 `current` 文件夹，也不要用新版覆盖正在运行的便携目录。
+- **设置 → 软件更新**　选择可信的发布文件夹，其中应有 `releases.win.json` 和对应的更新包。可使用团队共享或同步的文件夹。若发布时已预设更新地址，可直接检查。可以关闭启动时自动检查。发现新版本时齿轮上会出现小蓝点，点击「下载更新」，有空再选「重启更新」。先保存修改、退出观看，等创作和导出结束。配置和工程存放在应用目录之外。
+- 仓库里的开发版用于调试。已发布的更新只替换安装版或便携版，外部 Agent 独立安装的 SDK 和自建环境保持原样。
 
 ## 在画布里用 Codex 创作
 
@@ -128,6 +135,19 @@ WinForms 宿主使用 [WebView2 本地目录映射](https://learn.microsoft.com/
 首次可省略创建快捷方式的第二行。已完成打包和还原后，单改界面或宿主可用 `--fast --no-restore`。画廊原作或回放编码改变时使用完整构建加 `--refresh`。分发时要保留运行目录、依赖文件及许可声明。仓库只保存源码，构建结果位于本机。
 
 如需保留旧窗口，可在当前 PowerShell 进程设置 `$env:PHOTOMIND_SIDE_BY_SIDE = '1'`，再运行构建和下面的窗口检查。输出目录变为 `dist\PhotoMind-0.11`，使用 `.\desktop\shortcut.ps1 -SideBySide` 将本仓库的桌面入口指向这个目录。
+
+## 制作更新包
+
+发布者将版本写入 `PhotoMind.csproj` 的 `Version`，保留单实例使用的程序集版本。首次安装打包工具，后续只需执行第二行。使用空白暂存目录完整构建，应用里的示例来自 `gallery`，不打包用户作品和个人配置。
+
+```powershell
+dotnet tool install vpk --version 1.2.161 --tool-path .tools\vpk --configfile desktop\NuGet.Config
+.\.venv\Scripts\python.exe desktop\build.py --release
+```
+
+`dist\Releases` 保存安装程序、便携包、完整更新包和索引。保留上版更新包，后续可生成差分。运行 `.\desktop\shortcut.ps1 -Portable` 可首次解压到相邻的 `dist\PhotoMind-Portable` 并建立桌面入口，由它跟踪本地发布文件夹。再次运行只更新快捷方式。已在使用的便携版从应用内升级。
+
+分发给其他电脑时，发布者可以用 `--update-url` 预设专用的 HTTPS 目录，或让使用者在设置中选择可信文件夹。先同步 `.nupkg`，再同步 `releases.win.json`。参阅 [Velopack 更新源](https://docs.velopack.io/integrating/update-sources)。构建本身不上传任何文件，不在客户端保存私有仓库访问令牌。当前构建未做 Windows 发行签名，仅供本地或可信私有环境使用。
 
 ## 验证
 

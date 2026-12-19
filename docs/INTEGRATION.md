@@ -7,13 +7,13 @@ MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作
 长动作可以试画一次，再用短编号采用。通过同一条 MCP 连接先 `preview`，用当前版本替换 `REV`。
 
 ```json
-{"project":"dusk.impasto","revision":"REV","box":[100,60,420,230],"actions":{"try":[{"op":"overpaint","box":[100,60,420,230],"sizes":[24,10,4],"budget":800,"threshold":8}]}}
+{"project":"dusk.photomind","revision":"REV","box":[100,60,420,230],"actions":{"try":[{"op":"overpaint","box":[100,60,420,230],"sizes":[24,10,4],"budget":800,"threshold":8}]}}
 ```
 
 满意后调用 `apply`，将返回的 `trial` 填在 `accept` 处。这里的 `within` 会检查画面有没有改出指定范围。
 
 ```json
-{"project":"dusk.impasto","base":"REV","actions":{"accept":"TRIAL"},"within":[100,60,420,230],"box":[100,60,420,230]}
+{"project":"dusk.photomind","base":"REV","actions":{"accept":"TRIAL"},"within":[100,60,420,230],"box":[100,60,420,230]}
 ```
 
 每个 MCP 服务实例最多保留最近一次成功的 `try`，占用一份在内存中的工程，图像缓存会释放。普通预览和失败的试画不替换它。成功采用、下一次成功的 `try` 或关闭连接后，旧编号失效。采用时直接保存已试过的笔迹，外部技法文件改动不会改变这份画稿。工程移动、底稿变化或其他程序已经保存时，重新预览。CLI 每次调用都是新进程，跨会话请用命名候选。
@@ -22,7 +22,7 @@ MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作
 
 修改后按需带图。MCP apply 加 `feedback="preview"` 返回缩略图，`feedback="changes"` 返回修改前、修改后和差异。CLI apply 对应 `--preview 新文件.png` 或 `--changes 新文件.png`。不指定时不额外渲染。重复请求命中 batch 缓存时只返回原回执。CLI 若提交后写图失败，回执中会有 feedback_error，请直接预览已提交版本。
 
-Python 用 `c.save("art.impasto", feedback="changes", since=v).save("pair.png")`，v 为本轮开始的版本，默认比较上一版本。试画与采用详见下节。在会话间保存画法和搜索参数见[共享技法库](KIT.md)。
+Python 用 `c.save("art.photomind", feedback="changes", since=v).save("pair.png")`，v 为本轮开始的版本，默认比较上一版本。试画与采用详见下节。在会话间保存画法和搜索参数见[共享技法库](KIT.md)。
 
 ## 新作品放在哪里
 
@@ -52,51 +52,51 @@ MCP 的 `create`、`apply` 和 `navigate` 可以直接传 `box=[左,上,右,下]
 
 ## 看局部，存试稿，再采用
 
-默认 MCP 用 `info(recent=4)` 查当前分支最近几稿的版本与名称。命令行对应 `impasto info art.impasto --recent 4`。`find(since=版本)` 只找新增或改过参数的对象，CLI 用 `--since`。恢复时可按 ID 调 `restore_marks`，按一层的局部框调 `restore_region`，或按整层调 `restore_layer_content`。注意[旧笔和像素补片的差别](SDK.md)。
+默认 MCP 用 `info(recent=4)` 查当前分支最近几稿的版本与名称。命令行对应 `impasto info art.photomind --recent 4`。`find(since=版本)` 只找新增或改过参数的对象，CLI 用 `--since`。恢复时可按 ID 调 `restore_marks`，按一层的局部框调 `restore_region`，或按整层调 `restore_layer_content`。注意[旧笔和像素补片的差别](SDK.md)。
 
-MCP 的 `preview(since=版本)` 返回带定位框和局部的前后图，无可见变化只回计数。显式给 box 或 mode 时仍回图。mode 可选 color、gray、values 或 mirror。观察拼图没有可回写的 frame，要画局部坐标用普通 preview。MCP 在 apply 中加 `feedback="look"` 一次获得修改结果和此图，无变化时省略图片。命令行用 `impasto look art.impasto detail.png --since REV --mode gray` 或给 apply 加 `--look detail.png`，始终输出请求的文件。
+MCP 的 `preview(since=版本)` 返回带定位框和局部的前后图，无可见变化只回计数。显式给 box 或 mode 时仍回图。mode 可选 color、gray、values 或 mirror。观察拼图没有可回写的 frame，要画局部坐标用普通 preview。MCP 在 apply 中加 `feedback="look"` 一次获得修改结果和此图，无变化时省略图片。命令行用 `impasto look art.photomind detail.png --since REV --mode gray` 或给 apply 加 `--look detail.png`，始终输出请求的文件。
 
 只想临时比较两至四个方案，可给默认 `preview` 传当前 revision 和 `actions={"choices":{"a":[{"op":"update","ids":["笔触ID"],"color":"blue"}],"b":[{"op":"update","ids":["笔触ID"],"color":"gold"}]}}`。返回原稿与候选同框的 PNG，外层 box 只裁图，size 限制单格长边。不会写文件或返回临时笔触 ID。要用一份结果，可以向 apply 提交对应动作列表。若动作涉及随机性并要求精确保留，先暂存候选。
 
-需要准确采用一个方案时，默认 MCP 连续两次调用 apply，传相同的 project 和 base。第一次把 actions 设为下方对象，输出一张比较图和独立候选工程，主稿不动。第二次把 actions 换成 `{"accept":"options.impasto","choice":"warm"}`。暂存时可传 label，保存候选的总标题。用 `info("options.impasto")` 查看 choices 中的名称与版本映射。暂存和采用都不带 batch、within 或 feedback。用 `painting_reference(topics=["trials","revisions"])` 可按需取示例。
+需要准确采用一个方案时，默认 MCP 连续两次调用 apply，传相同的 project 和 base。第一次把 actions 设为下方对象，输出一张比较图和独立候选工程，主稿不动。第二次把 actions 换成 `{"accept":"options.photomind","choice":"warm"}`。暂存时可传 label，保存候选的总标题。用 `info("options.photomind")` 查看 choices 中的名称与版本映射。暂存和采用都不带 batch、within 或 feedback。用 `painting_reference(topics=["trials","revisions"])` 可按需取示例。
 
 ```json
-{"stage":"options.impasto","choices":{"warm":[{"op":"stroke","path":[[40,30]],"size":8,"color":"orange"}],"cool":[{"op":"stroke","path":[[40,30]],"size":8,"color":"skyblue"}]}}
+{"stage":"options.photomind","choices":{"warm":[{"op":"stroke","path":[[40,30]],"size":8,"color":"orange"}],"cool":[{"op":"stroke","path":[[40,30]],"size":8,"color":"skyblue"}]}}
 ```
 
 CLI 的 `stage-edit` 使用 `--json '{"actions":{"warm":[...],"cool":[...]}}'`，接受时加 `--choice warm`。完整 MCP 的 stage_edit 同样可以传一组具名动作列表，accept 传 choice。
 
-采用 warm 后若在独立的上层补画，改选 cool 时给默认 MCP 的 apply 传**当前**工程版本作 base 和 `{"accept":"options.impasto","choice":"cool","replace":"warm"}` 作 actions。CLI 用 `accept art.impasto options.impasto --base REV --choice cool --replace warm`。替换按层核对，保留无关层和独立顶层。遇到冲突先看当前稿，不会自动覆盖后来补画的同一层。
+采用 warm 后若在独立的上层补画，改选 cool 时给默认 MCP 的 apply 传**当前**工程版本作 base 和 `{"accept":"options.photomind","choice":"cool","replace":"warm"}` 作 actions。CLI 用 `accept art.photomind options.photomind --base REV --choice cool --replace warm`。替换按层核对，保留无关层和独立顶层。遇到冲突先看当前稿，不会自动覆盖后来补画的同一层。
 
-默认 MCP 的 preview 可直接试画。传当前 revision、actions 和可选的 box、size，例如 `{"project":"art.impasto","revision":"当前版本","box":[0,0,160,160],"actions":[{"op":"overpaint","box":[24,24,90,90],"budget":180}]}`。返回试画 PNG、preview_only 和改动范围。外层 box 只裁观察窗口，内层 box 限定铺笔。试画时不混用 layer、only、without。普通预览仍可看历史版本。确认后用同一版号和动作调用 apply，要保留候选，可按上文的默认 apply 写法或用完整模式的 stage_edit 和 accept。
+默认 MCP 的 preview 可直接试画。传当前 revision、actions 和可选的 box、size，例如 `{"project":"art.photomind","revision":"当前版本","box":[0,0,160,160],"actions":[{"op":"overpaint","box":[24,24,90,90],"budget":180}]}`。返回试画 PNG、preview_only 和改动范围。外层 box 只裁观察窗口，内层 box 限定铺笔。试画时不混用 layer、only、without。普通预览仍可看历史版本。确认后用同一版号和动作调用 apply，要保留候选，可按上文的默认 apply 写法或用完整模式的 stage_edit 和 accept。
 
-`impasto look art.impasto areas.png --box 40 50 120 140 --box 180 20 300 210 --grid 20` 用同一份快照展示原图和最多四个局部，刻度对应原画布像素。MCP 的 `look` 接收 boxes、size、grid。
+`impasto look art.photomind areas.png --box 40 50 120 140 --box 180 20 300 210 --grid 20` 用同一份快照展示原图和最多四个局部，刻度对应原画布像素。MCP 的 `look` 接收 boxes、size、grid。
 
-`impasto stage-edit art.impasto a.impasto pair.png --base REV --json '[{"op":"stroke","path":[[10,20],[65,85]],"color":"blue"}]'` 创建独立候选文件并输出原图、试画结果和差异。支持普通动作，暂不接受 batch。默认根据像素变化裁图，指定 --box 只限制观察。MCP 用 `stage_edit(project,candidate,base,actions)`。
+`impasto stage-edit art.photomind a.photomind pair.png --base REV --json '[{"op":"stroke","path":[[10,20],[65,85]],"color":"blue"}]'` 创建独立候选文件并输出原图、试画结果和差异。支持普通动作，暂不接受 batch。默认根据像素变化裁图，指定 --box 只限制观察。MCP 用 `stage_edit(project,candidate,base,actions)`。
 
-确认画面后可用 `impasto accept art.impasto a.impasto --base REV` 或 MCP 的 `accept` 直接采用该文件的当前内容。候选必须是当前版本的直接下一版，原稿变更后要重新试画。每次采用产生一个可撤销版本。试稿文件独立保留。只采用自己信任的工程。
+确认画面后可用 `impasto accept art.photomind a.photomind --base REV` 或 MCP 的 `accept` 直接采用该文件的当前内容。候选必须是当前版本的直接下一版，原稿变更后要重新试画。每次采用产生一个可撤销版本。试稿文件独立保留。只采用自己信任的工程。
 
 ## 在现有画面试笔
 
-CLI 运行 `impasto try-brushes art.impasto tips.png --recipe '{"path":[[20,60],[160,42]],"size":24,"color":"#eac578","brushes":["fan","wet_push","palette_knife",{"brush":"relief_stroke","height":4}],"box":[0,0,200,110]}'`。MCP 工具 `try_brushes` 接收相同的 recipe 和可选 base。每个方案都从原版本独立开始，box 只裁切观察范围。试笔不会提交。
+CLI 运行 `impasto try-brushes art.photomind tips.png --recipe '{"path":[[20,60],[160,42]],"size":24,"color":"#eac578","brushes":["fan","wet_push","palette_knife",{"brush":"relief_stroke","height":4}],"box":[0,0,200,110]}'`。MCP 工具 `try_brushes` 接收相同的 recipe 和可选 base。每个方案都从原版本独立开始，box 只裁切观察范围。试笔不会提交。
 
 apply 支持 `{"op":"follow_stroke","source":"$edge","offset":2,"span":[0.2,0.8],"color":"white","size":3}`。edge 是前一步笔触或多边形的别名。也可使用现有 ID。结果为独立新笔触。使用 `{"op":"relief_stroke","path":[[20,60],[160,42]],"color":"#eac578","size":24,"height":3,"light":[-1,-1,1]}` 时，每笔的局部高度单独计算，光影随独立位图保存，可变换或删除。改光需重绘。
 
 ## 选中预览与厚涂
 
-在 CLI 用 `impasto preview-selection art.impasto check.png --query '{"box":[10,10,180,180],"limit":6}' --indices 0 --variants '[{"translate":[4,0]}]'`。MCP 工具 `preview_selection` 接收同样的 query、indices 和 variants，直接返回元数据及图片。query 为 find 的查询参数，编号对应原页行号。沿用此前的编号时将 revision 传入 base，工程有更新时会拒绝。最多选 16 项、比较 4 个独立变换。编号展示源路径，遮挡和笔宽可使实际覆盖不同。
+在 CLI 用 `impasto preview-selection art.photomind check.png --query '{"box":[10,10,180,180],"limit":6}' --indices 0 --variants '[{"translate":[4,0]}]'`。MCP 工具 `preview_selection` 接收同样的 query、indices 和 variants，直接返回元数据及图片。query 为 find 的查询参数，编号对应原页行号。沿用此前的编号时将 revision 传入 base，工程有更新时会拒绝。最多选 16 项、比较 4 个独立变换。编号展示源路径，遮挡和笔宽可使实际覆盖不同。
 
 apply 支持动作 `{"op":"impasto","path":[[16,22],[80,30]],"color":"#b45624","secondary":"#ffd675","size":24,"ridges":3,"as":"paint"}`。后续动作可用 `"$paint"` 一起移动这些笔触。普通 stroke 也能用 loaded_oil、wet_oil、dry_knife。
 
 ## 查询旧笔
 
-`impasto find art.impasto --box 20 20 120 100 --color "#886655" --tolerance 12 --limit 8` 和 MCP 的 `find` 返回 revision、columns、rows、对应的 ids、checked 和下一页偏移 next。跨层搜索同一色系可用 `--hue red` 替换 `--color`，默认容差为 15 度。用 `--visible` 逐个验证本页候选对框内合成的影响，空页也可能有下一页。详见 [SDK](SDK.md)。
+`impasto find art.photomind --box 20 20 120 100 --color "#886655" --tolerance 12 --limit 8` 和 MCP 的 `find` 返回 revision、columns、rows、对应的 ids、checked 和下一页偏移 next。跨层搜索同一色系可用 `--hue red` 替换 `--color`，默认容差为 15 度。用 `--visible` 逐个验证本页候选对框内合成的影响，空页也可能有下一页。详见 [SDK](SDK.md)。
 
 ## 框选与试移
 
 可选的 CLI `--shading` 或 Python、MCP 的 `shading=True` 会把两个控制点都位于框内的渐变和局部光影一起选中。它们的覆盖可能远大于选框，可以做仿射变换，不支持 push 或 mesh。默认关闭。
 
-`impasto focus art.impasto area.png --box 20 20 120 100 --layers ink --limit 8` 或 MCP 的 `focus` 会返回全图、原局部和临时隐藏所选路径后的局部。图中红框仅标示位置。元数据含 revision、中心、按图层分组的索引范围、分页 ID 和完整 selector。分页只影响 ID 列表。图层可用唯一名称或 ID，指定组不会展开子层。
+`impasto focus art.photomind area.png --box 20 20 120 100 --layers ink --limit 8` 或 MCP 的 `focus` 会返回全图、原局部和临时隐藏所选路径后的局部。图中红框仅标示位置。元数据含 revision、中心、按图层分组的索引范围、分页 ID 和完整 selector。分页只影响 ID 列表。图层可用唯一名称或 ID，指定组不会展开子层。
 
 把返回的 revision 作为 base，把 selector 原样放在 preview-edit 或 apply 的首个动作的 ids 中。例如：
 
@@ -114,14 +114,14 @@ apply 支持动作 `{"op":"impasto","path":[[16,22],[80,30]],"color":"#b45624","
 
 ## 命令行入门
 
-连续改稿时，`impasto review art.impasto compare.png REV1 REV2 HEAD --size 320` 将 2 到 6 个版本按顺序排成一张图。REV1 和 REV2 替换为历史记录里的版本 ID，HEAD 指当前稿。可加 `--box 0 0 300 200`。MCP 调用 `review` 传同样的 `revisions` 列表。把整张图的横坐标减去对应的 `panels[i].left`，再使用该项的 `frame` 取色或落笔。历史稿的坐标框不能直接改写当前稿。
+连续改稿时，`impasto review art.photomind compare.png REV1 REV2 HEAD --size 320` 将 2 到 6 个版本按顺序排成一张图。REV1 和 REV2 替换为历史记录里的版本 ID，HEAD 指当前稿。可加 `--box 0 0 300 200`。MCP 调用 `review` 传同样的 `revisions` 列表。把整张图的横坐标减去对应的 `panels[i].left`，再使用该项的 `frame` 取色或落笔。历史稿的坐标框不能直接改写当前稿。
 
 以下示例在 Windows 项目根目录执行。已激活环境时可以直接用 `impasto`，其他平台可用 `python -m impasto`。每段示例用新建的目录，反复试验不会改到之前的画。
 
 ```powershell
 $tool = ".\.venv\Scripts\impasto.exe"
 $folder = New-Item -Type Directory -Path ".artifacts\sketch-$([guid]::NewGuid().ToString('N'))"
-$file = Join-Path $folder.FullName "sketch.impasto"
+$file = Join-Path $folder.FullName "sketch.photomind"
 $doc = & $tool new $file 480 300 | ConvertFrom-Json
 $request = Join-Path $folder.FullName "marks.json"
 @'

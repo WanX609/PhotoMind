@@ -13,6 +13,8 @@ import sys
 import tempfile
 from importlib.metadata import distribution
 from pathlib import Path
+from urllib.parse import urlsplit
+from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZipFile
 
 # Asset construction is not an external painting session.
@@ -26,14 +28,11 @@ from packaging.utils import canonicalize_name
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 UI = ROOT / "prototypes" / "studio"
-OUT = (
-    ROOT
-    / "dist"
-    / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
-)
-RUNTIME = OUT / "runtime"
-WEB = OUT / "www"
-GALLERY = OUT / "gallery"
+DIST = ROOT / "dist"
+OUT: Path
+RUNTIME: Path
+WEB: Path
+GALLERY: Path
 
 
 def copy(source, dest):
@@ -338,6 +337,7 @@ def ui():
         "icons.js",
         "tips.js",
         "tracker.js",
+        "updates.js",
         "creation.js",
         "desktop.js",
         "live.js",
@@ -352,6 +352,7 @@ def ui():
         copy(UI / file, WEB / file)
     for file in [
         "desktop.js",
+        "updates.js",
         "tracker.js",
         "creation.js",
         "tools.js",
@@ -372,7 +373,82 @@ def main():
         "--refresh", action="store_true", help="regenerate gallery previews and timelines"
     )
     parser.add_argument("--no-restore", action="store_true")
+    parser.add_argument(
+        "--release", action="store_true", help="build a clean installer and update feed"
+    )
+    parser.add_argument(
+        "--update-url", help="trusted HTTPS release directory for distributed builds"
+    )
     args = parser.parse_args()
+    if not args.release:
+        if args.update_url:
+            parser.error("--update-url requires --release")
+        side = os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1"
+        build(args, DIST / ("PhotoMind-0.11" if side else "PhotoMind"))
+        return
+    if args.fast or args.assets_only:
+        parser.error("release packages require a fresh runtime and desktop")
+    if args.update_url:
+        url = urlsplit(args.update_url)
+        if (
+            url.scheme != "https"
+            or not url.hostname
+            or url.username is not None
+            or url.fragment
+            or url.query
+            or "\\" in args.update_url
+        ):
+            parser.error("provide an HTTPS directory without credentials or query parameters")
+    vpk = ROOT / ".tools" / "vpk" / "vpk.exe"
+    if not vpk.is_file():
+        parser.error("install the pinned vpk tool first (see desktop/README.md)")
+    version = ElementTree.parse(HERE / "PhotoMind.csproj").findtext("PropertyGroup/Version")
+    output = DIST / "Releases"
+    if (output / f"PhotoMind.Studio-{version}-full.nupkg").exists():
+        parser.error("version already released; bump Version in PhotoMind.csproj")
+    # Only trusted files produced by this build enter the application package.
+    staging = ROOT / ".artifacts"
+    staging.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=staging, prefix="release-") as stage:
+        build(args, Path(stage))
+        if args.update_url:
+            (OUT / "UpdateSource.txt").write_text(args.update_url.rstrip("/") + "/", "utf8")
+        subprocess.run(
+            [
+                vpk,
+                "pack",
+                "--packId",
+                "PhotoMind.Studio",
+                "--packVersion",
+                version,
+                "--packTitle",
+                "PhotoMind",
+                "--packAuthors",
+                "PhotoMind",
+                "--packDir",
+                OUT,
+                "--mainExe",
+                "PhotoMind.exe",
+                "--outputDir",
+                output,
+                "--runtime",
+                "win-x64",
+                "--icon",
+                HERE / "PhotoMind.ico",
+                "--framework",
+                "net9.0-x64-desktop",
+                "--shortcuts",
+                "StartMenuRoot",
+            ],
+            check=True,
+        )
+    print(output / "PhotoMind.Studio-win-Setup.exe")
+
+
+def build(args, folder):
+    global OUT, WEB, GALLERY, RUNTIME
+    OUT = folder
+    WEB, GALLERY, RUNTIME = OUT / "www", OUT / "gallery", OUT / "runtime"
     WEB.mkdir(exist_ok=True, parents=True)
     if not args.fast:
         package_python()
@@ -404,6 +480,7 @@ def main():
         sdk = nuget / "microsoft.web.webview2" / package["Microsoft.Web.WebView2"]["resolved"]
         for name in ["LICENSE.txt", "NOTICE.txt"]:
             copy(sdk / name, OUT / "WebView2" / name)
+        copy(HERE / "Velopack-LICENSE.txt", OUT / "Velopack-LICENSE.txt")
         print(OUT / "PhotoMind.exe")
 
 

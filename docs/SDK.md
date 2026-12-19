@@ -20,7 +20,7 @@ ids = c.overpaint(sizes=[38, 18, 7], budget=4000, threshold=8, protect=.7, seed=
 if ids:
     c.configure(opacity=.85)
     c.update(ids[-1], color="#f8dda2")
-    c.save("sunset.impasto", feedback="preview").save("brushed.png")
+    c.save("sunset.photomind", feedback="preview").save("brushed.png")
 ```
 
 默认读取调用瞬间的合成结果，新建并激活顶层 Overpaint。返回逐笔 ID，空白区域返回空列表且不新增图层。一次调用对应一个撤销步骤，也可在 `edit` 内和其他动作一起提交。依赖底稿，不能放进可重试的单层 batch。CLI 和 MCP 可用 apply 中的 `{"op":"overpaint","budget":2000,"as":"marks"}`。大批量返回只列首尾 ID 和总数，后续同批动作仍可引用 `$marks`。
@@ -51,7 +51,7 @@ with trial.edit("试铺晚霞"):
     trial.configure(opacity=.65)
 trial.review_changes(v)[1].save("sky-comparison.png")
 c.accept(trial)
-c.save("sky.impasto")
+c.save("sky.photomind")
 ```
 
 只想试一笔、看前后差别就用 `c.try_edit(lambda d: d.overpaint(budget=300))`。它返回图片，自动带上当前选区。单独创建的 `draft()` 不带选区、自动保存或观看者。
@@ -63,23 +63,23 @@ from impasto import Canvas
 
 c = Canvas(320, 200)
 c.fill("#202d48")
-c.save("art.impasto")
+c.save("art.photomind")
 c.try_edit({
     "warm": lambda d: d.stroke([(70, 60)], "#ffd277", 22, brush="soft"),
     "cool": lambda d: d.stroke([(70, 60)], "#87ddff", 22, brush="soft")
-}, keep="lights.impasto", box=(0, 0, 150, 120)).save("pair.png")
+}, keep="lights.photomind", box=(0, 0, 150, 120)).save("pair.png")
 
 # 看图选稿后，可在另一进程中继续
-c = Canvas.open("art.impasto")
-c.accept("lights.impasto", choice="warm")
+c = Canvas.open("art.photomind")
+c.accept("lights.photomind", choice="warm")
 with c.edit("加一层细节"):
     c.layer("积雪")
     c.stroke("M12 80 Q45 73 100 88", "white", 3)
-c.accept("lights.impasto", choice="cool", replace="warm")
-c.save("art.impasto")
+c.accept("lights.photomind", choice="cool", replace="warm")
+c.save("art.photomind")
 ```
 
-拼图按输入顺序编号，长名和非 ASCII 名可从 `image.info["choices"]` 读取。可以传 `label="车灯"`，历史中会带上总标题和方案名。交接时直接 `d=Canvas.open("lights.impasto")`，`d.summary()["choices"]` 按显示顺序给出方案名与版本 ID。`d.review_versions()` 可以重看底稿和各方案。候选工程的历史里各方案是同一版本的分支，打开时停在最后一个方案。接收时只把指定的完整编辑取回主稿，不重跑程序。主稿已更改会拒绝采用，撤销一次即可回到底稿。给回调的 d 用于绘画，回调自己写入的外部文件及全局随机源由调用者管理。
+拼图按输入顺序编号，长名和非 ASCII 名可从 `image.info["choices"]` 读取。可以传 `label="车灯"`，历史中会带上总标题和方案名。交接时直接 `d=Canvas.open("lights.photomind")`，`d.summary()["choices"]` 按显示顺序给出方案名与版本 ID。`d.review_versions()` 可以重看底稿和各方案。候选工程的历史里各方案是同一版本的分支，打开时停在最后一个方案。接收时只把指定的完整编辑取回主稿，不重跑程序。主稿已更改会拒绝采用，撤销一次即可回到底稿。给回调的 d 用于绘画，回调自己写入的外部文件及全局随机源由调用者管理。
 
 已经选过方案再换稿时，用 `replace="之前选的名字"`。需要保留带有方案索引的候选文件。程序校验共同底稿和两方案有差别的完整图层，替换后保留与方案无关的改动和后来在顶端添加的独立层或组。涉及层上又有手工改动、原有图层树已调整、剪贴关系可能改变或后来新增的标签会失效时，拒绝整次替换。按层替换可能改变该层新建对象的 ID。可先在 `d=c.draft()` 上换稿并查看 `d.look(since=c.version)`。最终显示也取决于保留层的混合和遮挡。
 
@@ -99,7 +99,7 @@ c.save("art.impasto")
 
 同尺寸的两个工程可直接对照。以另一个已打开的画布 `other` 作基准，`c.look(since=other)`、`c.find(since=other)` 和 `c.edit_report(other,within=box)` 分别回答哪里变了、目前哪些笔是新增或改过的、框外有多少像素不同。对同一工程分支，图层和笔迹用持久 ID 匹配，逐层比较属性、批次和原笔迹内容。重开文件不计入改动。相同外观若由不同 ID 画成，仍会列为源数据差异。仅调整顶层顺序时报告给出 `root_order_changed`。图层清单看整个工程，`box` 限制像素计数范围，`within` 将计数拆成框内和框外。
 
-保存时传 `c.save("art.impasto", feedback="look", since=v).save("review.png")` 可一次看到全图、改动位置和局部前后图。默认跟父版本比较。只看不存用 `c.look(since=v, size=320)`。图上标的是原画布坐标。灰度 `mode="gray"`、五档明暗 `"values"`、水平翻转 `"mirror"` 只改变预览，`grid=50` 标出坐标。面板最长边为 size，范围 1 到 2048。
+保存时传 `c.save("art.photomind", feedback="look", since=v).save("review.png")` 可一次看到全图、改动位置和局部前后图。默认跟父版本比较。只看不存用 `c.look(since=v, size=320)`。图上标的是原画布坐标。灰度 `mode="gray"`、五档明暗 `"values"`、水平翻转 `"mirror"` 只改变预览，`grid=50` 标出坐标。面板最长边为 size，范围 1 到 2048。
 
 检测按合成 RGBA8 精确计数，尝试沿超过 24 像素的水平或垂直空隙拆成两处。无可见变化标为 Unchanged。全幅变化只呈现前后两张。可用 `c.look(box1, box2, since=v)` 指定关心的局部，像素计数仍指整图。不比较时可给四个框。返回的 Pillow 图像在 `image.info["impasto"]` 中包含原始框、画面差异和面板在拼图中的范围。超 4 兆像素且缩小到不足四分之一面积时使用线性预乘色分块平均。精确读色用 `c.sample`。
 
@@ -334,7 +334,7 @@ v = v.refresh()
 
 ## 分阶段保存、观察和改稿
 
-- 每轮用 `with c.edit("调整手部轮廓"):` 记录一条可撤销历史。退出后 `c.checkpoint("art.impasto")` 保存工程，再原子更新同目录的 `art.preview.png`。可指定第二参数为预览 PNG 路径、`max_side=640` 和局部 `box`。预览写入失败不撤销已经保存的工程，最终全尺寸成图用 `c.export("art.png")`。
+- 每轮用 `with c.edit("调整手部轮廓"):` 记录一条可撤销历史。退出后 `c.checkpoint("art.photomind")` 保存工程，再原子更新同目录的 `art.preview.png`。可指定第二参数为预览 PNG 路径、`max_side=640` 和局部 `box`。预览写入失败不撤销已经保存的工程，最终全尺寸成图用 `c.export("art.png")`。
 - `c.review_layer("黄梨", box=(320,270,620,550)).save("review.png")` 并排返回合成图、单层、隐藏该层后的合成。用 `c.transform_layer("黄梨", translate=(0,14), ids=[glint])` 一次平移绘画层所有对象与额外选定的高光。接受图层 ID 或唯一层名，不自动判断相关性。图层蒙版固定；遇到滤镜等不可变换的内容时整次失败。
 - `c.mesh(ids, box=(0,0,120,120), offsets=grid)` 用 3×3 至 32×32 的位移网格调整笔触、多边形和随笔选区。grid 按行列给出每点的 (dx,dy)，外圈固定为零。过陡的位移会被拒绝，可改为多次小幅移动。长线会补点，保留笔径和 ID，撤销可还原。位图和渐变不支持。
 - `a = c.adjustment("色调","saturation",.8,opacity=.7)` 在当前根栈顶增加实时调整层，不改变绘画目标。可指定 `parent` 限制在某组，或用 `mask` 限制范围。支持与 filter 相同的五种效果，用 `c.tune(a,.95)` 调参，`c.configure(a,visible=False)` 隐藏。仅对同栈下方的合成生效，不能作为剪贴底层。单独观察调整层是透明画布。含调整层的工程需要新版读取，PSD/ORA 严格导出会提示冲突，`policy="merge"` 烘焙受影响的下方图层。效果在 8 位显示空间处理，大画布采样可能需要重新合成。
