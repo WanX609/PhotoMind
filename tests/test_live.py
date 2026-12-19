@@ -433,7 +433,7 @@ def test_new_layer_promotes_live_backdrop(frames):
     assert renderer.stats["operations"] == 1
 
 
-@pytest.mark.parametrize("budget", [0, 1, 96])
+@pytest.mark.parametrize("budget", [0, 1, 2, 96])
 def test_live_lower_cache_matches_full_composition_across_changes(frames, budget, tmp_path):
     import numpy as np
 
@@ -459,7 +459,9 @@ def test_live_lower_cache_matches_full_composition_across_changes(frames, budget
     compare()
     if budget:
         assert backdrop is not None and backdrop is renderer.backdrop
-        assert renderer.stats["operations"] == 1
+        # Four 128px RGBAf tiles alone use 1 MiB. Their grid and Arc headers
+        # leave room for only the backdrop at this exact budget.
+        assert renderer.stats["operations"] == (2 if budget == 1 else 1)
     c.configure(top, mask=np.full((112, 160), 155, dtype="u1"), opacity=0.7, mode="screen")
     compare()
     c.configure(top, visible=False)

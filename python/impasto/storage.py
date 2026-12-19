@@ -343,6 +343,11 @@ class _Reader:
                 raise ValueError(f"unknown or invalid operation {kind!r}")
             start += n
             mask = self.asset(sel, frame[2] * frame[3]) if frame else self.mask(sel)
+            if mask is not None and kind in ("gradient", "shade"):
+                # Older projects could move a paper-edge mask while retaining
+                # the pre-move bounds. Rebuild the search extent in memory only.
+                x, y, w, h = frame or (0, 0, *self.size)
+                box = (x, y, x + w, y + h)
             result.append(
                 Op(key, sys.intern(kind), tuple(box), args, payload, brush, lock, mask, frame)
             )

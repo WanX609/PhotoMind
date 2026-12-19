@@ -51,7 +51,10 @@ def on_canvas(op, size, masks):
     data = op.data
     if op.kind == "stroke":
         data = data[: HEADER.size] + op.coordinates().tobytes()
-    return replace(op, frame=None, selection=mask, args=op.canvas_args(), data=data)
+    # A gradient's endpoints only set its direction. Once the old paper edge
+    # becomes a movable mask, the ink can reach anywhere on the current canvas.
+    bounds = (0, 0, *size) if op.kind in ("gradient", "shade") else op.bbox
+    return replace(op, frame=None, bbox=bounds, selection=mask, args=op.canvas_args(), data=data)
 
 
 def resize_state(original, size, mode, anchor, ppi):

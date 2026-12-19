@@ -351,7 +351,11 @@ class Views:
             return "起稿", image
         pos, _, state, op = timeline.position(index)
         origin = timeline.parts[pos].state
-        if not self.supports(origin):
+        # A partial edit can leave the opening traces useful, but their
+        # independently scaled masks are never the final composite of a new head.
+        if not self.supports(origin) or (
+            index == timeline.count and (state is not self.source or self.terminal is None)
+        ):
             return timeline.frame(index)
         image = self.render(state, origin=origin)
         image.info.update(focus=op.bbox if op else None, extent=state.size)

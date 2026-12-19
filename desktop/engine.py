@@ -1014,7 +1014,7 @@ class Studio:
             candidate.save(s.path)
             next_session.stamp = _fingerprint(s.path)
             self.sessions[key] = next_session
-            return {**data, "changed": True}
+            return {**data, **next_session.info(), "changed": True}
         if cmd == "warm":
             s.doc.snapshot()
             return {}
@@ -1115,6 +1115,20 @@ class Studio:
                 s.timeline = Timeline(s.doc)
             if not s.timeline or s.timeline.revision != s.doc.version:
                 raise ConflictError("回放已关闭，请重新打开")
+            if (
+                body.get("displayed") is True
+                and type(body["index"]) is int
+                and body["index"] == s.timeline.count > 0
+            ):
+                # The desktop already holds the full, revision-checked composite.
+                # Return only the cursor for the last mark, even after a new edit.
+                *_, op = s.timeline.position(body["index"])
+                return {
+                    "displayed": True,
+                    "label": s.timeline.mark_label(op),
+                    "focus": op.bbox if op else None,
+                    "size": s.doc.size,
+                }
             if s.views and body.get("viewport") is True:
                 label, image = s.views.frame(s.timeline, body["index"])
             else:
@@ -1128,6 +1142,10 @@ class Studio:
         if cmd == "versionPage":
             return s.version_page(body)
         if cmd == "historyFrame":
+            if body["revision"] == s.doc.version:
+                if body.get("displayed") is True:
+                    return {"displayed": True, "size": s.doc.size}
+                return {"image": s.doc.image(max_side=1152)}
             if s.views and body.get("viewport") is True:
                 state = s.doc._history[body["revision"]].state
                 if s.views.supports(state):

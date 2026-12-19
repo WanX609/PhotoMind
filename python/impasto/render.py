@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from functools import partial
 from itertools import chain, groupby, islice
 from operator import attrgetter
+from struct import calcsize
 
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
@@ -95,6 +96,11 @@ class Renderer:
         # cancellable document. Regular editor/SDK paints keep native batches.
         self.check = None
         self.budget = cache_mb * 1024**2
+        # Window tiles share pixel buffers, but each Surface still owns a full
+        # grid of Option<Arc<Vec<Pixel>>> slots. Count that even for tiny crops.
+        self._slots = ((width + tile - 1) // tile) * ((height + tile - 1) // tile)
+        self._index_bytes = self._slots * calcsize("P")
+        self._tile_bytes = tile**2 * 16 + 5 * calcsize("P")  # pixels + Vec and Arc
         self.cache = OrderedDict()
         self.composite = None
         self.full = (0, 0, width, height)
@@ -127,10 +133,13 @@ class Renderer:
 
     @property
     def cached_bytes(self):
-        tiles = sum(s.tile_count() for _, s in self.cache.values())
+        cost = sum(self._surface_bytes(s) for _, s in self.cache.values())
         if self.composite is not None:
-            tiles += self.composite[1].tile_count()
-        return tiles * self.size[2] ** 2 * 16
+            cost += self._surface_bytes(self.composite[1])
+        return cost
+
+    def _surface_bytes(self, surface):
+        return self._index_bytes + surface.tile_count() * self._tile_bytes
 
     def _paint(self, s, ops: Iterable[Op]):
         # A border change is a window onto the original paper. Run adjacent
@@ -273,9 +282,7 @@ class Renderer:
 
     def _layer_capacity(self):
         # Bound cold work by worst-case fully painted layers, including edge tiles.
-        w, h, tile = self.size
-        tiles = ((w + tile - 1) // tile) * ((h + tile - 1) // tile)
-        return int(self.budget // (tiles * tile**2 * 16))
+        return int(self.budget // (self._index_bytes + self._slots * self._tile_bytes))
 
     def warm_layers(self, nodes, *, record=None, compose=None, visit=None):
         """Prepare cold layers in bounded batches. With a stack, consume them in
@@ -557,7 +564,7 @@ class Renderer:
             and window is None
             and point is None
             and len(state.nodes) > 1
-            and self.cached_bytes + combined.tile_count() * self.size[2] ** 2 * 16 <= self.budget
+            and self.cached_bytes + self._surface_bytes(combined) <= self.budget
         ):
             self.composite = state, combined
         return combined
@@ -611,7 +618,7 @@ class StackRenderer(Renderer):
             self.budget = self.limit
             if base is None:
                 base = self.draw(lower)
-            cost = base.tile_count() * self.size[2] ** 2 * 16
+            cost = self._surface_bytes(base)
             if cost <= self.limit:
                 self.lower, self.backdrop = lower, base
                 self.budget -= cost

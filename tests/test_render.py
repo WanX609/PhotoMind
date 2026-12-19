@@ -24,7 +24,8 @@ def test_cold_layer_warmup_obeys_cache_budget_and_preserves_order(monkeypatch):
         renderer.budget, renderer.parallel = budget, parallel
         renderer.warm_layers(layers)
         assert not renderer.cache
-    renderer.budget = 2 * 3 * 2 * 64**2 * 16
+    # Allow two full layers including the grid and allocation headers.
+    renderer.budget = 2 * 3 * 2 * (64**2 * 16 + 6 * np.dtype("uintp").itemsize)
     renderer.parallel = True
     renderer.warm_layers(layers)
     expected = [node.id for node in layers if node.blocks][:2]
@@ -278,7 +279,7 @@ def test_streaming_large_stack_visits_each_leaf_once_without_changing_pixels(cap
     doc.clear_cache()
     renderer = doc._renderer
     renderer.reset_stats()
-    budget = renderer.budget = capacity * 4 * 3 * 64**2 * 16
+    budget = renderer.budget = capacity * 4 * 3 * (64**2 * 16 + 6 * np.dtype("uintp").itemsize)
     session = engine.Session(doc)
     data = session.display()
     np.testing.assert_array_equal(data["image"], expected)

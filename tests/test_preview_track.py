@@ -187,6 +187,41 @@ def test_masked_document_preview_uses_each_versions_mask():
         assert np.abs(seen.astype("i2") - pixels).mean() < 0.2
 
 
+def test_terminal_after_edit_composes_complementary_masks_before_scaling(tmp_path):
+    w, h = 2304, 128
+    doc = Canvas(w, h)
+    stripes = np.zeros((h, w, 4), np.uint8)
+    stripes[:, ::2] = (255, 0, 0, 255)
+    doc.write(stripes)
+    doc.configure(doc.active, mask=255 - stripes[..., 3])
+    layer = doc.layer("ink")
+    doc.strokes([[(22, 23), (24, 25)]] * 1024, "#00000000", 1)
+    app = Studio(tmp_path)
+    app.sessions[1] = session = Session(doc)
+    session.display()
+    assert session.views and session.views.size[0] < w
+    session.edit(
+        {
+            "kind": "stroke",
+            "layer": layer,
+            "label": "新笔触",
+            "base": doc.version,
+            "args": {"path": [(36, 21)], "color": "blue", "size": 20},
+        }
+    )
+    base = {"base": doc.version}
+    last = app.request("timeline", 1, base)["count"]
+    for cmd, extra in (("frame", {"index": last}), ("historyFrame", {"revision": doc.version})):
+        req = base | extra
+        actual = app.request(cmd, 1, req | {"viewport": True})
+        native = app.request(cmd, 1, req)
+        assert actual["image"].getpixel((181, 17)) == (0, 0, 0, 0)
+        np.testing.assert_array_equal(np.asarray(actual["image"]), np.asarray(native["image"]))
+        reused = app.request(cmd, 1, req | {"viewport": True, "displayed": True})
+        assert reused["displayed"] and "image" not in reused
+        assert reused.get("focus") == native.get("focus")
+
+
 def test_scaled_nested_masks_are_disposable_and_preserve_original():
     w, h = 1600, 640
     doc = Canvas(w, h)

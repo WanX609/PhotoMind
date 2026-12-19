@@ -81,6 +81,9 @@
    record.seeks=[]
    for(const f of [0,.1,.6,.9,.3,.55,.551,.552,.553,1])record.seeks.push(await seek(f))
    const finalFrame=identity()
+   const endCanvas=$('#replay canvas')
+   const composed=surface(endCanvas.width,endCanvas.height,p.frame)
+   assert(surface(60,40,composed).toDataURL()===surface(60,40,endCanvas).toDataURL(),'last frame differs from open canvas')
    start=now()
    for(const f of [.85,.3,.2,.62,.68,.31,.54])change('#seek',Math.round(f*record.count),'input')
    const finish=+$('#seek').value

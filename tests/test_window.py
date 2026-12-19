@@ -26,6 +26,23 @@ def test_window_shares_whole_tiles_and_keeps_writes_isolated():
             src.window_tiles(area)
 
 
+def test_sparse_wet_crops_pay_for_full_surface_indices():
+    c = Canvas(4096, 3840, tile_size=16, cache_mb=1)
+    with c.edit("多层试色"):
+        for i in range(16):
+            c.layer(f"湿层 {i}")
+            c.stroke([(444, 777), (828, 780)], "#337799", 3, brush="wet_oil")
+    c.clear_cache()
+    c.sample_many([(444, 777)])
+    renderer = c._renderer
+    slots = (4096 // 16) * (3840 // 16)
+    assert 0 < len(renderer.cache) <= renderer.budget // (slots * np.dtype("uintp").itemsize)
+    assert slots * np.dtype("uintp").itemsize * len(renderer.cache) <= renderer.cached_bytes
+    assert renderer.cached_bytes <= renderer.budget
+    c.clear_cache()
+    assert renderer.cached_bytes == 0
+
+
 @pytest.mark.parametrize("adjust", [None, "blur", "contrast"])
 @pytest.mark.parametrize("parallel", [False, True])
 def test_window_matches_full_across_masks_wet_paint_clips_and_adjustments(adjust, parallel):

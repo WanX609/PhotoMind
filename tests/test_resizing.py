@@ -254,6 +254,51 @@ def test_previous_paper_geometry_survives_edits_filters_partial_render_and_scali
     np.testing.assert_array_equal(Canvas.open(tmp_path / "edited.impasto").read(), c.read())
 
 
+@pytest.mark.parametrize("legacy", [False, True])
+@pytest.mark.parametrize("shade", [False, True])
+def test_moved_paper_mask_covers_crops_and_wet_pickup(tmp_path, legacy, shade):
+    from dataclasses import replace
+
+    from desktop.engine import Session
+
+    c = Canvas(80, 80)
+    key = c.shade((0, 0), (80, 0), [(0, "red"), (1, "red")]) if shade else c.fill("red")
+    c.resize(280, 80, mode="canvas", anchor="top-left")
+    c.transform(key, translate=(190, 0))
+    if legacy:
+        # Simulate a project saved by a build that moved the selection only.
+        c._modify(key, lambda op: replace(op, bbox=(0, 0, 80, 80)), "Old bounds")
+        path = tmp_path / "old.photomind"
+        c.save(path)
+        original = path.read_bytes()
+        c = Canvas.open(path)
+        assert original == path.read_bytes()
+    assert c.inspect(key)["bounds"] == (0, 0, 280, 80)
+    pts = [(204, 32), (205, 30)]
+    np.testing.assert_array_equal(c.sample_many(pts), [[255, 0, 0, 255]] * 2)
+    c.stroke([(205, 35), (239, 35)], "#337799", 8, brush="wet_oil", seed=135)
+    full = c.read()
+    c.clear_cache()
+    np.testing.assert_array_equal(c.sample_many(pts), [full[y, x] for x, y in pts])
+    np.testing.assert_array_equal(c.read((203, 30, 240, 44)), full[30:44, 203:240])
+    upper = c.layer("新图层")
+    s = Session(c)
+    s.display()
+    s.release_display()
+    patch = s.edit(
+        {
+            "base": c.version,
+            "label": "蓝点",
+            "kind": "stroke",
+            "layer": upper,
+            "args": {"path": [(216, 35)], "size": 5, "color": "blue"},
+        }
+    )
+    x, y, r, b = patch["box"]
+    c.clear_cache()
+    np.testing.assert_array_equal(np.asarray(patch["image"]), c.read()[y:b, x:r])
+
+
 def test_canvas_agent_crop_in_new_margin_and_compare_sizes(tmp_path):
     ws = Workspace(tmp_path)
     name = "wide.impasto"

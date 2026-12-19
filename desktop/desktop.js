@@ -726,12 +726,21 @@ globalThis.photoMind=(()=>{
   const pending=pendingFrames.get(canvas)
   if(pending)await pending.catch(()=>{})
   if(!valid())return
-  const task=send(cmd,p,args,null,()=>valid()?canvas:false)
+  const displayed=!!(args.viewport&&p.frame&&!p.ink.length&&!p.trial)
+  const task=send(cmd,p,{...args,displayed},null,()=>valid()?canvas:false)
   pendingFrames.set(canvas,task)
   let data
   try{data=await task}
   finally{if(pendingFrames.get(canvas)===task)pendingFrames.delete(canvas)}
-  if(valid()){canvas.mark=data.focus;canvas.extent=data.size;return data.label}
+  if(!valid())return
+  if(data.displayed){
+   // Scale only after the editable image has been composited at full resolution.
+   const scale=Math.min(1,1152/Math.max(p.w,p.h))
+   canvas.width=Math.max(1,Math.round(p.w*scale))
+   canvas.height=Math.max(1,Math.round(p.h*scale))
+   canvas.getContext('2d').drawImage(p.frame,0,0,canvas.width,canvas.height)
+  }
+  canvas.mark=data.focus;canvas.extent=data.size;return data.label
  }
  function galleryPlayer(tape,canvas){
   const worker=new Worker('replay-worker.js')
