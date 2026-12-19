@@ -33,7 +33,7 @@ class ExportError(ValueError):
 
 
 class Plan:
-    def __init__(self, doc, fmt, revision, layer, policy, background):
+    def __init__(self, doc, fmt, revision, layer, policy, background, proof=False):
         doc._idle()
         fmt = FORMATS.get(str(fmt).lower().lstrip("."))
         if not fmt:
@@ -52,6 +52,7 @@ class Plan:
         self.layer = layer
         self.fmt = fmt
         self.policy = policy
+        self.proof = proof
         self.merged = {}
         self.revision = doc.version if revision is None else revision
         self.source = doc._history[self.revision].state
@@ -116,6 +117,26 @@ class Plan:
                 self.report["preserved"] += ["supported blend modes", "layer masks", "clipping"]
             else:
                 self.report["omitted"].append("layer locks")
+        if proof:
+            if (
+                fmt != "PSD"
+                or layer is not None
+                or self.merged
+                or any(
+                    n.children is not None or n.mode != "normal" or n.clip or n.adjustment
+                    for n in self.tree.nodes.values()
+                )
+            ):
+                self.issue("sRGB proof requires a full PSD with ungrouped normal paint layers")
+            elif len(self.tree.roots) >= 8000 or max(self.size) > 8192 or w * h > 16_000_000:
+                self.issue("sRGB proof exceeds the desktop canvas or layer limit")
+            elif self.composite().getextrema()[3][0] != 255:
+                self.issue("sRGB proof requires an opaque composite")
+            else:
+                self.report["layer_count"] += 1
+                self.report["proof"] = (
+                    "Static sRGB correction. Hide before editing or blending at gamma 1."
+                )
         self.report["ready"] = not self.report["issues"]
 
     def nodes(self):
@@ -292,9 +313,10 @@ def export(
     background=None,
     quality=95,
     overwrite=True,
+    proof=False,
 ):
     path = Path(path)
-    plan = Plan(doc, path.suffix, revision, layer, policy, background)
+    plan = Plan(doc, path.suffix, revision, layer, policy, background, proof)
     if not plan.report["ready"]:
         raise ExportError(plan.report)
     if not isinstance(quality, int) or not 1 <= quality <= 100:
@@ -305,14 +327,14 @@ def export(
     return plan.report
 
 
-def deliver(doc, folder, *, policy="strict"):
+def deliver(doc, folder, *, policy="strict", proof=False):
     """Publish a PSD, its exact reference render and editable history as one new folder."""
     import os
     import shutil
 
     from .storage import save
 
-    plan = Plan(doc, "psd", doc.version, None, policy, None)
+    plan = Plan(doc, "psd", doc.version, None, policy, None, proof)
     if not plan.report["ready"]:
         raise ExportError(plan.report)
     target = Path(folder)

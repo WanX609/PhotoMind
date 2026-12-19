@@ -21,7 +21,14 @@ if(provider==='DSH')provider='DeepSeek Harness'
 if(!agents.includes(provider))provider=''
 let method=read('method')==='mcp'?'mcp':'cli'
 const baseGuide='先用 info 查看已有 .impasto 工程。有新建需求时，按用户指定的尺寸调用 create，例如 {"project":"art.impasto","width":1600,"height":1000}。使用相对路径，保留已有原笔和分层。\n\n用 apply 提交修改，base 取 info 或 preview 的 revision。观察和试稿方式由你选择。交付原生工程，并用 export 另存 PNG。'
-const sizes=[['自动',1600,1000],['横向  16:9',1920,1080],['方形  1:1',1080,1080],['竖向  3:4',1200,1600],['横向  4:3',1600,1200]]
+const presets={
+ auto:['自动',1600,1000],hd:['高清 · 16:9',1920,1080],qhd:['QHD · 16:9',2560,1440],
+ '4k':['4K · 16:9',3840,2160],square:['方形 · 1:1',2048,2048],small:['方形 · 1:1',1080,1080],
+ portrait:['竖幅 · 3:4',2400,3200],landscape:['横幅 · 4:3',3200,2400],
+ wallpaper:['手机壁纸 · 9:16',1440,2560],a4:['A4 · 300 ppi 等效',2480,3508]
+}
+const sizes=Object.values(presets)
+function canvasSize(p){return p.customSize||sizes[p.ratio||0]}
 const blend={'source-over':'正常',multiply:'正片叠底',screen:'滤色',overlay:'叠加',darken:'变暗',lighten:'变亮',difference:'差值'}
 function toast(t){let el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3000)}
 function menu(el,html,right=false){
@@ -218,7 +225,7 @@ function home(){
  ${btn('submit','up','发送创作指令  Enter','send square primary',18)}</div></div>
  <div class="sessionOptions" role="group" aria-label="会话选项">
  <button data-act="provider" title="选择 Agent">${icon('box',16)}${esc(provider||"选择 Agent")}${icon('down',12)}</button>
- <button data-act="ratio" title="画布比例">${icon('ratio',16)}${current.ratio?sizes[current.ratio][0]:'自动比例'}${icon('down',12)}</button>
+ <button data-act="ratio" title="画布比例">${icon('ratio',16)}${current.customSize?current.customSize[0]:current.ratio?sizes[current.ratio][0]:'自动比例'}${icon('down',12)}</button>
  </div></div>
  <section class="shelf"><div class="bar"><b>最近工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
  <div class="gallery ${list?'list':''}">${latest.slice(0,list?latest.length:4).map(s=>`<button class="sample" data-act="${s.act}">${s.thumb?`<img src="${s.thumb}" style="object-position:50% ${s.pos}%" alt="">`:'<div class="checker blankThumb"></div>'}<span class="detail"><span class="cut">${esc(s.title)}</span><small>${s.size.join(' × ')}</small></span></button>`).join('')}</div>
@@ -238,12 +245,27 @@ function home(){
  let width=input.clientWidth
  observer.observe(input)
 }
-function blank(){
- let [,w,h]=sizes[current.ratio||0]
- modal('新建画布',input('title','工程名称','未命名工程','text','autofocus maxlength="70"')+
- `<div class="row">${input('width','宽度 · px',w,'number','min="1" max="8192"')}${input('height','高度 · px',h,'number','min="1" max="8192"')}</div>
- <label>背景<select id="base"><option>白色</option><option>透明</option><option>黑色</option></select></label><p id="warning">尺寸上限为 8192 px，画布最多 1600 万像素。</p>`,ok('create','创建画布'))
- $('#title').select()
+function blank(choose=false){
+ const saved=read('lastCanvas').split('x').map(Number)
+ const [,w,h]=canvasSize(current)
+ const options=sizes.slice(1)
+ if(valid(...saved))options.unshift(['上次使用',...saved])
+ modal(choose?'画布尺寸':'新建画布',(choose?'':input('title','工程名称','未命名工程','text','autofocus maxlength="70"'))+
+ `<label>预设<select id="canvasPreset"><option value="">自定义</option>${options.map(([name,x,y],i)=>`<option value="${i}">${name}　${x} × ${y}</option>`).join('')}</select></label>
+ <div class="row" style="align-items:end">${input('width','宽度 · px',w,'number','min="1" max="8192"')}<button id="rotateSize" type="button" aria-label="交换宽高" title="交换宽高" style="height:40px">⇄</button>${input('height','高度 · px',h,'number','min="1" max="8192"')}</div>`+
+ (choose?'':'<label>背景<select id="base"><option>白色</option><option>透明</option><option>黑色</option></select></label>')+
+ '<p id="warning" aria-live="polite"></p>',choose?ok('useSize','使用尺寸'):ok('create','创建画布'))
+ const x=$('#width'),y=$('#height'),preset=$('#canvasPreset')
+ function sync(){
+  const a=+x.value,b=+y.value,allowed=valid(a,b)
+  preset.selectedIndex=1+options.findIndex(([,u,v])=>a===u&&b===v)
+  dialog.querySelector('.primary').disabled=!allowed
+  $('#warning').textContent=allowed?`${(a*b/1e6).toFixed(2)} MP　·　单层像素约 ${(a*b*4/1048576).toFixed(1)} MiB（RGBA 8 位）`:'单边需为 1–8192 整数像素，合计不超过 1600 万像素。'
+ }
+ preset.onchange=()=>{if(preset.value===''){x.select();return}const [,a,b]=options[+preset.value];x.value=a;y.value=b;sync()}
+ $('#rotateSize').onclick=()=>{[x.value,y.value]=[y.value,x.value];sync()}
+ x.oninput=y.oninput=sync
+ sync();(choose?x:$('#title')).select()
 }
 function surface(w,h,src){
  const c=document.createElement('canvas');c.width=w;c.height=h
@@ -281,6 +303,7 @@ async function openSample(i,brief=''){
 function valid(w,h){return Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w<=8192&&h<=8192&&w*h<=16000000}
 function create(name,w,h,color,brief=''){
  if(!valid(w,h)){if(dialog.open)$('#warning').textContent='请检查尺寸。单边 1–8192 px，总计不超过 1600 万像素。';else toast('画布尺寸过大或不合法');return}
+ save('lastCanvas',w+'x'+h)
  dialog.close()
  if(desktop)return desktop.create(name,w,h,color,brief)
  const p=targetTab(),layers=[]
@@ -340,7 +363,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
  resize.observe(stage)
  const showMark=original&&(original.native?desktop.showMark(p,canvas):original.external?desktop.galleryPlayer(original,canvas):markPlayer(original,canvas))
  const counter=player.querySelector('output'),prev=$('#prevMark'),next=$('#nextMark')
- let running=false,clock,token=0
+ let running=false,clock,token=0,renderMs=0
  function pause(){
   clearTimeout(clock);running=false
   toggle.innerHTML=icon('play',18);toggle.title='播放  Space'
@@ -348,13 +371,22 @@ function replay(preferEdits=false,original=replays[current.sample]){
  function schedule(){
   clearTimeout(clock)
   if(!running)return
-  const marks=track.value==='original',speed=+rate.value
+  const marks=track.value==='original',i=+seek.value,auto=rate.value==='auto'
+  const part=auto&&original.pace?.find(([,end])=>end>i)
+  const timed=part&&i>=part[0]
+  const speed=auto?(timed?part[2]:clamp(Math.round(original.count/120),15,1800)):+rate.value
   const stride=marks?Math.max(1,Math.ceil(speed/30)):1
-  clock=setTimeout(()=>frame(+seek.value+stride),marks?1000*stride/speed:650/speed)
+  const delay=marks?1000*stride/speed:650/speed
+  const started=performance.now()
+  clock=setTimeout(()=>{
+   const elapsed=performance.now()-started+renderMs
+   const advance=marks?Math.max(stride,Math.round(speed*Math.min(elapsed,500)/1000)):1
+   frame(Math.min(i+advance,part?part[timed?1:0]:+seek.max))
+  },Math.max(0,delay-renderMs))
  }
  async function frame(index){
   clearTimeout(clock)
-  const ticket=++token,valid=()=>ticket===token&&player.open
+  const begin=performance.now(),ticket=++token,valid=()=>ticket===token&&player.open
   seek.value=clamp(index,0,+seek.max)
   const i=+seek.value
   prev.disabled=i===0;next.disabled=i===+seek.max
@@ -374,6 +406,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
    counter.value=(i+1)+' / '+p.history.length
   }
   canvas.style.setProperty('--aspect',canvas.width/canvas.height)
+  renderMs=performance.now()-begin
   if(i===+seek.max)pause()
   else schedule()
  }
@@ -383,8 +416,9 @@ function replay(preferEdits=false,original=replays[current.sample]){
  }
  function start(){
   const marks=track.value==='original'
-  rate.innerHTML=(marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
-   `<option value="${n}" ${n===(marks?15:1)?'selected':''}>${n}${marks?' 步/秒':'×'}</option>`).join('')
+  rate.title=marks?'自动按工程各轮耗时估算，缺少计时时按总步数调整。':'工程历史播放速度'
+  rate.innerHTML=(marks?'<option value="auto" selected>自动</option>':'')+(marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
+   `<option value="${n}" ${!marks&&n===1?'selected':''}>${n}${marks?' 步/秒':'×'}</option>`).join('')
   seek.max=marks?original.count:p.history.length-1
   play(0)
  }
@@ -1033,10 +1067,12 @@ function submit(){
    const rest=text.split(samples[i].title).slice(1).join('').replace(/[\s」”》"，,。！!]/g,'')
    return openSample(i,rest?text:'')
   }
-  const size=text.match(/(\d{1,5})\s*[xX×*]\s*(\d{1,5})/),preset=sizes[p.ratio]
+  const size=text.match(/(\d+)\s*[xX×*]\s*(\d+)/)
+  const paper=text.match(/(?<![a-z0-9])(?:4k|qhd|a4|1080p)(?![a-z0-9])/i)
+  const preset=paper?presets[paper[0].toLowerCase().replace('1080p','hd')]:canvasSize(p)
   const name=text.match(/(?:叫作?|命名为?|名为)\s*[“「"]?([^”」"，,。；;\s]+)[”」"]?/)
   // Consume only unambiguous canvas setup. Keep the complete instruction for the Agent.
-  const setup=text.replace(name?.[0]||'','').replace(size?.[0]||'','').replace(/[\s，,。！!]/g,'')
+  const setup=text.replace(name?.[0]||'','').replace(size?.[0]||'','').replace(paper?.[0]||'','').replace(/[\s，,。！!]/g,'')
   const blank=/^(?:请)?(?:创建|新建|建立|打开)(?:一[个张幅]|空白|画布|画板|项目|工程|透明|黑色|白色|背景|像素|px|的)*$/i.test(setup)
   const color=text.match(/(透明|黑色|白色)(?:的)?(?:画布|背景|底色)|(?:背景|底色)(?:为|是|用)?(透明|黑色|白色)/)
   create(name?.[1]||'未命名工程',...(size?[+size[1],+size[2]]:preset.slice(1)),color?.[1]||color?.[2]||'白色',blank?'':text)
@@ -1115,8 +1151,14 @@ function run(action,el){
   case 'blank':blank();break
   case 'create':create($('#title').value.trim(),+$('#width').value,+$('#height').value,$('#base').value);break
   case 'sample':openSample(+arg);break
-  case 'ratio':menu(el,sizes.map(([s],i)=>item('ratioSet:'+i,'ratio',s,p.ratio===i?icon('check',14):'')).join(''));break
-  case 'ratioSet':p.ratio=+arg;home();break
+  case 'ratio':menu(el,sizes.map(([s,w,h],i)=>item('ratioSet:'+i,'ratio',s,!p.customSize&&p.ratio===i?icon('check',14):i?`<small>${w} × ${h}</small>`:'')).join('')+'<hr>'+item('customSize','canvas','自定义尺寸…'));break
+  case 'ratioSet':p.customSize=null;p.ratio=+arg;home();break
+  case 'customSize':blank(true);break
+  case 'useSize':{
+   const w=+$('#width').value,h=+$('#height').value
+   if(valid(w,h)){p.customSize=[w+' × '+h,w,h];dialog.close();home()}
+   break
+  }
 
   case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop&&!p.live?item('toolShelf','grid','工具库','<kbd>Ctrl K</kbd>'):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
   case 'provider':menu(el,agents.map((s,i)=>item('agent:'+i,'terminal',s,provider===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','Agent 设置'));break

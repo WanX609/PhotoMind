@@ -131,9 +131,10 @@ def build(root, *, full=False):
         height: int | None = None,
         actions: list[dict[str, Any]] | dict[str, Any] | None = None,
         box: list[int] | None = None,
+        preset: str | None = None,
     ) -> dict[str, Any]:
-        """New .impasto (width,height) or techniques/name.json. No overwrite."""
-        return with_crop(files.create(project, width, height, actions, box=box))
+        """New .impasto (width,height in px or preset, see reference canvas) or techniques/name.json. No overwrite."""
+        return with_crop(files.create(project, width, height, actions, box=box, preset=preset))
 
     @expose(annotations=read)
     def info(project: str, tags: bool = False, recent: int = 0) -> dict[str, Any]:
@@ -533,10 +534,17 @@ def build(root, *, full=False):
         layer: str | None = None,
         policy: Literal["strict", "merge"] = "strict",
         background: str | None = None,
+        proof: bool = False,
     ) -> dict[str, Any]:
         """Check export support and any affected layers or lost features without writing files."""
         return files.preflight(
-            project, format, revision=revision, layer=layer, policy=policy, background=background
+            project,
+            format,
+            revision=revision,
+            layer=layer,
+            policy=policy,
+            background=background,
+            proof=proof,
         )
 
     @expose(annotations=write)
@@ -550,8 +558,9 @@ def build(root, *, full=False):
         quality: int = 95,
         overwrite: bool = False,
         bundle: bool = False,
+        proof: bool = False,
     ) -> dict[str, Any]:
-        """Write PNG/WebP/JPEG/TIFF/PSD/ORA. Bundle to a new folder for PSD + PNG + project."""
+        """Write PNG/WebP/JPEG/TIFF/PSD/ORA. Bundle: PSD + PNG + project. proof adds static sRGB compensation to PSD."""
         return files.export(
             project,
             output,
@@ -562,6 +571,7 @@ def build(root, *, full=False):
             quality=quality,
             overwrite=overwrite,
             bundle=bundle,
+            proof=proof,
         )
 
     return app

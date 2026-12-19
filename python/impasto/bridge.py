@@ -23,6 +23,18 @@ from .guide import guide_topics, painting_guide
 from .model import point
 from .techniques import TechniqueBook
 
+CANVAS_PRESETS = {
+    "hd": (1920, 1080),
+    "qhd": (2560, 1440),
+    "4k": (3840, 2160),
+    "square": (2048, 2048),
+    "small": (1080, 1080),
+    "portrait": (2400, 3200),
+    "landscape": (3200, 2400),
+    "wallpaper": (1440, 2560),
+    "a4": (2480, 3508),
+}
+
 PAINT = frozenset(
     [
         "stroke",
@@ -94,7 +106,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": sorted(preset_names()),
-        "help": "Topics: method, brush, path, trials, revisions, techniques, guides or guide:oil. full=true lists signatures.",
+        "help": "Topics: canvas, method, brush, path, trials, revisions, techniques, guides or guide:oil. full=true lists signatures.",
     }
 
 
@@ -129,6 +141,14 @@ def reference(*topics, root=None):
         for name in topics:
             if not isinstance(name, str) or name.startswith("_"):
                 raise ValueError("expected a public method or brush name")
+            if name == "canvas":
+                details[name] = {
+                    "presets": dict(CANVAS_PRESETS),
+                    "units": "px",
+                    "desktop": {"max_side": 8192, "max_pixels": 16_000_000},
+                    "create": "preset OR width,height. Transparent by default. For background use fill as first action.",
+                }
+                continue
             if name == "use" or name == "techniques" or name.startswith("techniques:"):
                 query = name.partition(":")[2]
                 details[name] = {"found": TechniqueBook(root or ".").catalog(query)}
@@ -560,7 +580,13 @@ class Workspace:
         doc.save(path)
         return result
 
-    def create(self, project, width=None, height=None, actions=None, *, box=None):
+    def create(self, project, width=None, height=None, actions=None, *, box=None, preset=None):
+        if preset is not None:
+            if width is not None or height is not None:
+                raise ValueError("choose preset or explicit dimensions, not both")
+            if not isinstance(preset, str) or preset.lower() not in CANVAS_PRESETS:
+                raise ValueError("unknown preset, see reference canvas")
+            width, height = CANVAS_PRESETS[preset.lower()]
         if (
             isinstance(project, str)
             and project.startswith("techniques/")
@@ -1070,7 +1096,10 @@ class Workspace:
                 raise ValueError("a bundle needs a new folder, full project and no JPEG options")
             folder = self.path(output, extensions=None)
             result = self.open(project).deliver(
-                folder, revision=options.get("revision"), policy=options.get("policy", "strict")
+                folder,
+                revision=options.get("revision"),
+                policy=options.get("policy", "strict"),
+                proof=options.get("proof", False),
             )
             return {**result, "output": str(output)}
         path = self.path(output, FORMATS)

@@ -12,7 +12,7 @@ import tempfile
 import zlib
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 from .model import Layer
 
@@ -68,12 +68,25 @@ def layer_order(plan):
     return stack(plan.tree.roots)
 
 
-def record(plan, node, divider, index, channels):
+def record(plan, node, divider, index, channels, proof=None, correction=None):
     w, h = plan.size
     area = (0, 0, 0, 0)
     planes = None
     if not divider:
-        planes, (left, top) = plan.cropped_paint(node)
+        if correction is not None:
+            planes, (left, top) = correction, (0, 0)
+        else:
+            planes, (left, top) = plan.cropped_paint(node)
+        if proof is not None and planes is not None and node.visible:
+            alpha = planes.getchannel("A")
+            if node.mask is not None:
+                mask = Image.frombytes("L", plan.size, node.mask).crop(
+                    (left, top, left + planes.width, top + planes.height)
+                )
+                alpha = ImageChops.multiply(alpha, mask)
+            if node.opacity != 1:
+                alpha = alpha.point(lambda x: round(x * node.opacity))
+            proof.paste(planes, (left, top), alpha)
         if planes is not None:
             area = top, left, top + planes.height, left + planes.width
     identifiers = [-1, 0, 1, 2]
@@ -139,10 +152,19 @@ def write_psd(plan, file):
     # Channel lengths precede all channel data. Spool next to the output so a large
     # project does not require a second in-memory copy of every layer.
     with tempfile.TemporaryFile(dir=Path(file.name).parent) as channels:
+        proof = Image.new("RGB", plan.size) if plan.proof else None
         for index, (node, divider) in enumerate(layer_order(plan), 1):
-            records.append(record(plan, node, divider, index, channels))
+            records.append(record(plan, node, divider, index, channels, proof))
             if channels.tell() > _LIMIT:
                 raise ValueError("PSD exceeds 2 GiB. Keep the original project or use OpenRaster.")
+        if proof is not None:
+            # Linear-light normal compositing is at least as bright as the same
+            # blend in encoded sRGB. Add only the positive residual on black.
+            delta = ImageChops.subtract(plan.composite().convert("RGB"), proof)
+            fix = Layer("", "PhotoMind · sRGB 对色（改稿前隐藏）", mode="add")
+            records.append(
+                record(plan, fix, 0, len(records) + 1, channels, correction=delta.convert("RGBA"))
+            )
         length = 2 + sum(map(len, records)) + channels.tell()
         padded = length + (length % 2)
         if file.tell() + 8 + padded + 4 + 2 + width * height * 4 > _LIMIT:

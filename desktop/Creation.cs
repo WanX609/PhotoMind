@@ -33,7 +33,7 @@ internal sealed partial class MainForm
         string input=Wire.Json(new {revision=body.Field("base"),size=draft.GetProperty("size"),
             layer=body.Field("layer"),box=selected?rect:(JsonElement?)null});
         string hints=resume?"":"""
-            批量用 with doc.edit("阶段名")。可用 d=doc.draft() 试画，在一次 d.edit 中修改后用 doc.accept(d) 采用。
+            size 为画布像素宽高，按 doc.size 构图，预览可能缩小。批量用 with doc.edit("阶段名")。可用 d=doc.draft() 试画，在一次 d.edit 中修改后用 doc.accept(d) 采用。
             doc.save(project,feedback="look").save("look.png") 可对照改动。impasto.TechniqueBook(".").catalog() 可查画法，存到这里可在本工程工具库试画。
             """;
         return $"""

@@ -59,8 +59,11 @@ def parser():
     topic.add_argument("topic", nargs="?", help="one topic, e.g. oil")
     topic.add_argument("--list", action="store_true", help="list available guide topics")
     create = command("new", "create a transparent project and optionally draw initial actions")
-    create.add_argument("width", type=int)
-    create.add_argument("height", type=int)
+    create.add_argument("width", type=int, nargs="?")
+    create.add_argument("height", type=int, nargs="?")
+    create.add_argument(
+        "--preset", help="instead of width height, e.g. 4k or a4. See reference canvas"
+    )
     payload(create)
     info = command(
         "info", "show revision, layer IDs, counts and tag IDs (use --tags for full lists)"
@@ -240,6 +243,11 @@ def parser():
             )
             out.add_argument("--overwrite", action="store_true")
             out.add_argument("--quality", type=int, default=95, help="JPEG quality")
+        out.add_argument(
+            "--proof",
+            action="store_true",
+            help="PSD only: add a removable sRGB correction layer for Photoshop",
+        )
         out.add_argument("--revision")
         out.add_argument("--layer")
         out.add_argument("--policy", choices=["strict", "merge"], default="strict")

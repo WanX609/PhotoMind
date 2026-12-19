@@ -112,6 +112,10 @@ Windows 双击[打开画室.cmd](打开画室.cmd)看《海岬》，或把工程
 
 ![查看画面、图层和历史](docs/studio.png)
 
+画布可用 `impasto new coast.impasto --preset 4k` 或 `impasto new coast.impasto 3600 2400` 创建。`impasto reference canvas` 列出预设和桌面尺寸限制。MCP 使用 `painting_reference(topics=["canvas"])` 查询，同一个 `create` 支持 `preset` 或像素宽高。Python 可用 `Canvas(3600, 2400)`，从 `doc.size` 读取原始尺寸。透明画布可用第一笔 `fill` 铺底。
+
+用 `impasto export coast.impasto proof.psd --proof` 或 `doc.export("proof.psd", proof=True)` 导出带静态 sRGB 对色层的副本。改稿前隐藏对色层，适用范围见[桌面说明](desktop/README.md)。
+
 有终端的 Agent 可以直接执行 `impasto reference index`。在支持 MCP 的客户端中按[接入说明](docs/INTEGRATION.md)配置后，默认提供 8 个工具，用 `--full` 可以展开到 23 个。需要简短绘画提示时再选用[可选 Skill](extras/impasto-paint/SKILL.md)。安装 Impasto 不会修改客户端或自动加载 Skill。
 
 ## 离线画册

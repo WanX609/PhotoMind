@@ -287,3 +287,22 @@ def test_bundle_never_publishes_partial_output_and_preserves_unmerged_history(
     native = Canvas.open(folder / "ship.impasto")
     assert native.layers() == c.layers() and native.version == c.version
     assert len(native.layers()) == 3
+
+
+def test_psd_proof_is_an_optional_separate_residual(tmp_path):
+    c = Canvas(16, 16)
+    c.fill("black")
+    c.layer("light")
+    c.fill("#ffffff80")
+    original = c.version
+    path = tmp_path / "proof.psd"
+    report = c.export(path, proof=True)
+    psd = PSDImage.open(path)
+    assert len(psd) == report["layer_count"] == 3
+    assert psd[-1].blend_mode == BlendMode.LINEAR_DODGE
+    assert 58 <= psd[-1].topil().getpixel((2, 2))[0] <= 61
+    assert psd[1].topil().getpixel((2, 2)) == (255, 255, 255, 128)
+    assert c.version == original and len(c.layers()) == 2
+    assert not c.export_info("png", proof=True)["ready"]
+    with pytest.raises(ExportError):
+        Canvas(16, 16).export(tmp_path / "transparent.psd", proof=True)

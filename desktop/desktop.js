@@ -418,11 +418,11 @@ globalThis.photoMind=(()=>{
  }
  function exportFile(p,format,approval){
   dialog.close()
-  const bundle=format==='bundle',fmt=bundle?'psd':format
+  const bundle=format==='bundle',proof=format==='proof',fmt=bundle||proof?'psd':format
   return enqueue(p,async()=>{
    if(approval&&approval!==p.revision)throw Error('画面已变化，请重新导出。')
    if(!approval&&(fmt==='psd'||fmt==='ora')){
-    const report=await send('preflight',p,{format:fmt})
+    const report=await send('preflight',p,{format:fmt,proof})
     if(current!==p||p.closed)return
     if(!report.ready){
      modal('无法导出 '+fmt.toUpperCase(),report.issues.map(i=>`<p>${esc(i.name||'')} ${esc(i.reason)}</p>`).join(''))
@@ -437,7 +437,7 @@ globalThis.photoMind=(()=>{
      return
     }
    }
-   const data=await send(bundle?'deliver':'export',p,{name:p.name,format:fmt,policy:approval?'merge':'strict'})
+   const data=await send(bundle?'deliver':'export',p,{name:p.name+(proof?'-对色版':''),format:fmt,proof,policy:approval?'merge':'strict'})
    if(!data)return
    if(!bundle||current!==p){toast('已导出 · '+(data.file||data.folder));return}
    modal('Photoshop 文件已导出',`<p class="deliveryPath">${esc(data.folder)}</p>
@@ -448,7 +448,8 @@ globalThis.photoMind=(()=>{
  function showExport(p){
   const details=['透明背景','保留支持的图层','分层工程','白色背景','透明背景','合成图像']
   modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px · sRGB · 8 位</p>
-   <button class="menuitem" data-act="deliver:bundle">${icon('folder')}交付 Photoshop<i class="spacer"></i><small>PSD、PNG 和原生工程</small></button><hr>`+
+   <button class="menuitem" data-act="deliver:bundle">${icon('folder')}交付 Photoshop<i class="spacer"></i><small>PSD、PNG 和原生工程</small></button>
+   <button class="menuitem" data-act="deliver:proof" title="适用于不透明、无组的正常混合画布。使用 Photoshop 默认混合方式，改稿前隐藏对色层。">${icon('layers')}PSD 对色版<i class="spacer"></i><small>附加静态对色层，改稿前隐藏</small></button><hr>`+
    names.map((n,i)=>`<button class="menuitem" data-act="deliver:${formats[i]}">${icon(i===1||i===2?'layers':'image')}${n}<i class="spacer"></i><small>${details[i]}</small></button>`).join(''))
  }
 

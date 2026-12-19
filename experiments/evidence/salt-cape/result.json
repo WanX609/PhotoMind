@@ -16,5 +16,13 @@
     "pixels_gt_10": 78548,
     "pixels_gt_2": 380154,
     "p99_worst_channel": 21.0
+  },
+  "photoshop_proof": {
+    "version": "24.5.0",
+    "layers": 22,
+    "rgb_mae": 0.04609074074074074,
+    "max_rgb_difference": 2,
+    "pixels_gt_10": 0,
+    "p99_worst_channel": 1
   }
 }

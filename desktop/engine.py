@@ -542,7 +542,7 @@ class Studio:
             s.stamp = _fingerprint(dest)
             return s.info()
         if cmd == "preflight":
-            return s.doc.export_info(body["format"], policy="merge")
+            return s.doc.export_info(body["format"], policy="merge", proof=body.get("proof", False))
         if cmd == "deliver":
             result = s.doc.deliver(path, policy=body.get("policy", "strict"))
             return {"folder": str(path), "count": result["psd"]["layer_count"]}
@@ -550,14 +550,18 @@ class Studio:
             if not path:
                 raise ValueError("请选择导出位置")
             dest = Path(path)
-            options = {}
+            options = {"proof": body.get("proof", False)}
             if dest.suffix.lower() in (".jpg", ".jpeg"):
                 options["background"] = "white"
             s.doc.export(dest, policy=body.get("policy", "strict"), **options)
             return {"file": dest.name}
         if cmd == "timeline":
             s.timeline = Timeline(s.doc)
-            return {"count": s.timeline.count, "marks": s.timeline.marks}
+            return {
+                "count": s.timeline.count,
+                "marks": s.timeline.marks,
+                **({"pace": s.timeline.pace} if s.timeline.pace else {}),
+            }
         if cmd == "frame":
             if not s.timeline or s.timeline.revision != s.doc.version:
                 raise ConflictError("回放已关闭，请重新打开")

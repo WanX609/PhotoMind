@@ -290,3 +290,13 @@ def test_bundle_stays_in_workspace_and_never_overwrites(ws):
     assert ws.info("edit/edit.impasto")["revision"] == saved["revision"]
     with pytest.raises(FileExistsError):
         ws.export("a.impasto", "edit", bundle=True)
+
+
+def test_agent_canvas_presets(ws):
+    assert reference("canvas")["canvas"]["presets"]["4k"] == (3840, 2160)
+    ws.create("wide.impasto", preset="4K")
+    assert ws.open("wide.impasto").size == (3840, 2160)
+    with pytest.raises(ValueError, match="preset"):
+        ws.create("conflict.impasto", 50, 25, preset="hd")
+    with pytest.raises(ValueError, match="preset"):
+        ws.create("other.impasto", preset="unknown")

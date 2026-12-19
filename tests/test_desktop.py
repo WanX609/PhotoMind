@@ -816,3 +816,18 @@ def test_agent_rejects_tampered_pages_without_losing_the_previous_view(desk, tmp
         call(desk, "agentFinish", dest=work)
     np.testing.assert_array_equal(desk.sessions["a"].doc.read(), original.read())
     np.testing.assert_array_equal(Canvas.open(src).read(), original.read())
+
+
+def test_replay_estimates_pace_from_revision_times(desk):
+    from dataclasses import replace
+
+    doc = desk.sessions["a"].doc
+    doc._history[doc.version] = replace(doc._history[doc.version], created="2026-01-01T00:00:00Z")
+    doc.strokes([[(10, 10), (12, 15)]] * 60, "red", 2)
+    doc._history[doc.version] = replace(
+        doc._history[doc.version], created="2026-01-01T00:00:00.200Z"
+    )
+    t = Timeline(doc)
+    assert t.pace[-1] == (t.count - 60, t.count, 300)
+    doc._history[doc.version] = replace(doc._history[doc.version], created="2026-01-02T00:00:00Z")
+    assert not Timeline(doc).pace

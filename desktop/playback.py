@@ -7,6 +7,7 @@ without a cross-layer order, a deletion, or a correction stays a single edit.
 from bisect import bisect_left
 from collections import OrderedDict
 from dataclasses import dataclass, replace
+from datetime import datetime
 from operator import attrgetter
 
 from impasto.model import Page
@@ -147,14 +148,31 @@ class Timeline:
         self._anchor = None
         self._cursor = None
         prev = None
+        stamp = None
+        self.pace = []
         for rev in branch(doc):
             entry = doc._history[rev]
+            try:
+                now = datetime.fromisoformat(entry.created)
+                elapsed = (now - stamp).total_seconds() if stamp else 0
+            except (TypeError, ValueError, OverflowError):
+                now, elapsed = None, 0
+            stamp = now
             piece = _part(prev, entry.state, entry.label, entry.runs)
             if piece:
                 self.count += piece.added
                 self.marks += piece.added if piece.tracks else 0
                 self.parts.append(piece)
                 self.ends.append(self.count)
+                # Revision time includes planning. Ignore long breaks between sessions.
+                if piece.tracks and piece.added > 1 and 0 < elapsed <= 120:
+                    self.pace.append(
+                        (
+                            self.count - piece.added,
+                            self.count,
+                            min(1800, max(1, round(piece.added / elapsed))),
+                        )
+                    )
             prev = entry.state
 
     def _prepare(self, pos, step, state):
