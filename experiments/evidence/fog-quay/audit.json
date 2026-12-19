@@ -1,0 +1,250 @@
+{
+  "title": "雾中旧海港",
+  "native_project": "雾中旧海港.photomind",
+  "native_sha256": "9017dc8a31d8de8c499ffa5f40847f072fe2c63884c43769a36aef1a898637d4",
+  "native_bytes": 25636864,
+  "native_size": [
+    2160,
+    1440
+  ],
+  "layer_count": 18,
+  "layers": [
+    {
+      "name": "风涌入海湾",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "shade": 6,
+        "stroke": 2132
+      },
+      "total": 2138
+    },
+    {
+      "name": "雾后 · 遥岸与灯塔",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "polygon": 58,
+        "stroke": 473,
+        "shade": 8
+      },
+      "total": 539
+    },
+    {
+      "name": "停泊区 · 缆索和桅杆",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "stroke": 319,
+        "polygon": 24,
+        "shade": 3
+      },
+      "total": 346
+    },
+    {
+      "name": "潮水 · 浅滩和风纹",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "shade": 10,
+        "stroke": 6345
+      },
+      "total": 6355
+    },
+    {
+      "name": "旧防波堤 · 沉舟",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "stroke": 428,
+        "shade": 4,
+        "polygon": 3
+      },
+      "total": 435
+    },
+    {
+      "name": "近船 · 索具、滑车和吊网杆",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "stroke": 586,
+        "polygon": 14,
+        "shade": 1
+      },
+      "total": 601
+    },
+    {
+      "name": "近船 · 驾驶舱、烟管、舷窗",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "stroke": 1635,
+        "polygon": 28,
+        "shade": 2
+      },
+      "total": 1665
+    },
+    {
+      "name": "近船 · 榆木船壳与锈蚀",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "stroke": 4709,
+        "polygon": 713,
+        "shade": 2
+      },
+      "total": 5424
+    },
+    {
+      "name": "栈桥 · 梁、断板、木纹",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "stroke": 6561,
+        "polygon": 242
+      },
+      "total": 6803
+    },
+    {
+      "name": "积水 · 雾光落在木板上",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "stroke": 1305,
+        "shade": 3
+      },
+      "total": 1308
+    },
+    {
+      "name": "桩脚的投影和近处水纹",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "shade": 12,
+        "stroke": 1248
+      },
+      "total": 1260
+    },
+    {
+      "name": "系船桩 · 劈裂木心和旧铁箍",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "stroke": 8355,
+        "polygon": 168,
+        "shade": 3
+      },
+      "total": 8526
+    },
+    {
+      "name": "锚链、旧钉和堆在柱脚的湿麻绳",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "stroke": 3409,
+        "polygon": 12
+      },
+      "total": 3421
+    },
+    {
+      "name": "暮色 · 云底和暗水",
+      "opacity": 1.0,
+      "mode": "multiply",
+      "counts": {
+        "shade": 5
+      },
+      "total": 5
+    },
+    {
+      "name": "低雾 · 吞没远岸",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "shade": 11,
+        "stroke": 547
+      },
+      "total": 558
+    },
+    {
+      "name": "油彩 · 顺形铺笔",
+      "opacity": 0.243,
+      "mode": "normal",
+      "counts": {
+        "stroke": 12300
+      },
+      "total": 12300
+    },
+    {
+      "name": "银灰水光与碎边",
+      "opacity": 1.0,
+      "mode": "normal",
+      "counts": {
+        "shade": 13,
+        "stroke": 755
+      },
+      "total": 768
+    },
+    {
+      "name": "桥头的衣影",
+      "opacity": 0.63,
+      "mode": "normal",
+      "counts": {
+        "stroke": 224,
+        "polygon": 8,
+        "shade": 5
+      },
+      "total": 237
+    }
+  ],
+  "operation_counts": {
+    "shade": 88,
+    "stroke": 51331,
+    "polygon": 1270
+  },
+  "total_operations": 52689,
+  "history_including_empty": 15,
+  "named_edits": 14,
+  "history": [
+    "New canvas",
+    "一 · 铅灰云层、斜风和海雾里的天光",
+    "二 · 灯塔、港务楼与雾后的桅杆",
+    "三 · 涨潮、岸影和被风割碎的倒光",
+    "四 · 桁架和桅杆，挂在风里的绞盘",
+    "五 · 驾驶舱的锈铁、磨花玻璃和最后一盏灯",
+    "六 · 半截船首、剥落的旧漆和煤黑轮胎",
+    "七 · 栈桥的龙骨与雨水磨亮的旧木板",
+    "八 · 歪斜木桩、双股缆与湿苔",
+    "九 · 桩脚嵌进板缝、系缆扣与风蚀",
+    "十 · 压住天光，低雾从水面越过栈桥",
+    "十一 · 顺着桩、舷板和雾流方向堆起油彩",
+    "十二 · 拨开雾里的笔脊，露出旧船和木纹",
+    "十三 · 栈桥尽头的衣影",
+    "十四 · 断开的袖线、雨衣下摆和鞋边的湿影"
+  ],
+  "revision": "21a32a9f25344be4b1aca8a870050403",
+  "display": {
+    "size": [
+      1200,
+      800
+    ],
+    "mode": "RGBA",
+    "rgba_sha256": "ad11fae98c8d10d0e221e3c540aab5aef89af17a9c1b9996c9ebb27ced567102",
+    "sha256": "4ce9b29a73cbd28829d8856c920275ec56d1a96a164fe764a2ecf76c54ef8cb3"
+  },
+  "full": {
+    "size": [
+      2160,
+      1440
+    ],
+    "mode": "RGBA",
+    "rgba_sha256": "ba34eb01a24533c23ab8c82149d3cc8f51f978ab13ad01a393e9920b7472c37a",
+    "sha256": "1b7a885fb1168c630962fccfbf2cfad021c73b528662b8be783b306b4d975e23"
+  },
+  "checked": {
+    "display_matches_before_reopen": true,
+    "full_matches_reopened_canvas": true,
+    "historical_export_without_coat": true,
+    "identical_history_and_layer_summary_after_exports": true,
+    "identical_project_bytes_after_exports": true
+  }
+}

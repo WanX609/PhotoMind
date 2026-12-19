@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>绘画实验 · Impasto</title>
+<title>绘画实验 · PhotoMind</title>
 <style>
 :root{--paper:#f6f4ef;--ink:#272821;--muted:#62645b;--line:#d8d5cb;--red:#aa3b23;--accent:#e26243;--serif:Georgia,"Songti SC","SimSun",serif}
 *{box-sizing:border-box}
@@ -39,6 +39,9 @@ h2{display:flex;align-items:center;gap:14px;font-size:18px;line-height:1.4;font-
 .process{font-size:13px;color:var(--muted);flex-shrink:0}
 .process:hover,.links button:hover,#reset:hover{color:var(--red);text-decoration:underline;text-underline-offset:4px}
 .grid{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:18px}
+.grid.collection{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1120px){.grid.collection{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.grid.collection{grid-template-columns:1fr}}
 .grid[data-count="2"]{max-width:1300px;margin:auto}
 .frame{display:block;position:relative;width:100%;aspect-ratio:1.5;overflow:hidden;background:#e7e4dc;cursor:zoom-in}
 .frame img{display:block;width:100%;height:100%;object-fit:contain}
@@ -111,7 +114,7 @@ body:has(dialog[open]){overflow:hidden}
 <body>
 <header>
   <div class="head wrap">
-    <div class="brand"><svg width="26" height="31" viewBox="0 0 30 35" aria-hidden="true"><path d="M4 13 26 1 15 13l13-5L7 26l12-4L1 34l7-13-7 2 8-10z"/></svg>Impasto</div>
+    <div class="brand"><svg width="32" height="28" viewBox="0 0 64 56" aria-hidden="true" fill="currentColor"><path d="M0 43L19 9l15-6L10 46l-8 4 4-9zM14 51L41 3l10-2-26 48-13 6zM31 50L55 9l9-4-16 31-4 4 2-5-6 12-11 6z"/></svg>PhotoMind</div>
     <nav aria-label="实验分类"></nav>
     <div class="control"><button id="reset" hidden>恢复原序</button><button id="blind" aria-pressed="false">打乱盲看</button></div>
   </div>
@@ -154,6 +157,20 @@ body:has(dialog[open]){overflow:hidden}
     {"name":"同为 7,200 笔","match":true,"images":[["底稿","evidence/brushwork/source.png"],["按边缘分配","evidence/brushwork/edge.png"],["按实际色差补笔","finals/brushwork/residual.png"]]},
     {"name":"减少细笔","match":true,"images":[["底稿","evidence/brushwork/source.png"],["集中在小屋 · 4,965 笔","finals/brushwork/focus.png"],["阈值 32 · 3,428 笔","evidence/brushwork/threshold32.png"]]}
    ]},
+  {"id":"landscapes","tab":"十幅风景","name":"十幅风景","desc":"从极光下的群岛，到暮色里的河湾。点开任意一幅，按左右键切换，或打开原图看笔触。","link":"reports/TEN_LANDSCAPES.md","rows":[
+    {"name":"十幅风景","collection":true,"images":[
+      ["末地极光群岛", "finals/aurora-isles/末地极光群岛.png"],
+      ["雾中旧海港", "finals/fog-quay/雾中旧海港.png"],
+      ["烬海断环", "finals/ash-ring/烬海断环.png"],
+      ["风雪守望", "finals/blizzard-spire/风雪守望.png"],
+      ["退潮以后", "finals/stranded-ship/退潮以后.png"],
+      ["弥撒之前", "finals/mist-kirk/弥撒之前.png"],
+      ["钟楼无声", "finals/moon-ruin/钟楼无声.png"],
+      ["麦熟时分", "finals/cypress-wheat/麦熟时分.png"],
+      ["鹿过鸢尾溪", "finals/iris-arch/鹿过鸢尾溪.png"],
+      ["雾里的晚祷", "finals/dusk-bend/雾里的晚祷.png"]
+    ]}
+  ]},
   {"id":"long","tab":"六轮接手","name":"换一位画师，接着画三轮","desc":"三套工具分别从空白画起。第三稿后换人，先改两轮，最后临时要求恢复旧稿的一部分。点开一张图，用左右键切换。","link":"reports/LONG_STUDIO.md","extra":["四组站钟 · 修改前后","evidence/long-studio/clocks.png"],
    "rows":[
     {"name":"暴风雪中的蒸汽火车站","images":[["Impasto 0.8","finals/long-studio/train-old.png"],["Impasto 0.9","finals/long-studio/train-new.png"],["Klad 1.0.4","finals/long-studio/train-klad.png"]],"process":["六轮过程 · 每行一位起稿画师和一位接手画师","evidence/long-studio/train-rounds.png"]},
@@ -321,6 +338,7 @@ function render() {
     const items = blind ? shuffled(row) : (orders.get(row) || row.images);
     grid.style.setProperty("--count",items.length);
     grid.dataset.count = items.length;
+    if (row.collection) grid.classList.add("collection");
     const list = items.map(([label,src],j) => [
       blind && !(row.match && !j) ? "版本 " + String.fromCharCode(65 + j - (row.match?1:0)) : label,src
     ]);
@@ -344,7 +362,8 @@ function render() {
       figure.append(open,caption);
       grid.append(figure);
     });
-    section.append(head,grid);
+    if (!row.collection) section.append(head);
+    section.append(grid);
     $("#rows").append(section);
   });
   refreshMarks();

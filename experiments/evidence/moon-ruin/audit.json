@@ -1,0 +1,301 @@
+{
+  "title": "钟楼无声",
+  "dimensions": [
+    1600,
+    1200
+  ],
+  "project_file": "钟楼无声.photomind",
+  "project_sha256": "3dcd855c11e7b4874dd859db6d4740085c8271f3f7e9c95748656028220e5ae7",
+  "final_png": "钟楼无声.png",
+  "final_rgba8_sha256": "0a5a27ef5157c421381d8ee5532d3cb4b03829a2a1cafb058f4f1b447357bf82",
+  "reopen_and_export_match": true,
+  "layer_count": 22,
+  "operation_count": 47795,
+  "operation_types": {
+    "shade": 27,
+    "stroke": 47135,
+    "polygon": 633
+  },
+  "layers": [
+    {
+      "layer": "天穹 · 青黛与薄金",
+      "count": 9720,
+      "operations": {
+        "shade": 2,
+        "stroke": 9718
+      }
+    },
+    {
+      "layer": "银晕 · 月轮与流云",
+      "count": 277,
+      "operations": {
+        "shade": 2,
+        "polygon": 1,
+        "stroke": 274
+      }
+    },
+    {
+      "layer": "霜白 · 月影的冷暖",
+      "count": 753,
+      "operations": {
+        "shade": 2,
+        "stroke": 750,
+        "polygon": 1
+      }
+    },
+    {
+      "layer": "微云 · 冷光里的碎边",
+      "count": 499,
+      "operations": {
+        "stroke": 499
+      }
+    },
+    {
+      "layer": "远峰 · 乱雪与雾岚",
+      "count": 5224,
+      "operations": {
+        "shade": 7,
+        "polygon": 5,
+        "stroke": 5212
+      }
+    },
+    {
+      "layer": "山风 · 微雪与低云",
+      "count": 603,
+      "operations": {
+        "shade": 3,
+        "stroke": 600
+      }
+    },
+    {
+      "layer": "深湖 · 远岸与倒影",
+      "count": 4528,
+      "operations": {
+        "shade": 5,
+        "stroke": 4523
+      }
+    },
+    {
+      "layer": "西风 · 云后苍光",
+      "count": 84,
+      "operations": {
+        "shade": 1,
+        "stroke": 83
+      }
+    },
+    {
+      "layer": "断拱 · 无顶的中殿",
+      "count": 1514,
+      "operations": {
+        "polygon": 19,
+        "stroke": 1495
+      }
+    },
+    {
+      "layer": "钟楼 · 蚀石与空窗",
+      "count": 3077,
+      "operations": {
+        "polygon": 42,
+        "stroke": 3035
+      }
+    },
+    {
+      "layer": "岬角 · 断崖底色",
+      "count": 2312,
+      "operations": {
+        "polygon": 293,
+        "stroke": 2019
+      }
+    },
+    {
+      "layer": "潮痕 · 与水交接的碎岩",
+      "count": 1187,
+      "operations": {
+        "stroke": 932,
+        "polygon": 255
+      }
+    },
+    {
+      "layer": "荆棘 · 断墙上的藤与岬角灌木",
+      "count": 5064,
+      "operations": {
+        "stroke": 5064
+      }
+    },
+    {
+      "layer": "朽木 · 西风的形状",
+      "count": 4307,
+      "operations": {
+        "polygon": 1,
+        "stroke": 4306
+      }
+    },
+    {
+      "layer": "暗面 · 月光擦过石壁",
+      "count": 1571,
+      "operations": {
+        "shade": 1,
+        "stroke": 1570
+      }
+    },
+    {
+      "layer": "余晖 · 湿岩上沿与古树",
+      "count": 688,
+      "operations": {
+        "stroke": 688
+      }
+    },
+    {
+      "layer": "岸边 · 一痕湿沙",
+      "count": 1496,
+      "operations": {
+        "polygon": 11,
+        "stroke": 1485
+      }
+    },
+    {
+      "layer": "月白 · 隔岸的杉影与新雪",
+      "count": 1261,
+      "operations": {
+        "stroke": 1261
+      }
+    },
+    {
+      "layer": "芦苇 · 微风从右向左",
+      "count": 3082,
+      "operations": {
+        "stroke": 3082
+      }
+    },
+    {
+      "layer": "蓝釉 · 午夜",
+      "count": 1,
+      "operations": {
+        "shade": 1
+      }
+    },
+    {
+      "layer": "渡舟 · 水上的长夜",
+      "count": 311,
+      "operations": {
+        "stroke": 303,
+        "polygon": 5,
+        "shade": 3
+      }
+    },
+    {
+      "layer": "霜锋 · 近处的反光",
+      "count": 236,
+      "operations": {
+        "stroke": 236
+      }
+    }
+  ],
+  "edit_count": 9,
+  "history_count_including_initial_state": 10,
+  "named_versions": [
+    {
+      "index": 1,
+      "version": "b99906ccf3554e4991e631a6480edea3",
+      "label": "桐青底色与暴雨后的云隙",
+      "name": "一 · 暴雨后的月障",
+      "rgba8_sha256": "e383844b861c841998f30372d449ed94ffad4c9b806ea0ee1e1c2e35a959161e",
+      "matches_seen_frame": true
+    },
+    {
+      "index": 2,
+      "version": "a9abf5e989c64d5e9d831ded23566714",
+      "label": "叠山 · 用雪线引开湖口",
+      "name": "二 · 银色的湖口",
+      "rgba8_sha256": "6c97868c3f0435b578051f809f79b7209047891dfec22cd5d2a884dd23c58bad",
+      "matches_seen_frame": true
+    },
+    {
+      "index": 3,
+      "version": "a65ab89b1448425aa56c40b78c483912",
+      "label": "断壁 · 砌起钟楼与两跨残拱",
+      "name": "三 · 无顶的礼拜堂",
+      "rgba8_sha256": "e27dc1cfa6428160b979a4417b5e374532fba17cdbd4fc15827888e90c2a7f72",
+      "matches_seen_frame": true
+    },
+    {
+      "index": 4,
+      "version": "108b20c2b34d4f23a40210b8a586cd9a",
+      "label": "山石 · 湿润的板岩和越过门槛的常春藤",
+      "name": "四 · 崖下的风",
+      "rgba8_sha256": "41d3c2b92b91e35aae3edfe906277f7fbcbefb55de6157baaf15ff1be2c4bc8c",
+      "matches_seen_frame": true
+    },
+    {
+      "index": 5,
+      "version": "8e1eb06dfd3a4df4802c7b09d88a2ed8",
+      "label": "水边 · 逆光的芦花与浅滩",
+      "name": "五 · 芦花在风里",
+      "rgba8_sha256": "c8db46fb37e9a49a8aa2c7a9a2f589e5d9e8e733830f2532fc5ed63ca4ff3602",
+      "matches_seen_frame": true
+    },
+    {
+      "index": 6,
+      "version": "8d073d0818da41e5a19d941977ef9c63",
+      "label": "夜气 · 山麓压青，月隙与断墙留出银边",
+      "name": "六 · 月隙与寒岚",
+      "rgba8_sha256": "9f5c290dc7a2a3e1c00a6779065edea9555f11e5e4faabff057f71d30686fd92",
+      "matches_seen_frame": true
+    },
+    {
+      "index": 7,
+      "version": "d5b127def4094d36b91c54191468a39b",
+      "label": "一舟 · 月光边缘的一盏提灯",
+      "name": "七 · 一点渔火",
+      "rgba8_sha256": "d3b2fd9d429b4fd10876b6afc7591de7cc24c700833ec6a9a98c5029d40f9b95",
+      "matches_seen_frame": true
+    },
+    {
+      "index": 8,
+      "version": "37950e6ced0e4169b9604eff523406c2",
+      "label": "收笔 · 青苔、沿岸雾与舟旁碎银",
+      "name": "八 · 钟楼无声",
+      "rgba8_sha256": "435d3bb749cb91839a39d9daca61e399923fecbecccdef75d7387d2d8fd7d402",
+      "matches_seen_frame": true
+    },
+    {
+      "index": 9,
+      "version": "b33c9fa8f2da413a95de5d4778663a98",
+      "label": "收岸 · 松影入水，只余横纹",
+      "name": "九 · 钟楼无声，定稿",
+      "rgba8_sha256": "0a5a27ef5157c421381d8ee5532d3cb4b03829a2a1cafb058f4f1b447357bf82",
+      "matches_seen_frame": true
+    }
+  ],
+  "restore_test": {
+    "test_file": "restore-only.photomind",
+    "target_index": 6,
+    "target_version": "8d073d0818da41e5a19d941977ef9c63",
+    "historical_rgba8_sha256": "9f5c290dc7a2a3e1c00a6779065edea9555f11e5e4faabff057f71d30686fd92",
+    "new_restore_version": "f0ef0517e8fe4470ad5fbcf3f9c5ba6d",
+    "restore_parent_version": "b33c9fa8f2da413a95de5d4778663a98",
+    "new_history_count": 11,
+    "restored_copy_reopened_rgba8_sha256": "9f5c290dc7a2a3e1c00a6779065edea9555f11e5e4faabff057f71d30686fd92",
+    "unchanged_historical_metadata_excluding_current_flag": true,
+    "later_versions": [
+      {
+        "index": 7,
+        "retained_in_copy": true,
+        "rgba8_sha256": "d3b2fd9d429b4fd10876b6afc7591de7cc24c700833ec6a9a98c5029d40f9b95"
+      },
+      {
+        "index": 8,
+        "retained_in_copy": true,
+        "rgba8_sha256": "435d3bb749cb91839a39d9daca61e399923fecbecccdef75d7387d2d8fd7d402"
+      },
+      {
+        "index": 9,
+        "retained_in_copy": true,
+        "rgba8_sha256": "0a5a27ef5157c421381d8ee5532d3cb4b03829a2a1cafb058f4f1b447357bf82"
+      }
+    ],
+    "original_project_bytes_unchanged": true,
+    "original_head_reopened": "b33c9fa8f2da413a95de5d4778663a98",
+    "original_rgba8_unchanged": true
+  }
+}

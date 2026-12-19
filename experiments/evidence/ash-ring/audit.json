@@ -1,0 +1,350 @@
+{
+  "title": "烬海断环",
+  "project": "烬海断环.photomind",
+  "project_bytes": 13967360,
+  "project_sha256_before": "19cc10d351b857c0bc630899debfa073188a7b39a962ce009f2eafae472a3229",
+  "IMPASTO_LIVE": "0",
+  "cache_mb": 112,
+  "all_actions_are_strokes": true,
+  "strokes": 26088,
+  "bounds_intersecting_canvas": 25653,
+  "layers": [
+    {
+      "name": "天幕 · 铅灰与硫光",
+      "id": "6c3fc64bf78f426787d553e8c2d2690b",
+      "visible": true,
+      "strokes": 1313,
+      "opacity": 1.0
+    },
+    {
+      "name": "群山 · 远火",
+      "id": "8e6bca393c5747fab48bad042ab594ec",
+      "visible": true,
+      "strokes": 2369,
+      "opacity": 1.0
+    },
+    {
+      "name": "云隙 · 飞灰与喷发",
+      "id": "0d6ecb8d7b984b80a8586a3c58221ebb",
+      "visible": true,
+      "strokes": 1089,
+      "opacity": 1.0
+    },
+    {
+      "name": "断环 · 远侧与孔壁",
+      "id": "30c69bffeb474bf88dbe4a2208e7d7e8",
+      "visible": true,
+      "strokes": 974,
+      "opacity": 1.0
+    },
+    {
+      "name": "断环 · 玄武岩砌体",
+      "id": "d18c557b4ad74d4fab19a2b37a6c9515",
+      "visible": true,
+      "strokes": 2033,
+      "opacity": 1.0
+    },
+    {
+      "name": "火雾 · 透光",
+      "id": "fe0d731c19244f36a5402ad211854895",
+      "visible": true,
+      "strokes": 31,
+      "opacity": 1.0
+    },
+    {
+      "name": "灰原 · 陷落的城",
+      "id": "54891461b8e049ada28b50a3b90edadf",
+      "visible": true,
+      "strokes": 1548,
+      "opacity": 1.0
+    },
+    {
+      "name": "环基 · 倾倒的石林",
+      "id": "ff6bc4c9a9504ada939ecade2e3ce18b",
+      "visible": true,
+      "strokes": 2753,
+      "opacity": 1.0
+    },
+    {
+      "name": "熔岩 · 分汊",
+      "id": "dafad552ff344dc1a833d49b3e839015",
+      "visible": true,
+      "strokes": 1356,
+      "opacity": 1.0
+    },
+    {
+      "name": "熔岩 · 曲流",
+      "id": "e346c27e8cb746129a761092f545fe6a",
+      "visible": true,
+      "strokes": 2920,
+      "opacity": 1.0
+    },
+    {
+      "name": "焦岸 · 暗面",
+      "id": "72bd64e1f6a04d7a802e0abc3a7e479b",
+      "visible": true,
+      "strokes": 1033,
+      "opacity": 1.0
+    },
+    {
+      "name": "黑岩 · 前景",
+      "id": "610e1830eb184cb3b0fd91d61695829e",
+      "visible": true,
+      "strokes": 2241,
+      "opacity": 1.0
+    },
+    {
+      "name": "烧蚀的林线",
+      "id": "ddfe8f2c0b0c40eb8cd9acc6d3862a87",
+      "visible": true,
+      "strokes": 878,
+      "opacity": 1.0
+    },
+    {
+      "name": "枯树 · 风中残枝",
+      "id": "c88ca3d52ade43489b62e89231061cce",
+      "visible": true,
+      "strokes": 845,
+      "opacity": 1.0
+    },
+    {
+      "name": "风化 · 岩隙与刻痕",
+      "id": "8c0d031971714310b20af114691182a8",
+      "visible": true,
+      "strokes": 1747,
+      "opacity": 1.0
+    },
+    {
+      "name": "火岸 · 余温",
+      "id": "6aa6c979c2a24016adea3d4a7609d14a",
+      "visible": true,
+      "strokes": 1655,
+      "opacity": 1.0
+    },
+    {
+      "name": "看火的人",
+      "id": "32a025015e904be4ba623d09cc4d2c8e",
+      "visible": true,
+      "strokes": 31,
+      "opacity": 1.0
+    },
+    {
+      "name": "穿行的灰烬",
+      "id": "3c7506e69ee5465ab658342a0f3f26c3",
+      "visible": true,
+      "strokes": 1272,
+      "opacity": 1.0
+    }
+  ],
+  "edit_count": 9,
+  "history": [
+    {
+      "label": "New canvas",
+      "version": "35fc4ee320e549e2bef7fb71ac965646"
+    },
+    {
+      "label": "一 · 硫色的天和喷发的群山",
+      "version": "a1487f414ee94659bff1ec9b0b746abb"
+    },
+    {
+      "label": "二 · 破开的重石穹环",
+      "version": "9a6bebb37d674dc791dc113130ef0332"
+    },
+    {
+      "label": "三 · 夷平的旧城和灰原",
+      "version": "980d69fa72cf447993157ad683b732c7"
+    },
+    {
+      "label": "四 · 结壳和火流",
+      "version": "6e664406f77f4edea196bb79c2ee433a"
+    },
+    {
+      "label": "五 · 黑岩断岸",
+      "version": "ff46a55cfbc641719f233efda0d2d3a2"
+    },
+    {
+      "label": "六 · 烧焦的枝与根",
+      "version": "9555ff4569ff43be8ed0c7ea0de16018"
+    },
+    {
+      "label": "七 · 岁蚀和喷出的火星",
+      "version": "9d1472f5b9e847aca741433baa7d07a8"
+    },
+    {
+      "label": "八 · 渡火前的停步",
+      "version": "00b2be0812b14dbb94581d285e277041"
+    },
+    {
+      "label": "九 · 回光和收锋",
+      "version": "f11bdec0c5244ba1991c6f9ce54888cd"
+    }
+  ],
+  "native_before_reopen": {
+    "size": [
+      1800,
+      1080
+    ],
+    "mode": "RGBA",
+    "rgba_sha256": "4bfdd3800c1b02f18c779afeaa8c8b8d1e347efbd3d1666dff3199dbc796caab",
+    "alpha_bounds": [
+      0,
+      0,
+      1800,
+      1080
+    ]
+  },
+  "exports": {
+    "native": {
+      "size": [
+        1800,
+        1080
+      ],
+      "mode": "RGBA",
+      "rgba_sha256": "4bfdd3800c1b02f18c779afeaa8c8b8d1e347efbd3d1666dff3199dbc796caab",
+      "alpha_bounds": [
+        0,
+        0,
+        1800,
+        1080
+      ],
+      "elapsed_s_including_file_check": 4.499,
+      "report_size": [
+        1800,
+        1080
+      ]
+    },
+    "odd_custom": {
+      "size": [
+        1255,
+        753
+      ],
+      "mode": "RGBA",
+      "rgba_sha256": "f4347f6fb2ced625726b53209723f57de17756509a3c4cf33b35793cbca3b11e",
+      "alpha_bounds": [
+        0,
+        0,
+        1255,
+        753
+      ],
+      "elapsed_s_including_file_check": 4.571,
+      "report_size": [
+        1255,
+        753
+      ]
+    },
+    "enlarged_custom": {
+      "size": [
+        2250,
+        1350
+      ],
+      "mode": "RGBA",
+      "rgba_sha256": "f6fbfab07391e890c9c12b4fe1f0826c25d87d4da70b695fe848f58e71538d87",
+      "alpha_bounds": [
+        0,
+        0,
+        2250,
+        1350
+      ],
+      "elapsed_s_including_file_check": 4.947,
+      "report_size": [
+        2250,
+        1350
+      ]
+    },
+    "traveller": {
+      "size": [
+        1800,
+        1080
+      ],
+      "mode": "RGBA",
+      "rgba_sha256": "f674cbc3c02305c0e742b314bbcd33dbccb102868db82087e5890573332ba321",
+      "alpha_bounds": [
+        398,
+        625,
+        602,
+        829
+      ],
+      "elapsed_s_including_file_check": 0.03,
+      "report_size": [
+        1800,
+        1080
+      ]
+    },
+    "ring_layer_custom": {
+      "size": [
+        900,
+        540
+      ],
+      "mode": "RGBA",
+      "rgba_sha256": "8f7981c083d7d64397d0da2327afa15a83e07aff77ab188bc33cec3e1682d84b",
+      "alpha_bounds": [
+        192,
+        36,
+        556,
+        416
+      ],
+      "elapsed_s_including_file_check": 0.178,
+      "report_size": [
+        900,
+        540
+      ]
+    },
+    "previous_revision": {
+      "size": [
+        1800,
+        1080
+      ],
+      "mode": "RGBA",
+      "rgba_sha256": "b26cca4e6870c4616611d338696b1f80722810f90393aebe8b8ce4b6630b736a",
+      "alpha_bounds": [
+        0,
+        0,
+        1800,
+        1080
+      ],
+      "elapsed_s_including_file_check": 4.818,
+      "report_size": [
+        1800,
+        1080
+      ]
+    }
+  },
+  "unchanged_summary_history_and_file_after_each_export": true,
+  "verified_previous_revision_matches_snapshot_08": true,
+  "verified_native_matches_before_reopen": true,
+  "unsaved_visibility_probe": {
+    "layer": "看火的人",
+    "region": [
+      352,
+      625,
+      651,
+      839
+    ],
+    "changed_pixels_inside_region": 33047,
+    "relative_difference_bounds": [
+      44,
+      0,
+      252,
+      205
+    ]
+  },
+  "undo_exact_in_region": true,
+  "native_second_reopen": {
+    "size": [
+      1800,
+      1080
+    ],
+    "mode": "RGBA",
+    "rgba_sha256": "4bfdd3800c1b02f18c779afeaa8c8b8d1e347efbd3d1666dff3199dbc796caab",
+    "alpha_bounds": [
+      0,
+      0,
+      1800,
+      1080
+    ]
+  },
+  "project_sha256_after": "19cc10d351b857c0bc630899debfa073188a7b39a962ce009f2eafae472a3229",
+  "verified_second_reopen_same_metadata_and_pixels": true,
+  "verification_peak_working_set_bytes": 270106624,
+  "elapsed_check_s": 41.632
+}

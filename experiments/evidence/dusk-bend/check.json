@@ -1,0 +1,221 @@
+{
+  "title": "雾里的晚祷",
+  "project": ".artifacts/studies/dusk-bend/雾里的晚祷.photomind",
+  "png": "experiments/finals/dusk-bend/雾里的晚祷.png",
+  "size": [
+    1800,
+    1200
+  ],
+  "color": "RGBA",
+  "alpha_range": [
+    255,
+    255
+  ],
+  "total_layers": 26,
+  "layers": [
+    {
+      "name": "天光 · 冷灰与土黄",
+      "count": 2075,
+      "opacity": 1.0
+    },
+    {
+      "name": "微雨过后的云",
+      "count": 1511,
+      "opacity": 1.0
+    },
+    {
+      "name": "日轮与薄翳",
+      "count": 43,
+      "opacity": 1.0
+    },
+    {
+      "name": "最远处 · 金褐山脊",
+      "count": 1245,
+      "opacity": 1.0
+    },
+    {
+      "name": "峡谷 · 雾中山口",
+      "count": 1579,
+      "opacity": 1.0
+    },
+    {
+      "name": "山腰 · 暮烟",
+      "count": 2314,
+      "opacity": 1.0
+    },
+    {
+      "name": "水底 · 回光",
+      "count": 3254,
+      "opacity": 1.0
+    },
+    {
+      "name": "远汀与小岛",
+      "count": 915,
+      "opacity": 1.0
+    },
+    {
+      "name": "湾口 · 岸线",
+      "count": 3399,
+      "opacity": 1.0
+    },
+    {
+      "name": "林后 · 西风中的白杨",
+      "count": 746,
+      "opacity": 1.0
+    },
+    {
+      "name": "旧礼拜堂 · 塔尖与钟窗",
+      "count": 153,
+      "opacity": 1.0
+    },
+    {
+      "name": "教堂前 · 栗树林与岸灯",
+      "count": 1546,
+      "opacity": 1.0
+    },
+    {
+      "name": "远岸 · 深色的水道",
+      "count": 3864,
+      "opacity": 1.0
+    },
+    {
+      "name": "堤岸 · 暗林入水",
+      "count": 3461,
+      "opacity": 1.0
+    },
+    {
+      "name": "背光的桤木",
+      "count": 1839,
+      "opacity": 1.0
+    },
+    {
+      "name": "雪松色的树身",
+      "count": 2114,
+      "opacity": 1.0
+    },
+    {
+      "name": "近林 · 最后一层叶",
+      "count": 6375,
+      "opacity": 1.0
+    },
+    {
+      "name": "向阳面的枝梢",
+      "count": 953,
+      "opacity": 0.84
+    },
+    {
+      "name": "林下与水草",
+      "count": 2490,
+      "opacity": 1.0
+    },
+    {
+      "name": "沉在水中的林子",
+      "count": 1176,
+      "opacity": 1.0
+    },
+    {
+      "name": "碎金与波心",
+      "count": 563,
+      "opacity": 1.0
+    },
+    {
+      "name": "岸角与芦苇",
+      "count": 2377,
+      "opacity": 1.0
+    },
+    {
+      "name": "湿地 · 蒿草与逆光",
+      "count": 1433,
+      "opacity": 0.59
+    },
+    {
+      "name": "留在云上的红",
+      "count": 623,
+      "opacity": 1.0
+    },
+    {
+      "name": "薄暮的肌理",
+      "count": 793,
+      "opacity": 0.71
+    },
+    {
+      "name": "岸边 · 收笔",
+      "count": 736,
+      "opacity": 1.0
+    }
+  ],
+  "native_operations": {
+    "stroke": 47577
+  },
+  "edits": 26,
+  "history_including_initial": 27,
+  "named_versions": {
+    "01": {
+      "revision": "5d6789785a2143a39b6182ccabbb140e",
+      "name": "一 · 浮云下的最后一道光",
+      "rgba_sha256": "d3e5c51bd21036cba3ec209af2ef459e66283735c5b420ceafefeca9c8d3536d",
+      "exact_rgba_match": true
+    },
+    "02": {
+      "revision": "8fbe2a43598242e5914bb1bb9de53e65",
+      "name": "二 · 暮烟叠嶂",
+      "rgba_sha256": "df49b3970ffdeac918c75dd8ad0cf80eacacc99943912b5c5bc362121476e627",
+      "exact_rgba_match": true
+    },
+    "04": {
+      "revision": "c3e4f111cf004123b91663dc0e5b8b7d",
+      "name": "三 · 河弯处，晚祷的钟塔",
+      "rgba_sha256": "856f12efad86be76e155069ee3f75b310af593aa9be8668282b4f18b5ec026c1",
+      "exact_rgba_match": true
+    },
+    "06": {
+      "revision": "87116bd435914aac8635801587702d2c",
+      "name": "四 · 暗林留光",
+      "rgba_sha256": "c79d4d57644c58a5840350c890af3b233b43547c282ef3aca672c7e7203d0f6b",
+      "exact_rgba_match": true
+    },
+    "08": {
+      "revision": "ce6c3553cccb47a1965e0ff487634d91",
+      "name": "五 · 荻花与碎金",
+      "rgba_sha256": "64d9750b137b225695e2312cdc88e50c6526c8caa6c6972cc99af1dd95fa4078",
+      "exact_rgba_match": true
+    },
+    "10": {
+      "revision": "7e46c6799565426e84949343b6ad20bc",
+      "name": "六 · 雾里的晚祷",
+      "rgba_sha256": "156f9a326658330b76b7a654b734bee93cc7ed8601a2634e0ba914e03f48b5bb",
+      "exact_rgba_match": true
+    }
+  },
+  "final_rgba_sha256": "156f9a326658330b76b7a654b734bee93cc7ed8601a2634e0ba914e03f48b5bb",
+  "final_png_sha256": "7fb1879d9c4ed3082d4207c00aeed9bf29852220ab869f7c3e4091e590a281f2",
+  "project_bytes": 25292800,
+  "project_sha256_before_trial": "a9416fa3c3ed2f202e9d38452d670a397488ee60af7818a8182432aebee15b5d",
+  "project_sha256_after_trial": "a9416fa3c3ed2f202e9d38452d670a397488ee60af7818a8182432aebee15b5d",
+  "copy_edit": {
+    "project": "改稿与恢复.photomind",
+    "base": "7e46c6799565426e84949343b6ad20bc",
+    "edited": "b61c6b346aeb48a9918c27dff63dfe56",
+    "restored": "6e0ae2b2d9c14d06929577ba791f3308",
+    "native_mark_count": 4,
+    "translation": [
+      42,
+      18
+    ],
+    "color": "#FFAB61",
+    "changed_pixels": 1914,
+    "change_bbox_exclusive": [
+      968,
+      447,
+      1045,
+      500
+    ],
+    "edited_rgba_sha256": "46076c8e0805e2ffa1d14844a9b944c4cc734614ff487896a650eb5534677d92",
+    "restored_rgba_sha256": "156f9a326658330b76b7a654b734bee93cc7ed8601a2634e0ba914e03f48b5bb",
+    "restored_pixel_differences": 0,
+    "restored_layer_metadata_equal": true,
+    "restored_names_equal": true,
+    "source_project_unchanged": true
+  },
+  "all_stages_verified": true
+}

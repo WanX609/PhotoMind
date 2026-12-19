@@ -2,7 +2,7 @@
 
 想同步查看三位画师每一轮的原尺寸画稿，可以用[本地六轮盲看页](GUIDE.md#六轮原图同步对照)。在第六轮按住 B，松开回到第六稿。
 
-[离线对照画廊](gallery.html) · [新建、打包和检查实验](GUIDE.md) · [无参考绘画随笔](reports/WORLD_WITHOUT_REFERENCES.md)
+[十幅风景](gallery.html#landscapes) · [离线对照画廊](gallery.html) · [新建、打包和检查实验](GUIDE.md) · [无参考绘画随笔](reports/WORLD_WITHOUT_REFERENCES.md)
 
 本地双击 gallery.html。点击画面放大，左右键切换。盲看会在每组内独立打乱，底稿位置固定，揭晓时保留标记和顺序。原始顺序可手动恢复。标记仅保留到页面刷新。若要在别处离线看图，保留本文件夹内的相对路径。
 
@@ -12,6 +12,16 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|末地极光群岛|[创作记录](reports/AURORA_ISLES.md)|[成稿](finals/aurora-isles/末地极光群岛.png)|[过程与核验](evidence/aurora-isles/)|
+|雾中旧海港|[创作记录](reports/FOG_QUAY.md)|[成稿](finals/fog-quay/雾中旧海港.png)|[过程与核验](evidence/fog-quay/)|
+|烬海断环|[创作记录](reports/ASH_RING.md)|[成稿](finals/ash-ring/烬海断环.png)|[过程与核验](evidence/ash-ring/)|
+|风雪守望|[创作记录](reports/BLIZZARD_SPIRE.md)|[成稿](finals/blizzard-spire/风雪守望.png)|[过程与核验](evidence/blizzard-spire/)|
+|退潮以后|[创作记录](reports/STRANDED_SHIP.md)|[成稿](finals/stranded-ship/退潮以后.png)|[过程与核验](evidence/stranded-ship/)|
+|弥撒之前|[创作记录](reports/MIST_KIRK.md)|[成稿](finals/mist-kirk/弥撒之前.png)|[过程与核验](evidence/mist-kirk/)|
+|钟楼无声|[创作记录](reports/MOON_RUIN.md)|[成稿](finals/moon-ruin/钟楼无声.png)|[过程与核验](evidence/moon-ruin/)|
+|麦熟时分|[创作记录](reports/CYPRESS_WHEAT.md)|[成稿](finals/cypress-wheat/麦熟时分.png)|[过程与核验](evidence/cypress-wheat/)|
+|鹿过鸢尾溪|[创作记录](reports/IRIS_ARCH.md)|[成稿](finals/iris-arch/鹿过鸢尾溪.png)|[过程与核验](evidence/iris-arch/)|
+|雾里的晚祷|[创作记录](reports/DUSK_BEND.md)|[成稿](finals/dusk-bend/雾里的晚祷.png)|[过程与核验](evidence/dusk-bend/)|
 |春日湖畔 · 柳荫下的白伞|[创作记录](reports/SPRING_LAKE.md)|[成稿](finals/spring-lake/春日湖畔.png)|[过程与核验](evidence/spring-lake/)|
 |雪窗 · 千禧年的家属院|[实时创作记录](reports/SNOW_WINDOW.md)|[成稿](finals/snow-window/雪窗.png)|[过程](evidence/snow-window/)|
 |风暴港 · 外部会话观看|[实时绘画](reports/STORM_INLET.md)|[成稿](finals/storm-inlet/风暴港.png)|[过程与测量](evidence/storm-inlet/)|

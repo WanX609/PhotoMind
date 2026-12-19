@@ -1,0 +1,271 @@
+{
+  "title": "弥撒之前",
+  "canvas": [
+    1800,
+    1440
+  ],
+  "live": false,
+  "history": [
+    {
+      "id": "cf40fd131844421696db60e5de4e97bf",
+      "parent": null,
+      "label": "New canvas",
+      "time": "2026-12-19T16:39:53.206+00:00",
+      "current": false,
+      "restored_from": null
+    },
+    {
+      "id": "b7c32cb98e9b45ec8d37315aa364091b",
+      "parent": "cf40fd131844421696db60e5de4e97bf",
+      "label": "低云、地平线与石径",
+      "name": "雨歇 · 定下山丘和尖塔",
+      "time": "2026-12-19T16:39:53.552+00:00",
+      "current": false,
+      "restored_from": null
+    },
+    {
+      "id": "0bd9cdb0ea944366a3e54c347cc58b40",
+      "parent": "b7c32cb98e9b45ec8d37315aa364091b",
+      "label": "灰岩砌体、尖拱、敲钟人的百叶",
+      "time": "2026-12-19T16:42:34.756+00:00",
+      "current": false,
+      "restored_from": null
+    },
+    {
+      "id": "4803492979a340e5a61bb8288dbf5794",
+      "parent": "0bd9cdb0ea944366a3e54c347cc58b40",
+      "label": "向冷风弯曲的树枝与低处的水雾",
+      "time": "2026-12-19T16:45:59.961+00:00",
+      "current": false,
+      "restored_from": null
+    },
+    {
+      "id": "f7c29e92a0dd4bdbb865798332c5cc41",
+      "parent": "4803492979a340e5a61bb8288dbf5794",
+      "label": "石径漫水、短墙与两根门柱",
+      "name": "石径 · 从墙外望向暖窗",
+      "time": "2026-12-19T16:47:41.217+00:00",
+      "current": false,
+      "restored_from": null
+    },
+    {
+      "id": "c13d5ec09ff84642a0fe8a175a7eb3b3",
+      "parent": "f7c29e92a0dd4bdbb865798332c5cc41",
+      "label": "露水压弯了枯草，门前有落叶",
+      "time": "2026-12-19T16:49:16.603+00:00",
+      "current": false,
+      "restored_from": null
+    },
+    {
+      "id": "5654804acbd24a989c5285941585b9fa",
+      "parent": "c13d5ec09ff84642a0fe8a175a7eb3b3",
+      "label": "顺着石块和天光的方向扫色",
+      "time": "2026-12-19T16:49:46.662+00:00",
+      "current": false,
+      "restored_from": null
+    },
+    {
+      "id": "e08dacdd99724c8ea5ef0c68890ed8cf",
+      "parent": "5654804acbd24a989c5285941585b9fa",
+      "label": "回收云上的重笔，提起檐口和玻璃上最后的亮光",
+      "name": "弥撒之前 · 清晨的第一盏灯",
+      "time": "2026-12-19T16:50:36.795+00:00",
+      "current": true,
+      "restored_from": null
+    }
+  ],
+  "checkpoints": {
+    "01": {
+      "revision": "b7c32cb98e9b45ec8d37315aa364091b",
+      "name": "雨歇 · 定下山丘和尖塔",
+      "drawing_actions": 4216,
+      "rgba_sha256": "32d56b0d8b41b8e99c80df7b923a7faace2d490a70767dfb3f8672112c0aa311",
+      "original_png_matches": true
+    },
+    "04": {
+      "revision": "f7c29e92a0dd4bdbb865798332c5cc41",
+      "name": "石径 · 从墙外望向暖窗",
+      "drawing_actions": 4268,
+      "rgba_sha256": "c19476c0392b8ace250ee227afa051c5853f288e20d427d84c07557735ffe27b",
+      "original_png_matches": true
+    },
+    "07": {
+      "revision": "e08dacdd99724c8ea5ef0c68890ed8cf",
+      "name": "弥撒之前 · 清晨的第一盏灯",
+      "drawing_actions": 394,
+      "rgba_sha256": "e807739ec4501c45c07268cae2e2e0a10ae3a28afa4491a82e18d25306c22b11",
+      "original_png_matches": true
+    }
+  },
+  "final": {
+    "actions": 34450,
+    "kinds": {
+      "shade": 40,
+      "stroke": 33943,
+      "polygon": 467
+    },
+    "layer_count": 17,
+    "layers": [
+      {
+        "name": "铅云与水汽",
+        "count": 918,
+        "kinds": {
+          "shade": 4,
+          "stroke": 914
+        }
+      },
+      {
+        "name": "寒潮 · 云褶",
+        "count": 504,
+        "kinds": {
+          "stroke": 504
+        }
+      },
+      {
+        "name": "雨歇后的田垄",
+        "count": 1990,
+        "kinds": {
+          "polygon": 7,
+          "stroke": 1979,
+          "shade": 4
+        }
+      },
+      {
+        "name": "小丘与石径底色",
+        "count": 1281,
+        "kinds": {
+          "polygon": 2,
+          "shade": 1,
+          "stroke": 1278
+        }
+      },
+      {
+        "name": "河谷 · 杨林与浅雾",
+        "count": 1332,
+        "kinds": {
+          "stroke": 1330,
+          "shade": 2
+        }
+      },
+      {
+        "name": "灰岩 · 长堂与祭坛",
+        "count": 3255,
+        "kinds": {
+          "polygon": 113,
+          "stroke": 3140,
+          "shade": 2
+        }
+      },
+      {
+        "name": "钟楼 · 风化石与百叶",
+        "count": 1500,
+        "kinds": {
+          "polygon": 69,
+          "stroke": 1431
+        }
+      },
+      {
+        "name": "锌瓦与塔尖",
+        "count": 615,
+        "kinds": {
+          "polygon": 14,
+          "stroke": 601
+        }
+      },
+      {
+        "name": "野草掩过地基",
+        "count": 775,
+        "kinds": {
+          "shade": 9,
+          "stroke": 760,
+          "polygon": 6
+        }
+      },
+      {
+        "name": "白蜡树 · 满枝的风",
+        "count": 4536,
+        "kinds": {
+          "stroke": 4536
+        }
+      },
+      {
+        "name": "湿石径 · 裂隙与倒影",
+        "count": 1814,
+        "kinds": {
+          "polygon": 96,
+          "stroke": 1718
+        }
+      },
+      {
+        "name": "围墙 · 干砌石与地衣",
+        "count": 2454,
+        "kinds": {
+          "polygon": 160,
+          "stroke": 2294
+        }
+      },
+      {
+        "name": "苔草与枯伞花",
+        "count": 4610,
+        "kinds": {
+          "shade": 2,
+          "stroke": 4608
+        }
+      },
+      {
+        "name": "又一夜落叶",
+        "count": 1554,
+        "kinds": {
+          "stroke": 1554
+        }
+      },
+      {
+        "name": "光从海峡来",
+        "count": 18,
+        "kinds": {
+          "shade": 10,
+          "stroke": 8
+        }
+      },
+      {
+        "name": "铅灰与烟白 · 顺形排笔",
+        "count": 6900,
+        "kinds": {
+          "stroke": 6900
+        }
+      },
+      {
+        "name": "将明未明",
+        "count": 394,
+        "kinds": {
+          "shade": 6,
+          "stroke": 388
+        }
+      }
+    ],
+    "filename": "弥撒之前.photomind",
+    "file_bytes": 17248256,
+    "project_sha256": "571da75570de288dc299017143c2fa796e9af209375e718f34f65526e2bbb916",
+    "export_matches_reopened": true
+  },
+  "mid_fork": {
+    "filename": "石径-独立分稿.photomind",
+    "version": "f7c29e92a0dd4bdbb865798332c5cc41",
+    "version_title": "石径 · 从墙外望向暖窗",
+    "rgba_sha256": "c19476c0392b8ace250ee227afa051c5853f288e20d427d84c07557735ffe27b",
+    "history_count": 5,
+    "named_versions": [
+      "雨歇 · 定下山丘和尖塔",
+      "石径 · 从墙外望向暖窗"
+    ],
+    "matches_midpoint": true,
+    "original_file_unchanged": true,
+    "actions": 20974,
+    "kinds": {
+      "shade": 22,
+      "stroke": 20485,
+      "polygon": 467
+    },
+    "layer_count": 12
+  }
+}

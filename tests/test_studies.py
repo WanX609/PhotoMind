@@ -93,6 +93,16 @@ def test_offline_gallery_viewer():
         page.locator('nav a[href="#long"]').click()
         page.get_by_text("六轮过程 ↗").first.click()
         assert "train-rounds.png" in page.locator("#main").get_attribute("src")
+        page.locator("#close").click()
+        page.locator('nav a[href="#landscapes"]').click()
+        scenes = page.locator(".collection .frame")
+        assert scenes.count() == 10
+        scenes.first.click()
+        assert "aurora-isles" in page.locator("#main").get_attribute("src")
+        page.keyboard.press("ArrowLeft")
+        assert "dusk-bend" in page.locator("#original").get_attribute("href")
+        page.keyboard.press("ArrowRight")
+        assert "aurora-isles" in page.locator("#original").get_attribute("href")
         assert not errors
         browser.close()
 
