@@ -97,6 +97,8 @@ kbd{font:11px "Segoe UI",sans-serif;color:var(--dim);letter-spacing:.2px;margin-
 .shelf .bar>b{font-weight:600;font-size:.94em;color:var(--ink)}
 .shelf .square{width:4cqw;height:4cqw;color:var(--dim)}
 .shelf .square.active{color:var(--white);background:var(--field)}
+.projectScroll{max-height:clamp(160px,calc(30dvh - 36px),420px);overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--outline) transparent;padding:2px 8px 4px 2px;margin:0 -14px 0 -2px}
+.projectScroll .exampleHeading{margin-top:2em}
 .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:1.79cqw}
 .sample{font-size:.85em;min-width:0;display:flex;align-items:stretch;flex-direction:column;gap:8px;text-align:left;border-radius:0;padding:0}
 .sample:hover:not(:disabled){background:none}
@@ -108,7 +110,9 @@ kbd{font:11px "Segoe UI",sans-serif;color:var(--dim);letter-spacing:.2px;margin-
 .list .sample{flex-direction:row;gap:16px;align-items:center;padding:7px;border-bottom:1px solid var(--field)}
 .list .sample:hover{background:var(--surface)}
 .list .sample img{width:66px;border-radius:3px}
-.list .sample .detail{flex:1}
+.list .sample .detail{flex:1;min-width:0}
+.list .sample .recentTime{margin-left:auto}
+.list .sample .recentTime+small{width:9em;text-align:right}
 #pop,dialog{border:1px solid var(--outline);border-radius:10px;color:var(--text);background:var(--surface);box-shadow:0 14px 46px #0007;padding:6px;max-height:90dvh;overflow:auto}
 #pop{min-width:205px;position:fixed;inset:auto;margin:0;max-width:calc(100vw - 16px)}
 #pop>button,.menuitem{justify-content:flex-start;width:100%;gap:10px;min-height:34px}

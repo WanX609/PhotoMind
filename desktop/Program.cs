@@ -77,7 +77,6 @@ internal sealed partial class MainForm : Form
     private readonly CancellationTokenSource appLifetime=new();
     private readonly SemaphoreSlim queue = new(1,1);
     private readonly Dictionary<int,string> paths = [];
-    private readonly List<string> recent = [];
     private string? initial;
     private readonly Queue<string> launches = new();
     internal void ActivateLaunch(string arg)
@@ -124,17 +123,7 @@ internal sealed partial class MainForm : Form
         FormClosed += (_,_) => { appLifetime.Cancel(); appLifetime.Dispose(); painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
         StartLive(watch);
         Shown += async (_,_) => await Init();
-        if (!check && File.Exists(RecentFile))
-        {
-            try
-            {
-                var items = JsonSerializer.Deserialize<string[]>(File.ReadAllText(RecentFile));
-                if (items != null)
-                    recent.AddRange(items.Where(p => !string.IsNullOrEmpty(p) && Path.IsPathFullyQualified(p)
-                        && IsProject(p)).Take(10));
-            }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
-        }
+        if (!check) LoadRecent();
     }
 
     private async Task Init()
@@ -246,7 +235,7 @@ internal sealed partial class MainForm : Form
             int doc=data.GetProperty("doc").GetInt32();
             string cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
-            if (cmd is "connections" or "modelList" or "updates")
+            if (cmd is "connections" or "modelList" or "updates" or "recent")
             {
                 // Configuration and downloads must not block painting or take its frame buffer.
                 queue.Release();
@@ -254,6 +243,7 @@ internal sealed partial class MainForm : Form
                 try
                 {
                     answer=cmd switch {
+                        "recent"=>await ReadRecent(body.Field("stamp")),
                         "updates"=>await UpdateCommand(body,doc),
                         "modelList"=>await ListModels(body),
                         _=>await Connections(body)
@@ -270,7 +260,7 @@ internal sealed partial class MainForm : Form
                 Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;
             }
             answer=await Dispatch(cmd,doc,body,dropped);
-            if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "recent" or "liveState" or "liveSelect" or "liveEnable"))
+            if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "liveState" or "liveSelect" or "liveEnable"))
                 _=ReleaseIdle(++idleTicket);
         }
         catch (Exception ex) when (!released) { answer=Wire.Failure(ex.Message); }

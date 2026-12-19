@@ -171,24 +171,6 @@ internal sealed partial class MainForm
         return Wire.Success(true);
     }
 
-    private object[] Recent() => recent.Select((path,index)=>(object)new {
-        index, name=Path.GetFileNameWithoutExtension(path),path
-    }).ToArray();
-
-    private void Remember(int doc,string path)
-    {
-        if (!IsProject(path)) return;
-        paths[doc]=path;
-        recent.RemoveAll(p=>string.Equals(p,path,StringComparison.OrdinalIgnoreCase));
-        recent.Insert(0,path);
-        if (recent.Count>10) recent.RemoveRange(10,recent.Count-10);
-        try
-        {
-            File.WriteAllText(RecentFile, Wire.Json(recent));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-    }
-
     private async Task<string> Dispatch(string cmd,int doc,JsonElement body,string? dropped)
     {
         if (check && cmd=="signal") return Signal(doc,body.Field("phase"));
@@ -202,7 +184,7 @@ internal sealed partial class MainForm
             return Wire.Success(new {kind="file",path=arg});
         }
         if (cmd=="hello") return Wire.Success(new {
-            workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
+            workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
         });
         if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
             "reload" or "preview" or "adopt" or "agentSave" or "openClient"))
@@ -212,7 +194,6 @@ internal sealed partial class MainForm
             return await PaintingCommand(cmd,doc,body);
         if (cmd=="openClient") return OpenClient(doc,body);
         if (cmd is "liveState" or "liveSelect" or "liveEnable" or "livePair") return ReadLive(cmd,body);
-        if (cmd=="recent") return Wire.Success(Recent());
         if (cmd is "importTool" or "exportTool")
         {
             var path = PickTool(cmd=="exportTool", cmd=="exportTool" ? body.Field("name") : "");
@@ -223,7 +204,7 @@ internal sealed partial class MainForm
         {
             string? selected=cmd switch
             {
-                "recentOpen"=>recent.Single(s=>string.Equals(s,body.Field("path"),StringComparison.OrdinalIgnoreCase)),
+                "recentOpen"=>listedProjects.Single(s=>string.Equals(s,body.Field("path"),StringComparison.OrdinalIgnoreCase)),
                 "liveOpen"=>live?.SavedFile(body.GetProperty("session").GetInt32()),
                 "initial"=>initial,
                 "drop"=>dropped,

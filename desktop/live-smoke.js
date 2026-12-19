@@ -274,6 +274,18 @@
   verify($('#toggleReplay').title.includes('播放'),'returned replay must be paused')
   $('#endReplay').click()
   await until(()=>!$('#replay')&&!page.inert,'release editor after replay')
+  switchTo(tabs.find(t=>t.main))
+  await until(()=>$$('.projectScroll [data-act^="disk:"]').length>=8,'discover Agent saves')
+  const rows=()=>$$('.projectScroll .gallery:first-child .sample')
+  verify(rows()[0].textContent.includes('码头')&&rows()[1].textContent.includes('岸线7'),'recent project order')
+  verify(rows()[1].querySelector('img')&&rows().length===9,'external cover and unique open project')
+  for(const mode of ['list','grid']){
+   click(mode)
+   const region=$('.projectScroll')
+   region.scrollTop=region.scrollHeight
+   verify(region.scrollTop>0&&rows().length===9,'scroll recent '+mode)
+  }
+  switchTo(editor)
   await desktop.edit(editor,selected(),'stroke','本地修改',{path:[[80,94]],color:'teal',size:14})
   const revision=editor.revision
   verify(dirty(editor),'dirty editor')

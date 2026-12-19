@@ -111,17 +111,27 @@ globalThis.photoMind=(()=>{
   covers[p.path]={thumb:p.cover,size:[p.w,p.h],revision:p.revision}
   save('nativeCovers',JSON.stringify(Object.fromEntries(Object.entries(covers).slice(-10))))
  }
+ let recentStamp='',recentPending=null
  async function updateRecent(){
-  recent=await send('recent')
-  if(isSession(current))home()
+  if(recentPending)return recentPending
+  recentPending=send('recent',null,{stamp:recentStamp}).then(data=>{
+   if(!data.items)return
+   recentStamp=data.stamp
+   recent=data.items
+   if(isSession(current))renderGallery()
+  }).finally(()=>{recentPending=null})
+  return recentPending
+ }
+ function refreshRecents(){
+  if(host.python&&!document.hidden&&isSession(current))updateRecent().catch(printError)
  }
  function recents(){
   let covers={}
   try{covers=JSON.parse(read('nativeCovers','{}'))}catch{}
-  return recent.filter(({path})=>!opened.some(x=>x.path===path)).map(({index,name,path})=>{
+  return recent.map(({index,name,path,time,thumb,size})=>{
    const saved=covers[path]
-   const thumb=/^data:image\/(webp|png);base64,[\w+/=]+$/.test(saved?.thumb)?saved.thumb:''
-   return {act:'disk:'+index,title:name,thumb,size:saved?.size||[],pos:50}
+   const cached=/^data:image\/(webp|png);base64,[\w+/=]+$/.test(saved?.thumb)?saved.thumb:''
+   return {act:'disk:'+index,title:name,path,time,thumb:thumb||cached,size:size||saved?.size||[],pos:50}
   })
  }
  // Display the native buffer directly on idle tabs. A stroke or temporary
@@ -481,7 +491,7 @@ globalThis.photoMind=(()=>{
    Object.assign(p,{saved:result.saved,path:result.path,name:basename(result.path),external:false})
    if(p===current){thumbnail(p);document.title=p.name+' · PhotoMind'}
    rememberPreview(p)
-   await updateRecent()
+   updateRecent().catch(printError)
    if(p===current)toast('已保存 · '+result.path.split(/[\\/]/).at(-1))
    return true
   })
@@ -1307,8 +1317,9 @@ globalThis.photoMind=(()=>{
   try{
    host=await send('hello')
    frameState(host.maximized)
-   recent=host.recent
    if(isSession(current))home()
+   window.addEventListener('focus',refreshRecents)
+   setInterval(refreshRecents,10000)
    if(host.file)await open('initial')
    accepting=true;activateLaunches()
    setInterval(poll,1800)
@@ -1381,7 +1392,7 @@ globalThis.photoMind=(()=>{
  }
  const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview,handoff})
  return {creation,updates,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
-  options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,
+  options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,refreshRecents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   get exportingVideo(){return !!movieJob},
   inFlight:()=>!!(movieJob||creation.busy()||opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating||p.trial))}

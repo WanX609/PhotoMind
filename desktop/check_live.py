@@ -127,6 +127,21 @@ async def check(process, fixture):
     finally:
         os.close(bad)
     project = root / "码头.photomind"
+    # Simulate projects filed by external writers, never opened by the desktop.
+    previous = live._ENABLED
+    try:
+        live._ENABLED = False
+        blank = Canvas(64, 48)
+        blank.fill("#395273")
+        for i in range(8):
+            folder = root / "Codex" / f"岸线{i}"
+            folder.mkdir(parents=True)
+            saved = folder / f"岸线{i}.photomind"
+            blank.save(saved)
+            blank.image().save(saved.with_suffix(".png"))
+            os.utime(saved, (1700000000 + i, 1700000000 + i))
+    finally:
+        live._ENABLED = previous
     started = time.monotonic()
     receipt = json.loads(
         await asyncio.to_thread(

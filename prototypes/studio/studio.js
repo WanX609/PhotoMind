@@ -13,6 +13,7 @@ let gesture,space=false,altHeld=false,timer,toastTimer,hideBar=false
 const dialog=$('#dialog'), pop=$('#pop'), page=$('#page'),head=$('#head')
 const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
+list=read('recentView')==='list'
 hideBar=read('hideBar')==='true'
 showSide=read('showSide',String(showSide))==='true'
 const agents=['Codex','Claude Code','Google Antigravity','Cursor','Gemini CLI','GitHub Copilot','DeepSeek Harness','OpenCode']
@@ -183,14 +184,10 @@ function newTab(){
  tabs.push(p);activate(p)
 }
 function remember(p){
+ p.lastUsed=Date.now()
  const i=opened.indexOf(p)
  if(i>=0)opened.splice(i,1)
  opened.unshift(p)
- if(p.sample!==undefined){
-  const names=read('recentSamples').split(',').filter(Boolean)
-  const key=samples[p.sample].key
-  save('recentSamples',[key,...names.filter(name=>name!==key)].join(','))
- }
 }
 function thumbnail(p){
  if(!p.layers||p.loading||(!p.native&&!$('#art')))return
@@ -247,14 +244,28 @@ function closeTab(id,force=false){
  if(current===p)activate(tabs.find(t=>t.id===p.returnTo)||tabs[Math.min(pos,tabs.length-1)])
  else {renderHead();if(isSession(current))home()}
 }
+function renderGallery(){
+ const shelf=$('.shelf')
+ if(!shelf)return
+ const scroll=shelf.querySelector('.projectScroll')?.scrollTop||0
+ const latest=opened.map(p=>({title:p.name,path:p.path,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,pos:50,time:p.lastUsed||0}))
+ if(desktop)for(const row of desktop.recents()){
+  const tab=latest.find(x=>x.path?.toLowerCase()===row.path.toLowerCase())
+  if(tab)tab.time=Math.max(tab.time,row.time)
+  else latest.push(row)
+ }
+ latest.sort((a,b)=>b.time-a.time)
+ const examples=samples.flatMap((sample,i)=>opened.some(p=>p.sample===i)?[]:[{...sample,act:'sample:'+i,pos:[22,45,42,35][i]}])
+ const formatTime=new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+ const gallery=rows=>`<div class="gallery ${list?'list':''}">${rows.map(s=>`<button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}">${s.thumb?`<img loading="lazy" src="${s.thumb}" style="object-position:50% ${s.pos}%" alt="">`:'<div class="checker blankThumb"></div>'}<span class="detail"><span class="cut">${esc(s.title)}</span>${list&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small>${s.size.join(' × ')}</small></span></button>`).join('')}</div>`
+ const label=latest.length?'最近工程':'示例工程'
+ shelf.innerHTML=`<div class="bar"><b>${label}</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
+ <div class="projectScroll" tabindex="0" role="region" aria-label="${label}">${gallery(latest.length?latest:examples)}
+ ${latest.length&&examples.length?`<div class="bar exampleHeading"><b>示例工程</b></div>${gallery(examples)}`:''}</div>`
+ shelf.querySelector('.projectScroll').scrollTop=scroll
+}
 function home(){
  page.className='home'
- const latest=opened.map(p=>({title:p.name,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,pos:50}))
- if(desktop)latest.push(...desktop.recents())
- const order=read('recentSamples').split(',').map(key=>samples.findIndex(s=>s.key===key)).filter(i=>i>=0)
- new Set([...order,...samples.keys()]).forEach(i=>{
-  if(!opened.some(x=>x.sample===i))latest.push({...samples[i],act:'sample:'+i,pos:[22,45,42,35][i]})
- })
  page.innerHTML=`<div class="landing"><h1 class="brand">${logo}<span>PhotoMind</span></h1>
  <div class="composer"><div class="promptBox"><textarea id="prompt" rows="1" aria-label="创作指令" placeholder="描述你的想法，或拖入图片…" maxlength="2500">${esc(current.draft)}</textarea>
  <div class="controls">${btn('attach','plus','添加图像','square',20)}
@@ -263,9 +274,9 @@ function home(){
  ${agentControls(current)}
  <button data-act="ratio" title="画布比例">${icon('ratio',16)}${current.customSize?current.customSize[0]:current.ratio?sizes[current.ratio][0]:'自动比例'}${icon('down',12)}</button>
  </div></div>
- <section class="shelf"><div class="bar"><b>最近工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
- <div class="gallery ${list?'list':''}">${latest.slice(0,list?latest.length:4).map(s=>`<button class="sample" data-act="${s.act}">${s.thumb?`<img src="${s.thumb}" style="object-position:50% ${s.pos}%" alt="">`:'<div class="checker blankThumb"></div>'}<span class="detail"><span class="cut">${esc(s.title)}</span><small>${s.size.join(' × ')}</small></span></button>`).join('')}</div>
- </section></div>`
+ <section class="shelf"></section></div>`
+ renderGallery()
+ desktop?.refreshRecents()
  const input=$('#prompt')
  input.oninput=()=>{
   current.draft=input.value
@@ -1394,7 +1405,7 @@ function run(action,el){
   case 'close':closeTab(arg);break
   case 'discard':dialog.close();closeTab(arg,true);break
   case 'dismiss':dialog.close();break
-  case 'grid':case 'list':list=a==='list';home();break
+  case 'grid':case 'list':list=a==='list';save('recentView',a);$('.projectScroll').scrollTop=0;renderGallery();break
   case 'open':case 'attach':$('#file').click();break
   case 'blank':blank();break
   case 'create':create($('#title').value.trim(),+$('#width').value,+$('#height').value,$('#base').value,'',+$('#newPpi')?.value||72);break
