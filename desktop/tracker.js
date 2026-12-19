@@ -5,7 +5,7 @@
 globalThis.photoMindTracker=(()=>{
  const gap=12, period=80
  let enabled,host,box,detail,location,marker,observer,drag,position
- let latest,timer=0,drawn=-Infinity,view,trail=[],sample,previous
+ let zoom,width,latest,timer=0,drawn=-Infinity,view,trail=[],sample,previous
  function clear(stage){
   if(stage&&host!==stage)return
   clearTimeout(timer);timer=0
@@ -21,22 +21,31 @@ globalThis.photoMindTracker=(()=>{
   save('followPosition',position.join(','))
  }
  function placePanel(x,y){
-  box.style.maxWidth=Math.max(0,Math.floor((host.clientHeight-gap*2-34)*1.6))+"px"
+  box.style.width=width?width+'px':''
+  box.style.maxWidth=Math.max(0,Math.min(host.clientWidth-gap*2,Math.floor((host.clientHeight-gap*2-34)*1.6)))+'px'
   const w=Math.max(0,host.clientWidth-box.offsetWidth-gap*2)
   const h=Math.max(0,host.clientHeight-box.offsetHeight-gap*2)
   if(x!=null)position=[w?clamp((x-gap)/w,0,1):1,h?clamp((y-gap)/h,0,1):0]
   box.style.left=Math.round(gap+w*position[0])+'px'
   box.style.top=Math.round(gap+h*position[1])+'px'
  }
+ function resizePanel(w,left,right,y){
+  const limit=Math.min(480,Math.floor((host.clientHeight-gap*2-34)*1.6),right==null?host.clientWidth-gap-left:right-gap)
+  width=clamp(Math.round(w),180,Math.max(180,limit))
+  placePanel(right==null?left:right-width,y)
+ }
  function create(stage){
   host=stage
+  width=clamp(Number(read('followWidth'))||0,0,480)
+  if(width<180)width=0
+  zoom=clamp(Number(read('followZoom'))||1,.5,4)
   const point=read('followPosition').split(',').map(Number)
   position=point.length===2&&point.every(n=>n>=0&&n<=1)?point:[1,0]
   box=document.createElement('aside')
   box.className='followPanel';box.tabIndex=0
-  box.setAttribute('aria-label','跟笔放大镜，可用方向键移动')
-  box.title='拖动调整位置，双击复位。在设置的外观中关闭跟笔放大镜。'
-  box.innerHTML=`<header><span class="followMap"><i></i></span>落笔位置<span class="followLocation"></span></header><canvas class="checker" width="512" height="320"></canvas>`
+  box.setAttribute('aria-label','跟笔放大镜，方向键移动，加减键调整大小')
+  box.title='拖动移动，下角调整大小，滚轮缩放细节，双击复位'
+  box.innerHTML=`<header><span class="followMap"><i></i></span>落笔位置<span class="followLocation"></span></header><canvas class="checker" width="512" height="320"></canvas><span class="loupeGrip left"></span><span class="loupeGrip right"></span>`
   host.append(box)
   detail=box.querySelector('canvas');location=box.querySelector('.followLocation');marker=box.querySelector('i')
   observer=new ResizeObserver(()=>{if(host===stage)placePanel()})
@@ -45,19 +54,40 @@ globalThis.photoMindTracker=(()=>{
    e.stopPropagation()
    if(e.button!==0||drag)return
    box.setPointerCapture(e.pointerId)
-   drag=[e.clientX-box.offsetLeft,e.clientY-box.offsetTop,e.pointerId]
+   const edge=e.target.closest('.loupeGrip')
+   drag={id:e.pointerId,dir:!edge?0:edge.classList.contains('left')?-1:1,
+    x:e.clientX,y:e.clientY,left:box.offsetLeft,top:box.offsetTop,width:box.offsetWidth}
   }
   box.onpointermove=e=>{
    e.stopPropagation()
-   if(drag?.[2]===e.pointerId)placePanel(e.clientX-drag[0],e.clientY-drag[1])
+   if(drag?.id!==e.pointerId)return
+   const {x,y,left,top,dir,width}=drag
+   if(dir)resizePanel(width+dir*(e.clientX-x),left,dir<0?left+width:null,top)
+   else placePanel(left+e.clientX-x,top+e.clientY-y)
   }
   box.onpointerup=box.onpointercancel=box.onlostpointercapture=e=>{
    e.stopPropagation()
-   if(drag?.[2]===e.pointerId){savePosition();drag=null}
+   if(drag?.id!==e.pointerId)return
+   if(drag.dir)save('followWidth',width)
+   savePosition();drag=null
   }
-  box.onclick=box.onwheel=e=>e.stopPropagation()
-  box.ondblclick=e=>{e.stopPropagation();position=[1,0];placePanel();savePosition()}
+  box.onclick=e=>e.stopPropagation()
+  box.onwheel=e=>{
+   e.stopPropagation();e.preventDefault()
+   if(!e.deltaY)return
+   zoom=clamp(zoom*1.2**-Math.sign(e.deltaY),.5,4)
+   save('followZoom',zoom);paint()
+  }
+  box.ondblclick=e=>{
+   e.stopPropagation();position=[1,0];width=0;zoom=1
+   save('followWidth','');save('followZoom','');placePanel();savePosition();paint()
+  }
   box.onkeydown=e=>{
+   if(['+','=','-'].includes(e.key)){
+    e.stopPropagation();e.preventDefault()
+    width=clamp(box.offsetWidth+(e.key==='-'?-24:24),180,480)
+    save('followWidth',width);placePanel();return
+   }
    const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
    if(!delta)return
    e.stopPropagation();e.preventDefault()
@@ -121,7 +151,18 @@ globalThis.photoMindTracker=(()=>{
   if(!fallback||bounds)previous=null
   const region=bounds||(fallback?difference(src,w,h):null)
   view=camera(region,w,h,now)
-  const {x,y,span,px,py}=view,c=detail.getContext('2d')
+  drawn=now;paint()
+ }
+ function paint(){
+  if(!view||!latest)return
+  const {src,size:[w,h],bounds}=latest,c=detail.getContext('2d')
+  let {x,y,span,px,py}=view
+  if(px!=null&&zoom!==1){
+   const ratio=detail.width/detail.height
+   span=Math.min(Math.max(w,h*ratio),span/zoom)
+   x=span>=w?w/2:clamp(px,span/2,w-span/2)
+   y=span/ratio>=h?h/2:clamp(py,span/(2*ratio),h-span/(2*ratio))
+  }
   const s=detail.width/span,ox=detail.width/2-x*s,oy=detail.height/2-y*s
   c.clearRect(0,0,detail.width,detail.height)
   c.drawImage(src,ox,oy,w*s,h*s)
@@ -136,7 +177,6 @@ globalThis.photoMindTracker=(()=>{
    c.strokeStyle='#111a';c.lineWidth=7;c.stroke()
    c.strokeStyle='#fff';c.lineWidth=3;c.stroke()
   }
-  drawn=now
  }
  function show(stage,src,bounds,size,fallback=false,jump=false){
   enabled??=read('followDetail','1')!=='0'

@@ -229,6 +229,7 @@ internal sealed partial class MainForm : Form
         bool released=false;
         string? dropped=e.AdditionalObjects?.OfType<CoreWebView2File>().FirstOrDefault()?.Path;
         var raw=e.WebMessageAsJson;
+        if (raw.StartsWith('"') && WindowCommand(raw)) return;
         await queue.WaitAsync();
         try
         {

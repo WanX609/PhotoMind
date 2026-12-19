@@ -1,7 +1,7 @@
 // Runs only in a hidden --self-test WebView. Python and MCP use the real installed SDK.
 (async()=>{
  window.__liveCheck=true
- const preferences=['liveMode','followDetail','followPosition','sideWidth'].map(key=>[key,localStorage.getItem('photomind.ui.'+key)])
+ const preferences=['liveMode','followDetail','followPosition','followWidth','followZoom','sideWidth'].map(key=>[key,localStorage.getItem('photomind.ui.'+key)])
  for(const [key] of preferences)localStorage.removeItem('photomind.ui.'+key)
  const log={ok:false,steps:[],errors:[]}
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -114,7 +114,19 @@
   if(window.__perf){await checkProject();return}
   verify((await state()).enabled,'live must be on')
   if(window.__pairOnly){await pairing();return}
+  const frame=$('.frameButtons')
+  verify(frame?.children.length===3&&frame.offsetHeight&&$('.tab.here')?.offsetWidth,'caption buttons')
+  log.frame=(await desktop.send('measure')).frame
+  verify(log.frame.top<=log.frame.left+2,'native caption should be hidden')
+  const maximize=frame.querySelector('[data-frame=maximize]')
+  for(const restore of [!log.frame.maximized,log.frame.maximized]){
+   maximize.click()
+   await until(()=>maximize.title===(restore?'还原':'最大化'),'toggle window size')
+   const currentFrame=(await desktop.send('measure')).frame
+   verify(currentFrame.maximized===restore&&currentFrame.top<=currentFrame.left+2,'restored window caption')
+  }
   click('settings',head)
+  verify(frame.offsetHeight&&frame.offsetHeight<=$('.prefBody').offsetTop,'settings caption')
   click('theme:dark')
   $('#uiPreset').value='github'
   $('#uiPreset').dispatchEvent(new Event('change'))
@@ -151,11 +163,15 @@
   const liveCanvas=$('#liveImage')
   const detail=$('#liveStage .followPanel')
   verify(shot().focus?.length===4&&detail?.offsetWidth>160,'loupe geometry')
-  const right=detail.offsetLeft
+  const right=detail.offsetLeft,originalWidth=detail.offsetWidth
   detail.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))
   verify(detail.offsetLeft<right&&read('followPosition'),'move loupe')
+  detail.dispatchEvent(new KeyboardEvent('keydown',{key:'+',bubbles:true}))
+  verify(detail.offsetWidth>originalWidth&&read('followWidth'),'resize loupe')
+  detail.dispatchEvent(new WheelEvent('wheel',{deltaY:-100,bubbles:true}))
+  verify(+read('followZoom')>1,'zoom loupe')
   detail.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))
-  verify(detail.offsetLeft===right,'reset loupe')
+  verify(detail.offsetLeft===right&&detail.offsetWidth===originalWidth&&!read('followZoom'),'reset loupe')
   await capture('follow')
   verify(shot().name==='码头'&&shot().source==='Python','SDK stream name')
   showList();click('liveHow',pop)

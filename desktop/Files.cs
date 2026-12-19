@@ -206,7 +206,7 @@ internal sealed partial class MainForm
             return Wire.Success(new {kind="file",path=arg});
         }
         if (cmd=="hello") return Wire.Success(new {
-            workspace, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
+            workspace, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
         });
         if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
             "reload" or "preview" or "adopt" or "agentSave" or "openClient"))

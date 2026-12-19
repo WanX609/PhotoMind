@@ -43,8 +43,27 @@ globalThis.photoMind=(()=>{
    }
   }).catch(printError)
  }
+ function frameButtons(){
+  const bar=document.createElement('div')
+  bar.className='frameButtons'
+  for(const [cmd,label,glyph] of [['minimize','最小化','&#xE921;'],['maximize','最大化','&#xE922;'],['close','关闭窗口','&#xE8BB;']]){
+   const button=document.createElement('button')
+   button.title=label;button.setAttribute('aria-label',label)
+   button.dataset.frame=cmd;button.innerHTML=glyph
+   button.onclick=()=>port.postMessage(cmd)
+   bar.append(button)
+  }
+  document.body.append(bar)
+ }
+ function frameState(maximized){
+  const b=document.querySelector('[data-frame="maximize"]')
+  if(!b)return
+  b.title=maximized?'还原':'最大化';b.setAttribute('aria-label',b.title)
+  b.innerHTML=maximized?'&#xE923;':'&#xE922;'
+ }
  port.addEventListener('message',e=>{
-  if(e.data.liveChanged)liveUI.changed()
+  if('maximized' in e.data)frameState(e.data.maximized)
+  else if(e.data.liveChanged)liveUI.changed()
   else if(e.data.activation)activateLaunches()
   else resolvePacket(e.data)
  })
@@ -1273,10 +1292,12 @@ globalThis.photoMind=(()=>{
  }
  window.addEventListener('DOMContentLoaded',async()=>{
   document.documentElement.classList.add('desktop')
+  frameButtons()
   brushes.splice(0,brushes.length,...Object.keys(tips))
   Object.assign(blend,{soft_light:'柔光',add:'线性减淡'})
   try{
    host=await send('hello')
+   frameState(host.maximized)
    recent=host.recent
    if(isSession(current))home()
    if(host.file)await open('initial')

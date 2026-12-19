@@ -34,7 +34,7 @@ Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mod
 
 「交付 Photoshop」和「PSD」默认使用 16 位线性 sRGB，不加静态对色层。Photoshop 询问色彩配置时选保留嵌入的配置。继续编辑时保留该配置，发布单张图时再转换到目标色彩空间。旧应用不支持时可选「PSD 兼容版」，该版本使用 8 位 sRGB，部分半透明图层叠加可能偏暗。见[导出实测](../docs/EXPORT.md)。
 
-在「设置 → 外观 → 实时绘画」中开关「跟笔放大镜」。实时观看、创作和逐笔回放时，右上角的小窗显示当前笔迹附近的细节。拖动或用方向键移动，双击回到右上角。圆环指向当前笔触范围的中心。内置示例按最后一笔改变的像素范围定位，旧版实时预览没有坐标时用画面差异估计并标「≈」。铺满画布时显示全景。连续跨区会拉远，预览每秒最多更新约 12 次，关掉后停止取样并释放小窗。位置标记不会写入画面。
+在「设置 → 外观 → 实时绘画」中开关「跟笔放大镜」。实时观看、创作和逐笔回放时，右上角的小窗显示当前笔迹附近的细节。拖动或用方向键移动，拖动底部两个角或按加减键调整大小，滚轮单独缩放小窗内容。双击复位到右上角。圆环指向当前笔触范围的中心。内置示例按最后一笔改变的像素范围定位，旧版实时预览没有坐标时用画面差异估计并标「≈」。铺满画布时显示全景。连续跨区会拉远，预览每秒最多更新约 12 次，关掉后停止取样并释放小窗。位置标记不会写入画面。
 
 逐笔回放默认「自动」。从此版本起记录每次真实落笔提交的 UTC 微秒时间，`doc.stroke_times(revision)` 按绘制顺序返回每笔的时间。一次 `strokes` 调用中的多笔同时提交，共用时间戳，不会虚构笔间停顿。自动模式压缩超过 1.5 秒的空档，并分帧展开大批笔触。「实录」保留原始间隔和同时提交的批次。左右键仍可逐步检查。旧稿没有时间数据的段落按各轮耗时估算，超过两分钟的间隔和预生成示例按总步数估算。屏幕刷新和实际渲染吞吐量会影响可见帧数。
 
@@ -42,7 +42,7 @@ Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mod
 
 ## 会话与模型
 
-再次启动桌面应用会在原窗口开一个会话。带工程路径时打开或定位该文件，`--watch` 进入实时观看。Windows 使用 [WinForms 单实例激活](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.applicationservices.windowsformsapplicationbase.issingleinstance?view=windowsdesktop-9.0)，独立自测窗口不参与转发。
+拖动标签旁的空白处移动窗口，双击切换最大化和还原。右上角关闭窗口时会检查未保存的修改和进行中的任务。再次启动桌面应用会在原窗口开一个会话。带工程路径时打开或定位该文件，`--watch` 进入实时观看。Windows 使用 [WinForms 单实例激活](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.applicationservices.windowsformsapplicationbase.issingleinstance?view=windowsdesktop-9.0)，独立自测窗口不参与转发。
 
 在画布指令栏直接查看 Agent 和模型。模型随客户端分别记住，选「默认模型」可交还给客户端。[Codex](https://developers.openai.com/codex/app-server/) 与 [Antigravity](https://antigravity.google/docs/cli/reference/?app=antigravity) 可点「获取模型」更新列表，查询不发送工程。Claude Code 可选 [模型别名](https://code.claude.com/docs/en/model-config) 或手填 ID。Codex 在画布内启动或恢复会话时会传入模型，本机外部命令行启动通过 `--model` 指定。通过 Cursor、DeepSeek Harness 等手动交接时，请在对应客户端选择模型。画布只显示 Agent 名称，设置中也会说明在哪里选择。已开始的创作沿用当轮模型。
 

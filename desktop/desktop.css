@@ -1,5 +1,16 @@
 /* Native menus and editor inspector. Shared colors follow the workspace theme. */
-.desktop #head>.spacer { app-region:drag; align-self:stretch;flex:1 0 12px }
+.desktop #head { padding-right:150px }
+.desktop #head>.spacer { app-region:drag; align-self:stretch;flex:1 0 52px }
+.frameButtons { display:flex;position:fixed;right:0;top:0;z-index:10 }
+.frameButtons button { padding:0;border-radius:0;width:46px;height:45px;font:10px 'Segoe Fluent Icons','Segoe MDL2 Assets';color:var(--text);cursor:default }
+.frameButtons [data-frame=close]:hover:not(:disabled) { background:#c42b1c;color:#fff }
+.desktop body:has(#page.preferences) .frameButtons { left:clamp(222px,22vw,310px);justify-content:flex-end;app-region:drag }
+.desktop body:has(#page.preferences) .frameButtons button { height:34px;app-region:no-drag }
+.desktop .prefBody { margin-top:34px;padding-top:clamp(14px,2vw,32px) }
+@media (max-width:1120px) {
+ .desktop #head .connection span,.desktop #head .liveButton span { display:none }
+ .desktop #head { gap:4px }
+}
 .desktop #head>.tabs { max-width:none; min-width:0; flex:0 1 auto }
 .desktop #head>:not(.tabs,.spacer) { flex-shrink:0 }
 .desktop .tab.watching { min-width:165px; flex-basis:182px }
@@ -136,12 +147,7 @@
 #liveMode.on::before { background:var(--accent) }
 #livePause { background:var(--field); padding:6px 12px; color:var(--text) }
 #liveDetail { grid-column:3; text-align:right; padding-right:8px }
-@media(max-width:1030px){
- .desktop #head:has(.export) .connection span { display:none }
-}
-
 @media(max-width:850px){
- #head .liveButton span { display:none }
  .desktop .options { gap:3px; padding:0 4px }
  .desktop .options :is(.line,.optionLabel) { display:none }
  .desktop .options .toolset { min-width:auto; margin:0; gap:4px }
@@ -185,6 +191,11 @@
 .followPanel .followMap { width:24px;height:15px;position:relative;border:1px solid var(--outline);border-radius:2px }
 .followMap i { position:absolute;border-radius:100%;width:6px;height:6px;transform:translate(-50%,-50%);background:var(--accent);box-shadow:0 0 0 1px var(--panel) }
 .followLocation { margin-left:auto;color:var(--soft);font-variant-numeric:tabular-nums;font-size:11px }
+.loupeGrip { position:absolute;bottom:0;width:21px;height:21px;opacity:0 }
+.followPanel:is(:hover,:focus-within) .loupeGrip { opacity:1 }
+.loupeGrip::after { content:'';position:absolute;inset:6px 4px 4px 6px;border:solid #fff;border-width:0 2px 2px 0;border-radius:0 0 4px;filter:drop-shadow(0 0 1px #111) }
+.loupeGrip.left { left:0;cursor:nesw-resize;transform:scaleX(-1) }
+.loupeGrip.right { right:0;cursor:nwse-resize }
 .followPanel canvas.checker { display:block;width:100%;height:auto;box-shadow:none;pointer-events:none }
 
 .resizePreview { margin:14px 0 6px; border-radius:5px; overflow:hidden; background:repeating-conic-gradient(var(--field) 0 25%,var(--panel) 0 50%) 0 0/16px 16px }
