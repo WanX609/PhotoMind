@@ -76,6 +76,121 @@ def test_distant_filter_dependencies_are_not_cropped(adjustment):
     assert (actual[..., 0] < 255).any()
 
 
+@pytest.mark.parametrize("tile", [32, 128])
+def test_two_wet_strokes_carry_color_from_outside_the_window(tile):
+    doc = Canvas(520, 240, tile_size=tile)
+    with doc.edit("two dependent brush paths"):
+        doc.stroke([(26, 88)], "orange", 33)
+        doc.stroke([(26, 88), (134, 88)], size=22, brush="smudge", pickup=0.03)
+        doc.stroke([(125, 88), (244, 88)], size=18, brush="smudge", pickup=0.02)
+        for i in range(100):
+            doc.stroke([(340, i), (495, i)], "blue", 14, brush="wet_oil")
+    box = (205, 74, 239, 105)
+    crop = doc.read(box, linear=True)
+    assert crop[..., 3].max() > 0
+    assert doc.render_stats()["operations"] == 3
+    np.testing.assert_array_equal(doc.read(box, linear=True), crop)
+    assert doc.render_stats()["cache_hits"] == 1
+    # Neither a partial layer nor its clipped bounds can affect a full read.
+    full = doc.read(linear=True)
+    assert full[:105, 370:, 3].max() > 0
+    np.testing.assert_array_equal(crop, full[74:105, 205:239])
+    doc.clear_cache()
+    np.testing.assert_array_equal(full, doc.read(linear=True))
+
+
+def test_resident_wet_patch_verifies_all_upstream_edits_and_obeys_budget(tmp_path):
+    path = tmp_path / "wet.photomind"
+    doc = Canvas(450, 220)
+    first = doc.stroke([(27, 64)], "red", 44)
+    doc.stroke([(27, 64), (152, 60)], size=26, brush="smudge", pickup=0.03)
+    doc.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    box = (122, 47, 156, 76)
+    a = ws.open(path.name)
+    first_read = a.read(box, linear=True)
+    b = ws.open(path.name)
+    np.testing.assert_array_equal(first_read, b.read(box, linear=True))
+    assert not b.render_stats()["operations"]
+    doc.update(first, color="blue")
+    doc.save(path)
+    c = ws.open(path.name)
+    actual = c.read(box, linear=True)
+    assert not np.array_equal(first_read, actual)
+    np.testing.assert_array_equal(doc.read(linear=True)[47:76, 122:156], actual)
+    ws._cache.budget = ws._cache.shared = 1024 * 1024
+    d = ws.open(path.name)
+    assert d._renderer.budget < 512 * 1024**2
+    assert d._renderer.cached_bytes <= d._renderer.budget
+    np.testing.assert_array_equal(d.read(box, linear=True), actual)
+
+
+def test_clustered_color_queries_preserve_layers_versions_and_region_cost(tmp_path):
+    doc = Canvas(672, 400, tile_size=32)
+    with doc.edit("distant paint"):
+        for y in range(320):
+            doc.stroke([(403, y), (591, y)], "blue", 6)
+        source = doc.stroke([(21, 42)], "#e52327", 16)
+    early = doc.version
+    glass = doc.layer("glass", opacity=0.6)
+    top = doc.stroke([(21, 42), (38, 56)], "#189ace", 14, brush="wet_oil")
+    points = [(21, 42), (29.6, 52.9), (46.5, 57)]
+    box = (19, 39, 47, 58)
+    path = tmp_path / "sample.photomind"
+    doc.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    empty = Canvas.open(path)
+    early_pixels = empty.sample_many(points, revision=early)
+    assert empty.render_stats()["operations"] == 1
+    assert early_pixels[0].tolist() == [229, 35, 39, 255]
+    doc.clear_cache()
+    palette = doc.palette(box)
+    assert doc.render_stats()["operations"] == 2
+    full = doc.read()
+    assert palette == doc.palette(box)
+    for opts in ({"only": [top]}, {"without": source}, {"layer": glass}, {"revision": early}, {}):
+        expected = doc.snapshot(**opts).sample_many(points)
+        actual = ws.sample(path.name, points, **opts)["rgba"]
+        np.testing.assert_array_equal(expected, actual)
+        np.testing.assert_array_equal(
+            ws.sample(path.name, points[:1], **opts)["rgba"], expected[:1]
+        )
+    np.testing.assert_array_equal(doc.read(), full)
+
+
+def test_dense_wet_layer_reuses_complete_paint_between_distant_regions():
+    doc = Canvas(240, 96, tile_size=32)
+    with doc.edit():
+        for _ in range(130):
+            doc.stroke([(24, 49), (186, 52)], "gold", 6, brush="wet_oil", opacity=0.15)
+        doc.stroke([(216, 20)], "green", 5)
+    patch = doc.read((21, 47, 36, 56), linear=True)
+    assert doc.render_stats()["full"] == 1
+    assert doc.render_stats()["operations"] == 131
+    far = doc.read((208, 10, 223, 31), linear=True)
+    assert far[..., 3].max() > 0
+    assert doc.render_stats()["cache_hits"] == 1
+    doc.clear_cache()
+    full = doc.read(linear=True)
+    np.testing.assert_array_equal(patch, full[47:56, 21:36])
+    np.testing.assert_array_equal(far, full[10:31, 208:223])
+
+
+def test_cold_canvas_preview_skips_hidden_layers_and_matches_serial():
+    doc = Canvas(368, 192, tile_size=32)
+    with doc.edit():
+        for i in range(3):
+            layer = doc.layer(str(i))
+            for y in range(280):
+                doc.stroke([(50, y // 2), (250, 136 - y // 3)], "red", 2, opacity=0.52)
+        doc.configure(layer, visible=False)
+    preview = Workspace._preview(doc, None, 228)[1]
+    assert doc.render_stats()["operations"] == 560
+    doc.clear_cache()
+    doc._renderer.parallel = False
+    assert Workspace._preview(doc, None, 228)[1] == preview
+
+
 def project(path):
     c = Canvas(160, 92)
     with c.selection((0, 0, 130, 80)):

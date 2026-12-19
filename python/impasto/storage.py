@@ -173,8 +173,9 @@ class _Writer:
 class ReadCache:
     """One resident client's verified immutable objects. Never holds a DB handle or cursor."""
 
-    def __init__(self, budget=96 * 1024**2):
+    def __init__(self, budget=96 * 1024**2, *, shared=0):
         self.budget = budget
+        self.shared = shared
         self.check = None
         self.identity = None
         self.objects = {}
@@ -186,17 +187,25 @@ class ReadCache:
             self.objects = {}
             self.layers = {}
 
-    def finish(self, doc, verified):
+    def finish(self, doc, reader):
         # Promote only a completely verified graph. Keep decoded pages and rendered
         # layers together or neither, so layer keys cannot pin an oversized project.
-        self.objects = verified or {}
-        if not verified:
+        self.objects = reader.verified or {}
+        if not self.objects:
             self.layers = {}
             return
-        cache = doc._renderer.cache
+        renderer = doc._renderer
+        # Large paintings may borrow unused tile space for verified pages.
+        # The two pools together never retain more than their old total.
+        borrowed = max(0, self.shared - reader.remaining)
+        renderer.budget = max(0, renderer.budget - borrowed)
+        cache = renderer.cache
         for key, entry in self.layers.items():
-            if key in doc._state.nodes:
+            layer = key[0] if isinstance(key, tuple) else key
+            if layer in doc._state.nodes:
                 cache[key] = entry
+        while cache and renderer.cached_bytes > renderer.budget:
+            cache.popitem(last=False)
         self.layers = cache
 
 
@@ -714,5 +723,5 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
         doc._file_versions[path] = token
         doc._live_generation = m.get("generation", 0)
         if resident is not None:
-            resident.finish(doc, reader.verified)
+            resident.finish(doc, reader)
         return doc

@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
 from ._native import Surface
-from .model import PAGE_SIZE, Op, State, union
+from .model import PAGE_SIZE, Op, State, overlaps, union
 
 
 def pixels(surface, box, linear=False, parallel=True):
@@ -256,14 +256,17 @@ class Renderer:
         self._paint(s, items(blocks))
         return s
 
+    def _layer_capacity(self):
+        # Bound cold work by worst-case fully painted layers, including edge tiles.
+        w, h, tile = self.size
+        tiles = ((w + tile - 1) // tile) * ((h + tile - 1) // tile)
+        return int(self.budget // (tiles * tile**2 * 16))
+
     def warm_layers(self, nodes, *, record=None):
         """Prepare independent cold layers, leaving the stack and masks in draw()."""
         if not self.parallel or self.cache or self.composite is not None:
             return
-        w, h, tile = self.size
-        tiles = ((w + tile - 1) // tile) * ((h + tile - 1) // tile)
-        # Reserve for worst-case fully painted layers, not their current sparse area.
-        capacity = int(self.budget // (tiles * tile**2 * 16))
+        capacity = self._layer_capacity()
         if capacity < 2 and record is None:
             return
         layers = [n for n in nodes if n.blocks and not n.adjustment and n.children is None]
@@ -312,21 +315,81 @@ class Renderer:
                     if node is not None:
                         running.add(pool.submit(prepare, node))
 
-    def layer(self, node, window=None):
-        blocks = tuple(node.blocks)
-        # A cold crop does not need a full paint pass. Never put a partial surface in
-        # the layer cache: the next caller may ask for a different area or a snapshot.
+    def _wet_window(self, blocks, window, *, moved):
+        # A wet stroke can pick up pigment anywhere along its path before
+        # reaching the requested pixels. Walk backwards: only earlier paint
+        # inside the growing dependency rectangle can influence those pixels.
+        # Each stored stroke bound includes the pickup footprint and scatter.
+        # Filters and legacy paper transforms require the full source context.
+        area = window
+        needed = []
+        selected = total = 0
+        for block in reversed(blocks):
+            for page in reversed(block.pages):
+                for op in reversed(page.ops):
+                    if op.frame is not None or op.kind == "filter":
+                        return None
+                    x, y, r, b = op.bbox
+                    cost = (r - x) * (b - y)
+                    total += cost
+                    if not overlaps(area, op.bbox):
+                        continue
+                    needed.append(op)
+                    selected += cost
+                    if op.reads_neighbors:
+                        x, y, r, b = union((area, op.bbox))
+                        area = max(0, x), max(0, y), min(self.size[0], r), min(self.size[1], b)
+        # Dense wet underpainting can cover most of the layer even for a tiny
+        # detail. If most of the work is already needed, render the real full
+        # layer once so further inspections can move without replaying it.
         if (
-            window is not None
-            and node.id not in self.cache
-            and not any(page.reads_neighbors for page in pages(blocks))
+            len(needed) >= 128
+            and selected >= total * (0.5 if moved else 0.8)
+            and self._layer_capacity() >= 2
         ):
-            self.stats["windows"] += 1
-            return self._paint_region(Surface(*self.size), blocks, window)
-        s = self._redraw(self.cache.pop(node.id, None), blocks)
-        self.cache[node.id] = (blocks, s)
+            return None
+        surface = Surface(*self.size)
+        self.stats["windows"] += 1
+        if not needed:
+            return surface
+        surface.set_clip(area)
+        self._paint(surface, reversed(needed))
+        return surface.window_tiles(window)
+
+    def _retain(self, key, signature, surface):
+        self.cache[key] = (signature, surface)
         while self.cache and self.cached_bytes > self.budget:
             self.cache.popitem(last=False)
+
+    def layer(self, node, window=None):
+        blocks = tuple(node.blocks)
+        # A partial surface must never be promoted to a layer. Keep at most
+        # one expensive wet crop per layer, inside the existing LRU budget.
+        slot = (node.id, "window")
+        prior = self.cache.pop(slot, None)
+        if window is not None and node.id not in self.cache:
+            if prior:
+                (box, previous), pixels = prior
+                if len(blocks) != len(previous) or not all(
+                    a.pages == b.pages for a, b in zip(blocks, previous, strict=True)
+                ):
+                    prior = None
+                elif window == box:
+                    self.cache[slot] = prior
+                    self.stats["cache_hits"] += 1
+                    return pixels
+            if not any(page.reads_neighbors for page in pages(blocks)):
+                self.stats["windows"] += 1
+                return self._paint_region(Surface(*self.size), blocks, window)
+            wet = self._wet_window(blocks, window, moved=prior is not None)
+            if wet is not None:
+                if wet.tile_count():
+                    self._retain(slot, (window, blocks), wet)
+                elif prior:
+                    self.cache[slot] = prior
+                return wet
+        s = self._redraw(self.cache.pop(node.id, None), blocks)
+        self._retain(node.id, blocks, s)
         return s.window_tiles(window) if window is not None else s
 
     def draw(self, state: State, source=None, point=None, *, committed=False, window=None):
@@ -340,8 +403,8 @@ class Renderer:
         if self.composite is not None and self.composite[0] is not state:
             self.composite = None
 
-        # Wet paint and filters need their complete layer. Adjustment layers may
-        # depend on distant pixels in the stack (contrast, blur), so keep all layers.
+        # Adjustment layers can depend on distant pixels in other layers.
+        # A stack-wide contrast or blur still needs all source pixels.
         parallel = self.parallel
         if window is not None or point is not None:
             if any(n.adjustment for n in state.nodes.values()):
@@ -353,6 +416,14 @@ class Renderer:
                 area = (r - x) * (b - y)
                 if area * 2 >= self.size[0] * self.size[1]:
                     window = None
+                    if source is None and not self.cache:
+                        # A cold, whole-canvas inspection can paint independent
+                        # roots concurrently, just like the desktop preview.
+                        self.warm_layers(
+                            node
+                            for key in state.roots
+                            if (node := state.nodes[key]).visible and not node.clip
+                        )
                 elif area < 4 * self.size[2] ** 2:
                     parallel = False
 

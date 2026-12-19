@@ -31,6 +31,13 @@ def _mask_bounds(mask):
     return int(cols[0]), int(rows[0]), int(cols[-1]) + 1, int(rows[-1]) + 1
 
 
+def _sample_points(points, size):
+    p = np.asarray(points, dtype=np.float64)
+    if p.ndim != 2 or p.shape[1] != 2 or not ((p >= 0) & (p < size)).all():
+        raise ValueError("expected N x 2 points inside canvas")
+    return p.astype("<i4")
+
+
 class Snapshot:
     """Stable image from one committed revision or instant in an edit."""
 
@@ -49,10 +56,10 @@ class Snapshot:
 
     def sample_many(self, points):
         """Vectorized Nx2 coordinates to a read-only Nx4 byte array."""
-        p = np.asarray(points, dtype=np.float64)
-        if p.ndim != 2 or p.shape[1] != 2 or not ((p >= 0) & (p < self.size)).all():
-            raise ValueError("expected N x 2 points inside canvas")
-        data = self._surface.sample_many(p.astype("<i4").tobytes())
+        return self._sample(_sample_points(points, self.size))
+
+    def _sample(self, p):
+        data = self._surface.sample_many(p.tobytes())
         return np.frombuffer(data, "u1").reshape(-1, 4)
 
     def read(self, box=None, *, linear=False):
@@ -971,12 +978,18 @@ class Canvas(Drawing):
         Samples a regular grid of up to 384 points per axis. Quantizes to 16 bins per
         channel, ranks by total alpha and returns real samples closest to each bin mean.
         """
-        return swatches(
-            self.snapshot(layer=layer, revision=revision), _box(box, self._size_at(revision)), count
-        )
+        box = _box(box, self._size_at(revision))
+        return swatches(self._snapshot(box, layer, revision, None, None), box, count)
 
-    def sample_many(self, points, *, layer=None):
-        return self.snapshot(layer=layer).sample_many(points)
+    def sample_many(self, points, *, layer=None, revision=None, without=None, only=None):
+        """Sample a cluster of points without requiring a full canvas snapshot."""
+        p = _sample_points(points, self._size_at(revision))
+        box = None
+        if len(p):
+            x, y = p.min(axis=0).tolist()
+            u, v = p.max(axis=0).tolist()
+            box = (x, y, u + 1, v + 1)
+        return self._snapshot(box, layer, revision, without, only)._sample(p)
 
     def probe(self, x, y, *, layer=None, limit=32, offset=0):
         """Test the displayed effect of omitting each spatial candidate, topmost first.

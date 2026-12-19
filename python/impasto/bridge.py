@@ -531,7 +531,7 @@ class Workspace:
         if resident:
             from .storage import ReadCache
 
-            self._cache = ReadCache()
+            self._cache = ReadCache(budget=192 * 1024**2, shared=96 * 1024**2)
         self.root = None if root is None else Path(root).resolve(strict=True)
         if self.root is not None and not self.root.is_dir():
             raise NotADirectoryError(str(root))
@@ -839,11 +839,10 @@ class Workspace:
                 raise ValueError("sample outside frame")
             points = [convert(p) for p in points]
         opts = {"layer": layer, "revision": revision, "without": without, "only": only}
-        if len(points) == 1:
-            x, y = points[0]
-            colors = [doc.sample(x, y, **opts)]
-        else:
-            colors = doc.snapshot(**opts).sample_many(points).tolist()
+        colors = doc.sample_many(points, **opts).tolist()
+        if len(colors) == 1:
+            # Python callers historically receive one Canvas.sample RGBA tuple.
+            colors[0] = tuple(colors[0])
         return {"revision": revision or doc.version, "points": points, "rgba": colors}
 
     def probe(self, project, x, y, *, layer=None, limit=32, offset=0):
