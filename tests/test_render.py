@@ -289,6 +289,29 @@ def test_streaming_large_stack_visits_each_leaf_once_without_changing_pixels(cap
     assert renderer.stats["operations"] == sum(r["count"] for r in leaves)
 
 
+def test_sparse_layers_do_not_evict_a_heavy_base_after_opening():
+    c = Canvas(512, 384, tile_size=64)
+    base = c.active
+    with c.edit("底色"):
+        c.fill("navy")
+        c.strokes([[(0, 0), (206, 217)]] * 64, "#d53d2f", 8, brush="wet_oil")
+        for i in range(16):
+            c.layer(str(i))
+            c.stroke([(10, 10)], "red", 4)
+    renderer = c._renderer
+    renderer.budget = 2 * (renderer._index_bytes + renderer._slots * renderer._tile_bytes)
+    renderer.warm_layers(c._state.nodes.values(), compose=c._state)
+    assert renderer.cached_bytes <= renderer.budget
+    assert base in renderer.cache and len(renderer.cache) == 17
+    renderer.reset_stats()
+    c.stroke([(33, 30)], "white", 15, layer=base)
+    screen = c.read()
+    assert renderer.stats["full"] == 0
+    assert renderer.cached_bytes <= renderer.budget
+    c.clear_cache()
+    np.testing.assert_array_equal(screen, c.read())
+
+
 def test_aborted_stream_restores_ordinary_renderer_budget():
     c = Canvas(160, 120)
     with c.edit("冷启动"):

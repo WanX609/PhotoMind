@@ -308,6 +308,88 @@ def test_scaled_nested_masks_are_disposable_and_preserve_original():
     assert doc._state.nodes[leaf].mask is initial and initial == mask.tobytes()
 
 
+@pytest.mark.parametrize("new_layer", [False, True])
+def test_desktop_updates_reuse_one_layer_trace_through_tab_switches(monkeypatch, new_layer):
+    monkeypatch.setattr(playback, "SIDE", 187)
+    doc = scene()
+    session = Session(doc)
+    session.display()
+    views = session.views
+    key = doc.layer("新画层") if new_layer else doc._state.roots[0]
+    original = views.tracks.get(key)
+    earlier = original.store() if original is not None else None
+    records = []
+    for i, action in enumerate(("stroke", "erase", "stroke", "stroke", "erase")):
+        args = {"path": [(121 + i, 82), (150, 103 - i)], "size": 14.3}
+        if action == "stroke":
+            args.update(brush="wet_oil", color="#833041cc", seed=12 + i)
+        session.edit(
+            {"kind": action, "label": "修改", "layer": key, "base": doc.version, "args": args}
+        )
+        node = doc._state.nodes[key]
+        surface = doc._renderer.cache[key][1]
+        data = surface.overview((0, 0, *doc.size), views.size, True)
+        records.append((doc._state, node.count, data))
+    assert 0 < views.edit_bytes < 64000 and views.used <= playback.MAX_TRACK_BYTES
+    assert len(views.edits[key].patches) == 5
+    if original is not None:
+        assert original.store() == earlier
+    session.release_display()
+    for i in (3, 1, 4, 0, 2):
+        state, count, expected = records[i]
+        views.render(state, head=doc._state)
+        track = views.viewport.tracks[key]
+        assert track is views.edits[key]
+        assert track.frame(count, 64).read((0, 0, *views.size), False, False) == expected
+    assert not views.variants and views.viewport.fallback is None
+    assert views.used == sum(views.costs.values()) + views.edit_bytes
+    # Undo and branch. Equal length must not reuse the abandoned brush mark.
+    doc.undo()
+    session.edit(
+        {
+            "kind": "stroke",
+            "label": "分歧",
+            "layer": key,
+            "base": doc.version,
+            "args": {"path": [(180, 65)], "size": 28, "color": "red"},
+        }
+    )
+    branch = doc._state
+    views.render(branch)
+    assert views.viewport.tracks[key] is not views.edits[key]
+    views.render(records[-1][0])
+    assert views.viewport.tracks[key] is views.edits[key]
+
+
+def test_append_history_builds_one_variant_for_longest_matching_run():
+    doc = scene()
+    session = Session(doc)
+    session.display()
+    views = session.views
+    key = doc._state.roots[0]
+    for i in range(12):
+        doc.stroke([(94 + 2 * i, 35)], "#da4736", 18, layer=key)
+    timeline = playback.Timeline(doc)
+    for offset in (11, 4, 8, 1):
+        _, partial = views.frame(timeline, timeline.count - offset)
+        _, exact = timeline.frame(timeline.count - offset)
+        assert np.abs(np.asarray(partial).astype("i2") - np.asarray(exact)).mean() < 0.2
+    assert len(views.variants[key]) == 1
+    assert views.viewport.fallback.stats["operations"] == doc._state.nodes[key].count
+    views.release()
+    assert views.used == sum(views.costs.values())
+
+
+def test_patch_refuses_incompatible_dimensions_or_excess_bytes():
+    view = _native.ViewTrack((401, 308), (277, 101))
+    full = (0, 0, 401, 308)
+    with pytest.raises(ValueError, match="dimensions"):
+        view.patch(_native.Surface(402, 308, 64), full, 10000)
+    raw = _native.Surface(401, 308, 64)
+    assert view.patch(raw, full, 10000) is None
+    assert view.patch(raw, (7, 11, 2, 1), 10000) is None
+
+
 def test_overflow_uses_native_layer_only_and_keeps_other_tracks(monkeypatch):
     doc = scene()
     old = doc._state.roots[0]

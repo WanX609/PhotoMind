@@ -331,9 +331,32 @@ class Renderer:
         if workers < 2 and record is None and compose is None:
             return
 
+        reservations = {}
+
         def cost(node):
-            # A handful of long thick strokes can dominate an entire illustration.
-            return sum((r - x) * (b - y) for x, y, r, b in (op.bbox for op in items(node.blocks)))
+            # Estimate work by painted area including overdraw. Estimate storage
+            # by the outside rectangle rounded out to tile boundaries instead.
+            w, h, tile = self.size
+            left, top, right, bottom = w, h, 0, 0
+            work = 0
+            for op in items(node.blocks):
+                x, y, r, b = op.bbox
+                work += (r - x) * (b - y)
+                if x < left:
+                    left = max(x, 0)
+                if y < top:
+                    top = max(y, 0)
+                if r > right:
+                    right = min(r, w)
+                if b > bottom:
+                    bottom = min(b, h)
+                if op.frame or op.kind == "filter":
+                    left, top, right, bottom = self.full
+            columns = (right + tile - 1) // tile - left // tile
+            rows = (bottom + tile - 1) // tile - top // tile
+            tiles = max(0, columns) * max(0, rows)
+            reservations[node.id] = self._index_bytes + tiles * self._tile_bytes
+            return work
 
         def prepare(node):
             if self.check:
@@ -353,12 +376,18 @@ class Renderer:
             layers = layers[:capacity]
         ahead = min(len(layers), max(1, capacity), 2 * workers)
         budget = self.budget
-        per_layer = budget // max(1, capacity)
+
+        def reserve(key, job):
+            # Completed jobs only need the actual allocated tiles.
+            if not job.done():
+                return reservations[key]
+            return self._surface_bytes(job.result()[1][1])
 
         def consume(pool):
             # Issue the longest layers early even when they're at the very top
             # of the stack. Leave slots for ordered progress in every window.
             ordered = sorted(layers, key=cost, reverse=True)
+            rank = {n.id: i for i, n in enumerate(ordered)}
             early = ordered[: min(workers - 1, ahead // 2)]
             running_first = {n.id for n in early}
             upcoming = (n for n in layers if n.id not in running_first)
@@ -372,8 +401,13 @@ class Renderer:
                     following = next(upcoming, None)
                     if following is not None:
                         pending[following.id] = pool.submit(prepare, following)
-                    self.budget = max(0, budget - per_layer * len(pending))
-                    self._retain(key, blocks, raw)
+                    held = sum(reserve(k, job) for k, job in pending.items())
+                    self.budget = max(0, budget - held)
+                    # Traversal order is unrelated to future edits. Keep the most
+                    # expensive paint until the first real access takes over LRU.
+                    self.cache[key] = (blocks, raw)
+                    while self.cache and self.cached_bytes > self.budget:
+                        del self.cache[max(self.cache, key=rank.__getitem__)]
                     for name, value in stats.items():
                         self.stats[name] += value
                     if visit:
@@ -381,6 +415,8 @@ class Renderer:
                     yield key, raw
             finally:
                 self.budget = budget
+                for key in sorted(self.cache, key=rank.__getitem__, reverse=True):
+                    self.cache.move_to_end(key)
                 for task in pending.values():
                     task.cancel()
 

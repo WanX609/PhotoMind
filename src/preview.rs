@@ -5,6 +5,7 @@ use crate::{check, color::unpack, surface::Surface};
 use pyo3::{prelude::*, types::PyBytes};
 
 type Bounds = (i64, i64, i64, i64);
+type ViewPatch<'py> = ((usize, usize), (usize, usize), Bound<'py, PyBytes>);
 const MAX_WORDS: usize = 32 * 1024 * 1024;
 const MAX_STEPS: usize = 1_000_000;
 
@@ -46,15 +47,21 @@ impl ViewTrack {
         })
     }
 
-    fn record(&mut self, s: &Surface, bounds: Bounds) {
+    fn window(&self, bounds: Bounds) -> (usize, usize, usize, usize) {
         let (w, h) = self.size;
         let span = |low: i64, high: i64, scale: usize, n: usize| {
             let a = (low.clamp(0, scale as i64) as usize * n / scale).saturating_sub(1);
             let b = ((high.clamp(0, scale as i64) as usize * n).div_ceil(scale) + 1).min(n);
             (a, b)
         };
-        let (l, r) = span(bounds.0, bounds.2, s.w, w);
-        let (t, b) = span(bounds.1, bounds.3, s.h, h);
+        let (l, r) = span(bounds.0, bounds.2, self.source.0, w);
+        let (t, b) = span(bounds.1, bounds.3, self.source.1, h);
+        (l, t, r, b)
+    }
+
+    fn record(&mut self, s: &Surface, bounds: Bounds) {
+        let (w, h) = self.size;
+        let (l, t, r, b) = self.window(bounds);
         let first = self.words.len();
         self.words.push(0);
         self.pixels.resize(w * h, 0);
@@ -190,6 +197,44 @@ impl ViewTrack {
     fn footprint(&self) -> Option<usize> {
         (self.words.len() < MAX_WORDS && self.cursor < MAX_STEPS)
             .then_some(self.words.len() * 4 + self.cursor * std::mem::size_of::<usize>())
+    }
+
+    /// A small, absolute update from a layer the editor has already painted.
+    /// The same sampling grid as record() keeps fractional edges aligned.
+    /// Do not mutate the original trace: it can belong to a saved revision.
+    fn patch<'py>(
+        &self,
+        py: Python<'py>,
+        layer: &Surface,
+        area: Bounds,
+        budget: usize,
+    ) -> PyResult<Option<ViewPatch<'py>>> {
+        check(
+            self.source == (layer.w, layer.h),
+            "invalid patch dimensions",
+        )?;
+        let (l, t, r, b) = self.window(area);
+        if l >= r || t >= b || area.0 >= area.2 || area.1 >= area.3 {
+            return Ok(None);
+        }
+        let size = (r - l, b - t);
+        let bytes = 4 * size.0 * size.1;
+        if bytes > budget {
+            return Ok(None);
+        }
+        let data = PyBytes::new_with(py, bytes, |out| {
+            py.allow_threads(|| {
+                layer.overview_region(
+                    (0, 0, layer.w, layer.h),
+                    self.size,
+                    (l, t, r, b),
+                    bytes > 262144,
+                    out,
+                )
+            });
+            Ok(())
+        })?;
+        Ok(Some(((l, t), size, data)))
     }
 
     fn append(&mut self, py: Python<'_>, layer: &Surface, area: Bounds) -> PyResult<usize> {

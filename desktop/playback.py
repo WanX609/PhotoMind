@@ -60,6 +60,25 @@ def _display_size(state):
     return extent(state.size, side)
 
 
+class _Edits:
+    """A short run of edits on top of the opened document, not a second full trace."""
+
+    def __init__(self, base, count):
+        self.base = base
+        self.first = count
+        self.blocks = ()
+        self.patches = []
+
+    def release(self):
+        self.base.release()
+
+    def frame(self, count, tile):
+        image = self.base.frame(min(count, self.first), tile)
+        for pos, size, pixels in islice(self.patches, max(0, count - self.first)):
+            image.write(pos, size, pixels, True, False)
+        return image
+
+
 class _Viewport(StackRenderer):
     """Only changed layers require a new cursor, including prior versions."""
 
@@ -125,6 +144,8 @@ class Views:
         self.variants = {}
         self.archived = {}
         self.extra = 0
+        self.edits = {}
+        self.edit_bytes = 0
         self.tracks = {}
         self.costs = {}
         self.used = 0
@@ -224,6 +245,50 @@ class Views:
             self.progress(node.id, node.count)
         return surface, None, 0
 
+    def remember_edit(self, doc, key):
+        """Reuse only a verified full layer already rendered for a single desktop mark."""
+        # Never fetch, paint or load a layer on the input path. Crops, compound
+        # edits and divergent branches still use normal revision matching.
+        if doc.size != self.source.size or not hasattr(_native.ViewTrack, "patch"):
+            return
+        slot = doc._renderer.cache.get(key)
+        if slot is None:
+            return
+        blocks, raw = slot
+        node = doc._state.nodes[key]
+        if tuple(node.blocks) != blocks:
+            return
+        budget = min(MAX_TRACK_BYTES - self.used, 8 * 1024**2 - self.edit_bytes) - 256
+        if budget <= 0:
+            return
+        edits = self.edits.get(key)
+        if edits is None:
+            base = self.source.nodes.get(key)
+            before = base.blocks if base else ()
+            count = base.count if base else 0
+            if count and key not in self.tracks:
+                return
+        else:
+            if len(edits.patches) >= 512:
+                return
+            before = edits.blocks
+            count = edits.first + len(edits.patches)
+        if node.count != count + 1 or not _prefix(before, blocks):
+            return
+        if edits is None:
+            track = self.tracks.get(key) or _native.ViewTrack(doc.size, self.size)
+            edits = _Edits(track, count)
+        mark = blocks[-1].pages[-1].ops[-1]
+        patch = edits.base.patch(raw, mark.bbox, budget)
+        if patch is None:
+            return
+        edits.patches.append(patch)
+        edits.blocks = blocks
+        self.edits[key] = edits
+        cost = len(patch[2]) + 256
+        self.edit_bytes += cost
+        self.used += cost
+
     def index_history(self, doc):
         """Cover recent repaints without scanning or drawing an entire undo history."""
         from concurrent.futures import ThreadPoolExecutor
@@ -295,7 +360,7 @@ class Views:
             node.adjustment for node in state.nodes.values()
         )
 
-    def _binding(self, state):
+    def _binding(self, state, head=None):
         # Match complete, immutable revisions, never a partial timeline slice.
         cached = self.checked.get(id(state))
         if cached is not None and cached[0] is state:
@@ -307,6 +372,10 @@ class Views:
             final = self.source.nodes.get(key)
             if key in self.tracks and _prefix(node.blocks, final.blocks):
                 tracks[key] = self.tracks[key]
+                continue
+            edits = self.edits.get(key)
+            if edits and _prefix(node.blocks, edits.blocks):
+                tracks[key] = edits
                 continue
             stored = (pair for (_, layer), pair in self.archived.items() if layer == key)
             for blocks, track in chain(stored, self.variants.get(key, ())):
@@ -320,26 +389,34 @@ class Views:
                 if final and _prefix(node.blocks, final.blocks):
                     # Already attempted when opening this document.
                     continue
-                if self.used + 12 * node.count > MAX_TRACK_BYTES:
+                # One trace of a later append also covers every verified prefix.
+                # Sampling an older revision must never show a future mark.
+                target = node
+                if head is not None and head.size == state.size:
+                    latest = head.nodes.get(key)
+                    if latest and latest.count > node.count and _prefix(node.blocks, latest.blocks):
+                        target = latest
+                if self.used + 12 * target.count > MAX_TRACK_BYTES:
                     continue
-                raw, track, cost = self._capture(renderer, node)
+                raw, track, cost = self._capture(renderer, target, needed=target is node)
                 if track is None:
-                    renderer._retain(key, tuple(node.blocks), raw)
+                    if target is node:
+                        renderer._retain(key, tuple(node.blocks), raw)
                 else:
                     self.extra += cost
                     tracks[key] = track
-                    self.variants.setdefault(key, []).append((tuple(node.blocks), track))
+                    self.variants.setdefault(key, []).append((tuple(target.blocks), track))
         if len(self.checked) >= 128:
             self.checked.clear()
         self.checked[id(state)] = (state, tracks)
         return tracks
 
-    def render(self, state, *, origin=None):
+    def render(self, state, *, origin=None, head=None):
         if state is self.source and self.terminal is not None:
             return self.terminal.copy()
         if self.viewport is None:
             self.viewport = _Viewport(self.size)
-        self.viewport.tracks = self._binding(origin or state)
+        self.viewport.tracks = self._binding(origin or state, head)
         view = self.viewport.fit_masks(state)
         surface = self.viewport.compose(view, view.roots[-1] if view.roots else None)
         return Image.frombytes("RGBA", self.size, surface.read((0, 0, *self.size), False, True))
@@ -357,6 +434,6 @@ class Views:
             index == timeline.count and (state is not self.source or self.terminal is None)
         ):
             return timeline.frame(index)
-        image = self.render(state, origin=origin)
+        image = self.render(state, origin=origin, head=timeline.parts[-1].state)
         image.info.update(focus=op.bbox if op else None, extent=state.size)
         return timeline.mark_label(op), image

@@ -438,7 +438,10 @@ class Session:
             else:
                 raise ValueError("不支持这项编辑")
         self.trial = None
-        return self.display(box, paint=paint, parent=body["base"]) | {"select": select}
+        result = self.display(box, paint=paint, parent=body["base"])
+        if self.views and action in ("stroke", "erase"):
+            self.views.remember_edit(doc, layer)
+        return result | {"select": select}
 
     def version_page(self, body):
         doc = self.doc
@@ -1149,7 +1152,7 @@ class Studio:
             if s.views and body.get("viewport") is True:
                 state = s.doc._history[body["revision"]].state
                 if s.views.supports(state):
-                    return {"image": s.views.render(state)}
+                    return {"image": s.views.render(state, head=s.doc._state)}
             return {"image": s.doc.image(revision=body["revision"], max_side=1152)}
         raise ValueError("未知的编辑请求")
 
