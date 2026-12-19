@@ -196,7 +196,7 @@ def _capture(doc, status, *, failed_base=None, appended=False):
                 # Only _add takes this path. A structural edit, mask or property
                 # change always captures a fresh baseline before the next stroke.
                 nodes = previous.nodes | {layer: doc._state.nodes[layer].clone()}
-                state = State(previous.roots, nodes, previous.active, previous.tags)
+                state = replace(previous, nodes=nodes)
             else:
                 state = doc._state.clone()
             doc._live_preview = state
@@ -239,7 +239,7 @@ def _capture(doc, status, *, failed_base=None, appended=False):
         doc._doc_id,
         0,
         state,
-        doc._renderer.size,
+        (*state.size, doc._renderer.size[2]),
         revision,
         status,
         str(label)[:120],

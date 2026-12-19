@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from collections.abc import Iterable
 from itertools import chain, groupby
+from operator import attrgetter
 
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
@@ -54,7 +55,11 @@ def paste_raster(s, op):
     if not det:
         raise ValueError("singular raster transform")
     inverse = (q / det, -p / det, (p * y - q * x) / det, -v / det, u / det, (v * x - u * y) / det)
-    s.affine(op.data, (w, h), op.bbox, inverse, replace, op.lock)
+    box = op.bbox
+    if op.frame:
+        dx, dy = op.frame[:2]
+        box = (box[0] - dx, box[1] - dy, box[2] - dx, box[3] - dy)
+    s.affine(op.data, (w, h), box, inverse, replace, op.lock)
 
 
 def pages(blocks):
@@ -92,6 +97,13 @@ class Renderer:
         self.stats = {}
         self.reset_stats()
 
+    def for_size(self, size):
+        if size == self.size[:2]:
+            return self
+        return type(self)(
+            *size, self.size[2], parallel=self.parallel, cache_mb=self.budget / (1024**2)
+        )
+
     def reset_stats(self):
         self.stats = {
             "full": 0,
@@ -117,6 +129,23 @@ class Renderer:
         return tiles * self.size[2] ** 2 * 16
 
     def _paint(self, s, ops: Iterable[Op]):
+        # A border change is a window onto the original paper. Run adjacent
+        # marks there together so grain, offscreen wet pickup and filters keep
+        # their exact context. Only blit overlapping linear pixels, never flatten.
+        for frame, run in groupby(ops, attrgetter("frame")):
+            if frame is None:
+                self._paint_run(s, run, self.full)
+                continue
+            x, y, width, height = frame
+            if x >= self.size[0] or y >= self.size[1] or x + width <= 0 or y + height <= 0:
+                continue
+            paper = Surface(width, height, self.size[2])
+            if s.tile_count():
+                paper.blit(s, -x, -y)
+            self._paint_run(paper, run, (0, 0, width, height))
+            s.blit(paper, x, y)
+
+    def _paint_run(self, s, ops, full):
         for (kind, brush, lock, _), group in groupby(ops, key=_draw_key):
             if kind == "stroke":
                 marks = list(group)
@@ -148,7 +177,7 @@ class Renderer:
                 elif kind == "raster":
                     paste_raster(s, op)
                 elif kind == "filter":
-                    apply_filter(s, self.full, op.args, self.parallel)
+                    apply_filter(s, full, op.args, self.parallel)
                 else:
                     raise ValueError(f"unknown operation: {kind}")
                 if old is not None:

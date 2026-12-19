@@ -186,3 +186,19 @@
 .followMap i { position:absolute;border-radius:100%;width:6px;height:6px;transform:translate(-50%,-50%);background:var(--accent);box-shadow:0 0 0 1px var(--panel) }
 .followLocation { margin-left:auto;color:var(--soft);font-variant-numeric:tabular-nums;font-size:11px }
 .followPanel canvas.checker { display:block;width:100%;height:auto;box-shadow:none;pointer-events:none }
+
+.resizePreview { margin:14px 0 6px; border-radius:5px; overflow:hidden; background:repeating-conic-gradient(var(--field) 0 25%,var(--panel) 0 50%) 0 0/16px 16px }
+.resizePreview canvas { display:block; width:100%; height:auto }
+.resizeSummary, .resizeAlign { display:flex; justify-content:space-between; align-items:center }
+.resizeSummary { font-size:12px; color:var(--soft); font-variant-numeric:tabular-nums }
+.resizeForm .row { gap:16px }
+.resizeForm label.lockRatio { display:flex; align-items:center; gap:7px; width:max-content; color:var(--text) }
+.resizeForm label.lockRatio input { width:auto; margin:0 }
+.resizeAlign { margin-top:16px }
+.resizeAlign strong { font-size:13px; font-weight:500 }
+.resizeForm p { margin:5px 0; font-size:12px; color:var(--soft) }
+.resizeForm .anchors { display:grid; grid-template-columns:repeat(3,29px); gap:2px }
+.anchors button { display:grid; place-items:center; height:29px; border:1px solid var(--outline); border-radius:4px; color:var(--soft); font-size:14px }
+.anchors button[aria-pressed=true] { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,transparent); border-color:var(--accent) }
+#resizeNote { margin-top:14px }
+#resizeNote.warning { color:var(--text) }

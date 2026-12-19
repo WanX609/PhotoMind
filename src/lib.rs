@@ -74,6 +74,10 @@ impl Surface {
         }
         Ok(out)
     }
+    /// Copy a translated paper region without an 8-bit or colour-space round trip.
+    fn blit(&mut self, py: Python<'_>, src: &Surface, dx: i32, dy: i32) {
+        py.allow_threads(|| self.translated_copy(src, dx as i64, dy as i64));
+    }
     fn tile_count(&self) -> usize {
         self.allocated()
     }

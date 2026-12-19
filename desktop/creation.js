@@ -220,7 +220,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   if(a==='taskInfo'||a==='handoff'&&p.running){showDetails(p);return true}
   if(a==='agentContinue'){dialog.close();offer(p,true);return true}
   if(a==='agentRecovery'){send(a,p).catch(warn);return true}
-  if(p.running&&['undo','redo','play','export','save','saveAs','paintPanel','handoff','mirror','gray',
+  if(p.running&&['resize','sizeMenu','applySize','undo','redo','play','export','save','saveAs','paintPanel','handoff','mirror','gray',
    'add','cut','placeText','duplicate','delete','name','eye','lock','toolShelf','library','bar'].includes(a)){
    toast('创作期间可以查看画面或补充要求，停止后可编辑。');return true
   }

@@ -106,7 +106,13 @@ def look(canvas, *boxes, size=384, grid=0, since=None, mode="color"):
     previous = source.snapshot(revision=revision) if since is not None else None
     current = canvas.snapshot()
     panels = [(current, full, "Full")]
-    if previous is not None:
+    if previous is not None and previous.size != current.size:
+        report.update(
+            since=revision, changes={"resized": [previous.size, current.size], "count": None}
+        )
+        panels = [(previous, _box(None, previous.size), "Before"), (current, full, "Resized")]
+        panels.extend((current, box, str(i)) for i, box in enumerate(details, 1))
+    elif previous is not None:
         delta, rects = previous._compare(current, full, details=not details)
         report.update(since=revision, changes=delta)
         if not details:

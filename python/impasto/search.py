@@ -140,7 +140,7 @@ def find_marks(
                         if since is not None and op == old.get(op.id):
                             continue
                         if lighting:
-                            x, y = op.args[0]
+                            x, y = op.canvas_args()[0]
                             if not box[0] <= x < box[2] or not box[1] <= y < box[3]:
                                 continue
                         tip = op.brush
@@ -182,7 +182,7 @@ def find_marks(
                                 round(diameter, 3) if tip else None,
                                 mark_shape,
                             )
-                            + (op.args[:2] if lighting else ()),
+                            + (op.canvas_args()[:2] if lighting else ()),
                         )
 
     page = list(islice(candidates(), offset, offset + limit + 1))

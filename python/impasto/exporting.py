@@ -45,8 +45,8 @@ class Plan:
         self.matte = color(background) if background is not None else None
         if self.matte and self.matte[3] != 255:
             raise ValueError("JPEG background must be opaque")
-        self.size = doc.size
-        self.renderer = doc._renderer
+        self.size = doc._size_at(revision)
+        self.renderer = doc._renderer.for_size(self.size)
         if layer is not None:
             layer = doc.layer_id(layer, revision=revision)
         self.layer = layer
@@ -59,6 +59,7 @@ class Plan:
         self.merged = {}
         self.revision = doc.version if revision is None else revision
         self.source = doc._history[self.revision].state
+        self.ppi = self.source.ppi
         self.tree = self.source.clone()
         self._image = None
         if layer is not None:
@@ -69,6 +70,7 @@ class Plan:
         self.report = {
             "format": fmt,
             "size": self.size,
+            "ppi": self.ppi,
             "revision": self.revision,
             "layer": layer,
             "depth": 16 if self.linear else 8,
@@ -252,13 +254,15 @@ class Plan:
         if self.fmt == "JPEG":
             if self.matte:
                 im = Image.alpha_composite(Image.new("RGBA", self.size, self.matte), im)
-            im.convert("RGB").save(file, "JPEG", quality=quality, subsampling=0)
+            im.convert("RGB").save(
+                file, "JPEG", quality=quality, subsampling=0, dpi=(self.ppi, self.ppi)
+            )
         elif self.fmt == "WEBP":
             im.save(file, "WEBP", lossless=True, exact=True, method=4)
         elif self.fmt == "TIFF":
-            im.save(file, "TIFF", compression="tiff_deflate")
+            im.save(file, "TIFF", compression="tiff_deflate", dpi=(self.ppi, self.ppi))
         else:
-            im.save(file, "PNG")
+            im.save(file, "PNG", dpi=(self.ppi, self.ppi))
 
 
 def _png(im):
@@ -352,7 +356,11 @@ def deliver(doc, folder, *, policy="strict", proof=False, psd_depth=None):
     names = {ext: f"{target.name}.{ext}" for ext in ("psd", "png", "impasto")}
     try:
         publish(stage / names["psd"], lambda f: plan.write(f, 95), False)
-        publish(stage / names["png"], lambda f: plan.composite().save(f, "PNG"), False)
+        publish(
+            stage / names["png"],
+            lambda f: plan.composite().save(f, "PNG", dpi=(plan.ppi, plan.ppi)),
+            False,
+        )
         snapshot = doc.draft()
         snapshot._choices = doc._choices.copy()
         save(snapshot, stage / names["impasto"])

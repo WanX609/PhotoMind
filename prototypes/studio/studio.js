@@ -25,7 +25,7 @@ const presets={
  auto:['自动',1600,1000],hd:['高清 · 16:9',1920,1080],qhd:['QHD · 16:9',2560,1440],
  '4k':['4K · 16:9',3840,2160],square:['方形 · 1:1',2048,2048],small:['方形 · 1:1',1080,1080],
  portrait:['竖幅 · 3:4',2400,3200],landscape:['横幅 · 4:3',3200,2400],
- wallpaper:['手机壁纸 · 9:16',1440,2560],a4:['A4 · 300 ppi 等效',2480,3508]
+ wallpaper:['手机壁纸 · 9:16',1440,2560],a4:['A4 · 300 ppi',2480,3508]
 }
 const sizes=Object.values(presets)
 function canvasSize(p){return p.customSize||sizes[p.ratio||0]}
@@ -258,16 +258,21 @@ function blank(choose=false){
  modal(choose?'画布尺寸':'新建画布',(choose?'':input('title','工程名称','未命名工程','text','autofocus maxlength="70"'))+
  `<label>预设<select id="canvasPreset"><option value="">自定义</option>${options.map(([name,x,y],i)=>`<option value="${i}">${name}　${x} × ${y}</option>`).join('')}</select></label>
  <div class="row" style="align-items:end">${input('width','宽度 · px',w,'number','min="1" max="8192"')}<button id="rotateSize" type="button" aria-label="交换宽高" title="交换宽高" style="height:40px">⇄</button>${input('height','高度 · px',h,'number','min="1" max="8192"')}</div>`+
+ (choose||!desktop?'':input('newPpi','打印分辨率 · 像素/英寸',w===2480&&h===3508?300:72,'number','min="1" max="12000"'))+
  (choose?'':'<label>背景<select id="base"><option>白色</option><option>透明</option><option>黑色</option></select></label>')+
  '<p id="warning" aria-live="polite"></p>',choose?ok('useSize','使用尺寸'):ok('create','创建画布'))
  const x=$('#width'),y=$('#height'),preset=$('#canvasPreset')
  function sync(){
   const a=+x.value,b=+y.value,allowed=valid(a,b)
   preset.selectedIndex=1+options.findIndex(([,u,v])=>a===u&&b===v)
-  dialog.querySelector('.primary').disabled=!allowed
+  const unit=$('#newPpi')
+  const badPpi=unit&&(!Number.isInteger(+unit.value)||+unit.value<1||+unit.value>12000)
+  dialog.querySelector('.primary').disabled=!allowed||badPpi
+  if(badPpi){$('#warning').textContent='打印分辨率需为 1–12000 整数。';return}
   $('#warning').textContent=allowed?`${(a*b/1e6).toFixed(2)} MP　·　单层像素约 ${(a*b*4/1048576).toFixed(1)} MiB（RGBA 8 位）`:'单边需为 1–8192 整数像素，合计不超过 1600 万像素。'
  }
- preset.onchange=()=>{if(preset.value===''){x.select();return}const [,a,b]=options[+preset.value];x.value=a;y.value=b;sync()}
+ preset.onchange=()=>{if(preset.value===''){x.select();return}const [,a,b]=options[+preset.value];x.value=a;y.value=b;if($('#newPpi'))$('#newPpi').value=a===2480&&b===3508?300:72;sync()}
+ if($('#newPpi'))$('#newPpi').oninput=sync
  $('#rotateSize').onclick=()=>{[x.value,y.value]=[y.value,x.value];sync()}
  x.oninput=y.oninput=sync
  sync();(choose?x:$('#title')).select()
@@ -306,11 +311,11 @@ async function openSample(i,brief=''){
  }catch{tabs.splice(tabs.indexOf(p),1);toast('工程未能读取')}
 }
 function valid(w,h){return Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w<=8192&&h<=8192&&w*h<=16000000}
-function create(name,w,h,color,brief=''){
+function create(name,w,h,color,brief='',ppi=(w===2480&&h===3508||w===3508&&h===2480)?300:72){
  if(!valid(w,h)){if(dialog.open)$('#warning').textContent='请检查尺寸。单边 1–8192 px，总计不超过 1600 万像素。';else toast('画布尺寸过大或不合法');return}
  save('lastCanvas',w+'x'+h)
  dialog.close()
- if(desktop)return desktop.create(name,w,h,color,brief)
+ if(desktop)return desktop.create(name,w,h,color,brief,ppi)
  const p=targetTab(),layers=[]
  if(color!=='透明'){
   const c=surface(w,h),ctx=c.getContext('2d')
@@ -529,11 +534,11 @@ function renderStatus(){
  if(!bar||!p.layers)return
  if(!bar.firstElementChild)bar.innerHTML=btn('out','minus','缩小','square',14)+`<button data-act="zoomMenu" aria-label="缩放比例"></button>`+
  btn('in','plus','放大','square',14)+btn('fit','fit','适应屏幕  Ctrl 0','square',15)+
- `<div class="line"></div><span id="docSize"></span><i class="line miniHide"></i><span class="miniHide">RGB / 8</span>
+ `<div class="line"></div>${p.native?'<button id="docSize" data-act="sizeMenu" title="调整图像或画布大小"></button>':'<span id="docSize"></span>'}<i class="line miniHide"></i><span class="miniHide">sRGB</span>
  <i class="spacer"></i><span id="xy"></span><i class="spacer"></i><span id="docStatus"></span>
  <i class="line"></i>
  ${btn('bar','terminal','指令栏','square',15)}${btn('focus','expand','专注模式  Tab','square',14)}`
- const size=`${p.w} × ${p.h} px`,info=p.native?desktop.status(p):p.index+1+' / '+p.history.length+' · 本次编辑'
+ const size=`${p.w} × ${p.h} px`+(p.native?'　'+p.ppi+' ppi':''),info=p.native?desktop.status(p):p.index+1+' / '+p.history.length+' · 本次编辑'
  if($('#docSize').textContent!==size)$('#docSize').textContent=size
  if(bar.lastInfo!==info){$('#docStatus').innerHTML=info;bar.lastInfo=info}
 }
@@ -1260,7 +1265,7 @@ function run(action,el){
   case 'grid':case 'list':list=a==='list';home();break
   case 'open':case 'attach':$('#file').click();break
   case 'blank':blank();break
-  case 'create':create($('#title').value.trim(),+$('#width').value,+$('#height').value,$('#base').value);break
+  case 'create':create($('#title').value.trim(),+$('#width').value,+$('#height').value,$('#base').value,'',+$('#newPpi')?.value||72);break
   case 'sample':openSample(+arg);break
   case 'ratio':menu(el,sizes.map(([s,w,h],i)=>item('ratioSet:'+i,'ratio',s,!p.customSize&&p.ratio===i?icon('check',14):i?`<small>${w} × ${h}</small>`:'')).join('')+'<hr>'+item('customSize','canvas','自定义尺寸…'));break
   case 'ratioSet':p.customSize=null;p.ratio=+arg;home();break
@@ -1433,6 +1438,7 @@ document.addEventListener('keydown',e=>{
  if(ctrl&&k==='s'&&current.layers){e.preventDefault();run(current.native?(e.shiftKey?'saveAs':'save'):'export');return}
  if(desktop&&ctrl&&k==='w'){e.preventDefault();closeTab(current.id);return}
  if(!current.layers||['INPUT','SELECT','TEXTAREA'].includes(tag)||pop.matches(':popover-open'))return
+ if(ctrl&&e.altKey&&current.native&&['i','c'].includes(k)){e.preventDefault();run('resize:'+(k==='i'?'image':'canvas'));return}
  if(k==='alt'){altHeld=true;$('#viewport').updateCursor();return}
  if(e.altKey)return
  if(k==='tab'&&(e.shiftKey||tag==='BUTTON'))return

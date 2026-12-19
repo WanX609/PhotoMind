@@ -78,6 +78,7 @@ ACTIONS = PORTABLE | frozenset(
         "update",
         "transform",
         "transform_layer",
+        "resize",
         "push",
         "mesh",
         "tune",
@@ -144,6 +145,7 @@ def reference(*topics, root=None):
             if name == "canvas":
                 details[name] = {
                     "presets": dict(CANVAS_PRESETS),
+                    "resize": 'apply [{"op":"resize","width":2400}] scales image. mode="canvas" keeps geometry. anchor defaults to center. ppi alone changes print size.',
                     "units": "px",
                     "desktop": {"max_side": 8192, "max_pixels": 16_000_000},
                     "create": "preset OR width,height. Transparent by default. For background use fill as first action.",
@@ -574,25 +576,29 @@ class Workspace:
         # Validate and render before publishing. A bad crop must not commit an edit.
         meta, png = Workspace._preview(doc, box, None)
         result = {"revision": doc.version, "frame": meta["frame"], "png": png}
-        for field in ("refs", "batch", "changes"):
+        for field in ("refs", "batch", "changes", "size", "ppi"):
             if receipt.get(field):
                 result[field] = receipt[field]
         doc.save(path)
         return result
 
-    def create(self, project, width=None, height=None, actions=None, *, box=None, preset=None):
+    def create(
+        self, project, width=None, height=None, actions=None, *, box=None, preset=None, ppi=None
+    ):
         if preset is not None:
             if width is not None or height is not None:
                 raise ValueError("choose preset or explicit dimensions, not both")
             if not isinstance(preset, str) or preset.lower() not in CANVAS_PRESETS:
                 raise ValueError("unknown preset, see reference canvas")
             width, height = CANVAS_PRESETS[preset.lower()]
+            if preset.lower() == "a4" and ppi is None:
+                ppi = 300
         if (
             isinstance(project, str)
             and project.startswith("techniques/")
             and project.endswith(".json")
         ):
-            if width is not None or height is not None or box is not None:
+            if width is not None or height is not None or box is not None or ppi is not None:
                 raise ValueError("omit canvas dimensions and box for a technique")
             name = project[len("techniques/") : -5]
             if isinstance(actions, dict) and "from" in actions:
@@ -621,7 +627,7 @@ class Workspace:
         path = self.path(project)
         if type(width) is not int or type(height) is not int:
             raise ValueError("width and height must be integer pixels")
-        doc = Canvas(width, height)
+        doc = Canvas(width, height, ppi=72 if ppi is None else ppi)
         doc._live_path = path
         doc._live_source = self._source
         receipt = {}
@@ -754,7 +760,6 @@ class Workspace:
     def review(self, project, revisions=None, *, box=None, size=320):
         """Return one strip with a reusable local coordinate frame per panel."""
         doc = self.open(project)
-        area = _box(box, doc.size)
         if revisions is None:
             revisions = doc._review_order()
         if not isinstance(revisions, list) or not 2 <= len(revisions) <= 6:
@@ -762,12 +767,8 @@ class Workspace:
         versions = [doc.version if v == "HEAD" else v for v in revisions]
         for v in versions:
             _revision(v)
-        strip = doc.review_versions(versions, box=area, max_side=size)
-        w = (strip.width + 4) // len(versions) - 4
-        panels = [
-            {"left": i * (w + 4), "frame": {"revision": v, "box": area, "size": (w, strip.height)}}
-            for i, v in enumerate(versions)
-        ]
+        strip = doc.review_versions(versions, box=box, max_side=size)
+        panels = strip.info["panels"]
         data = io.BytesIO()
         strip.save(data, "PNG", compress_level=3)
         return {"head": doc.version, "panels": panels}, data.getvalue()
@@ -776,7 +777,7 @@ class Workspace:
     def _preview(doc, box, size, layer=None, revision=None, without=None, only=None):
         if size is not None and (type(size) is not int or not 1 <= size <= 4096):
             raise ValueError("preview size must be 1..4096")
-        box = _box(box, doc.size)
+        box = _box(box, doc._size_at(revision))
         longest = max(box[2] - box[0], box[3] - box[1])
         view = doc._view(
             box,
@@ -795,7 +796,7 @@ class Workspace:
             "head": doc.version,
             "frame": frame,
             "layer": layer,
-            "canvas": doc.size,
+            "canvas": doc._size_at(revision),
             "scale": view.scale,
             **({"only": only} if only is not None else {}),
             "without": without or [],
@@ -864,7 +865,7 @@ class Workspace:
         meta = {"revision": doc.version, "boxes": report["boxes"], "mode": mode}
         if since is not None:
             meta.update(since=since, changes=report["changes"])
-            if skip_unchanged and not report["changes"]["count"]:
+            if skip_unchanged and report["changes"]["count"] == 0:
                 meta["unchanged"] = True
                 return meta, None
         sheet.save(data, "PNG", compress_level=3)
@@ -933,13 +934,17 @@ class Workspace:
             return self._trials(
                 doc, base, actions["choices"], label, box, 384 if size is None else size
             )
-        box = _box(box, doc.size)
         before = doc.snapshot()
         receipt = self._apply(doc, base, actions, label, batch)
-        delta = before.changes(doc.snapshot(), within=box)
+        box = _box(box, doc.size)
+        delta = (
+            before.changes(doc.snapshot(), within=box)
+            if before.size == doc.size
+            else {"resized": [before.size, doc.size], "count": None}
+        )
         metadata, png = self._preview(doc, box, size)
         # The image depicts a proposal. Its coordinates refer to the persisted base.
-        metadata["frame"]["revision"] = base
+        metadata["frame"]["revision"] = base if before.size == doc.size else doc.version
         metadata.update(
             revision=base,
             head=base,
@@ -1001,7 +1006,12 @@ class Workspace:
         # Reject a bad guard or crop before running a potentially large paint pass.
         if within is not None:
             within = _box(within, doc.size)
-        if box is not None:
+        # A resize can explicitly request a preview of newly exposed pixels.
+        # _save_crop always checks the final dimensions before touching disk.
+        if box is not None and not (
+            isinstance(actions, list)
+            and any(isinstance(a, dict) and a.get("op") == "resize" for a in actions)
+        ):
             box = _box(box, doc.size)
         result = self._apply(doc, base, actions, label, batch)
         if result.get("batch", {}).get("replayed"):
@@ -1016,6 +1026,8 @@ class Workspace:
 
     def _publish_edit(self, doc, path, base, result, within, feedback, box, trial=None):
         if within is not None:
+            if doc._size_at(base) != doc.size:
+                raise ConflictError("resizing changes the canvas outside any region guard")
             if trial:
                 within = _box(within, doc.size)
             if trial and within == trial.box:
@@ -1060,6 +1072,8 @@ class Workspace:
                 "revision": handle.revision,
                 "replayed": handle.replayed,
             }
+        if doc._size_at(base) != doc.size or doc._history[base].state.ppi != doc.ppi:
+            result.update(size=doc.size, ppi=doc.ppi)
         return {"revision": doc.version, "active": doc.active, **result}
 
     def history(self, project, *, limit=32):

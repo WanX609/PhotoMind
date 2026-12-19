@@ -61,7 +61,19 @@ def compare(canvas, choices, box, size, keep, label):
         if not title.isascii() or draw.textlength(title) > step - 12:
             title = f"#{index}"
         draw.text((x + 3, y + 4), title, fill="#e5edf8")
-        sheet.paste(snapshot._scaled(area, (w, h)), (x + (step - 6 - w) // 2, y + 23))
+        visible = _box(box, snapshot.size)
+        ratio = min(w / (visible[2] - visible[0]), h / (visible[3] - visible[1]))
+        pw, ph = (
+            (w, h)
+            if visible == area
+            else (
+                max(1, round((visible[2] - visible[0]) * ratio)),
+                max(1, round((visible[3] - visible[1]) * ratio)),
+            )
+        )
+        sheet.paste(
+            snapshot._scaled(visible, (pw, ph)), (x + (step - 6 - pw) // 2, y + 23 + (h - ph) // 2)
+        )
 
     panel(0, "Original", canvas.snapshot())
     d = canvas.draft()
@@ -82,7 +94,10 @@ def compare(canvas, choices, box, size, keep, label):
 def select(canvas, candidate, choice):
     """Select a single direct child. Branches already present in the source aren't trials."""
     change = candidate._history[candidate.version]
-    if candidate.size != canvas.size or change.parent != canvas.version:
+    if (
+        change.parent != canvas.version
+        or candidate._history[change.parent].state.size != canvas.size
+    ):
         raise ConflictError(
             "trial is not a direct edit of the current revision. "
             "To switch saved choices pass replace=the previous choice name."
@@ -128,10 +143,20 @@ def switch(canvas, candidate, previous, choice):
     ancestor = canvas._history[canvas.version].parent
     while ancestor is not None and ancestor != prior.parent:
         ancestor = canvas._history[ancestor].parent
-    if ancestor is None or candidate.size != canvas.size:
+    if ancestor is None:
         raise ConflictError("trial base is not an ancestor of the current revision")
 
     old, new, live = prior.state, target.state, canvas._state
+    if old.size != live.size or old.ppi != live.ppi:
+        raise ConflictError("canvas settings changed after this trial")
+    if old.size != new.size:
+        if (
+            live.roots != old.roots
+            or live.tags != old.tags
+            or any(not node.matches(live.nodes.get(key)) for key, node in old.nodes.items())
+        ):
+            raise ConflictError("switch canvas size before making further edits")
+        return target.label, new.clone()
     # Only accept independent later roots above the entire original stack. A new
     # clipping layer might silently end up clipped to a different base.
     n = len(old.roots)

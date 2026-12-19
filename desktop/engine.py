@@ -62,7 +62,16 @@ def _decode(source):
 
 def _from_image(image, label="原图"):
     _dimensions(*image.size)
-    doc = Canvas(*image.size, cache_mb=BUDGET)
+    dpi = image.info.get("dpi")
+    ppi = 72
+    if (
+        isinstance(dpi, (tuple, list))
+        and dpi
+        and isinstance(dpi[0], (int, float))
+        and 1 <= dpi[0] <= 12000
+    ):
+        ppi = round(dpi[0])
+    doc = Canvas(*image.size, cache_mb=BUDGET, ppi=ppi)
     with doc.edit("打开图像"):
         doc.configure(name=label)
         doc.write(np.asarray(image.convert("RGBA")))
@@ -125,7 +134,7 @@ def _from_path(path):
 def _new(body):
     w, h = body["width"], body["height"]
     _dimensions(w, h)
-    doc = Canvas(w, h, cache_mb=BUDGET)
+    doc = Canvas(w, h, cache_mb=BUDGET, ppi=body.get("ppi", 72))
     with doc.edit("新建画布"):
         if body.get("background"):
             doc.configure(name="背景")
@@ -236,6 +245,7 @@ class Session:
                     node["pen"] = last.id
         return {
             "size": doc.size,
+            "ppi": doc.ppi,
             "layers": layers,
             "active": doc.active,
             **history,
@@ -287,6 +297,15 @@ class Session:
                         getattr(doc, action)(layer=layer, **args)
                         count = 1
                 box = _bounds(doc, layer, count)
+            elif action == "resize":
+                _dimensions(args.get("width", doc.width), args.get("height", doc.height))
+                before = doc.size
+                doc.resize(**args)
+                _dimensions(*doc.size)
+                if before != doc.size:
+                    self.thumbs.clear()
+                else:
+                    paint = False
             elif action == "configure":
                 doc.configure(layer, **args)
                 paint = not set(args) <= {"locked", "name"}
@@ -335,6 +354,10 @@ class Session:
         doc = self.doc
         key = body["revision"]
         ids = branch(doc)
+        if key in doc._history:
+            _dimensions(*doc._size_at(key))
+            if doc._size_at(key) != doc.size:
+                self.thumbs.clear()
         if key in ids:
             while doc.version != key:
                 doc.undo()
@@ -507,6 +530,7 @@ class Studio:
                 return {"changed": False}
             # Render and validate before attempting a guarded save. If another
             # writer won, both its file and the detached candidate stay intact.
+            _dimensions(*candidate.size)
             next_session = s.updated(candidate)
             data = next_session.display()
             candidate.save(s.path)

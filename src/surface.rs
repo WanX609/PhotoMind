@@ -101,6 +101,43 @@ impl Surface {
             rect.3.min(self.clip.3),
         )
     }
+    /// Replace only the overlapping area, respecting the destination damage clip.
+    /// Walk the two tile grids together so untouched transparent tiles stay sparse.
+    pub fn translated_copy(&mut self, src: &Self, dx: i64, dy: i64) {
+        let (left, top, right, bottom) = self.bounds((
+            dx.max(0) as usize,
+            dy.max(0) as usize,
+            (dx + src.w as i64).max(0) as usize,
+            (dy + src.h as i64).max(0) as usize,
+        ));
+        if right <= left || bottom <= top {
+            return;
+        }
+        let (t, u) = (self.side, src.side);
+        for y in top..bottom {
+            let sy = (y as i64 - dy) as usize;
+            let mut x = left;
+            while x < right {
+                let sx = (x as i64 - dx) as usize;
+                let len = (right - x).min(t - x % t).min(u - sx % u);
+                let from = &src.tiles[(sy / u) * src.cols + sx / u];
+                let to = &mut self.tiles[(y / t) * self.cols + x / t];
+                if from.is_some() || to.is_some() {
+                    let dst = Arc::make_mut(to.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])));
+                    let start = (y % t) * t + x % t;
+                    let out = &mut dst[start..start + len];
+                    if let Some(tile) = from {
+                        let k = (sy % u) * u + sx % u;
+                        out.copy_from_slice(&tile[k..k + len]);
+                    } else {
+                        out.fill(CLEAR);
+                    }
+                }
+                x += len;
+            }
+        }
+    }
+
     /// Copy a clipped stroke patch without allocating or detaching canvas tiles.
     pub fn capture(&self, (x0, y0, x1, y1): Rect, scratch: &mut Vec<Pixel>) {
         let t = self.side;

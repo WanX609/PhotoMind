@@ -17,9 +17,9 @@ from dataclasses import fields
 from hashlib import sha256
 from pathlib import Path
 
-from ._native import ENGINE_VERSION
+from ._native import ENGINE_VERSION, Surface
 from .brush import MODES, Brush
-from .document import ConflictError
+from .document import ConflictError, check_ppi
 from .model import HEADER, POINT, STAMP, Block, Layer, Op, Page, Revision, State, uid
 
 APP_ID = 0x494D5031
@@ -73,7 +73,7 @@ def _read_blob(db, key, kind):
 def _resources(entries):
     """Record the stored keys, including those of brushes from older encoders."""
     refs = set()
-    for _, _, _, _, _, brush, selection, asset, _ in entries:
+    for _, _, _, _, _, brush, selection, asset, _, *_ in entries:
         if brush:
             refs.add(("brush", brush))
         if selection is not None:
@@ -142,6 +142,8 @@ class _Writer:
                     n,
                 ]
             )
+            if op.frame:
+                entries[-1].append(op.frame)
             if n:
                 raw.extend(op.data)
         head = _json(entries)
@@ -153,7 +155,7 @@ class _Writer:
         pages = [self.page(page) for page in block.pages]
         return _json([block.id, block.name, block.modified, pages])
 
-    def state(self, state):
+    def state(self, state, original):
         layers = []
         for n in state.nodes.values():
             node = {k: getattr(n, k) for k in LAYER_ATTRS}
@@ -162,7 +164,10 @@ class _Writer:
             node["mask"] = self.asset(n.mask)
             node["blocks"] = [self.ref("block", block, self.encode_block) for block in n.blocks]
             layers.append(self.put("layer", _json(node)))
-        return self.put("state", _json([state.roots, layers, state.active, state.tags]))
+        record = [state.roots, layers, state.active, state.tags]
+        if state.size != original or state.ppi != 72:
+            record.append([*state.size, state.ppi])
+        return self.put("state", _json(record))
 
 
 class ReadCache:
@@ -197,7 +202,9 @@ class ReadCache:
 class _Reader:
     def __init__(self, db, size, reuse=None, resident=None):
         self.db = db
-        self.size = size
+        self.size = self.original = size
+        self.extents = set()
+        self.frames = {}
         self.cache = {}
         self.prior = resident.objects if resident else {}
         self.remaining = resident.budget if resident else 0
@@ -215,12 +222,15 @@ class _Reader:
 
     def get(self, kind, key, decode):
         idx = kind, key
-        if idx not in self.cache:
+        # A mask must validate against each revision's own extent. Keep the
+        # underlying byte assets shared when identical blocks span sizes.
+        cache_key = idx if kind in ("asset", "brush") else (kind, key, self.size)
+        if cache_key not in self.cache:
             if kind == "page" or (self.verified is not None and kind in ("brush", "asset")):
-                self.cache[idx] = self._verified(idx, decode)
+                self.cache[cache_key] = self._verified(idx, decode)
             else:
-                self.cache[idx] = decode(_read_blob(self.db, key, kind))
-        return self.cache[idx]
+                self.cache[cache_key] = decode(_read_blob(self.db, key, kind))
+        return self.cache[cache_key]
 
     def _verified(self, idx, decode):
         kind, key = idx
@@ -235,6 +245,13 @@ class _Reader:
                 _unpack(data, key, kind)
             if kind == "page":
                 self._dependencies(value)
+                if any(t == "asset" for t, _ in value.resources) and any(
+                    op.selection is not None
+                    and len(op.selection)
+                    != (op.frame[2] * op.frame[3] if op.frame else self.size[0] * self.size[1])
+                    for op in value.ops
+                ):
+                    raise ValueError("invalid selection size")
         else:
             raw = _unpack(data, key, kind)
             value = decode(raw)
@@ -274,7 +291,20 @@ class _Reader:
         result = []
         # Consecutive marks typically share a brush. Resolve its stored key once per run.
         previous = brush = None
-        for key, kind, box, args, lock, bkey, sel, asset, n in entries:
+        for key, kind, box, args, lock, bkey, sel, asset, n, *extra in entries:
+            frame = None
+            if extra:
+                if (
+                    len(extra) != 1
+                    or len(extra[0]) != 4
+                    or any(type(v) is not int or abs(v) >= 10_000_000 for v in extra[0])
+                ):
+                    raise ValueError("invalid paper frame")
+                frame = tuple(extra[0])
+                if frame[2:] not in self.extents:
+                    Surface(*frame[2:], 128)
+                    self.extents.add(frame[2:])
+                frame = self.frames.setdefault(frame, frame)
             if bkey != previous:
                 brush = self.get("brush", bkey, Brush.unpack) if bkey else None
                 previous = bkey
@@ -299,8 +329,10 @@ class _Reader:
             else:
                 raise ValueError(f"unknown or invalid operation {kind!r}")
             start += n
-            mask = None if sel is None else self.mask(sel)
-            result.append(Op(key, sys.intern(kind), tuple(box), args, payload, brush, lock, mask))
+            mask = self.asset(sel, frame[2] * frame[3]) if frame else self.mask(sel)
+            result.append(
+                Op(key, sys.intern(kind), tuple(box), args, payload, brush, lock, mask, frame)
+            )
         if start != len(data):
             raise ValueError("trailing page data")
         page = Page(result, digest)
@@ -338,7 +370,20 @@ class _Reader:
         return Layer(**node)
 
     def state(self, key):
-        roots, layers, active, tags = json.loads(_read_blob(self.db, key, "state"))
+        roots, layers, active, tags, *extent = json.loads(_read_blob(self.db, key, "state"))
+        if len(extent) > 1:
+            raise ValueError("invalid canvas record")
+        if extent:
+            width, height, ppi = extent[0]
+            self.size = width, height
+        else:
+            self.size, ppi = self.original, 72
+        check_ppi(ppi)
+        if not all(type(n) is int and n > 0 for n in self.size) or len(self.size) != 2:
+            raise ValueError("invalid canvas size")
+        if self.size not in self.extents:
+            Surface(*self.size, 128)
+            self.extents.add(self.size)
         nodes = {}
         for k in layers:
             layer = self.get("layer", k, self.layer)
@@ -358,7 +403,7 @@ class _Reader:
             or nodes[active].adjustment is not None
         ):
             raise ValueError("incomplete layer graph")
-        return State(roots, nodes, active, {k: tuple(v) for k, v in tags.items()})
+        return State(roots, nodes, active, {k: tuple(v) for k, v in tags.items()}, self.size, ppi)
 
 
 def _metadata(db):
@@ -429,10 +474,11 @@ def _persist(doc, path, token, *, created):
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
             known = {r[0] for r in db.execute("SELECT id FROM revisions")}
             writer = _Writer(db)
+            original = next(iter(doc._history.values())).state.size
             for rev in doc._history.values():
                 if rev.id in known:
                     continue
-                root = writer.state(rev.state)
+                root = writer.state(rev.state, original)
                 if rev.timing:
                     clocks[rev.id] = writer.put("clock", rev.timing)
                 if rev.runs:
@@ -456,6 +502,8 @@ def _persist(doc, path, token, *, created):
                     (rev.id, data, _hash("revision", data)),
                 )
             indices = {"paint_order": orders, "stroke_clock": clocks}
+            if original != doc.size:
+                indices["original_size"] = original
             _publish(db, doc, token, {k: v for k, v in indices.items() if v})
 
 
@@ -531,7 +579,9 @@ def read_continuation(doc, source: Path, target: Path, **options):
     candidate = load(type(doc), target, reuse=doc, **options)
     if (
         doc._doc_id != candidate._doc_id
-        or doc._renderer.size != candidate._renderer.size
+        or doc._renderer.size[2] != candidate._renderer.size[2]
+        or next(iter(doc._history.values())).state.size
+        != next(iter(candidate._history.values())).state.size
         or doc._choices != candidate._choices
     ):
         raise ConflictError("工作副本已被替换，原工程保持不变")
@@ -573,6 +623,7 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
         if resident is not None:
             resident.bind((path, m["doc"], doc._renderer.size))
         reader = _Reader(db, doc.size, reuse, resident)
+        reader.original = tuple(m.get("original_size", doc.size))
         doc._history.clear()
         doc._doc_id = m["doc"]
         clocks = m.get("stroke_clock", {})
@@ -624,6 +675,11 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
 
             doc._choices = load_choices(m["choices"], doc._history)
         doc._head = m["head"]
+        if (
+            doc._history[doc._head].state.size != doc.size
+            or next(iter(doc._history.values())).state.size != reader.original
+        ):
+            raise ValueError("inconsistent canvas size")
         doc._state = doc._history[doc._head].state
         doc._redo = m["redo"]
         prev = doc._head

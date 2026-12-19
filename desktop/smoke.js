@@ -233,6 +233,10 @@
   for(const op of forms){
    await chooseTool(op)
    fits('#toolDetail main',op);fits('#toolDetail footer',op)
+   if(op==='resize'){
+    assert($('#toolDetail [data-tool=imageSize]')&&$('#toolDetail [data-tool=paperSize]'),'shared canvas dialogs')
+    continue
+   }
    if(op==='tune'){
     assert(!$('#toolDetail [data-tool=try]'),'no adjustment available')
     continue
@@ -340,6 +344,32 @@
   shelfClick('try')
   await wait(()=>p.trial&&!p.calculating,'try shared tool')
   act('cancelTrial')
+  step("painted canvas size, print resolution and history")
+  const resizeBase=p.revision
+  const dimension=(selector,value)=>{const field=$(selector);field.value=value;field.dispatchEvent(new Event('input'))}
+  act('toolShelf')
+  await wait(()=>$('#toolDetail .toolTitle'),'canvas in tools')
+  await chooseTool('resize')
+  shelfClick('imageSize')
+  await wait(()=>$('#resizeW'),'open image size from tools')
+  dimension('#resizeW',800)
+  assert(+$('#resizeH').value===500,'constrained image proportions')
+  dimension('#resizePpi',300)
+  fits('.resizeForm')
+  await capture('image-size')
+  act('applySize');await p.queue
+  assert(p.w===800&&p.h===500&&p.ppi===300&&$('#art').width===800,'scaled preview')
+  act('sizeMenu');act('resize:canvas')
+  dimension('#resizeW',8192);dimension('#resizeH',8192)
+  assert(dialog.querySelector('.primary').disabled,'reject oversized resize')
+  dimension('#resizeW',940);dimension('#resizeH',600)
+  $('[data-anchor="bottom-right"]').click()
+  await capture('canvas-size')
+  act('applySize');await p.queue
+  assert(p.w===940&&p.h===600&&p.ppi===300&&!p.rect,'resized canvas')
+  assert($('#art').getContext('2d').getImageData(14,14,1,1).data[3]===0,'extended border should be transparent')
+  act('undo');await p.queue;act('undo');await p.queue
+  assert(p.revision===resizeBase&&p.w===640&&p.h===400&&p.ppi===72,'restore previous extent')
   step("native save")
   act('save');await p.queue
   assert(p.path&&!dirty(p),'native save')

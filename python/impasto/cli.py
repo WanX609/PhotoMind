@@ -61,6 +61,7 @@ def parser():
     create = command("new", "create a transparent project and optionally draw initial actions")
     create.add_argument("width", type=int, nargs="?")
     create.add_argument("height", type=int, nargs="?")
+    create.add_argument("--ppi", type=int, help="print resolution in pixels per inch")
     create.add_argument(
         "--preset", help="instead of width height, e.g. 4k or a4. See reference canvas"
     )

@@ -130,7 +130,7 @@ globalThis.photoMind=(()=>{
   const [pixels,images]=await Promise.all([full,Promise.all(layerImages)])
   if(p.closed){releaseFrame(pixels);return}
   const resized=!p.frame||w!==p.w||h!==p.h
-  if(resized)p.fit=true
+  if(resized){p.fit=true;p.rect=null;p.dx=p.dy=0}
   if(pixels!==p.frame){
    const replace=pixels instanceof HTMLCanvasElement&&!data.box
    if(resized||replace){
@@ -159,7 +159,7 @@ globalThis.photoMind=(()=>{
    data.index=p.index+1
    data.history=p.history
   }
-  Object.assign(p,{w,h,layers,sel:selected.id,path:data.path,index:data.index,history:data.history,
+  Object.assign(p,{w,h,ppi:data.ppi||72,layers,sel:selected.id,path:data.path,index:data.index,history:data.history,
    revision:data.revision,saved:data.saved,initial:data.initial})
  }
  function repaint(p){
@@ -198,8 +198,8 @@ globalThis.photoMind=(()=>{
    printError(e)
   }finally{opening--}
  }
- function create(name,w,h,color,brief){
-  return open('new',{width:w,height:h,background:color==='透明'?null:color==='白色'?'white':'black'},{title:name,brief,submit:!!brief})
+ function create(name,w,h,color,brief,ppi=72){
+  return open('new',{width:w,height:h,ppi,background:color==='透明'?null:color==='白色'?'white':'black'},{title:name,brief,submit:!!brief})
  }
  function openSample(i,brief=''){
   const prior=tabs.find(q=>q.sample===i)
@@ -675,9 +675,77 @@ globalThis.photoMind=(()=>{
   return `<i class="line"></i><button data-act="paintPanel" class="paintButton">${icon('strokes',16)}自动铺笔</button>
    <button data-act="toolShelf" title="工具库  Ctrl K">工具库</button>`
  }
+ function sizeItems(){
+  return item('resize:image','image','图像大小…','<kbd>Ctrl Alt I</kbd>')+
+   item('resize:canvas','canvas','画布大小…','<kbd>Ctrl Alt C</kbd>')
+ }
+ function resizeDialog(p,mode){
+  if(!idle(p)||p.running||p.preparing)return toast('请等本次编辑完成后再调整尺寸。')
+  const scale=mode==='image',title=scale?'图像大小':'画布大小'
+  const anchors=['top-left','top','top-right','left','center','right','bottom-left','bottom','bottom-right']
+  const directions=['左上','上','右上','左','中心','右','左下','下','右下']
+  const numeric=(id,name,value,max=8192)=>input(id,name,value,'number',`min="1" max="${max}" step="1" required`)
+  modal(title,`<section class="resizeForm">
+   <div class="resizePreview"><canvas width="840" height="234"></canvas></div>
+   <div class="resizeSummary"><span>原图　${p.w} × ${p.h} px</span><span id="paperSize"></span></div>
+   <div class="row">${numeric('resizeW','宽度 · px',p.w)}${numeric('resizeH','高度 · px',p.h)}</div>`+
+   (scale?`<label class="lockRatio"><input type="checkbox" id="resizeLock" checked>保持宽高比</label>
+    ${numeric('resizePpi','打印分辨率 · 像素/英寸',p.ppi,12000)}`:
+    `<div class="resizeAlign"><div><strong>定位</strong><p>选择保持不动的位置</p></div>
+     <div class="anchors" role="group" aria-label="画布定位">${anchors.map((a,i)=>`<button type="button" data-anchor="${a}" title="${directions[i]}" aria-label="${directions[i]}" aria-pressed="${i===4}"></button>`).join('')}</div>
+    </div>`)+
+   '<p id="resizeNote" aria-live="polite"></p></section>',ok('applySize','应用'))
+  dialog.dataset.base=p.revision
+  const w=$('#resizeW'),h=$('#resizeH'),ppi=$('#resizePpi'),note=$('#resizeNote')
+  const apply=dialog.querySelector('[data-act=applySize]'),pad=$$('.anchors [data-anchor]')
+  const preview=dialog.querySelector('canvas'),ctx=preview.getContext('2d')
+  let anchor=4
+  function sync(e){
+   if(scale&&$('#resizeLock').checked){
+    if(e?.target===h&&+h.value>0)w.value=Math.max(1,Math.round(+h.value*p.w/p.h))
+    else if((e?.target===w||e?.target===$('#resizeLock'))&&+w.value>0)h.value=Math.max(1,Math.round(+w.value*p.h/p.w))
+   }
+   const width=+w.value,height=+h.value,dpi=scale?+ppi.value:p.ppi
+   const same=width===p.w&&height===p.h
+   const sizeOK=valid(width,height),ppiOK=Number.isInteger(dpi)&&dpi>=1&&dpi<=12000
+   apply.disabled=!sizeOK||!ppiOK||same&&dpi===p.ppi
+   apply.values={mode,width,height,anchor:anchors[anchor],ppi:dpi}
+   note.classList.toggle('warning',!sizeOK||!ppiOK||(!scale&&(width<p.w||height<p.h)))
+   note.textContent=!sizeOK?'单边 1–8192 整数像素，总计不超过 1600 万像素。':!ppiOK?'打印分辨率需为 1–12000 整数。':
+    scale?(same?'只改打印分辨率会保留原图像素。':'按新尺寸重绘笔迹，保留图层和蒙版。'):(width<p.w||height<p.h?'边界外的笔迹将被隐藏，可撤销。':'原画不缩放，空白区域保持透明。')
+   $('#paperSize').textContent=sizeOK&&ppiOK?`${(width*25.4/dpi).toFixed(1)} × ${(height*25.4/dpi).toFixed(1)} mm`:''
+   if(!sizeOK)return
+   const ax=anchor%3,ay=Math.floor(anchor/3)
+   pad.forEach((button,i)=>{
+    const col=i%3-ax,row=Math.floor(i/3)-ay
+    button.setAttribute('aria-pressed',i===anchor)
+    button.textContent=Math.max(Math.abs(col),Math.abs(row))>1?'':['↖','↑','↗','←','●','→','↙','↓','↘'][4+col+row*3]
+   })
+   const oldW=scale?width:p.w,oldH=scale?height:p.h
+   const dx=Math.trunc((width-oldW)*ax/2),dy=Math.trunc((height-oldH)*ay/2)
+   const a=Math.min(0,dx),b=Math.min(0,dy)
+   const spanW=Math.max(width,dx+oldW)-a,spanH=Math.max(height,dy+oldH)-b
+   const z=Math.min((preview.width-32)/spanW,(preview.height-28)/spanH)
+   const x=(preview.width-spanW*z)/2-a*z,y=(preview.height-spanH*z)/2-b*z
+   ctx.clearRect(0,0,preview.width,preview.height)
+   ctx.globalAlpha=.22
+   ctx.drawImage(p.frame,x+dx*z,y+dy*z,oldW*z,oldH*z)
+   ctx.globalAlpha=1
+   ctx.save();ctx.beginPath();ctx.rect(x,y,width*z,height*z);ctx.clip()
+   ctx.clearRect(x,y,width*z,height*z)
+   ctx.drawImage(p.frame,x+dx*z,y+dy*z,oldW*z,oldH*z)
+   ctx.restore()
+   ctx.lineWidth=3;ctx.strokeStyle=getComputedStyle(dialog).getPropertyValue('--accent')
+   ctx.strokeRect(x,y,width*z,height*z)
+  }
+  w.oninput=h.oninput=sync
+  if(ppi){ppi.oninput=sync;$('#resizeLock').onchange=sync}
+  pad.forEach((button,i)=>button.onclick=()=>{anchor=i;sync()})
+  sync();w.select()
+ }
  function menuItems(){
   return item('save','save','保存工程','<kbd>Ctrl S</kbd>')+item('saveAs','copy','另存为…','<kbd>Ctrl Shift S</kbd>')+
-   item('handoff','link','交给 Agent')+'<hr>'
+   item('handoff','link','交给 Agent')+'<hr>'+sizeItems()+'<hr>'
  }
  const layerTitle=l=>`<span style="padding-left:${Math.min(l.depth,4)*10}px">${l.group?icon('folder',14):l.clip?'↳ ':''}${esc(l.name)}</span>`
  const properties=l=>`<div class="row">${l.group?'图层组':l.adjustment?'调整图层':'绘制动作'}<span>${l.group||l.adjustment?'':l.count.toLocaleString('zh-CN')}</span></div>
@@ -951,11 +1019,22 @@ globalThis.photoMind=(()=>{
   if(p.accepting&&!['scale','fit','in','out'].includes(a))return true
   if(a==='cancelTrial'){hidePanel(p);return true}
   if(p.panel&&['side','focus','clear'].includes(a)){hidePanel(p);return true}
-  if(p.panel&&['undo','redo','play','export','save','saveAs','handoff','tool','mirror','gray','add','cut','placeText','duplicate','delete','name'].includes(a)){
+  if(p.panel&&['sizeMenu','resize','applySize','undo','redo','play','export','save','saveAs','handoff','tool','mirror','gray','add','cut','placeText','duplicate','delete','name'].includes(a)){
    toast('请先采用或取消试画');return true
   }
   const target=arg&&p.layers.find(x=>x.id===+arg)
   switch(a){
+   case 'sizeMenu':menu(el,sizeItems());break
+   case 'resize':resizeDialog(p,arg);break
+   case 'applySize':{
+    const btn=dialog.querySelector('[data-act=applySize]')
+    if(btn?.disabled||!btn?.values)break
+    if(p.revision!==dialog.dataset.base){dialog.close();toast('画面已变化，请重新调整尺寸');break}
+    const opt=btn.values
+    dialog.close()
+    edit(p,l,'resize',opt.width===p.w&&opt.height===p.h?'打印分辨率':opt.mode==='canvas'?'画布大小':'图像大小',opt)
+    break
+   }
    case 'paintPanel':showPanel(p);break
    case 'library':browseTools(p,{filter:'saved'});break
    case 'tracePath':

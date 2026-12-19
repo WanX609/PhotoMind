@@ -727,6 +727,29 @@ def test_agent_copy_accepts_only_appended_native_history_and_keeps_saved_cas(des
     assert Canvas.open(work).version == painting.version
 
 
+def test_agent_resize_and_return_to_the_original_canvas_in_studio(desk, tmp_path):
+    src, work = tmp_path / "framed.impasto", tmp_path / "work.impasto"
+    first = paint(desk, "a")
+    ref = desk.sessions["a"].doc.read()
+    call(desk, "save", dest=src)
+    call(desk, "agentDraft", dest=work)
+    draft = Canvas.open(work)
+    draft.resize(249, 173, mode="canvas", ppi=300)
+    draft.save(work)
+    display = call(desk, "agentFinish", dest=work)
+    assert display["size"] == (249, 173) and display["ppi"] == 300
+    np.testing.assert_array_equal(rgba(display["image"])[24:149, 21:228], ref)
+    tape = call(desk, "timeline")
+    assert call(desk, "frame", index=tape["count"] - 1)["size"] == (207, 125)
+    assert call(desk, "frame", index=tape["count"])["size"] == (249, 173)
+    original = call(desk, "navigate", revision=first["revision"])
+    assert original["size"] == (207, 125) and original["ppi"] == 72
+    np.testing.assert_array_equal(rgba(original["image"]), ref)
+    again = call(desk, "navigate", revision=draft.version)
+    assert again["size"] == (249, 173)
+    np.testing.assert_array_equal(rgba(again["image"]), draft.read())
+
+
 def test_agent_cannot_overwrite_external_edits_or_replace_a_document(desk, tmp_path):
     src = tmp_path / "p.impasto"
     call(desk, "save", dest=src)

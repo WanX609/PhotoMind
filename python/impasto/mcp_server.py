@@ -132,9 +132,12 @@ def build(root, *, full=False):
         actions: list[dict[str, Any]] | dict[str, Any] | None = None,
         box: list[int] | None = None,
         preset: str | None = None,
+        ppi: int | None = None,
     ) -> dict[str, Any]:
         """New .impasto (width,height in px or preset, see reference canvas) or techniques/name.json. No overwrite."""
-        return with_crop(files.create(project, width, height, actions, box=box, preset=preset))
+        return with_crop(
+            files.create(project, width, height, actions, box=box, preset=preset, ppi=ppi)
+        )
 
     @expose(annotations=read)
     def info(project: str, tags: bool = False, recent: int = 0) -> dict[str, Any]:
@@ -498,7 +501,7 @@ def build(root, *, full=False):
         if box is not None:
             return with_crop(result)
         image = result.pop("image", None)
-        if image is None or (feedback == "look" and not result["changes"]["count"]):
+        if image is None or (feedback == "look" and result["changes"]["count"] == 0):
             return result
         output = io.BytesIO()
         image.save(output, "PNG")

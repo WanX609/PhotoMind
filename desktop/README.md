@@ -24,7 +24,11 @@
 
 试画中可以切换工程。回来时可接着看预览。在另一张画上开始试画时，前一张的参数会保留，预览图会释放。点「重新试画」即可再看。
 
-「新建画布」支持预设、上次尺寸、自定义像素、交换宽高和透明背景。主会话的比例菜单可先选尺寸，也可输入「新建 4K 画布」。桌面编辑上限为单边 8192 px 且不超过 1600 万像素。A4 预设提供 2480 × 3508 像素，按 300 ppi 换算，未改变导出文件的分辨率标签。菜单列出的单层大小仅计 RGBA8 像素，实际内存还包括渲染、历史和预览。参考 [Procreate 新建画布](https://help.procreate.com/procreate/handbook/gallery/gallery-create/)。
+「新建画布」支持预设、上次尺寸、自定义像素、交换宽高和透明背景。主会话的比例菜单可先选尺寸，也可输入「新建 4K 画布」。桌面编辑上限为单边 8192 px 且不超过 1600 万像素。A4 预设为 2480 × 3508 像素、300 ppi。菜单列出的单层大小仅计 RGBA8 像素，实际内存还包括渲染、历史和预览。参考 [Procreate 新建画布](https://help.procreate.com/procreate/handbook/gallery/gallery-create/)。
+
+点击底部尺寸或左上角菜单，选择「图像大小」(Ctrl Alt I) 或「画布大小」(Ctrl Alt C)。前者默认锁定比例并重绘可编辑笔迹。单独改打印分辨率不改变像素，PNG、JPEG、TIFF 和 PSD 会携带该信息。后者通过[九点定位](https://helpx.adobe.com/photoshop/desktop/crop-resize-transform/resize-adjust-resolution/change-the-canvas-size.html)调整边界，保留作画时的纸面、取色和笔触。旧笔迹在扩边时有可能重新露出，图层蒙版会裁到当前尺寸。均可撤销，保存后可从历史返回。
+
+Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mode":"canvas","width":2400,"anchor":"left"}`。Python 中用 `doc.resize(2400)` 等比缩放，`doc.resize(ppi=300)` 只改打印分辨率，`doc.resize(2400,1600,mode="canvas",anchor="bottom-right")` 固定右下角。局部保护范围和整张改尺寸互斥。跨尺寸比较会返回前后尺寸和预览，不能直接统计同一坐标的像素差。
 
 「交付 Photoshop」和「PSD」默认使用 16 位线性 sRGB，不加静态对色层。Photoshop 询问色彩配置时选保留嵌入的配置。继续编辑时保留该配置，发布单张图时再转换到目标色彩空间。旧应用不支持时可选「PSD 兼容版」，该版本使用 8 位 sRGB，部分半透明图层叠加可能偏暗。见[导出实测](../docs/EXPORT.md)。
 

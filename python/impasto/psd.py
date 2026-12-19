@@ -200,8 +200,8 @@ def linear_profile(source):
 
 
 def resources(plan):
-    # 72 pixels per inch. No paths, generation scripts or document history are embedded.
-    resolution = pack("IHHIHH", 72 << 16, 1, 1, 72 << 16, 1, 1)
+    # 16.16 pixels per inch. No paths, generation scripts or document history are embedded.
+    resolution = pack("IHHIHH", plan.ppi << 16, 1, 1, plan.ppi << 16, 1, 1)
     items = b"8BIM" + pack("H2x", 1005) + sized(resolution)
     try:
         from PIL import ImageCms

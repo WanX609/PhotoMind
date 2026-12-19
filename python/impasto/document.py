@@ -81,6 +81,12 @@ def _request_hash(target, name, marks, *, legacy=False):
     return h.hexdigest() if legacy else "2/" + h.hexdigest()
 
 
+def check_ppi(ppi):
+    if type(ppi) is not int or not 1 <= ppi <= 12000:
+        raise ValueError("ppi must be an integer from 1 to 12000")
+    return ppi
+
+
 class Document:
     def __init__(
         self,
@@ -88,6 +94,7 @@ class Document:
         height: int,
         *,
         tile_size: int = 128,
+        ppi: int = 72,
         parallel: bool = True,
         cache_mb: int = 512,
     ):
@@ -98,7 +105,9 @@ class Document:
         self._renderer = Renderer(width, height, tile_size, parallel, cache_mb)
         self._doc_id = uid()
         initial = Layer(uid(), "Paint")
-        self._state = State([initial.id], {initial.id: initial}, initial.id)
+        self._state = State(
+            [initial.id], {initial.id: initial}, initial.id, size=self.size, ppi=check_ppi(ppi)
+        )
         self._head = uid()
         self._history = {self._head: Revision(self._head, None, "New canvas", _now(), self._state)}
         self._redo = []
@@ -118,6 +127,63 @@ class Document:
         self._live_trial = False
         self._live_preview = None
         self._live_path = self._live_saved = None
+
+    @property
+    def _state(self):
+        return self._current
+
+    @_state.setter
+    def _state(self, state):
+        # Undo, redo, retry, trial acceptance and rollback all use this path.
+        # Renderer caches and in-progress selections are canvas-sized.
+        if state.size != self.size:
+            self._renderer = self._renderer.for_size(state.size)
+            self.width, self.height = self.size = state.size
+            self._selection = None
+        self._current = state
+
+    @property
+    def ppi(self):
+        return self._state.ppi
+
+    def _size_at(self, revision):
+        return self.size if revision is None else self._history[revision].state.size
+
+    def resize(self, width=None, height=None, *, mode="image", anchor="center", ppi=None):
+        """Scale editable art (image), change the boundary (canvas), or set only print PPI.
+
+        A single image dimension keeps the aspect ratio. Canvas anchors are
+        top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right.
+        """
+        from .resizing import resize_state
+
+        self._check_owner()
+        self._ordinary()
+        if self._selection is not None:
+            raise ValueError("finish the active selection before resizing the canvas")
+        for n in (width, height):
+            if n is not None and (type(n) is not int or not 1 <= n <= 32768):
+                raise ValueError("width and height must be integer pixels in 1..32768")
+        if mode == "image":
+            if width is not None and height is None:
+                height = max(1, round(self.height * width / self.width))
+            if height is not None and width is None:
+                width = max(1, round(self.width * height / self.height))
+        size = (width or self.width, height or self.height)
+        ppi = self.ppi if ppi is None else check_ppi(ppi)
+        Surface(*size, self._renderer.size[2])
+        resized = resize_state(self._state, size, mode, anchor, ppi)
+        if size == self.size and self.ppi == ppi:
+            return
+        label = (
+            "Print resolution"
+            if size == self.size
+            else "Canvas size"
+            if mode == "canvas"
+            else "Image size"
+        )
+        with self._change(label):
+            self._state = resized
 
     def viewer(self, **options):
         """Serve a live, read-only studio on localhost. Close it or use a with block."""
@@ -346,6 +412,8 @@ class Document:
         if base is not None and base != self.version:
             raise ConflictError("stale base revision")
         target = self._node(key, write=True, paint=True)
+        if self._size_at(revision) != self.size:
+            raise ValueError("restore the full revision before copying across canvas sizes")
         old = self._history[revision].state.nodes.get(key)
         if old is None:
             raise ValueError("layer did not exist in that revision")

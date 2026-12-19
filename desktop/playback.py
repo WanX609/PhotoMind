@@ -83,7 +83,7 @@ class Part:
 
 def _appended(before, after):
     """Require a true per-layer append. Never infer an interleaving from z-order."""
-    if before and not before.nodes.keys() <= after.nodes.keys():
+    if before and (before.size != after.size or not before.nodes.keys() <= after.nodes.keys()):
         return {}
     changed = {}
     for key, node in after.nodes.items():
@@ -137,6 +137,7 @@ class _Checkpoint:
 class Timeline:
     def __init__(self, doc):
         self.size = doc.size
+        self.initial_size = next(iter(doc._history.values())).state.size
         self.revision = doc.version
         self.ends = []
         self.parts = []
@@ -260,7 +261,8 @@ class Timeline:
             return label, image.copy()
         last = None
         if not index:
-            image = Image.new("RGBA", self.size)
+            extent = self.initial_size
+            image = Image.new("RGBA", extent)
             label = "起稿"
         else:
             pos = bisect_left(self.ends, index)
@@ -277,10 +279,14 @@ class Timeline:
                     "filter": "滤镜",
                     "shade": "明暗",
                 }.get(last.kind, "编辑")
+            extent = state.size
+            if self.renderer.size[:2] != extent:
+                self.renderer = self.renderer.for_size(extent)
+                self._cursor = self._anchor = None
             self._prepare(pos, step, state)
-            image = Image.fromarray(pixels(self.renderer.draw(state), (0, 0, *self.size)))
+            image = Image.fromarray(pixels(self.renderer.draw(state), (0, 0, *extent)))
         image.info["focus"] = last.bbox if last else None
-        image.info["extent"] = self.size
+        image.info["extent"] = extent
         if max_side:
             image.thumbnail((max_side, max_side), Image.Resampling.BILINEAR)
         self._remember(key, label, image)

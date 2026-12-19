@@ -620,7 +620,8 @@ class Canvas(Drawing):
             parent = self._history[cur.parent]
             a, b = parent.state, cur.state
             if (
-                a.roots != b.roots
+                a.size != b.size
+                or a.roots != b.roots
                 or a.nodes.keys() != b.nodes.keys()
                 or any(not x.matches(b.nodes[k]) for k, x in a.nodes.items())
             ):
@@ -644,13 +645,19 @@ class Canvas(Drawing):
             raise ValueError("choose 2 to 6 revisions")
         if type(max_side) is not int or not 1 <= max_side <= 2048:
             raise ValueError("max_side must be 1..2048")
-        area = _box(box, self.size)
-        for i, v in enumerate(revisions):
+        frames = []
+        layout = []
+        left = 0
+        for v in revisions:
+            area = _box(box, self._size_at(v))
             frame = self.image(area, revision=v, max_side=max_side)
-            if i == 0:
-                w, h = frame.size
-                sheet = Image.new("RGBA", ((w + 4) * len(revisions) - 4, h), "#28292d")
-            sheet.paste(frame, (i * (w + 4), 0))
+            layout.append({"left": left, "frame": {"revision": v, "box": area, "size": frame.size}})
+            frames.append(frame)
+            left += frame.width + 4
+        sheet = Image.new("RGBA", (left - 4, max(im.height for im in frames)), "#28292d")
+        for im, entry in zip(frames, layout, strict=True):
+            sheet.paste(im, (entry["left"], 0))
+        sheet.info["panels"] = layout
         return sheet
 
     def review_changes(self, before=None, *, after=None, box=None, max_side=384, tolerance=0):
@@ -667,15 +674,19 @@ class Canvas(Drawing):
             if before is None:
                 raise ValueError("no previous revision to compare")
         a, b = self.snapshot(revision=before), self.snapshot(revision=after)
+        if a.size != b.size:
+            return {"resized": [a.size, b.size], "count": None}, self.review_versions(
+                [before, after], box=box, max_side=max_side
+            )
         report = a.changes(b, box, tolerance=tolerance)
-        area = _box(box, self.size)
+        area = _box(box, b.size)
         if box is None and report["bounds"]:
             x, y, r, bottom = report["bounds"]
             area = (
                 max(0, x - 12),
                 max(0, y - 12),
-                min(self.size[0], r + 12),
-                min(self.size[1], bottom + 12),
+                min(b.size[0], r + 12),
+                min(b.size[1], bottom + 12),
             )
         frame = a.image(area, max_side=max_side)
         w, h = frame.size
@@ -883,12 +894,13 @@ class Canvas(Drawing):
                 node.blocks = [Block(tuple(keep))] if keep else []
             if wanted:
                 raise KeyError(f"unknown operations {sorted(wanted)!r}")
-        surface = self._renderer.draw(state, layer, committed=committed, window=window)
-        return Snapshot(surface, revision or self.version, self.size, self._renderer.parallel)
+        renderer = self._renderer.for_size(state.size)
+        surface = renderer.draw(state, layer, committed=committed, window=window)
+        return Snapshot(surface, revision or self.version, state.size, renderer.parallel)
 
     def view(self, box=None, *, size=None, layer=None, revision=None, without=None, only=None):
         """Observe a canvas box. Size is (width,height) or the desired longest side."""
-        box = _box(box, self.size)
+        box = _box(box, self._size_at(revision))
         return self._view(box, size, layer, revision, without, only, windowed=False)
 
     def _view(self, box, size, layer, revision, without, only, *, windowed):
@@ -898,13 +910,14 @@ class Canvas(Drawing):
 
     def read(self, box=None, *, linear=False, layer=None, revision=None, only=None, without=None):
         """Read RGBA pixels with the same filtering options as image() and sample()."""
-        window = _box(box, self.size) if box is not None else None
+        window = _box(box, self._size_at(revision)) if box is not None else None
         return self._snapshot(window, layer, revision, without, only).read(window, linear=linear)
 
     def sample(self, x, y, *, layer=None, revision=None, without=None, only=None):
         """Read one composited pixel, optionally omitting marks or sampling a past revision."""
         x, y = map(math.floor, point((x, y)))
-        if not (0 <= x < self.width and 0 <= y < self.height):
+        w, h = self._size_at(revision)
+        if not (0 <= x < w and 0 <= y < h):
             raise ValueError("sample outside canvas")
         if only is not None:
             return self.snapshot(layer=layer, revision=revision, without=without, only=only).sample(
@@ -913,7 +926,9 @@ class Canvas(Drawing):
         if layer is not None:
             layer = self.layer_id(layer, revision=revision)
         state, committed = self._observation(revision, without, layer)
-        single = self._renderer.draw(state, layer, point=(x, y), committed=committed)
+        single = self._renderer.for_size(state.size).draw(
+            state, layer, point=(x, y), committed=committed
+        )
         return tuple(single.sample(0, 0))
 
     def palette(self, box=None, *, count=6, layer=None, revision=None):
@@ -922,7 +937,9 @@ class Canvas(Drawing):
         Samples a regular grid of up to 384 points per axis. Quantizes to 16 bins per
         channel, ranks by total alpha and returns real samples closest to each bin mean.
         """
-        return swatches(self.snapshot(layer=layer, revision=revision), _box(box, self.size), count)
+        return swatches(
+            self.snapshot(layer=layer, revision=revision), _box(box, self._size_at(revision)), count
+        )
 
     def sample_many(self, points, *, layer=None):
         return self.snapshot(layer=layer).sample_many(points)
@@ -982,7 +999,7 @@ class Canvas(Drawing):
 
     def image(self, box=None, *, layer=None, revision=None, max_side=None, only=None, without=None):
         """Render a crop or full image. For overview, detail and editable paths use focus(box)."""
-        window = _box(box, self.size) if box is not None else None
+        window = _box(box, self._size_at(revision)) if box is not None else None
         return self._snapshot(window, layer, revision, without, only).image(
             window, max_side=max_side
         )
@@ -1044,6 +1061,7 @@ class Canvas(Drawing):
     def summary(self):
         return {
             "size": self.size,
+            "ppi": self.ppi,
             "revision": self.version,
             "active": self.active,
             "history": len(self._history),

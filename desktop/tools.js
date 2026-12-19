@@ -13,7 +13,7 @@ globalThis.photoMindTools=(()=>{
    flood:'油漆桶',ellipse:'椭圆',polygon:'多边形'
   }],
   ['修改','edit',{
-   filter:'滤镜',update:'修改笔迹',tint:'保留明暗着色',recolor:'调整渐变色',transform:'变换笔迹',push:'局部推移',
+   resize:'图像与画布大小',filter:'滤镜',update:'修改笔迹',tint:'保留明暗着色',recolor:'调整渐变色',transform:'变换笔迹',push:'局部推移',
    mesh:'网格变形',duplicate:'复制笔迹',tag:'标记笔迹',delete:'删除笔迹',restore_marks:'恢复笔迹',restore_region:'恢复局部'
   }],
   ['图层','layers',{
@@ -226,6 +226,7 @@ globalThis.photoMindTools=(()=>{
   return {actions:[step],defaults}
  }
  const hints={
+  resize:'缩放画面或更改打印分辨率。只想扩边或裁切时，选择画布大小。',
   overpaint:'根据当前画面分多轮铺笔，保留原始图层。',impasto:'用多道带有明暗变化的笔迹叠出厚涂质感。',
   relief_stroke:'沿路径画一笔有亮面和阴影的颜料。',follow_stroke:'以原笔迹为基准，在旁边添画一笔。',
   restore_marks:'把所选笔迹还原到指定版本。若当时还没有这几笔，可选择移除它们。',
@@ -333,7 +334,8 @@ globalThis.photoMindTools=(()=>{
      ${canEdit?button('derive',r.scope?'另存为':'存为工具','copy'):''}
      <i class="spacer"></i>
      ${r.scope&&project&&desktop.isPen(r)?button('pen','用作画笔','pen'):''}
-     ${!r.unavailable&&(canInspect||!r.observe&&(project||r.portable))?button(action,label,r.observe?'eye':'play','primary'):''}
+     ${r.op==='resize'&&project?button('paperSize','画布大小…')+button('imageSize','图像大小…','','primary'):
+      !r.unavailable&&(canInspect||!r.observe&&(project||r.portable))?button(action,label,r.observe?'eye':'play','primary'):''}
     </div></footer>`
   }
   async function show(r){
@@ -537,6 +539,9 @@ globalThis.photoMindTools=(()=>{
    if(op==='export'){
     const out=await send('exportTool',{scope:r.scope,name:r.name,revision:r.revision})
     if(out&&alive()&&r===chosen)$('#toolError').textContent='已导出 '+out.name
+   }
+   if(r.op==='resize'&&project&&['paperSize','imageSize'].includes(op)){
+    dialog.close();run('resize:'+(op==='paperSize'?'canvas':'image'));return
    }
    if(op==='try')await runTool(r,values(body.querySelector('.toolFields')))
    if(op==='inspect')await inspect(r)

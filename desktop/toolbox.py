@@ -231,7 +231,7 @@ def paint_tool(draft, body, book):
         step = body["action"]
         if (
             not isinstance(step, dict)
-            or step.get("op") not in ACTIONS - {"use"}
+            or step.get("op") not in ACTIONS - {"use", "resize"}
             or {"brush_file", "frame", "as"} & step.keys()
         ):
             raise ValueError("不支持此工具操作")

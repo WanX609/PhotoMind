@@ -97,6 +97,25 @@ class Op:
     brush: Brush | None = None
     lock: bool = False
     selection: bytes | None = None
+    # After a border change, samples/masks stay on the paper they were drawn on.
+    # This is its (x, y, width, height) in the current canvas. bbox stays searchable.
+    frame: Rect | None = None
+
+    def canvas_args(self):
+        if not self.frame or self.kind in ("stroke", "filter"):
+            return self.args
+        dx, dy = self.frame[:2]
+
+        def shift(p):
+            return p[0] + dx, p[1] + dy
+
+        if self.kind == "polygon":
+            return tuple(map(shift, self.args[0])), self.args[1]
+        if self.kind == "raster":
+            pos, size, flag, *corners = self.args
+            return shift(pos), size, flag, *map(shift, corners)
+        a, b, *other = self.args
+        return shift(a), shift(b), *other
 
     @property
     def reads_neighbors(self):
@@ -105,13 +124,18 @@ class Op:
     def coordinates(self):
         """Read geometry without expanding brush settings or copying raster data."""
         if self.kind == "stroke":
-            return np.frombuffer(self.data, dtype="<f4", offset=HEADER.size).reshape(-1, 7)
+            pts = np.frombuffer(self.data, dtype="<f4", offset=HEADER.size).reshape(-1, 7)
+            if self.frame:
+                pts = pts.copy()
+                pts[:, :2] += self.frame[:2]
+            return pts
+        args = self.canvas_args()
         if self.kind == "polygon":
-            return self.args[0]
+            return args[0]
         if self.kind in ("gradient", "shade"):
-            return self.args[:2]
+            return args[:2]
         if self.kind == "raster":
-            (x, y), (w, h), _, *frame = self.args
+            (x, y), (w, h), _, *frame = args
             return ((x, y), *(frame or [(x + w, y), (x, y + h)]))
         return ()
 
@@ -150,7 +174,7 @@ class Op:
                 points=self.coordinates().copy(),
             )
         else:
-            result["args"] = self.args
+            result["args"] = self.canvas_args()
         return result
 
 
@@ -313,6 +337,8 @@ class State:
     nodes: dict[str, Layer]
     active: str
     tags: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    size: tuple[int, int] | None = None
+    ppi: int = 72
 
     def clone(self):
         return State(
@@ -320,6 +346,8 @@ class State:
             {k: v.clone() for k, v in self.nodes.items()},
             self.active,
             self.tags.copy(),
+            self.size,
+            self.ppi,
         )
 
     def share_pages(self, original):

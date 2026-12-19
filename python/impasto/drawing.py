@@ -936,7 +936,7 @@ class Drawing(Document):
     def selection(self, mask):
         """Limit new marks to an 8-bit mask, L image or box (x0,y0,x1,y1)."""
         self._check_owner()
-        previous = self._selection
+        previous, extent = self._selection, self.size
         if isinstance(mask, (tuple, list)) and len(mask) == 4 and all(np.isscalar(x) for x in mask):
             x, y, u, v = map(int, mask)
             if u <= x or v <= y:
@@ -960,7 +960,7 @@ class Drawing(Document):
         try:
             yield self
         finally:
-            self._selection = previous
+            self._selection = previous if extent == self.size else None
 
     def operations(self, layer=None, *, box=None, batch=None, limit=None, offset=0, details=False):
         """Query candidate bounds including brush padding. Use focus(box) for enclosed paths
@@ -1004,13 +1004,24 @@ class Drawing(Document):
         item = _Inspection(layer=layer, batch=block.id, **op.info())
         item.update(op.summary(endpoints=False))
         if op.selection is not None:
-            item["selection_bounds"] = Image.frombytes("L", self.size, op.selection).getbbox()
+            from .resizing import on_canvas
+
+            mask = on_canvas(op, self.size, {}).selection
+            item["selection_bounds"] = Image.frombytes("L", self.size, mask).getbbox()
         if "points" not in item:
             item["points"] = np.array(op.coordinates(), dtype=float).reshape(-1, 2)
         return item
 
-    def _modify(self, ids, fn, label, *, detach=False):
+    def _modify(self, ids, fn, label, *, detach=False, geometry=False):
         self._ordinary()
+        if geometry:
+            from .resizing import on_canvas
+
+            original, frames = fn, {}
+
+            def fn(mark):
+                return original(on_canvas(mark, self.size, frames))
+
         ids = tuple(dict.fromkeys([ids] if isinstance(ids, str) else ids))
         if not ids:
             return
@@ -1046,6 +1057,8 @@ class Drawing(Document):
         if type(remove_new) is not bool:
             raise TypeError("remove_new must be a boolean")
         keys = tuple(dict.fromkeys([ids] if isinstance(ids, str) else ids))
+        if self._size_at(revision) != self.size:
+            raise ValueError("restore the full revision before copying across canvas sizes")
         old = self._history[revision].state
         locations = self._locations(keys, state=old, missing=remove_new)
         saved = {
@@ -1072,7 +1085,7 @@ class Drawing(Document):
             return replace(mark, selection=cache[mark.selection])
 
         with self.selection(mask):
-            self._modify(ids, intersect, "Constrain marks")
+            self._modify(ids, intersect, "Constrain marks", geometry=True)
 
     def update(
         self,
@@ -1120,11 +1133,11 @@ class Drawing(Document):
                 )
             if not mark.brush:
                 raise TypeError("update expects strokes or polygon path/color edits")
-            info = mark.info()
+            info = (replace(mark, frame=None) if mark.frame else mark).info()
             points = info["points"] if path is None else path
             if preserve_channels and path is not None:
                 points = _with_channels(path, info["points"])
-            return stroke_op(
+            updated = stroke_op(
                 points,
                 color_value=info["color"] if color is None else rgba(color),
                 size=info["size"] if size is None else size,
@@ -1139,7 +1152,13 @@ class Drawing(Document):
                 selection=mark.selection,
             )
 
-        self._modify(ids, change, "Edit marks")
+            if mark.frame:
+                dx, dy = mark.frame[:2]
+                l, t, r, b = updated.bbox
+                return replace(updated, frame=mark.frame, bbox=(l + dx, t + dy, r + dx, b + dy))
+            return updated
+
+        self._modify(ids, change, "Edit marks", geometry=path is not None)
 
     def transform_layer(
         self, layer, *, ids=(), translate=(0, 0), scale=(1, 1), angle=0, origin=(0, 0)
@@ -1208,7 +1227,7 @@ class Drawing(Document):
                 )
             return replace(moved, selection=masks[mask])
 
-        self._modify(ids, change, "Transform marks")
+        self._modify(ids, change, "Transform marks", geometry=True)
 
     def push(self, ids, center, delta, radius):
         """Locally push editable paths and their saved masks. Diameter is unchanged."""
@@ -1263,7 +1282,7 @@ class Drawing(Document):
                 mark = replace(mark, selection=masks[mark.selection])
             return mark
 
-        self._modify(ids, change, label)
+        self._modify(ids, change, label, geometry=True)
 
     def delete(self, ids, *, detach=False):
         """Remove marks. Opt into detach to remove their tag references in the same edit."""
