@@ -3,6 +3,7 @@
 // Read-only view. Incoming pictures never enter an editor's layers, history or undo cursor.
 globalThis.photoMindLive=(()=>{
  let state={enabled:true,selected:0,rows:[]},liveTab=null,epoch=0,tick=0,pending=false,rendered=''
+ let queued=false
  const paired=-2
  const idle=row=>row.age>=12
  const activeCount=()=>state.rows.filter(row=>row.connected&&row.status!=='pending'&&!idle(row)).length
@@ -118,6 +119,11 @@ globalThis.photoMindLive=(()=>{
   }
   if(p===current)status(p)
  }
+ function changed(){
+  if(!liveTab||liveTab!==current||liveTab.paused||document.hidden&&!window.__liveCheck)return
+  if(pending)queued=true
+  else refresh()
+ }
  async function refresh(cmd='liveState',params={}){
   if(cmd==='liveState'&&pending)return
   const ticket=++epoch
@@ -144,8 +150,11 @@ globalThis.photoMindLive=(()=>{
    if(ticket===epoch){
     pending=false
     const row=selectedRow()
+    // The pipe wakes us on delivery. Keep a slower timer for age, disconnects,
+    // lost wake-ups and paired folders (which have no pipe).
     const delay=!visible?2200:liveTab&&liveTab===current&&!liveTab.paused?
-     (state.selected===-1||row?.status==='pending'?180:!row?.connected?700:row.age>5?150:read('liveMode')==='fast'?75:20):1200
+     (queued?0:state.selected===paired?(row?.connected?75:180):state.selected===-1?100:600):1200
+    queued=false
     if(state.enabled||cmd!=='liveState')tick=setTimeout(()=>refresh(),delay)
    }
   }
@@ -253,7 +262,7 @@ globalThis.photoMindLive=(()=>{
   stage.ondblclick=()=>{p.fit=true;layout(p)}
   if(p.image)display(p,$('#liveImage'))
   status(p)
-  if(!pending)refresh()
+  changed()
  }
  function textAt(selector,value){
   const el=$(selector)
@@ -264,6 +273,7 @@ globalThis.photoMindLive=(()=>{
   const r=selectedRow(), folder=state.selected===paired, waiting=state.selected===-1||folder&&(!r||r.status==='pending')&&!r?.failed
   const shown=p.shot||r
   const offline=r&&!r.connected
+  const behind=state.behind&&!p.paused
   textAt('#liveName',r?title(r):'实时绘画')
   textAt('#liveInfo',folder&&waiting?'等待连接':r?r.source+' · '+r.size.join(' × ')+' px':'本机')
   const existing=r?.saved&&tabs.find(q=>q.path===r.path)
@@ -284,14 +294,14 @@ globalThis.photoMindLive=(()=>{
   const live=!!r&&!waiting&&!offline&&!p.paused&&!r.failed
   mode.classList.toggle('on',live)
   const resting=live&&p.image&&idle(r)
-  textAt('#liveMode',p.paused?'已暂停观看':offline?'连接已结束':waiting?'等待中':r?.failed?'画面暂不可用':resting?'已连接 · 等待下一笔':p.image?'实时':'连接中')
+  textAt('#liveMode',p.paused?'已暂停观看':r?.failed?'画面暂不可用':behind?(offline?'最后画面未送达':'正在同步'):offline?'连接已结束':waiting?'等待中':resting?'已连接 · 等待下一笔':p.image?'实时':'连接中')
   const toggle=$('#livePause')
   if(toggle.dataset.paused!==String(p.paused)){
    toggle.dataset.paused=String(p.paused)
    toggle.innerHTML=p.paused?icon('play',15)+'回到实时':icon('pause',15)+'暂停'
   }
-  const note=p.paused?'':offline&&r.path&&p.image?'等待续画':resting?age(r.age)+'更新':''
-  textAt('#liveDetail',shown&&!waiting?[note,shown.layer,shown.count.toLocaleString()+' 个绘制动作',phase(shown)].filter(Boolean).join(' · '):'')
+  const note=p.paused?'':behind?(offline&&r?.saved?'打开保存版查看最新内容':''):offline&&r.path&&p.image?'等待续画':resting?age(r.age)+'更新':''
+  textAt('#liveDetail',shown&&!waiting?[note,shown.layer,shown.count.toLocaleString()+' 个绘制动作',behind?'':phase(shown)].filter(Boolean).join(' · '):'')
   $('#liveDetail').title=shown?[shown.label,phase(shown),age(r?.age||0)].filter(Boolean).join(' · '):''
  }
  function pause(p){
@@ -340,5 +350,5 @@ globalThis.photoMindLive=(()=>{
   if(state.selected&&!state.error&&!liveTab&&current?.main&&!current.draft)follow(state.selected)
   document.addEventListener('visibilitychange',()=>{if(!pending&&state.enabled)refresh()})
  })
- return {button,mount,handle,key,layout,stop}
+ return {button,mount,handle,key,layout,stop,changed}
 })()

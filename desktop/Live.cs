@@ -10,7 +10,8 @@ namespace PhotoMind;
 internal sealed partial class LiveFeed : IDisposable
 {
     private sealed record Notice(string key, long seq, int[] size, string revision, string status,
-        string label, string path, bool saved, string source, string layer, int count, bool canStep=false, int[]? focus=null);
+        string label, string path, bool saved, string source, string layer, int count,
+        bool canStep=false, int[]? focus=null, long generation=0);
     private sealed class Row(int id, long client, Notice note)
     {
         internal readonly int Id=id;
@@ -18,6 +19,8 @@ internal sealed partial class LiveFeed : IDisposable
         internal Notice Note=note;
         internal long Changed=Environment.TickCount64;
         internal bool Failed;
+        // Only connected publishers have cursors. A heartbeat is not a new stroke.
+        internal readonly Dictionary<long,long> Seen=[];
     }
     private sealed record ImageFrame(Row Row, Notice Note, long Serial, int[] Size, byte[] Pixels);
 
@@ -30,16 +33,37 @@ internal sealed partial class LiveFeed : IDisposable
     private int nextId, selected; // -1 waits for a fresh event, 0 browses without rendering
     private long nextClient, serial, stepUntil;
     private ImageFrame? last;
+    private bool armed;
+    private readonly Action? wake;
+    private int wakePending;
+
+    // A slow or background WebView needs at most one pending notification.
+    private void Notify()
+    {
+        if (wake!=null && Interlocked.Exchange(ref wakePending,1)==0) wake();
+    }
+
+    private void Ready(bool value)
+    {
+        if (armed==value || marker==null) return;
+        try
+        {
+            marker.SetLength(value?1:0);
+            armed=value;
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException) { }
+    }
     private string error = "";
 
-    public LiveFeed(string folder, bool watch=false)
+    public LiveFeed(string folder, Action notify, bool watch=false)
     {
+        wake=notify;
         selected=watch?-1:0;
         try
         {
             Directory.CreateDirectory(folder);
-            // The random file name is the entire rendezvous. No canvas data is
-            // written here. DeleteOnClose also handles a terminated app process.
+            // The length is a readiness bit. No canvas data is written here.
+            // DeleteOnClose also handles a terminated app process.
             var first = Server();
             try
             {
@@ -92,7 +116,7 @@ internal sealed partial class LiveFeed : IDisposable
     {
         var n = JsonSerializer.Deserialize<Notice>(raw) ?? throw new InvalidDataException();
         static bool Identifier(string? value) => value is {Length:32} && value.All(char.IsAsciiHexDigit);
-        if (!Identifier(n.key) || !Identifier(n.revision) || n.seq<1 || n.count<0 ||
+        if (!Identifier(n.key) || !Identifier(n.revision) || n.seq<1 || n.count<0 || n.generation is <0 or >=9007199254740992 ||
             n.focus is {Length: not 4} || n.size is not [>0 and <=100000,>0 and <=100000] ||
             n.label is not { Length:<=240 } || n.layer is not { Length:<=200 } ||
             n.path is not { Length:<8192 } ||
@@ -110,14 +134,22 @@ internal sealed partial class LiveFeed : IDisposable
 
     private Row? Update(Notice news,long client)
     {
-        // A persistent MCP client, or the next CLI process editing the same saved
-        // project, continues the existing stream. Concurrent writers stay separate.
-        var row=rows.FirstOrDefault(x=>x.Client==client && x.Note.key==news.key);
-        if (row==null && news.path.Length>0)
-            row=rows.FirstOrDefault(x=>x.Client==0 && x.Note.key==news.key &&
-                string.Equals(x.Note.path,news.path,StringComparison.OrdinalIgnoreCase));
-        if (row!=null && row.Client==client && news.seq<=row.Note.seq)
-            return row;
+        // Follow the native project, even when its next writer opens the file
+        // before the previous one exits. Save As and independent drafts stay separate.
+        var row=rows.FirstOrDefault(x=>x.Id>0 && x.Note.key==news.key &&
+            (x.Note.path.Length==0 ? x.Client==client :
+                string.Equals(x.Note.path,news.path,StringComparison.OrdinalIgnoreCase)));
+        if (row!=null)
+        {
+            if (news.seq<=row.Seen.GetValueOrDefault(client))
+                return row.Client==client && row.Note.seq==news.seq ? row : null;
+            row.Seen[client]=news.seq;
+            if (news.generation<row.Note.generation) return null;
+            // Keep the in-progress writer until another one actually saves.
+            if (news.generation==row.Note.generation && row.Client!=client && row.Client!=0 &&
+                row.Note.status is "preview" or "committed" or "trial" && news.status!="saved")
+                return null;
+        }
         if (row==null)
         {
             if (rows.Count>=24)
@@ -128,6 +160,7 @@ internal sealed partial class LiveFeed : IDisposable
                 rows.RemoveAt(remove);
             }
             row=new Row(++nextId,client,news);
+            row.Seen[client]=news.seq;
         }
         else
         {
@@ -138,7 +171,11 @@ internal sealed partial class LiveFeed : IDisposable
             row.Failed=false;
         }
         rows.Insert(0,row);
-        if (selected==-1) selected=row.Id;
+        if (selected==-1)
+        {
+            Ready(false);
+            selected=row.Id;
+        }
         return row;
     }
 
@@ -173,7 +210,9 @@ internal sealed partial class LiveFeed : IDisposable
                     int w=ReadInt(prefix),h=ReadInt(prefix,4);
                     if (w==0 && h==0)
                     {
-                        lock(gate) row.Failed=true;
+                        lock(gate)
+                            if (row.Client==client && row.Note.seq==news.seq) row.Failed=true;
+                        Notify();
                         continue;
                     }
                     if (w is <1 or >1440 || h is <1 or >1440 || w>news.size[0] || h>news.size[1])
@@ -183,7 +222,10 @@ internal sealed partial class LiveFeed : IDisposable
                     lock(gate)
                     {
                         if (row.Id==selected && row.Client==client && row.Note.seq==news.seq)
+                        {
                             last=new ImageFrame(row,row.Note,++serial,[w,h],rgba);
+                            Notify();
+                        }
                     }
                 }
             }
@@ -195,14 +237,22 @@ internal sealed partial class LiveFeed : IDisposable
         {
             lock(gate)
             {
-                foreach(var row in rows.Where(x=>x.Client==client)) row.Client=0;
+                foreach(var row in rows)
+                {
+                    row.Seen.Remove(client);
+                    if (row.Client==client)
+                    {
+                        row.Client=0;
+                        if (selected==row.Id) Notify();
+                    }
+                }
             }
             slots.Release();
         }
     }
 
     private static object Info(Row row, Notice n) => new {
-        id=row.Id,n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,n.focus,
+        id=row.Id,n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,n.focus,n.generation,
         name=n.path.Length>0 ? Path.GetFileNameWithoutExtension(n.path) : "未命名画布",
         path=n.path, saved=n.saved, connected=row.Client!=0, failed=row.Failed,
         age=Math.Max(0,(Environment.TickCount64-row.Changed)/1000)
@@ -212,6 +262,7 @@ internal sealed partial class LiveFeed : IDisposable
     {
         lock(gate)
         {
+            Interlocked.Exchange(ref wakePending,0);
             if (select)
             {
                 int id=request.GetProperty("select").GetInt32();
@@ -227,11 +278,13 @@ internal sealed partial class LiveFeed : IDisposable
             rows.RemoveAll(r=>r.Id>0 && r.Client==0 && r.Id!=selected &&
                 Environment.TickCount64-r.Changed>600000);
             long since=request.TryGetProperty("since",out var item)?item.GetInt64():0;
-            var frame=last!=null && last.Serial!=since &&
-                request.TryGetProperty("pixels",out var want) && want.GetBoolean() ? last : null;
+            bool visible=request.TryGetProperty("pixels",out var want) && want.GetBoolean();
+            Ready(visible && selected==-1);
+            var frame=last!=null && last.Serial!=since && visible ? last : null;
             pixels=frame?.Pixels;
             return Wire.Success(new {
                 enabled=true,error,selected,pair=shared?.Name,rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
+                behind=selected>0 && rows.Any(r=>r.Id==selected && !ReferenceEquals(last?.Note,r.Note)),
                 shot=frame==null?null:Info(frame.Row,frame.Note),version=frame?.Serial,
                 image=frame?.Size
             });
@@ -282,7 +335,20 @@ internal sealed partial class MainForm
             try { if (File.ReadAllText(LiveSetting)=="off") return; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
         }
-        live=new LiveFeed(LiveFolder,watch);
+        live=new LiveFeed(LiveFolder,WakeViewer,watch);
+    }
+
+    private void WakeViewer()
+    {
+        try
+        {
+            BeginInvoke(() =>
+            {
+                if (!IsDisposed && ready && Web.Source==Page)
+                    Web.PostWebMessageAsJson("""{"liveChanged":true}""");
+            });
+        }
+        catch (InvalidOperationException) { } // Already closing or not shown yet.
     }
 
     private string ReadLive(string command,JsonElement body)
@@ -306,7 +372,7 @@ internal sealed partial class MainForm
                 live?.Dispose();
                 live=null;
             }
-            else live??=new LiveFeed(LiveFolder);
+            else live??=new LiveFeed(LiveFolder,WakeViewer);
         }
         if (live==null) return Wire.Success(new {enabled=false,selected=0,rows=Array.Empty<object>()});
         string result=live.State(body,command=="liveSelect",out byte[]? pixels);

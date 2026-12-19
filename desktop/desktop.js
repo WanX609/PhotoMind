@@ -43,7 +43,11 @@ globalThis.photoMind=(()=>{
    }
   }).catch(printError)
  }
- port.addEventListener('message',e=>e.data.activation?activateLaunches():resolvePacket(e.data))
+ port.addEventListener('message',e=>{
+  if(e.data.liveChanged)liveUI.changed()
+  else if(e.data.activation)activateLaunches()
+  else resolvePacket(e.data)
+ })
  port.addEventListener('sharedbufferreceived',e=>{
   const buffer=e.getBuffer(),packet=e.additionalData
   try{

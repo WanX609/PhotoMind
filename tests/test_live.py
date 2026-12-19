@@ -80,6 +80,31 @@ def test_nonblocking_undo_trial_and_save_metadata(tmp_path, frames):
     assert frames[-1].status == "unsaved" and not frames[-1].saved
 
 
+def test_generations_order_saves_even_after_undo_and_stale_writes(tmp_path, frames):
+    file = tmp_path / "winter.impasto"
+    a = Canvas(32, 40)
+    a.fill("orange")
+    a.save(file)
+    initial = header(frames[-1])
+    b = Canvas.open(file)
+    b.fill("blue")
+    b.save(file)
+    second = header(frames[-1])
+    a.fill("white")
+    with pytest.raises(ConflictError):
+        a.save(file)
+    assert header(frames[-1])["generation"] == initial["generation"] == 1
+    b.undo()
+    b.save(file)
+    undone = header(frames[-1])
+    assert undone["revision"] == initial["revision"]
+    assert undone["count"] < second["count"]
+    assert undone["generation"] == second["generation"] + 1 == 3
+    b.save(tmp_path / "copy.impasto")
+    assert header(frames[-1])["generation"] == 1
+    assert Canvas.open(file)._live_generation == 3
+
+
 def test_batch_tail_sealed_pages_rollbacks_and_idempotent_retries(frames):
     c = Canvas(48, 32)
     lower = c.active
@@ -161,6 +186,21 @@ def test_discovery_ignores_directories_and_foreign_files(tmp_path, monkeypatch):
     assert live._marker() is None
 
 
+def test_watch_only_waits_for_an_armed_visible_tab(tmp_path, monkeypatch):
+    monkeypatch.setenv("IMPASTO_LIVE_DIR", str(tmp_path))
+    monkeypatch.delenv("IMPASTO_LIVE_FILE", raising=False)
+    monkeypatch.setattr(live, "_ENABLED", True)
+    marker = tmp_path / (live._PREFIX + "d" * 32)
+    marker.touch()
+    assert not live.watch(timeout=0)
+    marker.write_bytes(b"\0")
+    assert live.watch(timeout=0)
+    monkeypatch.setenv("IMPASTO_LIVE_FILE", "paired")
+    assert not live.watch(timeout=0)
+    with pytest.raises(ValueError):
+        live.watch(timeout=float("nan"))
+
+
 def test_writer_only_serves_selected_frames(monkeypatch):
     c = Canvas(32, 25)
     c.fill("blue")
@@ -220,6 +260,25 @@ def test_pairing_refuses_other_paths_and_invalid_signature(tmp_path, monkeypatch
     with pytest.raises(ValueError):
         live._Sender._file(fake, live._pair_signature(str(marker)))
     assert marker.read_bytes() == bytes(68)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows file pairing")
+def test_workspace_rejects_late_previous_save(tmp_path, frames):
+    marker = tmp_path / (".photomind-" + "e" * 32 + ".pmlive")
+    signature = live._pair_signature(str(marker))
+    marker.write_bytes(signature + bytes(28))
+    c = Canvas(24, 20)
+    c.fill("orange")
+    c.save(tmp_path / "shared.impasto")
+    first = frames[-1]
+    c.fill("blue")
+    c.save(tmp_path / "shared.impasto")
+    second = frames[-1]
+    for frame in [second, first]:
+        frame.serial = 1
+        fake = SimpleNamespace(name=str(marker), _updates=lambda f=frame: iter([[f]]))
+        live._Sender._file(fake, signature)
+        assert marker.read_bytes()[64:] == second.header() + rgba(second)
 
 
 def test_raster_reuse_for_save_and_trial_but_not_for_batch_tails(tmp_path, frames, monkeypatch):

@@ -127,6 +127,7 @@ class Document:
         self._live_trial = False
         self._live_preview = None
         self._live_path = self._live_saved = None
+        self._live_generation = 0
 
     @property
     def _state(self):

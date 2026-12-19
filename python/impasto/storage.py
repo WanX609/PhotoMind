@@ -417,6 +417,9 @@ def _metadata(db):
     meta = json.loads(row[1])
     if meta["engine"] != ENGINE_VERSION:
         raise ValueError(f"engine version {meta['engine']} required for exact replay")
+    generation = meta.get("generation", 0)
+    if type(generation) is not int or not 0 <= generation < 2**53:
+        raise ValueError("invalid save generation")
     return row[0], meta
 
 
@@ -462,12 +465,18 @@ def _persist(doc, path, token, *, created):
         db.execute("PRAGMA synchronous=FULL")
         with db:
             db.execute("BEGIN IMMEDIATE")
+            # Order successful writes to this file, including undo and redo.
+            # A revision or a mark count alone cannot order concurrent senders.
+            generation = 1
             if created:
                 _initialize(db)
                 orders = {}
                 clocks = {}
             else:
                 prior, meta = _metadata(db)
+                generation += meta.get("generation", 0)
+                if generation >= 2**53:
+                    raise ValueError("save generation exhausted")
                 orders = meta.get("paint_order", {})
                 clocks = meta.get("stroke_clock", {})
                 if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
@@ -501,10 +510,11 @@ def _persist(doc, path, token, *, created):
                     "INSERT INTO revisions VALUES (?,?,?)",
                     (rev.id, data, _hash("revision", data)),
                 )
-            indices = {"paint_order": orders, "stroke_clock": clocks}
+            indices = {"paint_order": orders, "stroke_clock": clocks, "generation": generation}
             if original != doc.size:
                 indices["original_size"] = original
             _publish(db, doc, token, {k: v for k, v in indices.items() if v})
+    return generation
 
 
 def save(doc, path: Path):
@@ -521,7 +531,7 @@ def save(doc, path: Path):
     if path.exists():
         if path not in doc._file_versions:
             raise ConflictError("target exists. Open that project or choose a new path.")
-        _persist(doc, path, token, created=False)
+        generation = _persist(doc, path, token, created=False)
     else:
         # A crash before the first SQLite commit must not leave an empty file under the
         # requested name. Publish a closed file on the same volume, without replacing
@@ -532,7 +542,7 @@ def save(doc, path: Path):
         with staging.open("xb"):
             pass
         try:
-            _persist(doc, staging, token, created=True)
+            generation = _persist(doc, staging, token, created=True)
             try:
                 if os.name == "nt":
                     os.rename(staging, path)
@@ -543,6 +553,7 @@ def save(doc, path: Path):
         finally:
             staging.unlink(missing_ok=True)
     doc._file_versions[path] = token
+    doc._live_generation = generation
     return path
 
 
@@ -688,6 +699,7 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
                 raise ValueError("bad redo cursor")
             prev = k
         doc._file_versions[path] = token
+        doc._live_generation = m.get("generation", 0)
         if resident is not None:
             resident.finish(doc, reader.verified)
         return doc

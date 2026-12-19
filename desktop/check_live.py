@@ -4,7 +4,9 @@ The hidden WebView and both producers rendezvous only in the per-test directory.
 Run on Windows after desktop/build.py using the project's venv.
 """
 
+import argparse
 import asyncio
+import hashlib
 import json
 import os
 import shutil
@@ -24,19 +26,23 @@ APP = (
 CHECK = ROOT / ".artifacts" / "desktop-check"
 
 
-def launch():
+def launch(project):
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
     return subprocess.Popen(
-        [str(APP / "PhotoMind.exe"), "--self-test"],
+        [str(APP / "PhotoMind.exe"), "--self-test", *(["--watch"] if project else [])],
         cwd=APP,
-        env={**os.environ, "PHOTOMIND_TEST_LIVE": "1"},
+        env={
+            **os.environ,
+            "PHOTOMIND_TEST_LIVE": "1",
+            "PHOTOMIND_TEST_PERF": str(int(bool(project))),
+        },
         startupinfo=startup,
     )
 
 
-async def check(process):
+async def check(process, fixture):
     async def phase(name):
         clock = time.monotonic()
         signal = CHECK / f"live-{name}-{process.pid}.json"
@@ -59,8 +65,57 @@ async def check(process):
     os.environ.pop("IMPASTO_LIVE_FILE", None)
     env = {"IMPASTO_LIVE": "1", "IMPASTO_LIVE_DIR": str(rendezvous)}
     os.environ.update(env)
-    from impasto import Canvas, live
+    from impasto import Canvas, ConflictError, live
 
+    assert live.watch(timeout=4), "viewer never became ready"
+    if fixture:
+        # Exercise the real saved project on a disposable branch. Do not replay
+        # any of the scripts that originally created it or write to the original.
+        source = Canvas.open(fixture)
+        moves = len(source.recent_versions(5)) - 1
+        assert moves > 0 and max(source.size) <= 1440, "use a small multi-revision painting"
+        final_id = source.version
+        live._ENABLED = False
+        try:
+            for _ in range(moves):
+                source.undo()
+        finally:
+            live._ENABLED = True
+        copy = root / fixture.name
+        source.save(copy)
+        await phase("prior")
+        await asyncio.to_thread(
+            subprocess.run,
+            [
+                str(APP / "runtime/python.exe"),
+                "-I",
+                "-B",
+                "-X",
+                "utf8",
+                "-c",
+                (
+                    "import sys;from impasto import Canvas;c=Canvas.open(sys.argv[1]);"
+                    "[c.redo() for _ in range(int(sys.argv[2]))];c.save(sys.argv[1])"
+                ),
+                str(copy),
+                str(moves),
+            ],
+            timeout=60,
+            check=True,
+        )
+        await phase("delivered")
+        assert await asyncio.to_thread(process.wait, 60) == 0
+        data = json.loads((CHECK / "report.json").read_bytes())
+        assert data["ok"] and data["final"]["revision"] == final_id
+        assert data["watchHash"] == data["editorHash"]
+        image = Canvas.open(copy).image()
+        if image.getextrema()[3] == (255, 255):
+            assert hashlib.sha256(image.tobytes()).hexdigest() == data["watchHash"]
+        print(
+            f"{data['final']['count']} actions, open {data['openMs']} ms, "
+            f"settings {data['settingsMs']} ms, RGBA {data['watchHash'][:16]}"
+        )
+        return
     initial_marker = live._marker()
     assert live._ENABLED and initial_marker
     # A malformed local client must not block the real drawing process.
@@ -78,6 +133,7 @@ async def check(process):
         doc.layer("灯火")
         doc.stroke([(70, 190), (355, 190)], "#ea7147", 64)
         await phase("first")
+        assert not live.watch(timeout=0)
         assert Canvas.open(project).version == doc.version == original
         doc.stroke([(70, 190), (355, 190)], "#235ea2", 42)
         await phase("second")
@@ -181,8 +237,30 @@ async def check(process):
 
     initial = command("new", "640", "400", color="#ea7147")
     await phase("cli-first")
-    command("apply", "--base", initial["revision"], color="#235ea2")
+    second = command("apply", "--base", initial["revision"], color="#235ea2")
     await phase("cli-last")
+    # A long-lived SDK writer keeps advertising the previous save while a
+    # different process picks up the same file. Its pulses must not steal it back.
+    shared = Canvas.open(cli_file)
+    shared.stroke([(160, 190)], "#d45022", 36)
+    shared.save(cli_file)
+    await phase("overlap")
+    next_save = command("apply", "--base", shared.version, color="#14283c")
+    await phase("handover")
+    shared.stroke([(160, 190)], "#ffffff", 32)
+    try:
+        shared.save(cli_file)
+    except ConflictError:
+        pass
+    else:
+        raise AssertionError("stale writer unexpectedly saved")
+    await asyncio.sleep(0.6)
+    current = Canvas.open(cli_file)
+    current.undo()
+    current.save(cli_file)
+    await phase("undo")
+    current.save(root / "副本.impasto")
+    await phase("copy")
     # The saved file may be ready several seconds before its first preview.
     # No delays or extra calls in the CLI producer to keep it alive.
     await phase("cold")
@@ -193,7 +271,9 @@ async def check(process):
     assert result == 0 and data["ok"], data
     assert data["early"]["revision"] == original and data["early"]["count"] == 2
     assert data["trial"]["revision"] == data["saved"]["revision"] == final["revision"]
-    assert data["cli"]["revision"] == Canvas.open(cli_file).version
+    assert data["cli"]["revision"] == second["revision"]
+    assert data["handover"]["revision"] == next_save["revision"]
+    assert data["undo"]["revision"] == shared._live_saved == Canvas.open(cli_file).version
     assert data["cold"]["revision"] == Canvas.open(scene).version
     assert Canvas.open(project).version == committed
     assert not live._marker()
@@ -204,9 +284,12 @@ async def check(process):
 
 
 if __name__ == "__main__":
-    app = launch()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", type=Path)
+    fixture = parser.parse_args().project
+    app = launch(fixture)
     try:
-        asyncio.run(check(app))
+        asyncio.run(check(app, fixture))
     finally:
         if app.poll() is None:
             app.terminate()

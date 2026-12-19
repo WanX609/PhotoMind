@@ -123,6 +123,9 @@ internal sealed partial class LiveFeed
                 if (!string.Equals(Path.GetDirectoryName(news.path),Path.GetDirectoryName(file.Name),
                     StringComparison.OrdinalIgnoreCase))
                     news=news with {path="",saved=false};
+                // Old SDKs do not check the workspace header before writing.
+                if (row.Note.key==news.key && news.generation<row.Note.generation &&
+                    string.Equals(row.Note.path,news.path,StringComparison.OrdinalIgnoreCase)) return;
                 var rgba=new byte[w*h*4];
                 Read(rgba,68+len);
                 row.Failed=false;

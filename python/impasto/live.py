@@ -1,7 +1,7 @@
 """Publish an external Windows drawing process to the local desktop app.
 
-The app owns a per-user named pipe and an empty, delete-on-close discovery
-marker. A reply byte asks for an advertised frame or skips it. Alternatively an
+The app owns a per-user named pipe and a delete-on-close discovery marker.
+A one-byte marker signals that the waiting tab is on screen. A reply byte asks for an advertised frame or skips it. Alternatively an
 explicitly paired workspace can receive one temporary frame file. Neither
 transport accepts commands, asks for a save or modifies a drawing.
 """
@@ -34,7 +34,7 @@ _next_check = 0.0
 _sender = None
 
 
-def _marker():
+def _marker(*, ready=False):
     folder = os.environ.get("IMPASTO_LIVE_DIR")
     if not folder:
         local = os.getenv("LOCALAPPDATA")
@@ -52,11 +52,47 @@ def _marker():
                     and all(c in "0123456789abcdef" for c in nonce)
                     and entry.is_file(follow_symlinks=False)
                 ):
-                    item = (entry.stat(follow_symlinks=False).st_mtime_ns, entry.name)
+                    stat = entry.stat(follow_symlinks=False)
+                    if ready and stat.st_size != 1:
+                        continue
+                    item = (stat.st_mtime_ns, entry.name)
                     latest = max(item, latest) if latest else item
         return latest[1] if latest else None
     except OSError:
         return None
+
+
+def watch(app=None, *, timeout=8.0):
+    """Optionally open PhotoMind and wait once for its live tab, before painting.
+
+    Pass the trusted desktop executable explicitly to launch or focus it. Without
+    an argument this only waits for a viewer already being opened. A timeout
+    never stops a drawing or changes the cadence of subsequent strokes.
+    """
+    import math
+
+    if not math.isfinite(timeout) or timeout < 0:
+        raise ValueError("expected a non-negative finite timeout")
+    if not _ENABLED or os.environ.get("IMPASTO_LIVE_FILE"):
+        return False
+    if app is not None:
+        import subprocess
+        from pathlib import Path
+
+        exe = Path(app).resolve(strict=True)
+        if exe.name.lower() != "photomind.exe":
+            raise ValueError("expected PhotoMind.exe")
+        subprocess.Popen([exe, "--watch"], cwd=exe.parent)
+    until = time.monotonic() + timeout
+    while True:
+        if _marker(ready=True):
+            global _next_check
+            _next_check = 0
+            return True
+        remaining = until - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(0.025, remaining))
 
 
 def _open_existing(path, share, flags):
@@ -129,6 +165,7 @@ class _Frame:
     packet: bytes | None = None
     sent: threading.Event | None = None
     focus: tuple | None = None
+    generation: int = 0
 
     def header(self):
         if self.packet is not None:
@@ -143,6 +180,7 @@ class _Frame:
                 "key": self.key,
                 "canStep": True,
                 "seq": self.serial,
+                "generation": self.generation,
                 "size": self.size[:2],
                 "revision": self.revision,
                 "status": self.status,
@@ -249,6 +287,7 @@ def _capture(doc, status, *, failed_base=None, appended=False):
         layer,
         pending,
         focus=focus,
+        generation=doc._live_generation,
     )
 
 
@@ -487,12 +526,35 @@ class _Sender:
                 del rgba
             preview.expire()
 
+    @staticmethod
+    def _newer_packet(fd, info, frame):
+        # Under the workspace lock, check only the small header. A superseded
+        # publisher may finish a slow render after the next process has saved.
+        if len(info) != 28 or info[8:16] == bytes(8):
+            return False
+        length = struct.unpack_from("<I", info, 24)[0]
+        if not 0 < length <= 32768:
+            return False
+        try:
+            prior = json.loads(os.read(fd, length))
+            return (
+                isinstance(prior, dict)
+                and prior.get("key") == frame.key
+                and isinstance(prior.get("path"), str)
+                and os.path.normcase(prior["path"]) == os.path.normcase(frame.path)
+                and type(prior.get("generation")) is int
+                and prior["generation"] > frame.generation
+            )
+        except (ValueError, RecursionError):
+            return False
+
     def _file(self, signature):
         # One user-paired producer per tab, including successive short CLI jobs.
         # Lock byte zero only during transfer. The OS drops the lock on close.
         import msvcrt
 
         def write(packet, *, end=False):
+            nonlocal pulse
             for _ in range(4):
                 # FILE_SHARE_READ | WRITE | DELETE, FILE_FLAG_OPEN_REPARSE_POINT.
                 # No file creation, parent directory traversal or recursive scan.
@@ -505,10 +567,13 @@ class _Sender:
                         continue
                     if os.read(fd, 40) != signature:
                         raise ValueError("The workspace is no longer paired")
-                    if end:
-                        if os.read(fd, 8) != pulse:
-                            return
-                        os.lseek(fd, 40, os.SEEK_SET)
+                    info = os.read(fd, 28)
+                    if packet:
+                        if _Sender._newer_packet(fd, info, frame):
+                            return None
+                    elif info[:8] != pulse:
+                        return None  # Do not revive or disconnect a different writer.
+                    os.lseek(fd, 40, os.SEEK_SET)
                     # Invalidate the old generation before writing potentially
                     # long pixel data so a killed writer cannot leave a torn frame.
                     if packet:
@@ -517,7 +582,8 @@ class _Sender:
                             _write(fd, part)
                         os.ftruncate(fd, os.lseek(fd, 0, os.SEEK_CUR))
                         os.lseek(fd, 40, os.SEEK_SET)
-                    _write(fd, bytes(8) if end else pulse)
+                    pulse = bytes(8) if end else secrets.token_bytes(8)
+                    _write(fd, pulse)
                     if packet:
                         _write(fd, secrets.token_bytes(8))
                     return True
@@ -530,17 +596,17 @@ class _Sender:
         preview = _Preview()
         for frames in self._updates():
             frame = frames[-1]
-            pulse = secrets.token_bytes(8)
             if frame.serial > last:
-                if not last:
-                    # Announce a cold, complex canvas before the first render.
-                    # Keep the previous visible pixels while later frames render.
-                    write((bytes(8), frame.header()))
+                # Announce a cold canvas before the first render. Skip an old
+                # process that has already been superseded by a later save.
+                if not last and write((bytes(8), frame.header())) is None:
+                    last = frame.serial
+                    continue
                 self.painting = True
                 size, rgba = preview.pixels(frame)
                 self.painting = False
                 dimensions = struct.pack("<II", *size) if rgba else b"\xff" * 8
-                if write((dimensions, frame.header(), rgba)):
+                if write((dimensions, frame.header(), rgba)) is not False:
                     last = frame.serial
                 del rgba
             else:

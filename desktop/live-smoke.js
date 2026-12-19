@@ -1,8 +1,8 @@
 // Runs only in a hidden --self-test WebView. Python and MCP use the real installed SDK.
 (async()=>{
  window.__liveCheck=true
- const previousMode=localStorage.getItem('photomind.ui.liveMode')
- localStorage.removeItem('photomind.ui.liveMode')
+ const preferences=['liveMode','followDetail','followPosition'].map(key=>[key,localStorage.getItem('photomind.ui.'+key)])
+ for(const [key] of preferences)localStorage.removeItem('photomind.ui.'+key)
  const log={ok:false,steps:[],errors:[]}
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  const verify=(ok,msg)=>{if(!ok)throw Error(msg)}
@@ -73,10 +73,45 @@
   verify(!log.errors.length,'runtime errors')
   log.ok=true
  }
+ async function checkProject(){
+  const digest=async canvas=>{
+   const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+   const bytes=await crypto.subtle.digest('SHA-256',rgba)
+   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+  }
+  await until(()=>current.live&&current.target===-1,'watch startup')
+  await signal('ready')
+  await until(()=>shot()?.status==='saved','previous saved version',55000)
+  log.prior=shot()
+  await signal('prior')
+  await until(()=>shot()?.status==='saved'&&shot().generation>log.prior.generation,'last save',55000)
+  log.final=shot()
+  verify(log.prior.id===log.final.id,'lost project identity')
+  log.watchHash=await digest($('#liveImage'))
+  await capture('final')
+  const start=performance.now()
+  click('liveOpen',$('.liveTop'))
+  await until(()=>current.native&&current.layers&&$('#art'),'saved native canvas',55000)
+  log.openMs=Math.round(performance.now()-start)
+  verify(current.revision===log.final.revision&&!dirty(current),'wrong native version')
+  const startSettings=performance.now()
+  click('settings',head)
+  verify($('#prefFollow')?.offsetWidth,'appearance settings')
+  log.settingsMs=+(performance.now()-startSettings).toFixed(1)
+  closeTab(current.id)
+  await until(()=>current.native&&current.frame&&!current.loading,'full native frame',55000)
+  log.completeMs=Math.round(performance.now()-start)
+  log.editorHash=await digest(current.frame)
+  verify(log.editorHash===log.watchHash,'live pixels differ from the opened canvas')
+  await signal('delivered')
+  verify(!log.errors.length,'runtime errors')
+  log.ok=true
+ }
  window.addEventListener('error',e=>log.errors.push(e.message))
  window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
  try{
-  await until(()=>desktop.enginePath()&&(window.__pairOnly||$$('.sample img').length===4),'startup')
+  await until(()=>desktop.enginePath()&&(window.__pairOnly||window.__perf||$$('.sample img').length===4),'startup')
+  if(window.__perf){await checkProject();return}
   verify((await state()).enabled,'live must be on')
   if(window.__pairOnly){await pairing();return}
   click('settings',head)
@@ -150,9 +185,17 @@
   verify(liveCanvas===$('#liveImage'),'live canvas not reused')
   log.after=await desktop.send('measure')
   verify(!log.after.worker,'watch-only started a desktop engine')
+  const startOpen=performance.now()
   click('liveOpen',$('.liveTop'))
   await until(()=>current.native&&current.layers,'open actual saved project')
   const editor=current
+  log.openMs=Math.round(performance.now()-startOpen)
+  const startSettings=performance.now()
+  click('settings',head)
+  verify($('#prefFollow'),'open appearance from canvas')
+  log.settingsMs=+(performance.now()-startSettings).toFixed(1)
+  closeTab(current.id)
+  verify(current===editor,'return from settings to saved canvas')
   verify(!dirty(editor)&&editor.name==='码头'&&editor.revision===watch.shot.revision,'saved editor state')
   await desktop.edit(editor,selected(),'stroke','本地修改',{path:[[80,94]],color:'teal',size:14})
   const revision=editor.revision
@@ -221,6 +264,20 @@
   log.cli=shot()
   await until(()=>$('#liveMode').textContent==='连接已结束','CLI disconnect')
   await signal('cli-last')
+  await until(()=>shot()?.source==='Python'&&shot().status==='saved'&&rgb()==='212,80,34,255','previous writer')
+  await signal('overlap')
+  await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='20,40,60,255','follow a save from an overlapping process',6000)
+  await pause(1100)
+  verify(shot().id===stream&&rgb()==='20,40,60,255','old producer took over the saved painting')
+  log.handover=shot()
+  await signal('handover')
+  await until(()=>shot()?.status==='saved'&&shot().generation>log.handover.generation&&rgb()==='212,80,34,255','newer save after undo')
+  log.undo=shot()
+  verify(shot().count<log.handover.count&&shot().id===stream,'must follow undo even with fewer marks')
+  await signal('undo')
+  await until(async()=> (await state()).rows.some(r=>r.name==='副本'&&r.status==='saved'),'independent copy')
+  verify(shot().id===stream&&shot().name==='航标'&&rgb()==='212,80,34,255','Save As hijacked watch')
+  await signal('copy')
   showList();click('liveNext',pop)
   await until(async()=> (await state()).selected===-1,'wait for cold CLI update')
   await signal('cold')
@@ -242,8 +299,10 @@
   log.detail=$('#liveDetail')?.textContent
   try{log.state=await state();await capture('failed')}catch{}
  }finally{
-  if(previousMode===null)localStorage.removeItem('photomind.ui.liveMode')
-  else save('liveMode',previousMode)
+  for(const [key,value] of preferences){
+   if(value===null)localStorage.removeItem('photomind.ui.'+key)
+   else save(key,value)
+  }
   window.__report=log
  }
 })()
