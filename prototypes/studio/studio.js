@@ -13,6 +13,7 @@ let gesture,space=false,altHeld=false,timer,toastTimer,hideBar=false
 const dialog=$('#dialog'), pop=$('#pop'), page=$('#page'),head=$('#head')
 const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
+let projectScope='recent'
 list=read('recentView')==='list'
 hideBar=read('hideBar')==='true'
 showSide=read('showSide',String(showSide))==='true'
@@ -248,21 +249,33 @@ function renderGallery(){
  const shelf=$('.shelf')
  if(!shelf)return
  const scroll=shelf.querySelector('.projectScroll')?.scrollTop||0
- const latest=opened.map(p=>({title:p.name,path:p.path,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,pos:50,time:p.lastUsed||0}))
- if(desktop)for(const row of desktop.recents()){
+ const directory=projectScope==='directory'
+ const latest=directory?[]:opened.map(p=>({title:p.name,path:p.path,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,pos:50,time:p.lastUsed||0}))
+ if(desktop)for(const row of desktop.recents(projectScope)){
   const tab=latest.find(x=>x.path?.toLowerCase()===row.path.toLowerCase())
   if(tab)tab.time=Math.max(tab.time,row.time)
   else latest.push(row)
  }
  latest.sort((a,b)=>b.time-a.time)
- const examples=samples.flatMap((sample,i)=>opened.some(p=>p.sample===i)?[]:[{...sample,act:'sample:'+i,pos:[22,45,42,35][i]}])
  const formatTime=new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
  const gallery=rows=>`<div class="gallery ${list?'list':''}">${rows.map(s=>`<button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}">${s.thumb?`<img loading="lazy" src="${s.thumb}" style="object-position:50% ${s.pos}%" alt="">`:'<div class="checker blankThumb"></div>'}<span class="detail"><span class="cut">${esc(s.title)}</span>${list&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small>${s.size.join(' × ')}</small></span></button>`).join('')}</div>`
- const label=latest.length?'最近工程':'示例工程'
- shelf.innerHTML=`<div class="bar"><b>${label}</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
- <div class="projectScroll" tabindex="0" role="region" aria-label="${label}">${gallery(latest.length?latest:examples)}
- ${latest.length&&examples.length?`<div class="bar exampleHeading"><b>示例工程</b></div>${gallery(examples)}`:''}</div>`
+ const label=directory?'工程目录':'最近打开'
+ const headings=desktop?`<div class="projectTabs" role="tablist" aria-label="工程来源">
+ ${[['recent','最近打开'],['directory','工程目录']].map(([name,title])=>`<button role="tab" data-act="projects:${name}" aria-controls="projectPanel" aria-selected="${projectScope===name}" tabindex="${projectScope===name?0:-1}">${title}</button>`).join('')}</div>`:`<b>${label}</b>`
+ const empty=`<div class="emptyProjects">${directory?'工程目录中还没有工程':'还没有打开过工程'}<button data-act="open">打开工程…</button></div>`
+ shelf.innerHTML=`<div class="bar">${headings}<i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}</div>
+ <div class="projectScroll" id="projectPanel" tabindex="0" role="${desktop?'tabpanel':'region'}" aria-label="${label}">${latest.length?gallery(latest):empty}</div>`
  shelf.querySelector('.projectScroll').scrollTop=scroll
+ const strip=shelf.querySelector('.projectTabs')
+ if(strip)strip.onkeydown=e=>{
+  if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+   e.preventDefault()
+   const target=e.key==='Home'?0:e.key==='End'?1:directory?0:1
+   strip.children[target].click()
+   $('.projectTabs [aria-selected=true]').focus({preventScroll:true})
+  }
+ }
+
 }
 function home(){
  page.className='home'
@@ -1405,6 +1418,11 @@ function run(action,el){
   case 'close':closeTab(arg);break
   case 'discard':dialog.close();closeTab(arg,true);break
   case 'dismiss':dialog.close();break
+  case 'projects':
+   if(projectScope!==arg){
+    projectScope=arg;$('.projectScroll').scrollTop=0;renderGallery();desktop.refreshRecents()
+   }
+   break
   case 'grid':case 'list':list=a==='list';save('recentView',a);$('.projectScroll').scrollTop=0;renderGallery();break
   case 'open':case 'attach':$('#file').click();break
   case 'blank':blank();break

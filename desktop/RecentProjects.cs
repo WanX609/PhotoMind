@@ -50,38 +50,26 @@ internal sealed partial class MainForm
     }
 
     private sealed record Entry(string path,long time,string? cover,long stamp);
-    // A migrated project can also occur in the old path-only history. Suppress
-    // only a verified copy, and show both if either file is subsequently edited.
-    private static bool SameCopy(string original,string copy)
+    private static Entry[] Discover(string? root,Dictionary<string,long> opened)
     {
-        try
+        // Directory discovery is opt-in. It must never populate the open history.
+        if (root!=null)
         {
-            var a=new FileInfo(original);
-            var b=new FileInfo(copy);
-            if (a.Length!=b.Length || a.LastWriteTimeUtc!=b.LastWriteTimeUtc) return false;
-            using var left=a.OpenRead();
-            using var right=b.OpenRead();
-            return SHA256.HashData(left).SequenceEqual(SHA256.HashData(right));
+            var options=new EnumerationOptions { RecurseSubdirectories=true, MaxRecursionDepth=2,
+                IgnoreInaccessible=true, AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.System|FileAttributes.Hidden };
+            try
+            {
+                foreach (string path in Directory.EnumerateFiles(root,"*",options).Where(IsProject))
+                    opened.TryAdd(path,0);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
-    }
-    private static Entry[] Discover(string root,Dictionary<string,long> opened)
-    {
-        // Only the project root, client and title folders. Skip directory links.
-        var options=new EnumerationOptions { RecurseSubdirectories=true, MaxRecursionDepth=2,
-            IgnoreInaccessible=true, AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.System|FileAttributes.Hidden };
-        try
-        {
-            foreach (string path in Directory.EnumerateFiles(root,"*",options).Where(IsProject))
-                opened.TryAdd(path,0);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         var files=new List<Entry>();
         foreach (var (path,used) in opened)
         {
             var file=new FileInfo(path);
             if (!file.Exists) continue;
-            var time=Math.Max(used,new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds());
+            var time=used>0 ? used : new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds();
             files.Add(new(path,time,null,0));
         }
         return files.OrderByDescending(f=>f.time).ThenBy(f=>f.path,StringComparer.OrdinalIgnoreCase)
@@ -120,24 +108,21 @@ internal sealed partial class MainForm
     }
 
     private readonly SemaphoreSlim recentGate=new(1,1);
-    private async Task<string> ReadRecent(string previous)
+    private async Task<string> ReadRecent(string previous,bool directory)
     {
         await recentGate.WaitAsync();
         try
         {
-            string root=ProjectsRoot;
-            var snapshot=new Dictionary<string,long>(recent,StringComparer.OrdinalIgnoreCase);
+            string? root=directory ? ProjectsRoot : null;
+            var snapshot=directory ? new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string,long>(recent,StringComparer.OrdinalIgnoreCase);
             var files=await Task.Run(()=>Discover(root,snapshot));
             string stamp=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(files)));
             if (previous==stamp) return Wire.Success(new {stamp});
-            var prefix=Path.TrimEndingDirectorySeparator(root)+Path.DirectorySeparatorChar;
-            bool inside(Entry f)=>f.path.StartsWith(prefix,StringComparison.OrdinalIgnoreCase);
-            var visible=await Task.Run(()=>files.Where(f=>inside(f) || snapshot[f.path]>0 ||
-                !files.Any(other=>inside(other) && Path.GetFileName(f.path)==Path.GetFileName(other.path)
-                    && SameCopy(f.path,other.path))).ToArray());
-            string answer=await Task.Run(()=>Wire.Success(new {stamp,items=visible.Select(Card).ToArray()}));
-            listedProjects=visible.Select(f=>f.path).ToArray();
-            foreach (string key in covers.Keys.Except(listedProjects,StringComparer.OrdinalIgnoreCase).ToArray()) covers.Remove(key);
+            string answer=await Task.Run(()=>Wire.Success(new {stamp,items=files.Select(Card).ToArray()}));
+            if (directory) listedProjects=files.Select(f=>f.path).ToArray();
+            foreach (string key in covers.Keys.Except(listedProjects,StringComparer.OrdinalIgnoreCase)
+                         .Where(k=>!recent.ContainsKey(k)).ToArray()) covers.Remove(key);
             return answer;
         }
         finally { recentGate.Release(); }

@@ -98,7 +98,12 @@ kbd{font:11px "Segoe UI",sans-serif;color:var(--dim);letter-spacing:.2px;margin-
 .shelf .square{width:4cqw;height:4cqw;color:var(--dim)}
 .shelf .square.active{color:var(--white);background:var(--field)}
 .projectScroll{max-height:clamp(160px,calc(30dvh - 36px),420px);overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--outline) transparent;padding:2px 8px 4px 2px;margin:0 -14px 0 -2px}
-.projectScroll .exampleHeading{margin-top:2em}
+.projectTabs{display:flex;gap:1.4em;align-self:stretch}
+.projectTabs button{font-size:.94em;font-weight:500;color:var(--dim);background:none;padding:0;border-radius:0;border-bottom:2px solid transparent}
+.projectTabs button:hover:not(:disabled){background:none;color:var(--ink)}
+.projectTabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-color:currentColor}
+.emptyProjects{display:flex;align-items:center;gap:1em;color:var(--dim);font-size:.88em;padding:1.25em 0;border-top:1px solid var(--line)}
+.emptyProjects button{color:var(--ink);border:1px solid var(--outline);padding:.4em .8em}
 .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:1.79cqw}
 .sample{font-size:.85em;min-width:0;display:flex;align-items:stretch;flex-direction:column;gap:8px;text-align:left;border-radius:0;padding:0}
 .sample:hover:not(:disabled){background:none}

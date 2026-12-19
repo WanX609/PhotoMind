@@ -243,7 +243,7 @@ internal sealed partial class MainForm : Form
                 try
                 {
                     answer=cmd switch {
-                        "recent"=>await ReadRecent(body.Field("stamp")),
+                        "recent"=>await ReadRecent(body.Field("stamp"),body.Field("scope")=="directory"),
                         "updates"=>await UpdateCommand(body,doc),
                         "modelList"=>await ListModels(body),
                         _=>await Connections(body)

@@ -4,7 +4,7 @@
 // per open tab, tiny layer previews and any pen gestures still in flight.
 globalThis.photoMind=(()=>{
  const port=window.chrome.webview, waiting=new Map()
- let counter=0,host={},recent=[],opening=0,busyCount=0,polling=false
+ let counter=0,host={},opening=0,busyCount=0,polling=false
  const pendingOps=new Set(),openingPaths=new Set()
  const tips=desktopTips
  // The transient trail is a cheap pointer preview only. Match by brush ID,
@@ -111,24 +111,28 @@ globalThis.photoMind=(()=>{
   covers[p.path]={thumb:p.cover,size:[p.w,p.h],revision:p.revision}
   save('nativeCovers',JSON.stringify(Object.fromEntries(Object.entries(covers).slice(-10))))
  }
- let recentStamp='',recentPending=null
- async function updateRecent(){
-  if(recentPending)return recentPending
-  recentPending=send('recent',null,{stamp:recentStamp}).then(data=>{
+ const shelves={recent:{items:[]},directory:{items:[]}}
+ async function updateRecent(scope='recent'){
+  const shelf=shelves[scope]
+  if(shelf.pending){shelf.again=true;return shelf.pending}
+  shelf.pending=send('recent',null,{scope,stamp:shelf.stamp}).then(data=>{
    if(!data.items)return
-   recentStamp=data.stamp
-   recent=data.items
-   if(isSession(current))renderGallery()
-  }).finally(()=>{recentPending=null})
-  return recentPending
+   shelf.stamp=data.stamp
+   shelf.items=data.items
+   if(isSession(current)&&projectScope===scope)renderGallery()
+  }).finally(()=>{
+   shelf.pending=null
+   if(shelf.again){shelf.again=false;updateRecent(scope).catch(printError)}
+  })
+  return shelf.pending
  }
  function refreshRecents(){
-  if(host.python&&!document.hidden&&isSession(current))updateRecent().catch(printError)
+  if(host.python&&!document.hidden&&isSession(current))updateRecent(projectScope).catch(printError)
  }
- function recents(){
+ function recents(scope){
   let covers={}
   try{covers=JSON.parse(read('nativeCovers','{}'))}catch{}
-  return recent.map(({index,name,path,time,thumb,size})=>{
+  return shelves[scope].items.map(({index,name,path,time,thumb,size})=>{
    const saved=covers[path]
    const cached=/^data:image\/(webp|png);base64,[\w+/=]+$/.test(saved?.thumb)?saved.thumb:''
    return {act:'disk:'+index,title:name,path,time,thumb:thumb||cached,size:size||saved?.size||[],pos:50}
@@ -1207,7 +1211,7 @@ globalThis.photoMind=(()=>{
   }
   if(a==='open'||a==='attach'){open('open',{},{brief:p.draft});return true}
   if(a==='disk'){
-   const entry=recent.find(r=>r.index===+arg)
+   const entry=shelves[projectScope].items.find(r=>r.index===+arg)
    if(entry)open('recentOpen',{path:entry.path},{path:entry.path})
    return true
   }
@@ -1319,7 +1323,7 @@ globalThis.photoMind=(()=>{
    frameState(host.maximized)
    if(isSession(current))home()
    window.addEventListener('focus',refreshRecents)
-   setInterval(refreshRecents,10000)
+   setInterval(()=>{if(projectScope==='directory')refreshRecents()},10000)
    if(host.file)await open('initial')
    accepting=true;activateLaunches()
    setInterval(poll,1800)

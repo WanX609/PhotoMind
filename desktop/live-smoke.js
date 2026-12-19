@@ -110,7 +110,7 @@
  window.addEventListener('error',e=>log.errors.push(e.message))
  window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
  try{
-  await until(()=>desktop.enginePath()&&(window.__pairOnly||window.__perf||$$('.sample img').length===4),'startup')
+  await until(()=>desktop.enginePath()&&(window.__pairOnly||window.__perf||$('.projectTabs')),'startup')
   if(window.__perf){await checkProject();return}
   verify((await state()).enabled,'live must be on')
   if(window.__pairOnly){await pairing();return}
@@ -275,6 +275,8 @@
   $('#endReplay').click()
   await until(()=>!$('#replay')&&!page.inert,'release editor after replay')
   switchTo(tabs.find(t=>t.main))
+  verify($$('.projectScroll .sample').length===1&&$('.projectScroll').textContent.includes('码头'),'recent opens only')
+  click('projects:directory')
   await until(()=>$$('.projectScroll [data-act^="disk:"]').length>=8,'discover Agent saves')
   const rows=()=>$$('.projectScroll .gallery:first-child .sample')
   verify(rows()[0].textContent.includes('码头')&&rows()[1].textContent.includes('岸线7'),'recent project order')
@@ -285,6 +287,19 @@
    region.scrollTop=region.scrollHeight
    verify(region.scrollTop>0&&rows().length===9,'scroll recent '+mode)
   }
+  click('projects:recent')
+  verify(rows().length===1,'directory browsing must not change recent opens')
+  click('projects:directory')
+  rows()[1].click()
+  await until(()=>current.name==='岸线7','open an external save')
+  closeTab(current.id)
+  await until(()=>current.main,'back to home')
+  click('projects:recent')
+  await until(()=>rows().length===2&&rows()[0].textContent.includes('岸线7'),'keep closed project in history')
+  rows()[0].click()
+  await until(()=>current.name==='岸线7','reopen project from history')
+  closeTab(current.id)
+  await until(()=>current.main,'close reopened tab')
   switchTo(editor)
   await desktop.edit(editor,selected(),'stroke','本地修改',{path:[[80,94]],color:'teal',size:14})
   const revision=editor.revision
