@@ -124,7 +124,12 @@ class Movie:
         )
         if samples < motion:
             filters += f"fps={FPS},"
-        filters += f"tpad=stop_mode=clone:stop={total - motion}"
+        # Tag the final YUV frames. Some FFmpeg builds discard output-only
+        # primaries and transfer flags when the raw RGBA input has no tags.
+        filters += (
+            f"tpad=stop_mode=clone:stop={total - motion},"
+            "setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+        )
 
         def check():
             if cancel is not None and cancel.is_set():
@@ -153,12 +158,6 @@ class Movie:
                     "-an",
                     "-vf",
                     filters,
-                    "-color_primaries",
-                    "bt709",
-                    "-colorspace",
-                    "bt709",
-                    "-color_trc",
-                    "bt709",
                     "-c:v",
                     "libx264",
                     "-preset",

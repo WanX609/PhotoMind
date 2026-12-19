@@ -1,5 +1,6 @@
 """History, desktop and SDK must all describe the same MP4, with no screen capture."""
 
+import json
 import subprocess
 import threading
 from types import SimpleNamespace
@@ -58,6 +59,39 @@ def test_elapsed_evenly_distributes_bursts(tmp_path, monkeypatch):
     frames = decode(out, doc.size)
     assert len(frames) == 75
     assert list(frames[:, 12, 12].argmax(axis=1)) == [0] * 25 + [1] * 25 + [2] * 25
+
+
+@codec
+def test_mp4_declares_colour_range_matrix_primaries_and_transfer(tmp_path):
+    encoder = video.encoder()
+    probe = encoder.with_name("ffprobe" + encoder.suffix)
+    if not probe.is_file():
+        pytest.skip("optional FFprobe")
+    movie = tmp_path / "colour.mp4"
+    painting().export(movie, duration=1, resolution=0)
+    tags = json.loads(
+        subprocess.check_output(
+            [
+                probe,
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=pix_fmt,color_range,color_space,color_primaries,color_transfer",
+                "-of",
+                "json",
+                movie,
+            ]
+        )
+    )["streams"][0]
+    assert tags == {
+        "pix_fmt": "yuv420p",
+        "color_range": "tv",
+        "color_space": "bt709",
+        "color_primaries": "bt709",
+        "color_transfer": "bt709",
+    }
 
 
 @codec
