@@ -43,6 +43,27 @@ def test_numbered_subset_and_independent_variants(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == [file]
 
 
+def test_numbered_preview_composes_only_the_observed_window():
+    doc = Canvas(981, 305, tile_size=64)
+    with doc.edit():
+        for i in range(160):
+            doc.stroke([(433, i), (873, i)], "#63809f", 8, brush="wet_oil")
+        doc.stroke([(21, 66), (94, 124)], "#be8211", 19, brush="wet_oil")
+    box = (10, 32, 147, 169)
+    selection = doc.find(box)
+    sheet = doc.preview_selection(
+        selection, box, indices=[0], variants=[{"translate": (7, -8)}], max_side=137
+    )
+    assert doc.render_stats()["operations"] == 1
+    # A public view still owns a complete snapshot, even outside its visible rectangle.
+    full = doc.view(box, size=137)
+    assert full.snapshot.sample(521, 97)[3] > 0
+    assert sheet.crop((0, 22, 137, 159)) == full.image()
+    other = doc.draft()
+    other.transform([selection.ids[0]], translate=(7, -8))
+    assert sheet.crop((282, 22, 419, 159)) == other.view(box, size=137).image()
+
+
 def test_reject_stale_and_uncommitted():
     c = scene()
     q = c.find()

@@ -70,6 +70,78 @@ def test_background_reload_uses_verified_preview_and_visits_real_mutable_documen
     assert app.previews.locate(path) != cached
 
 
+def test_reopen_reuses_only_matching_original_native_layers(tmp_path, request):
+    path = tmp_path / "coast.photomind"
+    landscape(path)
+    app = Studio(tmp_path, recovery=Recovery(tmp_path / "recovery"))
+    request.addfinalizer(app.recovery.flush)
+    request.addfinalizer(app.loader.shutdown)
+    app.request("openStart", 1, path=path)
+    finish(app, 1)
+    app.previews.writer.join(5)
+    s = app.sessions[1]
+    k = s.doc.active
+    raw = s.doc._renderer.cache[k][1]
+    app.request("close", 1)
+    assert app.standby and not s.doc._renderer.cache
+    app.request("openStart", 2, path=path)
+    assert finish(app, 2)["fromCache"]
+    s = app.sessions[2]
+    assert s.doc._renderer.cache[k][1] is raw
+    app.request("new", 3, {"width": 420, "height": 220})
+    assert not s.doc._renderer.cache and app.standby
+    app.request("timeline", 2, {"base": s.doc.version})
+    assert s.doc._renderer.cache[k][1] is raw and app.standby is None
+    stamp = s.doc.version
+    app.request(
+        "edit",
+        2,
+        {
+            "kind": "stroke",
+            "layer": k,
+            "base": stamp,
+            "label": "试色",
+            "args": {"color": "#d38a65", "path": [(90, 100), (92, 102)]},
+        },
+    )
+    edited = s.doc._renderer.cache[k][1]
+    assert edited is not raw
+    app.request("timeline", 3, {"base": app.sessions[3].doc.version})
+    assert app.standby and app.standby[0] == s.buffer_key()
+    app.request("close", 2)
+    assert app.standby is None  # discarded paint must not survive the closed tab
+    app.request("openStart", 4, path=path)
+    assert finish(app, 4)["fromCache"]
+    assert app.sessions[4].doc.version == stamp and not app.sessions[4].doc._renderer.cache
+
+
+def test_changed_file_and_old_layer_cache_cannot_restore_stale_brushwork(tmp_path):
+    path = tmp_path / "marsh.photomind"
+    doc = landscape(path)
+    app = Studio(tmp_path, recovery=Recovery(tmp_path / "recovery"))
+    app.request("openStart", 1, path=path)
+    finish(app, 1)
+    app.previews.writer.join(5)
+    s = app.sessions[1]
+    k = s.doc.active
+    raw = s.doc._renderer.cache[k][1]
+    app.request("close", 1)
+    doc.stroke([(30, 32)], "red", 32)
+    doc.save(path)
+    app.request("openStart", 2, path=path)
+    result = finish(app, 2)
+    app.previews.writer.join(5)
+    assert not result.get("fromCache")
+    new = app.sessions[2]
+    assert app.standby[0] != new.buffer_key()
+    app._resume_layers(new)
+    assert new.doc._renderer.cache[k][1] is not raw
+    np.testing.assert_array_equal(new.doc.read(), doc.read())
+    # An unsaved append with no render leaves old layer pixels behind.
+    new.doc.stroke([(10, 25)], "white", 5)
+    assert all(row[0] != k for row in new.keep_layers()[1])
+
+
 def test_reopen_reuses_recolored_history_and_preserves_original_pixels(tmp_path, monkeypatch):
     path = tmp_path / "coast.photomind"
     doc = landscape(path)

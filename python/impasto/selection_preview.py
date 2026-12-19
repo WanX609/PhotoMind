@@ -83,7 +83,7 @@ def selection_sheet(canvas, q, box, indices, variants, max_side):
     if len(options) > 4 or not all(isinstance(v, dict) for v in options):
         raise ValueError("provide up to four transform dictionaries")
     ids = tuple(q.ids[i] for i in rows)
-    view = canvas.view(box, size=max_side)
+    view = canvas._view(box, size=max_side, windowed=True)
     w, h = view.size
     count = 2 + len(options)
     cols = count if count <= 3 else (count + 1) // 2
@@ -103,5 +103,6 @@ def selection_sheet(canvas, q, box, indices, variants, max_side):
     for i, kwargs in enumerate(options):
         draft = canvas.draft()
         draft.transform(ids, **kwargs)
-        panel(i + 2, f"Variant {i}", draft.view(box, size=max_side).image())
+        candidate = draft._view(box, size=max_side, windowed=True)
+        panel(i + 2, f"Variant {i}", candidate.image())
     return sheet

@@ -486,6 +486,81 @@ class Renderer:
         while self.cache and self.cached_bytes > self.budget:
             self.cache.popitem(last=False)
 
+    @staticmethod
+    def _covers(box, window):
+        return (
+            box[0] <= window[0]
+            and box[1] <= window[1]
+            and box[2] >= window[2]
+            and box[3] >= window[3]
+        )
+
+    def _warm_window(self, state, window):
+        """Prepare independent wet layers for a small edit or observation."""
+        w, h, tile = self.size
+        l, t, r, b = window
+        if not self.parallel or (r - l) * (b - t) * 4 >= w * h:
+            return
+        available = self.budget - self.cached_bytes
+        slots = available // (self._index_bytes + self._slots * self._tile_bytes)
+        if slots <= 0:
+            return
+        # A few pixels of movement should not replay thousands of wet paths.
+        # Bound padding by the query itself so an eyedropper stays inexpensive.
+        pad = min(tile, 64, max(r - l, b - t))
+        region = (max(0, l - pad), max(0, t - pad), min(w, r + pad), min(h, b + pad))
+        jobs = []
+        for key in state.roots:
+            node = state.nodes[key]
+            if (
+                not node.visible
+                or node.clip
+                or node.children is not None
+                or node.adjustment
+                or key in self.cache
+                or node.count < 128
+            ):
+                continue
+            hit = self.cache.get((key, "window"))
+            if hit and self._covers(hit[0][0], window):
+                continue  # layer() still checks every page before using it
+            if not any(p.reads_neighbors for p in pages(node.blocks)):
+                continue
+            if any(next(p.within(window), None) is not None for p in pages(node.blocks)):
+                jobs.append((node, hit))
+                if len(jobs) >= min(slots, 4):
+                    break
+        if not jobs:
+            return
+        if len(jobs) == 1:
+            node = jobs[0][0]
+            return {node.id: self.layer(node, region).window_tiles(window)}
+
+        from concurrent.futures import ThreadPoolExecutor
+
+        def prepare(job):
+            node, prior = job
+            worker = Renderer(*self.size, cache_mb=0)
+            worker.budget = self.budget
+            worker.check = self.check
+            if prior:
+                worker.cache[node.id, "window"] = prior
+            visible = worker.layer(node, region).window_tiles(window)
+            return node.id, visible, worker.cache, worker.stats
+
+        # Even a promotion to full paint in every worker fits the unspent
+        # budget. Publish only complete surfaces back on their owner's thread.
+        ready = {}
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            for layer, visible, cache, stats in pool.map(prepare, jobs):
+                ready[layer] = visible
+                self.cache.pop((layer, "window"), None)
+                for key, (signature, raw) in cache.items():
+                    self._retain(key, signature, raw)
+                for name, value in stats.items():
+                    self.stats[name] += value
+        return ready
+
     def layer(self, node, window=None):
         blocks = tuple(node.blocks)
         # A partial surface must never be promoted to a layer. Keep at most
@@ -499,10 +574,10 @@ class Renderer:
                     a.pages == b.pages for a, b in zip(blocks, previous, strict=True)
                 ):
                     prior = None
-                elif window == box:
+                elif self._covers(box, window):
                     self.cache[slot] = prior
                     self.stats["cache_hits"] += 1
-                    return pixels
+                    return pixels if box == window else pixels.window_tiles(window)
             if not any(page.reads_neighbors for page in pages(blocks)):
                 self.stats["windows"] += 1
                 return self._paint_region(Surface(*self.size), blocks, window)
@@ -533,6 +608,7 @@ class Renderer:
         # Adjustment layers can depend on distant pixels in other layers.
         # A stack-wide contrast or blur still needs all source pixels.
         parallel = self.parallel
+        nearby = None
         if window is not None or point is not None:
             if any(n.adjustment for n in state.nodes.values()):
                 if point is not None:
@@ -551,8 +627,11 @@ class Renderer:
                             for key in state.roots
                             if (node := state.nodes[key]).visible and not node.clip
                         )
-                elif area < 4 * self.size[2] ** 2:
-                    parallel = False
+                else:
+                    if source is None and prepared is None:
+                        nearby = self._warm_window(state, window)
+                    if area < 4 * self.size[2] ** 2:
+                        parallel = False
 
         def render_layer(node):
             if self.check:
@@ -561,6 +640,8 @@ class Renderer:
                 raw = stack(node.children)
             elif prepared is not None:
                 raw = prepared(node)
+            elif nearby and node.id in nearby:
+                raw = nearby.pop(node.id)
             else:
                 raw = self.layer(node, window)
             mask = node.mask or b""

@@ -167,6 +167,7 @@ def engine(*, fresh):
     for name in [
         "__init__.py",
         "engine.py",
+        "changes.py",
         "exports.py",
         "recovery.py",
         "playback.py",

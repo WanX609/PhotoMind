@@ -99,6 +99,50 @@ def test_two_wet_strokes_carry_color_from_outside_the_window(tile):
     np.testing.assert_array_equal(full, doc.read(linear=True))
 
 
+@pytest.mark.parametrize("parallel", [True, False])
+def test_neighbor_windows_keep_center_precision_across_a_wet_edit(parallel):
+    doc = Canvas(520, 240, tile_size=32, parallel=parallel)
+    first = None
+    targets = []
+    with doc.edit("wet layers with remote pigment pickup"):
+        for i in range(4):
+            layer = doc.layer(f"wash {i}", opacity=0.7, visible=i != 3)
+            if i != 3:
+                targets.append((layer, "window"))
+            ink = doc.stroke([(26, 88)], "orange", 33)
+            if not i:
+                first = ink
+            doc.stroke([(26, 88), (134, 88)], size=22, brush="smudge", pickup=0.03)
+            doc.stroke([(125, 88), (244, 88)], size=18, brush="smudge", pickup=0.02)
+            for y in range(129):
+                doc.stroke([(352, y), (495, y)], "blue", 14, brush="wet_oil")
+    renderer = doc._renderer
+    renderer.budget = 12 * 1024**2
+    region = (206, 74, 233, 105)
+    first_read = doc.read(region, linear=True)
+    assert targets == [key for key in renderer.cache if isinstance(key, tuple)]
+    ops = doc.render_stats()["operations"]
+    other = (199, 59, 246, 124)
+    second = doc.read(other, linear=True)
+    if parallel:
+        assert ops == doc.render_stats()["operations"] == 9
+    cold = doc.fork()
+    cold.clear_cache()
+    expected = cold.read(linear=True)
+    np.testing.assert_array_equal(expected[74:105, 206:233], first_read)
+    np.testing.assert_array_equal(expected[59:124, 199:246], second)
+    doc.update(first, color="blue")
+    changed = doc.read(other, linear=True)
+    assert not np.array_equal(changed, second)
+    np.testing.assert_array_equal(changed, doc.fork().read(linear=True)[59:124, 199:246])
+    assert renderer.cached_bytes <= renderer.budget
+    doc.clear_cache()
+    renderer.budget = 1024**2
+    assert not renderer.cache
+    np.testing.assert_array_equal(doc.read(other, linear=True), changed)
+    assert renderer.cached_bytes <= renderer.budget
+
+
 def test_resident_wet_patch_verifies_all_upstream_edits_and_obeys_budget(tmp_path):
     path = tmp_path / "wet.photomind"
     doc = Canvas(450, 220)

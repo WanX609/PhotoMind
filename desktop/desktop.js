@@ -408,7 +408,7 @@ globalThis.photoMind=(()=>{
   const record=p.history[index]
   if(!record||p.index===index)return
   p.rect=null
-  return mutate(p,'navigate',{revision:record.revision})
+  return mutate(p,'navigate',{revision:record.revision,partial:true})
  }
  function reorder(p,l,target){
   const siblings=p.layers.filter(n=>n.parent===target.parent)

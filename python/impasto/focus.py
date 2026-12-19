@@ -111,11 +111,11 @@ class Focus:
             ),
             outline="#ff3860",
         )
-        zoom = c.view(self.box, size=size).image()
+        zoom = c._view(self.box, size=size, windowed=True).image()
         alt = (
-            c.view(self.box, size=size, without=self.ids)
+            c._view(self.box, size=size, without=self.ids, windowed=True)
             if trial is None
-            else trial.view(self.box, size=size)
+            else trial._view(self.box, size=size, windowed=True)
         ).image()
         out = Image.new("RGBA", (w + 2 * zoom.width + 8, max(h, zoom.height)), "#e6e3de")
         for start, im in [(0, overview), (w + 4, zoom), (w + 8 + zoom.width, alt)]:

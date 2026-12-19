@@ -26,6 +26,7 @@ from impasto.storage import ReadCache, load, read_continuation, working_copy
 from PIL import Image, ImageOps
 
 from . import toolbox
+from .changes import RecentPaint
 from .playback import Timeline, Views, branch
 from .previews import PreviewStore
 
@@ -196,11 +197,41 @@ class Session:
         self.saved = doc.version
         self.awaiting_recovery = None
         self.initial = doc.version
+        self._buffer_key = object()
+        self.recent_paint = RecentPaint()
         self.thumbs = {}
         self.trial = None
         self.timeline = None
         self.views = None
         self.view_file = None
+
+    def buffer_key(self, closing=False):
+        # A different tab may reuse these exact, native surfaces only after a
+        # complete byte-for-byte match and a successful document load. No layer
+        # or pixel from a .pmview file ever becomes editable.
+        if self.view_file and self.path and self.initial == self.doc.version == self.saved:
+            return self.view_file, self.initial, self.doc._renderer.size
+        return None if closing else (self._buffer_key, self.doc.version)
+
+    def keep_layers(self, *, closing=False):
+        key = self.buffer_key(closing)
+        renderer = self.doc._renderer
+        if not key or not self.views or not renderer.cache:
+            return None
+        # A short detour should not require re-painting dense wet underpainting.
+        # Never retain a partial window, a stale version, or the page graph.
+        remain = 128 * 1024**2
+        saved = []
+        for layer in sorted(renderer.cache, key=lambda k: self.views.costs.get(k, 0), reverse=True):
+            node = self.doc._state.nodes.get(layer)
+            blocks, surface = renderer.cache[layer]
+            if node is None or blocks != tuple(node.blocks):
+                continue
+            size = renderer._surface_bytes(surface)
+            if size <= remain:
+                saved.append((layer, size, surface))
+                remain -= size
+        return (key, saved) if saved else None
 
     def mark_thumbnails(self):
         self.thumbs = {
@@ -210,6 +241,7 @@ class Session:
         }
 
     def release_display(self):
+        self.recent_paint = RecentPaint()
         self.timeline = None
         if self.views:
             self.views.release()
@@ -377,6 +409,8 @@ class Session:
         box = None
         paint = True
         select = None
+        pen = action in ("stroke", "erase")
+        prior = doc._renderer.cache.get(layer) if pen else None
         with doc.edit(body["label"]):
             if action in ("stroke", "erase", "toolStroke"):
                 clip = body.get("selection")
@@ -439,8 +473,10 @@ class Session:
                 raise ValueError("不支持这项编辑")
         self.trial = None
         result = self.display(box, paint=paint, parent=body["base"])
-        if self.views and action in ("stroke", "erase"):
-            self.views.remember_edit(doc, layer)
+        if pen:
+            self.recent_paint.remember(doc, layer, box, prior)
+            if self.views:
+                self.views.remember_edit(doc, layer)
         return result | {"select": select}
 
     def version_page(self, body):
@@ -482,15 +518,19 @@ class Session:
         if mode == "name":
             doc.name_version(key, body["name"])
             return self.metadata()
+        box = None
         if mode == "restore" and key in doc._history:
             doc.restore(key)
         elif mode == "jump" and (key in ids or key in doc._redo):
             full = ids + doc._redo[::-1]
-            doc._move_history(key, full[full.index(key) + 1 :][::-1])
+            end = full.index(key)
+            doc._move_history(key, full[end + 1 :][::-1])
+            if body.get("partial") is True:
+                box = self.recent_paint.move(doc, full, len(ids) - 1, end)
         else:
             raise ConflictError("所选历史已不在当前分支")
         self.trial = None
-        return self.display()
+        return self.display(box)
 
     def preview(self, body, book):
         self.trial = None
@@ -685,6 +725,17 @@ class Studio:
         # Its rendered tiles are always detached when the load finishes.
         self.resident = ReadCache(budget=128 * 1024**2)
         self.previews = PreviewStore(recovery.root.parent / "PreviewCache") if recovery else None
+        self.standby = None
+
+    def _resume_layers(self, session):
+        if not self.standby or self.standby[0] != session.buffer_key():
+            return
+        renderer = session.doc._renderer
+        for layer, _, raw in reversed(self.standby[1]):
+            node = session.doc._state.nodes.get(layer)
+            if node is not None and layer not in renderer.cache:
+                renderer._retain(layer, tuple(node.blocks), raw)
+        self.standby = None
 
     def _limit_memory(self):
         # One active viewport, plus at most 144 MiB of recently used dormant
@@ -698,15 +749,34 @@ class Studio:
                 session.views = None
             else:
                 remaining -= size
+        if self.standby:
+            # Spare tiles may borrow unused space, never displace an active
+            # layer or a paused viewport. The existing total cap is unchanged.
+            current = self.sessions.get(self.active)
+            if current:
+                renderer = current.doc._renderer
+                remaining += max(
+                    0, renderer.budget - renderer.cached_bytes - current.recent_paint.used
+                )
+            else:
+                remaining += BUDGET * 1024**2
+            saved = self.standby[1]
+            used = sum(item[1] for item in saved)
+            while used > remaining:
+                used -= saved.pop()[1]
+            if not saved:
+                self.standby = None
 
     def _activate(self, key):
         if key != self.active:
             previous = self.sessions.get(self.active)
-            if previous:
-                previous.release_display()
-            self.active = key
             if key in self.sessions:
                 self.sessions[key] = self.sessions.pop(key)
+                self._resume_layers(self.sessions[key])
+            if previous:
+                self.standby = previous.keep_layers() or self.standby
+                previous.release_display()
+            self.active = key
             self._limit_memory()
 
     def _open_poll(self, key, has_preview):
@@ -745,6 +815,8 @@ class Studio:
         if self.active != key:
             session.release_display()
             self._limit_memory()
+        elif result.get("fromCache"):
+            self._resume_layers(session)
         return result
 
     def _register(self, key, doc, path=None, sample=None, preview=None):
@@ -787,6 +859,8 @@ class Studio:
         if cmd == "recoveryState":
             return self.recovery.state(key) if self.recovery else {}
         result = self._request(cmd, key, body, path)
+        if self.standby and cmd not in ("status", "frame", "timeline", "endReplay"):
+            self._limit_memory()
         if self.recovery:
             if cmd in ("edit", "adopt", "navigate", "paste", "copyRegion", "versionCopy"):
                 self.recovery.changed(key, self.sessions[key], (body or {}).get("title"))
@@ -894,6 +968,9 @@ class Studio:
             if self.video and self.video.key == key and self.video.worker.is_alive():
                 raise ValueError("请先取消视频导出，或等待导出完成")
             if s:
+                if self.standby and self.standby[0] == s.buffer_key() and not s.buffer_key(True):
+                    self.standby = None
+                self.standby = s.keep_layers(closing=True) or self.standby
                 s.doc.clear_cache()
                 self.sessions.pop(key)
             if self.active == key:

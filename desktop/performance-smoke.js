@@ -25,6 +25,34 @@
   await paint()
   return [received,ms(t)]
  }
+ const handover=async(p,record)=>{
+  const layer=p.layers.find(l=>l.visible&&l.alpha&&!l.locked&&!l.group&&!l.adjustment&&!l.clip&&l.count)
+  if(!layer)return
+  const initial=p.index,count=layer.count,origin=p.revision,steps=[]
+  const other=await desktop.open('new',{width:400,height:240},{title:'Temporary'})
+  clickTab(p.id)
+  assert(current===p&&!dirty(p),'lost opened document after warm switch')
+  for(let i=0;i<6;i++){
+   const x=Math.round(p.w*.075)+i*7,t=now()
+   const l=p.layers.find(n=>n.ref===layer.ref)
+   const reply=await desktop.edit(p,l,'stroke','补笔',{
+    path:[[x,Math.round(p.h*7/120)],[x+35,Math.round(p.h*2/15)]],
+    color:'#f0ab83',size:10,brush:'wet_oil',seed:i+55})
+   assert(reply&&p.layers.find(n=>n.ref===layer.ref)?.count===count+i+1,'mark after switch')
+   steps.push(ms(t))
+  }
+  await desktop.play(p)
+  await wait(()=>+$('#seek')?.max>=record.count+6,'edited timeline')
+  const times=[]
+  for(let i=5;i>0;i--)times.push(await seek(1-i/(+$('#seek').max)))
+  $('#endReplay').click()
+  await wait(()=>!$('#replay'),'end edited replay')
+  const back=now()
+  await desktop.jump(p,initial)
+  assert(p.revision===origin&&!dirty(p),'replay or undo changed original')
+  record.handover={layer:p.layers.findIndex(n=>n.ref===layer.ref),count,steps,times,undo:ms(back)}
+  closeTab(other.id)
+ }
  const identity=()=>{
   const c=$('#replay canvas'),w=c.width,h=c.height
   const miniature=surface(60,40,c)
@@ -120,6 +148,24 @@
    await delay(630)
    $('#toggleReplay').click()
    record.played=+$('#replay output').dataset.step-finish
+   if(window.__perf){
+    await seek(.23)
+    $('#toggleReplay').click()
+    start=now()
+    for(const r of ['120','15','auto']){
+     change('#rate',r)
+     await delay(45)
+    }
+    const pos=$('#seek').value
+    clickTab(home.id)
+    clickTab(p.id)
+    await wait(()=>shown('original',+pos),'tab during running playback')
+    assert($('#rate').value==='auto'&&$('#toggleReplay').title.startsWith('播放'),'rate or pause after switch')
+    record.rateSwitch=ms(start)
+    $('#toggleReplay').click()
+    await delay(15)
+    record.playingDrag=await seek(.43)
+   }
    $('#endReplay').click()
    await wait(()=>!$('#replay')&&!page.inert,'release')
    assert(!dirty(p),'replay changed project')
@@ -142,6 +188,7 @@
    $('#endReplay').click()
    await wait(()=>!$('#replay'),'release warm')
    record.afterReplay=await desktop.send('measure')
+   if(window.__perf)await handover(warm,record)
    closeTab(warm.id)
   }
   await delay(2500)

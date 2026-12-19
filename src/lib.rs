@@ -75,14 +75,24 @@ impl Surface {
     fn window_tiles(&self, area: Rect) -> PyResult<Self> {
         check(valid(self, area), "invalid tile window")?;
         let mut out = Self::empty(self.w, self.h, self.side);
+        out.replace_tiles(self, area)?;
+        Ok(out)
+    }
+    /// Restore whole tiles. An empty source slot clears the corresponding
+    /// destination slot, and a later brush still gets normal copy-on-write.
+    fn replace_tiles(&mut self, source: &Surface, area: Rect) -> PyResult<()> {
+        check(
+            valid(self, area) && (self.w, self.h, self.side) == (source.w, source.h, source.side),
+            "invalid tile replacement",
+        )?;
         let first = area.0 / self.side;
         let end = area.2.div_ceil(self.side);
         for row in area.1 / self.side..area.3.div_ceil(self.side) {
             let start = row * self.cols + first;
             let stop = row * self.cols + end;
-            out.tiles[start..stop].clone_from_slice(&self.tiles[start..stop]);
+            self.tiles[start..stop].clone_from_slice(&source.tiles[start..stop]);
         }
-        Ok(out)
+        Ok(())
     }
     /// Copy a translated paper region without an 8-bit or colour-space round trip.
     fn blit(&mut self, py: Python<'_>, src: &Surface, dx: i32, dy: i32) {

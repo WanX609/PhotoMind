@@ -944,7 +944,7 @@ class Canvas(Drawing):
         box = _box(box, self._size_at(revision))
         return self._view(box, size, layer, revision, without, only, windowed=False)
 
-    def _view(self, box, size, layer, revision, without, only, *, windowed):
+    def _view(self, box, size, layer=None, revision=None, without=None, only=None, *, windowed):
         dimensions = _view_size(box, size)
         snap = self._snapshot(box if windowed else None, layer, revision, without, only)
         return View(self, snap, box, dimensions)
