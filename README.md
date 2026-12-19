@@ -1,6 +1,6 @@
 # PhotoMind
 
-让 Agent 逐笔画画，人可以实时看、随时接手，换个会话也能继续改。Windows 桌面版和 Python、CLI、MCP 共用 **Impasto** 绘画引擎。
+让 Agent 逐笔画画，人可以实时看、从保存的版本接手，换个会话也能继续改。Windows 桌面版和 Python、CLI、MCP 共用 **Impasto** 绘画引擎。
 
 [桌面版使用说明](desktop/README.md) · [安装引擎](docs/START.md#安装和打开) · [接入 Agent](docs/INTEGRATION.md) · [绘画速查](docs/QUICK_PAINT.md) · [改稿速查](docs/QUICK_EDIT.md)
 
@@ -8,15 +8,17 @@
 |:---:|:---:|:---:|
 | [![家属院](experiments/evidence/snow-window/02.png)](experiments/reports/SNOW_WINDOW.md) | [![冬夜飘雪](experiments/evidence/snow-window/04.png)](experiments/reports/SNOW_WINDOW.md) | [![千禧年的窗台](experiments/finals/snow-window/雪窗.png)](experiments/reports/SNOW_WINDOW.md) |
 
-[这幅画](experiments/reports/SNOW_WINDOW.md)经过 8 次编辑，保留了 9 个图层和 17,710 个绘制动作。[更多作品与实验](experiments/README.md)
+[这幅画](experiments/reports/SNOW_WINDOW.md)经过 8 次编辑，保留了 9 个图层和 17,710 个绘制动作。[看十幅风景和创作过程](experiments/gallery.html#landscapes) · [全部实验](experiments/README.md)
 
 ## 怎么用
 
 - **安装和更新**　Windows x64 使用 `PhotoMind.Studio-win-Setup.exe`，或完整解压便携包。新版在「设置 → 软件更新」中获取。私有构建的[更新位置](desktop/README.md#安装和更新)可以是共享文件夹。
 - **看 Agent 画画**　打开 PhotoMind，点右上角「实时绘画」。可先等下一幅画，也可以中途加入。默认按落笔顺序展开密集笔触，打开保存版后可逐笔回放。
 - **接着改**　在画布上把任务交给本机 Codex，或用已有的 Agent 打开 `.photomind` 工程（兼容 `.impasto`）。能查找原笔迹、试画多个方案，再决定保留哪一稿。
+- **人工接手**　在「设置 → 插件」安装并启用[人机协作](desktop/README.md#人机协作可选)。观看中可以查看图层。等 Agent 交回保存版，或先另开副本，动笔修改后再交给 Agent。
+- **防止丢稿**　桌面编辑自动保留[恢复副本](desktop/README.md#保存与恢复)。版本可以命名、比较和另存，恢复旧稿会保留后续历史。
 - **保存位置**　在「设置 → 保存与导出」更改新工程位置。导出可以跟随工程，也可以集中到一个固定文件夹。更改设置不会移动已有作品。
-- **导出绘画视频**　打开有历史的工程，点「导出 → 绘画过程视频…」。默认生成 30 秒 MP4，也能逐步完整导出。需要本机 FFmpeg。[视频选项](docs/EXPORT.md#绘画过程视频)
+- **导出绘画视频**　打开有历史的工程，点「导出 → 绘画过程视频…」。首次默认按实际创作总时长均匀展开笔迹，缺少有效计时则用 30 秒。也能自选时长或逐步完整导出。需要本机 FFmpeg。[视频选项](docs/EXPORT.md#绘画过程视频)
 - **交给 Photoshop**　点「导出 → 交付 Photoshop」，得到分层 PSD、核色 PNG 和原生工程。逐笔编辑和历史保留在原生工程里。[导出说明](docs/EXPORT.md)
 
 ## PhotoMind 和 Klad

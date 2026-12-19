@@ -172,7 +172,7 @@ c.broken_stroke([(92, 68), (120, 53), (159, 47)], "#fff1b6", 4, length=16, sprea
 - `Canvas(width, height, tile_size=128, parallel=True, cache_mb=512)` 初始带一层透明画布。单边 1 至 32768 像素，总计不超过 134217728 像素。分块边长为 16 至 1024 之间的二次幂。缓存预算不限制历史、用户持有的快照、输入资源和临时缓冲区。
 - 左上角原点，X 向右、Y 向下。正角度在画布上顺时针。像素 `(i,j)` 的中心为 `(i+0.5,j+0.5)`，点采样向下取整，整数矩形为左闭右开。
 - CSS 颜色、三或四个字节均可作输入。计算使用预乘 Alpha 的线性 sRGB 浮点值。`read()` 输出直通 Alpha 的 sRGB 字节，`read(linear=True)` 输出直通 Alpha 的线性 float32。二者都是只读 NumPy 数组，形状 `(height,width,4)`。`c.copy(box)` 返回可写副本。
-- `sample` 适合一个点。大量坐标先取 `s = c.snapshot()`，再调用 `s.sample_many(points)`。`c.sample` 在事务内能看到此前的落笔，`s` 的颜色一直不变。`layer=` 选择隔离层或组，包含自身蒙版和不透明度，忽略外层合成及自身显隐开关。
+- `sample` 适合一个点。要检查一小片区域的多个点，用 `c.sample_many(points, layer=..., revision=...)`。还可指定 `only` 或 `without`。引擎按坐标范围计算颜色，湿笔会回溯取色来源，必要时重绘整层。若要反复读取同一张快照，先取 `s = c.snapshot()`，再调用 `s.sample_many(points)`。`c.sample` 在事务内能看到此前的落笔，`s` 的颜色一直不变。`layer=` 选择隔离层或组，包含自身蒙版和不透明度，忽略外层合成及自身显隐开关。
 - `c.view(box, size=(w,h))` 允许嵌套 `crop`。`size` 传单个整数时保持长宽比。`to_canvas`、`to_local` 均保留小数。`v.sample` 默认取源像素，`filtered=True` 取与 `v.image()` 相同的缩放结果。`v.stroke` 和 `v.polygon` 以视图点为输入，笔宽仍为画布像素。视图自己的连续写入会更新写入版本，观察图保持固定。其他提交、撤销或过期历史视图会触发 `ConflictError`，重新观察后再决定操作。
 - `before.changes(after, box=None)` 返回变化像素数、画布坐标中的最小包围矩形和最大单通道差，无变化时 `bounds` 为 `None`。`before.diff(after)` 返回逐通道绝对差数组。两项都以 RGBA8 计量。`c.snapshot(without=ids)` 可临时去掉一笔或多笔来比较，不改变图层、锁、标签与历史。
 
@@ -334,6 +334,10 @@ v = v.refresh()
 
 ## 分阶段保存、观察和改稿
 
+需要人接管时，在关键阶段显式 `save`，或用 `autosave(path)` 让每次提交都落盘。启用协作后，桌面端发出的停止请求可使当前写入方收到 `impasto.DrawingStopped`。此时结束这轮写入，保留最后保存版。等交接完成，再用 `Canvas.open` 读取对方交回的工程。无头运行可在启动进程前设置 `IMPASTO_LIVE=0`，不需要安装插件。
+
+正常退出时，有观众的进程会尽量送达最后一次预览。大工程仍在渲染时，根据进度最多等待 90 秒，渲染连续 12 秒无进展会停止等待。强制终止进程可能中断预览，已成功保存的工程仍可打开。若没有观看者，无需另外启动发送线程。
+
 - 每轮用 `with c.edit("调整手部轮廓"):` 记录一条可撤销历史。退出后 `c.checkpoint("art.photomind")` 保存工程，再原子更新同目录的 `art.preview.png`。可指定第二参数为预览 PNG 路径、`max_side=640` 和局部 `box`。预览写入失败不撤销已经保存的工程，最终全尺寸成图用 `c.export("art.png")`。
 - `c.review_layer("黄梨", box=(320,270,620,550)).save("review.png")` 并排返回合成图、单层、隐藏该层后的合成。用 `c.transform_layer("黄梨", translate=(0,14), ids=[glint])` 一次平移绘画层所有对象与额外选定的高光。接受图层 ID 或唯一层名，不自动判断相关性。图层蒙版固定；遇到滤镜等不可变换的内容时整次失败。
 - `c.mesh(ids, box=(0,0,120,120), offsets=grid)` 用 3×3 至 32×32 的位移网格调整笔触、多边形和随笔选区。grid 按行列给出每点的 (dx,dy)，外圈固定为零。过陡的位移会被拒绝，可改为多次小幅移动。长线会补点，保留笔径和 ID，撤销可还原。位图和渐变不支持。
@@ -360,6 +364,7 @@ v = v.refresh()
 | 重画一组 | `with c.batch("新版本", layer=lid, replace=b.id, base=c.version) as next_batch:`。进入后从原位置移除旧内容，结束时原位提交。批次 ID 保持，成员 ID 更新，`next_batch.replaced_ids` 列出已失效的旧 ID |
 | 保住手修 | `c.batches(lid)` 的 `modified` 表示批内有手修。显式检查后用 `overwrite=True, base=已检查版本` 才能覆盖。批外高光位置和 ID 保留 |
 | 请求重试 | 给批次传唯一 `request_id`。同内容重试会重见首次输入、复用原 ID，并返回 `b.replayed` 和 `b.revision`，不再提交。换内容使用新请求 ID。调用方 Python 仍会运行，外部文件写入等副作用由调用方负责 |
+| 命名与分稿 | `c.name_version(id, "第一稿")` 给已有版本起名，空字符串移除名称，保存后持久化。`other = c.fork(id)` 保留截至这一稿的提交记录，另存到其他路径后独立修改。 |
 | 历史 | `history(limit=...)` 按提交顺序列出。`undo`、`redo` 移动当前位置。撤销后新建提交仍能在历史中找到旧后续。`restore(id)` 保留当前历史，另建一条恢复提交 |
 | 工程 | `save(path)` 首次写入使用临时文件并抢占空闲文件名。后续保存只写入新内容，过期写入者收到 `ConflictError`。`autosave(path)` 在提交、撤销、重做边界保存，传 `None` 关闭。`Canvas.open` 只读取数据，不运行脚本。旧会话如需接纳外部新版本，重新打开文件 |
 | 交付 | `export_info("png")` 显示会失去的可编辑数据。`export(path, revision=..., layer=...)` 输出指定版本的 RGBA8 PNG，覆盖同名 PNG。另支持 PSD、ORA、JPEG、TIFF 和 WebP。见[格式与预检](EXPORT.md)。原生工程是持续编辑的依据 |

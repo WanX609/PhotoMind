@@ -10,6 +10,16 @@ PSD 默认使用 16 位线性 sRGB。在 Photoshop 中保留嵌入的 `PhotoMind
 
 继续逐笔修改请交付 `.photomind`。给 Photoshop 或其他绘图软件接手时，一并交付分层 PSD 和用来核对外观的 PNG。可直接试用同一版的[原生工程](../gallery/canopy.impasto)、[分层 PSD](../gallery/canopy.psd)与[合成图](../gallery/canopy.png)。
 
+## 十幅风景的改稿验证
+
+用 PhotoMind 0.13.0 导出[十幅风景](../experiments/reports/TEN_LANDSCAPES.md)的 16 位分层 PSD。在 Windows 版 Photoshop 24.5.0 中，每次只打开一份临时副本。隐藏顶层、恢复可见、把顶层不透明度改为 55%，另存为新的分层 PSD 并重新打开。验证涵盖 210 个图层和 3 个图层蒙版，包括一幅顶层采用叠加混合的作品。
+
+- 十份均保留图层顺序、名称、显隐、分组标志、蒙版存在状态、位深和内嵌色彩配置。隐藏顶层会实际改变画面。
+- 每一步用 Photoshop 生成合并副本，转换为 sRGB 8 位 PNG，与 PhotoMind 执行同样操作的结果比较。不透明度按另存文件中实际量化的值计算。三种状态的 RGB 单通道最大差均为 1/255。另存重开后的合并图与另存前逐像素一致。
+- 另用 psd-tools 独立读取 PSD 中存储的合成图，和源工程的线性浮点颜色、透明度比较，单通道最大差低于 1/65535。该项只验证文件内的合成图。Photoshop 的重合成由前两项单独验证。
+
+[逐幅结果](workflow-measurements.json)中的 `psd` 包含各项误差和显隐影响范围。测试复用[改稿与比色步骤](../benchmarks/linear_delivery.py)，仅测试默认 16 位交付。其他混合模式、调整层、第三方阅读器以及 8 位兼容版仍以实际文件为准。
+
 ## 一次交付给 Photoshop
 
 默认输出到工程旁的「导出」目录，重名自动编号。要集中管理成品，在「设置 → 保存与导出 → 导出位置」中选择「固定文件夹」。Windows 桌面、CLI 和 Python 共用此选择。手动指定的路径优先，受限工作区内的 MCP 仍在工程旁导出。

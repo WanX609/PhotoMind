@@ -1,0 +1,1288 @@
+{
+  "date": "2026-12-20",
+  "desktop": "0.13.0",
+  "source": "a1e0c4d",
+  "platform": "Windows x64, 32 logical processors, RAYON_NUM_THREADS=8",
+  "unit": "ms",
+  "seekFractions": [0, 0.1, 0.6, 0.9, 0.3, 0.55, 0.551, 0.552, 0.553, 1],
+  "native": {
+    "before": [
+      {
+        "size": [1800, 2400],
+        "marks": 19172,
+        "ms": {
+          "load": 1270.4,
+          "display": 8502.4,
+          "timeline": 8.1,
+          "seek0": 51.3,
+          "seek1": 7017.1,
+          "seek2": 4840.6,
+          "seek3": 13007.7,
+          "seek4": 9028.7,
+          "seek5": 14841.1,
+          "seek6": 12595.9,
+          "seek7": 12229.8,
+          "seek8": 14317.8,
+          "seek9": 13399.6
+        }
+      },
+      {
+        "size": [2400, 1600],
+        "marks": 80305,
+        "ms": {
+          "load": 3713.7,
+          "display": 10493.6,
+          "timeline": 28.5,
+          "seek0": 33.8,
+          "seek1": 9258.8,
+          "seek2": 7151.8,
+          "seek3": 21038.2,
+          "seek4": 11853.8,
+          "seek5": 14936.2,
+          "seek6": 15651.6,
+          "seek7": 15387.1,
+          "seek8": 14942.7,
+          "seek9": 19531.1
+        }
+      }
+    ],
+    "after": [
+      {
+        "size": [1800, 2400],
+        "marks": 19172,
+        "tracked": 11,
+        "ms": {
+          "load": 1035.4,
+          "display": 4873.9,
+          "timeline": 9.1,
+          "seek0": 0.7,
+          "seek1": 28.1,
+          "seek2": 28.2,
+          "seek3": 23.9,
+          "seek4": 8.6,
+          "seek5": 16.5,
+          "seek6": 5.1,
+          "seek7": 4.2,
+          "seek8": 4.0,
+          "seek9": 0.9
+        }
+      },
+      {
+        "size": [2400, 1600],
+        "marks": 80305,
+        "tracked": 19,
+        "ms": {
+          "load": 3126.8,
+          "display": 6001.4,
+          "timeline": 27.5,
+          "seek0": 0.7,
+          "seek1": 27.7,
+          "seek2": 44.3,
+          "seek3": 26.0,
+          "seek4": 9.4,
+          "seek5": 10.1,
+          "seek6": 4.4,
+          "seek7": 3.9,
+          "seek8": 4.0,
+          "seek9": 1.1
+        }
+      }
+    ]
+  },
+  "editor": {
+    "涉水 · 冷灰": {
+      "size": [1800, 2400],
+      "count": 19172,
+      "cover": 23.2,
+      "switchDuringOpen": 10.9,
+      "open": 6063.3,
+      "timeline": 25.2,
+      "seeks": [
+        [21.1, 27.2],
+        [30.3, 38.7],
+        [42.1, 49],
+        [33, 44.3],
+        [19.3, 28.7],
+        [26.8, 37.1],
+        [14.1, 21.9],
+        [13.7, 21.8],
+        [13.6, 21.8],
+        [6.6, 16.4]
+      ],
+      "drag": 45.1,
+      "roundTrip": 15.3,
+      "history": 79.4,
+      "rateSwitch": 204.6,
+      "backToStrokes": 74.2,
+      "warmPreview": 90.6,
+      "warmOpen": 561.5,
+      "warmSeek": [52.5, 60.3],
+      "playingDrag": [26.6, 36.8],
+      "handover": {
+        "count": 1341,
+        "layer": 0,
+        "steps": [65.6, 15.2, 16.5, 15, 15.6, 15.5],
+        "times": [
+          [79.7, 85.7],
+          [26.4, 475.1],
+          [25.3, 34.1],
+          [22.5, 32.4],
+          [22.4, 33.2]
+        ],
+        "undo": 19.7
+      }
+    },
+    "春日湖畔": {
+      "size": [2400, 1600],
+      "count": 80305,
+      "cover": 20.6,
+      "switchDuringOpen": 12,
+      "open": 7595.4,
+      "timeline": 86.9,
+      "seeks": [
+        [16.3, 20.2],
+        [28.5, 37.8],
+        [47.9, 54.9],
+        [34.6, 40.3],
+        [21.7, 27.3],
+        [20.6, 28.2],
+        [15.3, 22.4],
+        [14.7, 24.1],
+        [14.9, 23.4],
+        [6.9, 16.5]
+      ],
+      "drag": 36.5,
+      "roundTrip": 16.1,
+      "history": 79.6,
+      "rateSwitch": 164.4,
+      "backToStrokes": 91,
+      "warmPreview": 138.1,
+      "warmOpen": 1087.4,
+      "warmSeek": [53.1, 60.6],
+      "playingDrag": [60, 69.8],
+      "handover": {
+        "count": 2987,
+        "layer": 1,
+        "steps": [724.2, 31.5, 19.4, 19.1, 19.2, 19.8],
+        "times": [
+          [87.8, 95.8],
+          [21.3, 31.4],
+          [20.3, 23.3],
+          [21.1, 22.5],
+          [22.1, 27.7]
+        ],
+        "undo": 27.6
+      }
+    }
+  },
+  "earlierUndo": {
+    "涉水 · 冷灰": 5750.4,
+    "春日湖畔": 7628.2
+  },
+  "landscapes": {
+    "aurora-isles": {
+      "size": [2160, 1296],
+      "count": 39289,
+      "cover": 22.9,
+      "switchDuringOpen": 10.8,
+      "open": 7885.4,
+      "timeline": 33.5,
+      "seeks": [
+        [14.9, 27.1],
+        [22.6, 32.6],
+        [49.2, 60],
+        [67.1, 73.8],
+        [21.7, 27.8],
+        [20.2, 29.4],
+        [13.7, 21.7],
+        [13.8, 21.9],
+        [13.8, 22],
+        [6.8, 16.3]
+      ],
+      "drag": 73.5,
+      "roundTrip": 20.7,
+      "history": 86,
+      "backToStrokes": 78.4,
+      "warmPreview": 87.4,
+      "warmOpen": 785.9,
+      "warmSeek": [54.2, 60.2],
+      "title": "末地极光群岛",
+      "rgbaSHA256": "34756c5ccd90663beb1fae92b9108f331b8f01e548363f076b70ece7af28afcd",
+      "tracks": 21,
+      "historicTracks": 5,
+      "recordedSteps": 67893,
+      "layerTrackDigest": "ba82b73f0b41677c44a965d95f1cc8904e9e67a02c6076228e681834c09676c6"
+    },
+    "fog-quay": {
+      "size": [2160, 1440],
+      "count": 52689,
+      "cover": 19.5,
+      "switchDuringOpen": 10.9,
+      "open": 5435.8,
+      "timeline": 65.7,
+      "seeks": [
+        [14.8, 21.4],
+        [27.7, 36.6],
+        [28.2, 34.2],
+        [48.2, 57.3],
+        [12.7, 21.7],
+        [14.8, 22.8],
+        [14.2, 23.2],
+        [12.8, 21.8],
+        [14.7, 21.6],
+        [6.9, 16.5]
+      ],
+      "drag": 47.5,
+      "roundTrip": 19.7,
+      "history": 60.2,
+      "backToStrokes": 70.9,
+      "warmPreview": 139.3,
+      "warmOpen": 2269.5,
+      "warmSeek": [48, 54.1],
+      "title": "雾中旧海港",
+      "rgbaSHA256": "ba34eb01a24533c23ab8c82149d3cc8f51f978ab13ad01a393e9920b7472c37a",
+      "tracks": 18,
+      "historicTracks": 0,
+      "recordedSteps": 52689,
+      "layerTrackDigest": "6b1e7ec56139e7ea54fe424bdc470037fbde6613b6028c324cdbe81489fafcad"
+    },
+    "ash-ring": {
+      "size": [1800, 1080],
+      "count": 25686,
+      "cover": 20.3,
+      "switchDuringOpen": 11,
+      "open": 3257.4,
+      "timeline": 27.8,
+      "seeks": [
+        [13.4, 21],
+        [22.6, 26.9],
+        [40.7, 50.7],
+        [33.5, 43.5],
+        [21.6, 29.2],
+        [21, 30.6],
+        [12.8, 21.2],
+        [15, 21.5],
+        [13.9, 21.5],
+        [7, 16.3]
+      ],
+      "drag": 45,
+      "roundTrip": 14.8,
+      "history": 81.2,
+      "backToStrokes": 73.8,
+      "warmPreview": 97,
+      "warmOpen": 476.6,
+      "warmSeek": [54.4, 63.2],
+      "title": "烬海断环",
+      "rgbaSHA256": "4bfdd3800c1b02f18c779afeaa8c8b8d1e347efbd3d1666dff3199dbc796caab",
+      "tracks": 18,
+      "historicTracks": 1,
+      "recordedSteps": 26113,
+      "layerTrackDigest": "7218765abffa8229d9557d30e9709cee8927812a5e9712c2f52c4a53aebe2155"
+    },
+    "blizzard-spire": {
+      "size": [1920, 1280],
+      "count": 62926,
+      "cover": 17.1,
+      "switchDuringOpen": 12.2,
+      "open": 9867.5,
+      "timeline": 70.9,
+      "seeks": [
+        [7.5, 15.8],
+        [14.9, 22.7],
+        [29.1, 36.6],
+        [28, 34.3],
+        [14.1, 21.5],
+        [14.4, 22.4],
+        [7, 11.8],
+        [7.7, 16.5],
+        [8.4, 11.8],
+        [7.7, 18.4]
+      ],
+      "drag": 31.6,
+      "roundTrip": 16.5,
+      "history": 53.3,
+      "backToStrokes": 59,
+      "warmPreview": 105.9,
+      "warmOpen": 1190.2,
+      "warmSeek": [34, 42.6],
+      "title": "风雪守望",
+      "rgbaSHA256": "f1c7109f4a49845d3ecb553631579e20c8d3324984fc821530926ed290bf52f4",
+      "tracks": 27,
+      "historicTracks": 3,
+      "recordedSteps": 75758,
+      "layerTrackDigest": "d9d58d258a5a8f96c439eb4b79aa320cd2d3d3536d1c003aa5b7ae0c658afd6d"
+    },
+    "stranded-ship": {
+      "size": [2400, 1500],
+      "count": 41560,
+      "cover": 18.9,
+      "switchDuringOpen": 10.5,
+      "open": 5654.2,
+      "timeline": 43.8,
+      "seeks": [
+        [15, 21.4],
+        [21.9, 31.3],
+        [54.3, 59.7],
+        [33.2, 42],
+        [16.2, 17.6],
+        [20.7, 27.7],
+        [20.7, 28.7],
+        [15.6, 22.8],
+        [20.5, 27.3],
+        [7, 17.5]
+      ],
+      "drag": 48.8,
+      "roundTrip": 14.7,
+      "history": 80.5,
+      "backToStrokes": 68.8,
+      "warmPreview": 185.2,
+      "warmOpen": 2436.8,
+      "warmSeek": [60, 66.5],
+      "title": "退潮以后",
+      "rgbaSHA256": "64cad33d1ae8a58faad8a24d29ca6d5417186964d290931d66d4994ec3625bfe",
+      "tracks": 19,
+      "historicTracks": 2,
+      "recordedSteps": 45789,
+      "layerTrackDigest": "7756fc1297ddf7ced918c37ab615a80c72ca5d34658f46225c4d4ad7db0e09da"
+    },
+    "mist-kirk": {
+      "size": [1800, 1440],
+      "count": 29108,
+      "cover": 23,
+      "switchDuringOpen": 11.4,
+      "open": 3207.5,
+      "timeline": 50.5,
+      "seeks": [
+        [22.3, 30.8],
+        [82.3, 90.7],
+        [61.9, 71.9],
+        [59.1, 69.4],
+        [63.5, 72.8],
+        [36.2, 41.7],
+        [21.5, 30.7],
+        [21.8, 31.8],
+        [21.7, 31.2],
+        [7.5, 16.8]
+      ],
+      "drag": 128.1,
+      "roundTrip": 14.8,
+      "history": 98.6,
+      "backToStrokes": 88.2,
+      "warmPreview": 101.4,
+      "warmOpen": 1587.8,
+      "warmSeek": [80.1, 87.9],
+      "title": "弥撒之前",
+      "rgbaSHA256": "e807739ec4501c45c07268cae2e2e0a10ae3a28afa4491a82e18d25306c22b11",
+      "tracks": 17,
+      "historicTracks": 0,
+      "recordedSteps": 34450,
+      "layerTrackDigest": "46855ce5c2ecc88351d0102e9762705c3d6b850401be9e640a5ade75f31be19c"
+    },
+    "moon-ruin": {
+      "size": [1600, 1200],
+      "count": 47795,
+      "cover": 19.5,
+      "switchDuringOpen": 11,
+      "open": 6530.7,
+      "timeline": 57.4,
+      "seeks": [
+        [13.2, 20.1],
+        [20.6, 28.4],
+        [38.2, 45.3],
+        [28.7, 39.6],
+        [14.1, 22.2],
+        [14.5, 22.8],
+        [12.7, 21.4],
+        [13.2, 21.3],
+        [14.9, 22.1],
+        [6.9, 16.4]
+      ],
+      "drag": 43.7,
+      "roundTrip": 16.1,
+      "history": 65.7,
+      "backToStrokes": 67.4,
+      "warmPreview": 99.7,
+      "warmOpen": 872.1,
+      "warmSeek": [42.1, 51.2],
+      "title": "钟楼无声",
+      "rgbaSHA256": "0a5a27ef5157c421381d8ee5532d3cb4b03829a2a1cafb058f4f1b447357bf82",
+      "tracks": 22,
+      "historicTracks": 0,
+      "recordedSteps": 47795,
+      "layerTrackDigest": "0cf708b45f7889ca4c400506641690914ce3bb16e5c5b64bf6a7e223b42df51d"
+    },
+    "cypress-wheat": {
+      "size": [2160, 1512],
+      "count": 45075,
+      "cover": 19.6,
+      "switchDuringOpen": 11.6,
+      "open": 5417.6,
+      "timeline": 65.9,
+      "seeks": [
+        [14.9, 21.3],
+        [23.3, 31.8],
+        [45.9, 56.5],
+        [35, 39.6],
+        [21.6, 30.1],
+        [21.2, 27.1],
+        [15.5, 22.1],
+        [15.2, 22.7],
+        [13.3, 22.4],
+        [7.3, 17.3]
+      ],
+      "drag": 48.1,
+      "roundTrip": 15.7,
+      "history": 89.7,
+      "backToStrokes": 73.5,
+      "warmPreview": 115.5,
+      "warmOpen": 582.9,
+      "warmSeek": [56.7, 64.3],
+      "title": "麦熟时分",
+      "rgbaSHA256": "16566a683ab9ed264495812a1e55e4c112378cddff8deeff86a3c163f108c12a",
+      "tracks": 18,
+      "historicTracks": 0,
+      "recordedSteps": 45075,
+      "layerTrackDigest": "b85704029fcbabbe78828a42d7afb009e77062beac644fa85751afce4fa717a5"
+    },
+    "iris-arch": {
+      "size": [1920, 2520],
+      "count": 31455,
+      "cover": 18,
+      "switchDuringOpen": 10.7,
+      "open": 2243.5,
+      "timeline": 32.6,
+      "seeks": [
+        [15.3, 17.4],
+        [29.1, 37.6],
+        [48.6, 58.2],
+        [42.5, 47.8],
+        [45.9, 55.6],
+        [33.5, 43.4],
+        [21.3, 25.3],
+        [21.3, 25.9],
+        [13.9, 21.3],
+        [6.7, 16.2]
+      ],
+      "drag": 95.1,
+      "roundTrip": 16.6,
+      "history": 93.5,
+      "backToStrokes": 67,
+      "warmPreview": 132.4,
+      "warmOpen": 427.8,
+      "warmSeek": [67.9, 75],
+      "title": "鹿过鸢尾溪",
+      "rgbaSHA256": "4f5b80babe6254c26f17950340713c169941ed6daba72feb4aaafb2e224b632d",
+      "tracks": 24,
+      "historicTracks": 2,
+      "recordedSteps": 32264,
+      "layerTrackDigest": "01c89a8d06d538044b03087798952f17c93c23018ee29a0c11b32488d46318de"
+    },
+    "dusk-bend": {
+      "size": [1800, 1200],
+      "count": 47577,
+      "cover": 13.2,
+      "switchDuringOpen": 10.9,
+      "open": 4924.5,
+      "timeline": 50.3,
+      "seeks": [
+        [8.7, 15.1],
+        [22.8, 31.2],
+        [40.4, 51.8],
+        [27.2, 36],
+        [13.2, 22.8],
+        [15.2, 22.7],
+        [8, 16.4],
+        [8.1, 16.2],
+        [7.2, 10.5],
+        [7.2, 17.2]
+      ],
+      "drag": 40.2,
+      "roundTrip": 15.8,
+      "history": 60.6,
+      "backToStrokes": 62.2,
+      "warmPreview": 99.7,
+      "warmOpen": 898.7,
+      "warmSeek": [48.3, 57.4],
+      "title": "雾里的晚祷",
+      "rgbaSHA256": "156f9a326658330b76b7a654b734bee93cc7ed8601a2634e0ba914e03f48b5bb",
+      "tracks": 26,
+      "historicTracks": 0,
+      "recordedSteps": 47577,
+      "layerTrackDigest": "458612ca5e57642819df385add020655c816bf38a118854c2ab40f2fa3b8fcee"
+    }
+  },
+  "agent": {
+    "marks": 2048,
+    "size": [1024, 768],
+    "rounds": 5,
+    "packaged": true,
+    "runs": [
+      {
+        "photomind": {
+          "startup_ms": 1270.19,
+          "create_ms": 131.93,
+          "first_crop_ms": 39.31,
+          "pixels": {
+            "#e03438": "9e80b376d28a81c8fe057f1df4714003e67b733709158064c5617c1074ece169",
+            "#4060ed": "f0fa97d53e3cf1cd6d50bf2035b7e398a41a561a34671eaa213885d985686428",
+            "gallery": "ecea27428ca2b0fd9e01479bba028ba515e5723e7dc05c2dd943c5a9253fe8e4"
+          },
+          "warm": {
+            "median_ms": {
+              "edit": 9.66,
+              "crop": 3.46,
+              "edit_and_crop": 13.13,
+              "repeat_crop": 3.48,
+              "repeat_gallery": 457.32
+            },
+            "samples_ms": {
+              "edit": [8.9, 11.41, 10.11, 8.65, 9.66],
+              "crop": [3.5, 3.53, 3.46, 3.38, 3.46],
+              "edit_and_crop": [12.4, 14.94, 13.57, 12.02, 13.13],
+              "repeat_crop": [3.46, 3.77, 3.46, 3.54, 3.48],
+              "repeat_gallery": [452.02, 445.82, 457.32, 461.36, 519.64]
+            }
+          },
+          "first_gallery_ms": 5100.42,
+          "cli": {
+            "median_ms": {
+              "version": 83.35,
+              "layers": 226.88,
+              "render": 301.84
+            },
+            "samples_ms": {
+              "version": [84.32, 80.75, 90.28, 79.27, 83.35],
+              "layers": [226.88, 222.57, 237.92, 555.47, 221.58],
+              "render": [305.9, 311.64, 301.27, 298.82, 301.84]
+            }
+          }
+        },
+        "baseline": {
+          "startup_ms": 965.6,
+          "create_ms": 133.09,
+          "first_crop_ms": 39.71,
+          "pixels": {
+            "#e03438": "9e80b376d28a81c8fe057f1df4714003e67b733709158064c5617c1074ece169",
+            "#4060ed": "f0fa97d53e3cf1cd6d50bf2035b7e398a41a561a34671eaa213885d985686428",
+            "gallery": "ecea27428ca2b0fd9e01479bba028ba515e5723e7dc05c2dd943c5a9253fe8e4"
+          },
+          "warm": {
+            "median_ms": {
+              "edit": 9.52,
+              "crop": 3.6,
+              "edit_and_crop": 12.85,
+              "repeat_crop": 3.56,
+              "repeat_gallery": 21137.52
+            },
+            "samples_ms": {
+              "edit": [11.52, 7.72, 8.98, 10.86, 9.52],
+              "crop": [3.78, 3.77, 3.6, 3.55, 3.33],
+              "edit_and_crop": [15.3, 11.49, 12.58, 14.41, 12.85],
+              "repeat_crop": [3.56, 3.67, 3.41, 3.64, 3.34],
+              "repeat_gallery": [21137.52, 21840.72, 21121.4, 22106.76, 20874.39]
+            }
+          },
+          "first_gallery_ms": 21728.39,
+          "cli": {
+            "median_ms": {
+              "version": 77.13,
+              "layers": 224.47,
+              "render": 300.29
+            },
+            "samples_ms": {
+              "version": [78.85, 76.11, 76.03, 78.26, 77.13],
+              "layers": [224.47, 220.3, 223.68, 231.05, 227.66],
+              "render": [299.38, 297.14, 300.29, 306.38, 306.01]
+            }
+          }
+        }
+      },
+      {
+        "baseline": {
+          "startup_ms": 666.32,
+          "create_ms": 132.79,
+          "first_crop_ms": 35.9,
+          "pixels": {
+            "#e03438": "9e80b376d28a81c8fe057f1df4714003e67b733709158064c5617c1074ece169",
+            "#4060ed": "f0fa97d53e3cf1cd6d50bf2035b7e398a41a561a34671eaa213885d985686428",
+            "gallery": "ecea27428ca2b0fd9e01479bba028ba515e5723e7dc05c2dd943c5a9253fe8e4"
+          },
+          "warm": {
+            "median_ms": {
+              "edit": 9.27,
+              "crop": 3.55,
+              "edit_and_crop": 12.77,
+              "repeat_crop": 3.53,
+              "repeat_gallery": 21022.14
+            },
+            "samples_ms": {
+              "edit": [9.43, 7.74, 9.27, 11.69, 9.02],
+              "crop": [3.65, 3.62, 3.51, 3.55, 3.5],
+              "edit_and_crop": [13.08, 11.36, 12.77, 15.25, 12.52],
+              "repeat_crop": [3.56, 3.53, 3.45, 3.43, 3.68],
+              "repeat_gallery": [21022.14, 20981.79, 20996.79, 21424.81, 21183.49]
+            }
+          },
+          "first_gallery_ms": 21298.77,
+          "cli": {
+            "median_ms": {
+              "version": 78.49,
+              "layers": 229.96,
+              "render": 302.99
+            },
+            "samples_ms": {
+              "version": [76.2, 78.49, 81.01, 78.86, 77.11],
+              "layers": [229.96, 227.36, 233.27, 232.19, 229.18],
+              "render": [300.61, 309.73, 313.43, 302.99, 302.75]
+            }
+          }
+        },
+        "photomind": {
+          "startup_ms": 1112.53,
+          "create_ms": 126.33,
+          "first_crop_ms": 37.18,
+          "pixels": {
+            "#e03438": "9e80b376d28a81c8fe057f1df4714003e67b733709158064c5617c1074ece169",
+            "#4060ed": "f0fa97d53e3cf1cd6d50bf2035b7e398a41a561a34671eaa213885d985686428",
+            "gallery": "ecea27428ca2b0fd9e01479bba028ba515e5723e7dc05c2dd943c5a9253fe8e4"
+          },
+          "warm": {
+            "median_ms": {
+              "edit": 8.85,
+              "crop": 3.74,
+              "edit_and_crop": 12.44,
+              "repeat_crop": 3.7,
+              "repeat_gallery": 463.58
+            },
+            "samples_ms": {
+              "edit": [8.85, 11.22, 8.45, 8.36, 9.11],
+              "crop": [3.59, 3.74, 3.68, 3.98, 4.02],
+              "edit_and_crop": [12.44, 14.95, 12.12, 12.34, 13.13],
+              "repeat_crop": [3.61, 3.73, 3.55, 3.94, 3.7],
+              "repeat_gallery": [486.23, 462.42, 463.79, 461.16, 463.58]
+            }
+          },
+          "first_gallery_ms": 5285.6,
+          "cli": {
+            "median_ms": {
+              "version": 81.01,
+              "layers": 226.69,
+              "render": 306.32
+            },
+            "samples_ms": {
+              "version": [78.89, 83.07, 81.01, 82.29, 78.92],
+              "layers": [235.59, 215.09, 217.25, 227.84, 226.69],
+              "render": [306.8, 300.28, 299.39, 312.01, 306.32]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "psd": {
+    "ash-ring": {
+      "layers": 18,
+      "masks": 0,
+      "bytes": 45201516,
+      "color": 7.716938853263855e-06,
+      "alpha": 0.0,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "normal",
+        "top_opacity": 1.0,
+        "shown": {
+          "rgb_mae": 0.22401,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.21977,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.22399,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 310657,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    },
+    "aurora-isles": {
+      "layers": 21,
+      "masks": 1,
+      "bytes": 95677416,
+      "color": 7.715076208114624e-06,
+      "alpha": 0.0,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "normal",
+        "top_opacity": 1.0,
+        "shown": {
+          "rgb_mae": 0.25034,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.25034,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.25034,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 11772,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    },
+    "fog-quay": {
+      "layers": 18,
+      "masks": 1,
+      "bytes": 146067596,
+      "color": 7.716938853263855e-06,
+      "alpha": 0.0,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "normal",
+        "top_opacity": 0.63,
+        "shown": {
+          "rgb_mae": 0.25058,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.25057,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.25055,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 25640,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    },
+    "blizzard-spire": {
+      "layers": 27,
+      "masks": 0,
+      "bytes": 91107948,
+      "color": 7.715076208114624e-06,
+      "alpha": 0.0,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "normal",
+        "top_opacity": 0.92,
+        "shown": {
+          "rgb_mae": 0.25108,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.251,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.25101,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 41869,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    },
+    "stranded-ship": {
+      "layers": 19,
+      "masks": 0,
+      "bytes": 91348652,
+      "color": 7.71600753068924e-06,
+      "alpha": 0.0,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "normal",
+        "top_opacity": 1.0,
+        "shown": {
+          "rgb_mae": 0.2401,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.2401,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.24017,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 19404,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    },
+    "mist-kirk": {
+      "layers": 17,
+      "masks": 1,
+      "bytes": 102179724,
+      "color": 7.715076208114624e-06,
+      "alpha": 0.0,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "normal",
+        "top_opacity": 1.0,
+        "shown": {
+          "rgb_mae": 0.25042,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.25102,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.25081,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 2463588,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    },
+    "moon-ruin": {
+      "layers": 22,
+      "masks": 0,
+      "bytes": 57399964,
+      "color": 7.71787017583847e-06,
+      "alpha": 0.0,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "normal",
+        "top_opacity": 1.0,
+        "shown": {
+          "rgb_mae": 0.25372,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.2537,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.25372,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 3481,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    },
+    "cypress-wheat": {
+      "layers": 18,
+      "masks": 0,
+      "bytes": 79555948,
+      "color": 7.71600753068924e-06,
+      "alpha": 0.0,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "normal",
+        "top_opacity": 1.0,
+        "shown": {
+          "rgb_mae": 0.24865,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.24863,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.24865,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 112436,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    },
+    "iris-arch": {
+      "layers": 24,
+      "masks": 0,
+      "bytes": 155967336,
+      "color": 7.716938853263855e-06,
+      "alpha": 0.0,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "overlay",
+        "top_opacity": 0.19,
+        "shown": {
+          "rgb_mae": 0.25061,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.24031,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.24449,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 4838400,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    },
+    "dusk-bend": {
+      "layers": 26,
+      "masks": 0,
+      "bytes": 80807560,
+      "color": 7.867813110351562e-06,
+      "alpha": 2.384185791015625e-07,
+      "photoshopProof": {
+        "photoshop": "24.5.0",
+        "profile": "PhotoMind Linear sRGB",
+        "mode": "normal",
+        "top_opacity": 1.0,
+        "shown": {
+          "rgb_mae": 0.25042,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "hidden": {
+          "rgb_mae": 0.25041,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "opacity_55": {
+          "rgb_mae": 0.25033,
+          "max_channel_delta": 1,
+          "p99_pixel_delta": 1.0,
+          "pixels_over_10": 0
+        },
+        "changed_on_hide": 97702,
+        "reopened_vs_edited": {
+          "rgb_mae": 0.0,
+          "max_channel_delta": 0,
+          "p99_pixel_delta": 0.0,
+          "pixels_over_10": 0
+        }
+      }
+    }
+  },
+  "mp4": {
+    "slug": "ash-ring",
+    "framesDecoded": 16564,
+    "evenTimestamps": true,
+    "sampledAtOneSecondAndEnd": 554,
+    "distinctSamples": 554,
+    "sourceMicroseconds": 552123605,
+    "seconds": 552.133008,
+    "encodedInSeconds": 307.89,
+    "stream": {
+      "codec_name": "h264",
+      "profile": "High",
+      "width": 1800,
+      "height": 1080,
+      "pix_fmt": "yuv420p",
+      "color_space": "bt709",
+      "color_transfer": "bt709",
+      "color_primaries": "bt709",
+      "r_frame_rate": "30/1",
+      "avg_frame_rate": "30/1",
+      "duration": "552.133008",
+      "nb_frames": "16564"
+    },
+    "faststart": true,
+    "motionSteps": 25686,
+    "bytes": 29364226,
+    "finalRGBMeanAbsoluteError": 2.369,
+    "sha256": "924b9c646e55b2ea89259b5cd9142b8a7019cb3b0d2a9f4e8416f9df31716f94",
+    "windowsPlayback": {
+      "decoder": "WPF MediaPlayer",
+      "width": 1800,
+      "height": 1080,
+      "seekSeconds": [
+        [0, 0.434, 0.993],
+        [126.96, 127.28, 127.841],
+        [298.08, 298.08, 298.632],
+        [485.76, 486.066, 486.626],
+        [549.24, 549.255, 549.816]
+      ]
+    }
+  },
+  "agentBaselineSource": "05d1e97",
+  "agentChecks": {
+    "isolated": {
+      "startup_ms": 1115.91,
+      "create_ms": 130.21,
+      "first_crop_ms": 39.86,
+      "pixels": {
+        "#e03438": "9e80b376d28a81c8fe057f1df4714003e67b733709158064c5617c1074ece169",
+        "#4060ed": "f0fa97d53e3cf1cd6d50bf2035b7e398a41a561a34671eaa213885d985686428",
+        "gallery": "ecea27428ca2b0fd9e01479bba028ba515e5723e7dc05c2dd943c5a9253fe8e4"
+      },
+      "warm": {
+        "median_ms": {
+          "edit": 9.88,
+          "crop": 3.83,
+          "edit_and_crop": 13.73,
+          "repeat_crop": 3.76,
+          "repeat_gallery": 472.39
+        },
+        "samples_ms": {
+          "edit": [11.51, 7.39, 9.85, 11.74, 9.88],
+          "crop": [3.89, 3.69, 3.88, 3.83, 3.71],
+          "edit_and_crop": [15.4, 11.09, 13.73, 15.57, 13.6],
+          "repeat_crop": [3.79, 3.67, 3.9, 3.76, 3.71],
+          "repeat_gallery": [491.73, 455.58, 472.39, 477.62, 464.54]
+        }
+      },
+      "first_gallery_ms": 5304.52,
+      "cli": {
+        "median_ms": {
+          "version": 80.09,
+          "layers": 226.18,
+          "render": 306.0
+        },
+        "samples_ms": {
+          "version": [93.3, 80.09, 78.27, 77.27, 80.27],
+          "layers": [239.42, 224.8, 226.18, 217.99, 234.02],
+          "render": [318.53, 293.98, 293.21, 306.0, 314.73]
+        }
+      }
+    },
+    "duringPhotoshopCheck": {
+      "startup_ms": 1495.31,
+      "create_ms": 141.8,
+      "first_crop_ms": 45.12,
+      "pixels": {
+        "#e03438": "9e80b376d28a81c8fe057f1df4714003e67b733709158064c5617c1074ece169",
+        "#4060ed": "f0fa97d53e3cf1cd6d50bf2035b7e398a41a561a34671eaa213885d985686428",
+        "gallery": "ecea27428ca2b0fd9e01479bba028ba515e5723e7dc05c2dd943c5a9253fe8e4"
+      },
+      "warm": {
+        "median_ms": {
+          "edit": 11.01,
+          "crop": 4.34,
+          "edit_and_crop": 14.93,
+          "repeat_crop": 4.23,
+          "repeat_gallery": 786.05
+        },
+        "samples_ms": {
+          "edit": [11.01, 11.34, 9.68, 13.53, 9.63],
+          "crop": [3.92, 4.34, 4.15, 4.38, 4.47],
+          "edit_and_crop": [14.93, 15.67, 13.83, 17.91, 14.1],
+          "repeat_crop": [6.01, 4.23, 4.16, 4.21, 4.44],
+          "repeat_gallery": [636.48, 862.68, 786.05, 804.93, 529.88]
+        }
+      },
+      "first_gallery_ms": 6417.94,
+      "cli": {
+        "median_ms": {
+          "version": 89.19,
+          "layers": 257.62,
+          "render": 338.85
+        },
+        "samples_ms": {
+          "version": [89.19, 85.45, 88.85, 91.98, 100.19],
+          "layers": [247.71, 251.62, 257.62, 264.15, 283.12],
+          "render": [325.53, 338.85, 333.86, 381.46, 408.71]
+        }
+      }
+    }
+  },
+  "live": {
+    "snow": {
+      "watchSize": [1200, 960],
+      "watchHash": "dc61ea89d05f282ebf4a290794fbc8ad5bcfadd864f86d00acbd4faa2a75ecad",
+      "editorSize": [1200, 960],
+      "editorHash": "dc61ea89d05f282ebf4a290794fbc8ad5bcfadd864f86d00acbd4faa2a75ecad",
+      "openMs": 3554,
+      "settingsMs": 23,
+      "completeMs": 3583,
+      "prior": 13686,
+      "final": 17710
+    },
+    "wading": {
+      "watchSize": [1080, 1440],
+      "watchHash": "08a13ec9982b738ee41e35b140809db8df1584d1699c9345a7341f949138fe2e",
+      "editorSize": [1800, 2400],
+      "editorHash": "d9ae21ca56d4e4b76bfb10bf53a82c7b3c5dabc0d057f173734eef84208e61c2",
+      "openMs": 8160,
+      "settingsMs": 29.4,
+      "completeMs": 8200,
+      "prior": 8183,
+      "final": 19172
+    },
+    "spring": {
+      "watchSize": [1440, 960],
+      "watchHash": "b09bb21109ffbf3ecada416a36f4874754ce98d447e9131c7e1f02d8079b1960",
+      "editorSize": [2400, 1600],
+      "editorHash": "529a6f45ca69803d669b949fce2a55687a50850612ab3ae49464111bf39175fc",
+      "openMs": 8860,
+      "settingsMs": 27.2,
+      "completeMs": 8895,
+      "prior": 75407,
+      "final": 80305
+    }
+  },
+  "historyCheck": [
+    {
+      "codec_name": "h264",
+      "width": 1080,
+      "height": 1440,
+      "pix_fmt": "yuv420p",
+      "avg_frame_rate": "7620/15961",
+      "duration": "266.016667",
+      "nb_frames": "127",
+      "secondsSampled": 266,
+      "distinct": 7,
+      "longestRun": 55,
+      "lastRun": 33
+    },
+    {
+      "codec_name": "h264",
+      "width": 1080,
+      "height": 1440,
+      "pix_fmt": "yuv420p",
+      "avg_frame_rate": "30/1",
+      "duration": "266.000000",
+      "nb_frames": "7980",
+      "secondsSampled": 266,
+      "distinct": 266,
+      "longestRun": 1,
+      "lastRun": 1
+    }
+  ],
+  "handoff": {
+    "slug": "ash-ring",
+    "finalCount": 26091,
+    "retainedLayers": 19,
+    "finalLayers": 20,
+    "undoMatchesHandoff": true,
+    "originalUnchanged": true
+  },
+  "desktopExport": {
+    "quickExport": [900, 540],
+    "layers": 18,
+    "revision": "f11bdec0c5244ba1991c6f9ce54888cd",
+    "depth": 16,
+    "steps": [
+      "opening",
+      "movie",
+      "replay",
+      "versions",
+      "resize",
+      "history",
+      "delivered"
+    ],
+    "bundleMatchesPNG": true,
+    "unchanged": true
+  },
+  "upgrade": {
+    "local": {
+      "expected": 2147,
+      "missing": [],
+      "diff": [],
+      "extra": []
+    },
+    "portable": {
+      "expected": 2147,
+      "missing": [],
+      "diff": [],
+      "extra": []
+    }
+  }
+}

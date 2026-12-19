@@ -43,13 +43,21 @@
 
 Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mode":"canvas","width":2400,"anchor":"left"}`。Python 中用 `doc.resize(2400)` 等比缩放，`doc.resize(ppi=300)` 只改打印分辨率，`doc.resize(2400,1600,mode="canvas",anchor="bottom-right")` 固定右下角。局部保护范围和整张改尺寸互斥。跨尺寸比较会返回前后尺寸和预览，不能直接统计同一坐标的像素差。
 
-在「导出 → 绘画过程视频…」里选 15、30、60 秒或完整回放，预览会显示最终构图、实际输出尺寸和透明区域底色。导出时可以继续编辑或切换标签。若在实时观看，先点「打开保存版」。需要本机支持 libx264 的 FFmpeg。[范围与限制](../docs/EXPORT.md#绘画过程视频)
+「导出 → 绘画过程视频…」首次默认使用创作原时长，把首笔到末笔之间的总时间均匀分给绘制动作。计时不可用时回退到 30 秒。也能选固定时长或完整回放。预览会显示最终构图、实际输出尺寸和透明区域底色。导出时可以继续编辑或切换标签。若在实时观看，先点「打开保存版」。需要本机支持 libx264 的 FFmpeg。[范围与限制](../docs/EXPORT.md#绘画过程视频)
 
 「交付 Photoshop」和「PSD」默认使用 16 位线性 sRGB，不加静态对色层。Photoshop 询问色彩配置时选保留嵌入的配置。继续编辑时保留该配置，发布单张图时再转换到目标色彩空间。旧应用不支持时可选「PSD 兼容版」，该版本使用 8 位 sRGB，部分半透明图层叠加可能偏暗。见[导出实测](../docs/EXPORT.md)。
 
 在「设置 → 外观 → 实时绘画」中开关「跟笔放大镜」。实时观看、创作和逐笔回放时，右上角的小窗显示当前笔迹附近的细节。拖动或用方向键移动，拖动底部两个角或按加减键调整大小，滚轮单独缩放小窗内容。双击复位到右上角。圆环指向当前笔触范围的中心。内置示例按最后一笔改变的像素范围定位，旧版实时预览没有坐标时用画面差异估计并标「≈」。铺满画布时显示全景。连续跨区会拉远，预览每秒最多更新约 12 次，关掉后停止取样并释放小窗。位置标记不会写入画面。
 
-逐笔回放默认「自动」。从此版本起记录每次真实落笔提交的 UTC 微秒时间，`doc.stroke_times(revision)` 按绘制顺序返回每笔的时间。一次 `strokes` 调用中的多笔同时提交，共用时间戳，不会虚构笔间停顿。自动模式压缩超过 1.5 秒的空档，并分帧展开大批笔触。「实录」保留原始间隔和同时提交的批次。左右键仍可逐步检查。旧稿没有时间数据的段落按各轮耗时估算，超过两分钟的间隔和预生成示例按总步数估算。屏幕刷新和实际渲染吞吐量会影响可见帧数。
+## 打开与回放
+
+点击最近工程、工程目录或「打开保存版」后，先打开一个标签。已有缩略图或观看画面时先显示预览。加载中可切去别的标签，也可按 Esc 取消。读取失败时可以重试。编辑要等工程校验和图层加载完成。
+
+点「回放」后，用下面的菜单切换「逐笔回放」和「工程历史」。可拖动进度条，或用左右键单步查看。切到其他标签会暂停，切回来保留同一稿的进度和播放速度，按空格继续。回放不改动工程。关闭标签、退出回放或工程换稿后不沿用旧进度。
+
+较大的分层工程会在载入时建立逐笔预览索引。为加快拖动，部分中间帧先把各层缩到长边最多 1,152 像素，再合成显示。精细边缘和半透明叠色可能与原图缩小后略有差别。核色请退出回放，在画布或导出文件上查看。普通分层和部分带蒙版的工程都可以快速定位。遇到调整层、改变画布尺寸或重写旧笔迹等情况，无法安全复用的段落会重新绘制，可能需要多等一会儿。详见[大工程实测](../docs/PERFORMANCE.md#大工程打开和回放)。
+
+逐笔回放默认「自动」。新工程记录每次真实落笔提交的 UTC 微秒时间，`doc.stroke_times(revision)` 按绘制顺序返回每笔的时间。一次 `strokes` 调用中的多笔同时提交，共用时间戳，不会虚构笔间停顿。自动模式压缩超过 1.5 秒的空档，并分帧展开大批笔触。「实录」保留原始间隔和同时提交的批次。左右键仍可逐步检查。旧稿没有时间数据的段落按各轮耗时估算，超过两分钟的间隔和预生成示例按总步数估算。屏幕刷新和实际渲染吞吐量会影响可见帧数。
 
 回放按实际记录排序。内置《海岬灯塔》有 58,159 步，包括画笔、形状和渐变。预生成的逐笔回放以半分辨率按需解码，速度以步数计。新工程会保存一次编辑跨多个图层落笔的先后次序。旧工程只在能够确定先后的地方逐笔展开，无法排序的混合修改、删除和整体调整保留为一次编辑。普通图片从导入后的操作开始记录。回放不改变撤销位置。
 
@@ -65,7 +73,7 @@ Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mod
 
 「设置 → 工作区」可开启恢复上次工程标签。未访问的标签只记住位置，切换时才载入画布，不会让上次的 Agent 重新执行任务。拖动标签调整次序，中键关闭，右键可复制路径。Ctrl Tab 切换，Ctrl Shift T 重新打开刚关闭的工程。窗口恢复到当前屏幕可见范围内。
 
-设置页按 Ctrl F 搜索。可按区块重置外观、观看模式、编辑器或首选 Agent，不动 API 密钥。工作区只清理可重建的预览缓存，不清理工程、导出、恢复副本或个人工具。「问题反馈」会生成可编辑、可复制的本机草稿，不发送给任何服务。日志位于 `%LOCALAPPDATA%\PhotoMind\Logs`，保留两份各约 128 KB 的操作时间和成败记录，不写入指令、路径或返回内容。
+设置页按 Ctrl F 搜索。可按区块重置外观、观看模式、编辑器或首选 Agent，不动 API 密钥。「画布预览缓存」按内容匹配，最多保留 32 份、384 MiB，超过 14 天的缓存按期清理。工作区只清理可重建的预览缓存，不清理工程、导出、恢复副本或个人工具。「问题反馈」会生成可编辑、可复制的本机草稿，不发送给任何服务。日志位于 `%LOCALAPPDATA%\PhotoMind\Logs`，保留两份各约 128 KB 的操作时间和成败记录，不写入指令、路径或返回内容。
 
 ## 会话与模型
 
@@ -194,28 +202,25 @@ dotnet tool install vpk --version 1.2.161 --tool-path .tools\vpk --configfile de
 
 ## 验证
 
+在仓库根目录打开 PowerShell。离线引擎检查要求本地已有依赖。先完成一次桌面构建，依次执行窗口测试。测试程序为每次运行分配独立目录，不修改用户工程和剪贴板。
+
 ```powershell
 .\scripts\check.ps1 -Offline
-.\.venv\Scripts\python.exe desktop\check_handoff.py
-.\.venv\Scripts\python.exe desktop\check_creation.py
-.\.venv\Scripts\python.exe desktop\check_live.py
-.\.venv\Scripts\python.exe desktop\check_pair.py
-.\.venv\Scripts\python.exe -m benchmarks.desktop_edits --output .artifacts\desktop-check\engine.json
+$py = ".\.venv\Scripts\python.exe"
+& $py desktop\check_runtime.py --all --video --canvas --perf
+& $py desktop\check_runtime.py --workspace --compact
+& $py -m benchmarks.desktop_edits --output .artifacts\desktop-check\engine.json
 ```
 
-离线引擎检查要求依赖已缓存。`check_handoff.py` 在隔离目录启动实际窗口，检查手绘、试稿、保存、回放、六种图像导出、MCP 交接和并发冲突。检测到 FFmpeg 时还会导出并解码 MP4，检查中途取消和临时文件清理。`check_live.py` 验证外部 Python、MCP、CLI 接力、同时写入、回退、另存副本和传输中断，也会模拟已有窗口在弹窗关闭前收到整幅画。加 `--project 工程路径` 可用长边不超过 1,440 像素的多版本工程复测，程序在独立目录保存测试副本，核对观看画面、打开后的原图与耗时。`check_pair.py` 验证临时文件传输、保存和清理。要用两个不同的会话复测，在桌面账户下用 `--host` 启动它，在已有工作区写权限的另一会话中用 `--join PID` 连接。自测不改用户剪贴板。
+| 入口 | 覆盖范围 |
+| --- | --- |
+| `check_runtime.py` | 新建、工具、手绘、回放、原生保存和路径设置。`--canvas` 单独在另一窗口测试 4K 切换和缩放。`--video` 加测视频。`--perf` 记录编辑耗时。 |
+| `--workspace` | 重启两次，测试自动备份、恢复失败重试、工程目录、标签、版本、插件安装和升级回退。加 `--compact` 检查小窗口。 |
+| `--all` | 覆盖编辑器、工作区及下列独立流程。需要本机 Codex。涉及视频时需本机 FFmpeg。 |
+| `check_creation.py` | 真实 Codex 客户端连接本机模拟模型，独立配置，测试选区、续画、补充要求、中断、并发保护和交付。不用个人模型凭据。 |
+| `check_handoff.py` | 试稿、保存、MCP 交接、六种图像导出和并发冲突。检测到 FFmpeg 时还会解码 MP4 并验证取消和清理。 |
+| `check_live.py` | Python、MCP、CLI 接力，另存、回退、重连。加 `--collaboration` 单独验证图层查看、停止、接手和旧写入保护。加 `--project 文件` 可在隔离副本上复测多版本工程，单独检查长边至多 1,440 像素的实时预览和原尺寸画布。 |
+| `check_pair.py` | 通过共享工作文件夹对照保存和清理。分会话测试可用 `--host` 和另一端的 `--join PID`。 |
+| `check_performance.py 工程1 工程2` | 使用工程副本检查打开、回放定位、切换、连续拖动和再次打开。加 `--edit` 检查切换标签、落笔和撤销。 |
 
-`check_creation.py` 需要本机 Codex。它在单独的用户配置和测试工程中连接本机模拟模型，执行随包绘画命令，验证选区、进度、补充要求、中断、续画、并发冲突与交付，不使用个人模型凭据。最后一项只测绘画进程。要测桌面端，在 PowerShell 运行以下命令。
-
-```powershell
-$env:PHOTOMIND_TEST_PERF = '1'
-try {
-    $app = Start-Process -FilePath .\dist\PhotoMind\PhotoMind.exe -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
-    if ($app.ExitCode -ne 0) { throw 'PhotoMind 自测失败' }
-} finally {
-    Remove-Item Env:PHOTOMIND_TEST_PERF
-}
-Get-Content .\.artifacts\desktop-check\report.json
-```
-
-测试产物位于 `.artifacts/desktop-check/`。窗口测试共用报告目录，请依次执行。模拟指针的耗时测到界面完成更新，和实物数位板到屏幕的延迟不同。用 `PHOTOMIND_TEST_COMPACT=1` 可另跑一轮最小窗口检查。见[同机测速](../docs/PERFORMANCE.md)与[早期记录](../experiments/reports/BRUSHWORK.md#桌面响应)。
+窗口测试默认把报告和截图放在 `.artifacts/desktop-check/`，逐轮回收自己创建的工程副本。验证便携版或升级时，可把 `PHOTOMIND_TEST_APP` 设为本仓库 `.artifacts/` 内独立测试副本的 `current` 目录。测试使用自己的工作区，不要指向日常使用的程序。需要排错时单次使用 `--keep`。模拟指针耗时测到界面完成更新，实物数位板到屏幕的延迟需另外测量。见[同机测速](../docs/PERFORMANCE.md)与[早期记录](../experiments/reports/BRUSHWORK.md#桌面响应)。
