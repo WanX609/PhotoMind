@@ -355,7 +355,7 @@ def export(
             raise ValueError("cannot replace an editable project with an export")
         return Movie(doc, revision).encode(
             path,
-            duration=30 if duration is None else duration,
+            duration=duration,
             resolution=1080 if resolution is None else resolution,
             background=background,
             overwrite=overwrite,

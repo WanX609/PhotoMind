@@ -570,7 +570,9 @@ globalThis.photoMind=(()=>{
    const info=await send('videoInfo',p)
    if(!wait.isConnected||!dialog.open||current!==p)return
    const full=Math.round(info.count/info.fps)+2
-   const duration=[Math.floor(full/60),String(full%60).padStart(2,'0')].join(':')
+   const clock=s=>[Math.floor(s/60),String(s%60).padStart(2,'0')].join(':')
+   const elapsed=info.creationFrames/info.fps
+   const timeLabel=elapsed<10?elapsed.toFixed(2)+' 秒':clock(Math.round(elapsed))
    const choices=[[720,'高清'],[1080,'全高清'],[2160,'4K']]
    if(p.w<=3840&&p.h<=3840&&Math.min(p.w,p.h)<=2160)choices.unshift([0,'原画尺寸'])
    const sizes=choices.map(([key,name])=>`<option value="${key}" ${key===1080?'selected':''}>${name}　${info.sizes[key].join(' × ')}</option>`).join('')
@@ -578,8 +580,9 @@ globalThis.photoMind=(()=>{
     <div class="movieCaption"><span>MP4 · H.264 · ${info.fps} fps</span><span>${info.count.toLocaleString()} 步</span></div>
     <div class="movieOptions">
      <label>时长<select id="movieDuration">
-      <option value="15">15 秒</option><option value="30" selected>30 秒</option>
-      <option value="60">60 秒</option><option value="0">完整回放 · ${duration}</option>
+      ${elapsed?'<option value="auto" selected>创作原时长</option>':''}
+      <option value="15">15 秒</option><option value="30" ${elapsed?'':'selected'}>30 秒</option>
+      <option value="60">60 秒</option><option value="0">完整回放 · ${clock(full)}</option>
      </select></label>
      <label>分辨率<select id="movieSize">${sizes}</select></label>
     </div>
@@ -593,6 +596,10 @@ globalThis.photoMind=(()=>{
    matte.oninput()
    const length=$('#movieDuration')
    length.onchange=()=>{
+    if(length.value==='auto'){
+     $('#movieNote').textContent=timeLabel+' · 按创作用时均匀播放笔触，保留落笔顺序。'
+     return
+    }
     const seconds=+length.value
     const detail=seconds?
      info.count>(seconds-2)*info.fps?'按顺序压缩绘画过程。':'按时长均匀展示每一步。':
@@ -605,7 +612,8 @@ globalThis.photoMind=(()=>{
  }
  async function videoStart(p){
   if(movieJob||!$('#movieDuration'))return
-  const body={format:'mp4',name:p.name+'-绘画过程',duration:+$('#movieDuration').value,
+  const duration=$('#movieDuration').value
+  const body={format:'mp4',name:p.name+'-绘画过程',duration:duration==='auto'?null:+duration,
    resolution:+$('#movieSize').value,background:$('#movieColor').value}
   const base=dialog.dataset.revision
   const job=movieJob={project:p}

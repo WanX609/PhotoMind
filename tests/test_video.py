@@ -46,6 +46,33 @@ def decode(path, size):
     return np.frombuffer(rgb, np.uint8).reshape(-1, h, w, 3)
 
 
+@codec
+def test_elapsed_evenly_distributes_bursts(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import impasto.document as document
+
+    times = iter([1_000_000_000, 1_000_001_000, 3_500_000_000])
+    monkeypatch.setattr(document, "time", SimpleNamespace(time_ns=lambda: next(times)))
+    doc = painting()
+    assert doc.export_info("mp4")["creationFrames"] == 75
+    out = tmp_path / "elapsed.mp4"
+    doc.export(out, resolution=0)
+    frames = decode(out, doc.size)
+    assert len(frames) == 75
+    assert list(frames[:, 12, 12].argmax(axis=1)) == [0]*25 + [1]*25 + [2]*25
+
+
+@codec
+def test_no_measurable_clock_falls_back_to_30_seconds(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import impasto.document as document
+
+    monkeypatch.setattr(document, "time", SimpleNamespace(time_ns=lambda: 1_000_000_000))
+    doc = painting()
+    assert doc.export_info("mp4")["creationFrames"] is None
+    assert doc.export(tmp_path / "fallback.mp4", resolution=0)["frames"] == 900
+
+
 @pytest.mark.parametrize(
     "extent,quality,expected",
     [

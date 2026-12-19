@@ -156,6 +156,8 @@ class Timeline:
         stamp = None
         self.pace = []
         self.clock = []
+        first_stamp = latest_stamp = None
+        valid_clock = True
         last_us = None
         for rev in chain:
             entry = doc._history[rev]
@@ -178,11 +180,18 @@ class Timeline:
                 ):
                     start = self.count - piece.added
                     for n, us in STAMP.iter_unpack(entry.timing):
+                        if first_stamp is None:
+                            first_stamp = us
+                        if latest_stamp is not None and us < latest_stamp:
+                            valid_clock = False
+                        latest_stamp = us
                         delta = max(0, us - last_us) if last_us is not None else 0
                         self.clock.append((start, start + n, delta))
                         start += n
                         last_us = us
                 else:
+                    if piece.tracks:
+                        valid_clock = False
                     last_us = None
                 # Revision time includes planning. Ignore long breaks between sessions.
                 if piece.tracks and piece.added > 1 and 0 < elapsed <= 120:
@@ -194,6 +203,7 @@ class Timeline:
                         )
                     )
             prev = entry.state
+        self.elapsed_us = latest_stamp - first_stamp if valid_clock and first_stamp is not None else 0
 
     def _prepare(self, pos, step, state):
         """Keep one earlier raw surface. Wet brushes must see the original incoming paint."""

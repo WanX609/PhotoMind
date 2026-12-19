@@ -70,6 +70,8 @@ class Movie:
         self.exe = encoder()
         if not self.exe:
             raise Unavailable("未找到 FFmpeg。请安装支持 libx264 的 FFmpeg 并加入 PATH。")
+        frames = (self.tape.elapsed_us * FPS + 500_000) // 1_000_000
+        self.creation_frames = frames if 2 <= frames <= 3600 * FPS else None
 
     def info(self):
         return {
@@ -77,6 +79,7 @@ class Movie:
             "count": self.tape.count,
             "marks": self.tape.marks,
             "fps": FPS,
+            "creationFrames": self.creation_frames,
             "sizes": {str(q): dimensions(self.tape.size, q) for q in (0, *QUALITY)},
         }
 
@@ -84,7 +87,7 @@ class Movie:
         self,
         path,
         *,
-        duration=30,
+        duration=None,
         resolution=1080,
         background=None,
         overwrite=False,
@@ -94,7 +97,9 @@ class Movie:
         path = Path(path)
         if path.suffix.lower() != ".mp4":
             raise ValueError("请选择 .mp4 文件")
-        if type(duration) is not int or not 0 <= duration <= 3600:
+        if duration is None and self.creation_frames is None:
+            duration = 30
+        if duration is not None and (type(duration) is not int or not 0 <= duration <= 3600):
             raise ValueError("duration must be 0 (one step per frame) or 1–3600 seconds")
         matte = matte_color(background)
         size = dimensions(self.tape.size, resolution)
@@ -102,8 +107,12 @@ class Movie:
         # Downsample large documents in linear light before writing to the pipe.
         raw = self.tape.size if resolution and max(size) > max(self.tape.size) else size
         count = self.tape.count
-        total = duration * FPS if duration else count + 2 * FPS
-        motion = total - min(2 * FPS, total // 4) if duration else count
+        if duration is None:
+            # Keep the elapsed time but distribute all steps uniformly, including the last.
+            total = motion = self.creation_frames
+        else:
+            total = duration * FPS if duration else count + 2 * FPS
+            motion = total - min(2 * FPS, total // 4) if duration else count
 
         # Send each distinct frame only once. For sparse timelines the encoder
         # holds each image equally long, then appends a still of the finished art.

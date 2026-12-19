@@ -438,7 +438,8 @@
     await wait(()=>dialog.open&&$('#movieDuration'),'video options')
     fits('.movieOptions')
     visible('[data-act=videoStart]')
-    assert($('#movieDuration').value==='30'&&$('#movieSize').value==='1080','default MP4')
+    const expected=$('#movieDuration option[value="auto"]')?'auto':'30'
+    assert($('#movieDuration').value===expected&&$('#movieSize').value==='1080','default MP4')
    }
    await options()
    await capture('export-video')

@@ -437,7 +437,7 @@ class VideoJob:
         try:
             result = movie.encode(
                 path,
-                duration=body["duration"],
+                duration=body.get("duration"),
                 resolution=body["resolution"],
                 background=body.get("background"),
                 overwrite=True,
