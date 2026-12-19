@@ -127,6 +127,7 @@ class _Frame:
     layer: str | None
     pending: tuple | None
     packet: bytes | None = None
+    sent: threading.Event | None = None
 
     def header(self):
         if self.packet is not None:
@@ -329,6 +330,7 @@ class _Sender:
 
     def __init__(self, name):
         self.name = name
+        self.sync = os.getenv("IMPASTO_LIVE_SYNC") == "1" and name.startswith(_PREFIX)
         self.stepping = None
         self.samples = deque(maxlen=9)
         self.changed = threading.Condition()
@@ -443,12 +445,16 @@ class _Sender:
                 elif getattr(self, "stepping", None) == frame.key:
                     self.stepping = None
                 if reply in (b"\x00", b"\x03"):
+                    if frame.sent:
+                        frame.sent.set()
                     continue
                 self.painting = True
                 size, rgba = preview.pixels(frame)
                 self.painting = False
                 _write(fd, struct.pack("<II", *size))
                 _write(fd, rgba)
+                if frame.sent:
+                    frame.sent.set()
                 del rgba
             preview.expire()
 
@@ -579,13 +585,20 @@ def demonstrate(doc, target, ops):
 
 
 def publish(doc, status, *, failed_base=None, appended=False):
-    """The writer never waits for a renderer, the UI, a pipe read or a pipe write."""
+    """Nonblocking unless the producer explicitly requests synchronous demonstration."""
     if not _ENABLED or (doc._pending and doc._pending[0].replayed):
         return
     try:
         sender = _get_sender()
         if sender:
-            sender.put(_capture(doc, status, failed_base=failed_base, appended=appended))
+            frame = _capture(doc, status, failed_base=failed_base, appended=appended)
+            if getattr(sender, "sync", False):
+                frame.sent = threading.Event()
+            sender.put(frame)
+            if frame.sent and not frame.sent.wait(
+                15 if sender.painting or frame.serial <= 2 else 3
+            ):
+                sender.sync = False
         else:
             doc._live_preview = None
     except Exception:

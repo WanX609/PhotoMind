@@ -171,9 +171,13 @@ def test_writer_only_serves_selected_frames(monkeypatch):
     monkeypatch.setattr(os, "read", lambda *_: next(reply))
 
     def updates():
+        frame.sent = threading.Event()
         yield [frame]
+        assert frame.sent.is_set()
         assert sent == [frame.header()]
+        frame.sent.clear()
         yield [frame]
+        assert frame.sent.is_set()
 
     fake = SimpleNamespace(_updates=updates)
     live._Sender._serve(fake, 0)
@@ -303,6 +307,23 @@ def test_live_lower_cache_matches_full_composition_across_changes(frames, budget
     compare()
     c.undo()
     compare()
+
+
+def test_demo_opt_in_and_timeout(monkeypatch):
+    monkeypatch.setattr(threading.Thread, "start", lambda _: None)
+    monkeypatch.setenv("IMPASTO_LIVE_SYNC", "1")
+    assert not live._Sender("paired").sync
+    sender = live._Sender(live._PREFIX + "demo")
+    assert sender.sync
+    c = Canvas(8, 8)
+    monkeypatch.setattr(live, "_get_sender", lambda: sender)
+    monkeypatch.setattr(live, "_ENABLED", True)
+    waits = []
+    monkeypatch.setattr(threading.Event, "wait", lambda self, timeout: waits.append(timeout))
+    live.publish(c, "committed")
+    live.publish(c, "committed")
+    assert waits == [15] and not sender.sync
+    assert sender.frames[c._doc_id].sent is None
 
 
 def test_follow_strokes_never_waits_for_viewer(monkeypatch):

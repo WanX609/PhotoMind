@@ -12,6 +12,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|风暴港 · 外部会话观看|[实时绘画](reports/STORM_INLET.md)|[成稿](finals/storm-inlet/风暴港.png)|[过程与测量](evidence/storm-inlet/)|
 |赤岸 · 戈壁海滩厚涂|[实时观看与 PSD 交付](reports/SALT_CAPE.md)|[成稿](finals/salt-cape/赤岸.png)|[过程与测量](evidence/salt-cape/)|
 |山湖小屋 · 自动铺笔|[同底稿、同笔数、三轮](reports/BRUSHWORK.md)|[成稿](finals/brushwork/)|[叠看](gallery.html#brushwork) · [测量](evidence/brushwork/)|
 |工具减法 · 渔船与风筝|[四组对照与复测](reports/BARE_CANVAS.md)|[bare-canvas](finals/bare-canvas/)|[盲看](gallery.html?blind=1#bare) · [原笔核对](evidence/bare-canvas/audit.json)|
