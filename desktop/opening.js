@@ -6,8 +6,10 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,retry,ma
  const tab={id:project.id,kind:'opening',path,returnTo:owner.id,
   name:options.title||path.split(/[\\/]/).pop().replace(/\.(impasto|photomind)$/i,'')}
  const prior=options.sleeping,index=tabs.indexOf(prior)
- const tile=[...document.querySelectorAll('.gallery .sample')].find(t=>t.title===path)
- const cover=tile?.querySelector('img')?.src
+ // Ctrl+O, reopened tabs and restored sessions have no gallery on screen.
+ // Prefer their saved-revision cover over any older PNG export.
+ const cover=options.cover||[...document.querySelectorAll('.gallery .sample')].find(
+  tile=>tile.title===path)?.querySelector('img')?.src
  // Freeze the previous visual before leaving the watcher. This canvas can
  // never be promoted to an editable frame, even on a cache hit.
  const live=options.preview
@@ -61,7 +63,7 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,retry,ma
   done()
   const pos=tabs.indexOf(tab)
   if(pos<0)return
-  tabs.splice(pos,1)
+  removeTabAt(pos)
   if(current===tab)activate(tabs.find(p=>p.id===tab.returnTo&&!p.sleeping)||tabs[0])
   else renderHead()
  }

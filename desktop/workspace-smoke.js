@@ -195,8 +195,13 @@
   closeMenu()
   tab(active).dispatchEvent(new MouseEvent('auxclick',{button:1,bubbles:true,cancelable:true}))
   assert(!tabs.includes(active),'middle click close')
+  // Reopen over a canvas: no gallery DOM and a stale resized PNG next to the file.
+  const interim=await desktop.open('new',{width:100,height:120},{title:'预览测试'})
+  assert(!$('.gallery .sample'),'expected an editor')
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'T',ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true}))
+  assert($('#openingStage img')?.src===savedPreview.thumb,'opening tab lost native cover')
   await wait(()=>current.native&&current.path===a.path,'reopen closed with ctrl shift t')
+  desktop.close(interim,true)
   desktop.close(current,true)
   await wait(()=>entry('星星'),'directory after reopen')
   entry('星星').querySelector('.entryMenu').click()

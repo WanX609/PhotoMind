@@ -237,10 +237,15 @@ globalThis.photoMind=(()=>{
    if(cmd==='recentOpen')return open(cmd,body,{path:options.path,brief:options.brief})
    return open('open',{},{brief:options.brief})
   }
-  const begin=(path,title)=>createOpeningTab(p,path,owner,{...options,title:options.title||title},{
-   send,releaseFrame,retry,manual:!['recentOpen','liveOpen','liveFork','recoveryOpen'].includes(cmd),
-   rescue:cmd==='recoveryOpen'
-  })
+  const begin=(path,title)=>{
+   const id=path?.toLowerCase()
+   const item=id&&shelf.items.find(row=>row.path.toLowerCase()===id)
+   const cover=item&&!item.missing&&library.preview(path,item.fileStamp)?.thumb
+   return createOpeningTab(p,path,owner,{...options,title:options.title||title,cover},{
+    send,releaseFrame,retry,manual:!['recentOpen','liveOpen','liveFork','recoveryOpen'].includes(cmd),
+    rescue:cmd==='recoveryOpen'
+   })
+  }
   let stage
   try{
    if(background&&options.path&&/\.(photomind|impasto)$/i.test(options.path))stage=begin(options.path)
@@ -524,7 +529,7 @@ globalThis.photoMind=(()=>{
   views.keep(p)
   workspace.removed(p)
   clearTimeout(p.protectTimer)
-  p.closed=true;tabs.splice(at,1)
+  p.closed=true;removeTabAt(at)
   if(opened.includes(p))opened.splice(opened.indexOf(p),1)
   send('close',p).catch(printError)
   if(current===p)activate(tabs.find(q=>q.id===p.returnTo)||tabs[Math.min(at,tabs.length-1)])

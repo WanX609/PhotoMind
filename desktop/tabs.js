@@ -66,7 +66,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
   if(p.opening)return
   removed(p)
   const index=tabs.indexOf(p)
-  if(index!==-1)tabs.splice(index,1)
+  if(index!==-1)removeTabAt(index)
   renderHead()
  }
  function reopenItem(){

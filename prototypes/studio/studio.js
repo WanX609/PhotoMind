@@ -254,6 +254,14 @@ function activate(p){
  }
  else home()
 }
+// Keep the return path intact when a background tab disappears first.
+function removeTabAt(index){
+ const [closed]=tabs.splice(index,1)
+ for(const tab of tabs){
+  if(tab.returnTo!==closed.id)continue
+  tab.returnTo=tab.id===closed.returnTo?tabs[0].id:closed.returnTo
+ }
+}
 function closeTab(id,force=false){
  const pos=tabs.findIndex(p=>p.id===+id),p=tabs[pos]
  if(!p||p.main||p.kind==='directory')return
@@ -262,7 +270,7 @@ function closeTab(id,force=false){
  if(p.live)liveUI.stop(p)
  if(p.native)return desktop.close(p,force)
  if(dirty(p)&&!force)return modal('关闭「'+p.name+'」？','<p>未保存的编辑会丢失。你可以先导出 PNG 或下载分层草稿。</p>',ok('discard:'+id,'直接关闭'))
- tabs.splice(pos,1)
+ removeTabAt(pos)
  if(p.layers){
   if(current===p)thumbnail(p)
   const old=p.saved
