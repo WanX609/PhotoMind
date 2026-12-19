@@ -275,16 +275,21 @@ class Renderer:
         tiles = ((w + tile - 1) // tile) * ((h + tile - 1) // tile)
         return int(self.budget // (tiles * tile**2 * 16))
 
-    def warm_layers(self, nodes, *, record=None):
-        """Prepare independent cold layers, leaving the stack and masks in draw()."""
+    def warm_layers(self, nodes, *, record=None, compose=None, visit=None):
+        """Prepare cold layers in bounded batches. With a stack, consume them in
+        bottom-to-top traversal order, including thumbnails of hidden layers.
+        The caller passes the same traversal as Document.layers().
+        """
         if not self.parallel or self.cache or self.composite is not None:
             return
         capacity = self._layer_capacity()
-        if capacity < 2 and record is None:
+        if capacity < 2 and record is None and compose is None:
             return
         layers = [n for n in nodes if n.blocks and not n.adjustment and n.children is None]
         if not layers or (
-            record is None and (len(layers) < 2 or sum(n.count for n in layers) < 512)
+            record is None
+            and (compose is None or len(layers) <= capacity)
+            and (len(layers) < 2 or sum(n.count for n in layers) < 512)
         ):
             return
 
@@ -292,7 +297,7 @@ class Renderer:
         from concurrent.futures import ThreadPoolExecutor
 
         workers = min(4, os.cpu_count() or 1, max(1, capacity), len(layers))
-        if workers < 2 and record is None:
+        if workers < 2 and record is None and compose is None:
             return
 
         def cost(node):
@@ -310,28 +315,58 @@ class Renderer:
             surface = record(worker, node) if record else worker._redraw(None, blocks)
             return node.id, (blocks, surface), worker.stats
 
-        # Without a consumer only warm what can fit in the cache. A recorder
-        # consumes each native layer once during that same paint pass. Never
-        # retain a Future (and its surface) for every layer of a large canvas.
-        from concurrent.futures import FIRST_COMPLETED, wait
+        # Waiting for a whole project to fit in the LRU causes a second or even
+        # third paint pass on large documents. Keep only a sliding window of raw
+        # layers and feed them directly to the regular compositor.
+        if compose is None and record is None:
+            layers = layers[:capacity]
+        ahead = min(len(layers), max(1, capacity), 2 * workers)
+        budget = self.budget
+        per_layer = budget // max(1, capacity)
 
-        heavy = iter(sorted(layers if record else layers[:capacity], key=cost, reverse=True))
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            running = {pool.submit(prepare, node) for node in islice(heavy, workers)}
-            while running:
-                completed, running = wait(running, return_when=FIRST_COMPLETED)
-                while completed:
-                    key, entry, stats = completed.pop().result()
-                    self.cache[key] = entry
-                    while self.cache and self.cached_bytes > self.budget:
-                        self.cache.popitem(last=False)
-                    for name, value in stats.items():
-                        self.stats[name] += value
+        def consume(pool):
+            upcoming = iter(layers)
+            first = sorted(islice(upcoming, ahead), key=cost, reverse=True)
+            pending = {node.id: pool.submit(prepare, node) for node in first}
+            try:
+                for layer in layers:
+                    key, (blocks, raw), stats = pending.pop(layer.id).result()
                     if self.check:
                         self.check()
-                    node = next(heavy, None)
-                    if node is not None:
-                        running.add(pool.submit(prepare, node))
+                    following = next(upcoming, None)
+                    if following is not None:
+                        pending[following.id] = pool.submit(prepare, following)
+                    self.budget = max(0, budget - per_layer * len(pending))
+                    self._retain(key, blocks, raw)
+                    for name, value in stats.items():
+                        self.stats[name] += value
+                    if visit:
+                        visit(layer, raw)
+                    yield key, raw
+            finally:
+                self.budget = budget
+                for task in pending.values():
+                    task.cancel()
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            ready = consume(pool)
+
+            def take(node):
+                if not node.blocks:
+                    return Surface(*self.size)
+                for key, raw in ready:
+                    if key == node.id:
+                        return raw
+                raise ValueError("layers must follow the document stack order")
+
+            try:
+                image = self.draw(compose, committed=True, prepared=take) if compose else None
+                # Hidden nodes after the last visible layer still need thumbnails.
+                for _ in ready:
+                    pass
+                return image
+            finally:
+                ready.close()
 
     def _wet_window(self, blocks, window, *, moved):
         # A wet stroke can pick up pigment anywhere along its path before
@@ -410,7 +445,9 @@ class Renderer:
         self._retain(node.id, blocks, s)
         return s.window_tiles(window) if window is not None else s
 
-    def draw(self, state: State, source=None, point=None, *, committed=False, window=None):
+    def draw(
+        self, state: State, source=None, point=None, *, committed=False, window=None, prepared=None
+    ):
         # Only a committed state is immutable. During an edit the same object can
         # change after each call, so it must never be a composite-cache key.
         if committed and source is None and self.composite is not None:
@@ -448,7 +485,12 @@ class Renderer:
         def render_layer(node):
             if self.check:
                 self.check()
-            raw = self.layer(node, window) if node.children is None else stack(node.children)
+            if node.children is not None:
+                raw = stack(node.children)
+            elif prepared is not None:
+                raw = prepared(node)
+            else:
+                raw = self.layer(node, window)
             mask = node.mask or b""
             if point is not None:
                 if node.children is None:

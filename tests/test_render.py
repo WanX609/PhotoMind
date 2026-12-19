@@ -254,3 +254,53 @@ def test_smudge_does_not_turn_a_whisper_of_color_fully_opaque():
     c.stroke([(15, 23)], "#ff000002", 33)
     c.stroke([(15, 23), (88, 23)], size=18, brush="smudge", pickup=0.05)
     assert 0 < c.read()[..., 3].max() < 40
+
+
+@pytest.mark.parametrize("capacity", [0, 1, 2, 4])
+def test_streaming_large_stack_visits_each_leaf_once_without_changing_pixels(capacity):
+    from desktop import engine
+
+    doc = Canvas(200, 170, tile_size=64)
+    with doc.edit("多层合成"):
+        doc.fill("black")
+        folder = doc.group("组", opacity=0.65)
+        for i in range(7):
+            doc.layer(str(i), parent=folder, opacity=0.55, visible=i != 3)
+            doc.fill("#488091")
+            doc.layer("夹层" + str(i), clip=True, parent=folder)
+            doc.strokes([[(0, 10 * i), (55, 78)]] * 80, "red", 3)
+        doc.layer("空层")
+        doc.layer("末层", visible=False)
+        doc.fill("white")
+    leaves = [row for row in doc.layers() if not row["group"]]
+    expected = doc.read()
+    thumbs = {row["id"]: engine._png(engine._thumbnail(doc, row["id"])) for row in leaves}
+    doc.clear_cache()
+    renderer = doc._renderer
+    renderer.reset_stats()
+    budget = renderer.budget = capacity * 4 * 3 * 64**2 * 16
+    session = engine.Session(doc)
+    data = session.display()
+    np.testing.assert_array_equal(data["image"], expected)
+    assert {r["id"]: r["thumb"] for r in data["layers"] if "thumb" in r} == thumbs
+    assert renderer.budget == budget
+    assert renderer.cached_bytes <= budget
+    assert renderer.stats["operations"] == sum(r["count"] for r in leaves)
+
+
+def test_aborted_stream_restores_ordinary_renderer_budget():
+    c = Canvas(160, 120)
+    with c.edit("冷启动"):
+        for index in range(5):
+            c.layer(str(index))
+            c.strokes([[(0, 1), (50, 15)]] * 120, "red", 3)
+    renderer = c._renderer
+    before = renderer.budget
+
+    def cancel(layer, raw):
+        raise InterruptedError()
+
+    with pytest.raises(InterruptedError):
+        renderer.warm_layers(c._state.nodes.values(), compose=c._state, visit=cancel)
+    assert renderer.budget == before
+    assert c.read()[4, 10, 0] == 255

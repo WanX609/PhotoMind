@@ -1,16 +1,17 @@
 """Interactive viewport acceleration. Editing, SDK playback and exports keep native pixels."""
 
+from dataclasses import replace
 from itertools import chain
+from threading import Lock
 
 from impasto import _native
 from impasto.playback import Timeline, branch
-from impasto.render import StackRenderer, items
+from impasto.render import Renderer, StackRenderer, items
 from PIL import Image
 
 __all__ = ["Timeline", "Views", "branch"]
 
-# Per active window. Large recordings, edits to previously drawn strokes and
-# unsupported effects can always fall through to the normal timeline.
+# One budget for primary and historical traces, independent of the editable canvas.
 MAX_TRACK_BYTES = 112 * 1024**2
 SIDE = 1152
 
@@ -31,30 +32,74 @@ def _prefix(before, after):
     return all(op == next(rest, None) for op in items(before[pos:]))
 
 
-class _Viewport(StackRenderer):
-    """Restore only the touched layer. Reuse normal group and clip composition."""
+def _display_size(state):
+    # Use painted bounds (including overdraw), not the number of strokes. Dense
+    # oil layers change far more pixels per action than fine hatching. The size
+    # is deterministic for disk reuse. A hard byte cap still applies to marks
+    # whose footprint is larger than estimated.
+    w, h = state.size
+    area = sum(
+        max(0, min(w, r) - max(0, x)) * max(0, min(h, b) - max(0, y))
+        for node in state.nodes.values()
+        for x, y, r, b in (op.bbox for op in items(node.blocks))
+    )
+    scale = (MAX_TRACK_BYTES / max(1, area)) ** 0.5
+    side = min(SIDE, max(512, int(max(w, h) * scale / 64) * 64))
+    return extent(state.size, side)
 
-    def __init__(self, size, tracks):
+
+class _Viewport(StackRenderer):
+    """Only changed layers require a new cursor, including prior versions."""
+
+    def __init__(self, size):
         super().__init__(*size, 64, cache_mb=96)
-        self.tracks = tracks
+        self.tracks = {}
         self.used = None
+        self.masks = {}
+        self.fallback = None
+
+    def fit_masks(self, state):
+        if state.size == self.size[:2]:
+            return state
+        nodes = state.nodes
+        for key, node in state.nodes.items():
+            if node.mask is None:
+                continue
+            if nodes is state.nodes:
+                nodes = nodes.copy()
+            hit = self.masks.get(id(node.mask))
+            if not hit or hit[0] is not node.mask:
+                plane = Image.frombytes("L", state.size, node.mask)
+                mask = plane.resize(self.size[:2], Image.Resampling.BOX).tobytes()
+                if len(self.masks) >= 8:
+                    self.masks.clear()
+                hit = self.masks[id(node.mask)] = (node.mask, mask)
+            nodes[key] = replace(node, mask=hit[1])
+        return replace(state, nodes=nodes, size=self.size[:2])
 
     def layer(self, node, window=None):
         count = node.count
         if not count:
             return _native.Surface(*self.size)
+        track = self.tracks.get(node.id)
+        # Equal step counts can belong to completely different revisions.
+        signature = (track, count) if track is not None else tuple(node.blocks)
         previous = self.cache.pop(node.id, None)
-        if previous and previous[0] == count:
+        if previous and previous[0] == signature:
             current = previous[1]
+        elif track is None:
+            # A very large or reframed layer may not fit the display stream.
+            # Only that layer uses the original renderer, never the whole stack.
+            raw = self.fallback.layer(node)
+            data = raw.overview(self.fallback.full, self.size[:2], True)
+            current = _native.Surface(*self.size)
+            current.write((0, 0), self.size[:2], data, True, False)
         else:
-            track = self.tracks[node.id]
             if self.used is not None and self.used is not track:
                 self.used.release()
             self.used = track
             current = track.frame(count, self.size[2])
-        self.cache[node.id] = (count, current)
-        while self.cache and self.cached_bytes > self.budget:
-            self.cache.popitem(last=False)
+        self._retain(node.id, signature, current)
         return current
 
 
@@ -63,7 +108,11 @@ class Views:
 
     def __init__(self, source):
         self.source = source
-        self.size = extent(source.size)
+        self.size = _display_size(source)
+        self.lock = Lock()
+        self.variants = {}
+        self.archived = {}
+        self.extra = 0
         self.tracks = {}
         self.costs = {}
         self.used = 0
@@ -73,21 +122,20 @@ class Views:
         self.progress = None
 
     def last_frame(self, image):
-        self.terminal = image.copy()
-        self.terminal.thumbnail((SIDE, SIDE), Image.Resampling.BILINEAR)
+        self.terminal = image.resize(self.size, Image.Resampling.BILINEAR)
 
     @staticmethod
     def eligible(doc):
         if not hasattr(_native, "ViewTrack") or not doc._renderer.parallel:
             return False
         nodes = doc._state.nodes.values()
-        if any(n.mask is not None or n.adjustment for n in nodes):
+        if any(n.adjustment for n in nodes):
             return False
         return 1024 <= sum(n.count for n in nodes) <= 500000
 
     def inherit(self, earlier):
         """Reuse completed traces only when every paint operation is unchanged."""
-        if not earlier or earlier.source.size != self.source.size:
+        if not earlier or earlier.source.size != self.source.size or earlier.size != self.size:
             return
         for key, track in earlier.tracks.items():
             node = self.source.nodes.get(key)
@@ -107,80 +155,181 @@ class Views:
             if self.progress:
                 self.progress(node.id, node.count)
             return surface
+        surface, track, cost = self._capture(renderer, node)
+        if track is not None:
+            self.tracks[node.id] = track
+            self.costs[node.id] = cost
+        return surface
+
+    def _capture(self, renderer, node, *, needed=True):
         track = _native.ViewTrack(self.source.size, self.size)
         total = 0
         renderer.stats["full"] += 1
         surface = _native.Surface(*renderer.size)
         rest = items(node.blocks)
         for i, op in enumerate(rest):
-            if self.progress and i % 32 == 0:
-                self.progress(node.id, i)
-            if self.used > MAX_TRACK_BYTES or op.frame is not None:
-                renderer._paint(surface, chain((op,), rest))
+            if i % 32 == 0:
+                if renderer.check:
+                    renderer.check()
+                if self.progress:
+                    self.progress(node.id, i)
+            if self.used >= MAX_TRACK_BYTES or op.frame is not None:
+                rest = chain((op,), rest)
                 break
             renderer._paint_run(surface, (op,), renderer.full)
             try:
                 cost = track.append(surface, op.bbox)
             except (ValueError, OverflowError):
-                renderer._paint(surface, rest)
                 break
-            self.used += cost
-            total += cost
+            with self.lock:
+                total += cost
+                self.used += cost
+                if self.used > MAX_TRACK_BYTES:
+                    self.used -= total
+                    total = 0
+                    break
         else:
-            if self.used <= MAX_TRACK_BYTES:
-                track.finish()
-                self.tracks[node.id] = track
-                self.costs[node.id] = total
+            track.finish()
+            if self.progress:
+                self.progress(node.id, node.count)
+            return surface, track, total
+        with self.lock:
+            self.used -= total
+        if needed:
+            renderer._paint(surface, rest)
         if self.progress:
             self.progress(node.id, node.count)
-        return surface
+        return surface, None, 0
+
+    def index_history(self, doc):
+        """Cover recent repaints without scanning or drawing an entire undo history."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        # An edited layer often appears in several revisions. Walk newest first
+        # so earlier partial layers can borrow the same trace. Spend spare
+        # capacity only, never evict a current layer for an old one.
+        jobs = {}
+        remaining = min(20000, sum(n.count for n in self.source.nodes.values()) // 2)
+        previous = doc._history[doc.version].parent
+        checked = set()
+        for _ in range(24):
+            if not previous or len(jobs) >= 12:
+                break
+            if doc._renderer.check:
+                doc._renderer.check()
+            revision = doc._history[previous]
+            previous = revision.parent
+            if not self.supports(revision.state):
+                continue
+            for key, node in revision.state.nodes.items():
+                if not node.blocks or key not in self.tracks:
+                    continue
+                token = key, tuple(node.blocks)
+                if token in checked:
+                    continue
+                checked.add(token)
+                if _prefix(node.blocks, self.source.nodes[key].blocks):
+                    continue
+                if any(
+                    key == other.id and _prefix(node.blocks, other.blocks)
+                    for other in jobs.values()
+                ):
+                    continue
+                if node.count > remaining or self.used + 12 * node.count > MAX_TRACK_BYTES:
+                    continue
+                jobs[revision.id, key] = node
+                remaining -= node.count
+                if len(jobs) >= 12:
+                    break
+        if not jobs:
+            return
+
+        def prepare(entry):
+            token, node = entry
+            renderer = Renderer(*doc._renderer.size, cache_mb=0)
+            renderer.check = doc._renderer.check
+            _, track, cost = self._capture(renderer, node, needed=False)
+            return token, track, cost
+
+        workers = min(2, len(jobs), max(1, doc._renderer._layer_capacity() // 2))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for token, track, cost in pool.map(prepare, jobs.items()):
+                if track is not None:
+                    self.archived[token] = (tuple(jobs[token].blocks), track)
+                    self.costs[token] = cost
 
     def release(self):
         if self.viewport and self.viewport.used is not None:
             self.viewport.used.release()
         self.viewport = None
+        self.checked.clear()
+        self.variants.clear()
+        self.used -= self.extra
+        self.extra = 0
 
     def supports(self, state):
-        # Only complete, immutable revision states can be checked and memoized.
-        # A stroke ID alone is not evidence that a stroke has not been edited.
+        return state.size == self.source.size and not any(
+            node.adjustment for node in state.nodes.values()
+        )
+
+    def _binding(self, state):
+        # Match complete, immutable revisions, never a partial timeline slice.
         cached = self.checked.get(id(state))
         if cached is not None and cached[0] is state:
             return cached[1]
-        valid = state.size == self.source.size
-        if valid:
-            for key, node in state.nodes.items():
-                if node.mask is not None or node.adjustment:
-                    valid = False
+        tracks = {}
+        for key, node in state.nodes.items():
+            if not node.blocks:
+                continue
+            final = self.source.nodes.get(key)
+            if key in self.tracks and _prefix(node.blocks, final.blocks):
+                tracks[key] = self.tracks[key]
+                continue
+            stored = (pair for (_, layer), pair in self.archived.items() if layer == key)
+            for blocks, track in chain(stored, self.variants.get(key, ())):
+                if _prefix(node.blocks, blocks):
+                    tracks[key] = track
                     break
-                if node.blocks and (
-                    key not in self.tracks
-                    or not _prefix(node.blocks, self.source.nodes[key].blocks)
-                ):
-                    valid = False
-                    break
+            else:
+                if self.viewport.fallback is None:
+                    self.viewport.fallback = Renderer(*state.size, 128, cache_mb=64)
+                renderer = self.viewport.fallback
+                if final and _prefix(node.blocks, final.blocks):
+                    # Already attempted when opening this document.
+                    continue
+                if self.used + 12 * node.count > MAX_TRACK_BYTES:
+                    continue
+                raw, track, cost = self._capture(renderer, node)
+                if track is None:
+                    renderer._retain(key, tuple(node.blocks), raw)
+                else:
+                    self.extra += cost
+                    tracks[key] = track
+                    self.variants.setdefault(key, []).append((tuple(node.blocks), track))
         if len(self.checked) >= 128:
             self.checked.clear()
-        self.checked[id(state)] = (state, valid)
-        return valid
+        self.checked[id(state)] = (state, tracks)
+        return tracks
 
-    def render(self, state):
+    def render(self, state, *, origin=None):
         if state is self.source and self.terminal is not None:
             return self.terminal.copy()
         if self.viewport is None:
-            self.viewport = _Viewport(self.size, self.tracks)
-        # The viewport already has the correct downsampled layer rasters.
-        # Keep the lower composition as long as its actual contents match.
-        surface = self.viewport.compose(state, state.roots[-1] if state.roots else None)
+            self.viewport = _Viewport(self.size)
+        self.viewport.tracks = self._binding(origin or state)
+        view = self.viewport.fit_masks(state)
+        surface = self.viewport.compose(view, view.roots[-1] if view.roots else None)
         return Image.frombytes("RGBA", self.size, surface.read((0, 0, *self.size), False, True))
 
     def frame(self, timeline, index):
         if type(index) is int and index == 0:
-            image = Image.new("RGBA", extent(timeline.initial_size))
+            image = Image.new("RGBA", extent(timeline.initial_size, max(self.size)))
             image.info.update(focus=None, extent=timeline.initial_size)
             return "起稿", image
         pos, _, state, op = timeline.position(index)
-        if not self.supports(timeline.parts[pos].state):
+        origin = timeline.parts[pos].state
+        if not self.supports(origin):
             return timeline.frame(index)
-        image = self.render(state)
+        image = self.render(state, origin=origin)
         image.info.update(focus=op.bbox if op else None, extent=state.size)
         return timeline.mark_label(op), image

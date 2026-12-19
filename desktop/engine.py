@@ -150,13 +150,17 @@ def _new(body):
     return doc
 
 
-def _thumbnail(doc, layer):
+def _thumbnail(doc, layer, raw=None):
     # At 86px, a full RGBA export and Lanczos resize dominated pen latency.
     # Use the native, alpha-weighted linear overview even on smaller canvases.
-    snap = doc.snapshot(layer=layer)
+    surface = (
+        doc.snapshot(layer=layer)._surface
+        if raw is None
+        else doc._renderer.draw(doc._state, source=layer, prepared=lambda _: raw)
+    )
     scale = min(1, 86 / max(doc.size))
     size = tuple(max(1, round(d * scale)) for d in doc.size)
-    data = snap._surface.overview((0, 0, *doc.size), size, snap.parallel)
+    data = surface.overview((0, 0, *doc.size), size, doc._renderer.parallel)
     return Image.frombytes("RGBA", size, data)
 
 
@@ -303,6 +307,7 @@ class Session:
             result["cached"] = True
             return result
         prev = self.thumbs
+        composed = None
         if not prev and paint and box is None:
             views = Views(doc._state) if Views.eligible(doc) and not doc._renderer.cache else None
             record = None
@@ -316,12 +321,20 @@ class Session:
                     def record(renderer, node):
                         return views.record(renderer, node, layers.get(node.id))
 
-            doc._renderer.warm_layers(
-                (doc._state.nodes[layer["id"]] for layer in result["layers"]),
+            rows = {row["id"]: row for row in result["layers"]}
+
+            def thumbnail(node, raw):
+                rows[node.id]["thumb"] = _png(_thumbnail(doc, node.id, raw))
+
+            composed = doc._renderer.warm_layers(
+                (doc._state.nodes[key] for key in rows),
                 record=record,
+                compose=doc._state,
+                visit=thumbnail,
             )
             if views and views.tracks:
                 views.progress = None
+                views.index_history(doc)
                 self.views = views
         keys = {}
         for layer in result["layers"]:
@@ -332,13 +345,18 @@ class Session:
             if node.children is not None or node.adjustment:
                 continue
             keys[ref] = _layer_key(node)
-            if force or keys[ref] != prev.get(ref):
+            if "thumb" not in layer and (force or keys[ref] != prev.get(ref)):
                 layer["thumb"] = _png(_thumbnail(doc, ref))
         self.thumbs = keys
         if paint:
             if doc._renderer.check:
                 doc._renderer.check()
-            result.update(image=doc.image(box), box=box)
+            if composed is None:
+                image = doc.image(box)
+            else:
+                pixels = composed.read((0, 0, *doc.size), False, doc._renderer.parallel)
+                image = Image.frombytes("RGBA", doc.size, pixels)
+            result.update(image=image, box=box)
             if (
                 self.views
                 and self.views.source is doc._state

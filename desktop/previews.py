@@ -27,7 +27,7 @@ from .playback import MAX_TRACK_BYTES, SIDE, Views
 
 LIMIT = 384 * 1024**2
 AGE = 14 * 86400
-CODEC = b"photomind-view/1"
+CODEC = b"photomind-view/2"
 PACK = struct.Struct("<I32s")
 HEADER = struct.Struct("<II")
 OWNED = re.compile(r"[a-f\d]{64}\.pmview")
@@ -199,12 +199,28 @@ class PreviewStore:
         if not isinstance(entries, list) or not Views.eligible(doc):
             raise ValueError("invalid preview track list")
         views = Views(doc._state)
-        for key in entries:
+        for entry in entries:
             if check:
                 check()
-            if not isinstance(key, str) or key in views.tracks:
-                raise ValueError("duplicate track")
-            count = doc._state.nodes[key].count
+            if isinstance(entry, str):
+                key = entry
+                node = doc._state.nodes[key]
+            elif (
+                isinstance(entry, list)
+                and len(entry) == 2
+                and all(isinstance(v, str) for v in entry)
+                and len(views.archived) < 12
+            ):
+                key = tuple(entry)
+                state = doc._history[key[0]].state
+                if not views.supports(state):
+                    raise ValueError("invalid preview revision")
+                node = state.nodes[key[1]]
+            else:
+                raise ValueError("invalid preview layer")
+            count = node.count
+            if key in views.costs or not count:
+                raise ValueError("duplicate or empty track")
             budget = MAX_TRACK_BYTES - views.used - 8 * count
             if budget < 4 * count:
                 raise ValueError("preview history too large")
@@ -215,7 +231,10 @@ class PreviewStore:
                 raise ValueError("invalid preview track")
             track = _native.ViewTrack(doc.size, views.size)
             track.restore(data, count)
-            views.tracks[key] = track
+            if isinstance(key, str):
+                views.tracks[key] = track
+            else:
+                views.archived[key] = tuple(node.blocks), track
             views.costs[key] = len(data) + 8 * count
             views.used += views.costs[key]
         return views
@@ -228,7 +247,10 @@ class PreviewStore:
         try:
             image = result["image"]
             thumbs = {n["id"]: n["thumb"] for n in result["layers"] if "thumb" in n}
-            tracks = session.views.tracks if session.views else {}
+            tracks = {}
+            if session.views:
+                tracks.update(session.views.tracks)
+                tracks.update((key, v[1]) for key, v in session.views.archived.items())
             meta = json.dumps(
                 {"revision": session.doc.version, "thumbs": thumbs, "tracks": list(tracks)},
                 separators=(",", ":"),

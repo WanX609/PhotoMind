@@ -128,7 +128,12 @@ def window(**flags):
         raise RuntimeError("Desktop window did not produce a new report")
     result = json.loads(path.read_bytes())
     if rc or not result.get("ok"):
-        raise RuntimeError(result.get("failure") or result.get("errors") or "Desktop check failed")
+        raise RuntimeError(
+            result.get("failure")
+            or result.get("error")
+            or result.get("errors")
+            or "Desktop check failed"
+        )
     return result
 
 

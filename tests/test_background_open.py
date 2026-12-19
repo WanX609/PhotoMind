@@ -70,6 +70,44 @@ def test_background_reload_uses_verified_preview_and_visits_real_mutable_documen
     assert app.previews.locate(path) != cached
 
 
+def test_reopen_reuses_recolored_history_and_preserves_original_pixels(tmp_path, monkeypatch):
+    path = tmp_path / "coast.photomind"
+    doc = landscape(path)
+    with doc.edit("前景"):
+        doc.layer("船")
+        doc.strokes([[(13, 67 + y), (91, 72 + y)] for y in range(22)], "blue", 3)
+    painted = doc.version
+    ids = [op.id for op in doc._state.nodes[doc.active].blocks[0].pages[0].ops]
+    doc.update(ids, color="gold")
+    doc.save(path)
+    app = Studio(tmp_path, recovery=Recovery(tmp_path / "recovery"))
+    app.request("openStart", 1, path=path)
+    first = finish(app, 1)
+    app.previews.writer.join(5)
+    initial = app.sessions[1].views
+    assert (painted, doc.active) in initial.archived
+    seen = initial.render(app.sessions[1].doc._history[painted].state)
+    assert np.abs(np.asarray(seen).astype("i2") - doc.read(revision=painted)).mean() < 0.2
+    app.request("close", 1)
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("rendered a cold layer during cached replay")
+
+    monkeypatch.setattr(engine.Views, "_capture", unexpected)
+    app.request("openStart", 2, path=path)
+    warm = finish(app, 2)
+    assert warm["fromCache"]
+    np.testing.assert_array_equal(warm["image"], first["image"])
+    fresh = app.sessions[2].views
+    assert (painted, doc.active) in fresh.archived
+    for _ in range(2):
+        restored = fresh.render(app.sessions[2].doc._history[painted].state)
+        np.testing.assert_array_equal(restored, seen)
+        fresh.release()
+        assert fresh.used == sum(fresh.costs.values())
+    app.request("close", 2)
+
+
 def test_cancel_queued_and_started_open_no_stale_session_during_other_edit(tmp_path, monkeypatch):
     path = tmp_path / "out.photomind"
     Canvas(100, 120).save(path)
