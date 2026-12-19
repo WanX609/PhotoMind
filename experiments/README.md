@@ -12,6 +12,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|雪窗 · 千禧年的家属院|[实时创作记录](reports/SNOW_WINDOW.md)|[成稿](finals/snow-window/雪窗.png)|[过程](evidence/snow-window/)|
 |风暴港 · 外部会话观看|[实时绘画](reports/STORM_INLET.md)|[成稿](finals/storm-inlet/风暴港.png)|[过程与测量](evidence/storm-inlet/)|
 |赤岸 · 戈壁海滩厚涂|[实时观看与 PSD 交付](reports/SALT_CAPE.md)|[成稿](finals/salt-cape/赤岸.png)|[过程与测量](evidence/salt-cape/)|
 |山湖小屋 · 自动铺笔|[同底稿、同笔数、三轮](reports/BRUSHWORK.md)|[成稿](finals/brushwork/)|[叠看](gallery.html#brushwork) · [测量](evidence/brushwork/)|
