@@ -444,12 +444,19 @@ class StackRenderer(Renderer):
             return self.draw(state)
 
         if not self._matches(state, top.id):
-            self.lower = self.backdrop = None
-            self.budget = self.limit
             nodes = state.nodes.copy()
             del nodes[top.id]
             lower = State(state.roots[:-1], nodes, state.roots[-2])
-            base = self.draw(lower)
+            # A newly added top layer can promote the preceding composition.
+            # Only recurse on an exact backdrop match, so this is one level deep.
+            if self._matches(lower, lower.active):
+                base = self.compose(lower, lower.active)
+            else:
+                base = None
+            self.lower = self.backdrop = None
+            self.budget = self.limit
+            if base is None:
+                base = self.draw(lower)
             cost = base.tile_count() * self.size[2] ** 2 * 16
             if cost <= self.limit:
                 self.lower, self.backdrop = lower, base

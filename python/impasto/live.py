@@ -29,8 +29,8 @@ _ENABLED = sys.platform == "win32" and os.getenv("IMPASTO_LIVE", "1") != "0"
 _INTERVAL = 0.08
 # Live presentation is independent of the recording clock. Budget the time
 # spent following a burst, not the number of marks an agent can submit.
-_NATURAL_INTERVAL = 0.055
-_NATURAL_LAG = 1.20
+_NATURAL_INTERVAL = 0.040
+_NATURAL_LAG = 20.0
 _PULSE = 0.50
 _LIMIT = 8
 _MAX_SIDE = 1440
@@ -387,8 +387,9 @@ class _Preview:
         self.renderer = self.source = self.previous = self.result = None
         self.used = 0
 
-    def expire(self):
-        if self.renderer is not None and time.monotonic() - self.used > 6:
+    def expire(self, watching=False):
+        # Keep one active canvas warm across planning pauses, release idle viewers early.
+        if self.renderer is not None and time.monotonic() - self.used > (75 if watching else 6):
             self.clear()
 
     def pixels(self, frame):
@@ -396,7 +397,12 @@ class _Preview:
             source = frame.key, frame.size
             if self.source != source:
                 self.clear()
-                self.renderer = _LiveRenderer(*frame.size)
+                # Keep both the flattened lower layers and the growing top layer.
+                # Evicting the latter forces a full repaint on every visible stroke.
+                w, h, tile = frame.size
+                tiles = ((w + tile - 1) // tile) * ((h + tile - 1) // tile)
+                budget = (tiles * tile * tile * 32 + (1 << 20) - 1) >> 20
+                self.renderer = _LiveRenderer(*frame.size, cache_mb=min(256, max(96, budget)))
                 self.source = source
             # A pending batch shares its base state across *different* tails.
             # Only compare complete states. Block equality requires object identity.
@@ -458,7 +464,7 @@ class _Sender:
         if (
             self.natural
             and last
-            and now - last.start < 0.16
+            and now - last.start < 1.0
             and last.frame.layer == frame.layer
             and last.frame.status == frame.status
             and (
@@ -489,16 +495,14 @@ class _Sender:
             if not self.natural:
                 # Compatibility with the original short, near-real-time preview.
                 take = (burst.frame.added + 7) // 8
-            elif burst.shown < 3 and age < 0.30:
+            elif burst.shown < 12 and age < 1.0:
                 take = 1
             else:
-                # Share the remaining time between queued marks. A slow render
-                # reduces the number of future samples, never stalls the artist.
+                # Spread a burst across the artist's next planning pause. Keep
+                # single strokes until the remaining display slots run short.
                 slots = max(1, int((lag - age) / self._interval()))
                 total = sum(item.left for item in self.samples)
                 take = (total + slots - 1) // slots
-                if slots > 6 and burst.shown < 7:
-                    take = max(1, take * (burst.shown - 2) // 5)
             burst.left = max(0, burst.left - take)
             burst.shown += 1
             if not burst.left:
@@ -638,7 +642,7 @@ class _Sender:
                 if frame.sent:
                     frame.sent.set()
                 del rgba
-            preview.expire()
+            preview.expire(watching=bool(self.stepping))
 
     @staticmethod
     def _newer_packet(fd, info, frame):

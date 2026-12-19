@@ -215,10 +215,10 @@
    const n=shot().count-initial-8
    if(n>0&&burst.at(-1)!==n)burst.push(n)
    return n===542
-  },'burst did not reach last stroke')
+  },'burst did not reach last stroke',30000)
   log.burst=burst
   log.burstMs=Math.round(performance.now()-startBurst)
-  verify(burst[0]<=3&&burst.length>=8&&burst.some(x=>x>150&&x<350)&&burst.every((x,i)=>!i||x>burst[i-1]),'bursty strokes '+burst)
+  verify(burst[0]<=3&&burst.length>=150&&burst.some(x=>x>150&&x<350)&&burst.every((x,i)=>!i||x>burst[i-1]),'bursty strokes '+burst)
   await signal('burst')
   await until(()=>shot().status==='preview'&&shot().label==='试一笔'&&rgb()==='30,41,59,255','batch preview')
   await signal('batch')

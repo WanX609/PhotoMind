@@ -316,7 +316,7 @@ def test_writer_only_serves_selected_frames(monkeypatch):
         yield [frame]
         assert frame.sent.is_set()
 
-    fake = SimpleNamespace(_updates=updates)
+    fake = SimpleNamespace(_updates=updates, stepping=None)
     live._Sender._serve(fake, 0)
     assert sent == [frame.header(), frame.header(), struct.pack("<II", 32, 25), c.read().tobytes()]
 
@@ -405,9 +405,26 @@ def test_raster_reuse_for_save_and_trial_but_not_for_batch_tails(tmp_path, frame
     assert orange != teal != blue and len(calls) == 3
     assert preview.pixels(frames[-1]) == orange and len(calls) == 4
     preview.used -= 7
+    preview.expire(watching=True)
+    assert preview.renderer is not None
     preview.expire()
     assert preview.renderer is preview.previous is preview.result is None
     assert preview.pixels(frames[-1]) == orange and len(calls) == 5
+
+
+def test_new_layer_promotes_live_backdrop(frames):
+    c = Canvas(160, 112)
+    renderer = live._LiveRenderer(*c._renderer.size)
+    c.fill("#abc0ef")
+    c.layer("山")
+    c.stroke([(18, 35), (140, 20)], "black", 8)
+    assert live._raster(renderer, frames[-1])[1] == c.read().tobytes()
+    renderer.cache.pop(c._state.roots[0], None)
+    renderer.reset_stats()
+    c.layer("雾")
+    c.stroke([(20, 30), (140, 37)], "white", 18)
+    assert live._raster(renderer, frames[-1])[1] == c.read().tobytes()
+    assert renderer.stats["operations"] == 1
 
 
 @pytest.mark.parametrize("budget", [0, 1, 96])
@@ -550,7 +567,8 @@ def test_natural_burst_spans_sealed_pages_and_edits_without_stale_marks(monkeypa
     assert 1 <= len(sender.samples) <= sender.samples.maxlen
     frames = collect_steps(sender, doc)
     counts = [header(frame)["count"] for frame in frames]
-    assert counts[:3] == [1, 2, 3] and counts[-1] == len(paths)
+    assert counts[:12] == list(range(1, 13)) and counts[-1] == len(paths)
+    assert max(b - a for a, b in pairwise(counts)) <= 2
     assert counts == sorted(set(counts)) and any(180 <= n <= 360 for n in counts)
     assert len(frames) <= 1 + live._NATURAL_LAG / sender._interval()
     assert all(a.serial < b.serial for a, b in pairwise(frames))
