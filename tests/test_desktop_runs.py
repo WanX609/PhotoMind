@@ -15,6 +15,20 @@ def profile(tmp_path, monkeypatch):
     monkeypatch.delenv("PHOTOMIND_KEEP_TEST_DATA", raising=False)
 
 
+def test_canvas_benchmark_does_not_skip_requested_video(monkeypatch):
+    seen = []
+
+    def window(**flags):
+        seen.append((os.environ["PHOTOMIND_TEST_SESSION"], flags))
+        return {"steps": [], "switchMs": [], "zoomMs": [], "copies": 0}
+
+    monkeypatch.setattr(runner, "window", window)
+    monkeypatch.setattr("sys.argv", ["check_runtime.py", "--canvas", "--video", "--perf"])
+    runner.main()
+    assert [flags for _, flags in seen] == [{"CANVAS": 1}, {"VIDEO": 1, "PERF": 1}]
+    assert seen[0][0] != seen[1][0]
+
+
 def test_failure_cleans_own_files_and_restores_inherited_switches(monkeypatch):
     monkeypatch.setenv("PHOTOMIND_TEST_WORKSPACE", "1")
     monkeypatch.setenv("PHOTOMIND_TEST_COMPACT", "1")

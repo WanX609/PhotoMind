@@ -77,8 +77,10 @@ async def check(process, fixture, collaboration):
         await phase("taken")
         assert Canvas.open(project).version != saved
         # Keep this producer alive while more than eight projects publish frames.
+        parked = []
         for i in range(live._LIMIT):
             other = Canvas(16, 16)
+            parked.append(other)
             other.fill("teal")
             other.save(
                 root / ("第九幅.photomind" if i == live._LIMIT - 1 else f"other{i}.photomind")
@@ -89,7 +91,28 @@ async def check(process, fixture, collaboration):
             pass
         else:
             raise AssertionError("writer overwrote the human edit")
+        await phase("four-tabs")
+        # Count actual producer renders, not how many WebView repaints occur.
+        calls = []
+        original = live._Preview.pixels
+
+        def record(sink, frame):
+            calls.append(Path(frame.path).stem)
+            return original(sink, frame)
+
+        live._Preview.pixels = record
+        try:
+            await asyncio.sleep(live._PULSE * 3.5)
+            idle = calls.copy()
+            print("Four open watches, idle pixel requests", len(idle), flush=True)
+            parked[1].fill("purple")
+            parked[1].save()
+            await phase("caught-up")
+            assert "other1" in calls[len(idle) :]
+        finally:
+            live._Preview.pixels = original
         result = await asyncio.to_thread(process.wait, 35)
+        assert not idle, f"Unchanged background canvases were repainted: {idle}"
         data = json.loads((CHECK / "report.json").read_bytes())
         assert result == 0 and data["ok"], data
         print("OK. Opt-in layer inspection, detached copy, cooperative stop and human edits.")

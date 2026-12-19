@@ -141,15 +141,28 @@ def main():
     parser.add_argument("--keep", action="store_true", help="keep disposable test projects")
     parser.add_argument("--video", action="store_true")
     parser.add_argument("--canvas", action="store_true", help="benchmark canvas events")
+    parser.add_argument("--perf", action="store_true", help="include editor event timings")
     args = parser.parse_args()
     if args.compact:
         os.environ["PHOTOMIND_TEST_COMPACT"] = "1"
     if args.keep:
         os.environ["PHOTOMIND_KEEP_TEST_DATA"] = "1"
-    if not args.workspace and not args.all:
+    if args.workspace and (args.video or args.canvas or args.perf):
+        parser.error("editor tests cannot be combined with --workspace")
+    # The 4K canvas benchmark exits at the home screen. Never let that
+    # shortcut silently skip requested video or full editor checks.
+    if args.canvas:
         with isolated_run():
-            print(window(VIDEO=int(args.video), CANVAS=int(args.canvas))["steps"])
-        return
+            report = window(CANVAS=1)
+            print({k: report[k] for k in ("switchMs", "zoomMs", "copies")}, flush=True)
+        if not (args.all or args.video or args.perf):
+            return
+    if not args.workspace:
+        with isolated_run():
+            report = window(VIDEO=int(args.video), PERF=int(args.perf))
+            print(report["steps"], flush=True)
+        if not args.all:
+            return
     with isolated_run():
         for resume in (0, 1):
             print(window(WORKSPACE=1, RESUME=resume)["steps"], flush=True)

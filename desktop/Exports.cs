@@ -113,16 +113,31 @@ internal sealed partial class MainForm
         if (cmd is "videoStatus" or "videoCancel" or "exportStatus" or "exportCancel")
         {
             var record=movie?pendingMovie:pendingImage;
-            var result=await engine.Request(cmd,doc,body);
-            if (record==null || record.doc!=doc) return result;
-            using var data=JsonDocument.Parse(result);
-            if (!data.RootElement.TryGetProperty("data",out var reply)) return result;
-            if (reply.Field("status")=="running") return result;
-            if (movie) pendingMovie=null; else pendingImage=null;
-            if (reply.Field("status")!="done") return result;
-            var meta=reply.EnumerateObject().ToDictionary(p=>p.Name,p=>(object)p.Value);
-            meta["receipt"]=RecordOutput(record with {revision=reply.Field("revision") is { Length: >0 } rev?rev:record.revision});
-            return Wire.Success(meta);
+            bool OwnsJob() => record!=null && record.doc==doc &&
+                ReferenceEquals(record,movie?pendingMovie:pendingImage);
+            bool running=false;
+            try
+            {
+                var result=await engine.Request(cmd,doc,body);
+                if (record==null || !OwnsJob()) return result;
+                using var data=JsonDocument.Parse(result);
+                if (!data.RootElement.TryGetProperty("data",out var reply) ||
+                    reply.ValueKind!=JsonValueKind.Object) return result;
+                running=reply.Field("status")=="running";
+                if (reply.Field("status")!="done") return result;
+                var meta=reply.EnumerateObject().ToDictionary(p=>p.Name,p=>(object)p.Value);
+                meta["receipt"]=RecordOutput(record with {revision=reply.Field("revision") is { Length: >0 } rev?rev:record.revision});
+                return Wire.Success(meta);
+            }
+            finally
+            {
+                // An engine error ends the poll loop too. Never strand its slot
+                // or let a late response release a newer job for the same tab.
+                if (!running && OwnsJob())
+                {
+                    if (movie) pendingMovie=null; else pendingImage=null;
+                }
+            }
         }
         bool bundle=cmd=="deliver";
         string fmt=bundle?"bundle":body.Field("format");

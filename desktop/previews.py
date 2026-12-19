@@ -107,7 +107,7 @@ class PreviewStore:
         self.writer = None
         self.pending = None
 
-    def locate(self, path):
+    def locate(self, path, *, check=None):
         """Avoid a second scan of huge assets or SQLite's uncommitted side files."""
         try:
             if not 128 * 1024 <= path.stat().st_size <= 256 * 1024**2:
@@ -119,6 +119,8 @@ class PreviewStore:
             key = sha256(CODEC + HEADER.pack(SIDE, _native.ENGINE_VERSION))
             with path.open("rb") as source:
                 while part := source.read(1024**2):
+                    if check:
+                        check()
                     key.update(part)
             return self.root / (key.hexdigest() + ".pmview")
         except OSError:
@@ -132,7 +134,7 @@ class PreviewStore:
             return pending[1]
         return self.read(path)
 
-    def read(self, path, *, preview=None, session=None):
+    def read(self, path, *, preview=None, session=None, check=None):
         if not path:
             return None
         try:
@@ -161,6 +163,8 @@ class PreviewStore:
                 if not isinstance(thumbs, dict):
                     return None
                 for node in leaves:
+                    if check:
+                        check()
                     thumb = thumbs[node["id"]]
                     if (
                         not isinstance(thumb, str)
@@ -174,7 +178,7 @@ class PreviewStore:
                             return None
                         image.load()
                     node["thumb"] = thumb
-                view = self._tracks(src, meta["tracks"], doc)
+                view = self._tracks(src, meta["tracks"], doc, check)
                 if src.read(1):
                     return None
                 session.views = view
@@ -189,13 +193,15 @@ class PreviewStore:
             return None
 
     @staticmethod
-    def _tracks(src, entries, doc):
+    def _tracks(src, entries, doc, check=None):
         if not entries:
             return None
         if not isinstance(entries, list) or not Views.eligible(doc):
             raise ValueError("invalid preview track list")
         views = Views(doc._state)
         for key in entries:
+            if check:
+                check()
             if not isinstance(key, str) or key in views.tracks:
                 raise ValueError("duplicate track")
             count = doc._state.nodes[key].count

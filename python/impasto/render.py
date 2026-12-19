@@ -90,6 +90,9 @@ class Renderer:
     def __init__(self, width, height, tile, parallel=True, cache_mb=512):
         self.size = (width, height, tile)
         self.parallel = parallel
+        # A caller may attach a checkpoint only while preparing a private,
+        # cancellable document. Regular editor/SDK paints keep native batches.
+        self.check = None
         self.budget = cache_mb * 1024**2
         self.cache = OrderedDict()
         self.composite = None
@@ -134,7 +137,7 @@ class Renderer:
         # their exact context. Only blit overlapping linear pixels, never flatten.
         for frame, run in groupby(ops, attrgetter("frame")):
             if frame is None:
-                self._paint_run(s, run, self.full)
+                self._paint_batches(s, run, self.full)
                 continue
             x, y, width, height = frame
             if x >= self.size[0] or y >= self.size[1] or x + width <= 0 or y + height <= 0:
@@ -142,8 +145,18 @@ class Renderer:
             paper = Surface(width, height, self.size[2])
             if s.tile_count():
                 paper.blit(s, -x, -y)
-            self._paint_run(paper, run, (0, 0, width, height))
+            self._paint_batches(paper, run, (0, 0, width, height))
             s.blit(paper, x, y)
+
+    def _paint_batches(self, surface, run, full):
+        if self.check is None:
+            self._paint_run(surface, run, full)
+            return
+        # Split inside the current paper frame, never between wet pickup
+        # and its source surface. Each individual stroke stays intact.
+        while batch := tuple(islice(run, 64)):
+            self.check()
+            self._paint_run(surface, batch, full)
 
     def _paint_run(self, s, ops, full):
         for (kind, brush, lock, _), group in groupby(ops, key=_draw_key):
@@ -287,9 +300,12 @@ class Renderer:
             return sum((r - x) * (b - y) for x, y, r, b in (op.bbox for op in items(node.blocks)))
 
         def prepare(node):
+            if self.check:
+                self.check()
             # Native painting releases the GIL. Keep tile ownership and statistics
             # local until the whole layer has rendered successfully.
             worker = Renderer(*self.size, parallel=True, cache_mb=0)
+            worker.check = self.check
             blocks = tuple(node.blocks)
             surface = record(worker, node) if record else worker._redraw(None, blocks)
             return node.id, (blocks, surface), worker.stats
@@ -311,6 +327,8 @@ class Renderer:
                         self.cache.popitem(last=False)
                     for name, value in stats.items():
                         self.stats[name] += value
+                    if self.check:
+                        self.check()
                     node = next(heavy, None)
                     if node is not None:
                         running.add(pool.submit(prepare, node))
@@ -428,6 +446,8 @@ class Renderer:
                     parallel = False
 
         def render_layer(node):
+            if self.check:
+                self.check()
             raw = self.layer(node, window) if node.children is None else stack(node.children)
             mask = node.mask or b""
             if point is not None:

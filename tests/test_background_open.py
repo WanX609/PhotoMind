@@ -104,6 +104,104 @@ def test_cancel_queued_and_started_open_no_stale_session_during_other_edit(tmp_p
         app.request("openPoll", 1)
 
 
+def test_cancel_plain_render_releases_loader_before_the_remaining_thumbnails(tmp_path, monkeypatch):
+    from concurrent.futures import CancelledError
+
+    path = tmp_path / "six.photomind"
+    doc = Canvas(100, 92)
+    for i in range(5):
+        doc.layer(str(i))
+    doc.save(path)
+    other = tmp_path / "two.photomind"
+    Canvas(53, 45).save(other)
+    app = Studio(tmp_path)
+    entered, release = threading.Event(), threading.Event()
+    calls = []
+    original = engine._thumbnail
+
+    def hold(canvas, ref):
+        if canvas.size == doc.size:
+            calls.append(ref)
+            entered.set()
+            assert release.wait(5)
+        return original(canvas, ref)
+
+    monkeypatch.setattr(engine, "_thumbnail", hold)
+    try:
+        app.request("openStart", 1, path=path)
+        old = app.opening[1].future
+        assert entered.wait(3)
+        app.request("close", 1)
+        app.request("openStart", 2, path=other)
+        release.set()
+        with pytest.raises(CancelledError):
+            old.result(timeout=5)
+        assert finish(app, 2)["image"].size == (53, 45)
+        assert len(calls) == 1 and app.sessions[2].doc._renderer.check is None
+    finally:
+        release.set()
+        app.loader.shutdown(wait=True)
+
+
+def test_cancellable_batches_keep_wet_pickup_and_abort_before_the_next_packet():
+    from concurrent.futures import CancelledError
+
+    doc = Canvas(174, 100, tile_size=32)
+    with doc.edit():
+        doc.fill("teal")
+        for i in range(161):
+            doc.stroke([(21, i % 68), (147, 71)], "red", 7, brush="wet_oil", seed=i)
+    expected = doc.read(linear=True)
+    doc.clear_cache()
+    renderer = doc._renderer
+    renderer.check = lambda: None
+    np.testing.assert_array_equal(doc.read(linear=True), expected)
+    doc.clear_cache()
+    renderer.reset_stats()
+
+    def stop():
+        if renderer.stats["operations"] >= 64:
+            raise CancelledError()
+
+    renderer.check = stop
+    with pytest.raises(CancelledError):
+        doc.read(linear=True)
+    assert renderer.stats["operations"] == 64
+    assert not renderer.cache
+    renderer.check = None
+    np.testing.assert_array_equal(doc.read(linear=True), expected)
+
+
+@pytest.mark.parametrize("kind", ["export", "video"])
+def test_frozen_export_control_survives_background_reload(tmp_path, kind):
+    from threading import Event
+    from types import SimpleNamespace
+
+    path = tmp_path / "spring.photomind"
+    doc = landscape(path)
+    app = Studio(tmp_path)
+    app.request("openStart", 1, path=path)
+    old = finish(app, 1)
+    job = SimpleNamespace(key=1, stop=Event(), state={"status": "running"})
+    setattr(app, "video" if kind == "video" else "exporting", job)
+    doc.fill("blue")
+    doc.save(path)
+    assert app.request("reload", 1, {"backgroundOpen": True})["opening"]
+    try:
+        with pytest.raises(ValueError, match="任务已结束"):
+            app.request(kind + "Cancel", 2)
+        assert not job.stop.is_set()
+        assert app.request(kind + "Status", 1)["status"] == "running"
+        app.request(kind + "Cancel", 1)
+        assert job.stop.is_set()
+        job.state = {"status": "done", "revision": old["revision"]}
+        assert app.request(kind + "Status", 1) == job.state
+        assert job.state["revision"] != doc.version
+    finally:
+        app.request("reloadCancel", 1)
+        app.loader.shutdown(wait=True)
+
+
 def test_async_reload_keeps_last_document_until_verified_or_cancelled(tmp_path):
     path = tmp_path / "lake.photomind"
     doc = landscape(path)

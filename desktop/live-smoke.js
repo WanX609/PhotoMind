@@ -108,6 +108,21 @@
   await until(async()=> (await state()).rows.some(r=>r.name==='第九幅'&&r.connected),'ninth canvas')
   verify((await state()).rows.some(r=>r.name==='另一幅'&&!r.connected),'evicted preview still locked')
   await capture('taken')
+  const rest=(await state()).rows
+  const openWatch=async (n,count)=>{
+   const name='other'+n,id=rest.find(r=>r.name===name&&r.connected)?.id
+   verify(id,'no watch '+name)
+   liveUI.handle('follow',id)
+   await until(()=>shot()?.id===id&&shot().count===count&&shot().layers?.length,'watch '+name)
+  }
+  for(let i=0;i<4;i++)await openWatch(i,1)
+  await signal('four-tabs')
+  await until(async()=> (await state()).rows.some(r=>r.name==='other1'&&r.count===2&&r.status==='saved'),'hidden save')
+  verify(shot()?.name==='other3','background saved frame stole focus')
+  await openWatch(0,1)
+  await openWatch(1,2)
+  verify($('#liveImage').getContext('2d').getImageData(1,1,1,1).data.join()==='128,0,128,255','stale parked frame')
+  await signal('caught-up')
   log.ok=!log.errors.length
  }
  async function pairing(){

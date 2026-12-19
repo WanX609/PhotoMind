@@ -182,6 +182,7 @@ async def session(root, name, command, options):
                 elapsed = ms(start)
                 if previous is None:
                     previous = check(frame)
+                    report["pixels"]["gallery"] = previous
                     report["first_gallery_ms"] = elapsed
                 else:
                     assert check(frame) == previous

@@ -22,6 +22,9 @@ internal sealed partial class LiveFeed : IDisposable
         internal Notice Note=note;
         internal long Changed=Environment.TickCount64;
         internal bool Failed;
+        // The current notice was rendered once, even if its cold frame has
+        // since left the two-image cache. A heartbeat is not a frame request.
+        internal bool Captured;
         internal string? Stopping;
         internal long LastSave=note.savedAt;
         // Only connected publishers have cursors. A heartbeat is not a new stroke.
@@ -203,6 +206,7 @@ internal sealed partial class LiveFeed : IDisposable
             if (news.savedAt>0) row.LastSave=news.savedAt;
             row.Client=client;
             row.Note=news;
+            row.Captured=false;
             row.Changed=Environment.TickCount64;
             row.Failed=false;
         }
@@ -277,11 +281,12 @@ internal sealed partial class LiveFeed : IDisposable
                             news.writer.Length>0 && !news.stopped && row.Note.seq==news.seq;
                         details=news.canInspect && inspect;
                         bool visible=row!=null && selected==row.Id;
-                        var shown=visible ? last : parked.Find(f=>f.Row==row);
-                        bool capture=visible ? !skipPreviews || news.status is not ("preview" or "trial") :
-                            row!=null && news.status=="saved" && (watched.Contains(row.Id)||incoming.Contains(row.Id));
-                        send=!revoke && capture && row!=null && !row.Failed && row.Note.seq==news.seq &&
-                            (!ReferenceEquals(shown?.Note,row.Note) || details && shown?.Layers==null);
+                        bool capture=visible
+                            ? (!skipPreviews || news.status is not ("preview" or "trial")) &&
+                              (!ReferenceEquals(last?.Note,row!.Note) || details && last?.Layers==null)
+                            : row!=null && !row.Captured && news.status=="saved" &&
+                              (watched.Contains(row.Id)||incoming.Contains(row.Id));
+                        send=!revoke && capture && row!=null && !row.Failed && row.Note.seq==news.seq;
                     }
                     byte response=pace switch {
                         4 => (byte)(send?4:5), 2 => (byte)(send?2:3), _ => (byte)(send?1:0)
@@ -319,6 +324,7 @@ internal sealed partial class LiveFeed : IDisposable
                     {
                         if (row.Client==client && row.Note.seq==news.seq)
                         {
+                            row.Captured=true;
                             var arrived=new ImageFrame(row,row.Note,++serial,[w,h],rgba,inventory);
                             if (row.Id!=selected)
                             {

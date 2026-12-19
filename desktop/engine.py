@@ -325,6 +325,8 @@ class Session:
                 self.views = views
         keys = {}
         for layer in result["layers"]:
+            if doc._renderer.check:
+                doc._renderer.check()
             ref = layer["id"]
             node = doc._state.nodes[ref]
             if node.children is not None or node.adjustment:
@@ -334,6 +336,8 @@ class Session:
                 layer["thumb"] = _png(_thumbnail(doc, ref))
         self.thumbs = keys
         if paint:
+            if doc._renderer.check:
+                doc._renderer.check()
             result.update(image=doc.image(box), box=box)
             if (
                 self.views
@@ -589,7 +593,7 @@ class OpenJob:
         initial = _fingerprint(path)
         if initial is None:
             raise FileNotFoundError("工程已移动或磁盘已断开，请重新定位文件。")
-        cache = store.locate(path) if store else None
+        cache = store.locate(path, check=self._check) if store else None
         self._check()
         if cache:
             self.preview = store.current_image(cache)
@@ -614,7 +618,7 @@ class OpenJob:
                     store.writer.join(0.05)
                     if not store.writer.is_alive():
                         break
-            result = store.read(cache, preview=self.preview, session=session)
+            result = store.read(cache, preview=self.preview, session=session, check=self._check)
             if result:
                 session.mark_thumbnails()
         else:
@@ -624,7 +628,11 @@ class OpenJob:
             self.total = (
                 sum(n.count for n in doc._state.nodes.values()) if Views.eligible(doc) else 0
             )
-            result = session.display(progress=self._progress, previous=previous)
+            doc._renderer.check = self._check
+            try:
+                result = session.display(progress=self._progress, previous=previous)
+            finally:
+                doc._renderer.check = None
         self._check()
         if _fingerprint(path) != initial:
             raise ConflictError("打开时工程有更新，请重新打开最新版本。")
@@ -792,6 +800,15 @@ class Studio:
                 self.opening.pop(key).cancel()
                 return {}
             return self._open_poll(key, body.get("previewReceived") is True)
+        if cmd in ("exportStatus", "exportCancel", "videoStatus", "videoCancel"):
+            # A job owns a frozen revision, independent of the editor currently
+            # being reloaded. Status and cancellation must survive that reload.
+            job = self.video if cmd.startswith("video") else self.exporting
+            if not job or job.key != key:
+                raise ValueError("该导出任务已结束")
+            if cmd.endswith("Cancel"):
+                job.stop.set()
+            return job.state
         if key in self.opening and cmd != "close":
             raise ValueError("正在打开工程")
         if cmd == "recoveryReady":
@@ -802,12 +819,6 @@ class Studio:
             return {}
         if s and s.awaiting_recovery and cmd != "close":
             raise ValueError("正在打开恢复副本")
-        if cmd in ("exportStatus", "exportCancel"):
-            if not self.exporting or self.exporting.key != key:
-                raise ValueError("该导出任务已结束")
-            if cmd == "exportCancel":
-                self.exporting.stop.set()
-            return self.exporting.state
         if cmd in ("exportStart", "exportFile"):
             from .exports import ExportJob
 
@@ -840,12 +851,6 @@ class Studio:
                 doc = _from_path(source)
                 working_copy(doc, source, Path(path))
             return {}
-        if cmd in ("videoStatus", "videoCancel"):
-            if not self.video or self.video.key != key:
-                raise ValueError("该视频导出任务已结束")
-            if cmd == "videoCancel":
-                self.video.stop.set()
-            return self.video.state
         if cmd == "discardAll":
             # Validate the entire group before retiring a single checkpoint. If a
             # canvas changed, all sessions and their rescue copies stay usable.
