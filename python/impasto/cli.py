@@ -68,6 +68,11 @@ def parser():
     topic.add_argument("topic", nargs="?", help="one topic, e.g. oil")
     topic.add_argument("--list", action="store_true", help="list available guide topics")
     create = command("new", "create a transparent project and optionally draw initial actions")
+    create.add_argument(
+        "--watch",
+        metavar="PhotoMind.exe",
+        help="save blank project and arm the desktop before drawing",
+    )
     create.add_argument("width", type=int, nargs="?")
     create.add_argument("height", type=int, nargs="?")
     create.add_argument("--ppi", type=int, help="print resolution in pixels per inch")
@@ -252,7 +257,9 @@ def parser():
                 help="omit output to use the PhotoMind export location (default: png)",
             )
             out.add_argument(
-                "--duration", type=int, help="MP4 seconds, default elapsed drawing time (fallback 30). 0 = one frame per step"
+                "--duration",
+                type=int,
+                help="MP4 seconds, default elapsed drawing time (fallback 30). 0 = one frame per step",
             )
             out.add_argument(
                 "--resolution",
@@ -338,6 +345,7 @@ def invoke(command, args):
             viewer.wait()
         return None
     if command == "new":
+        app = args.pop("watch", None)
         if args["project"].isdecimal() and args["width"] is not None and args["height"] is None:
             args.update(project="未命名", width=int(args["project"]), height=args["width"])
         if args["input"] is not None or args["json"] is not None:
@@ -347,6 +355,18 @@ def invoke(command, args):
             args.update(data)
         else:
             del args["input"], args["json"]
+        if app is not None:
+            from . import live
+
+            if "actions" in args or args["project"].endswith(".json"):
+                raise ValueError("--watch requires a blank canvas. Draw after watch=ready.")
+
+            def create_blank():
+                result = ws.create(**args)
+                result.setdefault("project", str(Path(args["project"]).resolve()))
+                return result
+
+            return live.start_project(create_blank, app)
         return ws.create(**args)
     if command in ("apply", "preview-edit", "stage-edit"):
         data = _read_actions(args)

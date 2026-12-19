@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 from collections import OrderedDict, deque
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 
 from .model import PAGE_SIZE, Block, Page, State
@@ -37,6 +38,7 @@ _PREFIX = "PhotoMind-Live-"
 _guard = threading.Lock()
 _next_check = 0.0
 _sender = None
+_preparing = ContextVar("photomind_preparing", default=False)
 
 
 def _marker(*, ready=False):
@@ -67,6 +69,38 @@ def _marker(*, ready=False):
         return None
 
 
+def _executable(app):
+    from pathlib import Path
+
+    exe = Path(app).resolve(strict=True)
+    if exe.name.lower() != "photomind.exe" or not exe.is_file():
+        raise ValueError("expected PhotoMind.exe")
+    return exe
+
+
+def start_project(create, app):
+    """Save before opening the viewer. Don't let an empty save consume a waiting tab."""
+    if not _ENABLED or os.environ.get("IMPASTO_LIVE_FILE"):
+        raise ValueError("桌面实时观看不可用或已配对，请直接使用 new 建稿")
+    exe = _executable(app)
+    token = _preparing.set(True)
+    try:
+        result = create()
+    finally:
+        _preparing.reset(token)
+    try:
+        ready = watch(timeout=0) or watch(exe)
+    except OSError as exc:
+        return {**result, "watch": "failed", "message": str(exc)}
+    if not ready:
+        return {
+            **result,
+            "watch": "unavailable",
+            "message": "工程已保存。请允许桌面启动并用 PhotoMind.exe --watch 打开观看页，无需重新建稿。",
+        }
+    return {**result, "watch": "ready"}
+
+
 def watch(app=None, *, timeout=8.0):
     """Optionally open PhotoMind and wait once for its live tab, before painting.
 
@@ -80,14 +114,12 @@ def watch(app=None, *, timeout=8.0):
         raise ValueError("expected a non-negative finite timeout")
     if not _ENABLED or os.environ.get("IMPASTO_LIVE_FILE"):
         return False
+    process = None
     if app is not None:
         import subprocess
-        from pathlib import Path
 
-        exe = Path(app).resolve(strict=True)
-        if exe.name.lower() != "photomind.exe":
-            raise ValueError("expected PhotoMind.exe")
-        subprocess.Popen([exe, "--watch"], cwd=exe.parent)
+        exe = _executable(app)
+        process = subprocess.Popen([exe, "--watch"], cwd=exe.parent)
     until = time.monotonic() + timeout
     while True:
         if _marker(ready=True):
@@ -96,6 +128,9 @@ def watch(app=None, *, timeout=8.0):
             return True
         remaining = until - time.monotonic()
         if remaining <= 0:
+            return False
+        # Single-instance forwarding exits successfully before the tab is visible.
+        if process is not None and process.poll():
             return False
         time.sleep(min(0.025, remaining))
 
@@ -723,7 +758,7 @@ def _get_sender():
 
 def publish(doc, status, *, failed_base=None, appended=0, reset=False, selected_only=False):
     """Nonblocking unless the producer explicitly requests synchronous demonstration."""
-    if not _ENABLED or (doc._pending and doc._pending[0].replayed):
+    if not _ENABLED or _preparing.get() or (doc._pending and doc._pending[0].replayed):
         return
     try:
         sender = _get_sender()

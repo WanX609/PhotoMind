@@ -187,6 +187,51 @@ def test_discovery_ignores_directories_and_foreign_files(tmp_path, monkeypatch):
     assert live._marker() is None
 
 
+def test_new_watch_reuses_waiting_tab_without_empty_frame(tmp_path, monkeypatch, frames):
+    from impasto.cli import invoke, parser
+
+    monkeypatch.delenv("IMPASTO_LIVE_FILE", raising=False)
+    monkeypatch.setenv("IMPASTO_LIVE_DIR", str(tmp_path))
+    exe = tmp_path / "PhotoMind.exe"
+    exe.touch()
+    (tmp_path / (live._PREFIX + "a" * 32)).write_bytes(b"0")
+    path = tmp_path / "新画.photomind"
+    args = vars(parser().parse_args(["new", str(path), "80", "60", "--watch", str(exe)]))
+    result = invoke(args.pop("command"), args)
+    assert result["watch"] == "ready" and not frames
+    doc = Canvas.open(result["project"])
+    assert doc.version == result["revision"]
+    doc.fill("red")
+    assert frames
+
+
+def test_start_checks_save_first_and_keeps_project_on_launch_failure(tmp_path, monkeypatch):
+    import subprocess
+
+    monkeypatch.setattr(live, "_ENABLED", True)
+    monkeypatch.delenv("IMPASTO_LIVE_FILE", raising=False)
+    monkeypatch.setenv("IMPASTO_LIVE_DIR", str(tmp_path))
+    exe = tmp_path / "PhotoMind.exe"
+    exe.touch()
+    launches = []
+
+    def launch(*args, **kwargs):
+        launches.append(args)
+        return SimpleNamespace(poll=lambda: 1)
+
+    monkeypatch.setattr(subprocess, "Popen", launch)
+
+    def denied():
+        raise PermissionError("denied")
+
+    with pytest.raises(PermissionError):
+        live.start_project(denied, exe)
+    assert not launches and not live._preparing.get()
+    result = live.start_project(lambda: {"project": "saved.photomind"}, exe)
+    assert result["watch"] == "unavailable" and result["project"] == "saved.photomind"
+    assert len(launches) == 1
+
+
 def test_watch_only_waits_for_an_armed_visible_tab(tmp_path, monkeypatch):
     monkeypatch.setenv("IMPASTO_LIVE_DIR", str(tmp_path))
     monkeypatch.delenv("IMPASTO_LIVE_FILE", raising=False)

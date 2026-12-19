@@ -2,6 +2,20 @@
 
 ## 默认入口与兼容方式
 
+### 实时开画
+
+Windows 上，用户要观看时，可用可信的桌面程序路径一次完成建稿和等待首笔。下面的示例在仓库根目录执行。
+
+```powershell
+.\.venv\Scripts\python.exe -m impasto new "雨后" 1800 2400 --watch .\dist\PhotoMind-Portable\PhotoMind.exe
+```
+
+先保存空白工程，再复用已就绪的观看页或唤起桌面端。空白保存不会抢占观看页。命令返回的 `project` 是后续画稿路径，`watch` 为 `ready` 时用同一账户下的 Python 调用 `Canvas.open(project)` 或用 CLI 的 `apply` 开画。无需再次调用 `live.watch`。第一批笔触留到下一步提交。
+
+受限环境应先取得启动桌面和写入目标位置的权限。若只允许在工作区保存，可明确把标题换为工作区内的 `.photomind` 路径。若返回 `failed` 或 `unavailable`，保留已建工程，解决权限问题后只需用 `live.watch(桌面程序路径)` 重连。使用配对文件时直接按原流程建稿。不要为重试更换用户配置或启动另一套桌面环境。
+
+### 保存位置与工具
+
 Windows 上，CLI 和 Python 省略保存路径时使用 PhotoMind「设置 → 保存与导出」里的位置。创建后沿用返回的 `project` 路径，改动设置不会搬迁已有工程。显式路径优先。MCP 和指定根目录的 `Workspace` 始终在各自工作区内建稿、导出。
 
 MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作，create 建稿，info 取版本，preview 看图，find 定位，apply 修改，navigate 撤销恢复，export 导出。无 topics 时只给名称索引，传 full=true 可取原有详细参考。原来直接调用专用工具的客户端可在启动参数加 `--full` 恢复全部 23 项。CLI、Python 方法不受此开关影响。[专用工具记录](TOOLS.md)

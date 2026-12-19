@@ -127,8 +127,30 @@ async def check(process, fixture):
     finally:
         os.close(bad)
     project = root / "码头.photomind"
-    doc = Canvas(640, 400)
-    doc.save(project)
+    started = time.monotonic()
+    receipt = json.loads(
+        await asyncio.to_thread(
+            subprocess.check_output,
+            [
+                str(APP / "runtime/python.exe"),
+                "-m",
+                "impasto",
+                "new",
+                str(project),
+                "640",
+                "400",
+                "--watch",
+                str(APP / "PhotoMind.exe"),
+            ],
+            timeout=15,
+        )
+    )
+    assert receipt["watch"] == "ready" and Path(receipt["project"]) == project
+    doc = Canvas.open(project)
+    print(
+        f"CLI to writable canvas (armed): {round((time.monotonic() - started) * 1000)} ms",
+        flush=True,
+    )
     original = doc.version
     with doc.edit("起稿"):
         doc.fill("white")
