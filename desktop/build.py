@@ -472,6 +472,10 @@ def main():
             ],
             check=True,
         )
+        # Keep the separately fetchable catalog entry in the same release tree
+        # as its offline fallback. Never publish developer or community fixtures.
+        name = "photomind.collaboration.pmpack"
+        copy(OUT / "plugins" / name, output / "plugins" / name)
     print(output / "PhotoMind.Studio-win-Setup.exe")
 
 

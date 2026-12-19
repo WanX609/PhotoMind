@@ -52,6 +52,10 @@ Python 用 `c.save("art.photomind", feedback="changes", since=v).save("pair.png"
 
 ## 边改边看
 
+无界面批处理可在启动进程前设置 `IMPASTO_LIVE=0`。CLI、Python 与 MCP 仍能建稿、试画、比较版本和交付，无需桌面程序或协作插件。只在需要给人观看时打开实时连接。
+
+人机交接按**保存版本**进行。长脚本应在可交付的阶段保存，或打开 `doc.autosave(path)`。收到 `impasto.DrawingStopped` 时结束当前写入，保留最后的保存版。重新接手时打开人交回的文件，先读当前版本与图层，再用新版本作修改基准。旧写入方不能凭先前的授权覆盖人刚改过的画面。
+
 使用 Windows 桌面版时，本机用户可以从[实时绘画](../desktop/README.md#实时绘画)观看外部 Python、CLI 和 MCP 的绘制过程。Agent 仍按通常方式调用引擎，无需发送截图、增加保存次数或刻意放慢落笔。独立沙箱可通过用户选定的工作文件夹，把当次连接说明中的 `IMPASTO_LIVE_FILE` 值传给绘画进程。不要把一次性的路径留在全局配置里。
 
 需要让人从开头观看时，绘画脚本先执行 `from impasto import live`，再调用 `live.watch(桌面程序路径)`，传入本机可信的 `PhotoMind.exe` 路径。窗口已进入「等待下一幅画」时可省略路径。返回 `True` 后开始落笔，默认最多等 8 秒。不要在每一笔或每轮接力时重复启动。普通后台绘画无需这一步。
