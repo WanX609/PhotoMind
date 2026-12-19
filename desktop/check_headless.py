@@ -1,0 +1,132 @@
+"""Exercise a trusted local Windows release with only its packaged engine present."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+INTERRUPTED = 23
+
+
+def exercise(stage):
+    # Do not resolve a user path when someone runs a stage outside the test.
+    root = Path.cwd()
+    runtime = root / "current/runtime"
+    profile = root / "profile"
+    if (
+        Path(sys.executable).resolve() != runtime / "python.exe"
+        or os.environ.get("LOCALAPPDATA") != str(profile)
+        or os.environ.get("IMPASTO_LIVE") != "0"
+        or not sys.flags.isolated
+    ):
+        raise RuntimeError("An isolated test runtime is required")
+
+    import impasto
+    from impasto import Canvas
+    from PIL import Image
+
+    assert Path(impasto.__file__).resolve().is_relative_to(runtime)
+
+    def destinations(folder):
+        locations = {"projects": str(root / "作品集"), "exports": str(root / folder)}
+        (profile / "PhotoMind/locations.json").write_text(json.dumps(locations), "utf8")
+
+    project = root / "作品集/Codex/稿件/稿件.photomind"
+    trial = root / "候选.photomind"
+    if stage == "first":
+        destinations("交付")
+        doc = Canvas(360, 240)
+        doc.fill("#474747")
+        doc.layer("测试")
+        doc.stroke([(14, 24), (148, 111)], "#ababab", 11)
+        doc.name_version(doc.version, "交接前")
+        saved = doc.save(name="稿件")
+        assert saved == project
+        sibling = Canvas(8, 8).save(name="稿件")
+        assert sibling.parent.name == "稿件 (2)" and sibling != project
+        doc.try_edit(
+            {
+                "warm": lambda d: d.stroke([(92, 112), (203, 88)], "#d28853", 14),
+                "cold": lambda d: d.stroke([(92, 112), (203, 88)], "#3982ba", 14),
+            },
+            keep=trial,
+        )
+        return
+    doc = Canvas.open(project)
+    if stage == "pick":
+        assert doc.history()[-1]["name"] == "交接前"
+        doc.autosave(project)
+        doc.accept(trial, choice="cold")
+        doc.name_version(doc.version, "冷色稿")
+        # Bypass normal shutdown immediately after the last committed edit.
+        (root / "chosen").write_text(doc.version, "ascii")
+        os._exit(INTERRUPTED)
+    chosen = (root / "chosen").read_text("ascii")
+    if stage == "resume":
+        assert doc.version == chosen and doc.history()[-1]["name"] == "冷色稿"
+        doc.layer("接手")
+        doc.stroke([(45, 52), (213, 211)], "#eadfe2", 12)
+        doc.save()
+        preview = Path(doc.export(format="png", output_size=(180, 120))["output"])
+        with Image.open(preview) as image:
+            assert preview.parent == root / "交付" and image.size == (180, 120)
+        destinations("新位置")
+        a, b = (Path(doc.export(format="png")["output"]) for _ in range(2))
+        assert a != b and a.parent == b.parent == root / "新位置"
+        with Image.open(a) as first, Image.open(b) as second:
+            assert first.size == second.size == (360, 240)
+            assert first.tobytes() == second.tobytes()
+        return
+    assert stage == "fork" and len(doc.layers()) == 3
+    latest = doc.version
+    doc.undo()
+    doc.undo()
+    assert doc.version == chosen
+    fork = doc.draft().save(name="分支")
+    assert fork.is_relative_to(root / "作品集/其他 Agent")
+    assert Canvas.open(fork).version == chosen
+    assert Canvas.open(project).version == latest
+
+
+def main():
+    from check_runtime import ROOT, isolated_run
+
+    with isolated_run() as root:
+        runtime = root / "current/runtime"
+        with ZipFile(ROOT / "dist/Releases/PhotoMind.Studio-win-Portable.zip") as package:
+            for entry in package.infolist():
+                if entry.filename.startswith("current/runtime/"):
+                    if not (root / entry.filename).resolve().is_relative_to(runtime):
+                        raise ValueError("Unexpected runtime entry")
+                    package.extract(entry, root)
+        assert list((root / "current").iterdir()) == [runtime]
+        for folder in ("profile/PhotoMind", "作品集", "交付", "新位置"):
+            (root / folder).mkdir(parents=True)
+        stages = {"first": "Codex", "pick": "dsh", "resume": "Cursor", "fork": "test"}
+        for stage, agent in stages.items():
+            result = subprocess.run(
+                [runtime / "python.exe", "-I", "-B", "-X", "utf8", Path(__file__).resolve(), stage],
+                cwd=root,
+                check=False,  # One step deliberately exits with a nonzero code.
+                timeout=45,
+                env={
+                    **os.environ,
+                    "IMPASTO_LIVE": "0",
+                    "LOCALAPPDATA": str(root / "profile"),
+                    "PHOTOMIND_AGENT": agent,
+                },
+            )
+            expected = INTERRUPTED if stage == "pick" else 0
+            if result.returncode != expected:
+                raise RuntimeError(f"{stage} returned {result.returncode}, expected {expected}")
+        assert not (root / "profile/PhotoMind/plugins").exists()
+    print("Headless release OK: project paths, trial, interruption, recovery, exports and fork")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 1:
+        main()
+    else:
+        exercise(sys.argv[1])
