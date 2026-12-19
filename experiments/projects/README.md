@@ -6,6 +6,7 @@
 
 |本机压缩包|可接着做什么|
 |---|---|
+|`spring-lake.zip`|[春日湖畔](../reports/SPRING_LAKE.md)的原生工程与创作脚本，包含分层睡莲、柳荫、木舟和逐笔历史|
 |`brushwork.zip`|[山湖小屋](../reports/BRUSHWORK.md)。含底稿与 6 个原生版本、Klad 对照和复测脚本，已解压核对像素|
 |`bare-canvas.zip`|[渔船与风筝](../reports/BARE_CANVAS.md)。snap 下 a 至 e 是四组和复测，0 至 3 为底稿到追改。附核验脚本及仅供查阅的请求记录，未包含第三方程序|
 |`native-loop.zip`|[两份交付样稿](../reports/NATIVE_LOOP.md)。站台和浮标的原生文件、PNG、分层 PSD、ORA 及冷暖光候选，附换光例子|

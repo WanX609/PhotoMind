@@ -6,12 +6,13 @@
 
 本地双击 gallery.html。点击画面放大，左右键切换。盲看会在每组内独立打乱，底稿位置固定，揭晓时保留标记和顺序。原始顺序可手动恢复。标记仅保留到页面刷新。若要在别处离线看图，保留本文件夹内的相对路径。
 
-[实验报告](reports/) · [成稿 PNG](finals/) · [原生工程](projects/) · [过程图与测量记录](evidence/) · [非实验示例画廊](../gallery/)
+[按画师查旧稿](reports/ARTISTS.md) · [实验报告](reports/) · [成稿 PNG](finals/) · [原生工程](projects/) · [过程图与测量记录](evidence/) · [非实验示例画廊](../gallery/)
 
 每个实验在成稿和过程目录中使用同一个英文名。成稿目录保留单张 PNG，比较图、逐轮缩略图、局部裁切、审计和用量记录放在过程目录。多轮工程包可在本机 projects 下按同名 ZIP 打开。
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|春日湖畔 · 柳荫下的白伞|[创作记录](reports/SPRING_LAKE.md)|[成稿](finals/spring-lake/春日湖畔.png)|[过程与核验](evidence/spring-lake/)|
 |雪窗 · 千禧年的家属院|[实时创作记录](reports/SNOW_WINDOW.md)|[成稿](finals/snow-window/雪窗.png)|[过程](evidence/snow-window/)|
 |风暴港 · 外部会话观看|[实时绘画](reports/STORM_INLET.md)|[成稿](finals/storm-inlet/风暴港.png)|[过程与测量](evidence/storm-inlet/)|
 |赤岸 · 戈壁海滩厚涂|[实时观看与 PSD 交付](reports/SALT_CAPE.md)|[成稿](finals/salt-cape/赤岸.png)|[过程与测量](evidence/salt-cape/)|
