@@ -445,12 +445,15 @@ class _Sender:
                     fd = _connect(self.name)
                     break
                 except OSError as exc:
-                    if getattr(exc, "winerror", None) != 231 or i == 4:
+                    # A short-lived client can close the last server instance
+                    # just before its replacement opens. Keep the pending frame
+                    # on this worker through both missing and busy pipe states.
+                    if getattr(exc, "winerror", None) not in (2, 231) or i == 4:
                         raise
                     time.sleep(0.015)
             self._serve(fd)
         except (OSError, ValueError):
-            pass  # Receiver not available. A later change can discover a new one.
+            logging.getLogger(__name__).debug("Live receiver unavailable", exc_info=True)
         finally:
             with self.changed:
                 self.closed = True

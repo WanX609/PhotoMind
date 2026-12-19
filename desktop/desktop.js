@@ -5,7 +5,7 @@
 globalThis.photoMind=(()=>{
  const port=window.chrome.webview, waiting=new Map()
  let counter=0,host={},recent=[],opening=0,busyCount=0,polling=false
- const pendingOps=new Set()
+ const pendingOps=new Set(),openingPaths=new Set()
  const tips=desktopTips
  // The transient trail is a cheap pointer preview only. Match by brush ID,
  // independent of the order or translated text of the preset menu.
@@ -17,7 +17,7 @@ globalThis.photoMind=(()=>{
  const names=['PNG','PSD','ORA','JPEG','WebP','TIFF']
  const formats=['png','psd','ora','jpg','webp','tiff']
  const printError=e=>toast(e.message||String(e))
- const idle=p=>!p.pending&&!p.checking&&!p.replaying&&!gesture
+ const idle=p=>!p.pending&&!p.loading&&!p.checking&&!p.replaying&&!gesture
  function send(cmd,p,body={},file=null,pixelTarget=null){
   const id=++counter,packet={id,cmd,doc:p?.id||0,body:{base:p?.revision,...body}}
   return new Promise((resolve,reject)=>{
@@ -37,7 +37,7 @@ globalThis.photoMind=(()=>{
     if(!launch)return
     // A new tab must never discard an in-progress dialog or a brush gesture.
     while(dialog.open||gesture)await new Promise(resolve=>setTimeout(resolve,100))
-    if(launch.kind==='watch')liveUI.handle('liveNext')
+    if(launch.kind==='watch')liveUI.handle('liveNext','resume')
     else if(launch.kind==='session')newTab()
     else await open('initial',{},{path:launch.path})
    }
@@ -170,29 +170,70 @@ globalThis.photoMind=(()=>{
   if(p===current&&$('#art')){renderHead();refresh();if(topPane==='props')renderColors()}
   else if(isSession(current))home()
  }
+ async function loadOriginal(p){
+  try{
+   const full=await send('sync',p)
+   if(p.closed){releaseFrame(full.image);return}
+   await display(p,full)
+   if(p.closed)return
+   p.loading=false
+   thumbnail(p)
+   rememberPreview(p)
+   repaint(p)
+  }catch(e){
+   if(p.closed)return
+   p.loading=false
+   if(!p.pending)close(p,true)
+   printError(e)
+  }
+ }
  async function open(cmd,body={},options={}){
-  if(options.path){
-   const prior=tabs.find(q=>q.path?.toLowerCase()===options.path.toLowerCase())
-   if(prior){activate(prior);return prior}
+  const key=options.path?.toLowerCase()
+  if(key){
+   const prior=tabs.find(q=>q.path?.toLowerCase()===key)
+   if(prior){
+    activate(prior)
+    if(cmd==='liveOpen')poll()
+    return prior
+   }
+   if(openingPaths.has(key))return
+   openingPaths.add(key)
   }
   const owner=current
   const p={id:++seq,kind:'project',returnTo:owner.id,native:true,rect:null,zoom:1,dx:0,dy:0,fit:true,
     ink:[],pending:0,queue:Promise.resolve(),sample:options.sample,cmd:options.brief||'',brief:options.brief||''}
   opening++
+  let preview
   try{
+   // Freeze the displayed revision: the watcher keeps receiving new pixels.
+   const live=options.preview
+   if(live){
+    preview=surface(live.width,live.height,live)
+    body={...body,preview:options.revision}
+   }
    const data=await during('正在打开画布…',async()=>{
     const result=await send(cmd,p,body,options.file)
     if(!result)return null
     const prior=result.path&&tabs.find(q=>q.path?.toLowerCase()===result.path.toLowerCase())
     if(prior){await send('close',p);activate(prior);return null}
     p.name=options.title||result.name||'未命名工程'
-    await display(p,result)
+    p.loading=!!result.loading
+    if(p.loading&&preview&&(preview.width!==result.size[0]||preview.height!==result.size[1])){
+     const scaled=surface(...result.size,preview)
+     releaseFrame(preview)
+     preview=scaled
+    }
+    await display(p,result,p.loading?preview:null)
     return result
    })
    if(!data)return
    p.cover=options.sample!=null?samples[options.sample].thumb:''
-   tabs.push(p);pane='layers';activate(p);thumbnail(p);renderHead()
-   if(p.path){rememberPreview(p);await updateRecent()}
+   tabs.push(p)
+   // Synchronize before any queued native edit. Other tabs stay interactive.
+   if(p.loading)p.queue=loadOriginal(p)
+   if(current===owner||!tabs.includes(owner)){pane='layers';activate(p)}
+   thumbnail(p);renderHead()
+   if(p.path){rememberPreview(p);updateRecent().catch(printError)}
    if(data.cached)send('warm',p).catch(printError)
    if(p.cmd&&options.submit)creation.offer(p)
    else if(p.cmd)toast('指令已保留，可在画布下方发送。')
@@ -200,7 +241,11 @@ globalThis.photoMind=(()=>{
   }catch(e){
    if(!tabs.includes(p))send('close',p).catch(()=>{})
    printError(e)
-  }finally{opening--}
+  }finally{
+   if(preview!==p.frame)releaseFrame(preview)
+   if(key)openingPaths.delete(key)
+   opening--
+  }
  }
  function create(name,w,h,color,brief,ppi=72){
   return open('new',{width:w,height:h,ppi,background:color==='透明'?null:color==='白色'?'white':'black'},{title:name,brief,submit:!!brief})
@@ -540,6 +585,7 @@ globalThis.photoMind=(()=>{
  const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index},valid)
  const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision},valid)
  function status(p){
+  if(p.loading)return '预览 · 正在载入原图和图层…'
   if(p.running){
    if(!p.liveFrame)return '等待画面更新'
    const label=p.showOriginal?'原稿 · 返回实时预览':p.liveCount.toLocaleString('zh-CN')+' 个绘制动作 · 对比原稿'
@@ -592,7 +638,7 @@ globalThis.photoMind=(()=>{
   const quote=s=>"'"+s.replaceAll("'","''")+"'"
   const cmd='& '+quote(host.python)+' -I -B -X utf8 -m impasto '
   const project=p?.path
-  return (project?'用 PowerShell 查看原生工程，修改前核对 revision。':'用 PhotoMind 命令行绘画，保留 .impasto 工程。')+'\n'+
+  return '# '+(project?'修改前核对工程版本 revision。':'用 PhotoMind 绘画，保留 .impasto 工程。')+'\n'+
    cmd+(project?'info '+quote(project):'--help')
  }
  function configText(p,client){

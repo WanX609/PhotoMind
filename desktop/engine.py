@@ -265,6 +265,8 @@ class Session:
             result["cached"] = True
             return result
         prev = self.thumbs
+        if not prev and paint and box is None:
+            doc._renderer.warm_layers(doc._state.nodes[layer["id"]] for layer in result["layers"])
         keys = {}
         for layer in result["layers"]:
             ref = layer["id"]
@@ -432,10 +434,15 @@ class Studio:
                     session.doc.clear_cache()
             self.active = key
 
-    def _register(self, key, doc, path=None, sample=None):
+    def _register(self, key, doc, path=None, sample=None, preview=None):
         session = Session(doc, path)
         self._activate(key)
-        result = session.display(cached=sample)
+        # The visible live frame can cover a cold render only for the saved
+        # revision we just read. It never enters the document or native cache.
+        if path and preview == doc.version:
+            result = session.metadata() | {"loading": True}
+        else:
+            result = session.display(cached=sample)
         self.sessions[key] = session
         return result
 
@@ -472,7 +479,9 @@ class Studio:
             path = Path(path).resolve()
             doc = _from_path(path)
             native = path if path.suffix.lower() == ".impasto" else None
-            return self._register(key, doc, native) | {"name": path.stem}
+            return self._register(key, doc, native, preview=body.get("preview")) | {
+                "name": path.stem
+            }
         if cmd == "paste":
             return self._register(key, _from_image(_decode(body["image"])))
         if cmd == "copyRegion":

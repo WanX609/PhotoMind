@@ -35,6 +35,10 @@
   $('.modelRows [data-model="gpt-5.4-mini"]').click()
   assert(agentModel('Codex')==='gpt-5.4-mini','model was not selected')
   const agent=name=>{click('provider');click('agent:'+agents.indexOf(name))}
+  for(const name of ['Cursor','DeepSeek Harness']){
+   agent(name)
+   assert($('.agentChoice').innerText.includes(name)&&!$('.modelPick'),'manual client should have no model control')
+  }
   agent('Claude Code')
   assert(!agentModel('Claude Code')&&$('.agentChoice').innerText.includes('Claude Code'),'model must belong to the selected client')
   if(desktop.canLaunch('Claude Code')){

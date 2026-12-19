@@ -24,6 +24,8 @@ APP = (
     / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
 )
 CHECK = ROOT / ".artifacts" / "desktop-check"
+# Windows can recycle a PID while a previous check's signal files still exist.
+STARTED = time.time_ns()
 
 
 def launch(project):
@@ -47,7 +49,7 @@ async def check(process, fixture):
         clock = time.monotonic()
         signal = CHECK / f"live-{name}-{process.pid}.json"
         while time.monotonic() - clock < 60 and process.poll() is None:
-            if signal.exists():
+            if signal.exists() and signal.stat().st_mtime_ns >= STARTED:
                 item = json.loads(signal.read_bytes())
                 root = Path(item["workspace"]).resolve(strict=True)
                 assert root.parent == (CHECK / "runs").resolve() and item["pid"] == process.pid
@@ -261,6 +263,24 @@ async def check(process, fixture):
     await phase("undo")
     current.save(root / "副本.impasto")
     await phase("copy")
+    # Lose the pipe after the next save announcement but before any pixels.
+    latest = Canvas.open(cli_file)
+    assert latest.version == shared._live_saved
+    live._ENABLED = False
+    try:
+        latest.fill("#663399")
+        latest.save(cli_file)
+    finally:
+        live._ENABLED = True
+    dropped = live._capture(latest, "saved")
+    dropped.serial = 1
+    fd = live._connect(live._marker())
+    try:
+        live._write(fd, dropped.header())
+        assert os.read(fd, 1) in (b"\x01", b"\x02")
+    finally:
+        os.close(fd)
+    await phase("interrupted")
     # The saved file may be ready several seconds before its first preview.
     # No delays or extra calls in the CLI producer to keep it alive.
     await phase("cold")
@@ -273,7 +293,8 @@ async def check(process, fixture):
     assert data["trial"]["revision"] == data["saved"]["revision"] == final["revision"]
     assert data["cli"]["revision"] == second["revision"]
     assert data["handover"]["revision"] == next_save["revision"]
-    assert data["undo"]["revision"] == shared._live_saved == Canvas.open(cli_file).version
+    assert data["undo"]["revision"] == shared._live_saved
+    assert data["recovered"] == latest.version == Canvas.open(cli_file).version
     assert data["cold"]["revision"] == Canvas.open(scene).version
     assert Canvas.open(project).version == committed
     assert not live._marker()

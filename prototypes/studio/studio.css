@@ -166,7 +166,7 @@ dialog .tabs2{margin-bottom:16px}
 .agentChoice button,.modelPick{min-width:0;gap:5px;padding:5px 6px;white-space:nowrap}
 .agentChoice button svg,.modelPick svg{flex:none}
 .agentChoice .modelPick{font-size:12px;color:var(--soft);max-width:52%}
-.agentChoice .modelPick:disabled{opacity:.8}
+.agentChoice span.modelPick{padding:0 5px}
 .modelRows{max-height:min(320px,52vh);overflow:auto}
 .modelRows button{display:flex;align-items:center;gap:9px;text-align:left;width:100%;max-width:330px;overflow-wrap:anywhere;min-height:34px}
 .modelRows button svg{flex:none}

@@ -256,6 +256,48 @@ class Renderer:
         self._paint(s, items(blocks))
         return s
 
+    def warm_layers(self, nodes):
+        """Prepare independent cold layers, leaving the stack and masks in draw()."""
+        if not self.parallel or self.cache or self.composite is not None:
+            return
+        w, h, tile = self.size
+        tiles = ((w + tile - 1) // tile) * ((h + tile - 1) // tile)
+        # Reserve for worst-case fully painted layers, not their current sparse area.
+        capacity = int(self.budget // (tiles * tile**2 * 16))
+        if capacity < 2:
+            return
+        layers = [n for n in nodes if n.blocks and not n.adjustment and n.children is None]
+        if len(layers) < 2 or sum(n.count for n in layers) < 512:
+            return
+
+        import os
+        from concurrent.futures import ThreadPoolExecutor
+
+        workers = min(4, os.cpu_count() or 1, capacity, len(layers))
+        if workers < 2:
+            return
+
+        def cost(node):
+            # A handful of long thick strokes can dominate an entire illustration.
+            return sum((r - x) * (b - y) for x, y, r, b in (op.bbox for op in items(node.blocks)))
+
+        def prepare(node):
+            # Native painting releases the GIL. Keep tile ownership and statistics
+            # local until the whole layer has rendered successfully.
+            worker = Renderer(*self.size, parallel=True, cache_mb=0)
+            blocks = tuple(node.blocks)
+            surface = worker._redraw(None, blocks)
+            return node.id, (blocks, surface), worker.stats
+
+        # Only warm the next layers in display order. A large layer far down
+        # the stack could be evicted before its first use on a small budget.
+        heavy = sorted(layers[:capacity], key=cost, reverse=True)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for key, entry, stats in pool.map(prepare, heavy):
+                self.cache[key] = entry
+                for name, value in stats.items():
+                    self.stats[name] += value
+
     def layer(self, node, window=None):
         blocks = tuple(node.blocks)
         # A cold crop does not need a full paint pass. Never put a partial surface in

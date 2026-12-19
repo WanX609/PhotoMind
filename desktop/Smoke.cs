@@ -75,6 +75,7 @@ internal sealed partial class MainForm
         {
             if (phase=="live-disabled" && (live!=null || Directory.EnumerateFiles(LiveFolder).Any()))
                 return Wire.Failure("Discovery marker still present after opt-out");
+            if (phase=="live-cold") ActivateLaunch("--watch");
             string target=Path.Combine(profile,$"{phase}-{Environment.ProcessId}.json");
             File.WriteAllText(target+".tmp",Wire.Json(new {phase,workspace,pid=Environment.ProcessId}));
             File.Move(target+".tmp",target,true);

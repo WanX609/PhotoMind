@@ -201,6 +201,57 @@ def test_watch_only_waits_for_an_armed_visible_tab(tmp_path, monkeypatch):
         live.watch(timeout=float("nan"))
 
 
+def test_watch_arms_the_requested_desktop_before_the_first_stroke(tmp_path, monkeypatch):
+    import subprocess
+
+    monkeypatch.setenv("IMPASTO_LIVE_DIR", str(tmp_path))
+    monkeypatch.delenv("IMPASTO_LIVE_FILE", raising=False)
+    monkeypatch.setattr(live, "_ENABLED", True)
+    exe = tmp_path / "安装 目录" / "PhotoMind.exe"
+    exe.parent.mkdir()
+    exe.touch()
+    launched = []
+
+    def launch(command, *, cwd):
+        launched.append((command, cwd))
+        (tmp_path / (live._PREFIX + "a" * 32)).write_bytes(b"\0")
+
+    monkeypatch.setattr(subprocess, "Popen", launch)
+    assert live.watch(exe, timeout=0)
+    assert launched == [([exe, "--watch"], exe.parent)]
+    other = tmp_path / "other.exe"
+    other.touch()
+    with pytest.raises(ValueError):
+        live.watch(other, timeout=0)
+    assert len(launched) == 1
+
+
+@pytest.mark.parametrize(
+    ("errors", "delivered"),
+    [([231, 2], True), ([2] * 5, False), ([5], False)],
+)
+def test_live_handoff_retries_only_transient_pipe_failures(monkeypatch, errors, delivered):
+    monkeypatch.setattr(threading.Thread, "start", lambda _: None)
+    sender = live._Sender(live._PREFIX + "retry")
+    frame = live._capture(Canvas(8, 8), "saved")
+    sender.put(frame)
+    seen = []
+    monkeypatch.setattr(live.time, "sleep", lambda _: None)
+
+    def connect(name):
+        assert name == sender.name
+        if errors:
+            exc = OSError()
+            exc.winerror = errors.pop(0)
+            raise exc
+        return os.open(os.devnull, os.O_RDONLY)
+
+    monkeypatch.setattr(live, "_connect", connect)
+    monkeypatch.setattr(sender, "_serve", lambda _: seen.extend(sender.frames.values()))
+    sender._run()
+    assert not errors and seen == ([frame] if delivered else [])
+
+
 def test_writer_only_serves_selected_frames(monkeypatch):
     c = Canvas(32, 25)
     c.fill("blue")

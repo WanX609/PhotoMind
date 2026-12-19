@@ -6,7 +6,8 @@ using Microsoft.Web.WebView2.Core;
 namespace PhotoMind;
 
 // The UI owns the receiver. It never asks a drawing process to execute an
-// action, read a file or save a document. Only one selected image is retained.
+// action, read a file or save a document. Keep only the selected canvas and,
+// during startup, its first nonempty preview until it can be displayed.
 internal sealed partial class LiveFeed : IDisposable
 {
     private sealed record Notice(string key, long seq, int[] size, string revision, string status,
@@ -32,10 +33,12 @@ internal sealed partial class LiveFeed : IDisposable
     private readonly string name = "PhotoMind-Live-" + Guid.NewGuid().ToString("N");
     private int nextId, selected; // -1 waits for a fresh event, 0 browses without rendering
     private long nextClient, serial, stepUntil;
-    private ImageFrame? last;
+    private ImageFrame? last, opening;
+    private bool firstMark;
     private bool armed;
     private readonly Action? wake;
     private int wakePending;
+    private string error = "";
 
     // A slow or background WebView needs at most one pending notification.
     private void Notify()
@@ -53,7 +56,6 @@ internal sealed partial class LiveFeed : IDisposable
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException) { }
     }
-    private string error = "";
 
     public LiveFeed(string folder, Action notify, bool watch=false)
     {
@@ -174,9 +176,22 @@ internal sealed partial class LiveFeed : IDisposable
         if (selected==-1)
         {
             Ready(false);
+            firstMark=true;
             selected=row.Id;
         }
         return row;
+    }
+
+    // A second instance may activate us while the WebView is busy. Start
+    // listening now, not when the tab eventually handles its notification.
+    public void AwaitNext()
+    {
+        lock(gate)
+        {
+            selected=-1;
+            last=opening=null;
+            Ready(false);
+        }
     }
 
     private async Task ReadClient(NamedPipeServerStream pipe,long client)
@@ -224,6 +239,14 @@ internal sealed partial class LiveFeed : IDisposable
                         if (row.Id==selected && row.Client==client && row.Note.seq==news.seq)
                         {
                             last=new ImageFrame(row,row.Note,++serial,[w,h],rgba);
+                            // Retain at most the first nonempty picture and the
+                            // newest one until the waiting tab is on screen.
+                            if (firstMark && news.count>0)
+                            {
+                                firstMark=false;
+                                opening=last;
+                            }
+                            if (news.status is "rollback" or "failed") opening=null;
                             Notify();
                         }
                     }
@@ -268,8 +291,14 @@ internal sealed partial class LiveFeed : IDisposable
                 int id=request.GetProperty("select").GetInt32();
                 if (id is not (-1 or 0) && !rows.Any(r=>r.Id==id))
                     throw new ArgumentException("这幅画布已离开，请重新选择。");
-                if (selected!=id) last=null;
-                selected=id;
+                if (id==-1 && selected>0 && request.TryGetProperty("resume",out var resume) && resume.GetBoolean())
+                    id=selected;
+                if (selected!=id)
+                {
+                    last=opening=null;
+                    firstMark=false;
+                    selected=id;
+                }
                 if (id==0) Unpair();
             }
             if (request.TryGetProperty("step",out var step))
@@ -281,10 +310,16 @@ internal sealed partial class LiveFeed : IDisposable
             bool visible=request.TryGetProperty("pixels",out var want) && want.GetBoolean();
             Ready(visible && selected==-1);
             var frame=last!=null && last.Serial!=since && visible ? last : null;
+            if (visible && opening!=null)
+            {
+                if (since==0 && stepUntil>Environment.TickCount64) frame=opening;
+                opening=null;
+            }
+            bool more=frame!=null && frame!=last;
             pixels=frame?.Pixels;
             return Wire.Success(new {
                 enabled=true,error,selected,pair=shared?.Name,rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
-                behind=selected>0 && rows.Any(r=>r.Id==selected && !ReferenceEquals(last?.Note,r.Note)),
+                more,behind=more || selected>0 && rows.Any(r=>r.Id==selected && !ReferenceEquals(last?.Note,r.Note)),
                 shot=frame==null?null:Info(frame.Row,frame.Note),version=frame?.Serial,
                 image=frame?.Size
             });
@@ -314,7 +349,7 @@ internal sealed partial class LiveFeed : IDisposable
             Unpair();
             marker?.Dispose();
             rows.Clear();
-            last=null;
+            last=opening=null;
             selected=0;
         }
     }

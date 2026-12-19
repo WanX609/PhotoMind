@@ -29,6 +29,7 @@ APP = (
     / ("PhotoMind-0.11" if os.getenv("PHOTOMIND_SIDE_BY_SIDE") == "1" else "PhotoMind")
 )
 CHECK = ROOT / ".artifacts" / "desktop-check"
+STARTED = time.time_ns()
 
 
 def launch():
@@ -47,10 +48,13 @@ async def signal(process, phase):
     end = time.monotonic() + 75
     while time.monotonic() < end and process.poll() is None:
         try:
-            state = json.loads(
-                (CHECK / f"handoff-{process.pid}-{phase}.json").read_text(encoding="utf8")
-            )
-            if state["pid"] == process.pid and state["phase"] == phase:
+            marker = CHECK / f"handoff-{process.pid}-{phase}.json"
+            state = json.loads(marker.read_text(encoding="utf8"))
+            if (
+                marker.stat().st_mtime_ns >= STARTED
+                and state["pid"] == process.pid
+                and state["phase"] == phase
+            ):
                 project = Path(state["path"]).resolve(strict=True)
                 assert (
                     project.is_relative_to((CHECK / "runs").resolve())

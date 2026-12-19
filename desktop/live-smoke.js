@@ -62,7 +62,7 @@
   verify(folderCanvas===$('#liveImage'),'folder frame not reused')
   verify(seen.size>=4&&shot().count===27,'incremental sandbox frames')
   await signal('blue')
-  await until(()=>$('#liveMode').textContent==='连接已结束','producer still connected')
+  await until(()=>$('#liveMode').textContent==='已保存 · 等待续画','producer still connected')
   verify(!$('#liveSaved').hidden,'open paired local project')
   click('liveOpen',$('.liveTop'))
   await until(()=>current.native&&current.revision===log.saved.revision,'paired editor')
@@ -135,9 +135,12 @@
   showList()
   click('liveHow',pop)
   verify($('#copyText').value.includes(desktop.enginePath()),'missing installed interpreter path')
-  click('dismiss',dialog)
-  showList();click('liveNext',pop)
-  await until(async()=>current.live&&(await state()).selected===-1,'waiting')
+  const oldCopy=document.execCommand
+  try{
+   document.execCommand=command=>command==='copy'
+   click('liveCopy:wait',dialog)
+  }finally{document.execCommand=oldCopy}
+  await until(async()=>current.live&&(await state()).selected===-1,'copy should arm the waiting tab')
   const watch=current
   verify(!current.layers&&!dirty(current),'watching must not create a writable project')
   await capture('waiting')
@@ -155,6 +158,9 @@
   verify(detail.offsetLeft===right,'reset loupe')
   await capture('follow')
   verify(shot().name==='码头'&&shot().source==='Python','SDK stream name')
+  showList();click('liveHow',pop)
+  verify(dialog.querySelector('[data-act="liveCopy"]'),'copy while watching should keep the selected canvas')
+  click('dismiss',dialog)
   verify(!$('#liveSaved').hidden&&$('#liveMode').classList.contains('on'),'read-only preview and open saved')
   click('liveOne')
   click('livePause')
@@ -225,7 +231,7 @@
   await capture('dark')
   click('toggleTheme',head)
   await signal('accepted')
-  await until(()=>$('#liveMode').textContent==='连接已结束','source closed')
+  await until(()=>$('#liveMode').textContent==='已保存 · 等待续画','source closed')
   verify(current.image&&shot().status==='saved','final frame lost')
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
   verify(current===editor&&dirty(editor)&&editor.revision===revision,'lost local changes')
@@ -262,7 +268,7 @@
   await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='35,94,162,255','CLI reconnect')
   verify(shot().id===stream&&shot().count===2,'CLI project should resume one stream')
   log.cli=shot()
-  await until(()=>$('#liveMode').textContent==='连接已结束','CLI disconnect')
+  await until(()=>$('#liveMode').textContent==='已保存 · 等待续画','CLI disconnect')
   await signal('cli-last')
   await until(()=>shot()?.source==='Python'&&shot().status==='saved'&&rgb()==='212,80,34,255','previous writer')
   await signal('overlap')
@@ -278,9 +284,27 @@
   await until(async()=> (await state()).rows.some(r=>r.name==='副本'&&r.status==='saved'),'independent copy')
   verify(shot().id===stream&&shot().name==='航标'&&rgb()==='212,80,34,255','Save As hijacked watch')
   await signal('copy')
-  showList();click('liveNext',pop)
-  await until(async()=> (await state()).selected===-1,'wait for cold CLI update')
+  await until(()=>$('#liveMode').textContent==='最后画面未送达','missing final frame must not say saved')
+  verify(!$('#liveDetail').textContent.includes('已保存')&&rgb()==='212,80,34,255','misleading stale artwork')
+  click('liveOpen',$('.liveTop'))
+  await until(()=>current.native&&current.name==='航标'&&!current.loading,'open after interrupted transfer')
+  log.recovered=current.revision
+  verify(current.revision!==log.undo.revision&&current.frame.getContext('2d').getImageData(30,30,1,1).data[2]===153,'recover disk pixels')
+  closeTab(current.id)
+  await signal('interrupted')
+  // Forward --watch while a dialog blocks tab activation. Let a short CLI
+  // drawing finish before the viewer can request any pixels.
+  verify(current.live,'return to watcher')
+  closeTab(current.id)
+  await until(async()=> (await state()).selected===0,'close before activation')
+  showList();click('liveHow',pop)
   await signal('cold')
+  await until(async()=>{
+   const s=await state(),r=s.rows.find(row=>row.id===s.selected)
+   return r?.source==='CLI'&&r.status==='saved'&&!r.connected&&!s.behind
+  },'pending --watch missed a short-lived writer')
+  verify(dialog.open&&current===editor&&dirty(editor),'activation discarded local work')
+  click('dismiss',dialog)
   await until(()=>shot()?.source==='CLI'&&shot().name==='海岬灯塔'&&shot().status==='saved','final frame of short script on large project')
   verify(shot().count===log.saved.count+1&&current.image.width===1440,'cold CLI final image')
   log.cold=shot()

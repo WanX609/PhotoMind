@@ -56,6 +56,32 @@ def paint(app, key, args=None, **kw):
     )
 
 
+def test_live_open_reuses_only_a_matching_preview_and_syncs_native_layers(desk, tmp_path):
+    path = tmp_path / "岸边.impasto"
+    source = Canvas(180, 140)
+    with source.edit("港湾"):
+        source.fill("navy")
+        source.layer("岸")
+        source.stroke([(30, 20), (160, 105)], "orange", 16)
+    source.save(path)
+    expected = source.read()
+    revision = source.version
+    ready = desk.request("open", "live", {"preview": revision}, path)
+    assert ready["loading"] and ready["revision"] == revision and ready["saved"] == revision
+    assert "image" not in ready and len(ready["layers"]) == 2
+    assert not desk.sessions["live"].doc._renderer.cache
+    full = call(desk, "sync", "live")
+    assert all(layer.get("thumb") for layer in full["layers"])
+    np.testing.assert_array_equal(rgba(full["image"]), expected)
+    paint(desk, "live")
+    assert Canvas.open(path).version == revision
+    source.fill("teal")
+    source.save(path)
+    newer = desk.request("open", "next", {"preview": revision}, path)
+    assert newer["revision"] == source.version and "loading" not in newer
+    np.testing.assert_array_equal(rgba(newer["image"]), source.read())
+
+
 def test_native_paint_save_undo_and_export(desk, tmp_path):
     base = desk.sessions["a"].doc
     state = base.read().copy()

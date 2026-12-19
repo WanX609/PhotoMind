@@ -140,6 +140,9 @@ osTheme.addEventListener('change',()=>{applyTheme();renderHead();if(current?.sec
 applyTheme()
 
 function renderHead(){
+ // Preferences replace the entire title bar. Avoid rebuilding and measuring
+ // offscreen tab images while mounting that page.
+ if(current?.kind==='settings'){head.replaceChildren();return}
  const dark=document.documentElement.dataset.theme==='dark'
  head.innerHTML=`<button class="appBtn" data-act="menu" title="PhotoMind 菜单" aria-label="PhotoMind 菜单">${logo}${icon('down',12)}</button><div class="line"></div>
  <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${p.running?'painting':''} ${dirty(p)?'dirty':''} ${p.main?'pinned':p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
@@ -175,10 +178,12 @@ function remember(p){
  }
 }
 function thumbnail(p){
- if(!$('#art')||!p.layers)return
+ if(!p.layers||p.loading||(!p.native&&!$('#art')))return
+ if(p.native&&(!p.frame||p.closed||p.coverRevision===p.revision))return
  const w=360,h=Math.round(w*p.h/p.w)
  const scale=Math.min(1,400/Math.max(1,h))
  p.cover=surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),p.native?p.frame:$('#art')).toDataURL('image/webp',.88)
+ if(p.native)p.coverRevision=p.revision
 }
 function activate(p){
  globalThis.photoMindTracker?.clear()
@@ -990,9 +995,11 @@ function settingsPage(){
   const config=desktop?desktop.configText(project,client):JSON.stringify({mcpServers:{photomind:{command:'impasto',args:['mcp','--root','.']}}},null,2)
   const cli=desktop?desktop.cliBrief(project):'impasto --help'
   const automatic=desktop?.canLaunch(provider)
-  content=`<div class="prefrow visual"><div>首选 Agent${automatic?'<small>'+(method==='cli'&&provider==='Codex'?'可在画布内创作':'可直接打开')+'</small>':''}</div>
+  const hint=automatic?(method==='cli'&&provider==='Codex'?'可在画布内创作':'可直接打开'):
+   provider?'在 '+provider+' 中选择模型':''
+  content=`<div class="prefrow visual"><div>首选 Agent${hint?'<small>'+esc(hint)+'</small>':''}</div>
    <select id="prefAgent" aria-label="首选 Agent"><option value="">不指定</option>${agents.map(name=>`<option ${provider===name?'selected':''}>${name}</option>`).join('')}</select></div>
-   ${desktop&&provider?`<div class="prefrow visual"><div>模型</div>${modelButton(provider)}</div>`:''}
+   ${automatic?`<div class="prefrow visual"><div>模型</div>${modelButton(provider)}</div>`:''}
    <div class="prefrow visual"><div>接入方式</div>
    <select id="prefMethod" aria-label="接入方式"><option value="cli">CLI</option><option value="mcp" ${method==='mcp'?'selected':''}>MCP</option></select></div>
    <div class="configTitle row"><h3>${method==='cli'?'PowerShell':desktop&&client==='codex'?'TOML':'JSON'}</h3>
@@ -1075,10 +1082,11 @@ function modelLabel(name,id=agentModel(name)){
  return id?catalog(name).find(m=>m.id===id)?.label||id:'默认模型'
 }
 function modelButton(name,p={}){
- if(!name||!desktop)return ''
- const direct=desktop.canLaunch(name),label=direct?modelLabel(name,p.running?p.runModel:agentModel(name)):'客户端选择'
- const title=direct?'选择模型 · '+label:'手动交接时，在 '+name+' 中选择模型'
- return `<button class="modelPick" title="${esc(title)}" aria-label="${esc(title)}" data-act="modelMenu" ${!direct||p.running?'disabled':''}><span class="cut">${esc(label)}</span>${direct?icon('down',12):''}</button>`
+ if(!name||!desktop?.canLaunch(name))return ''
+ const label=modelLabel(name,p.running?p.runModel:agentModel(name))
+ if(p.running)return `<span class="modelPick cut" title="${esc(label)}">${esc(label)}</span>`
+ const title='选择模型 · '+label
+ return `<button class="modelPick" title="${esc(title)}" aria-label="${esc(title)}" data-act="modelMenu"><span class="cut">${esc(label)}</span>${icon('down',12)}</button>`
 }
 function agentControls(p){
  const name=p.running?'Codex':effectiveAgent()

@@ -57,6 +57,8 @@ globalThis.photoMindLive=(()=>{
  }
  function instructions(path=null){
   const quote=s=>"'"+s.replaceAll("'","''")+"'"
+  const wait=!path&&state.enabled&&!state.error&&
+   (state.selected===0||state.selected===-1&&current!==liveTab)
   const folder=path?.slice(0,path.lastIndexOf('\\'))
   const intro=path?`请在「${folder}」用 PhotoMind 画画。在本次 Python 绘画脚本开头加入下面两行以共享预览`:
    '请用本机的 PhotoMind 绘画。可调用已连接的 Impasto MCP，或用以下 PowerShell 命令运行脚本。'
@@ -71,17 +73,24 @@ globalThis.photoMindLive=(()=>{
       <textarea class="field liveInstructions" id="copyText" aria-label="给其他 Agent 的说明" readonly>${esc(prompt)}</textarea>
     </details>
     <p>${path?'这个文件夹里只保留最新的临时预览，能读取它的人也能看到画面。关闭观看标签后，预览自动删除，工程会保留。':'本机同一账户可自动发现。若 Codex 等会话在独立沙箱中，请选它能读写的工作文件夹连接。'}</p>`,
-    (!path&&state.enabled?'<button data-act="livePair">通过工作文件夹连接</button>':'')+ok('liveCopy','复制说明'))
+    (!path&&state.enabled?'<button data-act="livePair">通过工作文件夹连接</button>':'')+(wait?ok('liveCopy:wait','复制并等待绘画'):ok('liveCopy','复制说明')))
   $('.actions [data-act=dismiss]').textContent='关闭'
  }
- function copyInstructions(){
+ function copyInstructions(wait){
   $('.liveCopy').open=true
   const field=$('#copyText')
   field.focus();field.select()
-  if(document.execCommand('copy')){
+  function copied(){
+   if(!dialog.open||!field.isConnected)return
    dialog.close()
+   if(wait&&(state.selected===0||state.selected===-1))follow(-1)
    toast('已复制，粘贴到绘画会话即可')
-  }else $('.actions [data-act=liveCopy]').textContent='请按 Ctrl C'
+  }
+  if(document.execCommand('copy'))copied()
+  else{
+   $('.actions .primary').textContent='请按 Ctrl C'
+   field.oncopy=()=>setTimeout(copied,0)
+  }
  }
  async function pair(){
   dialog.close()
@@ -153,7 +162,7 @@ globalThis.photoMindLive=(()=>{
     // The pipe wakes us on delivery. Keep a slower timer for age, disconnects,
     // lost wake-ups and paired folders (which have no pipe).
     const delay=!visible?2200:liveTab&&liveTab===current&&!liveTab.paused?
-     (queued?0:state.selected===paired?(row?.connected?75:180):state.selected===-1?100:600):1200
+     (state.more?40:queued?0:state.selected===paired?(row?.connected?75:180):state.selected===-1?100:600):1200
     queued=false
     if(state.enabled||cmd!=='liveState')tick=setTimeout(()=>refresh(),delay)
    }
@@ -164,18 +173,18 @@ globalThis.photoMindLive=(()=>{
   if(p.image){p.image.width=1;p.image.height=1}
   p.image=null;p.shot=null;p.version=0;p.paused=false;p.fit=true;p.dx=p.dy=0
  }
- function follow(target){
+ function follow(target,resume=false){
   if(!state.enabled){toast('请先开启本机实时预览');return}
   if(!liveTab){
    liveTab={id:++seq,kind:'live',live:true,name:'实时绘画',returnTo:current.id}
    tabs.push(liveTab)
   }
   const p=liveTab
-  if(p.target!==target){
+  if(p.target!==target||resume){
    reset(p);p.target=target
    p.name=target===-1?'等待绘画':target===paired?'工作文件夹':(state.rows.find(r=>r.id===target)?.name||'画布')
    state.selected=target
-   refresh('liveSelect',{select:target})
+   refresh('liveSelect',{select:target,resume})
   }
   if(current!==p)p.returnTo=current.id
   activate(p)
@@ -274,6 +283,7 @@ globalThis.photoMindLive=(()=>{
   const shown=p.shot||r
   const offline=r&&!r.connected
   const behind=state.behind&&!p.paused
+  const saved=offline&&shown?.status==='saved'&&!behind
   textAt('#liveName',r?title(r):'实时绘画')
   textAt('#liveInfo',folder&&waiting?'等待连接':r?r.source+' · '+r.size.join(' × ')+' px':'本机')
   const existing=r?.saved&&tabs.find(q=>q.path===r.path)
@@ -294,14 +304,16 @@ globalThis.photoMindLive=(()=>{
   const live=!!r&&!waiting&&!offline&&!p.paused&&!r.failed
   mode.classList.toggle('on',live)
   const resting=live&&p.image&&idle(r)
-  textAt('#liveMode',p.paused?'已暂停观看':r?.failed?'画面暂不可用':behind?(offline?'最后画面未送达':'正在同步'):offline?'连接已结束':waiting?'等待中':resting?'已连接 · 等待下一笔':p.image?'实时':'连接中')
+  const ended=saved?'已保存 · 等待续画':r?.status==='preview'?'预览已中断':'连接已结束'
+  textAt('#liveMode',p.paused?'已暂停观看':r?.failed?'画面暂不可用':behind?(offline&&!state.more?'最后画面未送达':'正在同步'):offline?ended:waiting?'等待中':resting?'已连接 · 等待下一笔':p.image?'实时':'连接中')
   const toggle=$('#livePause')
   if(toggle.dataset.paused!==String(p.paused)){
    toggle.dataset.paused=String(p.paused)
    toggle.innerHTML=p.paused?icon('play',15)+'回到实时':icon('pause',15)+'暂停'
   }
-  const note=p.paused?'':behind?(offline&&r?.saved?'打开保存版查看最新内容':''):offline&&r.path&&p.image?'等待续画':resting?age(r.age)+'更新':''
-  textAt('#liveDetail',shown&&!waiting?[note,shown.layer,shown.count.toLocaleString()+' 个绘制动作',behind?'':phase(shown)].filter(Boolean).join(' · '):'')
+  const note=p.paused?'':behind?(offline&&!state.more&&r?.saved?'打开保存版查看最新内容':''):resting?age(r.age)+'更新':''
+  const stage=behind||saved||offline&&shown?.status==='preview'?'':phase(shown||{})
+  textAt('#liveDetail',shown&&!waiting?[note,shown.layer,shown.count.toLocaleString()+' 个绘制动作',stage].filter(Boolean).join(' · '):'')
   $('#liveDetail').title=shown?[shown.label,phase(shown),age(r?.age||0)].filter(Boolean).join(' · '):''
  }
  function pause(p){
@@ -313,17 +325,21 @@ globalThis.photoMindLive=(()=>{
  function handle(a,arg,el,p){
   switch(a){
    case 'liveMenu':menu(el,rendered=listMarkup(),el.classList.contains('liveButton'));break
-   case 'liveNext':follow(-1);break
+   case 'liveNext':follow(-1,arg==='resume');break
    case 'follow':follow(+arg);break
    case 'liveHow':instructions(state.selected===paired?state.pair:null);break
-   case 'liveCopy':copyInstructions();break
+   case 'liveCopy':copyInstructions(arg==='wait');break
    case 'livePair':pair();break
    case 'liveToggle':
     if(liveTab&&state.enabled)closeTab(liveTab.id)
     refresh('liveEnable',{enabled:!state.enabled});break
    case 'liveOpen':{
     const r=arg?state.rows.find(row=>row.id===+arg):selectedRow()
-    if(r?.saved)desktop.open('liveOpen',{session:r.id},{path:r.path})
+    if(!r?.saved)break
+    const shot=liveTab?.shot
+    const preview=shot?.id===r.id&&shot.status==='saved'&&shot.revision===r.revision&&
+     !state.behind&&liveTab.image
+    desktop.open('liveOpen',{session:r.id},{path:r.path,preview,revision:r.revision})
     break
    }
    case 'livePause':pause(p);break

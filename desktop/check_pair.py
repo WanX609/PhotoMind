@@ -20,11 +20,11 @@ APP = (
 CHECK = ROOT / ".artifacts" / "desktop-check"
 
 
-def wait(pid, phase, timeout=24):
+def wait(pid, phase, timeout=24, *, since=0):
     signal = CHECK / f"live-{phase}-{pid}.json"
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if signal.exists():
+        if signal.exists() and signal.stat().st_mtime_ns >= since:
             data = json.loads(signal.read_bytes())
             root = Path(data["workspace"]).resolve(strict=True)
             assert data["phase"] == "live-" + phase and data["pid"] == pid
@@ -41,6 +41,7 @@ def write(pid):
     os.environ.update(IMPASTO_LIVE="1", IMPASTO_LIVE_FILE=str(pair))
     from impasto import Canvas
 
+    started = time.time_ns()
     path = root / "沙洲.impasto"
     doc = Canvas(640, 400)
     doc.save(path)
@@ -49,14 +50,14 @@ def write(pid):
         doc.fill("white")
         doc.layer("波纹")
         doc.stroke([(70, 190), (355, 190)], "#ea7147", 64)
-        wait(pid, "orange")
+        wait(pid, "orange", since=started)
         assert Canvas.open(path).version == start
         for i in range(24):
             doc.stroke([(40 + i * 21, 300), (85 + i * 21, 210)], "#eab308", 6)
             time.sleep(0.055)
         doc.stroke([(70, 190), (355, 190)], "#235ea2", 42)
     doc.save(path)
-    wait(pid, "blue")
+    wait(pid, "blue", since=started)
     assert Canvas.open(path).version == doc.version
     print("Verified unsaved preview and save via workspace", flush=True)
 
@@ -65,6 +66,7 @@ def host(separate):
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
+    started = time.time_ns()
     app = subprocess.Popen(
         [str(APP / "PhotoMind.exe"), "--self-test", "--watch"],
         env={**os.environ, "PHOTOMIND_TEST_LIVE": "1", "PHOTOMIND_TEST_PAIR": "1"},
@@ -72,7 +74,7 @@ def host(separate):
         cwd=APP,
     )
     try:
-        root = wait(app.pid, "paired", timeout=35)
+        root = wait(app.pid, "paired", timeout=35, since=started)
         print("Paired test PID", app.pid, flush=True)
         if not separate:
             subprocess.run(
@@ -92,7 +94,7 @@ def host(separate):
         status = app.wait(timeout=110)
         report = json.loads((CHECK / "report.json").read_bytes())
         assert status == 0 and report["ok"], report
-        assert wait(app.pid, "unpaired") == root
+        assert wait(app.pid, "unpaired", since=started) == root
         assert not list(root.glob("*.pmlive")) and (root / "沙洲.impasto").is_file()
         print(
             f"Verified {report['updates']} distinct updates, final editable project and temporary file removal."

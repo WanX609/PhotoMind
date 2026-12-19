@@ -1,6 +1,9 @@
 // This file is embedded into the Windows host and runs only in --self-test.
 (async()=>{
  const log={ok:false,errors:[],samples:[],steps:[]}
+ // A previous live smoke test can exit while tracking is disabled.
+ const previousFollow=localStorage.getItem('photomind.ui.followDetail')
+ localStorage.removeItem('photomind.ui.followDetail')
  const step=name=>log.steps.push(name)
  const assert=(ok,msg)=>{if(!ok)throw new Error(msg)}
  const fits=(selector,context='')=>{
@@ -55,12 +58,18 @@
   await capture('settings-appearance')
   act('section:agents')
   const change=(id,value)=>{const node=$(id);node.value=value;node.dispatchEvent(new Event('change'))}
+  for(const name of ['Cursor','DeepSeek Harness']){
+   change('#prefAgent',name)
+   assert(!$('.modelPick')&&$('.prefBody').innerText.includes('在 '+name+' 中选择模型'),'manual client settings')
+  }
+  await capture('settings-external')
   change('#prefAgent','Google Antigravity')
   assert(provider==='Google Antigravity','preferred client')
   log.agy=desktop.canLaunch(provider)
-  assert($('#config').value.includes('-m impasto --help'),'CLI intro')
+  assert($('#config').value.startsWith('# ')&&$('#config').value.includes('-m impasto --help'),'copyable PowerShell')
   await capture('settings-agent')
   change('#prefMethod','mcp')
+  assert(!$('.modelPick'),'manual MCP should not offer a model')
   assert($('#config').value.includes('mcpServers'),'MCP optional')
   change('#prefAgent','')
   change('#prefMethod','cli')
@@ -734,5 +743,8 @@
   log.failure=String(e);log.stack=e.stack;log.message=document.querySelector('#toast')?.textContent
   log.panel=document.querySelector('#techMessage')?.textContent
   try{await capture('failed')}catch{}
- }finally{window.__report=log}
+ }finally{
+  if(previousFollow!==null)save('followDetail',previousFollow)
+  window.__report=log
+ }
 })()

@@ -3,6 +3,37 @@ import pytest
 from impasto import PRESETS, Brush, Canvas
 
 
+def test_cold_layer_warmup_obeys_cache_budget_and_preserves_order(monkeypatch):
+    c = Canvas(160, 120, tile_size=64)
+    paths = [[(i % 130, i % 99), (i % 130 + 20, i % 99 + 10)] for i in range(260)]
+    with c.edit("冷启动"):
+        c.fill("navy")
+        group = c.group("glazes", opacity=0.8)
+        c.layer("base", parent=group)
+        c.strokes(paths, "#e99a35", 11, brush="oil")
+        c.layer("lights", parent=group, opacity=0.5, clip=True)
+        c.strokes(paths[::-1], "gold", 7)
+        c.layer("hidden", visible=False)
+        c.fill("white")
+    renderer = c._renderer
+    baseline = c.read().copy()
+    c.clear_cache()
+    layers = c._state.nodes.values()
+    monkeypatch.setattr("os.cpu_count", lambda: 4)
+    for budget, parallel in ((0, True), (1, True), (10**8, False)):
+        renderer.budget, renderer.parallel = budget, parallel
+        renderer.warm_layers(layers)
+        assert not renderer.cache
+    renderer.budget = 2 * 3 * 2 * 64**2 * 16
+    renderer.parallel = True
+    renderer.warm_layers(layers)
+    expected = [node.id for node in layers if node.blocks][:2]
+    assert len(expected) == 2 and set(renderer.cache) == set(expected)
+    assert renderer.cached_bytes <= renderer.budget
+    np.testing.assert_array_equal(c.read(), baseline)
+    assert renderer.cached_bytes <= renderer.budget
+
+
 def test_layer_opacity_and_mask_in_linear_light():
     c = Canvas(64, 64)
     c.fill("black")

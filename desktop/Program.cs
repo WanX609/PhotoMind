@@ -79,6 +79,7 @@ internal sealed partial class MainForm : Form
         if (IsDisposed || approvedClose) return;
         if (WindowState==FormWindowState.Minimized) WindowState=FormWindowState.Normal;
         if (arg is not ("" or "--watch") && !Path.IsPathFullyQualified(arg)) return;
+        if (arg=="--watch") live?.AwaitNext();
         launches.Enqueue(arg);
         if (ready) Web.PostWebMessageAsJson("""{"activation":true}""");
     }
