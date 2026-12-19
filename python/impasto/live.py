@@ -257,6 +257,7 @@ class _Frame:
     permit: _WritePermit | None = None
     stopped: bool = False
     saved_at: int = 0
+    retired: tuple[str, ...] = ()
 
     def inventory(self):
         """Only requested by an active collaboration view. Match this exact frame."""
@@ -332,6 +333,7 @@ class _Frame:
                 "canStep": True,
                 "canPace": True,
                 "canInspect": True,
+                **({"retired": self.retired} if self.retired else {}),
                 "writer": self.permit.token if self.permit and self.saved else "",
                 "agent": self.permit.agent if self.permit else "",
                 "stopped": self.stopped,
@@ -608,7 +610,11 @@ class _Sender:
         with self.changed:
             current = self.frames.get(frame.key)
             superseded = frame.stopped and current and current.permit is not frame.permit
-            if self.closed or superseded or (frame.permit and frame.permit.stopped and not frame.stopped):
+            if (
+                self.closed
+                or superseded
+                or (frame.permit and frame.permit.stopped and not frame.stopped)
+            ):
                 if frame.sent:
                     frame.sent.set()
                 return
@@ -685,6 +691,8 @@ class _Sender:
                     last_poll = now
                 step = self._take(now) if self.samples else None
                 next_tick = now + self._interval()
+                # A process may outlive a canvas. Retire evicted keys exactly once.
+                retired = tuple(sent.keys() - self.frames.keys())
                 sent = {k: sent.get(k) for k in self.frames}
                 self.dirty = False
             if step:
@@ -697,6 +705,8 @@ class _Sender:
                     logging.getLogger(__name__).debug("Live step unavailable", exc_info=True)
                     with self.changed:
                         self.samples.clear()
+            if retired:
+                frames[0] = replace(frames[0], packet=None, retired=retired)
             sent.update((f.key, f.serial) for f in frames)
             yield frames
             if self.closed:

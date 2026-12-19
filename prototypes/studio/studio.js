@@ -170,6 +170,7 @@ function renderHead(){
  ${btn('settings','gear','设置','square',18)}
  ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程">${icon('play',15)}回放</button>${current.native?btn('save','save','保存工程  Ctrl S'):''}<button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
  const strip=$('.tabs')
+ desktop?.workspace.attach(strip)
  if($('#replay[open]'))lockReplayTools(true)
  strip.onwheel=e=>{
   if(strip.scrollWidth>strip.clientWidth && Math.abs(e.deltaY)>Math.abs(e.deltaX)){
@@ -205,6 +206,7 @@ function lockReplayTools(locked){
  for(const el of head.children)if(!el.matches('.tabs,.spacer'))el.inert=locked
 }
 function activate(p){
+ if(p.sleeping){desktop.workspace.wake(p);return}
  if(current===p&&$('#replay[open]'))return
  if(current?.live&&p!==current)liveUI.leaving(current)
  if(current?.kind==='directory')current.scroll=$('.projectScroll')?.scrollTop||0
@@ -235,6 +237,7 @@ function activate(p){
 function closeTab(id,force=false){
  const pos=tabs.findIndex(p=>p.id===+id),p=tabs[pos]
  if(!p||p.main||p.kind==='directory')return
+ if(p.sleeping){desktop.workspace.close(p);return}
  if(p.live)liveUI.stop(p)
  if(p.native)return desktop.close(p,force)
  if(dirty(p)&&!force)return modal('关闭「'+p.name+'」？','<p>未保存的编辑会丢失。你可以先导出 PNG 或下载分层草稿。</p>',ok('discard:'+id,'直接关闭'))
@@ -1195,7 +1198,7 @@ function editConnection(r={}){
 }
 
 const pages={
- appearance:['sun','外观'],...(desktop?{locations:['folder','保存与导出']}:{}),
+ appearance:['sun','外观'],...(desktop?{workspace:['layers','工作区'],locations:['folder','保存与导出']}:{}),
  agents:['link','Agent 连接'],api:['api','API 配置'],
  brief:['file','工程约定'],help:['command','快捷键'],...(desktop?{plugins:['grid','插件'],updates:['box','软件更新']}:{})
 }
@@ -1230,6 +1233,8 @@ function settingsPage(){
    `
  }else if(tab==='api'){
   content='<section id="apiList"></section>'
+ }else if(tab==='workspace'){
+  content='<section id="workspacePane"></section>'
  }else if(tab==='locations'){
   content='<section id="locationPane" aria-label="默认文件夹"></section>'
  }else if(tab==='plugins'){
@@ -1244,7 +1249,7 @@ function settingsPage(){
   const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
     '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['临时取色','Alt + 单击'],['默认前景色和背景色','D'],['平移画布','空格 + 拖动'],['放大 / 缩小','Ctrl + / Ctrl −'],['取消本次操作','Esc'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
   if(desktop)keys['编辑器'].push(['选画笔','画布上单击右键'],['试画或实时预览与原稿对比','\\'])
- if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['工具库','Ctrl K'])
+ if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['重新打开关闭的工程','Ctrl Shift T'],['切换标签','Ctrl Tab'],['工具库','Ctrl K'])
   keys['常用'].push(['打开设置','Ctrl ,'])
   content=Object.entries(keys).map(([title,items])=>'<h3>'+title+'</h3>'+items.map(([label,key])=>`<div class="prefrow">${label}<kbd>${key}</kbd></div>`).join('')).join('')
  }
@@ -1256,7 +1261,7 @@ function settingsPage(){
  <section class="prefBody"><div class="prefContent"><div class="prefTitle row"><h2>${pages[tab][1]}</h2>
  ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>${content}</div></section></div>`
  const search=$('#findSetting')
- const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',locations:'作品文件夹 工程目录 默认位置 默认路径 存储位置 新建工程 导出路径 图片 视频 交付 PNG PSD MP4 folder location',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',plugins:'人机协作 下载 扩展 安装 停用 移除 更新 插件 交接',updates:'关于 版本 检查 更新 安装 下载'}
+ const words={workspace:'启动 恢复 窗口 标签页 重新打开 缓存 清理 诊断 日志 反馈 版本 空间 存储',appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',locations:'作品文件夹 工程目录 默认位置 默认路径 存储位置 新建工程 导出路径 图片 视频 交付 PNG PSD MP4 folder location',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',plugins:'人机协作 下载 扩展 安装 停用 移除 更新 插件 交接',updates:'关于 版本 检查 更新 安装 下载'}
  search.oninput=()=>{
   const buttons=$$('.prefLayout nav [data-act^="section:"]')
   for(const b of buttons)b.hidden=!(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase().includes(search.value.trim().toLowerCase())
@@ -1275,6 +1280,7 @@ function settingsPage(){
   renderConnections()
  }
  if(tab==='brief')$('#guide').oninput=()=>{p.guide=$('#guide').value}
+ if(tab==='workspace')desktop.workspace.preferences()
  if(tab==='updates')desktop.updates.open()
  if(tab==='plugins')desktop.plugins.open()
  if(tab==='locations')desktop.locationSettings(tabs.find(t=>t.id===p.returnTo))
@@ -1519,7 +1525,7 @@ function run(action,el){
    break
   }
 
-  case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop?desktop.protection.menu()+item('projectFolder','folder','作品文件夹')+(p.path&&p.native?item('projectFolder:current','folder','打开当前工程目录'):''):'')+(desktop&&!p.live?item('toolShelf','grid','工具库','<kbd>Ctrl K</kbd>'):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
+  case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop?desktop.workspace.reopenItem()+desktop.protection.menu()+item('projectFolder','folder','作品文件夹')+(p.path&&p.native?item('projectFolder:current','folder','打开当前工程目录'):''):'')+(desktop&&!p.live?item('toolShelf','grid','工具库','<kbd>Ctrl K</kbd>'):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
   case 'provider':menu(el,agents.map((s,i)=>item('agent:'+i,'terminal',s,effectiveAgent()===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','Agent 设置'));break
   case 'settings':connection();break
   case 'help':case 'agents':case 'brief':connection(a);break
@@ -1651,6 +1657,7 @@ document.addEventListener('keydown',e=>{
   return
  }
  if(tag==='OPTION'||tag==='SELECT'&&e.target.matches(':open'))return
+ if(desktop&&ctrl&&!dialog.open&&desktop.workspace.key(e,k))return
  if($('#replay')){
   if(k==='escape'&&!dialog.open&&!pop.matches(':popover-open')){e.preventDefault();$('#replay').close()}
   return

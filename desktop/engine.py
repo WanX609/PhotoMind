@@ -187,6 +187,7 @@ class Session:
         self.path = path
         self.stamp = _fingerprint(path)
         self.saved = doc.version
+        self.awaiting_recovery = None
         self.initial = doc.version
         self.thumbs = {}
         self.trial = None
@@ -526,6 +527,18 @@ class Studio:
         self.sessions[key] = session
         return result
 
+    def _accept_recovery(self, key, session, mode, source, title):
+        # Until the UI has decoded the pixels, a failure to open is never a discard.
+        doc = session.doc
+        if self.recovery:
+            if mode == "recover":
+                self.recovery.resume(key, doc, source, title)
+            else:
+                self.recovery.changed(key, session, title)
+        doc._file_versions.clear()
+        doc._live_path = None
+        session.awaiting_recovery = None
+
     def _fresh(self, s):
         if not s.path:
             return {"changed": False}
@@ -546,12 +559,22 @@ class Studio:
             if cmd in ("edit", "adopt", "navigate", "paste", "copyRegion", "versionCopy"):
                 self.recovery.changed(key, self.sessions[key], (body or {}).get("title"))
             elif cmd in ("close", "save", "agentSave"):
-                self.recovery.release(key)
+                self.recovery.release(
+                    key, preserve=cmd == "close" and bool((body or {}).get("failedOpen"))
+                )
         return result
 
     def _request(self, cmd, key, body=None, path=None):
         body = body or {}
         s = self.sessions.get(key)
+        if cmd == "recoveryReady":
+            if not s or not s.awaiting_recovery:
+                raise ValueError("恢复记录无效")
+            mode, source, title = s.awaiting_recovery
+            self._accept_recovery(key, s, mode, source, title)
+            return {}
+        if s and s.awaiting_recovery and cmd != "close":
+            raise ValueError("正在打开恢复副本")
         if cmd in ("exportStatus", "exportCancel"):
             if not self.exporting or self.exporting.key != key:
                 raise ValueError("该导出任务已结束")
@@ -620,14 +643,10 @@ class Studio:
             result = session.display()
             self._activate(key)
             title = str(body.get("title", "恢复的工程"))[:150]
-            if self.recovery:
-                if cmd == "recover":
-                    self.recovery.resume(key, doc, path, title)
-                else:
-                    self.recovery.changed(key, session, title)
-            # A restored document always needs a new destination, even for Ctrl+S.
-            doc._file_versions.clear()
-            doc._live_path = None
+            if body.get("stage"):
+                session.awaiting_recovery = (cmd, path, title)
+            else:
+                self._accept_recovery(key, session, cmd, path, title)
             self.sessions[key] = session
             return result | {"name": title}
         if cmd == "open":

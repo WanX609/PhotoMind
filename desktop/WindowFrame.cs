@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace PhotoMind;
 
@@ -8,6 +9,37 @@ internal sealed partial class MainForm
     // behavior. Let the WebView's tab strip occupy just the old caption area.
     private const int NcCalcSize=0x83, NcHitTest=0x84, HitCaption=2, HitTop=12;
     private bool maximized;
+    private string WindowFile=>Path.Combine(check?workspace:profile,"window.json");
+    private sealed record Placement(int left,int top,int width,int height,bool full);
+
+    private void ApplyPlacement()
+    {
+        try
+        {
+            var saved=JsonSerializer.Deserialize<Placement>(File.ReadAllBytes(WindowFile));
+            if (saved is not {width:>0 and <100000,height:>0 and <100000,
+                left:>-100000 and <100000,top:>-100000 and <100000}) return;
+            var rect=new Rectangle(saved.left,saved.top,saved.width,saved.height);
+            // Retain the sightline after undocking a monitor or changing scale.
+            var monitor=Screen.FromRectangle(rect).WorkingArea;
+            int w=Math.Max(MinimumSize.Width,Math.Min(rect.Width,monitor.Width));
+            int h=Math.Max(MinimumSize.Height,Math.Min(rect.Height,monitor.Height));
+            WindowState=FormWindowState.Normal;
+            StartPosition=FormStartPosition.Manual;
+            Bounds=new Rectangle(Math.Clamp(rect.Left,monitor.Left,Math.Max(monitor.Left,monitor.Right-w)),
+                Math.Clamp(rect.Top,monitor.Top,Math.Max(monitor.Top,monitor.Bottom-h)),w,h);
+            if (saved.full) WindowState=FormWindowState.Maximized;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+    }
+
+    private void StorePlacement()
+    {
+        var r=WindowState==FormWindowState.Normal?Bounds:RestoreBounds;
+        if (r.Width<1 || r.Height<1) return;
+        try { WriteSettings(WindowFile,new Placement(r.Left,r.Top,r.Width,r.Height,maximized)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 
     protected override void WndProc(ref Message m)
     {

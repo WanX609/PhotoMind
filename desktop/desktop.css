@@ -33,6 +33,12 @@
 #locationPane [role=alert]:empty { display:none }
 #locationPane [role=alert] { color:var(--white);white-space:pre-wrap;overflow-wrap:anywhere }
 .desktop #head>.tabs { max-width:none; min-width:0; flex:0 1 auto }
+.desktop .tab.dragging{opacity:.5}
+.desktop .tab.dropLeft{box-shadow:inset 2px 0 var(--accent)}
+.desktop .tab.dropRight{box-shadow:inset -2px 0 var(--accent)}
+.desktop .tab.sleeping{font-style:italic}
+.desktop .tab.sleeping.opening{cursor:progress;color:var(--text)}
+.desktop .tab img{-webkit-user-drag:none}
 .desktop #head>:not(.tabs,.spacer) { flex-shrink:0 }
 .desktop .tab.watching { min-width:165px; flex-basis:182px }
 .desktop .options .paintButton { gap:6px; padding:5px 7px }

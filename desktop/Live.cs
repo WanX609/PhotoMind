@@ -13,7 +13,7 @@ internal sealed partial class LiveFeed : IDisposable
     private sealed record Notice(string key, long seq, int[] size, string revision, string status,
         string label, string path, bool saved, string source, string layer, int count,
         bool canStep=false, int[]? focus=null, long generation=0, bool canPace=false,
-        string writer="", bool stopped=false, bool canInspect=false, string agent="", long savedAt=0);
+        string writer="", bool stopped=false, bool canInspect=false, string agent="", long savedAt=0, string[]? retired=null);
     private sealed record LayerInfo(string name,int count,int depth,bool active,bool locked,bool visible,bool group);
     private sealed class Row(int id, long client, Notice note)
     {
@@ -137,6 +137,7 @@ internal sealed partial class LiveFeed : IDisposable
         static bool Identifier(string? value) => value is {Length:32} && value.All(char.IsAsciiHexDigit);
         if (!Identifier(n.key) || !Identifier(n.revision) || n.seq<1 || n.count<0 || n.generation is <0 or >=9007199254740992 ||
             n.writer==null || n.writer.Length>0 && !Identifier(n.writer) || n.agent is not {Length:<=64} ||
+            n.retired is {Length:>24} || n.retired!=null && !n.retired.All(Identifier) ||
             n.savedAt is <0 or >253402300799999 || n.stopped && (n.writer.Length==0 || n.status!="saved" || !n.saved) ||
             n.focus is {Length: not 4} || n.size is not [>0 and <=100000,>0 and <=100000] ||
             n.label is not { Length:<=240 } || n.layer is not { Length:<=200 } ||
@@ -155,6 +156,17 @@ internal sealed partial class LiveFeed : IDisposable
 
     private Row? Update(Notice news,long client)
     {
+        // A pipe can stay open after Save As or an SDK preview eviction. Never
+        // release another producer's lease or infer idleness from wall time.
+        if (news.retired!=null || news.status=="saved")
+            foreach(var r in rows)
+            {
+                if (r.Client!=client || r.Id<=0) continue;
+                bool switched=r.Note.key==news.key && r.Note.seq<news.seq &&
+                    news.status=="saved" && r.Note.path.Length>0 && news.path.Length>0 &&
+                    !string.Equals(r.Note.path,news.path,StringComparison.OrdinalIgnoreCase);
+                if (switched || news.retired?.Contains(r.Note.key)==true) Disconnect(r,client);
+            }
         // Follow the native project, even when its next writer opens the file
         // before the previous one exits. Save As and independent drafts stay separate.
         var row=rows.FirstOrDefault(x=>x.Id>0 && x.Note.key==news.key &&
@@ -336,19 +348,19 @@ internal sealed partial class LiveFeed : IDisposable
         {
             lock(gate)
             {
-                foreach(var row in rows)
-                {
-                    row.Seen.Remove(client);
-                    if (row.Client==client)
-                    {
-                        row.Client=0;
-                        row.Stopping=null;
-                        if (selected==row.Id) Notify();
-                    }
-                }
+                foreach(var row in rows) Disconnect(row,client);
             }
             slots.Release();
         }
+    }
+
+    private void Disconnect(Row row,long client)
+    {
+        row.Seen.Remove(client);
+        if (row.Client!=client) return;
+        row.Client=0;
+        row.Stopping=null;
+        if (selected==row.Id) Notify();
     }
 
     public void RequestStop(int id,string writer)

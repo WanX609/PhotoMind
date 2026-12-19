@@ -241,7 +241,8 @@ globalThis.photoMind=(()=>{
   const key=options.path?.toLowerCase()
   if(key){
    const prior=tabs.find(q=>q.path?.toLowerCase()===key)
-   if(prior){
+   if(prior&&prior!==options.sleeping){
+    if(prior.sleeping)return workspace.wake(prior)
     activate(prior)
     if(cmd==='liveOpen')poll()
     return prior
@@ -266,7 +267,11 @@ globalThis.photoMind=(()=>{
     const result=await send(cmd,p,body,options.file)
     if(!result)return null
     const prior=result.path&&tabs.find(q=>q.path?.toLowerCase()===result.path.toLowerCase())
-    if(prior){await send('close',p);activate(prior);return null}
+    if(prior&&prior!==options.sleeping){
+     await send('close',p)
+     if(prior.sleeping)await workspace.wake(prior);else activate(prior)
+     return null
+    }
     p.name=options.title||result.name||'未命名工程'
     p.loading=!!result.loading
     if(p.loading&&preview&&(preview.width!==result.size[0]||preview.height!==result.size[1])){
@@ -275,12 +280,17 @@ globalThis.photoMind=(()=>{
      preview=scaled
     }
     await display(p,result,p.loading?preview:null)
+    if(cmd==='recoveryOpen')await send('recoveryReady',p,{id:body.id})
     return result
    })
    if(!data)return
    p.cover=options.sample!=null?samples[options.sample].thumb:''
    views.restore(p)
-   tabs.push(p)
+   const index=tabs.indexOf(options.sleeping)
+   if(index>=0){
+    p.returnTo=options.sleeping.returnTo||owner.id
+    tabs.splice(index,1,p)
+   }else tabs.push(p)
    // Synchronize before any queued native edit. Other tabs stay interactive.
    if(p.loading)p.queue=loadOriginal(p)
    if(current===owner||!tabs.includes(owner)){pane='layers';activate(p)}
@@ -291,7 +301,7 @@ globalThis.photoMind=(()=>{
    else if(p.cmd)toast('指令已保留，可在画布下方发送。')
    return p
   }catch(e){
-   if(!tabs.includes(p))send('close',p).catch(()=>{})
+   if(!tabs.includes(p))send('close',p,{failedOpen:cmd==='recoveryOpen'}).catch(()=>{})
    printError(e)
   }finally{
    if(preview!==p.frame)releaseFrame(preview)
@@ -522,6 +532,7 @@ globalThis.photoMind=(()=>{
   if(p.panel)hidePanel(p)
   const at=tabs.indexOf(p)
   views.keep(p)
+  workspace.removed(p)
   clearTimeout(p.protectTimer)
   p.closed=true;tabs.splice(at,1)
   if(opened.includes(p))opened.splice(opened.indexOf(p),1)
@@ -1231,7 +1242,7 @@ globalThis.photoMind=(()=>{
  function handle(a,arg,el,p,l){
   if(p.writer&&['handoff','agentStart','submit','resize','sizeMenu','applySize','save','mirror','gray','paintPanel','toolShelf','cut','adopt'].includes(a)){toast('已锁定');return true}
   if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
-  if(output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
+  if(workspace.handle(a,arg)||output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
   if(a==='toolShelf'){
    if(!idle(p)||p.calculating){toast('正在处理当前编辑');return true}
    browseTools(p,{initial:p.recipe?.id})
@@ -1362,6 +1373,7 @@ globalThis.photoMind=(()=>{
    setInterval(refreshRecents,10000)
    if(host.file)await open('initial')
    await protection.init().catch(printError)
+   await workspace.init(host).catch(printError)
    accepting=true;activateLaunches()
    setInterval(poll,1800)
    setTimeout(updates.start,7000)
@@ -1437,7 +1449,8 @@ globalThis.photoMind=(()=>{
  const output=createExportUI({send,formatExport:exportFile,videoStart,getItems:()=>shelf.items})
  const library=createLibrary({send,updateRecent})
  const views=createViews()
- return {creation,updates,plugins,protection,library,output,views,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
+ const workspace=createDeskTabs({open,send,updateRecent,getItems:()=>shelf.items})
+ return {creation,updates,plugins,protection,library,output,views,workspace,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,refreshRecents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   get exportingVideo(){return !!movieJob},

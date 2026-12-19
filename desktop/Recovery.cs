@@ -7,6 +7,7 @@ internal sealed partial class MainForm
     private string RecoveryRoot => Path.Combine(check ? workspace : profile,"Recovery");
     private sealed record Rescue(string id, string title, string path, long time, bool agent);
     private readonly Dictionary<string,Rescue> rescueIndex = [];
+    private readonly Dictionary<int,Rescue> stagedRescues=[];
 
     // Snapshot previous launches only. A running session's own checkpoints
     // must never become visible as a second editable document.
@@ -63,6 +64,20 @@ internal sealed partial class MainForm
             return Wire.Failure("恢复文件已移动或更新。请重新检查文件。");
         CheckFolder(source.DirectoryName!);
         if (row.agent) CheckFolder(Path.GetDirectoryName(source.DirectoryName!)!);
+        if (cmd=="recoveryReady")
+        {
+            if (!stagedRescues.TryGetValue(doc,out var staged) || staged!=row)
+                return Wire.Failure("恢复记录已变更。");
+            string accepted=await engine.Request("recoveryReady",doc,body);
+            if (accepted.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+            {
+                stagedRescues.Remove(doc);
+                rescueIndex.Remove(row.id);
+                if (row.agent) rescuedAgents[doc]=row;
+            }
+            return accepted;
+        }
+        if (stagedRescues.ContainsValue(row)) return Wire.Failure("正在打开该恢复副本。");
         if (cmd=="recoveryFolder") return OpenLocation(source.DirectoryName!);
         if (cmd=="recoveryRemove")
         {
@@ -77,11 +92,10 @@ internal sealed partial class MainForm
             return Wire.Success(true);
         }
         string response=await engine.Request(row.agent?"recoverAgent":"recover",doc,
-            JsonSerializer.SerializeToElement(new { title=row.title }),row.path);
+            JsonSerializer.SerializeToElement(new { title=row.title,stage=true }),row.path);
         if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
         {
-            rescueIndex.Remove(row.id);
-            if (row.agent) rescuedAgents[doc]=row;
+            stagedRescues[doc]=row;
         }
         return response;
     }

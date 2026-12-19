@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Condition, Thread
@@ -39,6 +41,9 @@ class Record:
     written: str | None = None
     saved_at: int = 0
     error: str = ""
+    identity: tuple | None = None
+    edit: int = 0
+    backed_up: int = 0
 
 
 class Recovery:
@@ -72,7 +77,12 @@ class Recovery:
         if key not in self.records:
             name = session.path.stem if session.path else str(title or "未命名工程")[:150]
             self.records[key] = Record(self.root / (uuid4().hex + ".photomind"), name)
-        self._schedule(self.records[key], frozen(session.doc))
+        snapshot = frozen(session.doc)
+        with self.cv:
+            record = self.records[key]
+            record.edit += 1
+            snapshot.recovery_edit = record.edit
+        self._schedule(record, snapshot)
 
     def resume(self, key, doc, path, title):
         path = Path(path).resolve()
@@ -84,11 +94,31 @@ class Recovery:
             {path: doc._file_versions[path]},
             doc.version,
             int(path.stat().st_mtime * 1000),
+            identity=self._identity(path),
         )
 
-    def release(self, key):
+    @staticmethod
+    def _identity(path):
+        stat = path.stat(follow_symlinks=False)
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+    @classmethod
+    def _owns(cls, record):
+        """Never unlink an unverified, renamed or externally edited recovery file."""
+        path = record.file
+        expected = record.versions.get(path)
+        if not expected or not record.identity or path.resolve(strict=True) != path:
+            return False
+        if cls._identity(path) != record.identity:
+            return False
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0)) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            token, _ = storage._metadata(db)
+        return expected == token and cls._identity(path) == record.identity
+
+    def release(self, key, *, preserve=False):
         record = self.records.pop(key, None)
-        if record:
+        if record and not preserve:
             self._schedule(record, None)
 
     def state(self, key):
@@ -98,6 +128,7 @@ class Recovery:
                 return {}
             return {
                 "revision": r.written,
+                "current": r.written is not None and r.edit == r.backed_up,
                 "time": r.saved_at,
                 "error": r.error,
                 "pending": r.file in self.pending or self.active == r.file,
@@ -131,8 +162,9 @@ class Recovery:
             meta = path.with_suffix(".json")
             try:
                 if snap is None:
-                    path.unlink(missing_ok=True)
-                    meta.unlink(missing_ok=True)
+                    if self._owns(record):
+                        path.unlink(missing_ok=True)
+                        meta.unlink(missing_ok=True)
                     continue
                 self.root.mkdir(parents=True, exist_ok=True)
                 if not record.versions:
@@ -142,6 +174,8 @@ class Recovery:
                 snap._file_versions = record.versions
                 storage.save(snap, path)
                 with self.cv:
+                    record.identity = self._identity(path)
+                    record.backed_up = snap.recovery_edit
                     record.written = snap.version
                     record.saved_at = int(time() * 1000)
                     record.error = ""

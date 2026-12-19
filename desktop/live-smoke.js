@@ -89,6 +89,8 @@
   verify(art.revision!==strokeRev&&selected().count===2,'layer transform after handover')
   verify(await desktop.saveProject(art),'save after handover')
   await signal('taken')
+  await until(async()=> (await state()).rows.some(r=>r.name==='第九幅'&&r.connected),'ninth canvas')
+  verify((await state()).rows.some(r=>r.name==='另一幅'&&!r.connected),'evicted preview still locked')
   await capture('taken')
   log.ok=!log.errors.length
  }
@@ -472,6 +474,7 @@
   await signal('undo')
   await until(async()=> (await state()).rows.some(r=>r.name==='副本'&&r.status==='saved'),'independent copy')
   verify(shot().id===stream&&shot().name==='航标'&&rgb()==='212,80,34,255','Save As hijacked watch')
+  verify((await state()).rows.some(r=>r.id===stream&&!r.connected),'old path still held after Save As')
   await signal('copy')
   await until(()=>$('#liveMode').textContent==='最后画面未送达','missing final frame must not say saved')
   verify(!$('#liveDetail').textContent.includes('已保存')&&rgb()==='212,80,34,255','misleading stale artwork')

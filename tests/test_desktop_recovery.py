@@ -114,6 +114,73 @@ def test_io_error_reported_without_rejecting_edits(tmp_path):
         backup.flush()
 
 
+def test_failed_display_does_not_claim_or_remove_recovery(tmp_path):
+    root = tmp_path / "Recovery"
+    root.mkdir()
+    source = root / "recover.photomind"
+    canvas = Canvas(32, 32)
+    canvas.fill("peru")
+    canvas.save(source)
+    original = source.read_bytes()
+    backup = Recovery(root, delay=0)
+    app = Studio(tmp_path, recovery=backup)
+    try:
+        app.request("recover", 1, {"stage": True}, source)
+        assert not backup.state(1)
+        with pytest.raises(ValueError, match="正在打开"):
+            app.request("save", 1, {"base": canvas.version}, tmp_path / "new.photomind")
+        app.request("close", 1, {"failedOpen": True})
+        assert source.read_bytes() == original
+        app.request("recover", 2, {"stage": True}, source)
+        app.request("recoveryReady", 2)
+        assert backup.state(2)["current"]
+        app.request("close", 2, {"failedOpen": True})
+    finally:
+        backup.flush()
+    assert source.read_bytes() == original
+
+
+def test_save_as_never_removes_an_external_revision_on_rescue_path(tmp_path):
+    root = tmp_path / "Recovery"
+    root.mkdir()
+    source = root / "recover.photomind"
+    original = Canvas(32, 32)
+    original.fill("peru")
+    original.save(source)
+    backup = Recovery(root, delay=0)
+    app = Studio(tmp_path, recovery=backup)
+    try:
+        resumed = app.request("recover", 1, {}, source)
+        external = Canvas.open(source)
+        external.fill("blue")
+        external.save(source)
+        revision = paint(app, resumed)["revision"]
+        wait_for(lambda: backup.state(1)["error"])
+        target = tmp_path / "separate.photomind"
+        app.request("save", 1, {"base": revision}, target)
+    finally:
+        backup.flush()
+    assert Canvas.open(source).version == external.version
+    assert Canvas.open(target).version == revision
+
+
+def test_renaming_previous_backup_is_not_a_completed_write(tmp_path):
+    backup = Recovery(tmp_path / "Recovery", delay=0.2)
+    app = Studio(tmp_path, recovery=backup)
+    try:
+        head = fresh(app)["revision"]
+        req = {"base": head, "revision": head, "mode": "name"}
+        app.request("navigate", 1, {**req, "name": "一稿"})
+        wait_for(lambda: backup.state(1)["current"])
+        app.request("navigate", 1, {**req, "name": "二稿"})
+        assert backup.state(1)["revision"] == head
+        assert not backup.state(1)["current"]
+        wait_for(lambda: backup.state(1)["current"])
+        assert Canvas.open(backup.records[1].file).version_title(head) == "二稿"
+    finally:
+        backup.flush()
+
+
 def test_actual_worker_crash_after_checkpoint(tmp_path):
     root = tmp_path / "Recovery"
     (tmp_path / "samples.json").write_text("{}")

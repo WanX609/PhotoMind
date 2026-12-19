@@ -92,6 +92,7 @@ internal sealed partial class MainForm : Form
     }
 
     private int idleTicket;
+    private readonly bool startupWatch;
     private bool approvedClose;
     private bool closing;
     private bool ready;
@@ -120,9 +121,15 @@ internal sealed partial class MainForm : Form
             ClientSize = new Size(1440,900);
             WindowState = FormWindowState.Maximized;
         }
+        if (!check || Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
+        {
+            ApplyPlacement();
+            FormClosed+=(_,_)=>StorePlacement();
+        }
         Controls.Add(browser);
         FormClosing += ConfirmClose;
         FormClosed += (_,_) => { appLifetime.Cancel(); appLifetime.Dispose(); painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
+        startupWatch=watch;
         StartLive(watch);
         Shown += async (_,_) => await Init();
         LoadRecent();

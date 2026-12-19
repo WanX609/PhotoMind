@@ -39,12 +39,14 @@ globalThis.createProtection=({send,open,saveProject,hidePanel,port,busy})=>{
  function check(p){
   clearTimeout(p.protectTimer)
   if(p.closed||p.revision===p.saved){p.backup=null;return}
-  const revision=p.revision
+  const revision=p.revision,sequence=(p.protectEpoch||0)+1
+  p.protectEpoch=sequence
+  if(p.backup)p.backup.current=false
   p.protectTimer=setTimeout(async()=>{
-   if(p.closed||p.revision!==revision||revision===p.saved)return
+   if(p.closed||p.protectEpoch!==sequence||p.revision!==revision||revision===p.saved)return
    try{
     const data=await send('recoveryState',p)
-    if(p.closed||p.revision!==revision||revision===p.saved)return
+    if(p.closed||p.protectEpoch!==sequence||p.revision!==revision||revision===p.saved)return
     p.backup=data
     if(data.pending)check(p)
     if(p===current)renderStatus()
@@ -54,7 +56,7 @@ globalThis.createProtection=({send,open,saveProject,hidePanel,port,busy})=>{
  function status(p){
   if(!dirty(p))return ''
   if(p.backup?.error)return '<button data-act="backupError">自动保存失败</button>'
-  if(p.backup?.revision===p.revision)return '<span title="恢复副本 · '+when(p.backup.time)+'">已备份</span>　·　'
+  if(p.backup?.current&&p.backup.revision===p.revision)return '<span title="恢复副本 · '+when(p.backup.time)+'">已备份</span>　·　'
   return ''
  }
  function pending(){
@@ -72,7 +74,7 @@ globalThis.createProtection=({send,open,saveProject,hidePanel,port,busy})=>{
    return false
   }
   const docs=pending()
-  if(!docs.length)return true
+  if(!docs.length){desktop.workspace.flush();return true}
   if(dialog.open&&$('#quitList'))return false
   modal(docs.length===1?'退出前保存修改？':'退出前保存 '+docs.length+' 个工程？',
    '<div class="rescueList" id="quitList">'+docs.map(p=>'<section><strong>'+esc(p.name)+'</strong>'+
@@ -96,6 +98,7 @@ globalThis.createProtection=({send,open,saveProject,hidePanel,port,busy})=>{
     }else await send('close',p)
    }
    if(save&&pending().length)throw Error('画布有新的修改，请再保存一次。')
+   desktop.workspace.flush()
    port.postMessage('quitConfirmed')
   }catch(e){
    if(quit.isConnected)dialog.querySelector('[role=alert]').textContent=e.message

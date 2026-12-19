@@ -164,7 +164,7 @@ internal sealed partial class MainForm
             return Wire.Success(new {kind="file",path=arg});
         }
         if (cmd=="hello") return Wire.Success(new {
-            plugins=Contributions(),workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
+            plugins=Contributions(),watch=startupWatch,test=check,workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
         });
         if (CollaborationEnabled && cmd is ("edit" or "navigate" or "adopt" or "agentStart" or "save" or "agentSave") &&
             paths.TryGetValue(doc,out var original) && live?.Writing(original)==true)
@@ -205,7 +205,7 @@ internal sealed partial class MainForm
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;
         }
-        if (cmd is "recoveryOpen" or "recoveryList" or "recoveryFolder" or "recoveryRemove")
+        if (cmd is "recoveryOpen" or "recoveryReady" or "recoveryList" or "recoveryFolder" or "recoveryRemove")
             return await RecoveryCommand(cmd,doc,body);
         if (cmd=="library") return await LibraryCommand(body);
         if (cmd=="locations") return await LocationCommand(doc,body);
@@ -224,7 +224,7 @@ internal sealed partial class MainForm
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) { Remember(doc,path); CompleteRescue(doc); }
             return response;
         }
-        if (cmd=="close") { paths.Remove(doc); transientOutputs.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc); }
+        if (cmd=="close") { stagedRescues.Remove(doc); rescuedAgents.Remove(doc); paths.Remove(doc); transientOutputs.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc); }
         // No path from page data is forwarded as a filesystem argument.
         if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or "versionPage" or "versionCopy" or
             "videoInfo" or

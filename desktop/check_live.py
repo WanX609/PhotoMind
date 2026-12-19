@@ -97,6 +97,13 @@ async def check(process, fixture):
         assert doc.version == saved
         await phase("taken")
         assert Canvas.open(project).version != saved
+        # Keep this producer alive while more than eight projects publish frames.
+        for i in range(live._LIMIT):
+            other = Canvas(16, 16)
+            other.fill("teal")
+            other.save(
+                root / ("第九幅.photomind" if i == live._LIMIT - 1 else f"other{i}.photomind")
+            )
         try:
             doc.save()
         except DrawingStopped:
