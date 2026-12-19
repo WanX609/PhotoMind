@@ -28,7 +28,22 @@ globalThis.photoMind=(()=>{
    }catch(e){waiting.delete(id);reject(e)}
   })
  }
- port.addEventListener('message',e=>resolvePacket(e.data))
+ let accepting=false,activations=Promise.resolve()
+ function activateLaunches(){
+  if(!accepting)return
+  activations=activations.then(async()=>{
+   for(;;){
+    const launch=await send('nextLaunch')
+    if(!launch)return
+    // A new tab must never discard an in-progress dialog or a brush gesture.
+    while(dialog.open||gesture)await new Promise(resolve=>setTimeout(resolve,100))
+    if(launch.kind==='watch')liveUI.handle('liveNext')
+    else if(launch.kind==='session')newTab()
+    else await open('initial',{},{path:launch.path})
+   }
+  }).catch(printError)
+ }
+ port.addEventListener('message',e=>e.data.activation?activateLaunches():resolvePacket(e.data))
  port.addEventListener('sharedbufferreceived',e=>{
   const buffer=e.getBuffer(),packet=e.additionalData
   try{
@@ -153,7 +168,7 @@ globalThis.photoMind=(()=>{
  }
  async function open(cmd,body={},options={}){
   if(options.path){
-   const prior=tabs.find(q=>q.path===options.path)
+   const prior=tabs.find(q=>q.path?.toLowerCase()===options.path.toLowerCase())
    if(prior){activate(prior);return prior}
   }
   const owner=current
@@ -164,7 +179,7 @@ globalThis.photoMind=(()=>{
    const data=await during('正在打开画布…',async()=>{
     const result=await send(cmd,p,body,options.file)
     if(!result)return null
-    const prior=result.path&&tabs.find(q=>q.path===result.path)
+    const prior=result.path&&tabs.find(q=>q.path?.toLowerCase()===result.path.toLowerCase())
     if(prior){await send('close',p);activate(prior);return null}
     p.name=options.title||result.name||'未命名工程'
     await display(p,result)
@@ -1015,6 +1030,7 @@ globalThis.photoMind=(()=>{
    recent=host.recent
    if(isSession(current))home()
    if(host.file)await open('initial')
+   accepting=true;activateLaunches()
    setInterval(poll,1800)
    document.addEventListener('visibilitychange',poll)
   }catch(e){printError(e)}

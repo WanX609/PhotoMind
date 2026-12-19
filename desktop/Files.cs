@@ -153,6 +153,13 @@ internal sealed partial class MainForm
         if (check && cmd=="signal") return Signal(doc,body.Field("phase"));
         if (check && cmd=="capture") return await CapturePage(body.Field("name"));
         if (check && cmd=="measure") return Measure();
+        if (cmd=="nextLaunch")
+        {
+            if (!launches.TryDequeue(out var arg)) return Wire.Success(null!);
+            if (arg is "" or "--watch") return Wire.Success(new {kind=arg==""?"session":"watch"});
+            initial=arg;
+            return Wire.Success(new {kind="file",path=arg});
+        }
         if (cmd=="hello") return Wire.Success(new {
             workspace, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, recent=Recent(), file=initial==null?null:Path.GetFileName(initial)
         });

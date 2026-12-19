@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.VisualBasic.ApplicationServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -22,10 +23,40 @@ internal static class Program
             ? Path.Combine(settings, "runs", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"))
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PhotoMind");
         string? initial = !check && !watch && args.Length == 1 && File.Exists(args[0]) ? Path.GetFullPath(args[0]) : null;
-        using var editor = new MainForm(clock, settings, workspace, initial, check, watch);
-        Application.Run(editor);
-        return editor.Status;
+        if (check)
+        {
+            using var editor = new MainForm(clock, settings, workspace, null, true, watch);
+            Application.Run(editor);
+            return editor.Status;
+        }
+        // Normalize paths in the caller's working directory before Windows forwards them.
+        var app = new StudioApp(clock, settings, workspace);
+        app.Run(watch ? ["--watch"] : initial == null ? [] : [initial]);
+        return app.Status;
     }
+}
+
+// Let WinForms own single-instance activation and foreground permission. Self-tests
+// above never route into an artist's session or touch their open documents.
+internal sealed class StudioApp : WindowsFormsApplicationBase
+{
+    private readonly Func<MainForm> create;
+    private MainForm? editor;
+    internal int Status => editor?.Status ?? 0;
+
+    internal StudioApp(Stopwatch clock, string settings, string workspace)
+    {
+        IsSingleInstance = true;
+        create = () => new MainForm(clock, settings, workspace, CommandLineArgs.FirstOrDefault(a=>a!="--watch"),
+            false, CommandLineArgs.Contains("--watch"));
+        StartupNextInstance += (_, args) =>
+        {
+            args.BringToForeground = true;
+            editor?.ActivateLaunch(args.CommandLine.FirstOrDefault() ?? "");
+        };
+    }
+
+    protected override void OnCreateMainForm() => MainForm = editor = create();
 }
 
 internal sealed partial class MainForm : Form
@@ -41,7 +72,17 @@ internal sealed partial class MainForm : Form
     private readonly SemaphoreSlim queue = new(1,1);
     private readonly Dictionary<int,string> paths = [];
     private readonly List<string> recent = [];
-    private readonly string? initial;
+    private string? initial;
+    private readonly Queue<string> launches = new();
+    internal void ActivateLaunch(string arg)
+    {
+        if (IsDisposed || approvedClose) return;
+        if (WindowState==FormWindowState.Minimized) WindowState=FormWindowState.Normal;
+        if (arg is not ("" or "--watch") && !Path.IsPathFullyQualified(arg)) return;
+        launches.Enqueue(arg);
+        if (ready) Web.PostWebMessageAsJson("""{"activation":true}""");
+    }
+
     private int idleTicket;
     private bool approvedClose;
     private bool closing;
@@ -120,6 +161,7 @@ internal sealed partial class MainForm : Form
             {
                 if (!e.IsSuccess) { Fail("本地页面加载失败。"+ e.WebErrorStatus); return; }
                 ready = true;
+                if (launches.Count>0) Web.PostWebMessageAsJson("""{"activation":true}""");
                 if (check) await RunChecks();
             };
             Web.Navigate(Page);
