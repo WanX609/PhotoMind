@@ -53,10 +53,13 @@
   record.handover={layer:p.layers.findIndex(n=>n.ref===layer.ref),count,steps,times,undo:ms(back)}
   closeTab(other.id)
  }
- const identity=()=>{
+ // Resizing for a thumbnail can use different interpolation paths after a
+ // tab switch. Compare every RGBA byte and keep readback outside timed spans.
+ const identity=async()=>{
   const c=$('#replay canvas'),w=c.width,h=c.height
-  const miniature=surface(60,40,c)
-  return [w,h,miniature.toDataURL()].join('.')
+  const rgba=c.getContext('2d').getImageData(0,0,w,h).data
+  const hash=await crypto.subtle.digest('SHA-256',rgba)
+  return w+'x'+h+':'+new Uint8Array(hash).join('.')
  }
  window.addEventListener('error',e=>log.errors.push(e.message))
  window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
@@ -108,7 +111,7 @@
    record.count=+$('#seek').max
    record.seeks=[]
    for(const f of [0,.1,.6,.9,.3,.55,.551,.552,.553,1])record.seeks.push(await seek(f))
-   const finalFrame=identity()
+   const finalFrame=await identity()
    const endCanvas=$('#replay canvas')
    const composed=surface(endCanvas.width,endCanvas.height,p.frame)
    assert(surface(60,40,composed).toDataURL()===surface(60,40,endCanvas).toDataURL(),'last frame differs from open canvas')
@@ -118,7 +121,8 @@
    await wait(()=>shown('original',finish),'coalesced seek')
    await paint()
    record.drag=ms(start)
-   const before=identity()
+   const before=await identity()
+   const cacheable=endCanvas.width*endCanvas.height<=2e6
    assert(before!==finalFrame,'scrub did not change pixels')
    for(const r of ['30','120','auto']){
     change('#rate',r)
@@ -131,7 +135,8 @@
    await wait(()=>shown('original',finish),'position on tab return')
    await paint()
    record.roundTrip=ms(start)
-   assert($('#rate').value==='auto'&&identity()===before,'lost pixels on return')
+   if(cacheable)assert($('#replay canvas')===endCanvas,'allocated a new surface for a parked frame')
+   assert($('#rate').value==='auto'&&await identity()===before,'lost pixels on return')
    start=now()
    change('#track','edits')
    await seek(.6,'edits')
@@ -184,7 +189,7 @@
    assert(warm?.revision===p.revision&&warm?.native&&current===warm,'wrong version reopened')
    await desktop.play(warm)
    record.warmSeek=await seek(.54)
-   assert(identity()===before,'disk cache changed displayed pixels')
+   assert(await identity()===before,'disk cache changed displayed pixels')
    $('#endReplay').click()
    await wait(()=>!$('#replay'),'release warm')
    record.afterReplay=await desktop.send('measure')

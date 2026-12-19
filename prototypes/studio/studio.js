@@ -513,7 +513,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
  const player=document.createElement('dialog')
  player.id='replay'
  player.setAttribute('aria-label','绘画回放')
- player.innerHTML=`<div class="screen"><canvas class="checker"></canvas></div>
+ player.innerHTML=`<div class="screen"></div>
  <div class="transport">
  <button class="square" id="prevMark" title="上一步  ←">${icon('down',15)}</button>
  <button class="square" id="toggleReplay" autofocus></button>
@@ -525,8 +525,14 @@ function replay(preferEdits=false,original=replays[current.sample]){
  <output></output>
  <select id="rate" aria-label="播放速度"></select>
  <i class="line"></i><button id="endReplay" title="退出回放  Esc">${icon('close',16)}退出</button></div>`
+ // Keep the displayed surface itself. Repeated GPU canvas-to-canvas copies
+ // followed by resizing the source can turn a paused frame transparent.
+ const parked=resume?.preview
+ const canvas=parked?.canvas||document.createElement('canvas')
+ canvas.className='checker'
+ player.querySelector('.screen').append(canvas)
  document.body.append(player)
- const stage=$('.workspace'),canvas=player.querySelector('canvas'),toggle=$('#toggleReplay'),seek=$('#seek'),track=$('#track'),rate=$('#rate')
+ const stage=$('.workspace'),toggle=$('#toggleReplay'),seek=$('#seek'),track=$('#track'),rate=$('#rate')
  // Size the overlay before the restored loupe starts observing its canvas.
  // Further resizes must run outside the observer delivery cycle.
  let layoutFrame
@@ -637,11 +643,6 @@ function replay(preferEdits=false,original=replays[current.sample]){
    if([...rate.options].some(o=>o.value===pos.rate))rate.value=pos.rate
    pause()
    if(savedFrame){
-    const src=savedFrame.canvas
-    canvas.width=src.width;canvas.height=src.height
-    canvas.getContext('2d').drawImage(src,0,0)
-    canvas.mark=src.mark;canvas.extent=src.extent
-    src.width=src.height=1
     counter.value=savedFrame.label;present(cursor(pos.step))
    }else frame(pos.step)
   }else play(0)
@@ -689,7 +690,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
  player.onclose=()=>player.leave(false)
  if(resume)track.value=resume.track
  else if(edits&&(preferEdits||!original))track.value='edits'
- player.show();lockReplayTools(true);start(resume?.preview)
+ player.show();lockReplayTools(true);start(parked)
 }
 
 // Width is a workspace preference. Only change placement of the existing
