@@ -8,6 +8,7 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
@@ -26,12 +27,6 @@ MODES = (
     "soft_light",
     "erase",
 )
-
-
-@lru_cache(maxsize=256)
-def _settings(pairs):
-    # Cache scalar parameters only. Tips can occupy up to 16 MiB each.
-    return json.dumps(dict(pairs), sort_keys=True, separators=(",", ":"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,22 +106,12 @@ class Brush:
             ):
                 raise ValueError("secondary must be an opaque RGB color")
             object.__setattr__(self, "secondary", tuple(map(int, rgb)))
-        for key in self.__slots__:
-            if key in ("shape", "mode", "follow", "tip", "texture", "secondary"):
-                continue
+        for key, lo, hi, integer in _LIMITS:
             v = getattr(self, key)
-            lo, hi = self._ranges.get(key, (0, 1))
-            if key in (
-                "tip_width",
-                "tip_height",
-                "texture_width",
-                "texture_height",
-                "tips",
-                "bristles",
-            ):
+            if integer:
                 if type(v) is not int:
                     raise TypeError(f"{key} must be an integer")
-            else:
+            elif type(v) is not float:
                 v = float(v)
                 object.__setattr__(self, key, v)
             if not lo <= v <= hi:
@@ -194,16 +179,7 @@ class Brush:
         )
 
     def settings(self) -> str:
-        # Keep v1 preset encodings stable for documents and retried requests.
-        skip = {"tip", "texture"}
-        for key in ("pigment", "pooling", "relief", "wicking"):
-            if getattr(self, key) == 0:
-                skip.add(key)
-        if not self.texture:
-            skip.update(("texture_width", "texture_height"))
-        if self.secondary is None:
-            skip.add("secondary")
-        return _settings(tuple((k, getattr(self, k)) for k in self.__slots__ if k not in skip))
+        return _settings(_values(self))
 
     def pack(self) -> bytes:
         return json.dumps(
@@ -211,7 +187,7 @@ class Brush:
                 "version": 3
                 if self.relief or self.wicking
                 else (2 if self.texture or self.secondary is not None else 1),
-                "settings": json.loads(self.settings()),
+                "settings": _settings_map(_values(self)),
                 "tip": base64.b64encode(self.tip).decode("ascii"),
                 **(
                     {"texture": base64.b64encode(self.texture).decode("ascii")}
@@ -240,6 +216,37 @@ class Brush:
     @classmethod
     def load(cls, path) -> Brush:
         return cls.unpack(Path(path).read_bytes())
+
+
+# Documents can contain a different brush for every mark. Resolve the static
+# parts of its validation and serialization once, while checking every value.
+_INTEGERS = {"tip_width", "tip_height", "texture_width", "texture_height", "tips", "bristles"}
+_SCALARS = tuple(key for key in Brush.__slots__ if key not in ("tip", "texture"))
+_values = attrgetter(*_SCALARS)
+_LIMITS = tuple(
+    (key, *Brush._ranges.get(key, (0, 1)), key in _INTEGERS)
+    for key in _SCALARS
+    if key not in ("shape", "mode", "follow", "secondary")
+)
+
+
+def _settings_map(values):
+    # Preserve the original brush encoding, including which defaults are omitted.
+    fields = dict(zip(_SCALARS, values, strict=True))
+    for key in ("pigment", "pooling", "relief", "wicking"):
+        if not fields[key]:
+            del fields[key]
+    if not fields["texture_width"]:
+        del fields["texture_width"], fields["texture_height"]
+    if fields["secondary"] is None:
+        del fields["secondary"]
+    return fields
+
+
+@lru_cache(maxsize=256)
+def _settings(values):
+    # Never retain full-resolution tips or textures in the scalar cache.
+    return json.dumps(_settings_map(values), sort_keys=True, separators=(",", ":"))
 
 
 def _satin():

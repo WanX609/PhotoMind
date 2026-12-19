@@ -16,6 +16,18 @@ def workdir():
         yield Path(directory)
 
 
+def test_settings_preserve_the_portable_brush_and_skip_pixel_payloads():
+    base = Brush.preset("wet_oil", flow=1, angle=np.float32(0.5))
+    assert type(base.flow) is float and type(base.angle) is float
+    assert "texture_height" not in json.loads(base.settings())
+    for fill in [24, 241]:
+        ink = base.with_texture(np.full((12, 8), fill, dtype="u1"))
+        fields = json.loads(ink.settings())
+        assert fields["texture_width"] == 8 and "texture" not in fields
+        assert json.loads(ink.pack())["settings"] == fields
+        assert Brush.unpack(ink.pack()) == ink
+
+
 def test_presets_are_valid_and_with_settings_returns_a_copy():
     assert Brush.preset("round") == Brush()
     assert Brush.preset("eraser").mode == "erase"

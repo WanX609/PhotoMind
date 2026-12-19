@@ -37,7 +37,17 @@
 .desktop .tab.dropLeft{box-shadow:inset 2px 0 var(--accent)}
 .desktop .tab.dropRight{box-shadow:inset -2px 0 var(--accent)}
 .desktop .tab.sleeping{font-style:italic}
-.desktop .tab.sleeping.opening{cursor:progress;color:var(--text)}
+.desktop .tab.opening{cursor:progress;color:var(--text)}
+.openingPage{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--stage);overflow:hidden}
+#openingStage{display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden;padding:28px}
+#openingStage canvas,#openingStage img{display:block;max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 2px 14px var(--shadow)}
+#openingStage img{width:min(63vw,670px);height:auto;max-width:100%;object-fit:contain;box-shadow:none}
+#openingBar{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 20px;min-height:42px;background:var(--bar);border-top:1px solid var(--line);font-size:13px;color:var(--ink)}
+#openingBar button{padding:5px 12px;border-radius:5px}
+#openingBar button:hover{background:var(--hover)}
+#openingStatus{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#openingBar.failed #openingStatus{user-select:text}
+#openingProgress{accent-color:var(--accent);width:clamp(120px,20vw,280px);height:6px}
 .desktop .tab img{-webkit-user-drag:none}
 .desktop #head>:not(.tabs,.spacer) { flex-shrink:0 }
 .desktop .tab.watching { min-width:165px; flex-basis:182px }

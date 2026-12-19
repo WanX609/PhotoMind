@@ -120,13 +120,29 @@ impl Surface {
     /// Average disjoint blocks of premultiplied, linear pixels for large overview
     /// panels. Accumulate in f64 so reducing an entire image to one pixel is stable.
     pub fn overview_into(&self, area: Rect, size: (usize, usize), parallel: bool, out: &mut [u8]) {
+        self.overview_region(area, size, (0, 0, size.0, size.1), parallel, out);
+    }
+
+    /// Use the same source grid for a damaged subrectangle as for the entire
+    /// overview. Re-scaling the changed area on its own would shift the edges.
+    pub(crate) fn overview_region(
+        &self,
+        area: Rect,
+        size: (usize, usize),
+        region: Rect,
+        parallel: bool,
+        out: &mut [u8],
+    ) {
         let (w, h) = size;
+        let (left, top, right, bottom) = region;
+        let stride = (right - left) * 4;
+        debug_assert_eq!(out.len(), stride * (bottom - top));
         let x_at = |i: usize| area.0 + (i * (area.2 - area.0) + w / 2) / w;
         let y_at = |j: usize| area.1 + (j * (area.3 - area.1) + h / 2) / h;
         let row = |(j, buffer): (usize, &mut [u8])| {
-            let (y, b) = (y_at(j), y_at(j + 1));
+            let (y, b) = (y_at(j + top), y_at(j + top + 1));
             for (i, cell) in buffer.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                let (x, r) = (x_at(i), x_at(i + 1));
+                let (x, r) = (x_at(i + left), x_at(i + left + 1));
                 let mut sum = [0_f64; 4];
                 for ty in y / self.side..b.div_ceil(self.side) {
                     for tx in x / self.side..r.div_ceil(self.side) {
@@ -151,9 +167,9 @@ impl Surface {
             }
         };
         if parallel {
-            out.par_chunks_exact_mut(w * 4).enumerate().for_each(row);
+            out.par_chunks_exact_mut(stride).enumerate().for_each(row);
         } else {
-            out.chunks_exact_mut(w * 4).enumerate().for_each(row);
+            out.chunks_exact_mut(stride).enumerate().for_each(row);
         }
     }
 }

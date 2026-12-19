@@ -97,6 +97,7 @@ internal sealed partial class MainForm
         return null;
     }
 
+    private readonly Dictionary<int,string> openingFiles = [];
     private readonly Dictionary<int,string> deliveries = [];
     private string? videoFile;
     private static string? Photoshop()
@@ -201,9 +202,29 @@ internal sealed partial class MainForm
                 return await engine.Request("recoverAgent",doc,
                     JsonSerializer.SerializeToElement(new { title=Path.GetFileNameWithoutExtension(selected)+" 副本" }),selected);
             }
+            if (cmd!="liveOpen" && IsProject(selected) && Flag(body,"backgroundOpen"))
+            {
+                string started=await engine.Request("openStart",doc,body,selected);
+                if (started.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) openingFiles[doc]=selected;
+                return started;
+            }
             string response=await engine.Request("open",doc,body,selected);
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;
+        }
+        if (cmd=="openPoll")
+        {
+            if (!openingFiles.TryGetValue(doc,out var file)) return Wire.Failure("打开已取消");
+            var reply=await engine.Request(cmd,doc,body);
+            using var parsed=JsonDocument.Parse(reply);
+            var root=parsed.RootElement;
+            if (!root.GetProperty("ok").GetBoolean()) openingFiles.Remove(doc);
+            else if (!Flag(root.GetProperty("data"),"opening"))
+            {
+                openingFiles.Remove(doc);
+                Remember(doc,file);
+            }
+            return reply;
         }
         if (cmd is "recoveryOpen" or "recoveryReady" or "recoveryList" or "recoveryFolder" or "recoveryRemove")
             return await RecoveryCommand(cmd,doc,body);
@@ -235,7 +256,7 @@ internal sealed partial class MainForm
             string response=await engine.Request(cmd,doc,body);
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
             {
-                stagedRescues.Remove(doc); rescuedAgents.Remove(doc); paths.Remove(doc);
+                openingFiles.Remove(doc); stagedRescues.Remove(doc); rescuedAgents.Remove(doc); paths.Remove(doc);
                 transientOutputs.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc);
             }
             return response;

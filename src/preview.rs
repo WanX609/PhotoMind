@@ -1,0 +1,283 @@
+//! A disposable, seekable viewport for one paint layer. Native, linear painting
+//! always happens first. Only actually changed runs in its RGBA overview enter
+//! this stream. The same XOR run goes forwards and backwards, even for wet paint.
+use crate::{check, color::unpack, surface::Surface};
+use pyo3::{prelude::*, types::PyBytes};
+
+type Bounds = (i64, i64, i64, i64);
+const MAX_WORDS: usize = 32 * 1024 * 1024;
+const MAX_STEPS: usize = 1_000_000;
+
+#[pyclass(module = "impasto._native")]
+pub struct ViewTrack {
+    source: (usize, usize),
+    size: (usize, usize),
+    // Each step is a word count followed by [linear offset, length, XOR...].
+    words: Vec<u32>,
+    starts: Vec<usize>,
+    pixels: Vec<u32>,
+    scratch: Vec<u8>,
+    cursor: usize,
+}
+
+impl ViewTrack {
+    fn record(&mut self, s: &Surface, bounds: Bounds) {
+        let (w, h) = self.size;
+        let span = |low: i64, high: i64, scale: usize, n: usize| {
+            let a = (low.clamp(0, scale as i64) as usize * n / scale).saturating_sub(1);
+            let b = ((high.clamp(0, scale as i64) as usize * n).div_ceil(scale) + 1).min(n);
+            (a, b)
+        };
+        let (l, r) = span(bounds.0, bounds.2, s.w, w);
+        let (t, b) = span(bounds.1, bounds.3, s.h, h);
+        let first = self.words.len();
+        self.words.push(0);
+        self.pixels.resize(w * h, 0);
+        if l < r && t < b {
+            let width = r - l;
+            self.scratch.resize(width * (b - t) * 4, 0);
+            s.overview_region(
+                (0, 0, s.w, s.h),
+                self.size,
+                (l, t, r, b),
+                width * (b - t) > 65536,
+                &mut self.scratch,
+            );
+            for (row, data) in self.scratch.chunks_exact(width * 4).enumerate() {
+                let offset = (row + t) * w + l;
+                let mut run = None;
+                for (x, bytes) in data.as_chunks::<4>().0.iter().enumerate() {
+                    let p = &mut self.pixels[offset + x];
+                    let v = u32::from_le_bytes(*bytes);
+                    if v == *p {
+                        run = None;
+                        continue;
+                    }
+                    let len = *run.get_or_insert_with(|| {
+                        self.words.extend([(offset + x) as u32, 0]);
+                        self.words.len() - 1
+                    });
+                    self.words[len] += 1;
+                    self.words.push(*p ^ v);
+                    *p = v;
+                }
+            }
+        }
+        self.words[first] = (self.words.len() - first - 1) as u32;
+        self.starts.push(self.words.len());
+        self.cursor += 1;
+    }
+
+    fn jump(&mut self, step: usize) {
+        if step == self.cursor {
+            return;
+        }
+        // XOR commutes, so a reverse jump can also read sequentially.
+        if self.starts[step] < self.starts[self.cursor] / 2 {
+            self.pixels.fill(0);
+            self.cursor = 0;
+        }
+        self.pixels.resize(self.size.0 * self.size.1, 0);
+        let lo = step.min(self.cursor);
+        let hi = step.max(self.cursor);
+        for edges in self.starts[lo..=hi].windows(2) {
+            let mut ops = &self.words[edges[0] + 1..edges[1]];
+            while !ops.is_empty() {
+                let x = ops[0] as usize;
+                let n = ops[1] as usize;
+                for (p, d) in self.pixels[x..x + n].iter_mut().zip(&ops[2..2 + n]) {
+                    *p ^= *d;
+                }
+                ops = &ops[2 + n..];
+            }
+        }
+        self.cursor = step;
+    }
+
+    // The on-disk cache is untrusted. Check every run before allowing
+    // the same fast seek path as an in-process recording.
+    fn parse(&mut self, data: &[u8], steps: usize) -> bool {
+        let (words, tail) = data.as_chunks::<4>();
+        if !tail.is_empty() || words.len() > MAX_WORDS || steps > MAX_STEPS || steps > words.len() {
+            return false;
+        }
+        let mut starts = Vec::with_capacity(steps + 1);
+        starts.push(0);
+        let mut i = 0;
+        let read = |j: usize| u32::from_le_bytes(words[j]) as usize;
+        for _ in 0..steps {
+            if i == words.len() {
+                return false;
+            }
+            let end = i + 1 + read(i);
+            if end > words.len() {
+                return false;
+            }
+            i += 1;
+            while i < end {
+                if end - i < 2 {
+                    return false;
+                }
+                let (x, n) = (read(i), read(i + 1));
+                if n == 0 || n > end - i - 2 || x + n > self.size.0 * self.size.1 {
+                    return false;
+                }
+                i += 2 + n;
+            }
+            starts.push(i);
+        }
+        if i != words.len() {
+            return false;
+        }
+        self.words = words.iter().map(|b| u32::from_le_bytes(*b)).collect();
+        self.starts = starts;
+        self.release();
+        true
+    }
+}
+
+#[pymethods]
+impl ViewTrack {
+    #[new]
+    fn new(source: (usize, usize), size: (usize, usize)) -> PyResult<Self> {
+        let (w, h) = size;
+        check(
+            w > 0
+                && h > 0
+                && source.0 <= 32768
+                && source.1 <= 32768
+                && w <= source.0
+                && h <= source.1
+                && w * h <= 2_000_000,
+            "invalid viewport dimensions",
+        )?;
+        Ok(Self {
+            source,
+            size,
+            words: vec![],
+            starts: vec![0],
+            pixels: vec![],
+            cursor: 0,
+            scratch: vec![],
+        })
+    }
+    fn append(&mut self, py: Python<'_>, layer: &Surface, area: Bounds) -> PyResult<usize> {
+        check(
+            self.source == (layer.w, layer.h)
+                && self.cursor + 1 == self.starts.len()
+                && self.cursor < MAX_STEPS
+                && self.words.len() < MAX_WORDS,
+            "invalid recording state",
+        )?;
+        let prior = self.words.len();
+        py.allow_threads(|| self.record(layer, area));
+        check(self.words.len() <= MAX_WORDS, "viewport history too large")?;
+        Ok((self.words.len() - prior) * 4 + std::mem::size_of::<usize>())
+    }
+
+    fn release(&mut self) {
+        self.scratch = Vec::new();
+        self.pixels = Vec::new();
+        self.cursor = 0;
+    }
+    fn finish(&mut self) {
+        self.release();
+        self.words.shrink_to_fit();
+        self.starts.shrink_to_fit();
+    }
+    fn store<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        PyBytes::new_with(py, self.words.len() * 4, |bytes| {
+            py.allow_threads(|| {
+                for (b, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(&self.words) {
+                    *b = word.to_le_bytes();
+                }
+            });
+            Ok(())
+        })
+    }
+    fn restore(&mut self, py: Python<'_>, data: &[u8], steps: usize) -> PyResult<()> {
+        check(
+            py.allow_threads(|| self.parse(data, steps)),
+            "invalid preview data",
+        )
+    }
+    fn frame(&mut self, py: Python<'_>, step: usize, tile: usize) -> PyResult<Surface> {
+        check(
+            step < self.starts.len() && tile.is_power_of_two() && (16..=256).contains(&tile),
+            "invalid preview index or tile",
+        )?;
+        Ok(py.allow_threads(|| {
+            self.jump(step);
+            let (w, h) = self.size;
+            let mut out = Surface::empty(w, h, tile);
+            if step == 0 {
+                return out;
+            }
+            for (y, row) in self.pixels.chunks_exact(w).enumerate() {
+                for (i, cell) in row.chunks(tile).enumerate() {
+                    if cell.iter().all(|&v| v == 0) {
+                        continue;
+                    }
+                    let start = i * tile;
+                    out.visit((start, y, start + cell.len(), y + 1), |x, _, dst| {
+                        for (pix, src) in dst.iter_mut().zip(&row[x..]) {
+                            *pix = unpack(&src.to_le_bytes());
+                        }
+                    })
+                }
+            }
+            out
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reverse_is_exact_at_fractional_scale() {
+        let mut s = Surface::empty(101, 79, 16);
+        let mut p = ViewTrack::new((101, 79), (43, 37)).unwrap();
+        let mut expected = vec![vec![0; 43 * 37]];
+        for n in 0..71 {
+            let (x, y) = (n * 21 % 101, n * 3 % 79);
+            s.visit((x, y, x + 6, y + 7), |_, _, row| {
+                row.fill([0.4, 0.1, 0.2, 0.5])
+            });
+            p.record(&s, (x as i64, y as i64, (x + 6) as i64, (y + 7) as i64));
+            let mut pixels = vec![0; 43 * 37 * 4];
+            s.overview_into((0, 0, 101, 79), (43, 37), false, &mut pixels);
+            expected.push(
+                pixels
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|b| u32::from_le_bytes(*b))
+                    .collect(),
+            );
+        }
+        let bytes: Vec<u8> = p.words.iter().flat_map(|v| v.to_le_bytes()).collect();
+        assert!(p.parse(&bytes, 71));
+        for n in [71, 70, 2, 0, 34, 11, 64, 1, 56, 4, 50] {
+            p.jump(n);
+            assert_eq!(p.pixels, expected[n]);
+        }
+    }
+
+    #[test]
+    fn damaged_runs_cannot_escape_the_preview() {
+        let mut p = ViewTrack::new((200, 200), (10, 10)).unwrap();
+        for bad in [
+            vec![3u32, 100, 1, 7],
+            vec![300, 1, 1],
+            vec![2, 0, 1],
+            vec![1],
+            vec![0, 0],
+            vec![2, 0, 0],
+        ] {
+            let bytes: Vec<u8> = bad.iter().flat_map(|v| v.to_le_bytes()).collect();
+            assert!(!p.parse(&bytes, 1));
+        }
+    }
+}

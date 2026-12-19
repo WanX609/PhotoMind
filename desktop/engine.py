@@ -12,19 +12,22 @@ import io
 import json
 import struct
 import sys
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from contextlib import nullcontext
 from itertools import islice
 from pathlib import Path
+from threading import Event, get_ident
 
 import numpy as np
 from impasto import Canvas, ConflictError, ExportError, TechniqueBook
 from impasto.files import is_project
 from impasto.render import items
-from impasto.storage import load, read_continuation, working_copy
+from impasto.storage import ReadCache, load, read_continuation, working_copy
 from PIL import Image, ImageOps
 
 from . import toolbox
-from .playback import Timeline, branch
+from .playback import Timeline, Views, branch
+from .previews import PreviewStore
 
 # Limit a single viewport, not the native file format or the headless renderer.
 PIXELS = 16_000_000
@@ -120,9 +123,9 @@ def _fingerprint(path):
         return None
 
 
-def _from_path(path):
+def _from_path(path, *, resident=None):
     if is_project(path):
-        doc = Canvas.open(path, cache_mb=BUDGET)
+        doc = Canvas.open(path, cache_mb=BUDGET, _resident=resident)
         _dimensions(*doc.size)
         return doc
     if path.name.lower().endswith((".photomind.json", ".impasto-ui.json")):
@@ -192,6 +195,21 @@ class Session:
         self.thumbs = {}
         self.trial = None
         self.timeline = None
+        self.views = None
+        self.view_file = None
+
+    def mark_thumbnails(self):
+        self.thumbs = {
+            key: _layer_key(node)
+            for key, node in self.doc._state.nodes.items()
+            if node.children is None and not node.adjustment
+        }
+
+    def release_display(self):
+        self.timeline = None
+        if self.views:
+            self.views.release()
+        self.doc.clear_cache()
 
     @property
     def saved(self):
@@ -267,20 +285,27 @@ class Session:
             **self.info(),
         }
 
-    def display(self, box=None, *, cached=None, force=False, paint=True, parent=None):
+    def display(
+        self, box=None, *, cached=None, force=False, paint=True, parent=None, progress=None
+    ):
         doc = self.doc
         result = self.metadata(parent)
         if cached and cached["revision"] == doc.version:
-            self.thumbs = {
-                key: _layer_key(node)
-                for key, node in doc._state.nodes.items()
-                if node.children is None and not node.adjustment
-            }
+            self.mark_thumbnails()
             result["cached"] = True
             return result
         prev = self.thumbs
         if not prev and paint and box is None:
-            doc._renderer.warm_layers(doc._state.nodes[layer["id"]] for layer in result["layers"])
+            views = Views(doc._state) if Views.eligible(doc) and not doc._renderer.cache else None
+            if views:
+                views.progress = progress
+            doc._renderer.warm_layers(
+                (doc._state.nodes[layer["id"]] for layer in result["layers"]),
+                record=views.record if views else None,
+            )
+            if views and views.tracks:
+                views.progress = None
+                self.views = views
         keys = {}
         for layer in result["layers"]:
             ref = layer["id"]
@@ -293,6 +318,13 @@ class Session:
         self.thumbs = keys
         if paint:
             result.update(image=doc.image(box), box=box)
+            if (
+                self.views
+                and self.views.source is doc._state
+                and self.views.terminal is None
+                and box is None
+            ):
+                self.views.last_frame(result["image"])
         return result
 
     def edit(self, body):
@@ -494,6 +526,93 @@ class VideoJob:
             self.state = {"status": "error", "message": str(exc)[:480]}
 
 
+class OpenJob:
+    """Build a private document on the loader. Only a finished job may change owner."""
+
+    def __init__(self, path, studio):
+        self.path = path
+        self.stop = Event()
+        self.phase = "queued"
+        self.counts = {}
+        self.total = 0
+        self.preview = None
+        self.preview_sent = False
+        self.future = studio.loader.submit(self._load, studio.previews, studio.resident)
+
+    def cancel(self):
+        self.stop.set()
+        self.future.cancel()
+
+    def report(self):
+        data = {"opening": True, "phase": self.phase}
+        if self.total:
+            data["percent"] = min(99, 100 * sum(self.counts.copy().values()) // self.total)
+        if self.preview and not self.preview_sent:
+            self.preview_sent = True
+            data["image"] = self.preview
+        return data
+
+    def _check(self):
+        if self.stop.is_set():
+            raise CancelledError()
+
+    def _progress(self, key, count):
+        self._check()
+        self.counts[key] = count
+
+    def _load(self, store, resident):
+        self._check()
+        self.phase = "loading"
+        path = self.path
+        initial = _fingerprint(path)
+        if initial is None:
+            raise FileNotFoundError("工程已移动或磁盘已断开，请重新定位文件。")
+        cache = store.locate(path) if store else None
+        self._check()
+        if cache:
+            self.preview = store.current_image(cache)
+        # Never share a mutable renderer cache with the editor or the next job.
+        resident.check = self._check
+        try:
+            doc = _from_path(path, resident=resident)
+        finally:
+            resident.check = None
+            resident.layers = {}
+        self._check()
+        session = Session(doc, path)
+        if session.stamp != initial:
+            raise ConflictError("打开时工程有更新，请重新打开最新版本。")
+        if self.preview:
+            pending = store.pending
+            if pending and pending[0] == cache:
+                # Wait on the loader only. Other documents remain responsive,
+                # and cancelling the tab still releases this job immediately.
+                for _ in range(40):
+                    self._check()
+                    store.writer.join(0.05)
+                    if not store.writer.is_alive():
+                        break
+            result = store.read(cache, preview=self.preview, session=session)
+            if result:
+                session.mark_thumbnails()
+        else:
+            result = None
+        if result is None:
+            self.phase = "render"
+            self.total = (
+                sum(n.count for n in doc._state.nodes.values()) if Views.eligible(doc) else 0
+            )
+            result = session.display(progress=self._progress)
+        self._check()
+        if _fingerprint(path) != initial:
+            raise ConflictError("打开时工程有更新，请重新打开最新版本。")
+        if cache:
+            session.view_file = cache
+            if not result.get("fromCache"):
+                store.save(cache, session, result)
+        return session, result | {"name": path.stem}
+
+
 class Studio:
     """One process per app window. Document identifiers carry no filesystem authority."""
 
@@ -506,14 +625,62 @@ class Studio:
         self.active = None
         self.video = None
         self.exporting = None
+        self.opening = {}
+        self.loader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="PhotoMind open")
+        # Retain one verified document between quick closes and reopens.
+        # Its rendered tiles are always detached when the load finishes.
+        self.resident = ReadCache(budget=128 * 1024**2)
+        self.previews = PreviewStore(recovery.root.parent / "PreviewCache") if recovery else None
+
+    def _limit_memory(self):
+        # One active viewport, plus at most 144 MiB of recently used dormant
+        # stroke data. Old tabs retain their document and playback position.
+        remaining = 144 * 1024**2
+        for uid, session in reversed(self.sessions.items()):
+            if uid == self.active or not session.views:
+                continue
+            size = session.views.used + 4 * session.views.size[0] * session.views.size[1]
+            if size > remaining:
+                session.views = None
+            else:
+                remaining -= size
 
     def _activate(self, key):
         if key != self.active:
-            for uid, session in self.sessions.items():
-                if key != uid:
-                    session.timeline = None
-                    session.doc.clear_cache()
+            previous = self.sessions.get(self.active)
+            if previous:
+                previous.release_display()
             self.active = key
+            if key in self.sessions:
+                self.sessions[key] = self.sessions.pop(key)
+            self._limit_memory()
+
+    def _open_poll(self, key, has_preview):
+        job = self.opening.get(key)
+        if not job:
+            raise ValueError("打开已取消")
+        if not job.future.done():
+            return job.report()
+        del self.opening[key]
+        session, result = job.future.result()
+        # The single writer changes here. No loader or other worker touches
+        # this document once its Future has completed.
+        session.doc._owner = get_ident()
+        if _fingerprint(job.path) != session.stamp:
+            raise ConflictError("打开时工程有更新，请重新打开最新版本。")
+        self.sessions[key] = session
+        if (
+            has_preview
+            and job.preview_sent
+            and result.get("fromCache")
+            and result.get("image") is job.preview
+        ):
+            result.pop("image")
+            result["previewReady"] = True
+        if self.active != key:
+            session.release_display()
+            self._limit_memory()
+        return result
 
     def _register(self, key, doc, path=None, sample=None, preview=None):
         session = Session(doc, path)
@@ -567,6 +734,19 @@ class Studio:
     def _request(self, cmd, key, body=None, path=None):
         body = body or {}
         s = self.sessions.get(key)
+        if cmd == "openStart":
+            path = Path(path).resolve()
+            if key in self.opening or s or not is_project(path):
+                raise ValueError("请使用新标签打开原生工程")
+            if len(self.opening) >= 12:
+                raise ValueError("请等待当前工程加载完成后再试。")
+            self._activate(key)
+            self.opening[key] = OpenJob(path, self)
+            return {"opening": True, "path": str(path), "name": path.stem}
+        if cmd == "openPoll":
+            return self._open_poll(key, body.get("previewReceived") is True)
+        if key in self.opening and cmd != "close":
+            raise ValueError("正在打开工程")
         if cmd == "recoveryReady":
             if not s or not s.awaiting_recovery:
                 raise ValueError("恢复记录无效")
@@ -633,6 +813,8 @@ class Studio:
                     self.recovery.release(uid)
             return {}
         if cmd == "close":
+            if job := self.opening.pop(key, None):
+                job.cancel()
             if self.video and self.video.key == key and self.video.worker.is_alive():
                 raise ValueError("请先取消视频导出，或等待导出完成")
             if s:
@@ -716,6 +898,8 @@ class Studio:
             return {}
         if cmd == "endReplay":
             s.timeline = None
+            if s.views:
+                s.views.release()
             return {}
         if body.get("base") != s.doc.version:
             raise ConflictError("当前工程已变化，操作已停止")
@@ -815,6 +999,19 @@ class Studio:
                 **options,
             )
             return {"file": dest.name}
+        if (
+            cmd in ("frame", "historyFrame")
+            and body.get("viewport") is True
+            and not s.views
+            and self.previews
+            and s.view_file
+            and s.doc.version == s.initial
+        ):
+            # A discarded acceleration index may be rebuilt from a disposable
+            # file. The actual document and its editor pixels stay untouched.
+            self.previews.read(s.view_file, session=s)
+            if not s.views:
+                s.view_file = None
         if cmd == "timeline":
             s.timeline = Timeline(s.doc)
             return {
@@ -832,7 +1029,10 @@ class Studio:
                 s.timeline = Timeline(s.doc)
             if not s.timeline or s.timeline.revision != s.doc.version:
                 raise ConflictError("回放已关闭，请重新打开")
-            label, image = s.timeline.frame(body["index"])
+            if s.views and body.get("viewport") is True:
+                label, image = s.views.frame(s.timeline, body["index"])
+            else:
+                label, image = s.timeline.frame(body["index"])
             return {
                 "label": label,
                 "image": image,
@@ -842,6 +1042,10 @@ class Studio:
         if cmd == "versionPage":
             return s.version_page(body)
         if cmd == "historyFrame":
+            if s.views and body.get("viewport") is True:
+                state = s.doc._history[body["revision"]].state
+                if s.views.supports(state):
+                    return {"image": s.views.render(state)}
             return {"image": s.doc.image(revision=body["revision"], max_side=1152)}
         raise ValueError("未知的编辑请求")
 
@@ -897,6 +1101,9 @@ def run():
             write_reply(sys.stdout.buffer, result)
             del result
     finally:
+        for job in app.opening.values():
+            job.cancel()
+        app.loader.shutdown(wait=False, cancel_futures=True)
         if app.video:
             app.video.stop.set()
         if app.exporting:

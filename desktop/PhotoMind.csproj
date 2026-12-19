@@ -19,6 +19,7 @@
   <ItemGroup>
     <EmbeddedResource Include="smoke.js" />
     <EmbeddedResource Include="workspace-smoke.js" />
+    <EmbeddedResource Include="performance-smoke.js" />
     <EmbeddedResource Include="live-smoke.js" />
     <EmbeddedResource Include="creation-smoke.js" />
     <PackageReference Include="Velopack" Version="1.2.161" />

@@ -25,6 +25,12 @@ try {
     if (-not (Test-Path -LiteralPath $env:PYO3_PYTHON)) {
         throw 'Create .venv and install the dev extra as described in docs/START.md.'
     }
+    # PyO3's test executable links to the base interpreter DLL on Windows.
+    # venv/Scripts holds the launcher only.
+    if ($env:OS -eq 'Windows_NT') {
+        $basePython = & $env:PYO3_PYTHON -c 'import sys; print(sys.base_prefix)'
+        $env:PATH = "$bin;$basePython;$env:PATH"
+    }
     $env:PYTHONUTF8 = '1'
     $env:IMPASTO_LIVE = '0'
     if ($Offline) {

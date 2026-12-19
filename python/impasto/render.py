@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Iterable
-from itertools import chain, groupby
+from itertools import chain, groupby, islice
 from operator import attrgetter
 
 import numpy as np
@@ -256,7 +256,7 @@ class Renderer:
         self._paint(s, items(blocks))
         return s
 
-    def warm_layers(self, nodes):
+    def warm_layers(self, nodes, *, record=None):
         """Prepare independent cold layers, leaving the stack and masks in draw()."""
         if not self.parallel or self.cache or self.composite is not None:
             return
@@ -264,17 +264,19 @@ class Renderer:
         tiles = ((w + tile - 1) // tile) * ((h + tile - 1) // tile)
         # Reserve for worst-case fully painted layers, not their current sparse area.
         capacity = int(self.budget // (tiles * tile**2 * 16))
-        if capacity < 2:
+        if capacity < 2 and record is None:
             return
         layers = [n for n in nodes if n.blocks and not n.adjustment and n.children is None]
-        if len(layers) < 2 or sum(n.count for n in layers) < 512:
+        if not layers or (
+            record is None and (len(layers) < 2 or sum(n.count for n in layers) < 512)
+        ):
             return
 
         import os
         from concurrent.futures import ThreadPoolExecutor
 
-        workers = min(4, os.cpu_count() or 1, capacity, len(layers))
-        if workers < 2:
+        workers = min(4, os.cpu_count() or 1, max(1, capacity), len(layers))
+        if workers < 2 and record is None:
             return
 
         def cost(node):
@@ -286,17 +288,29 @@ class Renderer:
             # local until the whole layer has rendered successfully.
             worker = Renderer(*self.size, parallel=True, cache_mb=0)
             blocks = tuple(node.blocks)
-            surface = worker._redraw(None, blocks)
+            surface = record(worker, node) if record else worker._redraw(None, blocks)
             return node.id, (blocks, surface), worker.stats
 
-        # Only warm the next layers in display order. A large layer far down
-        # the stack could be evicted before its first use on a small budget.
-        heavy = sorted(layers[:capacity], key=cost, reverse=True)
+        # Without a consumer only warm what can fit in the cache. A recorder
+        # consumes each native layer once during that same paint pass. Never
+        # retain a Future (and its surface) for every layer of a large canvas.
+        from concurrent.futures import FIRST_COMPLETED, wait
+
+        heavy = iter(sorted(layers if record else layers[:capacity], key=cost, reverse=True))
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            for key, entry, stats in pool.map(prepare, heavy):
-                self.cache[key] = entry
-                for name, value in stats.items():
-                    self.stats[name] += value
+            running = {pool.submit(prepare, node) for node in islice(heavy, workers)}
+            while running:
+                completed, running = wait(running, return_when=FIRST_COMPLETED)
+                while completed:
+                    key, entry, stats = completed.pop().result()
+                    self.cache[key] = entry
+                    while self.cache and self.cached_bytes > self.budget:
+                        self.cache.popitem(last=False)
+                    for name, value in stats.items():
+                        self.stats[name] += value
+                    node = next(heavy, None)
+                    if node is not None:
+                        running.add(pool.submit(prepare, node))
 
     def layer(self, node, window=None):
         blocks = tuple(node.blocks)

@@ -203,7 +203,9 @@ class Timeline:
                         )
                     )
             prev = entry.state
-        self.elapsed_us = latest_stamp - first_stamp if valid_clock and first_stamp is not None else 0
+        self.elapsed_us = (
+            latest_stamp - first_stamp if valid_clock and first_stamp is not None else 0
+        )
 
     def _prepare(self, pos, step, state):
         """Keep one earlier raw surface. Wet brushes must see the original incoming paint."""
@@ -275,6 +277,21 @@ class Timeline:
         state, last = piece.at(step)
         return pos, step, state, last
 
+    @staticmethod
+    def mark_label(last):
+        return (
+            {
+                "stroke": "笔触",
+                "polygon": "形状",
+                "gradient": "渐变",
+                "raster": "图像",
+                "filter": "滤镜",
+                "shade": "明暗",
+            }.get(last.kind, "编辑")
+            if last
+            else "编辑"
+        )
+
     def frame(self, index, max_side=1152):
         if type(index) is not int or not 0 <= index <= self.count:
             raise ValueError("回放位置超出范围")
@@ -290,16 +307,7 @@ class Timeline:
             label = "起稿"
         else:
             pos, step, state, last = self.position(index)
-            label = "编辑"
-            if last:
-                label = {
-                    "stroke": "笔触",
-                    "polygon": "形状",
-                    "gradient": "渐变",
-                    "raster": "图像",
-                    "filter": "滤镜",
-                    "shade": "明暗",
-                }.get(last.kind, "编辑")
+            label = self.mark_label(last)
             extent = state.size
             if self.renderer.size[:2] != extent:
                 self.renderer = self.renderer.for_size(extent)

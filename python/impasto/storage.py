@@ -175,6 +175,7 @@ class ReadCache:
 
     def __init__(self, budget=96 * 1024**2):
         self.budget = budget
+        self.check = None
         self.identity = None
         self.objects = {}
         self.layers = {}
@@ -206,6 +207,7 @@ class _Reader:
         self.extents = set()
         self.frames = {}
         self.cache = {}
+        self.check = resident.check if resident else None
         self.prior = resident.objects if resident else {}
         self.remaining = resident.budget if resident else 0
         self.verified = {} if self.remaining else None
@@ -226,6 +228,8 @@ class _Reader:
         # underlying byte assets shared when identical blocks span sizes.
         cache_key = idx if kind in ("asset", "brush") else (kind, key, self.size)
         if cache_key not in self.cache:
+            if self.check and kind == "page":
+                self.check()
             if kind == "page" or (self.verified is not None and kind in ("brush", "asset")):
                 self.cache[cache_key] = self._verified(idx, decode)
             else:

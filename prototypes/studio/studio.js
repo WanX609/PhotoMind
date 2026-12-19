@@ -238,6 +238,7 @@ function activate(p){
  document.title=p.name+' · PhotoMind'
  if(p.kind==='settings')settingsPage()
  else if(p.kind==='directory')projectDirectory(p)
+ else if(p.openingView)p.openingView.show()
  else if(p.live)liveUI.mount(p)
  else if(p.layers){
   editor()
@@ -254,6 +255,7 @@ function closeTab(id,force=false){
  const pos=tabs.findIndex(p=>p.id===+id),p=tabs[pos]
  if(!p||p.main||p.kind==='directory')return
  if(p.sleeping){desktop.workspace.close(p);return}
+ if(p.openingView){p.openingView.cancel();return}
  if(p.live)liveUI.stop(p)
  if(p.native)return desktop.close(p,force)
  if(dirty(p)&&!force)return modal('关闭「'+p.name+'」？','<p>未保存的编辑会丢失。你可以先导出 PNG 或下载分层草稿。</p>',ok('discard:'+id,'直接关闭'))
@@ -514,11 +516,19 @@ function replay(preferEdits=false,original=replays[current.sample]){
  <i class="line"></i><button id="endReplay" title="退出回放  Esc">${icon('close',16)}退出</button></div>`
  document.body.append(player)
  const stage=$('.workspace'),canvas=player.querySelector('canvas'),toggle=$('#toggleReplay'),seek=$('#seek'),track=$('#track'),rate=$('#rate')
- const resize=new ResizeObserver(()=>{
+ // Size the overlay before the restored loupe starts observing its canvas.
+ // Further resizes must run outside the observer delivery cycle.
+ let layoutFrame
+ function placePlayer(){
   const r=stage.getBoundingClientRect()
   // On small windows the modal can use the space normally reserved for the panels.
   const area=r.width<560?stage.parentElement.getBoundingClientRect():r
   place(player,area.x,r.y,area.width,r.height)
+ }
+ placePlayer()
+ const resize=new ResizeObserver(()=>{
+  cancelAnimationFrame(layoutFrame)
+  layoutFrame=requestAnimationFrame(placePlayer)
  })
  resize.observe(stage)
  const showMark=original&&(original.native?desktop.showMark(p,canvas):original.external?desktop.galleryPlayer(original,canvas):markPlayer(original,canvas))
@@ -659,7 +669,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
   player.onclose=null
   player.close()
   globalThis.photoMindTracker?.clear(canvas.parentElement)
-  pause();token++;resize.disconnect();player.remove();showMark?.dispose?.()
+  pause();token++;resize.disconnect();cancelAnimationFrame(layoutFrame);player.remove();showMark?.dispose?.()
   if(!p.replayPosition?.preview)canvas.width=canvas.height=1
   else canvas.remove()
   lockReplayTools(false)
@@ -1694,7 +1704,7 @@ document.addEventListener('keydown',e=>{
   if(pop.matches(':popover-open')){
    const view=!!pop.querySelector('.brushMenu,#sizeSlider')
    closeMenu();if(view)$('#viewport')?.focus({preventScroll:true})
-  }else if(current.kind==='settings')closeTab(current.id)
+  }else if(current.kind==='settings'||current.openingView)closeTab(current.id)
   else if(current.layers){
    if(current.panel)run('cancelTrial')
    else if(e.target.id==='cmd')$('#viewport').focus({preventScroll:true})

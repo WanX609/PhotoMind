@@ -1,5 +1,6 @@
 """Measure native editor work separately from browser launch and file selection."""
 
+import argparse
 import json
 import os
 import sys
@@ -13,7 +14,7 @@ from desktop.engine import Session, _from_path
 from desktop.playback import Timeline
 
 
-def measure(path):
+def measure(path, *, exact=False):
     stamps = {}
 
     def timed(label, fn):
@@ -26,13 +27,32 @@ def measure(path):
     sess = Session(doc, path)
     timed("display", sess.display)
     timeline = timed("timeline", lambda: Timeline(doc))
+    frame = (
+        timeline.frame
+        if exact or not sess.views
+        else lambda index: sess.views.frame(timeline, index)
+    )
     for i, fraction in enumerate((0, 0.1, 0.6, 0.9, 0.3, 0.55, 0.551, 0.552, 0.553, 1)):
-        timed(
-            f"seek{i}", lambda fraction=fraction: timeline.frame(round(timeline.count * fraction))
-        )
-    print(json.dumps({"size": doc.size, "marks": timeline.marks, "ms": stamps}), flush=True)
+        timed(f"seek{i}", lambda fraction=fraction: frame(round(timeline.count * fraction)))
+    print(
+        json.dumps(
+            {
+                "size": doc.size,
+                "marks": timeline.marks,
+                "tracked": len(sess.views.tracks) if sess.views and not exact else 0,
+                "ms": stamps,
+            }
+        ),
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
-    for arg in sys.argv[1:]:
-        measure(Path(arg))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("projects", type=Path, nargs="+")
+    parser.add_argument(
+        "--exact", action="store_true", help="Repaint each frame at full resolution"
+    )
+    args = parser.parse_args()
+    for path in args.projects:
+        measure(path, exact=args.exact)

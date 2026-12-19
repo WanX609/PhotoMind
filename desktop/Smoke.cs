@@ -120,6 +120,7 @@ internal sealed partial class MainForm
                 await Web.ExecuteScriptAsync("window.__collaboration=true");
             bool paintingTest=ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out _);
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
+                Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1"?"PhotoMind.performance-smoke.js":
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1"?"PhotoMind.workspace-smoke.js":
                 paintingTest?"PhotoMind.creation-smoke.js":watch?"PhotoMind.live-smoke.js":"PhotoMind.smoke.js");
             using var reader=new StreamReader(stream!);

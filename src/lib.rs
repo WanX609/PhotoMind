@@ -1,6 +1,7 @@
 mod brush;
 mod color;
 mod observe;
+mod preview;
 mod region;
 mod surface;
 
@@ -390,6 +391,7 @@ impl Surface {
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Surface>()?;
+    m.add_class::<preview::ViewTrack>()?;
     m.add_function(wrap_pyfunction!(intersections, m)?)?;
     m.add("ENGINE_VERSION", 1)?;
     Ok(())

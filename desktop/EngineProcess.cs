@@ -101,7 +101,7 @@ internal sealed class EngineProcess(string workspace, string recovery, Func<ulon
         if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
         {
             if (cmd=="close") active.Remove(doc);
-            if (cmd is "new" or "open" or "recover" or "recoverAgent" or "sample" or "copyRegion" or "versionCopy" or "paste") active.Add(doc);
+            if (cmd is "new" or "openStart" or "open" or "recover" or "recoverAgent" or "sample" or "copyRegion" or "versionCopy" or "paste") active.Add(doc);
         }
         return response;
     }

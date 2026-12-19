@@ -99,6 +99,7 @@ globalThis.photoMind=(()=>{
   pendingOps.add(op)
   let note=null
   const delay=setTimeout(()=>{
+   if(!label||typeof label==='function'&&!(label=label()))return
    note=document.createElement('div');note.className='progressNote'
    note.setAttribute('role','status');note.textContent=label
    document.body.append(note);busyCount++
@@ -255,7 +256,9 @@ globalThis.photoMind=(()=>{
     ink:[],pending:0,queue:Promise.resolve(),sample:options.sample,cmd:options.brief||'',brief:options.brief||''}
   p.name=options.title
   opening++
-  let preview
+  const background=['recentOpen','open','initial','drop'].includes(cmd)
+  const begin=path=>createOpeningTab(p,path,owner,options,{send,releaseFrame,open})
+  let preview,stage
   try{
    // Freeze the displayed revision: the watcher keeps receiving new pixels.
    const live=options.preview
@@ -263,14 +266,22 @@ globalThis.photoMind=(()=>{
     preview=surface(live.width,live.height,live)
     body={...body,preview:options.revision}
    }
-   const data=await during('正在打开画布…',async()=>{
-    const result=await send(cmd,p,body,options.file)
-    if(!result)return null
-    const prior=result.path&&tabs.find(q=>q.path?.toLowerCase()===result.path.toLowerCase())
+   if(background&&options.path&&/\.(photomind|impasto)$/i.test(options.path))stage=begin(options.path)
+   const data=await during(()=>stage?null:'正在打开画布…',async()=>{
+    if(p.closed)return null
+    let result=await send(cmd,p,background?{...body,backgroundOpen:true}:body,options.file)
+    if(!result||p.closed){releaseFrame(result?.image);return null}
+    const prior=result.path&&tabs.find(q=>q!==stage?.tab&&q.path?.toLowerCase()===result.path.toLowerCase())
     if(prior&&prior!==options.sleeping){
-     await send('close',p)
+     if(stage)stage.tab.openingView.cancel()
+     else await send('close',p)
      if(prior.sleeping)await workspace.wake(prior);else activate(prior)
      return null
+    }
+    if(result.opening){
+     stage??=begin(result.path)
+     result=await stage.load()
+     if(!result||p.closed)return null
     }
     p.name=options.title||result.name||'未命名工程'
     p.loading=!!result.loading
@@ -283,17 +294,19 @@ globalThis.photoMind=(()=>{
     if(cmd==='recoveryOpen')await send('recoveryReady',p,{id:body.id})
     return result
    })
-   if(!data)return
+   if(!data||p.closed)return
    p.cover=options.sample!=null?samples[options.sample].thumb:''
    views.restore(p)
-   const index=tabs.indexOf(options.sleeping)
+   const place=stage?.tab||options.sleeping
+   const index=tabs.indexOf(place)
+   stage?.done(p.frame)
    if(index>=0){
-    p.returnTo=options.sleeping.returnTo||owner.id
+    p.returnTo=place.returnTo||owner.id
     tabs.splice(index,1,p)
    }else tabs.push(p)
    // Synchronize before any queued native edit. Other tabs stay interactive.
    if(p.loading)p.queue=loadOriginal(p)
-   if(current===owner||!tabs.includes(owner)){pane='layers';activate(p)}
+   if(stage?current===place:current===owner||!tabs.includes(owner)){pane='layers';activate(p)}
    thumbnail(p);renderHead()
    if(p.path){rememberPreview(p);updateRecent().catch(printError)}
    if(data.cached)send('warm',p).catch(printError)
@@ -301,7 +314,11 @@ globalThis.photoMind=(()=>{
    else if(p.cmd)toast('指令已保留，可在画布下方发送。')
    return p
   }catch(e){
-   if(!tabs.includes(p))send('close',p,{failedOpen:cmd==='recoveryOpen'}).catch(()=>{})
+   if(p.closed)return
+   if(!tabs.includes(p)){
+    send('close',p,{failedOpen:cmd==='recoveryOpen'}).catch(()=>{})
+    if(stage){stage.fail(e);return}
+   }
    printError(e)
   }finally{
    if(preview!==p.frame)releaseFrame(preview)
@@ -770,8 +787,8 @@ globalThis.photoMind=(()=>{
   seek.dispose=()=>{request?.resolve();request=null;worker.terminate()}
   return seek
  }
- const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index,resume:true},valid)
- const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision},valid)
+ const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index,resume:true,viewport:true},valid)
+ const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision,viewport:!!c.closest('#replay')},valid)
  function status(p){
   if(p.writer)return `<button data-act="follow:${p.writer}" title="切换到实时画布">${icon('lock',13)}已锁定</button>`
   if(p.loading)return '预览 · 正在载入原图和图层…'

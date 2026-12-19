@@ -6,7 +6,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
  let started=false,restore=false,keyName='',last='',timer
  const keyOf=p=>p?.path?.toLowerCase()
  const moveable=p=>p&&!p.main&&p.kind!=='directory'
- const livePath=p=>(p.native||p.sleeping)&&p.path&&!p.unlisted
+ const livePath=p=>(p.native||p.sleeping||p.openingView)&&p.path&&!p.unlisted
  function persist(){
   clearTimeout(timer)
   if(!started)return
@@ -98,7 +98,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
   if(!p)return true
   if(a==='saveTab')desktop.saveProject(p)
   if(a==='showTab'){
-   const job=p.sleeping?send('library',null,{action:'folder',path:p.path}):send('projectFolder',p)
+   const job=p.sleeping||p.openingView?send('library',null,{action:'folder',path:p.path}):send('projectFolder',p)
    job.catch(e=>toast(e.message))
   }
   if(a==='pathTab'){
@@ -122,6 +122,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    if(!p)continue
    node.draggable=moveable(p)
    if(p.path)node.title=p.path
+   if(p.openingView)node.classList.add('opening')
    if(p.sleeping){
     node.classList.add('sleeping')
     if(p.opening)node.classList.add('opening')

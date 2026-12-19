@@ -1,0 +1,150 @@
+// Only run on the isolated, locally copied projects from check_performance.py.
+(async()=>{
+ const log={ok:false,projects:[],errors:[]}
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+ const assert=(condition,why)=>{if(!condition)throw Error(why)}
+ const now=()=>performance.now()
+ const ms=t=>+(now()-t).toFixed(1)
+ const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ const wait=async(cond,why,timeout=46000)=>{
+  const t=now()
+  while(!cond()){if(ms(t)>timeout)throw Error('timeout '+why+' '+$('#openingStatus')?.textContent);await delay(6)}
+ }
+ const change=(sel,v,type='change')=>{
+  const el=$(sel);el.value=v
+  assert(el.value===String(v),'value '+sel+' '+v)
+  el.dispatchEvent(new Event(type,{bubbles:true}))
+ }
+ const clickTab=id=>head.querySelector('[data-tab="'+id+'"] span').click()
+ const shown=(track,step)=>$('#replay output')?.dataset.step===String(step)&&$('#replay output').dataset.track===track
+ const seek=async(f,track='original')=>{
+  const i=Math.round(+$('#seek').max*f),t=now()
+  change('#seek',i,'input')
+  await wait(()=>shown(track,i),'frame '+i)
+  const received=ms(t)
+  await paint()
+  return [received,ms(t)]
+ }
+ const identity=()=>{
+  const c=$('#replay canvas'),w=c.width,h=c.height
+  const miniature=surface(60,40,c)
+  return [w,h,miniature.toDataURL()].join('.')
+ }
+ window.addEventListener('error',e=>log.errors.push(e.message))
+ window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
+ try{
+  await wait(()=>desktop.enginePath()&&desktop.recents().some(r=>r.title==='test-0'),'gallery')
+  const home=current,rows=desktop.recents().filter(r=>/^test-\d+$/.test(r.title)).sort((a,b)=>a.title.localeCompare(b.title))
+  assert(rows.length,'no projects')
+  await paint()
+  log.initial=await desktop.send('measure')
+  for(const row of rows){
+   const record={file:row.title}
+   log.projects.push(record)
+   const open=()=>desktop.open('recentOpen',{path:row.path},{path:row.path})
+   const abort=open()
+   assert(current.openingView,'no loading tab')
+   const hold=current
+   await delay(50)
+   $('#cancelOpen').click()
+   await abort
+   assert(!tabs.includes(hold)&&current===home&&!dirty(home),'cancel left a tab')
+   const t=now()
+   const load=open(),slot=current
+   await paint()
+   record.shell=ms(t)
+   if(row.cover){
+    await wait(()=>$('#openingStage img')?.naturalWidth||$('#openingStage canvas')||current.native,'preview')
+    await paint()
+    record.cover=ms(t)
+   }
+   if(current.openingView){
+    const before=now()
+    clickTab(home.id)
+    await paint()
+    assert(current===home&&!page.inert,'tab locked during open')
+    record.switchDuringOpen=ms(before)
+    clickTab(slot.id)
+    if(row===rows[0])await desktop.send('capture',null,{name:'opening-preview'})
+   }
+   const p=await load
+   assert(current===p&&p?.native&&$('#art')&&p.history.length>1,'incomplete project '+$('#openingStatus')?.textContent)
+   await paint()
+   record.open=ms(t)
+   record.size=[p.w,p.h]
+   record.afterOpen=await desktop.send('measure')
+   let start=now()
+   await desktop.play(p)
+   await wait(()=>$('#replay[open]')&&$('#seek').max>0,'timeline')
+   record.timeline=ms(start)
+   record.count=+$('#seek').max
+   record.seeks=[]
+   for(const f of [0,.1,.6,.9,.3,.55,.551,.552,.553,1])record.seeks.push(await seek(f))
+   const finalFrame=identity()
+   start=now()
+   for(const f of [.85,.3,.2,.62,.68,.31,.54])change('#seek',Math.round(f*record.count),'input')
+   const finish=+$('#seek').value
+   await wait(()=>shown('original',finish),'coalesced seek')
+   await paint()
+   record.drag=ms(start)
+   const before=identity()
+   assert(before!==finalFrame,'scrub did not change pixels')
+   for(const r of ['30','120','auto']){
+    change('#rate',r)
+    assert(+$('#seek').value===finish,'rate reset timeline')
+   }
+   start=now()
+   clickTab(home.id)
+   assert(current===home&&!page.inert,'blocked by player')
+   clickTab(p.id)
+   await wait(()=>shown('original',finish),'position on tab return')
+   await paint()
+   record.roundTrip=ms(start)
+   assert($('#rate').value==='auto'&&identity()===before,'lost pixels on return')
+   start=now()
+   change('#track','edits')
+   await seek(.6,'edits')
+   record.history=ms(start)
+   clickTab(home.id);clickTab(p.id)
+   await wait(()=>shown('edits',Math.round(+$('#seek').max*.6)),'lost history position')
+   start=now()
+   change('#track','original')
+   await wait(()=>shown('original',finish),'lost stroke position')
+   await paint()
+   record.backToStrokes=ms(start)
+   $('#toggleReplay').click()
+   await wait(()=>+$('#replay output').dataset.step>finish,'auto playback',6000)
+   await delay(630)
+   $('#toggleReplay').click()
+   record.played=+$('#replay output').dataset.step-finish
+   $('#endReplay').click()
+   await wait(()=>!$('#replay')&&!page.inert,'release')
+   assert(!dirty(p),'replay changed project')
+   const info=await desktop.send('support',null,{action:'info'})
+   record.cacheMiB=Math.round(info.bytes/1048576)
+   closeTab(p.id)
+   await wait(()=>current.main,'close project')
+   start=now()
+   const reopen=open()
+   await wait(()=>$('#openingStage canvas')||current.native,'warm preview')
+   await paint()
+   record.warmPreview=ms(start)
+   const warm=await reopen
+   await paint()
+   record.warmOpen=ms(start)
+   assert(warm?.revision===p.revision&&warm?.native&&current===warm,'wrong version reopened')
+   await desktop.play(warm)
+   record.warmSeek=await seek(.54)
+   assert(identity()===before,'disk cache changed displayed pixels')
+   $('#endReplay').click()
+   await wait(()=>!$('#replay'),'release warm')
+   record.afterReplay=await desktop.send('measure')
+   closeTab(warm.id)
+  }
+  await delay(2500)
+  log.end=await desktop.send('measure')
+  assert(!log.errors.length,'script errors')
+  log.ok=true
+ }catch(e){log.error=String(e);log.stack=e.stack}
+ finally{window.__report=log}
+})()
