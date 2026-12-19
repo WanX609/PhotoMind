@@ -619,6 +619,19 @@ class Studio:
             if cmd == "videoCancel":
                 self.video.stop.set()
             return self.video.state
+        if cmd == "discardAll":
+            # Validate the entire group before retiring a single checkpoint. If a
+            # canvas changed, all sessions and their rescue copies stay usable.
+            targets = body["documents"]
+            keys = {item["id"] for item in targets}
+            for item in targets:
+                session = self.sessions.get(item["id"])
+                if not session or session.doc.version != item["revision"] or session.trial:
+                    raise ConflictError("画布有新的修改，请重新检查。")
+            if self.recovery:
+                for uid in keys:
+                    self.recovery.release(uid)
+            return {}
         if cmd == "close":
             if self.video and self.video.key == key and self.video.worker.is_alive():
                 raise ValueError("请先取消视频导出，或等待导出完成")

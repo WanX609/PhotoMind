@@ -32,7 +32,17 @@ const presets={
 const sizes=Object.values(presets)
 function canvasSize(p){return p.customSize||sizes[p.ratio||0]}
 const blend={'source-over':'正常',multiply:'正片叠底',screen:'滤色',overlay:'叠加',darken:'变暗',lighten:'变亮',difference:'差值'}
-function toast(t){let el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3000)}
+function toast(t){
+ const el=$('#toast')
+ const hide=()=>{
+  const selection=getSelection()
+  if(!selection?.isCollapsed&&el.contains(selection?.anchorNode)){toastTimer=setTimeout(hide,1200);return}
+  if(!el.matches(':hover'))el.hidden=true
+ }
+ const defer=()=>{clearTimeout(toastTimer);toastTimer=setTimeout(hide,Math.min(9500,Math.max(3000,t.length*105)))}
+ el.textContent=t;el.hidden=false;el.onpointerleave=defer
+ defer()
+}
 function menu(el,html,right=false){
  if(pop.matches(':popover-open'))pop.hidePopover()
  pop.innerHTML=html
@@ -111,7 +121,7 @@ function visualSettings(modes){
   (desktop?'<h3>实时绘画</h3>'+
    `<div class="prefrow visual"><div>观看模式<small id="liveHint">${liveHints[liveMode()]}</small></div>
     ${select('prefLiveMode','观看模式',liveModes,liveMode())}</div>`+
-   `<label class="prefrow" title="实时绘画和逐笔回放时放大当前落笔区域。关闭后停止跟踪。">跟笔放大镜<input type="checkbox" id="prefFollow" ${read('followDetail','1')!=='0'?'checked':''}></label>`:'')
+   `<label class="prefrow" title="实时绘画和逐笔回放时放大当前落笔区域。关闭后停止跟踪。">跟笔放大镜<input type="checkbox" id="prefFollow" ${read('followDetail','1')!=='0'?'checked':''}></label><div class="uiReset"><button id="liveReset">恢复默认</button></div>`:'')
 }
 function bindVisualSettings(){
  const refresh=()=>{applyPalette();settingsPage()}
@@ -121,6 +131,11 @@ function bindVisualSettings(){
    $('#liveHint').textContent=liveHints[e.target.value]
   }
   $('#prefFollow').onchange=e=>photoMindTracker.toggle(e.target.checked)
+  $('#liveReset').onclick=()=>{save('liveMode','natural');photoMindTracker.toggle(true);settingsPage()}
+ }
+ $('#panelReset').onclick=()=>{
+  hideBar=false;showSide=innerWidth>740
+  save('hideBar',false);save('showSide',showSide);settingsPage()
  }
  $('#uiPreset').onchange=e=>{
   save(paletteKey(),palettes[e.target.value][document.documentElement.dataset.theme]);refresh()
@@ -208,6 +223,7 @@ function lockReplayTools(locked){
 function activate(p){
  if(p.sleeping){desktop.workspace.wake(p);return}
  if(current===p&&$('#replay[open]'))return
+ if(current!==p){clearTimeout(toastTimer);$('#toast').hidden=true}
  if(current?.live&&p!==current)liveUI.leaving(current)
  if(current?.kind==='directory')current.scroll=$('.projectScroll')?.scrollTop||0
  coverObserver?.disconnect()
@@ -1213,7 +1229,8 @@ function settingsPage(){
  if(tab==='appearance'){
   content=`${visualSettings(modes)}
    <h3>编辑器</h3><label class="prefrow">显示画布指令栏<input type="checkbox" id="prefBar" ${!hideBar?'checked':''}></label>
-   <label class="prefrow">显示属性与图层<input type="checkbox" id="prefSide" ${showSide?'checked':''}></label>`
+   <label class="prefrow">显示属性与图层<input type="checkbox" id="prefSide" ${showSide?'checked':''}></label>
+   <div class="uiReset"><button id="panelReset">恢复默认</button></div>`
  }else if(tab==='agents'){
   const project=tabs.find(x=>x.id===p.returnTo)
   const client=provider==='Codex'?'codex':'json'
@@ -1230,7 +1247,7 @@ function settingsPage(){
    <div class="configTitle row"><h3>${method==='cli'?'PowerShell':desktop&&client==='codex'?'TOML':'JSON'}</h3>
     <i class="spacer"></i><button class="chip" data-act="copyConfig">${icon('copy',15)}复制</button></div>
    <textarea id="config" class="field" readonly aria-label="接入说明">${esc(method==='cli'?cli:config)}</textarea>
-   `
+   <div class="uiReset"><button id="connectionReset" title="重置首选 Agent 和接入方式，保留模型及 API 配置">恢复默认</button></div>`
  }else if(tab==='api'){
   content='<section id="apiList"></section>'
  }else if(tab==='workspace'){
@@ -1261,10 +1278,14 @@ function settingsPage(){
  <section class="prefBody"><div class="prefContent"><div class="prefTitle row"><h2>${pages[tab][1]}</h2>
  ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>${content}</div></section></div>`
  const search=$('#findSetting')
- const words={workspace:'启动 恢复 窗口 标签页 重新打开 缓存 清理 诊断 日志 反馈 版本 空间 存储',appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',locations:'作品文件夹 工程目录 默认位置 默认路径 存储位置 新建工程 导出路径 图片 视频 交付 PNG PSD MP4 folder location',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',plugins:'人机协作 下载 扩展 安装 停用 移除 更新 插件 交接',updates:'关于 版本 检查 更新 安装 下载'}
+ const words={workspace:'启动 恢复 窗口 标签页 重新打开 缓存 清理 诊断 日志 反馈 版本 空间 存储 预览 cache logs tabs startup feedback',appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',locations:'作品文件夹 工程目录 默认位置 默认路径 存储位置 新建工程 导出路径 图片 视频 交付 PNG PSD MP4 folder location',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',plugins:'人机协作 下载 扩展 安装 停用 移除 更新 插件 交接',updates:'关于 版本 检查 更新 安装 下载'}
  search.oninput=()=>{
   const buttons=$$('.prefLayout nav [data-act^="section:"]')
-  for(const b of buttons)b.hidden=!(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase().includes(search.value.trim().toLowerCase())
+  const parts=search.value.trim().toLowerCase().split(/\s+/)
+  for(const b of buttons){
+   const text=(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase()
+   b.hidden=parts.some(word=>!text.includes(word))
+  }
   $('#noSetting').hidden=buttons.some(b=>!b.hidden)
  }
  search.onkeydown=e=>{
@@ -1273,6 +1294,7 @@ function settingsPage(){
  }
  if(tab==='agents'){
   $('#prefAgent').onchange=e=>chooseProvider(e.target.value)
+  $('#connectionReset').onclick=()=>{method='cli';save('method',method);chooseProvider('')}
   $('#prefMethod').onchange=e=>{method=e.target.value;save('method',method);settingsPage()}
  }
  if(tab==='api'){
@@ -1664,6 +1686,7 @@ document.addEventListener('keydown',e=>{
  }
  if(ctrl&&k===','&&!dialog.open){e.preventDefault();connection();return}
  if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
+ if(ctrl&&k==='f'&&current.kind==='settings'){e.preventDefault();$('#findSetting').select();return}
  if(desktop&&ctrl&&k==='k'&&!current.live&&current.kind!=='settings'){e.preventDefault();run('toolShelf');return}
  if(current.live&&!pop.matches(':popover-open')&&liveUI.key(e,k))return
  if(k==='escape'){

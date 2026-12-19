@@ -89,14 +89,16 @@ globalThis.createProtection=({send,open,saveProject,hidePanel,port,busy})=>{
   dialog.addEventListener('cancel',cancel)
   dialog.querySelectorAll('button').forEach(b=>b.disabled=true)
   try{
-   for(const p of pending()){
+   const docs=pending()
+   for(const p of docs){
     if(p.panel)hidePanel(p)
     if(save){
      if(!await saveProject(p,!!p.external)||dirty(p)){
       dialog.close();activate(p);return
      }
-    }else await send('close',p)
+    }
    }
+   if(!save)await send('discardAll',null,{documents:docs.map(p=>({id:p.id,revision:p.revision}))})
    if(save&&pending().length)throw Error('画布有新的修改，请再保存一次。')
    desktop.workspace.flush()
    port.postMessage('quitConfirmed')

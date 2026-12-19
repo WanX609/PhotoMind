@@ -61,6 +61,12 @@ Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mod
 - 「尺寸与预设」按比例调整成图，不改变工程。预览尺寸基于所选格式，PNG 和 JPEG 的大小按缩略图估计，实际大小取决于画面内容。无头绘画可用 `doc.export("分享.png", output_size=(1200,800))` 直接指定最终像素尺寸。
 - 「工程目录 → 批量导出」选中多份工程，逐个读磁盘版。出错会保留已完成的文件，可只重试失败项。批量导出 PSD 和 ORA 使用严格策略，需合并图层时改走单项确认。取消会在编码完成前后的检查点生效。
 
+## 工作区与诊断
+
+「设置 → 工作区」可开启恢复上次工程标签。未访问的标签只记住位置，切换时才载入画布，不会让上次的 Agent 重新执行任务。拖动标签调整次序，中键关闭，右键可复制路径。Ctrl Tab 切换，Ctrl Shift T 重新打开刚关闭的工程。窗口恢复到当前屏幕可见范围内。
+
+设置页按 Ctrl F 搜索。可按区块重置外观、观看模式、编辑器或首选 Agent，不动 API 密钥。工作区只清理可重建的预览缓存，不清理工程、导出、恢复副本或个人工具。「问题反馈」会生成可编辑、可复制的本机草稿，不发送给任何服务。日志位于 `%LOCALAPPDATA%\PhotoMind\Logs`，保留两份各约 128 KB 的操作时间和成败记录，不写入指令、路径或返回内容。
+
 ## 会话与模型
 
 拖动标签旁的空白处移动窗口，双击切换最大化和还原。右上角关闭窗口时会检查未保存的修改和进行中的任务。再次启动桌面应用会在原窗口开一个会话。带工程路径时打开或定位该文件，`--watch` 进入实时观看。Windows 使用 [WinForms 单实例激活](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.applicationservices.windowsformsapplicationbase.issingleinstance?view=windowsdesktop-9.0)，独立自测窗口不参与转发。

@@ -30,6 +30,10 @@ globalThis.createLibrary=({send,updateRecent})=>{
    }
    if(result.path){
     moveCover(row.path,result.path,name==='copy')
+    if(name==='rename'||name==='locate'){
+     desktop.views.move(row.path,result.path)
+     desktop.workspace.move(row.path,result.path)
+    }
     if(name==='copy')toast('已创建副本 · '+result.path.split(/[\\/]/).pop())
    }
    await updateRecent()
@@ -51,7 +55,7 @@ globalThis.createLibrary=({send,updateRecent})=>{
   if(a==='manageConfirm'){apply(arg);return true}
   if(a!=='manage'||!chosen)return false
   if(arg==='rename'){
-   if(visible(chosen.path))toast('请先关闭这幅工程，再重命名。')
+   if(visible(chosen.path)?.native)toast('请先关闭这幅工程，再重命名。')
    else{
     modal('重命名工程',input('projectName','文件名',chosen.title,'text','autofocus maxlength="150"')+
      '<p>仅更改原生工程文件名，已导出的文件保持不变。</p><p role="alert" id="manageError"></p>',ok('manageConfirm:rename','重命名'))

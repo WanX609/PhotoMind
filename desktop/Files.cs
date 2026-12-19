@@ -224,9 +224,24 @@ internal sealed partial class MainForm
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) { Remember(doc,path); CompleteRescue(doc); }
             return response;
         }
-        if (cmd=="close") { stagedRescues.Remove(doc); rescuedAgents.Remove(doc); paths.Remove(doc); transientOutputs.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc); }
+        if (cmd=="discardAll")
+        {
+            if (painting!=null || pendingImage!=null || pendingMovie!=null)
+                return Wire.Failure("请先结束正在进行的任务。");
+            return await engine.Request(cmd,doc,body);
+        }
+        if (cmd=="close")
+        {
+            string response=await engine.Request(cmd,doc,body);
+            if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+            {
+                stagedRescues.Remove(doc); rescuedAgents.Remove(doc); paths.Remove(doc);
+                transientOutputs.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc);
+            }
+            return response;
+        }
         // No path from page data is forwarded as a filesystem argument.
-        if (cmd is "close" or "new" or "sample" or "paste" or "copyRegion" or "versionPage" or "versionCopy" or
+        if (cmd is "new" or "sample" or "paste" or "copyRegion" or "versionPage" or "versionCopy" or
             "videoInfo" or
             "recoveryState" or "warm" or "sync" or "preflight" or "status" or "reload" or "edit" or "navigate" or
             "toolCatalog" or "toolTargets" or "inspectTool" or "prepareTool" or

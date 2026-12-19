@@ -184,13 +184,20 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    strip.ondragend()
   }
  }
- function preferences(){
-  const pane=$('#workspacePane')
-  pane.innerHTML=`<h3>启动</h3>
-   <label class="prefrow visual"><div>恢复上次打开的工程标签<small>切换到画布时加载，不自动连接 Agent。</small></div>
-    <input id="prefTabs" type="checkbox" ${restore?'checked':''}></label>
-   <div class="prefrow visual"><div>已关闭的工程<small>在本次使用中重新打开</small></div><kbd>Ctrl Shift T</kbd></div>`
-  $('#prefTabs').onchange=e=>{restore=e.target.checked;persist()}
+ function move(oldPath,newPath){
+  const old=oldPath.toLowerCase(),next=newPath.toLowerCase()
+  for(const t of closed)if(keyOf(t)===old)t.path=newPath
+  const t=tabs.find(tab=>tab.sleeping&&keyOf(tab)===old)
+  if(!t)return
+  if(tabs.some(tab=>tab!==t&&keyOf(tab)===next))tabs.splice(tabs.indexOf(t),1)
+  else{
+   t.path=newPath;t.name=newPath.split(/[\\/]/).pop().replace(/\.[^.]+$/,'')
+   t.unavailable=false
+  }
+  renderHead();persist()
  }
- return {init,flush,wake,close,key,removed,reopenItem,handle,attach,preferences}
+ function preferences(){
+  workspaceOptions($('#workspacePane'),send,restore,value=>{restore=value;persist()})
+ }
+ return {init,flush,wake,close,key,move,removed,reopenItem,handle,attach,preferences}
 }

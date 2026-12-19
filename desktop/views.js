@@ -40,5 +40,11 @@ function createViews(){
   p.dy=clamp(y,-p.h/2,p.h/2)*zoom
  }
  window.addEventListener('pagehide',()=>keep(current))
- return {keep,changed,restore}
+ function move(oldPath,newPath){
+  const views=values(),key=oldPath.toLowerCase(),next=newPath.toLowerCase()
+  if(!views.has(key)||key===next)return
+  if(!views.has(next))views.set(next,views.get(key))
+  views.delete(key);save('canvasViews',JSON.stringify([...views]))
+ }
+ return {keep,changed,restore,move}
 }

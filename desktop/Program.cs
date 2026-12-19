@@ -231,7 +231,8 @@ internal sealed partial class MainForm : Form
     {
         if (e.Source != Page || Web.Source != Page) return;
         int id=0;
-        string answer;
+        long start=Stopwatch.GetTimestamp();
+        string cmd="",answer;
         bool released=false;
         string? dropped=e.AdditionalObjects?.OfType<CoreWebView2File>().FirstOrDefault()?.Path;
         var raw=e.WebMessageAsJson;
@@ -243,9 +244,9 @@ internal sealed partial class MainForm : Form
             var data=message.RootElement;
             id=data.GetProperty("id").GetInt32();
             int doc=data.GetProperty("doc").GetInt32();
-            string cmd=data.GetProperty("cmd").GetString()!;
+            cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
-            if (cmd is "plugins" or "connections" or "modelList" or "updates" or "recent" or "recentCover")
+            if (cmd is "support" or "plugins" or "connections" or "modelList" or "updates" or "recent" or "recentCover")
             {
                 // Configuration and downloads must not block painting or take its frame buffer.
                 queue.Release();
@@ -253,6 +254,7 @@ internal sealed partial class MainForm : Form
                 try
                 {
                     answer=cmd switch {
+                        "support"=>await SupportCommand(body),
                         "plugins"=>await PluginCommand(body),
                         "recent"=>await ReadRecent(body.Field("stamp")),
                         "recentCover"=>await ReadCover(body.Field("path")),
@@ -262,6 +264,7 @@ internal sealed partial class MainForm : Form
                     };
                 }
                 catch (Exception) { answer=Wire.Failure("无法读取或保存本机配置，请检查 Windows 账户和文件权限。"); }
+                Record(cmd,answer,start);
                 if (!IsDisposed && Web.Source==Page)
                     Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");
                 return;
@@ -280,6 +283,7 @@ internal sealed partial class MainForm : Form
         using var frame=Interlocked.Exchange(ref livePixels,null)??engine.TakePixels();
         queue.Release();
         if (IsDisposed || Web.Source!=Page) return;
+        Record(cmd,answer,start);
         string packet="{\"id\":"+id+",\"result\":"+answer+"}";
         if (frame==null) Web.PostWebMessageAsJson(packet);
         else Web.PostSharedBufferToScript(frame,CoreWebView2SharedBufferAccess.ReadOnly,packet);

@@ -42,6 +42,25 @@ def wait_for(fn, timeout=8):
     raise AssertionError("recovery writer did not finish")
 
 
+def test_group_discard_refuses_stale_tab_without_closing_earlier_documents(tmp_path):
+    backup = Recovery(tmp_path / "copies", delay=0)
+    app = Studio(tmp_path, recovery=backup)
+    try:
+        tabs = [paint(app, fresh(app, key=i), key=i) for i in (1, 2)]
+        wait_for(lambda: all(backup.state(i).get("current") for i in (1, 2)))
+        docs = [{"id": i, "revision": meta["revision"]} for i, meta in enumerate(tabs, 1)]
+        latest = paint(app, tabs[1], "green", 2)
+        with pytest.raises(ConflictError):
+            app.request("discardAll", 0, {"documents": docs})
+        assert set(app.sessions) == set(backup.records) == {1, 2}
+        docs[1]["revision"] = latest["revision"]
+        app.request("discardAll", 0, {"documents": docs})
+        assert not backup.records
+    finally:
+        backup.flush()
+    assert not list((tmp_path / "copies").glob("*.photomind"))
+
+
 def test_coalesces_while_preserving_history_and_original(tmp_path):
     root = tmp_path / "copies"
     path = tmp_path / "original.photomind"

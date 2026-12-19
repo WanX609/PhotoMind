@@ -271,6 +271,10 @@
 }
 @media(max-height:340px) { .moviePreview { display:none } }
 
+#toast{pointer-events:auto;max-height:30vh;overflow:auto;max-width:min(85vw,650px)}
+#issueText{width:100%;height:min(40vh,295px);font-size:13px;white-space:pre-wrap;line-height:1.6}
+#workspacePane [role=alert]:empty{display:none}
+#workspacePane .row{flex-wrap:wrap;justify-content:flex-end}
 .readPath,.agentReport,dialog [role=alert],#toast{user-select:text;overflow-wrap:anywhere;cursor:text}
 .readPath{font-size:12px;line-height:1.55;color:var(--soft);display:block}
 .rescueList{max-height:50vh;overflow:auto}
@@ -278,6 +282,7 @@
 .rescueList small{color:var(--soft)}
 .rescueList strong{font-weight:550;min-width:0}
 
+#page.preferences~.outcome:not(:has(progress)){display:none}
 .outcome{position:fixed;right:18px;bottom:95px;z-index:24;width:min(378px,90vw);background:var(--surface);color:var(--text);border:1px solid var(--outline);border-radius:9px;box-shadow:0 4px 16px #0002;font-size:13px;padding:9px 12px}
 .outcome .row,.outputBar{display:flex;align-items:center;gap:6px}
 .outcome button,.outputBar button,#historyOutputs button,#batchResult button,[data-receipt]{padding:6px 9px;color:var(--ink);font-size:12px}
