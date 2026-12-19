@@ -334,6 +334,36 @@ function jump(index){
  Object.assign(p,{index,w:rec.w,h:rec.h,sel:rec.sel,layers:rec.layers.map(l=>({...l})),rect:null})
  renderHead();refresh()
 }
+// Submission boundaries, not interpolated pressure-sample times. A simultaneous
+// batch may be inspected in small steps in auto mode or shown at once in real time.
+function scheduledMarks(clock,i,exact,elapsed){
+ let lo=0,hi=clock.length
+ while(lo<hi){
+  const mid=(lo+hi)>>>1
+  if(clock[mid][1]<=i)lo=mid+1
+  else hi=mid
+ }
+ const first=clock[lo]
+ if(!first)return null
+ if(first[0]>i)return {until:first[0]}
+ let index=i,time=0
+ for(let k=lo;k<clock.length;k++){
+  const [start,end,us]=clock[k]
+  if(start>index)break
+  const wait=start===index?us/1000:0
+  const next=time+(exact?wait:Math.min(1500,wait))
+  if(index>i&&next>elapsed)break
+  if(!exact&&end-index>1){
+   // Spread large batches for inspection without throttling the drawing process.
+   const take=Math.max(1,Math.ceil((elapsed-next)*1.8))
+   if(index+take<end)return {index:index+take,delay:Math.max(elapsed,next)}
+  }
+  index=end;time=next
+  if(time>=elapsed)break
+ }
+ return {index,delay:Math.max(elapsed,time)}
+}
+
 function replay(preferEdits=false,original=replays[current.sample]){
  const p=current,edits=p.history.length>1
  if(!original&&!edits){toast('还没有可回放的编辑。画几笔后再试试。');return}
@@ -371,7 +401,14 @@ function replay(preferEdits=false,original=replays[current.sample]){
  function schedule(){
   clearTimeout(clock)
   if(!running)return
-  const marks=track.value==='original',i=+seek.value,auto=rate.value==='auto'
+  const marks=track.value==='original',i=+seek.value,exact=rate.value==='recorded',auto=exact||rate.value==='auto'
+  const plan=marks&&auto&&original.clock&&scheduledMarks(original.clock,i,exact,Math.max(1000/30,renderMs))
+  if(plan?.index!=null){
+   const delay=Math.max(0,plan.delay-renderMs)
+   if(delay>3000)counter.value='下一笔 · '+Math.ceil(delay/1000)+' 秒后  '+i+' / '+seek.max
+   clock=setTimeout(()=>frame(plan.index),Math.min(delay,2147483000))
+   return
+  }
   const part=auto&&original.pace?.find(([,end])=>end>i)
   const timed=part&&i>=part[0]
   const speed=auto?(timed?part[2]:clamp(Math.round(original.count/120),15,1800)):+rate.value
@@ -381,7 +418,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
   clock=setTimeout(()=>{
    const elapsed=performance.now()-started+renderMs
    const advance=marks?Math.max(stride,Math.round(speed*Math.min(elapsed,500)/1000)):1
-   frame(Math.min(i+advance,part?part[timed?1:0]:+seek.max))
+   frame(Math.min(i+advance,plan?.until??+seek.max,part?part[timed?1:0]:+seek.max))
   },Math.max(0,delay-renderMs))
  }
  async function frame(index){
@@ -416,8 +453,9 @@ function replay(preferEdits=false,original=replays[current.sample]){
  }
  function start(){
   const marks=track.value==='original'
-  rate.title=marks?'自动按工程各轮耗时估算，缺少计时时按总步数调整。':'工程历史播放速度'
-  rate.innerHTML=(marks?'<option value="auto" selected>自动</option>':'')+(marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
+  const recorded=marks&&original.clock
+  rate.title=recorded?'自动缩短停顿并展开大批笔触。实录保留提交间隔，同批同时显示。缺失时间时估算。':marks?'自动按工程各轮耗时估算，缺少计时时按总步数调整。':'工程历史播放速度'
+  rate.innerHTML=(marks?'<option value="auto" selected>自动</option>':'')+(recorded?'<option value="recorded">实录</option>':'')+(marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
    `<option value="${n}" ${!marks&&n===1?'selected':''}>${n}${marks?' 步/秒':'×'}</option>`).join('')
   seek.max=marks?original.count:p.history.length-1
   play(0)

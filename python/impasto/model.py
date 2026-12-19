@@ -17,6 +17,9 @@ from PIL import ImageColor
 from ._native import intersections
 from .brush import Brush
 
+# One little-endian run per submitted call: number of marks and UTC microseconds.
+# A vectorized stroke array is one simultaneous submission, never invented intervals.
+STAMP = struct.Struct("<Iq")
 HEADER = struct.Struct("<If4BI")
 POINT = struct.Struct("<7f")
 Rect = tuple[int, int, int, int]
@@ -351,6 +354,7 @@ class Revision:
     # Only multi-layer appends need a separate run order. Marks are already
     # ordered inside each layer. A revision is still one undo operation.
     runs: tuple[tuple[str, int], ...] = ()
+    timing: bytes = b""
 
 
 def stroke_op(

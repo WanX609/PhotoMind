@@ -831,3 +831,19 @@ def test_replay_estimates_pace_from_revision_times(desk):
     assert t.pace[-1] == (t.count - 60, t.count, 300)
     doc._history[doc.version] = replace(doc._history[doc.version], created="2026-01-02T00:00:00Z")
     assert not Timeline(doc).pace
+
+
+def test_replay_uses_actual_submission_times_inside_an_edit(monkeypatch):
+    from impasto import document
+
+    doc = Canvas(32, 32)
+    stamps = iter([2000, 2070, 7070])
+    monkeypatch.setattr(
+        document, "time", type("Clock", (), {"time_ns": lambda: next(stamps) * 1000})
+    )
+    with doc.edit():
+        doc.stroke([(1, 1)])
+        doc.stroke([(3, 1)])
+        doc.strokes([[(8, 2)], [(9, 15)]], "green")
+    t = Timeline(doc)
+    assert t.clock == [(0, 1, 0), (1, 2, 70), (2, 4, 5000)]

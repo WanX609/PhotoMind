@@ -244,3 +244,45 @@ def test_cross_file_page_reuse_and_partial_failure(tmp_path, monkeypatch):
     assert Canvas.open(first).version == version
     c.save(first)
     np.testing.assert_array_equal(Canvas.open(first).read(), c.read())
+
+
+def test_action_clock_round_trip_branch_trial_and_batch(tmp_path, monkeypatch):
+    from impasto import document
+
+    doc = Canvas(120, 80)
+    dest = tmp_path / "times.impasto"
+    stamps = iter([1000, 1200, 7200, 8000, 9000, 9100, 9300])
+    monkeypatch.setattr(
+        document, "time", type("Clock", (), {"time_ns": lambda: next(stamps) * 1000})
+    )
+    with doc.edit():
+        doc.stroke([(2, 5)], "red")
+        doc.layer("points")
+        doc.strokes([[(8, 2)], [(9, 15)]], "green")
+        doc.stroke([(4, 7)], "blue")
+    first = doc.version
+    assert list(doc.stroke_times()) == [1000, 1200, 1200, 7200]
+    with pytest.raises(RuntimeError), doc.edit():
+        doc.fill("blue")
+        raise RuntimeError()
+    draft = doc.draft()
+    draft.fill("blue")
+    doc.accept(draft)
+    assert list(doc.stroke_times()) == [9000]
+    doc.save(dest)
+    with doc.batch("rain", request_id="same"):
+        doc.stroke([(8, 10)])
+    with doc.batch("rain", request_id="same"):
+        doc.stroke([(8, 10)])
+    doc.save(dest)
+    c = Canvas.open(dest)
+    assert list(c.stroke_times()) == [9100]
+    assert list(c.stroke_times(first)) == [1000, 1200, 1200, 7200]
+    c.undo()
+    assert list(c.stroke_times()) == [9000]
+    c.redo()
+    assert list(c.stroke_times()) == [9100]
+    with sqlite3.connect(dest) as db:
+        db.execute("UPDATE objects SET data=zeroblob(1) WHERE kind='clock'")
+    with pytest.raises(ValueError, match="corrupt clock"):
+        Canvas.open(dest)

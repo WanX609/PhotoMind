@@ -20,7 +20,7 @@ from pathlib import Path
 from ._native import ENGINE_VERSION
 from .brush import MODES, Brush
 from .document import ConflictError
-from .model import HEADER, POINT, Block, Layer, Op, Page, Revision, State, uid
+from .model import HEADER, POINT, STAMP, Block, Layer, Op, Page, Revision, State, uid
 
 APP_ID = 0x494D5031
 FORMAT = 1
@@ -389,7 +389,7 @@ def _initialize(db):
     )
 
 
-def _publish(db, doc, token, orders):
+def _publish(db, doc, token, indices):
     payload = _json(
         {
             "doc": doc._doc_id,
@@ -400,7 +400,7 @@ def _publish(db, doc, token, orders):
             "head": doc.version,
             "redo": doc._redo,
             "count": len(doc._history),
-            **({"paint_order": orders} if orders else {}),
+            **indices,
             **({"choices": list(doc._choices.items())} if doc._choices else {}),
         }
     )
@@ -420,9 +420,11 @@ def _persist(doc, path, token, *, created):
             if created:
                 _initialize(db)
                 orders = {}
+                clocks = {}
             else:
                 prior, meta = _metadata(db)
                 orders = meta.get("paint_order", {})
+                clocks = meta.get("stroke_clock", {})
                 if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
             known = {r[0] for r in db.execute("SELECT id FROM revisions")}
@@ -431,6 +433,8 @@ def _persist(doc, path, token, *, created):
                 if rev.id in known:
                     continue
                 root = writer.state(rev.state)
+                if rev.timing:
+                    clocks[rev.id] = writer.put("clock", rev.timing)
                 if rev.runs:
                     # Optional, checksummed resources keep the v1 revision and
                     # state records readable by clients unaware of playback.
@@ -451,7 +455,8 @@ def _persist(doc, path, token, *, created):
                     "INSERT INTO revisions VALUES (?,?,?)",
                     (rev.id, data, _hash("revision", data)),
                 )
-            _publish(db, doc, token, orders)
+            indices = {"paint_order": orders, "stroke_clock": clocks}
+            _publish(db, doc, token, {k: v for k, v in indices.items() if v})
 
 
 def save(doc, path: Path):
@@ -536,11 +541,12 @@ def read_continuation(doc, source: Path, target: Path, **options):
     ):
         original = _source_version(db, doc, source)
         updated = _source_version(copy, candidate, target)
-        old_order = original.get("paint_order", {})
-        new_order = updated.get("paint_order", {})
+        indices = [
+            (original.get(k, {}), updated.get(k, {})) for k in ("paint_order", "stroke_clock")
+        ]
         digests = dict(copy.execute("SELECT id,digest FROM revisions"))
         for key, digest in db.execute("SELECT id,digest FROM revisions"):
-            if digests.get(key) != digest or old_order.get(key) != new_order.get(key):
+            if digests.get(key) != digest or any(a.get(key) != b.get(key) for a, b in indices):
                 raise ConflictError("工作副本改写了旧版本，原工程保持不变")
     if candidate.version == doc.version:
         return None
@@ -569,6 +575,9 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
         reader = _Reader(db, doc.size, reuse, resident)
         doc._history.clear()
         doc._doc_id = m["doc"]
+        clocks = m.get("stroke_clock", {})
+        if not isinstance(clocks, dict) or not all(isinstance(v, str) for v in clocks.values()):
+            raise ValueError("invalid stroke clock index")
         orders = m.get("paint_order", {})
         if not isinstance(orders, dict) or not all(isinstance(k, str) for k in orders.values()):
             raise ValueError("invalid paint order index")
@@ -594,11 +603,18 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
                 ):
                     raise ValueError("invalid paint order")
                 runs = tuple((layer, n) for layer, n in rows)
+            timing = _read_blob(db, clocks[key], "clock") if key in clocks else b""
+            if len(timing) % STAMP.size or any(
+                n == 0 or t <= 0 for n, t in STAMP.iter_unpack(timing)
+            ):
+                raise ValueError("invalid stroke timing")
             doc._history[key] = Revision(
-                key, parent, label, stamp, state, origin, request, request_hash, runs
+                key, parent, label, stamp, state, origin, request, request_hash, runs, timing
             )
             if request:
                 doc._requests[request] = key
+        if not clocks.keys() <= doc._history.keys():
+            raise ValueError("clock for unknown revision")
         if not orders.keys() <= doc._history.keys():
             raise ValueError("paint order for unknown revision")
         if len(doc._history) != m["count"] or m["head"] not in doc._history:

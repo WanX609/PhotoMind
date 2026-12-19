@@ -437,6 +437,11 @@
   await wait(()=>$('#replay[open]')&&+$('#seek').value>0,'replay')
   $('#toggleReplay').click()
   assert($('#rate').value==='auto','automatic replay speed')
+  assert($('#rate option[value=recorded]'),'missing timestamp playback')
+  const timed=[[0,1,0],[1,2,5000000],[2,500,100000]]
+  assert(scheduledMarks(timed,1,false,40).delay===1500,'auto removes long idle')
+  assert(scheduledMarks(timed,1,true,40).delay===5000,'preserve actual pause')
+  assert(scheduledMarks(timed,2,true,40).index===500,'simultaneous strokes')
   fits('#replay .transport')
   visible('#endReplay');visible('#seek');visible('#prevMark')
   assert($('#seek').clientWidth>120,'scrub range too short')

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -17,7 +18,7 @@ from PIL import Image
 from . import live
 from ._native import Surface
 from .brush import MODES
-from .model import Layer, Recording, Revision, State, uid
+from .model import STAMP, Layer, Recording, Revision, State, uid
 from .render import Renderer, items
 
 
@@ -111,6 +112,7 @@ class Document:
         self._auto = None
         self._file_versions = {}
         self._viewers = set()
+        self._timing = bytearray()
         self._edit_label = ""
         self._live_source = "Python"
         self._live_trial = False
@@ -166,7 +168,16 @@ class Document:
         previous = self._head
         old_redo = self._redo
         self._history[head] = Revision(
-            head, previous, label, _now(), self._state, origin, request, digest, runs
+            head,
+            previous,
+            label,
+            _now(),
+            self._state,
+            origin,
+            request,
+            digest,
+            runs,
+            bytes(self._timing),
         )
         self._head = head
         self._redo = []
@@ -208,6 +219,7 @@ class Document:
         finally:
             self._in_edit = False
             self._runs = []
+            self._timing.clear()
             self._live_preview = None
 
     @contextmanager
@@ -256,6 +268,16 @@ class Document:
             self._state = before
             raise
         return self.version
+
+    def stroke_times(self, revision=None):
+        """Yield UTC microseconds per recorded drawing action in this edit, in submission order.
+
+        Simultaneous marks share a timestamp. Untimed legacy edits yield nothing.
+        """
+        entry = self._history[revision or self.version]
+        for count, stamp in STAMP.iter_unpack(entry.timing):
+            for _ in range(count):
+                yield stamp
 
     def history(self, limit=None):
         values = list(self._history.values())
@@ -652,6 +674,7 @@ class Document:
         finally:
             self._in_edit = False
             self._pending = None
+            self._timing.clear()
 
     def _display_state(self):
         if self._pending is None:
@@ -676,6 +699,7 @@ class Document:
             return []
         with self._change(label, appended=True):
             target = self._target(layer)
+            timestamp = time.time_ns() // 1000
             if live._ENABLED and live._sender is not None:
                 live.demonstrate(self, target, ops)
             if self._pending:
@@ -699,6 +723,7 @@ class Document:
                     self._runs[-1] = target.id, self._runs[-1][1] + len(ops)
                 else:
                     self._runs.append((target.id, len(ops)))
+            self._timing.extend(STAMP.pack(len(ops), timestamp))
         return [op.id for op in ops]
 
     def save(self, path):

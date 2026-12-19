@@ -761,6 +761,7 @@ class Canvas(Drawing):
             self._state = adopted
             if replace is None:
                 self._runs.extend(change.runs)
+                self._timing.extend(change.timing)
         return self.version
 
     def save(self, path, *, feedback=None, since=None, size=384):

@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from operator import attrgetter
 
-from impasto.model import Page
+from impasto.model import STAMP, Page
 from impasto.render import Renderer, items, pixels
 from PIL import Image
 
@@ -150,6 +150,8 @@ class Timeline:
         prev = None
         stamp = None
         self.pace = []
+        self.clock = []
+        last_us = None
         for rev in branch(doc):
             entry = doc._history[rev]
             try:
@@ -164,6 +166,19 @@ class Timeline:
                 self.marks += piece.added if piece.tracks else 0
                 self.parts.append(piece)
                 self.ends.append(self.count)
+                if (
+                    piece.tracks
+                    and entry.timing
+                    and sum(n for n, _ in STAMP.iter_unpack(entry.timing)) == piece.added
+                ):
+                    start = self.count - piece.added
+                    for n, us in STAMP.iter_unpack(entry.timing):
+                        delta = max(0, us - last_us) if last_us is not None else 0
+                        self.clock.append((start, start + n, delta))
+                        start += n
+                        last_us = us
+                else:
+                    last_us = None
                 # Revision time includes planning. Ignore long breaks between sessions.
                 if piece.tracks and piece.added > 1 and 0 < elapsed <= 120:
                     self.pace.append(

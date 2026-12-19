@@ -560,6 +560,9 @@ class Studio:
             return {
                 "count": s.timeline.count,
                 "marks": s.timeline.marks,
+                **(
+                    {"clock": s.timeline.clock} if s.timeline.clock and s.timeline.marks > 1 else {}
+                ),
                 **({"pace": s.timeline.pace} if s.timeline.pace else {}),
             }
         if cmd == "frame":
