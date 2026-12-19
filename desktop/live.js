@@ -60,10 +60,11 @@ globalThis.photoMindLive=(()=>{
   const wait=!path&&state.enabled&&!state.error&&
    (state.selected===0||state.selected===-1&&current!==liveTab)
   const folder=path?.slice(0,path.lastIndexOf('\\'))
-  const intro=path?`请在「${folder}」用 PhotoMind 画画。在本次 Python 绘画脚本开头加入下面两行以共享预览`:
+  const intro=path?`请在「${folder}」用 PhotoMind 画画。在本次 Python 绘画脚本开头加入以下内容以共享预览`:
    '请用本机的 PhotoMind 绘画。可调用已连接的 Impasto MCP，或用以下 PowerShell 命令运行脚本。'
   const command=`& ${quote(desktop.enginePath())} -I -B -X utf8 .\\draw.py`
   const prompt=[intro,path&&`import os\nos.environ["IMPASTO_LIVE_FILE"] = ${JSON.stringify(path)}`,
+    path&&liveMode()!=='natural'&&`os.environ["IMPASTO_LIVE_MODE"] = "${liveMode()}"`,
     path&&'用下面的 PowerShell 命令运行脚本。',command,
     '脚本用 from impasto import Canvas。按需分层，分阶段保存 .impasto 工程。无需逐笔保存。',
     path?'把工程保存在上面配对的工作文件夹内。':
@@ -144,8 +145,9 @@ globalThis.photoMindLive=(()=>{
   const visible=!document.hidden||window.__liveCheck
   try{
    const pixels=!!(p&&visible&&p===current&&!p.paused)
+   const mode=liveMode()
    const result=await desktop.send(cmd,null,{
-    ...params,since:p?.version||0,pixels,step:visible&&(pixels||params.select>0||params.select===-1)&&read('liveMode')!=='fast'
+    ...params,since:p?.version||0,pixels,step:visible&&(pixels||params.select>0||params.select===-1)&&mode!=='fast',natural:mode==='natural'
    },null,data=>{
     if(ticket!==epoch||p!==liveTab||!p||p.paused||current!==p)return false
     return p.target===data.shot?.id?p.image:null
@@ -308,6 +310,7 @@ globalThis.photoMindLive=(()=>{
   const mode=$('#liveMode')
   const live=!!r&&!waiting&&!offline&&!p.paused&&!r.failed
   mode.classList.toggle('on',live)
+  mode.title=live?liveModes[liveMode()]:''
   const resting=live&&p.image&&idle(r)
   const ended=saved?'已保存 · 等待续画':r?.status==='preview'?'预览已中断':'连接已结束'
   textAt('#liveMode',p.paused?'已暂停观看':r?.failed?'画面暂不可用':behind?(offline&&!state.more?'最后画面未送达':'正在同步'):offline?ended:waiting?'等待中':resting?'已连接 · 等待下一笔':p.image?'实时':'连接中')
@@ -325,7 +328,8 @@ globalThis.photoMindLive=(()=>{
   if(!p.image)return
   p.paused=!p.paused
   status(p)
-  if(!p.paused&&!pending)refresh()
+  if(pending)queued=true
+  else refresh()
  }
  function handle(a,arg,el,p){
   switch(a){

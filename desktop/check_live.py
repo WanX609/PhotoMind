@@ -145,6 +145,11 @@ async def check(process, fixture):
         with doc.edit("逐笔验证"):
             doc.strokes([[(x, 80), (x, 120)] for x in range(50, 450, 50)], "gold", 12)
             await phase("strokes")
+            # A single 40 ms refresh used to swallow almost an entire rush of
+            # individual calls. Wait only after submitting all marks.
+            for x in range(542):
+                doc.stroke([(40 + x, 250), (40 + x, 300)], "#614796", 1)
+            await phase("burst")
             raise ValueError("Discard demo")
     except ValueError as e:
         assert str(e) == "Discard demo"
@@ -277,7 +282,7 @@ async def check(process, fixture):
     fd = live._connect(live._marker())
     try:
         live._write(fd, dropped.header())
-        assert os.read(fd, 1) in (b"\x01", b"\x02")
+        assert os.read(fd, 1) in (b"\x01", b"\x02", b"\x04")
     finally:
         os.close(fd)
     await phase("interrupted")

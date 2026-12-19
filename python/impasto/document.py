@@ -192,11 +192,14 @@ class Document:
 
         return Viewer(self, **options)
 
-    def _notify(self, status, *, appended=False):
+    def _notify(self, status, *, appended=0, reset=False):
         # No rendering or network access on the writer. Retried producers are
         # evaluated against a historical input, which must never go live.
         if live._ENABLED:
-            live.publish(self, status, appended=appended)
+            live.publish(self, status, appended=appended, reset=reset)
+        self._notify_viewers(status)
+
+    def _notify_viewers(self, status):
         if self._viewers and not (self._pending and self._pending[0].replayed):
             for viewer in tuple(self._viewers):
                 try:
@@ -290,7 +293,7 @@ class Document:
             self._live_preview = None
 
     @contextmanager
-    def _change(self, label, *, appended=False):
+    def _change(self, label, *, appended=0):
         self._check_owner()
         if self._in_edit:
             yield
@@ -298,6 +301,9 @@ class Document:
         else:
             with self.edit(label):
                 yield
+                # An implicit edit has no preview notification of its own.
+                if appended and live._ENABLED:
+                    live.publish(self, "preview", appended=appended, selected_only=True)
 
     def _move_history(self, head, redo):
         self._idle()
@@ -310,7 +316,7 @@ class Document:
         except BaseException:
             self._head, self._state, self._redo = prior
             raise
-        self._notify("committed")
+        self._notify("committed", reset=True)
         return self._head
 
     def undo(self) -> str:
@@ -766,17 +772,15 @@ class Document:
     def _add(self, layer, ops, label):
         if not ops:
             return []
-        with self._change(label, appended=True):
+        with self._change(label, appended=len(ops)):
             target = self._target(layer)
             timestamp = time.time_ns() // 1000
-            if live._ENABLED and live._sender is not None:
-                live.demonstrate(self, target, ops)
             if self._pending:
                 recording = self._pending[2]
                 if self._viewers and len(ops) > 1024 and not self._pending[0].replayed:
                     for i in range(0, len(ops), 1024):
                         recording.extend(ops[i : i + 1024])
-                        self._notify("preview")
+                        self._notify_viewers("preview")
                 else:
                     ops = recording.extend(ops)
             else:

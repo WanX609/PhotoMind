@@ -84,6 +84,16 @@ function applyPalette(){
  style.setProperty('--paper-ui',bg)
  style.setProperty('--type-ui',fg)
 }
+const liveModes={natural:'自然绘制',follow:'跟随原速',fast:'快速预览'}
+const liveHints={
+ natural:'按落笔顺序展开密集笔触，稍后追上最新画面。',
+ follow:'紧跟绘画进度，连续落笔时会合并显示。',
+ fast:'只显示最新画面，减少预览开销。'
+}
+function liveMode(){
+ const value=read('liveMode')
+ return Object.hasOwn(liveModes,value)?value:'natural'
+}
 function visualSettings(modes){
  const row=(name,note,widget)=>`<div class="prefrow visual"><div title="${esc(note)}">${name}</div>${widget}</div>`
  const colors=palette()
@@ -96,14 +106,18 @@ function visualSettings(modes){
    `<div class="uiColor"><input type="color" aria-label="选择${name}" value="${colors[i]}"><input type="text" spellcheck="false" aria-label="${name}色值" maxlength="7" value="${colors[i]}"></div>`)).join('')+
   row('字体','用于菜单和界面文字。',select('uiFont','字体',Object.fromEntries(uiFonts.map(f=>[f,f])),read('uiFont')))+
   '<div class="uiReset"><button id="uiReset">恢复默认</button></div></div>'+
-  (desktop?'<h3>实时绘画</h3>'+row('本机观看模式','跟随笔触会尽量展示落笔过程。快速预览合并连续更新，降低观看开销。',
-   select('prefLiveMode','本机观看模式',{follow:'跟随笔触',fast:'快速预览'},read('liveMode','follow')))+
+  (desktop?'<h3>实时绘画</h3>'+
+   `<div class="prefrow visual"><div>观看模式<small id="liveHint">${liveHints[liveMode()]}</small></div>
+    ${select('prefLiveMode','观看模式',liveModes,liveMode())}</div>`+
    `<label class="prefrow" title="实时绘画和逐笔回放时放大当前落笔区域。关闭后停止跟踪。">跟笔放大镜<input type="checkbox" id="prefFollow" ${read('followDetail','1')!=='0'?'checked':''}></label>`:'')
 }
 function bindVisualSettings(){
  const refresh=()=>{applyPalette();settingsPage()}
  if(desktop){
-  $('#prefLiveMode').onchange=e=>save('liveMode',e.target.value)
+  $('#prefLiveMode').onchange=e=>{
+   save('liveMode',e.target.value)
+   $('#liveHint').textContent=liveHints[e.target.value]
+  }
   $('#prefFollow').onchange=e=>photoMindTracker.toggle(e.target.checked)
  }
  $('#uiPreset').onchange=e=>{
@@ -510,6 +524,61 @@ function replay(preferEdits=false,original=replays[current.sample]){
  player.showModal();start()
 }
 
+// Width is a workspace preference. Only change placement of the existing
+// canvas during a drag. Never redraw its pixels or rebuild the layer list.
+function bindSideGrip(){
+ const grip=$('#sideGrip'),min=+grip.ariaValueMin
+ let width=+read('sideWidth')||0,drag=null,frame=0
+ function sync(){
+  const max=Math.max(min,Math.min(520,Math.floor(innerWidth*.42)))
+  const next=clamp(width||(innerWidth<=950?233:266),min,max)
+  grip.setAttribute('aria-valuemax',max)
+  grip.setAttribute('aria-valuenow',next)
+  page.style.setProperty('--inspector',next+'px')
+ }
+ function set(value,commit){
+  cancelAnimationFrame(frame);frame=0
+  width=value?clamp(Math.round(value),min,+grip.ariaValueMax):0
+  sync();layout()
+  if(commit)save('sideWidth',width||'')
+ }
+ function end(commit){
+  if(!drag)return
+  const {id,start,next}=drag
+  drag=null
+  grip.classList.remove('resizing')
+  if(grip.hasPointerCapture(id))grip.releasePointerCapture(id)
+  if(!grip.isConnected)return
+  set(commit?next:start,commit)
+ }
+ grip.sync=sync;sync()
+ grip.onpointerdown=e=>{
+  if(e.button!==0||drag||gesture)return
+  closeMenu()
+  grip.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:e.clientX,initial:+grip.ariaValueNow,start:width,next:width}
+  grip.classList.add('resizing')
+ }
+ grip.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return
+  drag.next=Math.max(min,drag.initial+drag.x-e.clientX)
+  if(!frame)frame=requestAnimationFrame(()=>{
+   frame=0
+   if(grip.isConnected&&drag)set(drag.next,false)
+  })
+ }
+ grip.onpointerup=e=>{if(drag?.id===e.pointerId)end(true)}
+ grip.onlostpointercapture=grip.onpointercancel=()=>end(false)
+ grip.ondblclick=()=>set(0,true)
+ grip.onkeydown=e=>{
+  if(e.key==='Escape'&&drag){e.preventDefault();end(false);return}
+  if(drag||e.ctrlKey||e.metaKey||e.altKey)return
+  const step=e.shiftKey?32:8,now=+grip.ariaValueNow
+  const next={ArrowLeft:now+step,ArrowRight:now-step,Home:min,End:+grip.ariaValueMax,Enter:0}[e.key]
+  if(next!=null){e.preventDefault();set(next,true)}
+ }
+}
+
 function editor(){
  page.className='editor'+(!showSide?' hideSide':'')+(focus?' focus':'')
  page.innerHTML=`<section class="options"></section><nav class="rail"></nav><section class="workspace">
@@ -517,7 +586,10 @@ function editor(){
  <div class="agentbox" ${hideBar?'hidden':''}>${agentControls(current)}<i class="line"></i>
  <input id="cmd" aria-label="编辑指令" value="${esc(current.cmd)}" placeholder="输入编辑指令，或按 / 查看操作">
  ${btn('commands','sliders','快捷操作')+btn('submit','up','发送指令','primary square send',18)}</div></section>
- <aside id="side"><div id="colors"></div><div id="layers"></div></aside><footer class="status"></footer>`
+ <aside id="side"><div id="colors"></div><div id="layers"></div></aside>
+ <div id="sideGrip" role="separator" tabindex="0" aria-label="右侧面板宽度" aria-orientation="vertical" aria-controls="side" aria-valuemin="228" title="左右拖动调整面板宽度，双击恢复默认"></div>
+ <footer class="status"></footer>`
+ bindSideGrip()
  $('#cmd').oninput=e=>current.cmd=e.target.value
  bindViewport();if(current.native&&current.panel)desktop.mountPanel(current)
  if(current.native)desktop.creation.mount(current)
@@ -1043,7 +1115,7 @@ function settingsPage(){
  <section class="prefBody"><div class="prefContent"><div class="prefTitle row"><h2>${pages[tab][1]}</h2>
  ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>${content}</div></section></div>`
  const search=$('#findSetting')
- const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 快速预览',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作'}
+ const words={appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作'}
  search.oninput=()=>{
   const buttons=$$('.prefLayout nav [data-act^="section:"]')
   for(const b of buttons)b.hidden=!(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase().includes(search.value.trim().toLowerCase())
@@ -1467,7 +1539,7 @@ document.addEventListener('keydown',e=>{
  if(ctrl&&e.altKey&&current.native&&['i','c'].includes(k)){e.preventDefault();run('resize:'+(k==='i'?'image':'canvas'));return}
  if(k==='alt'){altHeld=true;$('#viewport').updateCursor();return}
  if(e.altKey)return
- if(k==='tab'&&(e.shiftKey||tag==='BUTTON'))return
+ if(k==='tab'&&(e.shiftKey||tag==='BUTTON'||e.target.id==='sideGrip'))return
  if(k==='/'){e.preventDefault();if(focus)run('focus');if(hideBar)run('bar');$('#cmd').focus();run('commands',$('[data-act=commands]'));return}
  if(ctrl){
   const a=({s:'export',z:e.shiftKey?'redo':'undo',y:'redo',j:'duplicate',d:'clear','0':'fit','1':'scale:100','+':'in','=':'in','-':'out'})[k]
@@ -1509,7 +1581,7 @@ narrow.addEventListener('change',e=>{
  showSide=!e.matches
  if(current.layers&&!current.panel){page.classList.toggle('hideSide',!showSide);layout()}
 })
-window.onresize=()=>{closeMenu();layout();$('.tab.here')?.scrollIntoView({block:'nearest',inline:'nearest'})}
+window.onresize=()=>{closeMenu();$('#sideGrip')?.sync();layout();$('.tab.here')?.scrollIntoView({block:'nearest',inline:'nearest'})}
 window.onbeforeunload=e=>{if(!desktop&&tabs.some(dirty)){e.preventDefault();e.returnValue=''}}
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('#drop').hidden=false}})
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').hidden=true})

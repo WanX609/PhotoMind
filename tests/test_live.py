@@ -4,6 +4,7 @@ import json
 import os
 import struct
 import threading
+from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
@@ -436,7 +437,23 @@ def test_demo_opt_in_and_timeout(monkeypatch):
     assert sender.frames[c._doc_id].sent is None
 
 
-def test_follow_strokes_never_waits_for_viewer(monkeypatch):
+def collect_steps(sender, doc):
+    """Read a burst at display cadence without sleeping or running a viewer."""
+    frames = []
+    now = sender.samples[0].start
+    while sender.samples:
+        step = sender._take(now)
+        if step:
+            frame, remaining = step
+            frames.append(frame.before(remaining))
+        else:
+            frames.append(sender.frames[doc._doc_id])
+        now += sender._interval()
+    return frames
+
+
+@pytest.mark.parametrize("natural", [False, True])
+def test_follow_strokes_never_waits_for_viewer(monkeypatch, natural):
     monkeypatch.setattr(threading.Thread, "start", lambda _: None)
     sender = live._Sender("test")
     monkeypatch.setattr(live, "_sender", sender)
@@ -445,13 +462,14 @@ def test_follow_strokes_never_waits_for_viewer(monkeypatch):
     monkeypatch.setattr(live, "_INTERVAL", 0)
     c = Canvas(56, 32)
     sender.stepping = c._doc_id
+    sender.natural = natural
     paths = [[(x, 3), (x, 28)] for x in range(4, 52, 6)]
     before = c.version
     with c.batch("ink"):
         c.stroke([(2, 2)], "black", 2)
         sender.samples.clear()
         c.strokes(paths, "gold", 3)
-        frames = [frame for _, frame in sender.samples]
+        frames = collect_steps(sender, c)
         assert [header(frame)["count"] for frame in frames] == list(range(2, 10))
         assert len({rgba(frame) for frame in frames}) == 8
         for frame, path in zip(frames, paths, strict=True):
@@ -466,4 +484,42 @@ def test_follow_strokes_never_waits_for_viewer(monkeypatch):
         sender.samples.clear()
         c.strokes(paths, "gold", 3)
         assert not sender.samples
+    sender.close()
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_natural_burst_spans_sealed_pages_and_edits_without_stale_marks(monkeypatch, batch):
+    monkeypatch.setattr(threading.Thread, "start", lambda _: None)
+    sender = live._Sender("test")
+    monkeypatch.setattr(live, "_get_sender", lambda: sender)
+    monkeypatch.setattr(live, "_ENABLED", True)
+    doc = Canvas(560, 40)
+    sender.stepping = doc._doc_id
+    paths = [[(x, 8), (x, 32)] for x in range(6, 548)]
+    with doc.batch("marks") if batch else doc.edit("marks"):
+        if batch:
+            doc.strokes(paths, "gold", 2)
+        else:
+            for path in paths:
+                doc.stroke(path, "gold", 2)
+    assert 1 <= len(sender.samples) <= sender.samples.maxlen
+    frames = collect_steps(sender, doc)
+    counts = [header(frame)["count"] for frame in frames]
+    assert counts[:3] == [1, 2, 3] and counts[-1] == len(paths)
+    assert counts == sorted(set(counts)) and any(180 <= n <= 360 for n in counts)
+    assert len(frames) <= 1 + live._NATURAL_LAG / sender._interval()
+    assert all(a.serial < b.serial for a, b in pairwise(frames))
+    for frame, count in zip(frames, counts, strict=True):
+        left, _, right, _ = header(frame)["focus"]
+        assert (left + right) / 2 == paths[count - 1][0][0]
+    assert rgba(frames[-1]) == doc.read().tobytes()
+    with doc.edit("more"):
+        doc.strokes(paths[:24], "blue", 4)
+    assert sender.samples
+    doc.undo()
+    assert not sender.samples and rgba(sender.frames[doc._doc_id]) == rgba(frames[-1])
+    with pytest.raises(RuntimeError), doc.edit("discard"):
+        doc.strokes(paths[:24], "red", 5)
+        raise RuntimeError("discard experiment")
+    assert not sender.samples
     sender.close()

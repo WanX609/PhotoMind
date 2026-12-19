@@ -133,8 +133,12 @@ dialog .tabs2{margin-bottom:16px}
 #drop{inset:56px 12px 12px;display:grid;place-items:center;font-size:21px;background:#181818ee;border:1px dashed var(--soft)}
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-thumb{background:var(--outline);border-radius:4px}
-.editor{display:grid;grid-template-rows:43px minmax(0,1fr) 27px;--rail:49px;--inspector:266px;grid-template-columns:var(--rail) minmax(0,1fr) var(--inspector);background:var(--edge)}
-.editor.hideSide{--inspector:0px}
+.editor{position:relative;display:grid;grid-template-rows:43px minmax(0,1fr) 27px;--rail:49px;grid-template-columns:var(--rail) minmax(0,1fr) var(--inspector,266px);background:var(--edge)}
+.editor.hideSide{grid-template-columns:var(--rail) minmax(0,1fr) 0}
+.hideSide #side,.hideSide #sideGrip,.focus #sideGrip{display:none}
+#sideGrip{position:absolute;grid-area:2/3/3/4;inset:0 auto 0 -5px;width:10px;z-index:1;cursor:col-resize;touch-action:none;outline:none}
+#sideGrip::before{content:"";position:absolute;inset:0 4px;background:var(--accent);opacity:0;transition:opacity .12s}
+#sideGrip:is(:hover,:focus-visible,.resizing)::before{opacity:1}
 .options,.status{grid-column:1/-1;background:var(--panel);gap:7px;border-bottom:1px solid var(--bar);font-size:12px;min-width:0;padding:0 10px}
 .options{overflow-x:auto;scrollbar-width:none;white-space:nowrap}
 .options .square{width:28px;height:28px}
@@ -178,7 +182,7 @@ dialog .tabs2{margin-bottom:16px}
 .status button.square{width:22px;height:22px;padding:0}
 .status button{font-size:11px;height:21px}
 .status .line{height:12px;margin:0 9px}
-#side{min-width:0;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--edge);overflow:hidden}
+#side{min-width:0;container-type:inline-size;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--edge);overflow:hidden}
 .tabs2{height:38px;gap:18px;border-bottom:1px solid var(--line);padding:0 14px;flex:none}
 .tabs2 button{color:var(--soft);border-radius:0;height:100%;padding:0;justify-content:start;position:relative;font-size:12px}
 .tabs2 button:hover:not(:disabled),.tabs2 button.active{color:var(--white);background:none}
@@ -190,6 +194,7 @@ dialog .tabs2{margin-bottom:16px}
 #hue{position:relative;background:linear-gradient(to right,red,#ff0,#0f0,cyan,blue,#f0f,red);height:10px;border-radius:2px;margin:12px 0 14px;cursor:pointer;touch-action:none}
 #huePin{height:16px;border-radius:3px;width:7px;top:50%}
 .hueRow{gap:7px;font:12px Consolas,monospace}
+@container (width < 260px){.colorContent{padding-inline:10px}.hueRow{gap:4px}.hueRow .swatch{width:20px;height:20px}.layerHead{padding-inline:6px}.layerHead input{width:40px}}
 .swatch{background:var(--swatch)!important;padding:0;width:23px;height:23px;border-radius:4px;border:1px solid #ffffff20}
 #hex{width:78px;padding:4px 6px;background:var(--field)}
 .props{padding:9px 15px 17px}
@@ -231,7 +236,7 @@ dialog .tabs2{margin-bottom:16px}
  .rail hr{display:none}
  .rail .chips{grid-column:1/-1;grid-row:span 2}
 }
-@media(max-width:950px){.editor{--rail:45px;--inspector:233px}.gallery{gap:12px}.sample .detail{flex-direction:column;gap:2px;align-items:flex-start}.hideSmall{display:none}.colorContent{padding:12px}.layerHead{padding:8px 7px}}
+@media(max-width:950px){.editor{--rail:45px}.gallery{gap:12px}.sample .detail{flex-direction:column;gap:2px;align-items:flex-start}.hideSmall{display:none}.colorContent{padding:12px}.layerHead{padding:8px 7px}}
 @media(max-width:740px){.tabs{max-width:calc(100% - 185px)}#head{gap:3px;padding:0 5px}#head .line,#head .export span,#head .connection span,.status #xy,.status .miniHide{display:none}.tab{min-width:90px;max-width:145px}.home{padding:35px 20px}.brand{font-size:39px;margin-bottom:25px}.gallery{grid-template-columns:1fr 1fr;gap:16px}.shelf{margin-top:40px}.actions{gap:3px}.actions button{padding:7px}.status{padding:0 5px}.agentbox{margin-bottom:10px}.options{gap:3px}.composer textarea{font-size:14px}.brand .logo{width:46px}.controls{gap:0}.export{padding:0 7px}.shelf .detail{align-items:start}}
 @media(max-width:400px){.tab{min-width:75px;max-width:110px}.actions kbd,.options .tip,.miniHide{display:none}.actions{gap:0}.home{padding:25px 13px}.tabs{max-width:calc(100% - 197px)}.appBtn{padding:3px}.sample img{aspect-ratio:1.35}}
 

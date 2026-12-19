@@ -1,7 +1,7 @@
 // Runs only in a hidden --self-test WebView. Python and MCP use the real installed SDK.
 (async()=>{
  window.__liveCheck=true
- const preferences=['liveMode','followDetail','followPosition'].map(key=>[key,localStorage.getItem('photomind.ui.'+key)])
+ const preferences=['liveMode','followDetail','followPosition','sideWidth'].map(key=>[key,localStorage.getItem('photomind.ui.'+key)])
  for(const [key] of preferences)localStorage.removeItem('photomind.ui.'+key)
  const log={ok:false,steps:[],errors:[]}
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -172,7 +172,7 @@
   click('livePause')
   await until(()=>rgb()==='35,94,162,255','resume after stroke')
   verify(current.zoom===1,'zoom reset')
-  verify(read('liveMode','follow')==='follow','default follow')
+  verify(liveMode()==='natural','default natural playback')
   await pause(750)
   const initial=shot().count,counts=new Set()
   await signal('second')
@@ -183,6 +183,16 @@
   log.strokes=[...counts]
   verify(log.strokes.join()==='1,2,3,4,5,6,7,8','missed an intermediate stroke '+log.strokes)
   await signal('strokes')
+  const burst=[],startBurst=performance.now()
+  await until(()=>{
+   const n=shot().count-initial-8
+   if(n>0&&burst.at(-1)!==n)burst.push(n)
+   return n===542
+  },'burst did not reach last stroke')
+  log.burst=burst
+  log.burstMs=Math.round(performance.now()-startBurst)
+  verify(burst[0]<=3&&burst.length>=8&&burst.some(x=>x>150&&x<350)&&burst.every((x,i)=>!i||x>burst[i-1]),'bursty strokes '+burst)
+  await signal('burst')
   await until(()=>shot().status==='preview'&&shot().label==='试一笔'&&rgb()==='30,41,59,255','batch preview')
   await signal('batch')
   await until(()=>shot().status==='rollback'&&rgb()==='35,94,162,255','rollback after failed batch')
@@ -202,6 +212,21 @@
   log.settingsMs=+(performance.now()-startSettings).toFixed(1)
   closeTab(current.id)
   verify(current===editor,'return from settings to saved canvas')
+  const grip=$('#sideGrip'),side=$('#side'),art=$('#art'),width=side.offsetWidth
+  const boundary=side.getBoundingClientRect().left
+  verify(document.elementFromPoint(boundary,grip.getBoundingClientRect().top+12)===grip,'unreachable sidebar divider')
+  function adjust(key){grip.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))}
+  adjust('ArrowLeft')
+  verify(side.offsetWidth===width+8&&+read('sideWidth')===width+8,'sidebar width')
+  adjust('Home')
+  verify(side.offsetWidth===228&&$('.layerHead').scrollWidth<=side.offsetWidth,'minimum sidebar width')
+  zoom(1.5)
+  const manual=editor.zoom
+  adjust('End')
+  verify(editor.zoom===manual&&art===$('#art')&&side.offsetWidth<=innerWidth*.42,'sidebar reset zoom or canvas')
+  grip.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))
+  verify(side.offsetWidth===width&&!read('sideWidth'),'reset sidebar')
+  click('fit')
   verify(!dirty(editor)&&editor.name==='码头'&&editor.revision===watch.shot.revision,'saved editor state')
   await desktop.edit(editor,selected(),'stroke','本地修改',{path:[[80,94]],color:'teal',size:14})
   const revision=editor.revision
@@ -254,7 +279,10 @@
   verify($('#prefFollow').checked,'follow default')
   $('#prefFollow').click()
   const mode=$('#prefLiveMode')
-  verify(mode?.value==='follow','follow preference')
+  verify(mode?.value==='natural'&&mode.options.length===3,'natural preference')
+  mode.value='follow'
+  mode.dispatchEvent(new Event('change'))
+  verify(liveMode()==='follow'&&$('#liveHint').textContent.includes('紧跟'),'follow preference')
   mode.value='fast'
   mode.dispatchEvent(new Event('change'))
   verify(read('liveMode')==='fast','save fast mode')

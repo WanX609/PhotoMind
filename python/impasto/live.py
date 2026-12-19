@@ -20,11 +20,16 @@ import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass, replace
 
-from .model import PAGE_SIZE, Block, Page, Recording, State
+from .model import PAGE_SIZE, Block, Page, State
+from .playback import _prefix
 from .render import StackRenderer as _LiveRenderer
 
 _ENABLED = sys.platform == "win32" and os.getenv("IMPASTO_LIVE", "1") != "0"
 _INTERVAL = 0.08
+# Live presentation is independent of the recording clock. Budget the time
+# spent following a burst, not the number of marks an agent can submit.
+_NATURAL_INTERVAL = 0.055
+_NATURAL_LAG = 1.20
 _PULSE = 0.50
 _LIMIT = 8
 _MAX_SIDE = 1440
@@ -166,6 +171,39 @@ class _Frame:
     sent: threading.Event | None = None
     focus: tuple | None = None
     generation: int = 0
+    added: int = 0
+    reset: bool = False
+    implicit: bool = False
+
+    def before(self, remaining):
+        """Return a real intermediate state of an append, on the preview worker."""
+        if not remaining:
+            return self
+        state, pending = self.state, self.pending
+        if pending:
+            index, key, pages, tail = pending
+            length = len(pages) * PAGE_SIZE + len(tail) - remaining
+            full, rest = divmod(length, PAGE_SIZE)
+            if full < len(pages):
+                tail = pages[full].ops
+            pages, tail = pages[:full], tail[:rest]
+            pending = index, key, pages, tail
+            mark = (tail or pages[-1].ops)[-1]
+        else:
+            node = state.nodes[self.layer]
+            blocks = _prefix(node.blocks, node.count - remaining)
+            state = replace(state, nodes=state.nodes | {self.layer: replace(node, blocks=blocks)})
+            mark = blocks[-1].pages[-1].ops[-1]
+        return replace(
+            self,
+            serial=self.serial - remaining,
+            state=state,
+            pending=pending,
+            focus=mark.bbox,
+            packet=None,
+            sent=None,
+            added=0,
+        )
 
     def header(self):
         if self.packet is not None:
@@ -179,6 +217,7 @@ class _Frame:
             {
                 "key": self.key,
                 "canStep": True,
+                "canPace": True,
                 "seq": self.serial,
                 "generation": self.generation,
                 "size": self.size[:2],
@@ -209,7 +248,7 @@ class _Frame:
         return state
 
 
-def _capture(doc, status, *, failed_base=None, appended=False):
+def _capture(doc, status, *, failed_base=None, appended=0):
     revision = failed_base or doc.version
     record = doc._history[revision]
     label = record.label
@@ -288,6 +327,7 @@ def _capture(doc, status, *, failed_base=None, appended=False):
         pending,
         focus=focus,
         generation=doc._live_generation,
+        added=appended if layer else 0,
     )
 
 
@@ -336,14 +376,30 @@ class _Preview:
             return (0, 0), b""
 
 
+@dataclass(slots=True)
+class _Burst:
+    """The last immutable snapshot contains all preceding marks in this run."""
+
+    start: float
+    frame: _Frame
+    left: int
+    shown: int = 0
+
+
 class _Sender:
-    """Latest frame per document plus a short queue for one visible drawing."""
+    """Coalesce append runs. Only the worker materializes visible prefixes."""
 
     def __init__(self, name):
         self.name = name
+        self.paired = name.endswith(".pmlive")
         self.sync = os.getenv("IMPASTO_LIVE_SYNC") == "1" and name.startswith(_PREFIX)
         self.stepping = None
-        self.samples = deque(maxlen=9)
+        # An explicitly armed tab can see a burst before the first pipe reply.
+        self.prime = not self.paired and _marker(ready=True) == name
+        mode = os.getenv("IMPASTO_LIVE_MODE") if self.paired else None
+        self.pair_steps = self.paired and mode != "fast"
+        self.natural = mode not in ("fast", "follow")
+        self.samples = deque(maxlen=12)
         self.changed = threading.Condition()
         self.frames = OrderedDict()
         self.serial = 0
@@ -353,17 +409,91 @@ class _Sender:
         self.thread = threading.Thread(target=self._run, name="PhotoMind live", daemon=True)
         self.thread.start()
 
+    def watching(self, key):
+        return not self.sync and (self.stepping == key or self.prime or self.pair_steps)
+
+    def _queue(self, frame, now):
+        if frame.reset or frame.status in ("rollback", "failed", "unsaved"):
+            self.samples.clear()
+            return
+        if not frame.added:
+            return
+        last = self.samples[-1] if self.samples else None
+        previous = self.frames.get(frame.key)
+        if (
+            self.natural
+            and last
+            and now - last.start < 0.16
+            and last.frame.layer == frame.layer
+            and last.frame.status == frame.status
+            and (
+                previous is last.frame
+                or (
+                    frame.implicit
+                    and last.frame.implicit
+                    and previous is not None
+                    and previous.revision == frame.revision
+                    and previous.state == last.frame.state
+                )
+            )
+        ):
+            last.frame = frame
+            last.left += frame.added
+        else:
+            self.samples.append(_Burst(now, frame, frame.added))
+
+    def _take(self, now):
+        """Return the next snapshot and how many of its final marks to omit."""
+        lag = _NATURAL_LAG if self.natural else 0.45
+        while self.samples:
+            burst = self.samples[0]
+            age = now - burst.start
+            if self.closed or burst.frame.key != self.stepping or age >= lag:
+                self.samples.popleft()
+                continue
+            if not self.natural:
+                # Compatibility with the original short, near-real-time preview.
+                take = (burst.frame.added + 7) // 8
+            elif burst.shown < 3 and age < 0.30:
+                take = 1
+            else:
+                # Share the remaining time between queued marks. A slow render
+                # reduces the number of future samples, never stalls the artist.
+                slots = max(1, int((lag - age) / self._interval()))
+                total = sum(item.left for item in self.samples)
+                take = (total + slots - 1) // slots
+                if slots > 6 and burst.shown < 7:
+                    take = max(1, take * (burst.shown - 2) // 5)
+            burst.left = max(0, burst.left - take)
+            burst.shown += 1
+            if not burst.left:
+                self.samples.popleft()
+                if not self.samples:
+                    # A subsequent save or commit can carry these same pixels.
+                    return None
+            return burst.frame, burst.left
+        return None
+
+    def _interval(self):
+        if self.paired or not self.stepping:
+            return _INTERVAL
+        return _NATURAL_INTERVAL if self.natural else 0.04
+
     def put(self, frame):
         with self.changed:
             if self.closed:
                 return
-            self.serial += 1
+            if self.pair_steps and self.stepping != frame.key:
+                self.samples.clear()
+                self.stepping = frame.key
+            elif self.prime:
+                self.prime = False
+                self.stepping = frame.key
+            # Reserve ordered sequence numbers, not a queue of RGBA images.
+            self.serial += max(1, frame.added)
             frame.serial = self.serial
-            if self.stepping == frame.key:
-                if frame.status in ("rollback", "failed"):
-                    self.samples.clear()
-                elif frame.status in ("preview", "trial"):
-                    self.samples.append((time.monotonic(), frame))
+            if self.stepping == frame.key and not self.sync:
+                self._queue(frame, time.monotonic())
             self.frames[frame.key] = frame
             self.frames.move_to_end(frame.key)
             while len(self.frames) > _LIMIT:
@@ -401,6 +531,7 @@ class _Sender:
             with self.changed:
                 self.closed = True
                 self.frames.clear()
+                self.samples.clear()
             if fd is not None:
                 os.close(fd)
 
@@ -423,22 +554,21 @@ class _Sender:
                     return
                 if refresh:
                     last_poll = now
-                # Bound lag and memory independently of how fast the agent draws.
-                while self.samples:
-                    when, sample = self.samples.popleft()
-                    if (
-                        self.closed
-                        or sample.key != self.stepping
-                        or now - when > 0.45
-                        or sample.serial <= (sent.get(sample.key) or 0)
-                    ):
-                        continue
-                    frames = [sample if f.key == sample.key else f for f in frames]
-                    break
-                next_tick = now + (0.04 if self.stepping else _INTERVAL)
+                step = self._take(now) if self.samples else None
+                next_tick = now + self._interval()
                 sent = {k: sent.get(k) for k in self.frames}
-                sent.update((f.key, f.serial) for f in frames)
                 self.dirty = False
+            if step:
+                frame, remaining = step
+                # Slicing a very long drawing must not hold the writer's lock.
+                try:
+                    sample = frame.before(remaining)
+                    frames = [sample if f.key == sample.key else f for f in frames]
+                except Exception:
+                    logging.getLogger(__name__).debug("Live step unavailable", exc_info=True)
+                    with self.changed:
+                        self.samples.clear()
+            sent.update((f.key, f.serial) for f in frames)
             yield frames
             if self.closed:
                 with self.changed:
@@ -451,14 +581,17 @@ class _Sender:
             for frame in frames:
                 _write(fd, frame.header())
                 reply = os.read(fd, 1)
-                if reply not in (b"\x00", b"\x01", b"\x02", b"\x03"):
+                if not reply or reply[0] > 5:
                     raise BrokenPipeError()
-                # 2 and 3 request paced append previews, with or without new pixels.
-                if reply in (b"\x02", b"\x03"):
-                    self.stepping = frame.key
-                elif getattr(self, "stepping", None) == frame.key:
-                    self.stepping = None
-                if reply in (b"\x00", b"\x03"):
+                # Only opt-in senders receive 4/5. Old readers still request 2/3.
+                if reply[0] >= 2 or getattr(self, "stepping", None) == frame.key:
+                    with self.changed:
+                        target = frame.key if reply[0] >= 2 else None
+                        natural = reply[0] >= 4
+                        if self.stepping != target or self.natural != natural:
+                            self.samples.clear()
+                            self.stepping, self.natural = target, natural
+                if reply in (b"\x00", b"\x03", b"\x05"):
                     if frame.sent:
                         frame.sent.set()
                     continue
@@ -588,52 +721,18 @@ def _get_sender():
     return _sender
 
 
-def demonstrate(doc, target, ops):
-    """Sample only the selected drawing. Never split the actual recording or commit."""
-    sender = _sender
-    if len(ops) < 2 or sender is None or sender.closed or sender.stepping != doc._doc_id:
-        return
-    if doc._pending and doc._pending[0].replayed:
-        return
-    try:
-        base = _capture(doc, "preview")
-        recording = Recording()
-        if base.pending:
-            index, key, pages, tail = base.pending
-            recording.sealed = list(pages)
-            recording.tail = list(tail)
-        else:
-            index, key = len(target.blocks), None
-        # Sample at most seven intermediate prefixes. The normal publish path
-        # supplies the final stroke. No waits or rendering on the drawing thread.
-        steps = min(8, len(ops))
-        start = 0
-        for i in range(1, steps):
-            if sender.closed or sender.stepping != base.key:
-                break
-            end = len(ops) * i // steps
-            recording.extend(ops[start:end])
-            start = end
-            sender.put(
-                replace(
-                    base,
-                    layer=target.id,
-                    focus=ops[end - 1].bbox,
-                    pending=(index, key, tuple(recording.sealed), tuple(recording.tail)),
-                )
-            )
-    except Exception:
-        logging.getLogger(__name__).debug("Stroke demonstration unavailable", exc_info=True)
-
-
-def publish(doc, status, *, failed_base=None, appended=False):
+def publish(doc, status, *, failed_base=None, appended=0, reset=False, selected_only=False):
     """Nonblocking unless the producer explicitly requests synchronous demonstration."""
     if not _ENABLED or (doc._pending and doc._pending[0].replayed):
         return
     try:
         sender = _get_sender()
+        if selected_only and not (isinstance(sender, _Sender) and sender.watching(doc._doc_id)):
+            return
         if sender:
             frame = _capture(doc, status, failed_base=failed_base, appended=appended)
+            frame.reset = reset
+            frame.implicit = selected_only
             if getattr(sender, "sync", False):
                 frame.sent = threading.Event()
             sender.put(frame)

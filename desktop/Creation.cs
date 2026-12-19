@@ -95,6 +95,9 @@ internal sealed partial class MainForm
         {
             start.Environment["IMPASTO_LIVE"]="1";
             start.Environment["IMPASTO_LIVE_FILE"]=feed.Pair(folder);
+            start.Environment["IMPASTO_LIVE_MODE"]=body.Field("liveMode") switch {
+                "fast" => "fast", "follow" => "follow", _ => "natural"
+            };
             using var prepared=JsonDocument.Parse(result);
             var draft=prepared.RootElement.GetProperty("data");
             var run=new CodexRun(start,threadFile,previous,Instruction(file,body,draft,previous!=""),draft.Field("preview"),model);

@@ -115,7 +115,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    if(dirty(p)||p.closed)throw Error('画布已有新修改，请重新确认任务。')
    Object.assign(p,{running:true,runModel:model,runState:{},lastRun:null,liveSerial:0,runText:text})
    mount(p);renderHead();if(current===p)renderStatus()
-   const info=await send('agentStart',p,{text,model,fresh,layer,box:clip(p),attach,guide})
+   const info=await send('agentStart',p,{text,model,fresh,layer,box:clip(p),attach,guide,liveMode:liveMode()})
    p.resumed=info.resume
    setText(p,'')
    poll(p)
@@ -145,7 +145,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   try{await send('agentStop',p)}catch(e){warn(e)}
  }
  async function poll(p){
-  let failures=0,version=''
+  let failures=0,version='',activeUntil=0
   while(p.running){
    const visible=current===p&&!document.hidden
    try{
@@ -161,6 +161,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
     }
     p.runState=state
     if(data.image){
+     if(liveMode()!=='fast')activeUntil=performance.now()+500
      p.liveFrame=data.image
      p.liveSerial=data.version
      p.liveCount=data.count
@@ -173,7 +174,8 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    }catch(e){
     if(++failures>2){p.runState={failed:true,error:e.message};break}
    }
-   await new Promise(resolve=>setTimeout(resolve,visible?240:850))
+   const delay=!visible?850:performance.now()<activeUntil?70:240
+   await new Promise(resolve=>setTimeout(resolve,delay))
   }
   await finish(p)
  }

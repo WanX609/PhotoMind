@@ -12,7 +12,7 @@ internal sealed partial class LiveFeed : IDisposable
 {
     private sealed record Notice(string key, long seq, int[] size, string revision, string status,
         string label, string path, bool saved, string source, string layer, int count,
-        bool canStep=false, int[]? focus=null, long generation=0);
+        bool canStep=false, int[]? focus=null, long generation=0, bool canPace=false);
     private sealed class Row(int id, long client, Notice note)
     {
         internal readonly int Id=id;
@@ -34,7 +34,7 @@ internal sealed partial class LiveFeed : IDisposable
     private int nextId, selected; // -1 waits for a fresh event, 0 browses without rendering
     private long nextClient, serial, stepUntil;
     private ImageFrame? last, opening;
-    private bool firstMark;
+    private bool firstMark, natural, skipPreviews;
     private bool armed;
     private readonly Action? wake;
     private int wakePending;
@@ -190,6 +190,7 @@ internal sealed partial class LiveFeed : IDisposable
         {
             selected=-1;
             last=opening=null;
+            skipPreviews=false;
             Ready(false);
         }
     }
@@ -211,15 +212,25 @@ internal sealed partial class LiveFeed : IDisposable
                     await pipe.ReadExactlyAsync(header,cancel);
                     var news=Parse(header);
                     Row? row;
-                    bool send, paced;
+                    bool send;
+                    int pace;
                     lock(gate)
                     {
                         row=Update(news,client);
-                        paced=news.canStep && row!=null && selected==row.Id && Environment.TickCount64<stepUntil;
+                        // Negotiate only modes the writer understands. Older SDKs
+                        // can continue sending ordinary frames or short samples.
+                        pace=news.canStep && row!=null && selected==row.Id && Environment.TickCount64<stepUntil
+                            ? (natural && news.canPace ? 4 : 2) : 0;
+                        // Pausing and background tabs still receive authoritative
+                        // saves, rollbacks and disconnects. Skip transient renders.
                         send=row!=null && selected==row.Id && !row.Failed &&
+                            (!skipPreviews || news.status is not ("preview" or "trial")) &&
                             row.Note.seq==news.seq && !ReferenceEquals(last?.Note,row.Note);
                     }
-                    await pipe.WriteAsync(new byte[]{paced?(send?(byte)2:(byte)3):(send?(byte)1:(byte)0)},cancel);
+                    byte response=pace switch {
+                        4 => (byte)(send?4:5), 2 => (byte)(send?2:3), _ => (byte)(send?1:0)
+                    };
+                    await pipe.WriteAsync(new byte[]{response},cancel);
                     if (!send || row==null) continue;
                     await pipe.ReadExactlyAsync(prefix,cancel);
                     int w=ReadInt(prefix),h=ReadInt(prefix,4);
@@ -302,12 +313,17 @@ internal sealed partial class LiveFeed : IDisposable
                 if (id==0) Unpair();
             }
             if (request.TryGetProperty("step",out var step))
+            {
                 stepUntil=step.GetBoolean() && selected!=0 ? Environment.TickCount64+1200 : 0;
+                natural=request.TryGetProperty("natural",out var mode) && mode.GetBoolean();
+            }
             if (selected==Paired) ReadWorkspace();
             rows.RemoveAll(r=>r.Id>0 && r.Client==0 && r.Id!=selected &&
                 Environment.TickCount64-r.Changed>600000);
             long since=request.TryGetProperty("since",out var item)?item.GetInt64():0;
             bool visible=request.TryGetProperty("pixels",out var want) && want.GetBoolean();
+            if (request.TryGetProperty("step",out _))
+                skipPreviews=!visible && !select && selected>0 && !firstMark;
             Ready(visible && selected==-1);
             var frame=last!=null && last.Serial!=since && visible ? last : null;
             if (visible && opening!=null)
