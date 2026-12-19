@@ -6,8 +6,17 @@ mod region;
 mod surface;
 
 use color::{rgba, unpack, Mode, CLEAR};
+use pyo3::pybacked::{PyBackedBytes, PyBackedStr};
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
 use surface::{Rect, Surface};
+
+type BrushPacket = (
+    PyBackedStr,
+    PyBackedBytes,
+    PyBackedBytes,
+    bool,
+    PyBackedBytes,
+);
 
 fn check(ok: bool, reason: &str) -> PyResult<()> {
     if ok {
@@ -260,8 +269,49 @@ impl Surface {
             selection,
         };
         py.allow_threads(|| match trace {
-            Some(track) => track.paint(self, &batch, records, parallel),
+            Some(track) => track.paint(self, &[(batch, records)], parallel),
             None => batch.run(self, records, parallel),
+        })
+        .map_err(PyValueError::new_err)
+    }
+    /// A short sequence can vary its brush without re-entering Python per path.
+    /// Single-brush batches and masked marks keep their dedicated entry point.
+    #[pyo3(signature=(packets,trace=None))]
+    fn paint_series(
+        &mut self,
+        py: Python<'_>,
+        packets: Vec<BrushPacket>,
+        trace: Option<&mut preview::ViewTrack>,
+    ) -> PyResult<usize> {
+        check(
+            (1..=64).contains(&packets.len()),
+            "invalid brush series length",
+        )?;
+        py.allow_threads(|| {
+            let brushes: Vec<brush::Brush> = packets
+                .iter()
+                .map(|p| serde_json::from_str(&p.0).map_err(|e| e.to_string()))
+                .collect::<Result<_, _>>()?;
+            let sequence: Vec<brush::Packet> = packets
+                .iter()
+                .zip(&brushes)
+                .map(|((_, records, tip, lock, texture), brush)| {
+                    (
+                        brush::Batch {
+                            brush,
+                            tip,
+                            lock: *lock,
+                            texture,
+                            selection: None,
+                        },
+                        &records[..],
+                    )
+                })
+                .collect();
+            match trace {
+                Some(track) => track.paint(self, &sequence, true),
+                None => brush::Batch::ordered(self, &sequence, true, 0, |_, _| {}),
+            }
         })
         .map_err(PyValueError::new_err)
     }

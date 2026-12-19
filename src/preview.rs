@@ -24,8 +24,7 @@ impl ViewTrack {
     pub(crate) fn paint(
         &mut self,
         layer: &mut Surface,
-        batch: &crate::brush::Batch<'_>,
-        records: &[u8],
+        packets: &[crate::brush::Packet<'_>],
         parallel: bool,
     ) -> Result<usize, String> {
         if self.source != (layer.w, layer.h) || self.cursor + 1 != self.starts.len() {
@@ -39,7 +38,7 @@ impl ViewTrack {
             .div_ceil(self.size.0)
             .max(layer.h.div_ceil(self.size.1))
             + 1;
-        batch.ordered(layer, records, parallel, margin, |s, (l, t, r, b)| {
+        crate::brush::Batch::ordered(layer, packets, parallel, margin, |s, (l, t, r, b)| {
             // Keep painting the editable surface if a display budget runs out.
             if self.footprint().is_some() {
                 self.record(s, (l as i64, t as i64, r as i64, b as i64));

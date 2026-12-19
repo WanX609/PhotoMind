@@ -170,22 +170,42 @@ class Renderer:
 
     def _paint_run(self, s, ops, full, *, trace=None):
         paint = s.paint if trace is None else partial(s.paint, trace=trace)
+        series = getattr(s, "paint_series", None) if self.parallel else None
+        pending = []
+
+        def flush():
+            if len(pending) == 1:
+                self.stats["dabs"] += paint(*pending[0], None, True)
+            else:
+                self.stats["dabs"] += series(pending, trace)
+            self.stats["paint_calls"] += 1
+            pending.clear()
+
         for (kind, brush, lock, _), group in groupby(ops, key=_draw_key):
             if kind == "stroke":
                 marks = list(group)
                 records = b"".join(op.data for op in marks)
-                self.stats["dabs"] += paint(
-                    brush.settings(),
-                    records,
-                    brush.tip,
-                    lock,
-                    brush.texture,
-                    marks[0].selection,
-                    self.parallel,
-                )
+                packet = (brush.settings(), records, brush.tip, lock, brush.texture)
                 self.stats["operations"] += len(marks)
-                self.stats["paint_calls"] += 1
+                # Mix short runs while retaining the dedicated large single-brush
+                # and selection paths. Do not accumulate large raster buffers.
+                if (
+                    series
+                    and marks[0].selection is None
+                    and len(marks) < 16
+                    and len(records) <= 65536
+                ):
+                    pending.append(packet)
+                    if len(pending) == 64:
+                        flush()
+                else:
+                    if pending:
+                        flush()
+                    self.stats["dabs"] += paint(*packet, marks[0].selection, self.parallel)
+                    self.stats["paint_calls"] += 1
                 continue
+            if pending:
+                flush()
             for op in group:
                 self.stats["operations"] += 1
                 if kind == "shade":
@@ -206,6 +226,8 @@ class Renderer:
                     raise ValueError(f"unknown operation: {kind}")
                 if old is not None:
                     s.restrict(old, op.selection, self.parallel)
+        if pending:
+            flush()
 
     def _paint_region(self, surface, blocks, area, *, clear=False):
         """Replay independent marks in document order, with their original coordinates."""

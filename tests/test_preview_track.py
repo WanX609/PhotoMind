@@ -118,6 +118,64 @@ def test_disjoint_packets_keep_pickup_and_never_show_a_future_mark(tile, view, w
     assert actual.read(full, True, False) == plain.read(full, True, False) == exact
 
 
+def test_short_runs_with_different_brushes_keep_every_ordered_imprint():
+    from dataclasses import replace
+
+    from impasto import PRESETS
+    from impasto.render import Renderer, items
+
+    rng = np.random.default_rng(610)
+    w, h = 741, 353
+    full = (0, 0, w, h)
+    view = (223, 172)
+    doc = Canvas(w, h)
+    texture = rng.integers(0, 256, (13, 17), dtype="u1")
+    palette = [
+        PRESETS["wet_oil"],
+        PRESETS["round"],
+        PRESETS["satin"],
+        PRESETS["flat"],
+        PRESETS["dry"],
+        PRESETS["pencil"].with_texture(texture),
+    ]
+    with doc.edit("多支笔"):
+        for i in range(195):
+            loc = rng.integers((-10, -10), (w + 10, h + 10)) if i % 7 else (122, 33)
+            doc.stroke(
+                rng.integers(-12, 13, (4, 2)) + loc,
+                "#c6e5b9cf" if i % 2 else "#e95b49f0",
+                [1.9, 12.5, 34.0][i % 3],
+                brush=palette[i % len(palette)].with_settings(flow=0.2 + i / 300),
+                seed=i + 1,
+            )
+    ops = [
+        replace(op, lock=i % 5 == 3)
+        for i, op in enumerate(items(doc._state.nodes[doc.active].blocks))
+    ]
+    base = _native.Surface(w, h, 64)
+    base.write((0, 0), (w, h), rng.integers(0, 256, (h, w, 4), "u1").tobytes(), True, False)
+    plain, recorded = base.fork(), base.fork()
+    slow, fast = Renderer(w, h, 64, parallel=False), Renderer(w, h, 64)
+    index, reference = (_native.ViewTrack((w, h), view) for _ in range(2))
+    for track in index, reference:
+        track.append(base, full)
+    fast._paint_run(recorded, ops, full, trace=index)
+    assert fast.stats["paint_calls"] == 4
+    fast._paint_run(plain, ops, full)
+    for op in ops:
+        slow._paint_run(base, [op], full)
+        reference.append(base, op.bbox)
+    assert index.store() == reference.store()
+    assert fast.stats["dabs"] == slow.stats["dabs"] * 2
+    assert (
+        plain.read(full, True, False)
+        == recorded.read(full, True, False)
+        == base.read(full, True, False)
+    )
+    with pytest.raises(ValueError, match="length"):
+        plain.paint_series([])
+
+
 def test_rapid_seek_uses_native_order_and_never_repaints_completed_layers(tmp_path):
     path = tmp_path / "pond.photomind"
     doc = scene()

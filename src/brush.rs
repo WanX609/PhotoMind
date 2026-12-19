@@ -580,12 +580,27 @@ impl<'a> Path<'a> {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Batch<'a> {
     pub brush: &'a Brush,
     pub tip: &'a [u8],
     pub lock: bool,
     pub texture: &'a [u8],
     pub selection: Option<&'a [u8]>,
+}
+
+pub(crate) type Packet<'a> = (Batch<'a>, &'a [u8]);
+
+struct OrderedPath<'a> {
+    batch: Batch<'a>,
+    path: Path<'a>,
+    secondary: Option<Pixel>,
+}
+
+impl OrderedPath<'_> {
+    fn paint(&self, s: &mut Surface, scratch: &mut Vec<Pixel>) -> usize {
+        self.batch.paint(s, &self.path, self.secondary, scratch)
+    }
 }
 
 impl Batch<'_> {
@@ -722,27 +737,28 @@ impl Batch<'_> {
     // tile footprints, including the pickup neighbourhood and any display
     // sampling margin. Each worker temporarily owns whole tiles, no copies.
     pub(crate) fn ordered(
-        &self,
         s: &mut Surface,
-        mut buf: &[u8],
+        packets: &[Packet<'_>],
         parallel: bool,
         margin: usize,
         mut observe: impl FnMut(&Surface, Rect),
     ) -> Result<usize, String> {
-        let secondary = self.setup(s)?;
         let mut scratch = Vec::new();
         let mut dabs = 0;
         if !parallel
-            || buf.len() < 1024
+            || packets.iter().map(|p| p.1.len()).sum::<usize>() < 1024
             || !s.can_split_rows()
             || s.clip != (0, 0, s.w, s.h)
             || s.tiles.len() > 8192
-            || self.selection.is_some()
+            || packets.iter().any(|p| p.0.selection.is_some())
         {
-            while !buf.is_empty() {
-                let path = Path::read(&mut buf, s, self.brush)?;
-                dabs += self.paint(s, &path, secondary, &mut scratch);
-                observe(s, path.area);
+            for &(batch, mut buf) in packets {
+                let secondary = batch.setup(s)?;
+                while !buf.is_empty() {
+                    let path = Path::read(&mut buf, s, batch.brush)?;
+                    dabs += batch.paint(s, &path, secondary, &mut scratch);
+                    observe(s, path.area);
+                }
             }
             return Ok(dabs);
         }
@@ -752,7 +768,7 @@ impl Batch<'_> {
         let (side, cols, w, h) = (s.side, s.cols, s.w, s.h);
         let limit = (rayon::current_num_threads() * 2).min(16);
         let mut local = Vec::new();
-        let mut paths: Vec<Path<'_>> = Vec::with_capacity(limit);
+        let mut paths: Vec<OrderedPath<'_>> = Vec::with_capacity(limit);
         let mut busy = vec![0_usize; s.tiles.len()];
         let mut group = 1;
         let tile_rows = |(l, t, r, b): Rect| {
@@ -764,24 +780,21 @@ impl Batch<'_> {
             (y..(b + margin).min(h).div_ceil(side)).map(move |j| j * cols + x..j * cols + end)
         };
         let flush = |s: &mut Surface,
-                     paths: &[Path<'_>],
+                     paths: &[OrderedPath<'_>],
                      local: &mut Vec<(Surface, Vec<Pixel>)>,
                      scratch: &mut Vec<Pixel>,
                      observe: &mut dyn FnMut(&Surface, Rect)| {
             let count: usize;
             if paths.len() < 2 {
-                count = paths
-                    .iter()
-                    .map(|p| self.paint(s, p, secondary, scratch))
-                    .sum();
+                count = paths.iter().map(|job| job.paint(s, scratch)).sum();
             } else {
                 while local.len() < paths.len() {
                     local.push((Surface::empty(s.w, s.h, side), Vec::new()));
                 }
                 let slots = &mut local[..paths.len()];
                 let exchange = |s: &mut Surface, slots: &mut [(Surface, Vec<Pixel>)]| {
-                    for (path, (layer, _)) in paths.iter().zip(slots) {
-                        for row in tile_rows(path.area) {
+                    for (job, (layer, _)) in paths.iter().zip(slots) {
+                        for row in tile_rows(job.path.area) {
                             s.tiles[row.clone()].swap_with_slice(&mut layer.tiles[row]);
                         }
                     }
@@ -790,29 +803,38 @@ impl Batch<'_> {
                 count = slots
                     .par_iter_mut()
                     .zip(paths)
-                    .map(|((layer, patch), path)| self.paint(layer, path, secondary, patch))
+                    .map(|((layer, patch), job)| job.paint(layer, patch))
                     .sum();
                 exchange(s, slots);
             }
-            for path in paths {
-                observe(s, path.area);
+            for job in paths {
+                observe(s, job.path.area);
             }
             count
         };
-        while !buf.is_empty() {
-            let mut path = Path::read(&mut buf, s, self.brush)?;
-            if path.area.0 >= path.area.2 || path.area.1 >= path.area.3 {
-                path.area = (0, 0, 0, 0);
+        for &(batch, mut buf) in packets {
+            let secondary = batch.setup(s)?;
+            while !buf.is_empty() {
+                let mut path = Path::read(&mut buf, s, batch.brush)?;
+                if path.area.0 >= path.area.2 || path.area.1 >= path.area.3 {
+                    path.area = (0, 0, 0, 0);
+                }
+                if paths.len() == limit
+                    || tile_rows(path.area).any(|row| busy[row].contains(&group))
+                {
+                    dabs += flush(s, &paths, &mut local, &mut scratch, &mut observe);
+                    paths.clear();
+                    group += 1;
+                }
+                for row in tile_rows(path.area) {
+                    busy[row].fill(group);
+                }
+                paths.push(OrderedPath {
+                    batch,
+                    path,
+                    secondary,
+                });
             }
-            if paths.len() == limit || tile_rows(path.area).any(|row| busy[row].contains(&group)) {
-                dabs += flush(s, &paths, &mut local, &mut scratch, &mut observe);
-                paths.clear();
-                group += 1;
-            }
-            for row in tile_rows(path.area) {
-                busy[row].fill(group);
-            }
-            paths.push(path);
         }
         dabs += flush(s, &paths, &mut local, &mut scratch, &mut observe);
         Ok(dabs)
@@ -821,7 +843,7 @@ impl Batch<'_> {
     pub fn run(&self, s: &mut Surface, mut buf: &[u8], parallel: bool) -> Result<usize, String> {
         let b = self.brush;
         if b.wet > 0. {
-            return self.ordered(s, buf, parallel, 0, |_, _| {});
+            return Batch::ordered(s, &[(*self, buf)], parallel, 0, |_, _| {});
         }
         let secondary = self.setup(s)?;
         let mut scratch = Vec::new();
