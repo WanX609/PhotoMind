@@ -529,15 +529,20 @@ class VideoJob:
 class OpenJob:
     """Build a private document on the loader. Only a finished job may change owner."""
 
-    def __init__(self, path, studio):
+    def __init__(self, path, studio, intent, title):
         self.path = path
+        self.intent = intent
+        self.title = title
         self.stop = Event()
         self.phase = "queued"
         self.counts = {}
         self.total = 0
         self.preview = None
         self.preview_sent = False
-        self.future = studio.loader.submit(self._load, studio.previews, studio.resident)
+        # Recovery snapshots can be the only copy of unsaved work. Never put
+        # a presentation copy of them into the general disk preview cache.
+        previews = studio.previews if intent in ("project", "liveFork") else None
+        self.future = studio.loader.submit(self._load, previews, studio.resident)
 
     def cancel(self):
         self.stop.set()
@@ -668,6 +673,13 @@ class Studio:
         session.doc._owner = get_ident()
         if _fingerprint(job.path) != session.stamp:
             raise ConflictError("打开时工程有更新，请重新打开最新版本。")
+        if job.intent != "project":
+            session.path = session.stamp = session.saved = None
+            result.update(name=job.title, path=None, saved=None)
+            if job.intent == "liveFork":
+                self._accept_recovery(key, session, "recoverAgent", job.path, job.title)
+            else:
+                session.awaiting_recovery = (job.intent, job.path, job.title)
         self.sessions[key] = session
         if (
             has_preview
@@ -740,9 +752,17 @@ class Studio:
                 raise ValueError("请使用新标签打开原生工程")
             if len(self.opening) >= 12:
                 raise ValueError("请等待当前工程加载完成后再试。")
+            intent = body.get("intent", "project")
+            if intent not in ("project", "liveFork", "recover", "recoverAgent"):
+                raise ValueError("无法识别打开方式")
+            title = (body.get("title") or path.stem)[:150]
             self._activate(key)
-            self.opening[key] = OpenJob(path, self)
-            return {"opening": True, "path": str(path), "name": path.stem}
+            self.opening[key] = OpenJob(path, self, intent, title)
+            return {
+                "opening": True,
+                "path": str(path) if intent == "project" else None,
+                "name": title,
+            }
         if cmd == "openPoll":
             return self._open_poll(key, body.get("previewReceived") is True)
         if key in self.opening and cmd != "close":

@@ -91,8 +91,9 @@ internal sealed partial class MainForm
             rescueIndex.Remove(row.id);
             return Wire.Success(true);
         }
-        string response=await engine.Request(row.agent?"recoverAgent":"recover",doc,
-            JsonSerializer.SerializeToElement(new { title=row.title,stage=true }),row.path);
+        string mode=row.agent?"recoverAgent":"recover";
+        string response=Flag(body,"backgroundOpen")?await BeginOpen(doc,row.path,mode,row.title):
+            await engine.Request(mode,doc,JsonSerializer.SerializeToElement(new { title=row.title,stage=true }),row.path);
         if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
         {
             stagedRescues[doc]=row;

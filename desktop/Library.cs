@@ -69,6 +69,8 @@ internal sealed partial class MainForm
                 StoreLibrary();
                 return Wire.Success(true);
             }
+            if (openingFiles.Values.Any(job=>job.file.Equals(file,StringComparison.OrdinalIgnoreCase)))
+                return Wire.Failure("请先完成或取消打开这幅工程。");
             if (action=="remove")
             {
                 pinnedPaths.Remove(file);

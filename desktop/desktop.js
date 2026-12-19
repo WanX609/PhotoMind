@@ -17,7 +17,7 @@ globalThis.photoMind=(()=>{
  const names=['PNG','PSD','ORA','JPEG','WebP','TIFF']
  const formats=['png','psd','ora','jpg','webp','tiff']
  const printError=e=>toast(e.message||String(e))
- const idle=p=>!p.pending&&!p.loading&&!p.checking&&!p.replaying&&!gesture
+ const idle=p=>!p.pending&&!p.checking&&!p.replaying&&!gesture
  function send(cmd,p,body={},file=null,pixelTarget=null){
   if(p&&['edit','adopt','navigate','paste','copyRegion','versionCopy'].includes(cmd))body={title:p.name,...body}
   const id=++counter,packet={id,cmd,doc:p?.id||0,body:{base:p?.revision,...body}}
@@ -221,23 +221,6 @@ globalThis.photoMind=(()=>{
   if(p===current&&$('#art')){renderHead();refresh();if(topPane==='props')renderColors()}
   else if(isSession(current))home()
  }
- async function loadOriginal(p){
-  try{
-   const full=await send('sync',p)
-   if(p.closed){releaseFrame(full.image);return}
-   await display(p,full)
-   if(p.closed)return
-   p.loading=false
-   thumbnail(p)
-   rememberPreview(p)
-   repaint(p)
-  }catch(e){
-   if(p.closed)return
-   p.loading=false
-   if(!p.pending)close(p,true)
-   printError(e)
-  }
- }
  async function open(cmd,body={},options={}){
   const key=options.path?.toLowerCase()
   if(key){
@@ -245,7 +228,7 @@ globalThis.photoMind=(()=>{
    if(prior&&prior!==options.sleeping){
     if(prior.sleeping)return workspace.wake(prior)
     activate(prior)
-    if(cmd==='liveOpen')poll()
+    if(cmd==='liveOpen')await poll()
     return prior
    }
    if(openingPaths.has(key))return
@@ -256,20 +239,24 @@ globalThis.photoMind=(()=>{
     ink:[],pending:0,queue:Promise.resolve(),sample:options.sample,cmd:options.brief||'',brief:options.brief||''}
   p.name=options.title
   opening++
-  const background=['recentOpen','open','initial','drop'].includes(cmd)
-  const begin=path=>createOpeningTab(p,path,owner,options,{send,releaseFrame,open})
-  let preview,stage
+  const background=['recentOpen','open','initial','drop','liveOpen','liveFork','recoveryOpen'].includes(cmd)
+  const retry=()=>{
+   if(cmd==='recoveryOpen')return protection.handle('rescue',body.id)
+   if(cmd==='liveFork'||cmd==='liveOpen')return open(cmd,body,{path:options.path})
+   if(cmd==='recentOpen')return open(cmd,body,{path:options.path,brief:options.brief})
+   return open('open',{},{brief:options.brief})
+  }
+  const begin=(path,title)=>createOpeningTab(p,path,owner,{...options,title:options.title||title},{
+   send,releaseFrame,retry,manual:!['recentOpen','liveOpen','liveFork','recoveryOpen'].includes(cmd),
+   rescue:cmd==='recoveryOpen'
+  })
+  let stage
   try{
-   // Freeze the displayed revision: the watcher keeps receiving new pixels.
-   const live=options.preview
-   if(live){
-    preview=surface(live.width,live.height,live)
-    body={...body,preview:options.revision}
-   }
    if(background&&options.path&&/\.(photomind|impasto)$/i.test(options.path))stage=begin(options.path)
    const data=await during(()=>stage?null:'正在打开画布…',async()=>{
     if(p.closed)return null
     let result=await send(cmd,p,background?{...body,backgroundOpen:true}:body,options.file)
+    if(!result&&stage&&!p.closed)throw Error('工程已离开，请重新选择。')
     if(!result||p.closed){releaseFrame(result?.image);return null}
     const prior=result.path&&tabs.find(q=>q!==stage?.tab&&q.path?.toLowerCase()===result.path.toLowerCase())
     if(prior&&prior!==options.sleeping){
@@ -279,18 +266,13 @@ globalThis.photoMind=(()=>{
      return null
     }
     if(result.opening){
-     stage??=begin(result.path)
+     stage??=begin(result.path,result.name)
      result=await stage.load()
      if(!result||p.closed)return null
     }
     p.name=options.title||result.name||'未命名工程'
-    p.loading=!!result.loading
-    if(p.loading&&preview&&(preview.width!==result.size[0]||preview.height!==result.size[1])){
-     const scaled=surface(...result.size,preview)
-     releaseFrame(preview)
-     preview=scaled
-    }
-    await display(p,result,p.loading?preview:null)
+    await display(p,result)
+    if(p.closed)return null
     if(cmd==='recoveryOpen')await send('recoveryReady',p,{id:body.id})
     return result
    })
@@ -304,8 +286,6 @@ globalThis.photoMind=(()=>{
     p.returnTo=place.returnTo||owner.id
     tabs.splice(index,1,p)
    }else tabs.push(p)
-   // Synchronize before any queued native edit. Other tabs stay interactive.
-   if(p.loading)p.queue=loadOriginal(p)
    if(stage?current===place:current===owner||!tabs.includes(owner)){pane='layers';activate(p)}
    thumbnail(p);renderHead()
    if(p.path){rememberPreview(p);updateRecent().catch(printError)}
@@ -316,12 +296,13 @@ globalThis.photoMind=(()=>{
   }catch(e){
    if(p.closed)return
    if(!tabs.includes(p)){
+    clearTimeout(p.protectTimer)
+    releaseFrame(p.frame)
     send('close',p,{failedOpen:cmd==='recoveryOpen'}).catch(()=>{})
     if(stage){stage.fail(e);return}
    }
    printError(e)
   }finally{
-   if(preview!==p.frame)releaseFrame(preview)
    if(key)openingPaths.delete(key)
    opening--
   }
@@ -791,7 +772,6 @@ globalThis.photoMind=(()=>{
  const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision,viewport:!!c.closest('#replay')},valid)
  function status(p){
   if(p.writer)return `<button data-act="follow:${p.writer}" title="切换到实时画布">${icon('lock',13)}已锁定</button>`
-  if(p.loading)return '预览 · 正在载入原图和图层…'
   if(p.running){
    if(!p.liveFrame)return '等待画面更新'
    const label=p.showOriginal?'原稿 · 返回实时预览':p.liveCount.toLocaleString('zh-CN')+' 个绘制动作 · 对比原稿'

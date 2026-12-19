@@ -2,13 +2,17 @@
 
 // Pending tabs deliberately have no layers, commands or writable path in the
 // engine. Only the host can open a path. The gallery image is a placeholder.
-function createOpeningTab(project,path,owner,options,{send,releaseFrame,open}){
+function createOpeningTab(project,path,owner,options,{send,releaseFrame,retry,manual,rescue}){
  const tab={id:project.id,kind:'opening',path,returnTo:owner.id,
   name:options.title||path.split(/[\\/]/).pop().replace(/\.(impasto|photomind)$/i,'')}
  const prior=options.sleeping,index=tabs.indexOf(prior)
  const tile=[...document.querySelectorAll('.gallery .sample')].find(t=>t.title===path)
  const cover=tile?.querySelector('img')?.src
- let status='正在打开',ratio=null,visual,error='',timer,wake,ended=false
+ // Freeze the previous visual before leaving the watcher. This canvas can
+ // never be promoted to an editable frame, even on a cache hit.
+ const live=options.preview
+ let visual=live?surface(live.width,live.height,live):null
+ let status='正在打开',ratio=null,error='',timer,wake,ended=false,received=false
  const started=performance.now()
  function refresh(){
   if(current!==tab||ended)return
@@ -31,10 +35,8 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,open}){
     '<div id="openingBar"><span id="openingStatus" role="status"></span><progress id="openingProgress" max="100" aria-label="打开进度"></progress>'+
     '<button id="retryOpen" hidden>重试</button><button id="cancelOpen" title="取消打开  Esc">取消</button></div>'
   $('#cancelOpen').onclick=cancel
-  $('#retryOpen').onclick=()=>{
-   cancel()
-   open('recentOpen',{path},{path,brief:options.brief})
-  }
+  if(manual)$('#retryOpen').textContent='重新选择…'
+  $('#retryOpen').onclick=()=>{cancel();retry()}
   refresh()
  }
  function small(src){
@@ -54,7 +56,8 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,open}){
  function cancel(){
   if(ended)return
   project.closed=true
-  if(!error)send('close',project).catch(e=>toast(e.message))
+  clearTimeout(project.protectTimer)
+  if(!error)send('close',project,{failedOpen:rescue}).catch(e=>toast(e.message))
   done()
   const pos=tabs.indexOf(tab)
   if(pos<0)return
@@ -64,18 +67,19 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,open}){
  }
  function fail(e){
   error=e.message||String(e)
+  tab.unlisted=true
   refresh()
   if(current!==tab)toast('无法打开「'+tab.name+'」')
  }
  async function load(){
   while(!ended){
-   const reply=await send('openPoll',project,{previewReceived:visual instanceof HTMLCanvasElement},null,()=>ended?false:null)
+   const reply=await send('openPoll',project,{previewReceived:received},null,()=>ended?false:null)
    if(ended){releaseFrame(reply.image);return}
    if(!reply.opening){
     if(reply.previewReady)reply.image=visual
     return reply
    }
-   if(reply.image)visual=reply.image
+   if(reply.image){releaseFrame(visual);visual=reply.image;received=true}
    status=({queued:'等待打开',loading:'读取工程',render:'准备画布'})[reply.phase]||'正在打开'
    ratio=reply.percent
    refresh()
@@ -89,7 +93,7 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,open}){
  if(index>=0)tabs.splice(index,1,tab)
  else tabs.push(tab)
  small(cover)
- if(!cover)send('recentCover',null,{path}).then(data=>small(data?.thumb)).catch(()=>{})
+ if(!visual&&path)send('recentCover',null,{path}).then(data=>small(data?.thumb)).catch(()=>{})
  if(current===owner||!tabs.includes(owner))activate(tab)
  else renderHead()
  return {tab,load,fail,done}

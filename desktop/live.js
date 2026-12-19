@@ -406,7 +406,7 @@ globalThis.photoMindLive=(()=>{
   if(!fork&&(row.connected&&!row.stopped||p.paused||state.behind||!p.shot||p.shot.revision!==row.revision))return
   p.taking=true
   try{
-   const options=fork?{}:{path:row.path,preview:p.image,revision:row.revision}
+   const options=fork?{}:{path:row.path,preview:p.image}
    const opened=await desktop.open(fork?'liveFork':'liveOpen',{session:row.id},options)
    if(!opened||fork)return
    await opened.queue
@@ -451,7 +451,7 @@ globalThis.photoMindLive=(()=>{
     const shot=liveTab?.shot
     const preview=shot?.id===r.id&&shot.status==='saved'&&shot.revision===r.revision&&
      !state.behind&&liveTab.image
-    desktop.open('liveOpen',{session:r.id},{path:r.path,preview,revision:r.revision})
+    desktop.open('liveOpen',{session:r.id},{path:r.path,preview})
     break
    }
    case 'livePause':pause(p);break

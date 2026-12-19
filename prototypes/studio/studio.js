@@ -209,7 +209,7 @@ function remember(p){
  opened.unshift(p)
 }
 function thumbnail(p){
- if(!p.layers||p.loading||(!p.native&&!$('#art')))return
+ if(!p.layers||(!p.native&&!$('#art')))return
  if(p.native&&(!p.frame||p.closed||p.coverRevision===p.revision))return
  const w=360,h=Math.round(w*p.h/p.w)
  const scale=Math.min(1,400/Math.max(1,h))

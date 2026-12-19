@@ -12,7 +12,7 @@ function createViews(){
   return cache
  }
  function keep(p){
-  if(!p?.native||p.closed||!p.path||!p.layers||p.loading)return
+  if(!p?.native||p.closed||!p.path||!p.layers)return
   const key=p.path.toLowerCase(),views=values()
   const layer=p.layers.find(l=>l.id===p.sel)?.ref
   const value={size:[p.w,p.h],zoom:p.fit?0:p.zoom,x:p.dx/p.zoom,y:p.dy/p.zoom,layer,change:p.lastAgentChange}

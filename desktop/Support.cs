@@ -15,7 +15,7 @@ internal sealed partial class MainForm
     private void Record(string cmd,string result,long start)
     {
         bool error=result.StartsWith("{\"ok\":false",StringComparison.Ordinal);
-        if (!error && cmd is not ("hello" or "open" or "recentOpen" or "initial" or "recoveryOpen" or
+        if (!error && cmd is not ("hello" or "open" or "opened" or "recentOpen" or "initial" or "recoveryOpen" or
             "liveOpen" or "liveFork" or "save" or "saveAs" or "videoStart" or "exportStart" or "agentStart")) return;
         if (cmd.Length is 0 or >32 || !cmd.All(char.IsAsciiLetter)) return;
         string line=$"{DateTimeOffset.UtcNow:O} {cmd} {(error?"error":"ok")} {(long)Stopwatch.GetElapsedTime(start).TotalMilliseconds}ms";

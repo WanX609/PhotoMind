@@ -79,7 +79,7 @@
   verify(shot().status==='saved'&&shot().count===2&&shot().layers[0].count===1,'stale preview or partial edit survived stop')
   await signal('stopped')
   click('liveTake')
-  await until(()=>current.native&&!current.loading&&!tabs.includes(viewer),'take over in editor')
+  await until(()=>current.native&&current.layers&&!tabs.includes(viewer),'take over in editor')
   verify(!current.writer&&!$('.rail').inert&&current.layers.length===2,'editor remained locked')
   const art=current
   await desktop.edit(art,selected(),'stroke','用户续画',{path:[[15,30],[190,91]],size:12,color:'red'})
@@ -166,7 +166,7 @@
   verify($('#prefFollow')?.offsetWidth,'appearance settings')
   log.settingsMs=+(performance.now()-startSettings).toFixed(1)
   closeTab(current.id)
-  await until(()=>current.native&&current.frame&&!current.loading,'full native frame',55000)
+  await until(()=>current.native&&current.frame&&current.layers,'full native frame',55000)
   log.completeMs=Math.round(performance.now()-start)
   log.editorHash=await digest(current.frame)
   verify(log.editorHash===log.watchHash,'live pixels differ from the opened canvas')
@@ -479,7 +479,7 @@
   await until(()=>$('#liveMode').textContent==='最后画面未送达','missing final frame must not say saved')
   verify(!$('#liveDetail').textContent.includes('已保存')&&rgb()==='212,80,34,255','misleading stale artwork')
   click('liveOpen',$('.liveTop'))
-  await until(()=>current.native&&current.name==='航标'&&!current.loading,'open after interrupted transfer')
+  await until(()=>current.native&&current.name==='航标'&&current.layers,'open after interrupted transfer')
   log.recovered=current.revision
   verify(current.revision!==log.undo.revision&&current.frame.getContext('2d').getImageData(30,30,1,1).data[2]===153,'recover disk pixels')
   closeTab(current.id)

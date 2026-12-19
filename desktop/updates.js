@@ -59,7 +59,7 @@ function createUpdateUI(send){
  }
  function canRestart(){
   return !dialog.open&&!gesture&&!desktop.inFlight()&&!tabs.some(p=>
-   dirty(p)||p.live||p.replaying||p.loading||p.running||p.cmd?.trim()||
+   dirty(p)||p.live||p.replaying||p.openingView||p.running||p.cmd?.trim()||
    (isSession(p)&&p.draft?.trim())||(p.kind==='settings'&&p.guide!==read('guide',baseGuide)))
  }
  return {open,start,progress,canRestart}

@@ -97,7 +97,19 @@ internal sealed partial class MainForm
         return null;
     }
 
-    private readonly Dictionary<int,string> openingFiles = [];
+    private sealed record Opening(string file,string intent,long start);
+    private readonly Dictionary<int,Opening> openingFiles = [];
+
+    private async Task<string> BeginOpen(int doc,string file,string intent="project",string? title=null)
+    {
+        // Only a host-selected source can become a writable project. Fork and
+        // recovery tabs have no source path and always save independently.
+        long start=Stopwatch.GetTimestamp();
+        var body=JsonSerializer.SerializeToElement(new {intent,title});
+        string result=await engine.Request("openStart",doc,body,file);
+        if (result.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) openingFiles.Add(doc,new(file,intent,start));
+        return result;
+    }
     private readonly Dictionary<int,string> deliveries = [];
     private string? videoFile;
     private static string? Photoshop()
@@ -199,15 +211,11 @@ internal sealed partial class MainForm
             if (cmd=="liveFork")
             {
                 if (!CollaborationEnabled) return Wire.Failure("请先启用人机协作。");
-                return await engine.Request("recoverAgent",doc,
-                    JsonSerializer.SerializeToElement(new { title=Path.GetFileNameWithoutExtension(selected)+" 副本" }),selected);
+                string title=Path.GetFileNameWithoutExtension(selected)+" 副本";
+                if (Flag(body,"backgroundOpen")) return await BeginOpen(doc,selected,"liveFork",title);
+                return await engine.Request("recoverAgent",doc,JsonSerializer.SerializeToElement(new {title}),selected);
             }
-            if (cmd!="liveOpen" && IsProject(selected) && Flag(body,"backgroundOpen"))
-            {
-                string started=await engine.Request("openStart",doc,body,selected);
-                if (started.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) openingFiles[doc]=selected;
-                return started;
-            }
+            if (IsProject(selected) && Flag(body,"backgroundOpen")) return await BeginOpen(doc,selected);
             string response=await engine.Request("open",doc,body,selected);
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;
@@ -222,7 +230,8 @@ internal sealed partial class MainForm
             else if (!Flag(root.GetProperty("data"),"opening"))
             {
                 openingFiles.Remove(doc);
-                Remember(doc,file);
+                if (file.intent=="project") Remember(doc,file.file);
+                Record("opened",reply,file.start);
             }
             return reply;
         }

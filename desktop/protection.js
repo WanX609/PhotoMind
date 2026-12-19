@@ -64,7 +64,7 @@ globalThis.createProtection=({send,open,saveProject,hidePanel,port,busy})=>{
  }
  function askQuit(){
   if(exiting)return false
-  if(gesture||busy()||tabs.some(p=>p.preparing||p.checking||p.loading)){
+  if(gesture||busy()||tabs.some(p=>p.preparing||p.checking)){
    const running=tabs.find(p=>p.running)
    if(running&&!dialog.open){
     modal('正在创作','<p>'+esc(running.name)+'</p>',ok('stopBeforeQuit','停止并检查改稿'))

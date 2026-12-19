@@ -155,6 +155,43 @@ def test_reopen_during_publish_shows_preview_and_validates_before_handoff(tmp_pa
     assert app.previews.pending is None and app.resident.check is None
 
 
+@pytest.mark.parametrize("intent", ["recover", "recoverAgent", "liveFork"])
+def test_ownership_of_background_copy_and_recovery_survives_cancel(tmp_path, intent):
+    recovery = Recovery(tmp_path / "Recovery")
+    recovery.root.mkdir()
+    path = recovery.root / "original.photomind"
+    source = landscape(path)
+    app = Studio(tmp_path, recovery=recovery)
+    try:
+        body = {"intent": intent, "title": "重启恢复"}
+        first = app.request("openStart", 1, body, path)
+        assert not first["path"] and first["name"] == body["title"]
+        app.request("close", 1, {"failedOpen": True})
+        assert path.exists() and not recovery.records
+
+        app.request("openStart", 2, body, path)
+        ready = finish(app, 2)
+        assert not ready["path"] and not ready["saved"]
+        if intent != "liveFork":
+            assert app.sessions[2].awaiting_recovery
+            with pytest.raises(ValueError, match="恢复"):
+                app.request("edit", 2, {"base": source.version})
+            app.request("close", 2, {"failedOpen": True})
+            assert not recovery.records and path.exists()
+            app.request("openStart", 2, body, path)
+            finish(app, 2)
+            app.request("recoveryReady", 2)
+            assert not app.previews.root.exists()
+        assert not app.sessions[2].doc._file_versions
+        assert (recovery.records[2].file == path) == (intent == "recover")
+        app.request("close", 2, {"failedOpen": True})
+    finally:
+        recovery.flush()
+        if app.previews.writer:
+            app.previews.writer.join(5)
+    assert source.version == Canvas.open(path).version
+
+
 def test_cache_retention_never_deletes_neighbors_or_in_flight_parts(tmp_path, monkeypatch):
     now = time.time()
     near = tmp_path / "my data.pmview"
