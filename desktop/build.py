@@ -164,7 +164,7 @@ def engine(*, fresh):
             and "__pycache__" not in source.parts
         ):
             copy(source, RUNTIME / source.relative_to(ROOT / "python"))
-    for name in ["__init__.py", "engine.py", "recovery.py", "playback.py", "toolbox.py"]:
+    for name in ["__init__.py", "engine.py", "exports.py", "recovery.py", "playback.py", "toolbox.py"]:
         copy(HERE / name, RUNTIME / "desktop" / name)
     # Cache our mutable files with source hashes, even across same-second --fast builds.
     for folder in ("impasto", "desktop"):
@@ -340,6 +340,8 @@ def ui():
         "tracker.js",
         "updates.js",
         "creation.js",
+        "exports.js",
+        "library.js",
         "protection.js",
         "desktop.js",
         "live.js",
@@ -353,6 +355,8 @@ def ui():
     for file in ["studio.css", "icons.js", "player.js", "studio.js"]:
         copy(UI / file, WEB / file)
     for file in [
+        "exports.js",
+        "library.js",
         "protection.js",
         "desktop.js",
         "updates.js",

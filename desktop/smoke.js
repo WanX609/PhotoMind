@@ -425,9 +425,10 @@
   log.path=p.path
   const revision=p.revision
   for (const fmt of ['psd','psd8','png','ora','webp','tiff','jpg']) {
-   act('export');act('deliver:'+fmt);await p.queue
+   act('export');act('deliver:'+fmt);await p.queue;await p.exportTask
   }
   if(window.__testVideo){
+   localStorage.removeItem('photomind.ui.lastVideo')
    step('video export')
    const options=async()=>{
     act('export')
@@ -470,7 +471,7 @@
    $('#movieProgress .square').click()
   }
   const savedPath=p.path
-  act('export');act('deliver:bundle');await p.queue
+  act('export');act('deliver:bundle');await p.queue;await p.exportTask
   const destination=$('.deliveryPath')?.textContent
   assert(destination&&destination===await desktop.send('openBundle',p),'delivery location')
   if($('[data-act=openPSD]'))assert((await desktop.send('openPSD',p)).endsWith(p.name+'.psd'),'open in Photoshop')
@@ -483,7 +484,7 @@
    act('export');act('deliver:bundle');await merge.queue
    assert($('.mergeList')?.textContent.includes('镂空')&&$('.mergeList').textContent.includes('背景'),'merge affected list')
    if(accept){
-    act('confirmMerge:bundle');await merge.queue
+    act('confirmMerge:bundle');await merge.queue;await merge.exportTask
     assert($('.deliveryPath')?.textContent.endsWith('合并预检'),'cancel created no files')
    }
    act('dismiss')

@@ -440,7 +440,7 @@ class VideoJob:
                 duration=body.get("duration"),
                 resolution=body["resolution"],
                 background=body.get("background"),
-                overwrite=True,
+                overwrite=not body.get("quick", False),
                 progress=progress,
                 cancel=self.stop,
             )
@@ -462,6 +462,7 @@ class Studio:
         self.sessions = {}
         self.active = None
         self.video = None
+        self.exporting = None
 
     def _activate(self, key):
         if key != self.active:
@@ -509,6 +510,44 @@ class Studio:
     def _request(self, cmd, key, body=None, path=None):
         body = body or {}
         s = self.sessions.get(key)
+        if cmd in ("exportStatus", "exportCancel"):
+            if not self.exporting or self.exporting.key != key:
+                raise ValueError("该导出任务已结束")
+            if cmd == "exportCancel":
+                self.exporting.stop.set()
+            return self.exporting.state
+        if cmd in ("exportStart", "exportFile"):
+            from .exports import ExportJob
+
+            if self.exporting and self.exporting.worker.is_alive():
+                raise ValueError("已有图片正在导出")
+            if cmd == "exportStart":
+                if not s or body.get("base") != s.doc.version:
+                    raise ConflictError("当前工程已变化，请重新导出")
+                self.exporting = ExportJob(key, path, body, document=s.doc)
+            else:
+                self.exporting = ExportJob(key, path, body, source=body["source"])
+            return {"status": "running", "percent": 0}
+        if cmd == "validateProject":
+            _from_path(Path(path))
+            return {}
+        if cmd == "projectCopy":
+            from impasto.storage import save
+
+            from .recovery import frozen
+
+            source = Path(body["source"]).resolve()
+            if not is_project(source) or not is_project(Path(path)):
+                raise ValueError("需要原生工程")
+            if s:
+                if s.path != source:
+                    raise ConflictError("工程位置已改变")
+                # Include committed edits, even when the artist has not saved the original.
+                save(frozen(s.doc), Path(path))
+            else:
+                doc = _from_path(source)
+                working_copy(doc, source, Path(path))
+            return {}
         if cmd in ("videoStatus", "videoCancel"):
             if not self.video or self.video.key != key:
                 raise ValueError("该视频导出任务已结束")
@@ -679,7 +718,7 @@ class Studio:
             if not path or Path(path).suffix.lower() != ".mp4":
                 raise ValueError("请选择 MP4 文件")
             self.video = VideoJob(key, movie, path, body)
-            return self.video.state
+            return {"status": "running", "percent": 0}
         if cmd == "export":
             if not path:
                 raise ValueError("请选择导出位置")
@@ -687,7 +726,12 @@ class Studio:
             options = {"psd_depth": body.get("psd_depth")}
             if dest.suffix.lower() in (".jpg", ".jpeg"):
                 options["background"] = "white"
-            s.doc.export(dest, policy=body.get("policy", "strict"), **options)
+            s.doc.export(
+                dest,
+                policy=body.get("policy", "strict"),
+                output_size=body.get("output_size"),
+                **options,
+            )
             return {"file": dest.name}
         if cmd == "timeline":
             s.timeline = Timeline(s.doc)
@@ -767,6 +811,8 @@ def run():
     finally:
         if app.video:
             app.video.stop.set()
+        if app.exporting:
+            app.exporting.stop.set()
         if recovery:
             recovery.flush()
 

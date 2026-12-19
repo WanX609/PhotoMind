@@ -37,18 +37,15 @@ internal sealed partial class MainForm
     {
         if (!IsProject(path)) return;
         paths[doc]=path;
+        AssociateOutputs(doc,path);
         recent[path]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        if (check) return;
-        string temp=RecentFile+"."+Guid.NewGuid().ToString("N");
-        try
-        {
-            File.WriteAllText(temp,Wire.Json(recent));
-            File.Move(temp,RecentFile,true);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        StoreRecent();
+        if (removedPaths.Remove(path))
+            try { StoreLibrary(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    private sealed record Entry(string path,long time,string? cover,long stamp);
+    private sealed record Entry(string path,long time,string? cover,long stamp,bool missing=false,bool pinned=false);
     private static Entry[] Discover(string root,Dictionary<string,long> opened)
     {
         // Merge saved work with explicit opens, without treating a scan as an open.
@@ -66,12 +63,17 @@ internal sealed partial class MainForm
         foreach (var (path,used) in opened)
         {
             var file=new FileInfo(path);
-            if (!file.Exists) continue;
+            if (!file.Exists)
+            {
+                files.Add(new(path,used,null,0,true));
+                continue;
+            }
             var time=Math.Max(used,new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds());
             files.Add(new(path,time,null,0));
         }
         return files.OrderByDescending(f=>f.time).ThenBy(f=>f.path,StringComparer.OrdinalIgnoreCase)
             .Select(f=>{
+                if (f.missing) return f;
                 string png=Path.ChangeExtension(f.path,".png");
                 string export=Path.Combine(Path.GetDirectoryName(png)!,"导出",Path.GetFileName(png));
                 var image=new FileInfo(File.Exists(export)?export:png);
@@ -113,12 +115,18 @@ internal sealed partial class MainForm
         {
             string root=ProjectsRoot;
             var snapshot=new Dictionary<string,long>(recent,StringComparer.OrdinalIgnoreCase);
-            var files=await Task.Run(()=>Discover(root,snapshot));
+            var discovered=await Task.Run(()=>Discover(root,snapshot));
+            var files=discovered.Where(f=>!removedPaths.Contains(f.path))
+                .Select(f=>f with {pinned=pinnedPaths.Contains(f.path)}).ToArray();
+            bool changed=false;
+            foreach (var f in files)
+                if (!f.missing && recent.TryAdd(f.path,0)) changed=true;
+            if (changed) StoreRecent();
             string stamp=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(files)));
             if (previous==stamp) return Wire.Success(new {stamp});
             listedProjects=files.ToDictionary(f=>f.path,StringComparer.OrdinalIgnoreCase);
             var items=files.Select((f,index)=>new {index,name=Path.GetFileNameWithoutExtension(f.path),
-                f.path,f.time,cover=f.cover!=null});
+                f.path,f.time,f.pinned,f.missing,cover=f.cover!=null});
             return Wire.Success(new {stamp,items});
         }
         finally { recentGate.Release(); }

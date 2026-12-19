@@ -241,7 +241,17 @@ class Plan:
             image = image.crop(tight)
         return image, offset
 
-    def write(self, file, quality):
+    def write(self, file, quality, output_size=None):
+        if output_size is not None:
+            if self.fmt not in ("PNG", "JPEG", "WEBP", "TIFF"):
+                raise ValueError("output_size applies to flattened images only")
+            if (
+                not isinstance(output_size, (tuple, list))
+                or len(output_size) != 2
+                or any(type(v) is not int or not 1 <= v <= 32768 for v in output_size)
+                or output_size[0] * output_size[1] > 64_000_000
+            ):
+                raise ValueError("invalid export dimensions")
         if self.fmt == "PSD":
             from .psd import write_psd
 
@@ -251,6 +261,8 @@ class Plan:
             write_ora(self, file)
             return
         im = self.composite()
+        if output_size is not None and tuple(output_size) != im.size:
+            im = im.resize(tuple(output_size), Image.Resampling.LANCZOS)
         if self.fmt == "JPEG":
             if self.matte:
                 im = Image.alpha_composite(Image.new("RGBA", self.size, self.matte), im)
@@ -345,9 +357,12 @@ def export(
     psd_depth=None,
     duration=None,
     resolution=None,
+    output_size=None,
 ):
     path = Path(path)
     if path.suffix.lower() == ".mp4":
+        if output_size is not None:
+            raise ValueError("use resolution for MP4")
         from .video import Movie
 
         _check_video_options(layer, policy, proof, psd_depth, quality)
@@ -369,18 +384,25 @@ def export(
         raise ValueError("JPEG quality must be an integer in [1,100]")
     if path.resolve() in doc._file_versions:
         raise ValueError("cannot replace an editable project with an export")
-    publish(path, lambda output: plan.write(output, quality), overwrite)
-    return plan.report
+    publish(path, lambda output: plan.write(output, quality, output_size), overwrite)
+    return {**plan.report, "size": tuple(output_size)} if output_size else plan.report
 
 
 def deliver(doc, folder, *, policy="strict", proof=False, psd_depth=None):
     """Publish a PSD, its exact reference render and editable history as one new folder."""
+    snapshot = doc.draft()
+    snapshot._choices = doc._choices.copy()
+    plan = Plan(doc, "psd", doc.version, None, policy, None, proof, psd_depth)
+    return publish_delivery(plan, snapshot, folder)
+
+
+def publish_delivery(plan, snapshot, folder, checkpoint=lambda: None):
+    """Write a prepared plan and native snapshot, atomically exposing all three files."""
     import os
     import shutil
 
     from .storage import save
 
-    plan = Plan(doc, "psd", doc.version, None, policy, None, proof, psd_depth)
     if not plan.report["ready"]:
         raise ExportError(plan.report)
     target = Path(folder)
@@ -397,15 +419,17 @@ def deliver(doc, folder, *, policy="strict", proof=False, psd_depth=None):
         "impasto": target.name + PROJECT_SUFFIX,
     }
     try:
+        checkpoint()
         publish(stage / names["psd"], lambda f: plan.write(f, 95), False)
+        checkpoint()
         publish(
             stage / names["png"],
             lambda f: plan.composite().save(f, "PNG", dpi=(plan.ppi, plan.ppi)),
             False,
         )
-        snapshot = doc.draft()
-        snapshot._choices = doc._choices.copy()
+        checkpoint()
         save(snapshot, stage / names["impasto"])
+        checkpoint()
         if os.path.lexists(target):
             raise FileExistsError(f"delivery folder already exists: {target}")
         stage.rename(target)

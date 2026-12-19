@@ -255,6 +255,7 @@ function projectDirectory(p){
  page.innerHTML=`<div class="directoryBody">
  <div class="directoryHead"><h1>工程目录</h1><i class="spacer"></i>
  <label>${icon('search',16)}<input type="search" id="projectQuery" placeholder="搜索工程" aria-label="搜索工程" value="${esc(p.query)}"></label>
+ ${desktop?'<button data-act="batch" class="chip">批量导出</button>':''}
  <button data-act="open" class="primary">${icon('folder',16)}打开工程</button></div>
  <section class="shelf"></section></div>`
  $('#projectQuery').oninput=e=>{p.query=e.target.value;p.scroll=0;renderGallery(true)}
@@ -284,21 +285,21 @@ function renderGallery(reset=false){
  if(!shelf)return
  const directory=current.kind==='directory'
  const scroll=reset?0:(shelf.querySelector('.projectScroll')?.scrollTop??current.scroll??0)
- const latest=opened.map(p=>({title:p.name,path:p.path,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,time:p.lastUsed||0}))
+ const latest=opened.filter(p=>!p.unlisted).map(p=>({title:p.name,path:p.path,size:[p.w,p.h],thumb:p.cover,act:'recent:'+p.id,time:p.lastUsed||0}))
  const byPath=new Map(latest.filter(x=>x.path).map(x=>[x.path.toLowerCase(),x]))
  if(desktop)for(const row of desktop.recents()){
   const tab=byPath.get(row.path.toLowerCase())
-  if(tab)tab.time=Math.max(tab.time,row.time)
+  if(tab){tab.time=Math.max(tab.time,row.time);tab.pinned=row.pinned}
   else latest.push(row)
  }
- latest.sort((a,b)=>b.time-a.time)
+ latest.sort((a,b)=>(directory&&Number(!!b.pinned)-Number(!!a.pinned))||b.time-a.time)
  const query=directory?current.query.trim().toLowerCase():''
- const rows=directory?latest.filter(s=>!query||[s.title,s.path].some(t=>t?.toLowerCase().includes(query))):latest.slice(0,4)
+ const rows=directory?latest.filter(s=>!query||[s.title,s.path].some(t=>t?.toLowerCase().includes(query))):latest.filter(s=>!s.missing).slice(0,4)
  const formatTime=new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
  const asList=directory&&list
- const gallery=`<div class="gallery ${asList?'list':''}">${rows.map(s=>`<button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}" ${s.cover?'data-cover':''}>
+ const gallery=`<div class="gallery ${asList?'list':''}">${rows.map(s=>`<div class="projectEntry${s.missing?' missing':''}"><button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}" ${s.cover?'data-cover':''}>
  ${s.thumb?`<img loading="lazy" src="${s.thumb}" alt="">`:'<div class="checker blankThumb"></div>'}
- <span class="detail"><span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small class="dimensions">${s.size.join(' × ')}</small></span></button>`).join('')}</div>`
+ <span class="detail">${directory&&s.pinned?icon('pin',14):''}<span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small class="dimensions">${s.missing?'重新定位…':s.size.join(' × ')}</small></span></button>${desktop&&s.path?'<button class="entryMenu" aria-label="工程选项" title="工程选项">⋯</button>':''}</div>`).join('')}</div>`
  const empty=`<div class="emptyProjects">${query?'没有匹配的工程':'还没有工程'}${directory?'':'<button data-act="open">打开工程…</button>'}</div>`
  const bar=directory?`<b>${rows.length} 个工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}`:
   `<b>最近打开</b><i class="spacer"></i><button class="allProjects" data-act="directory">查看全部 ${icon('right',15)}</button>`
@@ -306,6 +307,7 @@ function renderGallery(reset=false){
  <div class="projectScroll" tabindex="0" role="region" aria-label="${directory?'工程目录':'最近打开'}">${rows.length?gallery:empty}</div>`
  const region=shelf.querySelector('.projectScroll')
  region.scrollTop=scroll
+ desktop?.library.bind(region,rows)
  loadCovers(region)
 }
 function home(){

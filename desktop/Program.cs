@@ -96,7 +96,7 @@ internal sealed partial class MainForm : Form
     private bool closing;
     private bool ready;
     private CoreWebView2 Web => browser.CoreWebView2;
-    private string RecentFile => Path.Combine(profile, "recent.json");
+    private string RecentFile => Path.Combine(check?workspace:profile, "recent.json");
     public int Status { get; private set; }
 
     public MainForm(Stopwatch clock, string profile, string workspace, string? initial, bool check, bool watch)
@@ -125,7 +125,8 @@ internal sealed partial class MainForm : Form
         FormClosed += (_,_) => { appLifetime.Cancel(); appLifetime.Dispose(); painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
         StartLive(watch);
         Shown += async (_,_) => await Init();
-        if (!check) LoadRecent();
+        LoadRecent();
+        LoadLibrary();
         FindRecovery();
     }
 
@@ -207,11 +208,11 @@ internal sealed partial class MainForm : Form
     private async Task ReleaseIdle(int ticket)
     {
         await Task.Delay(1700);
-        if (IsDisposed || ticket!=idleTicket || !engine.Idle) return;
+        if (IsDisposed || ticket!=idleTicket || !engine.Idle || pendingImage!=null || pendingMovie!=null) return;
         await queue.WaitAsync();
         try
         {
-            if (IsDisposed || ticket!=idleTicket || !engine.Idle) return;
+            if (IsDisposed || ticket!=idleTicket || !engine.Idle || pendingImage!=null || pendingMovie!=null) return;
             Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Low;
             await engine.Retire();
         }

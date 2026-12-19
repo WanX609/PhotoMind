@@ -132,10 +132,10 @@ globalThis.photoMind=(()=>{
  function recents(){
   let covers={}
   try{covers=JSON.parse(read('nativeCovers','{}'))}catch{}
-  return shelf.items.map(({index,name,path,time,cover})=>{
+  return shelf.items.map(({index,name,path,time,cover,pinned,missing})=>{
    const saved=covers[path]
    const cached=/^data:image\/(webp|png);base64,[\w+/=]+$/.test(saved?.thumb)?saved.thumb:''
-   return {act:'disk:'+index,title:name,path,time,cover,thumb:cached,size:saved?.size||[],pos:50}
+   return {act:'disk:'+index,title:name,path,time,cover,pinned,missing,thumb:cached,size:saved?.size||[],pos:50}
   })
  }
  // Display the native buffer directly on idle tabs. A stroke or temporary
@@ -494,7 +494,7 @@ globalThis.photoMind=(()=>{
   return enqueue(p,async()=>{
    const result=await send(agent?'agentSave':as?'saveAs':'save',p,{name:p.name,agent})
    if(!result)return
-   Object.assign(p,{saved:result.saved,path:result.path,name:basename(result.path),external:false})
+   Object.assign(p,{unlisted:false,saved:result.saved,path:result.path,name:basename(result.path),external:false})
    protection.check(p)
    if(p===current){thumbnail(p);document.title=p.name+' · PhotoMind'}
    rememberPreview(p)
@@ -504,6 +504,7 @@ globalThis.photoMind=(()=>{
   })
  }
  function close(p,force){
+  if(output.owner(p)){toast('请先取消图片导出，或等待完成');return}
   if(movieJob?.project===p){toast('请先取消视频导出，或等待导出完成');return}
   if(p.running||p.preparing){activate(p);toast('请先停止本轮创作，再关闭工程。');return}
   if(p.pending||p.checking){toast('编辑仍在处理，完成后即可关闭');return}
@@ -538,7 +539,7 @@ globalThis.photoMind=(()=>{
   $('#side').append(p.panel)
   p.panel.querySelector('#techBody').scrollTop=p.panel.scrollOffset||0
  }
- function exportFile(p,format,approval){
+ function exportFile(p,format,approval,options={}){
   dialog.close()
   const bundle=format==='bundle',compact=format==='psd8',fmt=bundle||compact?'psd':format
   const psd_depth=compact?8:undefined
@@ -557,24 +558,35 @@ globalThis.photoMind=(()=>{
      modal(report.flattened?'合并为单层后导出？':'导出时合并部分图层？',`<p>${fmt.toUpperCase()} 无法单独保留下列图层的合成效果。${result}原生工程不受影响。</p><ol class="mergeList">${groups}</ol>`,
       ok('confirmMerge:'+format,'合并并导出'))
      dialog.dataset.revision=p.revision
+     p.exportOptions=options
      return
     }
    }
-   const data=await send(bundle?'deliver':'export',p,{name:p.name+(compact?'-8bit':''),format:fmt,psd_depth,policy:approval?'merge':'strict'})
-   if(!data)return
-   if(!bundle||current!==p){toast('已导出 · '+(data.file||data.folder));return}
-   modal('Photoshop 文件已导出',`<p class="deliveryPath">${esc(data.folder)}</p>
-    <p>16 位 PSD · ${data.count} 个图层及组<br>PNG · 核对原画颜色<br>原生工程 · 保留笔迹和历史</p>
-    <div class="actions"><button data-act="openBundle">打开文件夹</button>${host.photoshop?ok('openPSD','在 Photoshop 中打开'):''}</div>`)
+   const {longEdge,quick}=options
+   const scale=longEdge/Math.max(p.w,p.h)
+   const output_size=options.output_size||(scale?[Math.max(1,Math.round(p.w*scale)),Math.max(1,Math.round(p.h*scale))]:undefined)
+   const body={base:p.revision,name:p.name+(compact?'-8bit':''),format:fmt,psd_depth,policy:approval?'merge':'strict',
+    asyncJob:true,quick:!!quick,bundle,output_size}
+   p.exportTask=output.runJob(p,[p],()=>send(bundle?'deliver':'export',p,body)).then(data=>{
+    if(!data)return
+    output.remember(format,{longEdge})
+    if(!bundle||current!==p||dialog.open||quick){output.complete(data.receipt,p);return}
+    modal('Photoshop 文件已导出',`<p class="deliveryPath">${esc(data.folder)}</p>
+     <p>16 位 PSD · ${data.count} 个图层及组<br>PNG · 核对原画颜色<br>原生工程 · 保留笔迹和历史</p>
+     <div class="row">${output.actions(data.receipt)}</div>
+     ${host.photoshop?'<div class="actions">'+ok('openPSD','在 Photoshop 中打开')+'</div>':''}`)
+    output.bind(dialog,data.receipt,p)
+   }).catch(printError)
   })
  }
  function showExport(p){
   const details=['透明背景','16 位 · 线性 sRGB','分层工程','白色背景','透明背景','合成图像']
-  modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px</p>
+  modal('导出「'+p.name+'」',`${output.panel(p)}<p>${p.w} × ${p.h} px · sRGB</p>
    <button class="menuitem" data-act="deliver:bundle">${icon('folder')}交付 Photoshop<i class="spacer"></i><small>PSD、PNG 和原生工程</small></button>
    <button class="menuitem" data-act="videoOptions">${icon('play')}绘画过程视频…<i class="spacer"></i><small>MP4 · 延时回放</small></button>
    <button class="menuitem" data-act="deliver:psd8" title="用于不支持嵌入色彩配置的应用。重新混合半透明图层时颜色可能不同。">${icon('layers')}PSD 兼容版<i class="spacer"></i><small>8 位 · sRGB</small></button><hr><div class="exportFormats">`+
    names.map((n,i)=>`<button class="menuitem" data-act="deliver:${formats[i]}">${icon(i===1||i===2?'layers':'image')}${n}<i class="spacer"></i><small>${details[i]}</small></button>`).join('')+'</div>')
+  output.destination(p)
  }
 
  let movieJob=null
@@ -607,6 +619,12 @@ globalThis.photoMind=(()=>{
     <label class="movieMatte"><input type="color" id="movieColor" value="#ffffff">透明区域底色</label>
     <p id="movieNote" class="note"></p>`,ok('videoStart','导出视频…'))
    const canvas=$('.moviePreview canvas'),matte=$('#movieColor')
+   const previous=output.video()
+   for(const [selector,choice] of [['#movieSize',previous.resolution],['#movieDuration',previous.duration===null?'auto':previous.duration]]){
+    const field=$(selector)
+    if([...field.options].some(o=>o.value===String(choice)))field.value=choice
+   }
+   if(/^#[0-9a-f]{6}$/i.test(previous.background))matte.value=previous.background
    const scale=Math.min(820/p.w,300/p.h)
    canvas.width=Math.max(1,Math.round(p.w*scale));canvas.height=Math.max(1,Math.round(p.h*scale))
    canvas.getContext('2d').drawImage(p.frame,0,0,canvas.width,canvas.height)
@@ -628,12 +646,14 @@ globalThis.photoMind=(()=>{
    dialog.dataset.revision=info.revision
   }catch(err){if(wait.isConnected)wait.textContent=err.message}
  }
- async function videoStart(p){
-  if(movieJob||!$('#movieDuration'))return
-  const duration=$('#movieDuration').value
-  const body={format:'mp4',name:p.name+'-绘画过程',duration:duration==='auto'?null:+duration,
-   resolution:+$('#movieSize').value,background:$('#movieColor').value}
-  const base=dialog.dataset.revision
+ async function videoStart(p,quick=null){
+  if(movieJob){toast('已有视频正在导出');return}
+  if(!quick&&!$('#movieDuration'))return
+  const duration=quick?null:$('#movieDuration').value
+  const options=quick?{duration:quick.duration,resolution:quick.resolution,background:quick.background}:
+   {duration:duration==='auto'?null:+duration,resolution:+$('#movieSize').value,background:$('#movieColor').value}
+  const body={format:'mp4',name:p.name+'-绘画过程',...options,quick:!!quick}
+  const base=quick?p.revision:dialog.dataset.revision
   const job=movieJob={project:p}
   dialog.close()
   try{
@@ -661,17 +681,13 @@ globalThis.photoMind=(()=>{
     }
     movieJob=null
     if(result.status==='cancelled'){box.remove();toast('已取消视频导出');return}
-    const done=result.status==='done'
-    box.innerHTML=`<div class="row" role="status"><span class="cut"></span><i class="spacer"></i>${done?'<button class="movieFolder">打开文件夹</button>':''}<button class="square" aria-label="关闭">${icon('close',14)}</button></div>`
-    const message=box.querySelector('span')
-    message.textContent=done?'已导出 · '+result.file:result.message
-    message.title=message.textContent
-    if(!done)message.className='movieError'
+    if(result.status==='done'){output.remember('mp4',options);box.remove();output.complete(result.receipt,p,'movieProgress');return}
+    box.innerHTML=`<div class="row" role="status"><span class="movieError"></span><i class="spacer"></i><button class="square" aria-label="关闭">${icon('close',14)}</button></div>`
+    box.querySelector('span').textContent=result.message
     box.querySelector('.square').onclick=()=>box.remove()
-    if(done){
-     box.querySelector('.movieFolder').onclick=()=>send('videoFolder').catch(printError)
-     setTimeout(()=>{if(!box.matches(':hover,:focus-within'))box.remove()},12000)
-    }
+    const retry=document.createElement('button')
+    retry.textContent='重试';retry.onclick=()=>{box.remove();videoOptions(p)}
+    box.querySelector('.row').append(retry)
    }
    update(state)
   }catch(err){movieJob=null;printError(err)}
@@ -1207,7 +1223,7 @@ globalThis.photoMind=(()=>{
  }
  function handle(a,arg,el,p,l){
   if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
-  if(protection.handle(a,arg,p)||creation.handle(a,p))return true
+  if(output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
   if(a==='toolShelf'){
    if(!idle(p)||p.calculating){toast('正在处理当前编辑');return true}
    browseTools(p,{initial:p.recipe?.id})
@@ -1285,7 +1301,7 @@ globalThis.photoMind=(()=>{
    case 'videoOptions':videoOptions(p);break
    case 'videoStart':videoStart(p);break
    case 'deliver':exportFile(p,arg);break
-   case 'confirmMerge':exportFile(p,arg,dialog.dataset.revision);break
+   case 'confirmMerge':exportFile(p,arg,dialog.dataset.revision,p.exportOptions);break
    case 'openBundle':case 'openPSD':send(a,p).then(()=>dialog.close()).catch(printError);break
    case 'add':pane='layers';edit(p,l,'add','新建图层',{name:'图层 '+(p.layers.length+1)});break
    case 'duplicate':edit(p,l,'duplicate','复制图层');break
@@ -1401,9 +1417,11 @@ globalThis.photoMind=(()=>{
  }
  const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview,handoff})
  const protection=createProtection({send,open,saveProject,hidePanel,port,busy:()=>desktop.inFlight()})
- return {creation,updates,protection,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
+ const output=createExportUI({send,formatExport:exportFile,videoStart,getItems:()=>shelf.items})
+ const library=createLibrary({send,updateRecent})
+ return {creation,updates,protection,library,output,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,refreshRecents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
   get exportingVideo(){return !!movieJob},
-  inFlight:()=>!!(movieJob||creation.busy()||opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating||p.trial))}
+  inFlight:()=>!!(movieJob||output.busy()||creation.busy()||opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating||p.trial))}
 })()

@@ -342,6 +342,11 @@ internal sealed partial class LiveFeed : IDisposable
         }
     }
 
+    public bool Writing(string path)
+    {
+        lock(gate) return rows.Any(r=>r.Seen.Count>0 && string.Equals(r.Note.path,path,StringComparison.OrdinalIgnoreCase));
+    }
+
     public string SavedFile(int id)
     {
         lock(gate)

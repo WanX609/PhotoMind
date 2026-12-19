@@ -72,6 +72,11 @@ internal sealed partial class MainForm
 
     private string Signal(int doc, string phase)
     {
+        if (phase=="disconnect" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
+        {
+            File.Move(Path.Combine(workspace,"移走测试.photomind"),Path.Combine(workspace,"重新定位.photomind"));
+            return Wire.Success(true);
+        }
         if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1" &&
             Regex.IsMatch(phase,@"^live-[a-z-]{1,30}$"))
         {

@@ -1062,8 +1062,9 @@ class Canvas(Drawing):
         overwrite=True,
         duration=None,
         resolution=None,
+        output_size=None,
     ):
-        """Export a committed revision. MP4 uses its history, duration=0 includes every step."""
+        """Export a committed revision. output_size=(w,h) resamples only a flattened delivery."""
         from .exporting import export
 
         automatic = path is None
@@ -1087,6 +1088,7 @@ class Canvas(Drawing):
             overwrite=overwrite,
             duration=duration,
             resolution=resolution,
+            output_size=output_size,
         )
         return {**result, "output": str(path)} if automatic else result
 

@@ -116,6 +116,13 @@ kbd{font:11px "Segoe UI",sans-serif;color:var(--dim);letter-spacing:.2px;margin-
 .emptyProjects{display:flex;align-items:center;gap:1em;color:var(--dim);font-size:.88em;padding:1.25em 0;border-top:1px solid var(--line)}
 .emptyProjects button{color:var(--ink);border:1px solid var(--outline);padding:.4em .8em}
 .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:1.79cqw}
+.projectEntry{position:relative;min-width:0}
+.projectEntry .sample{width:100%}
+.projectEntry .entryMenu{position:absolute;top:6px;right:6px;width:28px;height:24px;opacity:0;color:white;background:#202020d9;border-radius:5px;font-size:17px}
+.projectEntry:hover .entryMenu,.projectEntry:focus-within .entryMenu,.projectEntry.missing .entryMenu{opacity:1}
+.projectEntry.missing .sample{color:var(--dim);opacity:.7}
+.list .projectEntry .entryMenu{background:none;color:var(--ink);top:calc(50% - 12px)}
+.list .projectEntry .sample{padding-right:42px}
 .sample{font-size:.85em;min-width:0;display:flex;align-items:stretch;flex-direction:column;gap:8px;text-align:left;border-radius:0;padding:0}
 .sample:hover:not(:disabled){background:none}
 .sample img{display:block;object-fit:cover;width:100%;aspect-ratio:16/9;border-radius:5px;outline:1px solid #7773;outline-offset:-1px;transition:filter .2s,outline-color .2s}
