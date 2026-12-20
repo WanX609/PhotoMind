@@ -30,10 +30,10 @@ def localizations(resources):
     for code in ("en", "zh-Hans", "ja", "ko"):
         directory = resources / f"{code}.lproj"
         directory.mkdir()
-        strings = {
-            key: key if code == "en" else zh if code == "zh-Hans" else dictionaries[code][zh]
-            for key, zh in keys.items()
-        }
+        # A host may introduce new labels between signed language pack releases.
+        # The SwiftUI keys are already English, including any numbered arguments.
+        table = {} if code in ("en", "zh-Hans") else dictionaries[code]
+        strings = {key: zh if code == "zh-Hans" else table.get(zh, key) for key, zh in keys.items()}
         (directory / "Localizable.strings").write_bytes(
             plistlib.dumps(strings, fmt=plistlib.FMT_BINARY)
         )

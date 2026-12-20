@@ -3,11 +3,13 @@
 import json
 import plistlib
 import re
+import subprocess
+import sys
 
 import pytest
 
 from macos.package import localizations
-from scripts.check_locales import PLUGINS, ROOT, STUDIO, audit, read
+from scripts.check_locales import PLUGINS, ROOT, STUDIO, audit, catalog_changes, read
 from scripts.pack_plugin import build
 
 
@@ -45,6 +47,45 @@ def test_partial_catalog_with_reordered_placeholders(tmp_path):
     source(tmp_path)
     compiled = json.loads(build(tmp_path))["package"]
     assert compiled["translations"]["ja"] == {"{0} of {1}": "{1} 件中 {0} 件"}
+
+
+def test_translation_queue_keeps_drafts_and_excludes_english_plurals(tmp_path):
+    draft = tmp_path / "ja.json"
+    draft.write_bytes(b"{}")
+    template = catalog_changes(draft)
+    assert template["translated"] == 0
+    assert template["missing"]["图层 {0}"] == "Layer {0}"
+    assert not any(k.endswith("#one") for k in template["missing"])
+    original = '{"图层 {0}":"レイヤー {0}","旧菜单":"以前のメニュー"}'.encode()
+    draft.write_bytes(original)
+    args = [sys.executable, ROOT / "scripts/check_locales.py", "--catalog", draft]
+    result = subprocess.run(args, capture_output=True, check=True)
+    changes = json.loads(result.stdout)
+    assert changes["translated"] == 1
+    assert changes["obsolete"] == ["旧菜单"]
+    assert "图层 {0}" not in changes["missing"]
+    assert changes["missing"]["打开工程…"] == template["missing"]["打开工程…"]
+    strict = subprocess.run([*args, "--complete"], check=False, capture_output=True)
+    assert strict.returncode == 1 and json.loads(strict.stdout) == changes
+    assert draft.read_bytes() == original
+    draft.write_text('{"图层 {0}":"レイヤー {1}"}', "utf8")
+    with pytest.raises(ValueError, match="placeholder"):
+        catalog_changes(draft)
+
+
+def test_mac_new_keys_fall_back_to_the_english_swiftui_label(tmp_path, monkeypatch):
+    monkeypatch.setattr("macos.package.ROOT", tmp_path)
+    (tmp_path / "macos").mkdir()
+    (tmp_path / "plugins").mkdir()
+    keys = {"Open": "打开", "New label {0}": "新增标签 {0}"}
+    (tmp_path / "macos/strings.json").write_text(json.dumps(keys), "utf8")
+    tables = {"ja": {"打开": "開く"}, "ko": {"打开": "열기"}}
+    pack = {"package": {"translations": tables}}
+    (tmp_path / "plugins/photomind.languages.pmpack").write_text(json.dumps(pack), "utf8")
+    localizations(tmp_path)
+    for code, table in tables.items():
+        strings = plistlib.loads((tmp_path / f"{code}.lproj/Localizable.strings").read_bytes())
+        assert strings == {"Open": table["打开"], "New label {0}": "New label {0}"}
 
 
 @pytest.mark.parametrize(

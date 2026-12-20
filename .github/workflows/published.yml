@@ -25,5 +25,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - name: Check the release translation snapshot
+        if: runner.os == 'Windows'
+        run: python scripts/check_locales.py --complete
       - name: Verify pinned packages, desktop CLI, separate wheel and editable projects
         run: python -I scripts/check_published.py

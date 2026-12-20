@@ -2,7 +2,7 @@
 
 ## 桌面版 0.18.0 · 2026-12-20 UTC
 
-[Windows x64](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0) · [macOS Preview 2](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0-mac.2) · [日语与韩语语言包](https://github.com/WanX609/PhotoMind-Languages/releases/tag/v1.0.1) · [复测记录](https://github.com/WanX609/PhotoMind/actions/workflows/published.yml)
+[Windows x64](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0) · [macOS Preview 2](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0-mac.2) · [日语与韩语语言包](https://github.com/WanX609/PhotoMind-Languages/releases/tag/v1.0.1) · [此次三平台公开下载复测](https://github.com/WanX609/PhotoMind/actions/runs/50686830020)
 
 | 检查 | 范围 |
 |---|---|

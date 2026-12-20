@@ -4,6 +4,7 @@ import argparse
 import ast
 import json
 import re
+import sys
 from pathlib import Path
 
 if __package__:
@@ -54,15 +55,33 @@ def messages():
     yield from read(ROOT / "macos/strings.json").values()
 
 
-def audit(complete=False):
+def host_messages():
     english = check_messages(read(STUDIO / "locales/en.json"), "en")
-    keys = {key for key in english if not key.endswith("#one")}
-    missing = set(messages()) - keys
+    base = {key: value for key, value in english.items() if not key.endswith("#one")}
+    missing = set(messages()) - base.keys()
     if missing:
         raise ValueError(f"missing English UI keys: {sorted(missing)}")
     for key in english:
-        if key.endswith("#one") and (key[:-4] not in keys or "{0}" not in key):
+        if key.endswith("#one") and (key[:-4] not in base or "{0}" not in key):
             raise ValueError(f"invalid singular form: {key}")
+    return base
+
+
+def catalog_changes(path):
+    """Return a translation queue with English context, leaving the source untouched."""
+    english = host_messages()
+    table = read(path)
+    if table != {}:  # An empty object is useful for starting a new translation.
+        check_messages(table, path.stem)
+    return {
+        "translated": len(english.keys() & table.keys()),
+        "missing": {key: value for key, value in english.items() if key not in table},
+        "obsolete": sorted(table.keys() - english.keys()),
+    }
+
+
+def audit(complete=False):
+    keys = host_messages().keys()
     pack = read(PLUGINS / "photomind.languages.pmpack")["package"]
     tables = pack["translations"]
     if set(pack["manifest"]["languages"]) != set(tables):
@@ -74,13 +93,22 @@ def audit(complete=False):
             raise ValueError(
                 f"{code}: missing {sorted(keys - table.keys())}, extra {sorted(table.keys() - keys)}"
             )
-        result[code] = len(keys.intersection(table))
+        result[code] = len(keys & table.keys())
     return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--catalog", type=Path, help="report changes for a translator's JSON file")
     parser.add_argument(
-        "--complete", action="store_true", help="require exact optional-pack parity"
+        "--complete", action="store_true", help="require exact parity with the host"
     )
-    print(json.dumps(audit(parser.parse_args().complete)))
+    args = parser.parse_args()
+    if args.catalog:
+        diff = catalog_changes(args.catalog)
+        sys.stdout.reconfigure(encoding="utf-8")
+        print(json.dumps(diff, indent=2, ensure_ascii=False))
+        if args.complete and (diff["missing"] or diff["obsolete"]):
+            sys.exit(1)
+    else:
+        print(json.dumps(audit(args.complete)))
