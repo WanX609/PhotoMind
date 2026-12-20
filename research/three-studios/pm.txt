@@ -1,0 +1,10 @@
+Application: PhotoMind 0.17.0 / Impasto Python SDK 0.9.0. c is an open Canvas. The default layer Paint is transparent. Native coordinates are in pixels, y down. Always group strokes in with c.edit("label"): to avoid one undo record per stroke. Call snap() OUTSIDE and between edit blocks, never inside a pending edit. You can do several edit blocks in one script.
+Examples:
+with c.edit("ground"):
+    c.gradient((0,0),(0,H),"#87b4cf","#e1e3c4")
+    c.layer("ridge")
+    c.polygon([(0,220),(800,122),(1200,540),(0,590)],"#756650",opacity=.91)
+    c.stroke([(5,330),(665,288)],"#bfa452",15,brush="oil",opacity=.82,seed=3)
+snap()
+Native shape calls include c.ellipse(cx,cy,rx,ry,color,opacity=0..1). With c.overpaint(sizes=[38,18,7],budget=4000,threshold=8,seed=5) the engine adds a paint layer of real strokes over your own marks. Invoke overpaint outside edit blocks. This is optional.
+c.stroke(path, color, size, brush=..., opacity=0..1, seed=nonnegative_int) takes pixel lists of xy or xy/pressure triples or absolute SVG path strings. Use #RRGGBB. c.fill(hex), c.erase(path,size), c.layer(name), c.activate(name_or_id), c.layers() bottom-up, c.configure(layer,visible=...,opacity=...), c.transform_layer, c.find, c.draft etc. Each layer persists. Native brushes include round, soft, flat, airbrush, filbert, gouache, ink, pencil, charcoal, dry, fan, scatter, scumble, satin, silk, watercolor, wash, glaze, oil, loaded_oil, wet_oil, ridged_oil, palette_knife, dry_knife, wet_push, smudge, blender. Native procedural techniques and shape fills are allowed. No drawing outside c. REFERENCE.md includes the SDK/brush reference.
