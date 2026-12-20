@@ -179,9 +179,10 @@ internal sealed partial class MainForm
         if (cmd=="hello") return Wire.Success(new {
             plugins=Contributions(),watch=startupWatch,test=check,workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
         });
-        if (CollaborationEnabled && cmd is ("edit" or "navigate" or "adopt" or "agentStart" or "save" or "agentSave") &&
+        // Write conflicts are a document invariant even with no extensions installed.
+        if (cmd is ("edit" or "navigate" or "adopt" or "agentStart" or "save" or "agentSave") &&
             paths.TryGetValue(doc,out var original) && live?.Writing(original)==true)
-            return Wire.Failure("Agent 正在使用此工程。可先停止本轮或另存副本。");
+            return Wire.Failure("Agent 正在使用此工程，请等本轮结束或另存副本。");
         if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
             "reload" or "preview" or "adopt" or "agentSave" or "openClient"))
             return Wire.Failure("正在创作，请先停止本轮。");
@@ -198,10 +199,14 @@ internal sealed partial class MainForm
         }
         if (cmd is "open" or "liveOpen" or "liveFork" or "recentOpen" or "initial" or "drop")
         {
+            bool replace=cmd=="liveOpen" && Flag(body,"replace");
+            if (cmd=="liveFork" && !pluginStore.Allows(body.Field("grant"),"project.copy") ||
+                replace && !pluginStore.Allows(body.Field("grant"),"project.open"))
+                return Wire.Failure("插件未获准执行此操作。");
             string? selected=cmd switch
             {
                 "recentOpen"=>recent.Keys.Concat(listedProjects.Keys).FirstOrDefault(s=>string.Equals(s,body.Field("path"),StringComparison.OrdinalIgnoreCase)),
-                "liveOpen" or "liveFork"=>live?.SavedFile(body.GetProperty("session").GetInt32()),
+                "liveOpen" or "liveFork"=>live?.SavedFile(body.GetProperty("session").GetInt32(),replace?body:null),
                 "initial"=>initial,
                 "drop"=>dropped,
                 _=>PickOpen()
@@ -210,7 +215,6 @@ internal sealed partial class MainForm
             if (!File.Exists(selected)) throw new FileNotFoundException("找不到该文件，它可能已移动。");
             if (cmd=="liveFork")
             {
-                if (!CollaborationEnabled) return Wire.Failure("请先启用人机协作。");
                 string title=Path.GetFileNameWithoutExtension(selected)+" 副本";
                 if (Flag(body,"backgroundOpen")) return await BeginOpen(doc,selected,"liveFork",title);
                 return await engine.Request("recoverAgent",doc,JsonSerializer.SerializeToElement(new {title}),selected);

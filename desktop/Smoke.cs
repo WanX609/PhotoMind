@@ -76,10 +76,16 @@ internal sealed partial class MainForm
 
     private string Signal(int doc, string phase)
     {
+        if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS")!=null &&
+            Regex.IsMatch(phase,@"^pack-[a-z0-9-]{1,30}$"))
+        {
+            File.Copy(Path.Combine(workspace,"catalog",phase+".pmpack"),Path.Combine(workspace,"fixture.pmpack"),true);
+            return Wire.Success(true);
+        }
         if (phase.StartsWith("plugin-") && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
         {
             string path=Path.Combine(workspace,"fixture.pmpack");
-            string sample=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"plugins","example.sketchbook.pmpack"));
+            string sample=File.ReadAllText(Path.Combine(workspace,"catalog","example.sketchbook.pmpack"));
             string body=phase switch {
                 "plugin-v2"=>sample.Replace("1.0.0","1.0.1"),
                 "plugin-code"=>sample.Replace("\"api\": 1","\"api\": 1, \"script\": \"test\""),
@@ -122,8 +128,11 @@ internal sealed partial class MainForm
             bool watch=Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1";
             if (watch && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_COLLABORATION")=="1")
                 await Web.ExecuteScriptAsync("window.__collaboration=true");
+            bool pluginsTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS"),out int stage);
+            if (pluginsTest) await Web.ExecuteScriptAsync($"window.__pluginStage={stage}");
             bool paintingTest=ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out _);
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
+                pluginsTest?"PhotoMind.plugin-smoke.js":
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1"?"PhotoMind.performance-smoke.js":
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1"?"PhotoMind.workspace-smoke.js":
                 paintingTest?"PhotoMind.creation-smoke.js":watch?"PhotoMind.live-smoke.js":"PhotoMind.smoke.js");

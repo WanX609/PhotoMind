@@ -148,6 +148,35 @@ class TechniqueBook:
         publish(path, lambda out: out.write(encoded), overwrite=overwrite)
         return self._describe(name, spec, names, digest)
 
+    def pack(self, path, techniques, *, name=None, description=None, version="1.0.0"):
+        """Publish named recipes to workspace-relative artist.name.pmpack, never overwrite."""
+        from .tool_packs import write
+
+        return write(
+            self,
+            self._files.path(path, {"pmpack"}),
+            techniques,
+            name=name,
+            description=description,
+            version=version,
+        )
+
+    def inspect_pack(self, path):
+        """Inspect only the explicitly requested data pack. Never load a desktop view."""
+        from .tool_packs import read
+
+        data = read(self._files.path(path, {"pmpack"}))
+        return {**data["manifest"], "techniques": list(data["techniques"])}
+
+    def install_from_pack(self, path, name, *, as_name=None):
+        """Copy one validated technique into this book under a free name."""
+        from .tool_packs import read
+
+        tools = read(self._files.path(path, {"pmpack"}))["techniques"]
+        if not isinstance(name, str) or name not in tools:
+            raise ValueError("unknown technique in package")
+        return self.install(name if as_name is None else as_name, _encode(tools[name]))
+
     def install(self, name, data):
         """Install a shared UTF-8 tool under a chosen name, without replacement."""
         return self._store(name, data, False)

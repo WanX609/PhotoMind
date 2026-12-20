@@ -20,7 +20,7 @@
   const home=current
   if(window.__resumeTest){
    log.steps.push('restart')
-   assert(desktop.plugins.collaboration&&desktop.plugins.commands().length===2,'plugin persistence after restart')
+   assert(desktop.plugins.views.some(p=>p.view==='live.workspace')&&desktop.plugins.commands().length===2,'plugin persistence after restart')
    await wait(()=>dialog.open&&$('[data-act^="rescue:"]'),'recovery offer')
    assert(dialog.textContent.includes('重启恢复'),'title')
    await capture('recover-after-restart')
@@ -51,7 +51,7 @@
    return
   }
   log.steps.push('plugins')
-  assert(!desktop.plugins.collaboration,'collaboration must be opt-in')
+  assert(!desktop.plugins.views.some(p=>p.view==='live.workspace'),'collaboration must be opt-in')
   connection('plugins')
   const pluginButton=op=>$('#pluginPane [data-plugin="'+op+'"]:not([disabled])')
   const press=async op=>{
@@ -60,11 +60,11 @@
   }
   await press('official');await press('install')
   await wait(()=>pluginButton('enable'),'enable install')
-  assert(!desktop.plugins.collaboration,'install silently enabled')
+  assert(!desktop.plugins.views.some(p=>p.view==='live.workspace'),'install silently enabled')
   await press('enable')
-  await wait(()=>desktop.plugins.collaboration,'enable plugin')
+  await wait(()=>desktop.plugins.views.some(p=>p.view==='live.workspace'),'enable plugin')
   await press('disable')
-  await wait(()=>!desktop.plugins.collaboration,'disable plugin')
+  await wait(()=>!desktop.plugins.views.some(p=>p.view==='live.workspace'),'disable plugin')
   await press('ask');await press('remove')
   await wait(()=>pluginButton('official'),'removed')
   const signal=phase=>desktop.send('signal',null,{phase:'plugin-'+phase})
@@ -85,7 +85,7 @@
   await press('rollback')
   await wait(()=>pluginButton('check')&&!pluginButton('rollback'),'rolled back')
   await press('official');await press('install');await press('enable')
-  await wait(()=>desktop.plugins.collaboration,'official enabled')
+  await wait(()=>desktop.plugins.views.some(p=>p.view==='live.workspace'),'official enabled')
   await capture('plugins')
   activate(home);blank()
   assert($('#canvasPreset').textContent.includes('宽幅写生'),'plugin presets missing')

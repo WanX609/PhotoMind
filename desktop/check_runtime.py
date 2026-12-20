@@ -83,7 +83,7 @@ def _remove(root, identity):
 
 
 @contextmanager
-def isolated_run():
+def isolated_run(*, plugins=False):
     base = CHECK / "runs"
     if base.resolve() != base or not base.is_relative_to(ROOT):
         raise ValueError("The test directory must be inside this checkout")
@@ -102,6 +102,12 @@ def isolated_run():
     os.environ["PHOTOMIND_TEST_COMPACT"] = flags.get("PHOTOMIND_TEST_COMPACT", "0")
     start = time.time_ns()
     try:
+        # Fixtures live only in this disposable user profile, never in the app.
+        if plugins:
+            catalog = root / "catalog"
+            catalog.mkdir()
+            for name in ("photomind.collaboration", "example.sketchbook", "example.live-count"):
+                shutil.copyfile(ROOT / "plugins" / (name + ".pmpack"), catalog / (name + ".pmpack"))
         yield root
     finally:
         for k in list(os.environ):
@@ -190,11 +196,12 @@ def main():
             print(report["steps"], flush=True)
         if not args.all:
             return
-    with isolated_run():
+    with isolated_run(plugins=True):
         for resume in (0, 1):
             print(window(WORKSPACE=1, RESUME=resume)["steps"], flush=True)
     if args.all:
         for entry in (
+            "check_plugins",
             "check_creation",
             "check_handoff",
             "check_live",

@@ -1,0 +1,199 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace PhotoMind;
+
+internal sealed record PackRevision(Pack pack,string? digest);
+internal sealed record Installation(Pack pack,string source,bool enabled,string? digest=null,PackRevision? previous=null)
+{
+    internal bool Active=>enabled&&!pack.liveEditor;
+    internal bool AddsPermissions(Pack next)=>pack.view!=next.view ||
+        (next.permissions??[]).Except(pack.permissions??[]).Any();
+}
+
+// A single atomic pointer change publishes an installation. The file at the
+// original URL or user-selected path is never used as a runtime dependency.
+internal sealed partial class MainForm
+{
+    private PluginStore pluginStore=null!;
+    private void LoadPlugins()=>pluginStore=new PluginStore(check?workspace:profile,token=>live?.EndInspection(token));
+
+    private sealed class PluginStore
+    {
+        internal const string Catalog="catalog";
+        private const int Limit=32;
+        private readonly string directory;
+        private readonly string index;
+        private readonly Dictionary<string,Installation> installed=[];
+        private readonly Dictionary<string,string> grants=[];
+        private readonly Action<string> revoke;
+        private string? warning;
+        private sealed record OldInstall(Pack pack,string source,bool enabled,Pack? previous=null);
+        internal IEnumerable<Installation> Items=>installed.Values;
+        internal Installation? Find(string id)=>installed.GetValueOrDefault(id);
+        internal string? Warning=>warning;
+
+        internal PluginStore(string root,Action<string> revoke)
+        {
+            this.revoke=revoke;
+            directory=Path.Combine(root,"plugins");
+            index=Path.Combine(directory,"installed.json");
+            bool legacy=!File.Exists(index);
+            string file=legacy?Path.Combine(root,"plugins.json"):index;
+            if (!File.Exists(file)) return;
+            try
+            {
+                if (new FileInfo(file).Length>8*1024*1024) throw new InvalidDataException();
+                var rows=JsonSerializer.Deserialize<JsonElement[]>(File.ReadAllBytes(file),PluginPackage.Options);
+                if (rows==null || rows.Length>Limit) throw new InvalidDataException();
+                foreach (var item in rows)
+                {
+                    try
+                    {
+                        var row=legacy?Migrate(item):item.Deserialize<Installation>(PluginPackage.Options);
+                        if (row?.pack==null || string.IsNullOrWhiteSpace(row.source)) throw new InvalidDataException();
+                        CheckEntry(row.pack,row.source,row.digest);
+                        if (row.previous is { } prior)
+                        {
+                            if (prior.pack?.id!=row.pack.id || prior.pack.liveEditor) throw new InvalidDataException();
+                            CheckEntry(prior.pack,row.source,prior.digest);
+                        }
+                        CheckSlot(row);
+                        installed.Add(row.pack.id,row);
+                    }
+                    catch (Exception e) when (e is JsonException or InvalidDataException or ArgumentException)
+                    { warning="部分插件记录无效，已跳过并保留原记录。"; }
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            { warning="插件配置无法读取，已暂停加载并保留原记录。"; }
+        }
+
+        private static Installation Migrate(JsonElement element)
+        {
+            var old=element.Deserialize<OldInstall>(PluginPackage.Options)??throw new JsonException();
+            if (old.pack?.api!=1 || old.previous!=null && old.previous.api!=1) throw new InvalidDataException();
+            return new(old.pack,old.source,old.enabled,null,
+                old.previous is null or {liveEditor:true}?null:new(old.previous,null));
+        }
+        private static void CheckEntry(Pack pack,string source,string? digest)
+        {
+            pack.Validate(legacy:source==Catalog);
+            if (source==Catalog && pack.id!=PluginPackage.Original ||
+                (pack.api==1 ? digest!=null : digest is not {Length:64} || !digest.All(char.IsAsciiHexDigit)))
+                throw new InvalidDataException();
+        }
+        private void CheckSlot(Installation row)
+        {
+            if (!row.Active || row.pack.view==null) return;
+            var others=Items.Where(x=>x.Active && x.pack.id!=row.pack.id && x.pack.view==row.pack.view);
+            int limit=row.pack.view=="live.workspace"?1:3;
+            if (others.Count()>=limit)
+                throw new InvalidDataException($"此处最多可启用 {limit} 个插件，请先停用「{others.First().pack.name}」。");
+        }
+
+        private string ObjectFile(string digest)=>Path.Combine(directory,digest+".pmpack");
+        private static string Digest(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes));
+
+        internal static Installation Candidate(PluginPackage content,byte[] bytes,string source,Installation? old,bool consent)
+        {
+            bool resume=old?.enabled==true && (!old.AddsPermissions(content.Manifest) || consent);
+            var previous=old==null || old.pack.liveEditor?null:
+                old.pack.version==content.Manifest.version?old.previous:new PackRevision(old.pack,old.digest);
+            return new(content.Manifest,source,resume,content.Manifest.api==1?null:Digest(bytes),previous);
+        }
+
+        internal PluginPackage Read(Installation entry)
+        {
+            if (entry.digest==null) throw new InvalidDataException("请先升级插件。");
+            var bytes=ReadFile(ObjectFile(entry.digest));
+            if (Digest(bytes)!=entry.digest) throw new InvalidDataException("插件文件已损坏，请重新安装或回退。");
+            var content=PluginPackage.Parse(bytes);
+            if (Wire.Json(content.Manifest)!=Wire.Json(entry.pack))
+                throw new InvalidDataException("插件信息已变化，请重新安装。");
+            return content;
+        }
+        internal static byte[] ReadFile(string file)
+        {
+            if (!file.EndsWith(".pmpack",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("请选择 .pmpack 插件。");
+            using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if (stream.Length>PluginPackage.MaxBytes) throw new InvalidDataException("插件文件不能超过 256 KB。");
+            var data=new byte[stream.Length];
+            stream.ReadExactly(data);
+            return data;
+        }
+
+        // The token belongs to the host view, never to worker code. Revocation
+        // invalidates late clicks as well as requests from an older installation.
+        internal string Grant(Installation install)
+        {
+            if (Find(install.pack.id)!=install || !install.Active || install.pack.view==null)
+                throw new InvalidDataException("插件状态已变化。");
+            string token=Guid.NewGuid().ToString("N");
+            // Concurrent tab loads can finish out of order. Releasing a stale
+            // view must never revoke the newest view of the same extension.
+            grants[token]=install.pack.id;
+            return token;
+        }
+        internal void Release(string id,string token)
+        {
+            if (grants.GetValueOrDefault(token)==id && grants.Remove(token)) revoke(token);
+        }
+        internal bool Allows(string token,string permission)
+        {
+            return token.Length==32 && grants.TryGetValue(token,out var id) &&
+                Find(id) is {Active:true} row && row.pack.Allows(permission);
+        }
+
+        internal void Change(string id,Installation? next,byte[]? data=null)
+        {
+            var rows=Items.Where(r=>r.pack.id!=id).ToList();
+            if (next!=null)
+            {
+                CheckSlot(next);
+                rows.Add(next);
+            }
+            if (rows.Count>Limit) throw new InvalidDataException("已达到 32 个插件的上限。");
+            var old=Find(id);
+            Directory.CreateDirectory(directory);
+            if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidDataException("插件目录不能是链接。");
+            if (warning!=null && File.Exists(index))
+                File.Copy(index,index+".backup-"+Guid.NewGuid().ToString("N"));
+            if (data!=null && next?.digest is string digest)
+            {
+                var target=ObjectFile(digest);
+                var temp=target+"."+Guid.NewGuid().ToString("N");
+                try
+                {
+                    File.WriteAllBytes(temp,data);
+                    File.Move(temp,target,true);
+                }
+                finally { File.Delete(temp); }
+            }
+            try { WriteSettings(index,rows); }
+            catch
+            {
+                if (data!=null) Retire(next?.digest);
+                throw;
+            }
+            foreach (var (token,owner) in grants)
+                if (owner==id) Release(id,token);
+            if (next==null) installed.Remove(id);
+            else installed[id]=next;
+            warning=null;
+            Retire(old?.digest);
+            Retire(old?.previous?.digest);
+        }
+
+        // Only touch an object named by the previous validated index. Never
+        // sweep unknown files, source packages, project data or personal tools.
+        private void Retire(string? digest)
+        {
+            if (digest==null || Items.Any(r=>r.digest==digest || r.previous?.digest==digest)) return;
+            try { File.Delete(ObjectFile(digest)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            { warning="插件已切换。旧文件仍被占用。"; }
+        }
+    }
+}

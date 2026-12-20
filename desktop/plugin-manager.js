@@ -1,0 +1,107 @@
+// Loaded only when the plugin preferences page is opened.
+export function createManager(command,use){
+ const official='photomind.collaboration'
+ let state,catalog='file',preview=null,remove='',busy=false
+ const button=(op,title,id='',style='chip')=>`<button type="button" class="${style}" data-plugin="${op}" data-id="${esc(id)}">${esc(title)}</button>`
+ const permissions={'live.read':'读取实时绘制进度','live.layers':'查看图层名称与状态',
+  'live.stop':'请求停止本轮绘画','project.copy':'创建保存版副本','project.open':'打开同步后的原稿'}
+ const slots={'live.workspace':'实时画布','live.status':'实时状态栏'}
+ const capabilities=p=>[p.liveEditor?'需升级':slots[p.view],p.canvases?.length?p.canvases.length+' 个画布预设':'',
+    p.commands?.length?p.commands.length+' 条指令模板':'',p.tools?.length?p.tools.length+' 个绘画工具':''].filter(Boolean).join(' · ')
+ function info(pack,source,review=false){
+  const details=[...(pack.canvases||[]).map(c=>esc(c.name)+'　'+c.width+' × '+c.height),
+    ...(pack.commands||[]).map(c=>esc(c.name)+'　'+esc(c.text)),...(pack.tools||[]).map(esc)]
+  const grants=pack.permissions?.map(p=>permissions[p]).join('、')
+  const publisher=pack.id.startsWith('photomind.')&&!pack.liveEditor
+  return `<div class="packName">${esc(pack.name)} <small>v${esc(pack.version)}</small>${publisher?'<small class="verified">PhotoMind 已签名</small>':''}</div>
+   <p>${esc(pack.description)}</p>${grants?'<p class="packGrants">'+esc(grants)+'</p>':''}
+   <details ${review?'open':''}><summary>${esc(capabilities(pack))}</summary>
+   <div class="packSource">${esc(pack.id)}　·　${esc(source)}</div>${details.map(x=>'<p>'+x+'</p>').join('')}</details>`
+ }
+ function installed(row){
+  const {pack,source,previous,enabled,upgrade}=row,id=pack.id
+  const buttons=id===remove?button('back','取消')+button('remove','确认移除',id,'primary'):
+   (upgrade?button(catalog==='file'?'file':'check','升级',id,'primary'):button('check','检查更新',id))+
+   (previous?button('rollback','回退到 '+previous,id):'')+button('ask','移除',id)+
+   (upgrade?'':button(enabled?'disable':'enable',enabled?'停用':'启用',id,enabled?'chip':'primary'))
+  return `<div class="prefrow pack" data-pack="${esc(id)}"><div>${info(pack,source)}
+   ${upgrade?'<p>已改为独立插件，升级后可继续使用。</p>':''}
+   ${remove===id?'<p>将移除插件和它的旧版本，保留作品及已另存的工具。</p>':''}</div>
+   <div class="row">${buttons}</div></div>`
+ }
+ function render(node,message=''){
+  if(!node.isConnected)return
+  const available=!state?.installed?.some(x=>x.pack.id===official)
+  const start=`<div class="prefrow pack" data-pack="${official}">
+   <div><div class="packName">人机协作</div>
+   <p>用编辑器观看实时绘画，同步后在同一幅画上接手。</p></div><div class="row">
+   ${catalog==='file'?button('file','选择安装包',official,'primary'):button('official',catalog==='https'?'下载':'获取插件',official,'primary')}</div></div>`
+  const install=preview?.resume?'升级并启用':preview?.update?'更新':'安装'
+  node.innerHTML=`<div class="row sources">${button('file','从文件安装')}${button('link','从网址安装')}</div>
+   <div id="packUrl" class="row" hidden><input class="field" type="url" placeholder="https://…/example.pmpack" aria-label="插件下载地址">
+    ${button('url','下载','','primary')}${button('back','取消')}</div>
+   <div id="packMessage" role="status"></div>
+   ${preview?`<h3>${preview.update?'确认更新':'确认安装'}</h3><div class="prefrow pack">
+    <div>${info(preview.pack,preview.source,true)}
+    ${preview.expanded&&!preview.resume?'<p>插件权限已变化，更新后需重新启用。</p>':''}
+    ${preview.pack.view&&!preview.pack.id.startsWith('photomind.')?'<p>含社区脚本，仅安装你信任的来源。</p>':''}</div>
+    <div class="row">${button('back','取消')}${button('install',install,'','primary')}</div></div>`:''}
+   ${state.installed.length?'<h3>已安装</h3>'+state.installed.map(installed).join(''):''}
+   ${available&&!preview?'<h3>可用插件</h3>'+start:''}
+   <p class="packHint">支持 .pmpack 插件。首次安装后需手动启用。</p>`
+  node.querySelector('#packMessage').textContent=message||state.error||''
+  node.onclick=e=>{
+   const btn=e.target.closest('[data-plugin]')
+   if(!btn||busy)return
+   const {plugin:op,id}=btn.dataset
+   if(op==='link'){
+    node.querySelector('#packUrl').hidden=false
+    node.querySelector('#packUrl input').focus()
+   }else if(op==='back'){
+    if(preview)command({op:'cancel'}).catch(()=>{})
+    preview=null;remove='';render(node)
+   }else if(op==='ask'){preview=null;remove=id;render(node)}
+   else run(node,{op,id,url:op==='url'?node.querySelector('#packUrl input').value:undefined,
+     ticket:op==='install'?preview.ticket:undefined,resume:op==='install'&&!!preview?.resume})
+  }
+ }
+ async function run(node,args){
+  if(busy)return
+  busy=true
+  const op=args.op,status=node.querySelector('#packMessage')
+  for(const b of node.querySelectorAll('button'))b.disabled=true
+  if(status&&['check','url','official'].includes(op)){
+   status.textContent=op==='check'?'正在检查…':'正在读取…'
+   const cancel=document.createElement('button')
+   cancel.textContent='取消';cancel.onclick=()=>command({op:'cancel'}).catch(()=>{})
+   status.append(cancel)
+  }
+  let message=''
+  try{
+   const data=await command(args)
+   if(data.catalog)catalog=data.catalog
+   if(data.state){
+    state=data.state;use(state.active);preview=null;remove=''
+    if(op==='install')message=args.resume?'已升级并启用':'已安装'
+    if(op==='rollback')message='已恢复上一版本'
+   }else if(data.current){preview=null;message='已是最新版本'}
+   else if(data.pack){preview=data;remove=''}
+  }catch(e){
+   message=e.message
+   preview=null
+  }finally{
+   busy=false
+   if(!node.isConnected){
+    if($('#pluginPane'))open()
+   }else if(state)render(node,message)
+   else node.textContent=message
+  }
+ }
+ function open(){
+  const node=$('#pluginPane')
+  node.textContent='正在读取插件…'
+  preview=null;remove=''
+  run(node,{op:'list'})
+ }
+ return {open}
+}

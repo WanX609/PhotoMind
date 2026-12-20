@@ -322,15 +322,21 @@
 #packUrl { gap:6px;margin:18px 0 }
 #packUrl input { flex:1 }
 #pluginPane :is(.chip,.primary) { white-space:nowrap }
-.coEdit #liveStage {min-width:0;min-height:0}
-.coEdit .liveBottom {grid-column:1/-1}
-.coEdit .rail,.coEdit #colors,.externalLock :is(.rail,.options,#side,.agentbox) { opacity:.55 }
-.coEdit .tabs2>span {border-bottom:2px solid currentColor;padding:9px 0}
-.coEdit .layer {display:flex;align-items:center;gap:9px;padding:0 11px;min-height:35px;height:36px;cursor:default}
-.coEdit .layer span {flex:1}
-.coEdit .layer small {font-size:11px;font-variant-numeric:tabular-nums}
-.coEdit #liveSaved {background:var(--accent);color:white}
-.coEdit #liveStop::before {content:"";width:9px;height:9px;border-radius:1px;background:currentColor}
+.extensionView #liveStage {min-width:0;min-height:0}
+.extensionView .liveBottom {grid-column:1/-1}
+.extensionView .rail,.extensionView #colors,.externalLock :is(.rail,.options,#side,.agentbox) { opacity:.55 }
+.extensionView .tabs2>span {border-bottom:2px solid currentColor;padding:9px 0}
+.extensionView .layer {display:flex;align-items:center;gap:9px;padding:0 11px;min-height:35px;height:36px;cursor:default}
+.extensionView .layer span {flex:1}
+.extensionView .layer small {font-size:11px;font-variant-numeric:tabular-nums}
+.extensionView.viewControls .liveTop>:is(#liveSaved,[data-act^="close:"],.line:not(:first-of-type,.viewDivider)){display:none}
+.extensionView .liveTop .viewActions {gap:7px}
+.extensionView .viewActions button:first-child {max-width:none}
+.extensionView .viewActions .primary {background:var(--accent);color:white}
+.viewStat {padding-left:10px;margin-left:6px;border-left:1px solid var(--line);font-size:12px;max-width:148px}
+#pluginPane .verified {color:var(--soft);font-size:12px}
+#pluginPane .packGrants {color:var(--ink)}
+.extensionView [data-view-action="live.stop"]::before {content:"";width:9px;height:9px;border-radius:1px;background:currentColor}
 .externalLock #viewport {cursor:grab!important}
 #liveInfo {color:var(--soft);font-size:12px;white-space:nowrap;min-width:0}
 #liveInfo:disabled {opacity:1}

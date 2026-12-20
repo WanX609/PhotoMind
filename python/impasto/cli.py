@@ -63,6 +63,10 @@ def parser():
     technique = menus.add_parser("technique", help="save reusable paint actions under techniques/")
     technique.add_argument("name")
     payload(technique)
+    mode = technique.add_mutually_exclusive_group()
+    mode.add_argument("--pack", metavar="ARTIST.TOOL.pmpack", help="publish this saved technique")
+    mode.add_argument("--from-pack", metavar="PACK", help="import this named technique")
+    technique.add_argument("--pack-version", help="three-part version for --pack")
     guide = menus.add_parser("guide", help="show the general guide or one style or technique")
     topic = guide.add_mutually_exclusive_group()
     topic.add_argument("topic", nargs="?", help="one topic, e.g. oil")
@@ -340,6 +344,17 @@ def invoke(command, args):
     if command == "reference":
         return reference(*args["topics"])
     if command == "technique":
+        if args.get("pack") or args.get("from_pack"):
+            if args.get("input") is not None or args.get("json") is not None:
+                raise ValueError("pack a saved technique or import it without inline actions")
+            if args.get("pack"):
+                return ws.techniques.pack(
+                    args["pack"], args["name"], version=args.get("pack_version") or "1.0.0"
+                )
+            if args.get("pack_version") is None:
+                return ws.techniques.install_from_pack(args["from_pack"], args["name"])
+        if args.get("pack_version") is not None:
+            raise ValueError("--pack-version requires --pack")
         return ws.create(f"techniques/{args['name']}.json", actions=_read_actions(args))
     if command == "view":
         from .viewer import Viewer

@@ -348,14 +348,12 @@ def ui():
     page = (UI / "template.html").read_text(encoding="utf8")
     page = page.replace(
         "style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none';",
-        "style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none';",
+        "style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' data:; base-uri 'none'; form-action 'none';",
     )
     page = page.replace(
         "<style>{{studio.css}}</style>",
         '<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="tools.css">',
     )
-    for pack in (ROOT / "plugins").glob("*.pmpack"):
-        copy(pack, OUT / "plugins" / pack.name)
     files = [
         "samples.js",
         "icons.js",
@@ -396,7 +394,9 @@ def ui():
         "tracker.js",
         "creation.js",
         "tools.js",
-        "collaboration.js",
+        "plugin-manager.js",
+        "live-views.js",
+        "view-worker.js",
         "versions.js",
         "tools.css",
         "desktop.css",
@@ -416,12 +416,46 @@ def main():
     )
     parser.add_argument("--no-restore", action="store_true")
     parser.add_argument(
+        "--plugins-only", action="store_true", help="stage the separate publisher feed"
+    )
+    parser.add_argument(
         "--release", action="store_true", help="build a clean installer and update feed"
     )
     parser.add_argument(
         "--update-url", help="trusted HTTPS release directory for distributed builds"
     )
     args = parser.parse_args()
+    if args.plugins_only:
+        if args.release or args.update_url or args.assets_only or args.fast:
+            parser.error("publish the plugin feed separately from the application")
+        name = "photomind.collaboration.pmpack"
+        path = ROOT / "plugins" / name
+        subprocess.run(
+            [
+                sys.executable,
+                ROOT / "scripts/pack_plugin.py",
+                path.parent / "collaboration",
+                path,
+                "--check",
+            ],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "pwsh",
+                "-NoProfile",
+                "-File",
+                ROOT / "scripts/sign_plugin.ps1",
+                "-Package",
+                path,
+                "-Verify",
+            ],
+            check=True,
+        )
+        output = DIST / "Releases" / "plugins" / name
+        copy(path, output)
+        print(output)
+        return
     if not args.release:
         if args.update_url:
             parser.error("--update-url requires --release")
@@ -484,10 +518,6 @@ def main():
             ],
             check=True,
         )
-        # Keep the separately fetchable catalog entry in the same release tree
-        # as its offline fallback. Never publish developer or community fixtures.
-        name = "photomind.collaboration.pmpack"
-        copy(OUT / "plugins" / name, output / "plugins" / name)
     print(output / "PhotoMind.Studio-win-Setup.exe")
 
 
@@ -496,6 +526,20 @@ def build(args, folder):
     OUT = folder
     WEB, GALLERY, RUNTIME = OUT / "www", OUT / "gallery", OUT / "runtime"
     WEB.mkdir(exist_ok=True, parents=True)
+    # Retire only the exact generated files from a pre-0.14 dev build.
+    if not args.release:
+        for name, digest in {
+            "www/collaboration.js": "8b198e7a8df5de60a64a620e918307b56f600546269b3d48a6a3a9f5da737efa",
+            "plugins/example.sketchbook.pmpack": "844677ae596c19142553bbacc2eb136c8013cf39a6a8e8b01e5b12187169efcd",
+            "plugins/photomind.collaboration.pmpack": "59e36b80812807278e418da62ebd207731bef071e679085069753089523e03c1",
+        }.items():
+            path = OUT / name
+            if (
+                path.is_file()
+                and path.resolve() == path
+                and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+            ):
+                path.unlink()
     if not args.fast:
         package_python()
         assets(args.refresh)

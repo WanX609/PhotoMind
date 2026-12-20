@@ -31,7 +31,7 @@ internal sealed class StudioUpdates
     }
 
     internal bool Installed => VelopackLocator.Current.AppId==Product && VelopackLocator.Current.CurrentlyInstalledVersion!=null;
-    private string? Source => preferences.Folder??publisher;
+    internal string? Source => preferences.Folder??publisher;
 
     internal StudioUpdates(string profile)
     {

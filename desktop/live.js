@@ -3,13 +3,13 @@
 // Read-only view. Incoming pictures never enter an editor's layers, history or undo cursor.
 globalThis.photoMindLive=(()=>{
  let state={enabled:true,selected:0,rows:[]},liveTab=null,epoch=0,tick=0,pending=false,rendered=''
- let queued=false,collaboration
+ let queued=false,views=null
  const client=r=>r?.agent&&r.agent!=='其他 Agent'?r.agent:r?.source
  const savedAt=r=>r?.savedAt?new Date(r.savedAt).toLocaleTimeString('zh-CN',{hour12:false}):''
  function syncLock(p){
   if(!p?.native||!p.path||p.running)return
   const old=p.writer
-  p.writer=desktop.plugins.collaboration&&state.rows.find(r=>r.connected&&!r.stopped&&r.path?.toLowerCase()===p.path.toLowerCase())?.id||0
+  p.writer=state.rows.find(r=>r.connected&&!r.stopped&&r.path?.toLowerCase()===p.path.toLowerCase())?.id||0
   if(current!==p||!$('#viewport'))return
   if(old&&!p.writer)desktop.poll(true)
   const locked=!!(p.writer||p.checking)
@@ -124,7 +124,7 @@ globalThis.photoMindLive=(()=>{
  function accept(data){
   const {image,shot,version,...info}=data
   state=info
-  if(desktop.plugins.collaboration||current?.writer)syncLock(current)
+  if(current?.native)syncLock(current)
   header()
   for(const id of data.incoming||[]){
    if(!tabs.some(t=>t.live&&t.target===id)&&state.rows.some(r=>r.id===id)){
@@ -177,7 +177,8 @@ globalThis.photoMindLive=(()=>{
    const pixels=!!(p&&visible&&p===current&&!p.paused)
    const mode=liveMode()
    const result=await desktop.send(cmd,null,{
-    ...params,watching:tabs.filter(t=>t.live).map(t=>t.target),since:p?.version||0,pixels,inspect:pixels&&desktop.plugins.collaboration,step:visible&&(pixels||params.select>0||params.select===-1)&&mode!=='fast',natural:mode==='natural'
+    ...params,watching:tabs.filter(t=>t.live).map(t=>t.target),since:p?.version||0,pixels,inspect:pixels&&!!views?.inspectGrant,
+    inspectGrant:pixels?views?.inspectGrant:undefined,step:visible&&(pixels||params.select>0||params.select===-1)&&mode!=='fast',natural:mode==='natural'
    },null,data=>{
     if(ticket!==epoch||p!==liveTab||!p||p.paused||current!==p)return false
     return p.target===data.shot?.id?p.image:null
@@ -229,6 +230,7 @@ globalThis.photoMindLive=(()=>{
   }else activate(p)
  }
  function stop(p){
+  if(current===p)disposeViews()
   reset(p)
   if(p===liveTab){
    liveTab=null;state.selected=0
@@ -273,7 +275,7 @@ globalThis.photoMindLive=(()=>{
  function mount(p){
   const select=p!==liveTab||p.target!==state.selected||p.resume
   liveTab=p;state.selected=p.target
-  if(desktop.plugins.collaboration)p.paused=false
+  disposeViews()
   page.className='livePage'
   page.innerHTML=`<div class="liveTop bar">
     <button data-act="liveMenu" title="切换观看的画布"><strong class="cut" id="liveName"></strong>${icon('down',13)}</button>
@@ -298,13 +300,12 @@ globalThis.photoMindLive=(()=>{
    </div>
    <div class="liveMeta cut" id="liveDetail"></div></div>`
   const stage=$('#liveStage')
-  collaboration=null
-  if(desktop.plugins.collaboration){
-   import('./collaboration.js').then(module=>{
-    if(current!==p||!stage.isConnected||!desktop.plugins.collaboration)return
-    collaboration=module.attach(stage)
-    status(p);layout(p);changed()
-   }).catch(error=>{console.error(error);toast('人机协作未能加载')})
+  if(desktop.plugins.views.length){
+   import('./live-views.js').then(module=>{
+    if(current!==p||!stage.isConnected||!desktop.plugins.views.length)return
+    views=module.mountViews(p,stage,{latest:()=>({row:selectedRow(),behind:state.behind}),refresh:changed})
+    status(p)
+   }).catch(()=>{if(stage.isConnected)toast('插件视图未能加载')})
   }
   let drag=null
   stage.onwheel=e=>{
@@ -347,11 +348,11 @@ globalThis.photoMindLive=(()=>{
   $('#liveInfo').disabled=!r
   const existing=r?.saved&&tabs.find(q=>q.path===r.path)
   textAt('#liveSaved span',existing?'返回编辑器':'打开保存版')
-  $('#liveSaved').hidden=!r?.saved||desktop.plugins.collaboration&&!collaboration
+  $('#liveSaved').hidden=!r?.saved
   $('#liveSaved').title=r?.path||''
   $('#liveEmpty').hidden=!!p.image
   $('.liveZoom').hidden=!p.image
-  $('#livePause').hidden=desktop.plugins.collaboration||!p.image||(!p.paused&&offline)
+  $('#livePause').hidden=views?.transport===false||!p.image||(!p.paused&&offline)
   if(!p.image){
    textAt('#liveEmpty h2',waiting?'正在等待下一幅画':r?.failed?'本次预览失败':offline?'绘画连接已结束':'正在接收画面')
    textAt('#liveEmpty p',waiting?(folder?'把连接说明发到另一个会话，第一笔会显示在这里。':'还没收到第一笔。请在另一个会话里让 Agent 使用 PhotoMind 绘画，画面会自动出现。'):offline?(r.saved?'可以打开保存版，查看笔触回放。':'没有收到可预览的画面。'):'工程不会被修改。')
@@ -374,7 +375,7 @@ globalThis.photoMindLive=(()=>{
   const note=p.paused?'':behind?(offline&&!state.more&&r?.saved?'打开保存版查看最新内容':''):resting?age(r.age)+'更新':''
   const stage=behind||saved||offline&&shown?.status==='preview'?'':phase(shown||{})
   textAt('#liveDetail',shown&&!waiting?[note,shown.layer,shown.count.toLocaleString()+' 个绘制动作',stage].filter(Boolean).join(' · '):'')
-  collaboration?.(p,r,shown,behind,state.more)
+  views?.update(r,behind,state.more)
   $('#liveDetail').title=shown?[shown.label,phase(shown),age(r?.age||0)].filter(Boolean).join(' · '):''
  }
  function pause(p){
@@ -392,39 +393,15 @@ globalThis.photoMindLive=(()=>{
     ${row.path?'<textarea class="field pathText" readonly aria-label="保存位置">'+esc(row.path)+'</textarea>':''}`,
     row.path?ok('livePath','复制路径'):'')
  }
- function confirmStop(){
-  const r=selectedRow()
-  if(!r?.writer||r.stopped||!r.connected||!desktop.plugins.collaboration)return
-  modal('停止「'+title(r)+'」本轮绘画？',
-   '<p>将回到'+esc(savedAt(r)||'最近一次')+'保存的版本。尚未保存的笔触不会写入原稿。</p><p>只停止当前画布的写入，其他会话和程序会继续运行。</p>',ok('liveStopConfirm','停止绘画'))
-  const button=dialog.querySelector('[data-act=liveStopConfirm]')
-  button.onclick=async event=>{
-   event.stopPropagation();button.disabled=true
-   try{await desktop.send('liveStop',null,{session:r.id,writer:r.writer});dialog.close();changed()}
-   catch(e){button.disabled=false;toast(e.message)}
-  }
+ function disposeViews(){
+  views?.dispose()
+  views=null
  }
- async function take(p,fork){
-  const row=selectedRow()
-  if(!desktop.plugins.collaboration||!p.live||!row?.saved||p.taking)return
-  if(!fork&&(row.connected&&!row.stopped||p.paused||state.behind||row.failed||p.shot?.id!==row.id||
-   p.shot.revision!==row.revision||p.shot.generation!==row.generation||p.shot.status!=='saved'))return
-  p.taking=true
-  try{
-   const options=fork?{}:{path:row.path,preview:p.image}
-   const opened=await desktop.open(fork?'liveFork':'liveOpen',{session:row.id},options)
-   if(!opened?.native||fork)return
-   await opened.queue
-   if(opened.closed||!tabs.includes(p)||!tabs.includes(opened)||opened.revision!==row.revision||dirty(opened)||opened.writer||opened.checking||opened.external)return
-   tabs.splice(tabs.indexOf(opened),1)
-   tabs.splice(tabs.indexOf(p),0,opened)
-   if(p.returnTo!==opened.id)opened.returnTo=p.returnTo
-   closeTab(p.id)
-   renderHead()
-  }finally{p.taking=false}
+ function extensionsChanged(){
+  if(current?.live&&$('#liveStage'))mount(current)
  }
  function leaving(p){
-  if(p===liveTab)collaboration=null
+  disposeViews()
   p.seen=Date.now()
   for(const old of tabs.filter(t=>t.live&&t.image&&!t.paused).sort((a,b)=>(b.seen||0)-(a.seen||0)).slice(3)){
    old.image.width=old.image.height=1;old.image=null;old.version=0;old.shot=null
@@ -438,9 +415,6 @@ globalThis.photoMindLive=(()=>{
     if(document.execCommand('copy')){dialog.close();toast('已复制路径')}
     break
    }
-   case 'liveStop':confirmStop();break
-   case 'liveTake':take(p,false);break
-   case 'liveFork':take(p,true);break
    case 'liveMenu':menu(el,rendered=listMarkup(),el.classList.contains('liveButton'));break
    case 'liveNext':follow(-1,arg==='resume');break
    case 'follow':follow(+arg);break
@@ -459,7 +433,7 @@ globalThis.photoMindLive=(()=>{
     desktop.open('liveOpen',{session:r.id},{path:r.path,preview})
     break
    }
-   case 'livePause':pause(p);break
+   case 'livePause':if(views?.transport!==false)pause(p);break
    case 'liveIn':scale(p,p.zoom*1.25);break
    case 'liveOut':scale(p,p.zoom/1.25);break
    case 'liveOne':scale(p,1);break
@@ -471,7 +445,7 @@ globalThis.photoMindLive=(()=>{
  function key(e,k){
   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return false
   if(k==='escape')closeTab(current.id)
-  else if(k===' '){if(!e.repeat&&!desktop.plugins.collaboration)pause(current)}
+  else if(k===' '){if(!e.repeat&&views?.transport!==false)pause(current)}
   else if(k==='0'){current.fit=true;layout(current)}
   else if(k==='1')scale(current,1)
   else return false
@@ -483,5 +457,5 @@ globalThis.photoMindLive=(()=>{
   if(state.selected&&!state.error&&!liveTab&&current?.main&&!current.draft)follow(state.selected)
   document.addEventListener('visibilitychange',()=>{if(!pending&&state.enabled)refresh()})
  })
- return {button,mount,handle,key,layout,stop,changed,leaving,syncLock}
+ return {button,mount,handle,key,layout,stop,changed,leaving,syncLock,extensionsChanged}
 })()

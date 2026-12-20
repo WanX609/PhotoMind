@@ -261,6 +261,10 @@ async def check(process, fixture, collaboration):
     await phase("rollback")
     assert Canvas.open(project).version == original and doc.version == committed
     doc.save(project)
+    # Keep the original locked even without plugins. Release this SDK session
+    # before editing by hand, then check that other writers don't steal focus.
+    await phase("editor-held")
+    live._finish()
     await phase("editor")
     assert Canvas.open(project).version == committed
 
@@ -419,7 +423,7 @@ if __name__ == "__main__":
     parser.add_argument("--collaboration", action="store_true")
     options = parser.parse_args()
     fixture = options.project
-    with isolated_run():
+    with isolated_run(plugins=options.collaboration):
         app = start(
             *(["--watch"] if fixture else []),
             LIVE=1,

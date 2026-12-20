@@ -55,7 +55,14 @@ internal sealed partial class LiveFeed : IDisposable
         parked.Insert(0,frame);
         if (parked.Count>2) parked.RemoveAt(2);
     }
-    private bool firstMark, natural, skipPreviews, inspect;
+    private bool firstMark, natural, skipPreviews;
+    private string inspection="";
+
+    public void EndInspection(string grant)
+    {
+        lock(gate)
+            if (inspection==grant) inspection="";
+    }
     private bool armed;
     private readonly Action? wake;
     private int wakePending;
@@ -299,8 +306,8 @@ internal sealed partial class LiveFeed : IDisposable
                         // saves, rollbacks and disconnects. Skip transient renders.
                         revoke=row!=null && row.Client==client && row.Stopping==news.writer &&
                             news.writer.Length>0 && !news.stopped && row.Note.seq==news.seq;
-                        details=news.canInspect && inspect;
                         bool visible=row!=null && selected==row.Id;
+                        details=visible && news.canInspect && inspection.Length!=0;
                         bool capture=visible
                             ? (!skipPreviews || news.status is not ("preview" or "trial")) &&
                               (!ReferenceEquals(last?.Note,row!.Note) || details && last?.Layers==null)
@@ -394,7 +401,7 @@ internal sealed partial class LiveFeed : IDisposable
         lock(gate)
         {
             var row=rows.FirstOrDefault(x=>x.Id==id);
-            if (row==null || id<=0 || row.Client==0 || writer.Length==0 ||
+            if (id!=selected || row==null || id<=0 || row.Client==0 || writer.Length==0 ||
                 row.Note.writer!=writer || row.Note.stopped || !row.Note.saved)
                 throw new InvalidOperationException("绘画会话已变化，请确认当前画布。");
             row.Stopping=writer;
@@ -410,7 +417,7 @@ internal sealed partial class LiveFeed : IDisposable
     };
 
     public string State(JsonElement request, bool select, out byte[]? pixels,
-        out (string path,string stamp)? watchedSave, bool collaboration=false)
+        out (string path,string stamp)? watchedSave, bool inspectAllowed=false)
     {
         lock(gate)
         {
@@ -453,7 +460,8 @@ internal sealed partial class LiveFeed : IDisposable
             {
                 stepUntil=step.GetBoolean() && selected!=0 ? Environment.TickCount64+1200 : 0;
                 natural=request.TryGetProperty("natural",out var mode) && mode.GetBoolean();
-                inspect=collaboration && selected>0 && request.TryGetProperty("inspect",out var enabled) && enabled.GetBoolean();
+                inspection=inspectAllowed && selected>0 && request.TryGetProperty("inspect",out var enabled) && enabled.GetBoolean()
+                    ? request.Field("inspectGrant") : "";
             }
             if (selected==Paired) ReadWorkspace();
             rows.RemoveAll(r=>r.Id>0 && r.Client==0 && r.Id!=selected && !watched.Contains(r.Id) &&
@@ -477,7 +485,7 @@ internal sealed partial class LiveFeed : IDisposable
             return Wire.Success(new {
                 enabled=true,error,selected,pair=shared?.Name,incoming=incoming.ToArray(),rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
                 more,behind=more || selected>0 && rows.Any(r=>r.Id==selected && !ReferenceEquals(last?.Note,r.Note)),
-                shot=frame==null?null:Info(frame.Row,frame.Note,frame.Layers),version=frame?.Serial,
+                shot=frame==null?null:Info(frame.Row,frame.Note,inspectAllowed?frame.Layers:null),version=frame?.Serial,
                 image=frame?.Size
             });
         }
@@ -489,13 +497,18 @@ internal sealed partial class LiveFeed : IDisposable
             string.Equals(r.Note.path,path,StringComparison.OrdinalIgnoreCase));
     }
 
-    public string SavedFile(int id)
+    public string SavedFile(int id,JsonElement? expected=null)
     {
         lock(gate)
         {
             var row=rows.FirstOrDefault(r=>r.Id==id);
             if (row?.Note.saved==true && row.Note.path.Length>0)
             {
+                if (expected is { } stamp && (id!=selected || row.Failed || row.Client!=0 && !row.Note.stopped ||
+                    row.Note.status!="saved" || row.Note.revision!=stamp.Field("revision") ||
+                    row.Note.generation!=stamp.GetProperty("generation").GetInt64() ||
+                    !ReferenceEquals(last?.Note,row.Note)))
+                    throw new InvalidOperationException("工程有新进展，请等待当前画面同步。");
                 if (id==Paired && File.GetAttributes(row.Note.path).HasFlag(FileAttributes.ReparsePoint))
                     throw new ArgumentException("请从文件菜单直接打开实际工程。");
                 return row.Note.path;
@@ -575,11 +588,12 @@ internal sealed partial class MainForm
         if (live==null) return Wire.Success(new {enabled=false,selected=0,rows=Array.Empty<object>()});
         if (command=="liveStop")
         {
-            if (!CollaborationEnabled) return Wire.Failure("请先启用人机协作。");
+            if (!pluginStore.Allows(body.Field("grant"),"live.stop")) return Wire.Failure("插件未获准执行此操作。");
             live.RequestStop(body.GetProperty("session").GetInt32(),body.Field("writer"));
             return Wire.Success(true);
         }
-        string result=live.State(body,command=="liveSelect",out byte[]? pixels,out var watchedSave,CollaborationEnabled);
+        string result=live.State(body,command=="liveSelect",out byte[]? pixels,out var watchedSave,
+            pluginStore.Allows(body.Field("inspectGrant"),"live.layers"));
         SharePixels(pixels);
         if (watchedSave is { } saved) _=RememberWatch(saved.path,saved.stamp);
         return result;

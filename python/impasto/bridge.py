@@ -151,6 +151,9 @@ def reference(*topics, root=None):
                     "create": "preset OR width,height. Transparent by default. For background use fill as first action.",
                 }
                 continue
+            if name.startswith("pack:"):
+                details[name] = TechniqueBook(root or ".").inspect_pack(name.partition(":")[2])
+                continue
             if name == "use" or name == "techniques" or name.startswith("techniques:"):
                 query = name.partition(":")[2]
                 details[name] = {"found": TechniqueBook(root or ".").catalog(query)}
@@ -159,6 +162,14 @@ def reference(*topics, root=None):
                     details[name]["help"] = (
                         "techniques:word to search, technique:mist for source. Optional revision pins a recipe."
                     )
+                    details[name]["pack"] = {
+                        "project": "artist.fog.pmpack",
+                        "actions": {"techniques": ["mist"]},
+                    }
+                    details[name]["import"] = {
+                        "project": "techniques/fog.json",
+                        "actions": {"from": {"pack": "artist.fog.pmpack", "name": "mist"}},
+                    }
                     details[name]["capture"] = {
                         "project": "techniques/sky.json",
                         "actions": {
@@ -606,6 +617,16 @@ class Workspace:
             width, height = CANVAS_PRESETS[preset.lower()]
             if preset.lower() == "a4" and ppi is None:
                 ppi = 300
+        if isinstance(project, str) and project.endswith(".pmpack"):
+            if any(x is not None for x in (width, height, box, ppi, agent)):
+                raise ValueError("omit canvas options for a technique pack")
+            if (
+                not isinstance(actions, dict)
+                or "techniques" not in actions
+                or actions.keys() - {"techniques", "version", "name", "description"}
+            ):
+                raise ValueError("expected named techniques for the data pack")
+            return self.techniques.pack(project, **actions)
         if (
             isinstance(project, str)
             and project.startswith("techniques/")
@@ -616,6 +637,14 @@ class Workspace:
             name = project[len("techniques/") : -5]
             if isinstance(actions, dict) and "from" in actions:
                 source = actions["from"]
+                if (
+                    isinstance(source, dict)
+                    and set(source) == {"pack", "name"}
+                    and len(actions) == 1
+                ):
+                    return self.techniques.install_from_pack(
+                        source["pack"], source["name"], as_name=name
+                    )
                 if (
                     actions.keys() - {"from", "description"}
                     or not isinstance(source, dict)

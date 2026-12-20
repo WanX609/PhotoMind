@@ -285,7 +285,7 @@ globalThis.photoMindTools=(()=>{
      ${icon(r.icon,16)}<span>${esc(r.name)}</span>${stars.has(r.id)?star(true):''}</button>`)
    }
    list.innerHTML=[...blocks].sort(([a],[b])=>Number(b==='收藏')-Number(a==='收藏'))
-    .map(([g,rows])=>`<h4>${g}</h4>${rows.join('')}`).join('')||`<p>${search.value?'没有匹配的工具':filter==='saved'?'还没有保存的工具':'点击星标收藏常用工具'}</p>`
+    .map(([g,rows])=>`<h4>${esc(g)}</h4>${rows.join('')}`).join('')||`<p>${search.value?'没有匹配的工具':filter==='saved'?'还没有保存的工具':'点击星标收藏常用工具'}</p>`
   }
   async function reload(select){
    const turn=++loadNo
@@ -295,7 +295,9 @@ globalThis.photoMindTools=(()=>{
    if(ignored.length)toast(ignored.map(sourceName).join('、')+'目录无法读取')
    const ops=new Set([...catalog.actions,...catalog.observe])
    const order=[...Object.keys(labels).filter(k=>ops.has(k)),...[...ops].filter(k=>!Object.hasOwn(labels,k))]
-   items=[...records.map(saved),...order.map(k=>builtin(k,catalog,project))]
+   const packs=desktop.plugins.tools().map(r=>({...r,portable:true,group:'插件 · '+r.label,
+    id:'pack:'+r.plugin+':'+r.name,icon:'box'}))
+   items=[...records.map(saved),...order.map(k=>builtin(k,catalog,project)),...packs]
    groupList()
    await show(shown.find(r=>r.id===select)||shown.find(r=>stars.has(r.id))||shown[0])
   }
@@ -370,7 +372,15 @@ globalThis.photoMindTools=(()=>{
     else if(!match&&key==='layer')entry.description='当前图层无法整体变换，请在下方选择其他图层，或用「变换笔迹」修改局部。'
    }
    if(project&&r.op?.startsWith('restore_')&&!project.index)entry.unavailable='当前工程还没有更早的版本。'
-   if(r.scope){
+   if(r.plugin){
+    body.innerHTML='<main><p>正在读取工具…</p></main>'
+    const data=await desktop.plugins.command({op:'tool',id:r.plugin,version:r.version,name:r.name})
+    if(!alive()||turn!==serial)return
+    const {actions,defaults,description}=data
+    const prepared=await send('prepareTool',{actions,defaults,description})
+    if(!alive()||turn!==serial)return
+    entry={...entry,...prepared,name:r.name,spec:{actions,defaults}}
+   }else if(r.scope){
     body.innerHTML='<main><p>正在读取工具…</p></main>'
     const full=await send('readRecipe',{name:r.name,scope:r.scope})
     if(!alive()||turn!==serial)return

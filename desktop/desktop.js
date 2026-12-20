@@ -248,7 +248,7 @@ globalThis.photoMind=(()=>{
   }
   let stage
   try{
-   if(background&&options.path&&/\.(photomind|impasto)$/i.test(options.path))stage=begin(options.path)
+   if(background&&!body.replace&&options.path&&/\.(photomind|impasto)$/i.test(options.path))stage=begin(options.path)
    const data=await during(()=>stage?null:'正在打开画布…',async()=>{
     if(p.closed)return null
     let result=await send(cmd,p,background?{...body,backgroundOpen:true}:body,options.file)
