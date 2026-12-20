@@ -56,9 +56,28 @@ def check(engine, sample):
                 result = path.with_suffix("." + ext)
                 request("export", path=str(result))
                 assert result.stat().st_size > 30
+            request("export", path=str(result), allow_error=True)
+            request("export", path=str(result), replace=True)
+            assert command("info", str(path))["revision"] == line["document"]["revision"]
+            # A concurrent Agent saves before the desktop commits another gesture.
+            from impasto import Canvas
+
+            other = Canvas.open(path)
+            other.adjustment("Light", "brightness", 1.08)
+            other.save(path)
+            lost = request(
+                "layer", base=line["document"]["revision"], name="Human", allow_error=True
+            )
+            assert lost["unsaved"]
+            request("open", path=str(sample), allow_error=True)
+            copy = path.with_name("Human copy.photomind")
+            assert not request("copy", path=str(copy))["unsaved"]
+            assert command("info", str(copy))["layers"][-1]["name"] == "Human"
+            saved = request("open", path=str(path))
+            assert saved["document"]["layers"][-1]["adjustment"] == "brightness"
             child.stdin.close()
             assert child.wait(timeout=10) == 0
-        assert command("info", str(path))["revision"] == line["document"]["revision"]
+        assert command("info", str(path))["revision"] == other.version
         assert command("info", str(sample))["layers"]
         print("Native document, undo/redo, stale edit, four exports and CLI passed")
 

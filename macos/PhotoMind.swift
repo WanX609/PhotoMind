@@ -70,7 +70,7 @@ private final class Studio: ObservableObject {
     @Published var pending = false
     @Published var target = ""
     @Published var creating = false
-    @Published var color: Color = .primary
+    @Published var color: Color = .black
     @Published var size = 18.0
     @Published var brush = "oil"
     private let engine = Engine()
@@ -139,7 +139,9 @@ private final class Studio: ObservableObject {
             if let dims = create {
                 request("new", ["path":url.path, "width":dims[0], "height":dims[1]])
             } else {
-                request(ext == "photomind" ? "copy" : "export", ["path":url.path])
+                // NSSavePanel has already asked the user before replacing an export.
+                request(ext == "photomind" ? "copy" : "export",
+                        ["path":url.path, "replace":FileManager.default.fileExists(atPath:url.path)])
             }
         }
     }
@@ -249,7 +251,7 @@ private struct Workspace: View {
                     }
                     Divider()
                     Text("\(doc.size[0]) × \(doc.size[1]) px  ·  \(doc.history) revisions")
-                    Text(studio.pending ? "Unsaved · Save a copy" : "Auto-saved to project")
+                    Text(studio.pending ? "Unsaved · Save a copy" : "Edits save automatically")
                         .font(.caption).foregroundColor(studio.pending ? .orange : .secondary)
                     if let url = studio.file {
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }

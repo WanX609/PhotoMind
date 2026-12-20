@@ -40,13 +40,13 @@ class Document:
                     c = Canvas(w, h, cache_mb=256)
                 c.save(path)
             self.canvas, self.path, self.unsaved = c, path, False
-        elif not c:
+        elif c is None:
             raise ValueError("Open a project first.")
         elif cmd == "export":
             if path == self.path or path.suffix.lower() not in {".png", ".psd", ".ora", ".jpg"}:
                 raise ValueError("Choose a PNG, JPEG, PSD or OpenRaster file.")
             background = "#ffffff" if path.suffix.lower() == ".jpg" else None
-            c.export(path, overwrite=False, background=background)
+            c.export(path, overwrite=req.get("replace", False), background=background)
             return {"exported": str(path)}
         elif cmd != "refresh":
             if self.unsaved:
@@ -84,6 +84,10 @@ class Document:
 
     def state(self):
         info = self.canvas.summary()
+        # The inspector needs the kind only, not the effect's parameter tuple.
+        for row in info["layers"]:
+            if "adjustment" in row:
+                row["adjustment"] = row["adjustment"][0]
         data = io.BytesIO()
         self.canvas.image(max_side=2048).save(data, format="PNG", compress_level=1)
         return {

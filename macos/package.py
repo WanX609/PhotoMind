@@ -33,6 +33,16 @@ def main():
     arch = platform.machine()
     EXE.parent.mkdir(parents=True, exist_ok=False)
     RESOURCES.mkdir()
+    # Convert the project's existing Windows app icon using the platform tooling.
+    run(
+        "sips",
+        "-s",
+        "format",
+        "icns",
+        "desktop/PhotoMind.ico",
+        "--out",
+        RESOURCES / "PhotoMind.icns",
+    )
     run(
         sys.executable,
         "-m",
@@ -74,6 +84,7 @@ def main():
                 "CFBundleExecutable": "PhotoMind",
                 "CFBundleIdentifier": "io.github.wanx609.photomind",
                 "CFBundleName": "PhotoMind",
+                "CFBundleIconFile": "PhotoMind.icns",
                 "CFBundleVersion": version,
                 "CFBundleShortVersionString": version,
                 "CFBundlePackageType": "APPL",
