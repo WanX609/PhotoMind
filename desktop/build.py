@@ -441,7 +441,7 @@ def main():
 
         # Plugin sources and releases live in their own repositories. These
         # signed copies keep offline desktop regression runs reproducible.
-        official = {"photomind.collaboration", "photomind.shortcuts"}
+        official = {item["id"] for item in json.loads((ROOT / "plugins/catalog.json").read_bytes())}
         packages = (
             [args.plugin_package]
             if args.plugin_package

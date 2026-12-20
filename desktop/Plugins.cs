@@ -19,7 +19,7 @@ internal sealed partial class MainForm
 
     private string CatalogPath(string id)
     {
-        var repo=PluginPackage.Repository(id)??throw new InvalidDataException("没有此官方插件。");
+        var repo=CatalogItem.All.GetValueOrDefault(id)?.repository??throw new InvalidDataException("没有此官方插件。");
         string file=id+".pmpack";
         if (check) return Path.Combine(workspace,"catalog",file);
         var service=updates??=new StudioUpdates(profile);
@@ -149,8 +149,9 @@ internal sealed partial class MainForm
             if (op=="list")
             {
                 pendingPlugin=null;
-                var catalog=new[]{PluginPackage.Original,PluginPackage.Shortcuts}.ToDictionary(
-                    key=>key,key=>Path.IsPathFullyQualified(CatalogPath(key))?"local":"https");
+                var catalog=CatalogItem.All.Values.Select(item=>new {
+                    item.id,item.name,item.description,local=Path.IsPathFullyQualified(CatalogPath(item.id))
+                });
                 return Wire.Success(new {state=PluginState(),catalog});
             }
             if (op is "check" or "file" or "official" or "url") return await PreviewPlugin(op,found,body);

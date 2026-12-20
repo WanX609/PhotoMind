@@ -95,10 +95,11 @@ MCP 仍用现有工具。以下三步可跨会话。
 
 ## 跨工作区分享工具
 
-把上面的 `fog` 打成一个可以单独交付的工具包。CLI 在存有 `techniques/fog.json` 的工作区运行前两行，最后一行在收到同一份包的新工作区运行。
+把上面的 `fog` 打成一个可以单独交付的工具包。第一行在存有 `techniques/fog.json` 的工作区运行。收到文件后可直接试用，最后一行仅在希望保留独立副本时执行。
 
 ```powershell
-photomind technique fog --pack atelier.fog.pmpack --pack-version 1.0.0
+photomind technique fog --pack atelier.fog.pmpack --swatches "#39697c" "#eeffff"
+photomind reference packs
 photomind reference pack:atelier.fog.pmpack
 photomind technique fog --from-pack atelier.fog.pmpack
 ```
@@ -111,7 +112,16 @@ photomind technique fog --from-pack atelier.fog.pmpack
 
 文件名去掉后缀就是插件编号，例如 `atelier.fog`。包和目标工具均不覆盖同名文件。通过桌面「设置 → 插件」安装并启用后，打开「工具库」可直接试画。若希望卸载插件后仍能复用原技法，请先另存一份。已采用的笔迹独立存在于工程中。
 
-无头 SDK 只读取明确指定的纯画法包，不加载桌面脚本和已安装插件清单。需要查用法时才在 `painting_reference` 中请求 `techniques`，默认工具清单不变。详见[插件接口](../plugins/API.md)。
+在 `painting_reference` 中请求 `packs`，仅按页列出工作区根目录的候选文件名。按返回的 `next` 继续翻页。请求 `pack:atelier.fog.pmpack` 才会校验文件，返回画法参数、指纹、可选色板和第一项画法的 `use` 示例。给 `params` 补齐参数后直接传给 `preview` 或 `apply`。兼容的 `pens` 条目可直接放进 `try_brushes` 的 `brushes`。同一批连续调用同一个包只解析一次，下一批重新检查指纹。
+
+```python
+info = book.inspect_pack("atelier.fog.pmpack", details=True)
+fog = next(item for item in info["tools"] if item["name"] == "fog")
+book.use(c, "fog", {"path": [[20, 80], [240, 70]]},
+         pack="atelier.fog.pmpack", revision=fog["revision"])
+```
+
+无头 SDK 仅读取明确指定的纯数据画法和色板包，不加载桌面脚本和已安装插件清单。SDK 的 `pack` 和 MCP 的 `create` 均可在画法列表旁传 `swatches`。默认工具清单不变。详见[插件接口](../plugins/API.md)。
 
 ## 把技法存成 Python 工具
 

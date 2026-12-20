@@ -36,7 +36,9 @@ export function createViewWorker(pack,ready,render,failed){
     if(self.origin!=="null"||self.chrome?.webview)throw Error("Isolation unavailable")
     self.onmessage=({data})=>{
       const result=render(data.state)
-      self.postMessage(JSON.stringify({serial:data.serial,result}))
+      const message=JSON.stringify({serial:data.serial,result})
+      if(message.length>196608)throw Error("View response too large")
+      self.postMessage(message)
     }
     ${response.worker}\n`
   worker=new Worker('data:text/javascript;charset=utf-8,'+encodeURIComponent(code),{name:id})
@@ -48,7 +50,7 @@ export function createViewWorker(pack,ready,render,failed){
    try{
     if(!pending||typeof data!=='string'||data.length>196608)throw Error()
     const packet=JSON.parse(data)
-    if(packet.serial!==serial||!packet.result||typeof packet.result!=='object')throw Error()
+    if(packet.serial!==serial||!packet.result||typeof packet.result!=='object'||Array.isArray(packet.result))throw Error()
     const sent=pending
     pending=false
     render(packet.result,grant,sent)

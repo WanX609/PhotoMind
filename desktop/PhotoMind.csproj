@@ -20,6 +20,7 @@
     <EmbeddedResource Include="smoke.js" />
     <EmbeddedResource Include="workspace-smoke.js" />
     <EmbeddedResource Include="plugin-smoke.js" />
+    <EmbeddedResource Include="../plugins/catalog.json" LogicalName="PhotoMind.PluginCatalog.json" />
     <EmbeddedResource Include="performance-smoke.js" />
     <EmbeddedResource Include="window-smoke.js" />
     <EmbeddedResource Include="live-smoke.js" />

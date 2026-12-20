@@ -98,9 +98,11 @@ def library(workspace, session, cmd, body, path):
             "brushes": sorted(preset_names()),
         }
     if cmd == "prepareTool":
-        return TechniqueBook.prepare(
+        tool = TechniqueBook.prepare(
             body["actions"], defaults=body.get("defaults"), description=body.get("description", "")
         )
+        tool["penControls"] = pen_controls(tool["actions"])
+        return tool
     if cmd == "importTool":
         source = Path(path)
         if source.suffix.lower() != ".json":

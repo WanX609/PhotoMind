@@ -1342,7 +1342,7 @@ globalThis.photoMind=(()=>{
   const raw=r.actions.length===1?r.actions[0].opacity:1
   const opacity=String(raw).startsWith('@')?defaults[raw.slice(1)]:raw
   const pen={name:r.name,id:r.id,spec:{actions:r.actions,defaults},controls,color:color.slice(0,7),tail:color.slice(7),
-   width,amount:clamp(Math.round(100*(Number.isFinite(opacity)?opacity:1)),1,100)}
+    plugin:r.plugin,version:r.version,width,amount:clamp(Math.round(100*(Number.isFinite(opacity)?opacity:1)),1,100)}
   selectPen(p,pen)
  }
  function selectPen(p,pen){
@@ -1358,7 +1358,7 @@ globalThis.photoMind=(()=>{
   $('#techBody').innerHTML=`
    <h3>${esc(r.name)}</h3>${r.description?`<p>${esc(r.description)}</p>`:''}
    ${r.portable!==false?'<button data-act="savePreset" class="storeRecipe">'+icon('save',15)+(r.scope&&!r.spec?'另存为…':'存为工具…')+'</button>':''}
-   ${isPen(r)&&!r.spec?'<button class="primary usePen" data-act="takeBrush">用作画笔</button>':''}
+     ${isPen(r)&&(!r.spec||r.plugin)?'<button class="primary usePen" data-act="takeBrush">用作画笔</button>':''}
    ${path?`<button class="tracePath" data-act="tracePath">${icon('pen',15)}在画布上重画路径</button>`:''}
    <div class="recipeFields">${photoMindTools.form(p,r)}</div>
    ${r.actions?`<details><summary>查看 ${r.actions.length} 个动作</summary><pre>${esc(JSON.stringify(r.actions,null,2))}</pre></details>`:''}`

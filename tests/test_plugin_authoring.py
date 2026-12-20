@@ -33,6 +33,33 @@ def test_packed_worker_has_source_parity():
     assert "signature" not in current
 
 
+def test_catalog_is_the_single_official_package_list():
+    import re
+
+    catalog = json.loads((PLUGINS / "catalog.json").read_bytes())
+    assert sorted(row["id"] for row in catalog) == sorted(
+        p.stem for p in PLUGINS.glob("photomind.*.pmpack")
+    )
+    for row in catalog:
+        assert re.fullmatch(r"PhotoMind-[A-Za-z0-9-]+", row["repository"])
+        assert row["name"] and row["description"]
+
+
+def test_color_only_extension(tmp_path):
+    colors = ["#006677", "#ECEACD"]
+    data = {
+        "api": 2,
+        "id": "studio.ink",
+        "version": "1.0.0",
+        "name": "墨",
+        "description": "色板",
+        "swatches": colors,
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(data), "utf8")
+    (tmp_path / "studio.ink.pmpack").write_bytes(build(tmp_path))
+    assert TechniqueBook(tmp_path).inspect_pack("studio.ink.pmpack")["swatches"] == colors
+
+
 @pytest.mark.parametrize(
     "name,view",
     [("photomind.collaboration", "live.workspace"), ("photomind.shortcuts", "settings.shortcuts")],
@@ -93,6 +120,9 @@ def test_tool_only_source_interoperates_with_headless_engine(tmp_path):
         {"id": "a/b"},
         {"name": "bad\nname"},
         {"view": "always"},
+        {"swatches": ["#abc"]},
+        {"swatches": ["#aabbcc;"]},
+        {"swatches": ["#00aacc"] * 25},
         {"permissions": []},
         {"permissions": ["live.read", "live.read"]},
         {"permissions": ["live.read", "live.layers"]},

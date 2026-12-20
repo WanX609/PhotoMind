@@ -325,6 +325,13 @@
 #dialog:has(.outputBar){width:min(510px,95vw)}
 #dialog:has(.outputBar) .menuitem{padding-block:7px}
 #pluginPane .sources { flex-wrap:wrap;gap:8px }
+.packColors{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}
+.packColors span{width:19px;height:19px;border-radius:4px;border:1px solid var(--line)}
+#pop .pluginPalette{padding:6px 8px 2px;font-size:12px;color:var(--soft)}
+#pop .pluginPalette+.pluginPalette{border-top:1px solid var(--line)}
+#pop .pluginPalette .cut{display:block}
+#pop .packColors .swatch{border-radius:4px;width:30px;height:30px}
+#pop .packColors .swatch:is(:hover,[aria-pressed=true]){outline:1px solid var(--text);outline-offset:1px}
 #pluginPane h3 { margin:26px 0 0;padding-bottom:12px;border-bottom:1px solid var(--line) }
 #packMessage:empty { display:none }
 #pluginPane .pack { align-items:flex-start;gap:24px;padding:18px 0;flex-wrap:wrap }

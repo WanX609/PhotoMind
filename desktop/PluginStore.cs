@@ -83,7 +83,7 @@ internal sealed partial class MainForm
         private static void CheckEntry(Pack pack,string source,string? digest)
         {
             pack.Validate(legacy:source==Catalog);
-            if (source==Catalog && PluginPackage.Repository(pack.id)==null ||
+            if (source==Catalog && !CatalogItem.All.ContainsKey(pack.id) ||
                 (pack.api==1 ? digest!=null : digest is not {Length:64} || !digest.All(char.IsAsciiHexDigit)))
                 throw new InvalidDataException();
         }

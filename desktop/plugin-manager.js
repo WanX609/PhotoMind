@@ -1,16 +1,12 @@
 // Loaded only when the plugin preferences page is opened.
 export function createManager(command,use){
- const official=[
-  ['photomind.collaboration','人机协作','在「实时绘画」中查看图层，停止并同步后接手原稿，也可以另存副本。'],
-  ['photomind.shortcuts','自定义快捷键','在「设置 → 快捷键」里搜索操作、更改按键和处理冲突。']
- ]
- let state,catalog={},preview=null,remove='',busy=false
+ let state,catalog=[],preview=null,remove='',busy=false
  const button=(op,title,id='',style='chip')=>`<button type="button" class="${style}" data-plugin="${op}" data-id="${esc(id)}">${esc(title)}</button>`
  const permissions={'live.read':'读取实时绘制进度','live.layers':'查看图层名称与状态',
   'live.stop':'请求停止本轮绘画','project.copy':'创建保存版副本','project.open':'打开同步后的原稿',
   'shortcuts.configure':'查看快捷键，提议修改，需你确认'}
  const slots={'live.workspace':'实时画布','live.status':'实时状态栏','settings.shortcuts':'快捷键设置'}
- const capabilities=p=>[p.liveEditor?'需升级':slots[p.view],p.canvases?.length?p.canvases.length+' 个画布预设':'',
+ const capabilities=p=>[p.liveEditor?'需升级':slots[p.view],p.swatches?.length?p.swatches.length+' 个色样':'',p.canvases?.length?p.canvases.length+' 个画布预设':'',
     p.commands?.length?p.commands.length+' 条指令模板':'',p.tools?.length?p.tools.length+' 个绘画工具':''].filter(Boolean).join(' · ')
  function info(pack,source,review=false,id='',state=''){
   const details=[...(pack.canvases||[]).map(c=>esc(c.name)+'　'+c.width+' × '+c.height),
@@ -21,7 +17,8 @@ export function createManager(command,use){
    ${publisher?'<small class="verified">PhotoMind 已签名</small>':''}</div>
    <p>${esc(pack.description)}</p>
    <details ${review?'open':''}><summary>${esc(capabilities(pack))}</summary>
-   ${grants?'<p class="packGrants">'+esc(grants)+'</p>':''}
+   ${grants?'<p class="packGrants">'+esc(grants)+'</p>':'<p>仅含数据，不运行插件脚本</p>'}
+   ${pack.swatches?'<div class="packColors">'+pack.swatches.map(c=>`<span title="${esc(c)}" style="background:${esc(c)}"></span>`).join('')+'</div>':''}
    <div class="packSource">${esc(pack.id)}　·　${esc(source)}</div>${details.map(x=>'<p>'+x+'</p>').join('')}
    ${id?button('file','从文件更新',id):''}</details>`
  }
@@ -40,11 +37,11 @@ export function createManager(command,use){
  }
  function render(node,message=''){
   if(!node.isConnected)return
-  const start=official.filter(([id])=>!state.installed.some(x=>x.pack.id===id)).map(([id,title,text])=>
-   `<div class="prefrow pack" data-pack="${id}">
-   <div><div class="packName">${title}<small class="packState">未安装</small></div>
-   <p>${text}</p></div><div class="row">
-   ${button('official',catalog[id]==='https'?'下载':'获取插件',id,'primary')}</div></div>`).join('')
+  const start=catalog.filter(({id})=>!state.installed.some(x=>x.pack.id===id)).map(({id,name,description,local})=>
+   `<div class="prefrow pack" data-pack="${esc(id)}">
+   <div><div class="packName">${esc(name)}<small class="packState">未安装</small></div>
+   <p>${esc(description)}</p></div><div class="row">
+   ${button('official',local?'获取插件':'下载',id,'primary')}</div></div>`).join('')
   const install=preview?.resume?'升级并启用':preview?.update?'更新':'安装'
   node.innerHTML=`<div class="prefTitle row"><h2>${esc(node.getAttribute('aria-label'))}</h2>
     <div class="row sources">${button('file','从文件安装')}${button('link','从网址安装')}</div></div>

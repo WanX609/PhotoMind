@@ -64,6 +64,17 @@ def _manifest(source):
             or len(set(grants)) != len(grants)
         ):
             raise ValueError("unexpected or missing permission for view")
+    if "swatches" in manifest:
+        colors = manifest["swatches"]
+        rule = schema["properties"]["swatches"]
+        if (
+            not isinstance(colors, list)
+            or not rule["minItems"] <= len(colors) <= rule["maxItems"]
+            or not all(
+                isinstance(c, str) and re.fullmatch(rule["items"]["pattern"], c) for c in colors
+            )
+        ):
+            raise ValueError("expected 1..24 #RRGGBB swatches")
     for field in ("canvases", "commands"):
         entries = manifest.get(field, [])
         if not isinstance(entries, list) or len(entries) > 12:
@@ -98,7 +109,7 @@ def build(source):
             raise ValueError("provide a worker of up to 96 KiB")
         package["worker"] = worker
     tools = sorted((source / "techniques").glob("*.json"))
-    if not tools and not any(manifest.get(k) for k in ("view", "commands", "canvases")):
+    if not tools and not any(manifest.get(k) for k in ("view", "commands", "canvases", "swatches")):
         raise ValueError("empty plugin")
     if tools:
         if (

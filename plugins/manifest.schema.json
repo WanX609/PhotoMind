@@ -23,6 +23,12 @@
     },
     "name": { "$ref": "#/$defs/text", "maxLength": 44 },
     "description": { "$ref": "#/$defs/text", "maxLength": 256 },
+    "swatches": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "maxLength": 7 }
+    },
     "commands": {
       "type": "array",
       "maxItems": 12,

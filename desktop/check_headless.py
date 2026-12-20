@@ -94,10 +94,22 @@ def exercise(stage):
 
         book = TechniqueBook(root)
         book.save("纸上", actions=[{"op": "stroke", "path": "@path", "size": 4, "color": "red"}])
-        book.pack("studio.ink.pmpack", "纸上")
+        book.pack("studio.ink.pmpack", "纸上", swatches=["#1d3456"])
+        assert book.packs() == ["studio.ink.pmpack"]
+        meta = book.inspect_pack("studio.ink.pmpack", details=True)
+        assert meta["swatches"] == ["#1d3456"]
+        dry = doc.draft()
+        book.use(
+            dry,
+            "纸上",
+            {"path": [[3, 5], [20, 40]]},
+            pack="studio.ink.pmpack",
+            revision=meta["tools"][0]["revision"],
+        )
         book.install_from_pack("studio.ink.pmpack", "纸上", as_name="画稿")
         scratch = doc.draft()
         book.use(scratch, "画稿", {"path": [[3, 5], [20, 40]]})
+        assert dry.image().tobytes() == scratch.image().tobytes()
         assert scratch.version != chosen and Canvas.open(project).version == chosen
         return
     assert stage == "fork" and len(doc.layers()) == 3

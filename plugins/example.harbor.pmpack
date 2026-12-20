@@ -1,0 +1,12 @@
+{
+  "package": {
+    "manifest": {
+      "api": 2,
+      "id": "example.harbor",
+      "name": "雾港",
+      "version": "1.0.0",
+      "description": "从深海蓝到晨雾灰，配一点灯火的暖色。",
+      "swatches": ["#192A34", "#304954", "#48636B", "#739093", "#9EB1AD", "#CFD6CA", "#ECE5CF", "#D9A869", "#AF6847", "#794A3C"]
+    }
+  }
+}

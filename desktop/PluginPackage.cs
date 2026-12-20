@@ -9,11 +9,24 @@ namespace PhotoMind;
 internal sealed record PackCommand(string name, string text);
 internal sealed record PackCanvas(string name, int width, int height);
 
+// Trusted discovery metadata only. Catalog membership never grants capabilities.
+internal sealed record CatalogItem(string id,string repository,string name,string description)
+{
+    internal static readonly Dictionary<string,CatalogItem> All=Load();
+
+    private static Dictionary<string,CatalogItem> Load()
+    {
+        using var stream=typeof(CatalogItem).Assembly.GetManifestResourceStream("PhotoMind.PluginCatalog.json")!;
+        return JsonSerializer.Deserialize<CatalogItem[]>(stream,PluginPackage.Options)!.ToDictionary(x=>x.id);
+    }
+}
+
 // Descriptors are small enough to inspect without reading the worker or recipes.
 // liveEditor is ONLY a migration marker for an installed v1 catalog entry.
 internal sealed record Pack(int api, string id, string version, string name, string description,
     bool liveEditor=false, PackCommand[]? commands=null, PackCanvas[]? canvases=null,
-    string? view=null, string[]? permissions=null, string[]? tools=null)
+    string? view=null, string[]? permissions=null, string[]? tools=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] string[]? swatches=null)
 {
     internal bool Publisher => id.StartsWith("photomind.", StringComparison.Ordinal);
     internal bool Allows(string permission) => permissions?.Contains(permission)==true;
@@ -29,7 +42,7 @@ internal sealed record Pack(int api, string id, string version, string name, str
             !Regex.IsMatch(version,@"^[0-9]+\.[0-9]+\.[0-9]+$") || !Version.TryParse(version,out _))
             throw new InvalidDataException("请检查插件编号、名称和版本。");
         if (liveEditor && !(legacy && api==1 && id==PluginPackage.Original) ||
-            api==1 && (view!=null || permissions!=null || tools!=null || Publisher && !liveEditor))
+            api==1 && (view!=null || permissions!=null || tools!=null || swatches!=null || Publisher && !liveEditor))
             throw new InvalidDataException("旧版插件不能提供此功能，请获取新版插件。");
 
         var grants=permissions??[];
@@ -45,8 +58,10 @@ internal sealed record Pack(int api, string id, string version, string name, str
         if (!supported || grants.Length!=grants.Distinct().Count())
             throw new InvalidDataException("此插件申请了不支持的权限或界面位置。");
 
+        if (swatches is {Length:0 or >24} || (swatches??[]).Any(s=>s is not {Length:7} || !Regex.IsMatch(s,@"^#[a-fA-F0-9]{6}$")))
+            throw new InvalidDataException("色板需包含 1 至 24 个 #RRGGBB 颜色。");
         if ((commands?.Length??0)>12 || (canvases?.Length??0)>12 || (tools?.Length??0)>12 ||
-            (!liveEditor && view==null && (commands?.Length??0)+(canvases?.Length??0)+(tools?.Length??0)==0) ||
+            (!liveEditor && view==null && swatches==null && (commands?.Length??0)+(canvases?.Length??0)+(tools?.Length??0)==0) ||
             (commands??[]).Any(c=>c==null||!Text(c.name,32)||!Text(c.text,1000)) ||
             (canvases??[]).Any(c=>c==null||!Text(c.name,32)||c.width is <1 or >8192||
                 c.height is <1 or >8192 || c.width*c.height>16000000) ||
@@ -59,12 +74,6 @@ internal sealed record Pack(int api, string id, string version, string name, str
 internal sealed record PluginPackage(Pack Manifest, string? Worker, Dictionary<string,JsonElement>? Tools)
 {
     internal const string Original="photomind.collaboration";
-    internal const string Shortcuts="photomind.shortcuts";
-    internal static string? Repository(string id)=>id switch {
-        Original=>"PhotoMind-Collaboration",
-        Shortcuts=>"PhotoMind-Shortcuts",
-        _=>null
-    };
     internal const int MaxBytes=256*1024;
     private const string PublicKey="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEniSUDT7w4jt4z6TbC+3XaHKhc0hUE1/4Cjerg+bEwsmz+ejdW+6SjUg8cfChn/OaYq+dNToWtEo8+QU2b65XXg==";
     internal static readonly JsonSerializerOptions Options=new() {

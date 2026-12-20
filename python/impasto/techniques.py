@@ -121,11 +121,13 @@ def pen_controls(actions):
 class TechniqueBook:
     """Data-only recipes stored in <workspace>/techniques. No imports or nested recipes."""
 
-    def __init__(self, root="."):
+    def __init__(self, root=".", *, _batch=False):
         from .bridge import Workspace
 
         self._files = Workspace(root)
         self._directory = self._files.root / "techniques"
+        self._batch = _batch
+        self._last_path = None
 
     @property
     def root(self):
@@ -159,7 +161,12 @@ class TechniqueBook:
         """Check one explicitly selected file without installing or invoking it."""
         return cls._decode(cls._bytes(path))[0]
 
-    def _read(self, name):
+    def _read(self, name, *, pack=None):
+        if pack is not None:
+            _, recipes = self._pack(pack)
+            if not isinstance(name, str) or name not in recipes:
+                raise ValueError("unknown technique in package")
+            return recipes[name]
         path = self._path(name)
         if not path.is_file():
             raise ValueError(f"unknown technique {name!r}")
@@ -180,7 +187,9 @@ class TechniqueBook:
         publish(path, lambda out: out.write(encoded), overwrite=overwrite)
         return self._describe(name, spec, names, digest)
 
-    def pack(self, path, techniques, *, name=None, description=None, version="1.0.0"):
+    def pack(
+        self, path, techniques, *, name=None, description=None, version="1.0.0", swatches=None
+    ):
         """Publish named recipes to workspace-relative artist.name.pmpack, never overwrite."""
         from .tool_packs import write
 
@@ -191,23 +200,56 @@ class TechniqueBook:
             name=name,
             description=description,
             version=version,
+            swatches=swatches,
         )
 
-    def inspect_pack(self, path):
-        """Inspect only the explicitly requested data pack. Never load a desktop view."""
+    def _pack(self, path):
         from .tool_packs import read
 
-        data = read(self._files.path(path, {"pmpack"}))
-        return {**data["manifest"], "techniques": list(data["techniques"])}
+        if not isinstance(path, (str, Path)):
+            raise TypeError("expected a workspace-relative .pmpack path")
+        # A single action batch can reuse a validated package for many strokes.
+        # Never retain it across requests or in a caller's long-lived book.
+        if self._batch and self._last_path == path:
+            return self._last_pack
+        data = read(self._files.path(path, {"pmpack"}), decoded=True)
+        if self._batch:
+            self._last_pack, self._last_path = data, path
+        return data
+
+    def packs(self, *, offset=0, limit=12):
+        """List candidate filenames at the workspace root only, without opening packages."""
+        if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
+            raise ValueError("use limit 1..100 and offset >= 0")
+        candidates = []
+        for path in self.root.glob("*.pmpack"):
+            try:
+                if path.is_file() and self._files.path(path.name, {"pmpack"}) == path:
+                    candidates.append(path.name)
+            except (OSError, ValueError, RuntimeError):
+                continue
+        return sorted(candidates, key=lambda s: (s.casefold(), s))[offset : offset + limit]
+
+    def inspect_pack(self, path, *, details=False):
+        """Inspect an explicit data pack without executing or installing a view."""
+        manifest, recipes = self._pack(path)
+        result = {**manifest, "techniques": list(recipes)}
+        if details:
+            result["tools"] = [self._describe(k, *recipe) for k, recipe in recipes.items()]
+            result["pens"] = [
+                {"technique": k, "pack": str(path), "revision": digest}
+                for k, (spec, names, digest) in recipes.items()
+                if (slots := pen_controls(spec["actions"]))
+                and not names - spec["defaults"].keys() - set(slots.values())
+            ]
+        return result
 
     def install_from_pack(self, path, name, *, as_name=None):
         """Copy one validated technique into this book under a free name."""
-        from .tool_packs import read
-
-        tools = read(self._files.path(path, {"pmpack"}))["techniques"]
-        if not isinstance(name, str) or name not in tools:
-            raise ValueError("unknown technique in package")
-        return self.install(name if as_name is None else as_name, _encode(tools[name]))
+        if path is None:
+            raise ValueError("expected a package path")
+        spec, _, _ = self._read(name, pack=path)
+        return self.install(name if as_name is None else as_name, _encode(spec))
 
     def install(self, name, data):
         """Install a shared UTF-8 tool under a chosen name, without replacement."""
@@ -379,9 +421,11 @@ class TechniqueBook:
         from .bridge import _execute
 
         name = entry["technique"]
-        if entry.keys() - {"technique", "revision", "description"} or not entry.get("revision"):
+        if entry.keys() - {"technique", "revision", "description", "pack"} or not entry.get(
+            "revision"
+        ):
             raise ValueError("supply a technique and revision from pens:word")
-        spec, names, digest = self._read(name)
+        spec, names, digest = self._read(name, pack=entry.get("pack"))
         if digest != entry["revision"]:
             raise ValueError(f"technique {name!r} has changed")
         slots = pen_controls(spec["actions"])
@@ -396,9 +440,9 @@ class TechniqueBook:
             _execute(doc, steps, self._files, doc.version)
         return slots
 
-    def expand(self, name, params=None, *, revision=None):
+    def expand(self, name, params=None, *, revision=None, pack=None):
         """Resolve whole values once, with no evaluation or interpolation."""
-        spec, names, digest = self._read(name)
+        spec, names, digest = self._read(name, pack=pack)
         if revision is not None and revision != digest:
             raise ValueError(f"technique {name!r} has changed")
         return self._resolve(spec, names, params)
@@ -421,11 +465,11 @@ class TechniqueBook:
             raise ValueError(f"missing parameters {sorted(missing)}")
         return _walk(spec["actions"], values.__getitem__)
 
-    def use(self, canvas, name, params=None, *, revision=None):
+    def use(self, canvas, name, params=None, *, revision=None, pack=None):
         """Paint in one undo step. Keep ordinary mark IDs, independent of this file."""
         from .bridge import _execute
 
-        actions = self.expand(name, params, revision=revision)
+        actions = self.expand(name, params, revision=revision, pack=pack)
         ids = []
         with canvas._change(name):
             _execute(canvas, actions, self._files, canvas.version, capture=ids)

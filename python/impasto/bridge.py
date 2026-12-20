@@ -169,8 +169,29 @@ def reference(*topics, root=None):
                     "create": "preset OR width,height. Transparent by default. For background use fill as first action.",
                 }
                 continue
+            if re.fullmatch(r"packs(?:@[0-9]{1,10})?", name):
+                offset = int(name.partition("@")[2] or 0)
+                files = TechniqueBook(root or ".").packs(offset=offset, limit=_TECHNIQUE_PAGE + 1)
+                details[name] = {
+                    "files": files[:_TECHNIQUE_PAGE],
+                    "inspect": "pack:filename.pmpack",
+                }
+                if len(files) > _TECHNIQUE_PAGE:
+                    details[name]["next"] = f"packs@{offset + _TECHNIQUE_PAGE}"
+                continue
             if name.startswith("pack:"):
-                details[name] = TechniqueBook(root or ".").inspect_pack(name.partition(":")[2])
+                path = name.partition(":")[2]
+                info = TechniqueBook(root or ".").inspect_pack(path, details=True)
+                if info["tools"]:
+                    first = info["tools"][0]
+                    info["use"] = {
+                        "op": "use",
+                        "pack": path,
+                        "name": first["name"],
+                        "revision": first["revision"],
+                        "params": {},
+                    }
+                details[name] = info
                 continue
             page = _TECHNIQUES.fullmatch("techniques" if name == "use" else name)
             if page:
@@ -193,7 +214,7 @@ def reference(*topics, root=None):
                 if not query and not offset:
                     details[name]["use"] = {"op": "use", "name": "mist", "params": {"ink": "white"}}
                     details[name]["help"] = (
-                        "techniques:word to search, pens:word for try_brushes, technique:mist for source. Optional revision pins a recipe."
+                        "techniques:word to search, pens:word for try_brushes, technique:mist for source. packs lists local files. Optional revision pins a recipe."
                     )
                     details[name]["pack"] = {
                         "project": "artist.fog.pmpack",
@@ -328,7 +349,7 @@ def reference(*topics, root=None):
     actions = {}
     for name in sorted(ACTIONS):
         if name == "use":
-            actions[name] = "(name, params=None, *, revision=None)"
+            actions[name] = "(name, params=None, *, revision=None, pack=None)"
             continue
         sig = inspect.signature(getattr(Canvas, name))
         actions[name] = str(sig.replace(parameters=list(sig.parameters.values())[1:]))
@@ -493,6 +514,7 @@ def _execute(doc, actions, files, base, *, batch=False, capture=None):
     if not isinstance(actions, list) or not actions:
         raise ValueError("actions must be a nonempty list")
     refs, results = {}, []
+    book = None
     for index, raw in enumerate(actions):
         if not isinstance(raw, dict):
             raise TypeError(f"actions[{index}] must be an object with op")
@@ -548,7 +570,9 @@ def _execute(doc, actions, files, base, *, batch=False, capture=None):
                     fields["mask"] = values.astype("u1")
             # The allowlist excludes file IO, Python execution, nested transactions and history.
             if op == "use":
-                result = files.techniques.use(doc, **fields)
+                if book is None:
+                    book = TechniqueBook(files.root or ".", _batch=True)
+                result = book.use(doc, **fields)
             else:
                 result = getattr(doc, op)(**fields)
             if capture is not None:
@@ -664,7 +688,7 @@ class Workspace:
             if (
                 not isinstance(actions, dict)
                 or "techniques" not in actions
-                or actions.keys() - {"techniques", "version", "name", "description"}
+                or actions.keys() - {"techniques", "version", "name", "description", "swatches"}
             ):
                 raise ValueError("expected named techniques for the data pack")
             return self.techniques.pack(project, **actions)
@@ -769,7 +793,7 @@ class Workspace:
             _require_head(doc, base)
         if "book" in recipe:
             raise ValueError("try_brushes uses the current workspace")
-        sheet = doc.try_brushes(book=self.techniques, **recipe)
+        sheet = doc.try_brushes(book=TechniqueBook(self.root or ".", _batch=True), **recipe)
         data = io.BytesIO()
         sheet.save(data, "PNG", compress_level=3)
         meta = {"revision": doc.version, "brushes": recipe["brushes"]}

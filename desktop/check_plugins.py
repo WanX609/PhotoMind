@@ -93,8 +93,25 @@ def fixtures(root):
     )
     book = TechniqueBook(catalog)
     book.install("试金石", (ROOT / "examples/techniques/鎏金勾线.json").read_bytes())
-    book.pack("atelier.stroke.pmpack", "试金石", name="金边笔触")
-    write("tool", (catalog / "atelier.stroke.pmpack").read_bytes())
+    book.pack("atelier.stroke.pmpack", "试金石", name="金边笔触", swatches=["#246777", "#ffd27a"])
+    tool = (catalog / "atelier.stroke.pmpack").read_bytes()
+    write("tool", tool)
+    write("bad-color", tool.replace(b"#246777", b"invalid", 1))
+    write(
+        "colors",
+        {
+            "package": {
+                "manifest": {
+                    "api": 2,
+                    "id": "atelier.colors",
+                    "version": "1.0.0",
+                    "name": "冷灰",
+                    "description": "色板",
+                    "swatches": ["#667788"],
+                }
+            }
+        },
+    )
     return package
 
 

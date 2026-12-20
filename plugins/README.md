@@ -26,9 +26,12 @@
 | --- | --- | --- |
 | 添加画布尺寸、常用提示词 | [风景写生，接口 1](example.sketchbook.pmpack) | 新建画布、画布指令栏的 `/` 菜单。指令只填入输入框 |
 | 统计本轮观看新增的绘制动作 | [笔触计数源码](live-count/) · [可安装包](example.live-count.pmpack) | 实时画布的状态栏 |
+| 共享一组颜色 | [雾港色板](example.harbor.pmpack) | 启用后在画布的「颜色」旁点「色板」，点色样设为前景色。无需脚本 |
 | 显示只读图层列表 | [人机协作源码](https://github.com/WanX609/PhotoMind-Collaboration/tree/main/plugins/collaboration) | 实时画布。停止和接手原稿的权限仅向签名的官方扩展开放 |
 | 自定义按键 | [快捷键源码](https://github.com/WanX609/PhotoMind-Shortcuts/tree/main/plugins/shortcuts) | 只在「设置 → 快捷键」中激活，用户确认后写入配置 |
 | 分享 Agent 自己画出来的技法 | [工具包示例](../docs/KIT.md#跨工作区分享工具) | 工具库里试画、采用或另存。也可用 CLI、Python、MCP |
+
+打开「工具库 → 插件」，选中支持手绘的画法，点「用作画笔」即可在当前图层落笔。一次手势产生的多道笔迹可一次撤销。停用、卸载或切换插件版本时，旧画笔会退出当前画布和最近使用列表。已画出的内容和明确另存的工具继续保留。
 
 从仓库根目录打包社区样例。只打包视图不需要安装桌面端、Node 或绘画 SDK。
 

@@ -251,7 +251,7 @@ globalThis.photoMindTools=(()=>{
   try{stars=new Set(JSON.parse(read('toolStars','[]')))}catch{stars=new Set()}
   modal('工具库',`<div id="toolShelf">
    <aside><div class="toolSearch">${icon('zoom',15)}<input type="search" id="toolSearch" aria-label="搜索工具" placeholder="搜索工具" autofocus></div>
-    <div id="toolFilters">${button('all','全部')}${button('saved','已保存')}${button('stars','收藏')}</div>
+    <div id="toolFilters">${button('all','全部')}${button('saved','已保存')}${desktop.plugins.hasTools?button('packs','插件'):''}${button('stars','收藏')}</div>
     <div id="toolList" aria-label="工具列表"></div></aside>
    <section id="toolDetail"><main><p>正在读取工具…</p></main></section>
    </div>`)
@@ -273,7 +273,7 @@ globalThis.photoMindTools=(()=>{
    for(const node of $$('#toolFilters button'))node.classList.toggle('active',node.dataset.tool===filter)
    const words=search.value.trim().toLowerCase().split(/\s+/)
    shown=items.filter(r=>{
-    if(filter==='saved'&&!r.scope||filter==='stars'&&!stars.has(r.id))return false
+    if(filter==='saved'&&!r.scope||filter==='packs'&&!r.plugin||filter==='stars'&&!stars.has(r.id))return false
     const text=[r.name,r.op||'',r.group,r.description||''].join(' ').toLowerCase()
     return words.every(w=>text.includes(w))
    })
@@ -335,7 +335,7 @@ globalThis.photoMindTools=(()=>{
      ${r.scope?button('export','导出','export'):''}
      ${canEdit?button('derive',r.scope?'另存为':'存为工具','copy'):''}
      <i class="spacer"></i>
-     ${r.scope&&project&&desktop.isPen(r)?button('pen','用作画笔','pen'):''}
+     ${(r.scope||r.plugin)&&project&&desktop.isPen(r)?button('pen','用作画笔','pen'):''}
      ${r.op==='resize'&&project?button('paperSize','画布大小…')+button('imageSize','图像大小…','','primary'):
       !r.unavailable&&(canInspect||!r.observe&&(project||r.portable))?button(action,label,r.observe?'eye':'play','primary'):''}
     </div></footer>`
@@ -493,7 +493,7 @@ globalThis.photoMindTools=(()=>{
    if(!catalog||!alive())return
    const r=chosen
    if($('#toolError'))$('#toolError').textContent=''
-   if(['all','saved','stars'].includes(op)){
+   if(['all','saved','packs','stars'].includes(op)){
     filter=op;groupList()
     if(!edited)await show(shown.find(it=>it.id===r?.id)||shown[0])
     return
@@ -636,7 +636,14 @@ globalThis.photoMindTools=(()=>{
   }
   shell.onclick=click
   bar.querySelector('.shelfActions').onclick=click
-  dialog.addEventListener('close',()=>{serial++;loadNo++;if(shell.isConnected)dialog.replaceChildren()},{once:true})
+  // A queued close from the previous dialog can arrive after reopening the shelf.
+  function dispose(){
+   if(dialog.open&&shell.isConnected)return
+   dialog.removeEventListener('close',dispose)
+   serial++;loadNo++
+   if(shell.isConnected)dialog.replaceChildren()
+  }
+  dialog.addEventListener('close',dispose)
   reload(initial).then(()=>{
    if(editor&&alive())specEditor(chosen,{...editor,title:'保存工具'})
   }).catch(warn)

@@ -151,7 +151,12 @@ export function mountViews(p,stage,{latest,refresh}){
    if(pack.permissions.includes('live.layers')){inspectGrant=grant;refresh()}
   },(model,grant)=>{
    if(!alive())return
-   if(!main){chip.textContent=bounded(model.text,60);return}
+   if(!main){
+    if(Object.keys(model).length!==1)throw Error('Expected a text-only status')
+    const text=bounded(model.text,60)
+    if(chip.textContent!==text)chip.textContent=text
+    return
+   }
    if(model.layout!=='editor')throw Error('Unsupported layout')
    if(!actions){
     workspace=true

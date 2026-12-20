@@ -1143,7 +1143,8 @@ function drawColors(){
 }
 function renderColors(){
  const p=current,l=p.layers&&selected(),color=p.live||topPane==='color'
- $('#colors').innerHTML=`<div class="tabs2"><button class="${active(color)}" data-act="color">颜色</button><button class="${active(!color)}" data-act="props">属性</button><i class="spacer"></i>${btn(color?'tool:pick':'rename',color?'pick':'edit',color?'吸管':'重命名工程','square',16)}</div>`+
+ const palettes=!p.live&&desktop?.plugins?.hasPalettes?'<button data-act="pluginColors" aria-haspopup="true">色板</button>':''
+ $('#colors').innerHTML=`<div class="tabs2"><button class="${active(color)}" data-act="color">颜色</button>${palettes}<button class="${active(!color)}" data-act="props">属性</button><i class="spacer"></i>${btn(color?'tool:pick':'rename',color?'pick':'edit',color?'吸管':'重命名工程','square',16)}</div>`+
  (color?`<div class="colorContent"><div id="sv"><i id="pin"></i></div><div id="hue"><i id="huePin"></i></div><div class="hueRow"><button id="squareColor" data-act="fg" class="swatch" title="前景色"></button><input aria-label="颜色十六进制" id="hex" maxlength="7"><i class="spacer"></i>${['#efead8','#d16a43','#506f76','#242e3d'].map(v=>`<button class="swatch" title="${v}" data-act="swatch:${v}" style="--swatch:${v}"></button>`).join('')}</div></div>`:
  `<div class="props"><div class="row">画布 <span>${p.w} × ${p.h} px</span></div><div class="row muted">当前图层 <span class="cut">${esc(l.name)}</span></div>
  ${p.native?desktop.properties(l):`<div class="row">${input('lx','X',l.x,'number')+input('ly','Y',l.y,'number')}</div>`}<button class="chip" data-act="renameLayer">图层命名</button></div>`)
@@ -1860,6 +1861,7 @@ function run(action,el){
    change((a==='eye'?x.visible?'显示':'隐藏':x.locked?'锁定':'解锁')+' · '+x.name);break
   }
   case 'swap':[fg,bg]=[bg,fg];setFG(fg);break
+  case 'pluginColors':desktop?.plugins.paletteMenu(el);break
   case 'swatch':setFG(arg);break
   case 'fg':case 'bg':{
    const inp=document.createElement('input');inp.type='color';inp.value=a==='fg'?fg:bg

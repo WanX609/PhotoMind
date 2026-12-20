@@ -1,0 +1,14 @@
+[
+  {
+    "id": "photomind.collaboration",
+    "repository": "PhotoMind-Collaboration",
+    "name": "人机协作",
+    "description": "在「实时绘画」中查看图层，停止并同步后接手原稿，也可以另存副本。"
+  },
+  {
+    "id": "photomind.shortcuts",
+    "repository": "PhotoMind-Shortcuts",
+    "name": "自定义快捷键",
+    "description": "在「设置 → 快捷键」里搜索操作、更改按键和处理冲突。"
+  }
+]
