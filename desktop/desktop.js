@@ -4,7 +4,7 @@
 // per open tab, tiny layer previews and any pen gestures still in flight.
 globalThis.photoMind=(()=>{
  const port=window.chrome.webview, waiting=new Map()
- let counter=0,host={},opening=0,busyCount=0
+ let counter=0,releasedFrame=0,host={},opening=0,busyCount=0
  const pendingOps=new Set(),openingPaths=new Set()
  const tips=desktopTips
  // The transient trail is a cheap pointer preview only. Match by brush ID,
@@ -21,6 +21,7 @@ globalThis.photoMind=(()=>{
  function send(cmd,p,body={},file=null,pixelTarget=null){
   if(p&&['edit','adopt','navigate','paste','copyRegion','versionCopy'].includes(cmd))body={title:p.name,...body}
   const id=++counter,packet={id,cmd,doc:p?.id||0,body:{base:p?.revision,...body}}
+  if(cmd==='frame')packet.released=releasedFrame
   return new Promise((resolve,reject)=>{
    waiting.set(id,{resolve,reject,pixelTarget})
    try{
@@ -84,7 +85,9 @@ globalThis.photoMind=(()=>{
     data.image=canvas
    }
   }catch(error){packet.result={ok:false,error:error.message}}
-  finally{port.releaseBuffer(buffer)}
+  // Acknowledge only after putImageData and release, even for a stale
+  // slider target. The next frame carries the receipt without an extra trip.
+  finally{port.releaseBuffer(buffer);releasedFrame=packet.id}
   resolvePacket(packet)
  })
  function resolvePacket({id,result}){

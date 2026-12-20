@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using Microsoft.Web.WebView2.Core;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -92,8 +93,7 @@ internal sealed class EngineProcess(string workspace, string recovery, Func<ulon
             var region=allocate((ulong)rgbaBytes);
             try
             {
-                using var destination=region.OpenStream();
-                await CopyPixels(stream,destination,rgbaBytes);
+                await CopyPixels(stream,region,rgbaBytes);
                 pixels=region;
             }
             catch { region.Dispose(); throw; }
@@ -106,20 +106,31 @@ internal sealed class EngineProcess(string workspace, string recovery, Func<ulon
         return response;
     }
 
-    private static async Task CopyPixels(Stream input, Stream destination, int count)
+    private static async Task CopyPixels(Stream input, CoreWebView2SharedBuffer destination, int count)
     {
+        // OpenStream creates a COM stream for every frame. Validate the exact
+        // extent on the UI thread, then copy into the owned mapping in chunks.
+        // No mapping is posted, pooled or closed until all reads have finished.
+        var address=destination.Buffer;
+        if (address==IntPtr.Zero || (ulong)count!=destination.Size)
+            throw new InvalidDataException("画面缓冲区尺寸不匹配");
         byte[] scratch=ArrayPool<byte>.Shared.Rent(Math.Min(count, 256*1024));
         try
         {
-            while (count>0)
+            int offset=0;
+            while (offset<count)
             {
-                int n=Math.Min(count,scratch.Length);
+                int n=Math.Min(count-offset,scratch.Length);
                 await input.ReadExactlyAsync(scratch.AsMemory(0,n)).ConfigureAwait(false);
-                destination.Write(scratch,0,n);
-                count-=n;
+                Marshal.Copy(scratch,0,address+offset,n);
+                offset+=n;
             }
         }
-        finally { ArrayPool<byte>.Shared.Return(scratch); }
+        finally
+        {
+            GC.KeepAlive(destination);
+            ArrayPool<byte>.Shared.Return(scratch);
+        }
     }
 
     // Keep a short grace period for tab switching. Closing stdin lets Python

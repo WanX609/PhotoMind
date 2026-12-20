@@ -108,7 +108,7 @@ internal sealed partial class MainForm : Form
         this.initial = initial;
         this.check = check;
         LoadLocations();
-        engine = new EngineProcess(workspace,RecoveryRoot,bytes=>Web.Environment.CreateSharedBuffer(bytes));
+        engine = new EngineProcess(workspace,RecoveryRoot,AllocatePixels);
         Text = "PhotoMind";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(246,246,246);
@@ -128,7 +128,7 @@ internal sealed partial class MainForm : Form
         }
         Controls.Add(browser);
         FormClosing += ConfirmClose;
-        FormClosed += (_,_) => { appLifetime.Cancel(); appLifetime.Dispose(); painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); engine.Dispose(); };
+        FormClosed += (_,_) => { appLifetime.Cancel(); appLifetime.Dispose(); painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); replayPixels?.Dispose(); engine.Dispose(); };
         startupWatch=watch;
         StartLive(watch);
         Shown += async (_,_) => await Init();
@@ -227,10 +227,28 @@ internal sealed partial class MainForm : Form
         finally { queue.Release(); }
     }
 
+    // Keep at most one replay mapping. Only the matching acknowledgement
+    // from the same document permits its reuse. Requests are serialized.
+    private CoreWebView2SharedBuffer? replayPixels;
+    private (int doc,int id) replayOwner;
+    private int replayReuses;
+
+    private CoreWebView2SharedBuffer AllocatePixels(ulong bytes)
+    {
+        var previous=Interlocked.Exchange(ref replayPixels,null);
+        if (previous?.Size==bytes)
+        {
+            if (check) replayReuses++;
+            return previous;
+        }
+        previous?.Dispose();
+        return Web.Environment.CreateSharedBuffer(bytes);
+    }
+
     private async void Receive(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (e.Source != Page || Web.Source != Page) return;
-        int id=0;
+        int id=0,doc=0;
         long start=Stopwatch.GetTimestamp();
         string cmd="",answer;
         bool released=false;
@@ -243,7 +261,7 @@ internal sealed partial class MainForm : Form
             using var message=JsonDocument.Parse(raw);
             var data=message.RootElement;
             id=data.GetProperty("id").GetInt32();
-            int doc=data.GetProperty("doc").GetInt32();
+            doc=data.GetProperty("doc").GetInt32();
             cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
             if (cmd is "support" or "plugins" or "connections" or "modelList" or "updates" or "recent" or "recentCover")
@@ -274,18 +292,34 @@ internal sealed partial class MainForm : Form
                 idleTicket++;
                 Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;
             }
+            if (replayPixels!=null && (cmd!="frame" || doc!=replayOwner.doc ||
+                !data.TryGetProperty("released",out var ack) || ack.ValueKind!=JsonValueKind.Number ||
+                !ack.TryGetInt32(out int last) || last!=replayOwner.id))
+                Interlocked.Exchange(ref replayPixels,null)?.Dispose();
             answer=await Dispatch(cmd,doc,body,dropped);
             if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "liveState" or "liveSelect" or "liveEnable"))
                 _=ReleaseIdle(++idleTicket);
         }
         catch (Exception ex) when (!released) { answer=Wire.Failure(ex.Message); }
         catch (Exception) when (released) { return; }
-        using var frame=Interlocked.Exchange(ref livePixels,null)??engine.TakePixels();
-        queue.Release();
-        if (IsDisposed || Web.Source!=Page) return;
-        Record(cmd,answer,start);
-        string packet="{\"id\":"+id+",\"result\":"+answer+"}";
-        if (frame==null) Web.PostWebMessageAsJson(packet);
-        else Web.PostSharedBufferToScript(frame,CoreWebView2SharedBufferAccess.ReadOnly,packet);
+        var frame=Interlocked.Exchange(ref livePixels,null)??engine.TakePixels();
+        try
+        {
+            if (IsDisposed || Web.Source!=Page) return;
+            Record(cmd,answer,start);
+            string packet="{\"id\":"+id+",\"result\":"+answer+"}";
+            if (frame==null) Web.PostWebMessageAsJson(packet);
+            else
+            {
+                Web.PostSharedBufferToScript(frame,CoreWebView2SharedBufferAccess.ReadOnly,packet);
+                if (cmd=="frame")
+                {
+                    replayOwner=(doc,id);
+                    replayPixels=frame;
+                    frame=null;
+                }
+            }
+        }
+        finally { frame?.Dispose(); queue.Release(); }
     }
 }

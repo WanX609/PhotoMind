@@ -643,6 +643,20 @@
   // Use the real renderer and a deterministic clock with two bursts. At half
   // time, uniform playback should have shown half the steps, not just burst 1.
   const tape=await desktop.send('timeline',current)
+  {
+   // Consecutive reads acknowledge the previous image. Simultaneous requests
+   // must never overwrite each other, even when their dimensions match.
+   const readFrame=async index=>(await desktop.send('frame',current,{index,viewport:true})).image
+   const addresses=[199,200,199]
+   const metrics=()=>desktop.send('measure').then(s=>s.replayReuses)
+   const a=await metrics(),expected=[]
+   for(const i of addresses)expected.push((await readFrame(i)).toDataURL())
+   const b=await metrics()
+   assert(b>a,'completed frames did not reuse the transfer buffer')
+   const group=await Promise.all(addresses.map(readFrame))
+   assert(await metrics()===b,'reused frame still in transit')
+   assert(group.every((image,i)=>image.toDataURL()===expected[i]),'overlapping replay changed pixels')
+  }
   replay(false,{...tape,native:true,elapsedUs:3000000,clock:[[0,2,0],[2,tape.count,3000000]]})
   const atStep=()=>+$('#replay output').dataset.step
   await wait(()=>atStep()>0,'first visible mark')

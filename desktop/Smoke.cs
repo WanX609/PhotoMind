@@ -63,7 +63,8 @@ internal sealed partial class MainForm
         var corner=PointToScreen(Point.Empty);
         return Wire.Success(new { frame=new { top=corner.Y-Top, left=corner.X-Left, maximized=WindowState==FormWindowState.Maximized },
             ms=clock.ElapsedMilliseconds,privateMiB=Math.Round(bytes/1048576.0,1),
-            processes=ids.Count,worker=engine.ProcessId,mb=memory.ToDictionary(kv=>kv.Key,kv=>Math.Round(kv.Value/1048576.0,1)) });
+            processes=ids.Count,worker=engine.ProcessId,mb=memory.ToDictionary(kv=>kv.Key,kv=>Math.Round(kv.Value/1048576.0,1)),
+            replayReuses,fullCollections=GC.CollectionCount(2) });
     }
 
     private async Task<string> CapturePage(string name)
