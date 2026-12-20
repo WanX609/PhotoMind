@@ -25,7 +25,67 @@ def test_all_agent_brush_indexes_use_the_same_complete_order():
     names = compact_reference()["brushes"]
     assert names == reference("brushes")["brushes"] == reference()["brushes"]
     assert names == list(preset_names())
-    assert names[6:] == sorted(names[6:])
+    groups = reference("brush_groups")["brush_groups"]
+    assert [n for group in groups.values() for n in group] == names
+    assert len(names) == len(set(names))
+    assert groups["line"] == reference("brushes:line")["brushes:line"]
+    assert "pencil" in groups["line"] and "loaded_oil" in groups["impasto"]
+    assert "watercolor" in groups["wash"] and "round" in groups["paint"]
+    assert "line" in reference("brushes:typo")["brushes:typo"]["try"]
+
+
+def test_runtime_presets_are_visible_without_silently_inheriting_a_name(monkeypatch):
+    from impasto import PRESETS
+    from impasto.brush import preset_groups
+
+    doc = Canvas(160, 90)
+    doc.stroke(**GESTURE, brush="ink")
+    monkeypatch.setitem(PRESETS, "ink_alias", PRESETS["ink"])
+    assert "ink_alias" in preset_groups()["other"]
+    assert doc.brush_usage()[0]["preset"] is None
+
+
+def test_project_brush_usage_is_local_and_tracks_current_revision(tmp_path, capsys):
+    doc = Canvas(160, 90)
+    assert doc.brush_usage() == []
+    doc.fill("white")
+    sample = doc.stroke(**GESTURE, brush="ink", opacity=0.4)
+    doc.stroke(**GESTURE, brush="ink", opacity=0.9)
+    doc.layer("More")
+    changed = doc.stroke(**GESTURE, brush="ink", grain=0.31)
+    original = doc.brush_usage()
+    assert original == [
+        {"preset": "ink", "count": 2, "id": sample, "shape": "round"},
+        {"preset": None, "count": 1, "id": changed, "shape": "round"},
+    ]
+    with doc.edit("More pencil"):
+        for _ in range(3):
+            doc.stroke(**GESTURE, brush="pencil")
+    assert doc.brush_usage()[0]["preset"] == "pencil"
+    doc.undo()
+    assert doc.brush_usage() == original
+    name = tmp_path / "one.photomind"
+    doc.save(name)
+    data = name.read_bytes()
+    assert main(["info", str(name), "--brushes"]) == 0
+    assert json.loads(capsys.readouterr().out)["brushes"] == original
+    assert name.read_bytes() == data
+    ws = Workspace(tmp_path)
+    assert "brushes" not in ws.info(name.name)
+    ws.create("two.photomind", 32, 32)
+    assert ws.info("two.photomind", brushes=True)["brushes"] == []
+    assert reference("brushes")["brushes"][0] == "round"
+
+
+def test_only_six_settings_and_no_scan_on_plain_info(tmp_path, monkeypatch):
+    doc = Canvas(160, 90)
+    for name in ("fan", "ink", "flat", "pencil", "oil", "wash", "dry", "soft"):
+        doc.stroke(**GESTURE, brush=name)
+    doc.stroke(**GESTURE, brush="fan")
+    assert len(doc.brush_usage()) == 6 and doc.brush_usage()[0]["preset"] == "fan"
+    doc.save(tmp_path / "one.photomind")
+    monkeypatch.setattr(Canvas, "brush_usage", lambda self: pytest.fail("unexpected scan"))
+    assert "brushes" not in Workspace(tmp_path).info("one.photomind")
 
 
 def test_pen_pages_skip_incompatible_items_and_duplicate_aliases(tmp_path):
@@ -180,5 +240,10 @@ def test_compact_mcp_discover_preview_and_apply_with_revision(tmp_path):
         action = {"op": "use", "name": "alpha", "revision": pen["revision"], "params": params}
         await app.call_tool("apply", {"project": name, "base": base, "actions": [action]})
         assert sheet.crop((144, 20, 284, 110)) == ws.open(name).image()
+        _, current = await app.call_tool("info", {"project": name, "brushes": True})
+        assert current["brushes"][0]["preset"] == "ink"
+        assert current["brushes"][0]["count"] == 1
+        _, index = await app.call_tool("painting_reference", {"topics": ["brushes:line"]})
+        assert "ink" in index["brushes:line"]
 
     asyncio.run(run())

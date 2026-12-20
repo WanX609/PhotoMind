@@ -87,6 +87,9 @@ def parser():
     info = command(
         "info", "show revision, layer IDs, counts and tag IDs (use --tags for full lists)"
     )
+    info.add_argument(
+        "--brushes", action="store_true", help="top six brush settings in this revision"
+    )
     info.add_argument("--tags", action="store_true", help="include all referenced operation IDs")
     info.add_argument(
         "--recent", type=int, default=0, help="show up to 32 recent painting revisions"

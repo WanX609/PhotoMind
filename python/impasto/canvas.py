@@ -433,6 +433,38 @@ class Canvas(Drawing):
             return before, before.version
         return self, before
 
+    def brush_usage(self):
+        """Top six stroke settings in this revision, with one sample ID per setting.
+        Includes hidden layers. Ignore opacity; count custom settings without guessing a preset."""
+        from collections import Counter
+
+        from .brush import brush_key, preset_lookup
+
+        self._idle()
+        counts, samples = Counter(), {}
+        for layer in self.layers():
+            if layer["group"] or not layer["count"]:
+                continue
+            for block in self._node(layer["id"]).blocks:
+                for mark in block:
+                    if mark.kind == "stroke":
+                        key = brush_key(mark.brush)
+                        counts[key] += 1
+                        samples.setdefault(key, mark)
+        top = counts.most_common(6)
+        if not top:
+            return []
+        names = preset_lookup(include_tips=any(samples[k].brush.tip for k, _ in top))
+        return [
+            {
+                "preset": names.get(k),
+                "count": n,
+                "id": samples[k].id,
+                "shape": samples[k].brush.shape,
+            }
+            for k, n in top
+        ]
+
     def find(
         self,
         box=None,

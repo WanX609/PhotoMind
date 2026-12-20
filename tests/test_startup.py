@@ -47,10 +47,13 @@ def test_listing_tools_does_not_construct_generated_brushes():
                 names = list(preset_names())
                 ranked = compact_reference()["brushes"]
                 assert sorted(ranked) == sorted(names)
-                assert ranked[:3] == ["ridged_oil", "loaded_oil", "oil"]
+                assert ranked[:3] == ["round", "soft", "flat"]
+                from impasto.brush import preset_groups
+                assert "fan" in preset_groups()["texture"]
                 c = Canvas(24, 16)
                 c.stroke([[6, 6], [19, 9]], "red", 4)
                 assert c.sample(8, 6)[0] > 0
+                assert c.brush_usage()[0]["preset"] == "round"
 
             fan = Brush.preset("fan")
             assert fan.tip and fan is Brush.preset("fan")

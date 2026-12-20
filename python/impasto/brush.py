@@ -555,15 +555,49 @@ _PRESETS = {
 }
 
 
-# Offline study sample, weighted equally per painting (benchmarks/brush_usage.py).
-# Order the live registry once. Never inspect old documents or build bitmap tips at startup.
-_FREQUENT = ("ridged_oil", "loaded_oil", "oil", "filbert", "palette_knife", "dry_knife")
-_PRESETS = {name: _PRESETS[name] for name in (*_FREQUENT, *sorted(_PRESETS.keys() - _FREQUENT))}
+# Organize the public name view by function. The values may still be lazy tip factories.
+_GROUPS = {
+    "paint": ("round", "soft", "flat", "airbrush", "filbert", "gouache"),
+    "line": ("ink", "pencil", "charcoal"),
+    "texture": ("dry", "fan", "scatter", "scumble", "satin", "silk"),
+    "wash": ("watercolor", "wash", "glaze"),
+    "impasto": ("oil", "loaded_oil", "wet_oil", "ridged_oil", "palette_knife", "dry_knife"),
+    "blend": ("wet_push", "smudge", "blender"),
+    "erase": ("eraser",),
+}
+
+
+def preset_groups():
+    """Names by primary use. Keep uncategorized and runtime-added presets discoverable."""
+    groups = {key: [n for n in names if n in _PRESETS] for key, names in _GROUPS.items()}
+    known = {n for names in groups.values() for n in names}
+    extra = [n for n in _PRESETS if n not in known]
+    if extra:
+        groups["other"] = extra
+    return groups
+
+
+_PRESETS = {n: _PRESETS[n] for names in preset_groups().values() for n in names}
 
 
 def preset_names():
-    """A live view of names, frequent presets first, without building bitmap tips."""
+    """A live view of names in functional groups, without building bitmap tips."""
     return _PRESETS.keys()
+
+
+# Match the saved tip, including texture bytes, independently of stroke opacity.
+brush_key = attrgetter(*(field for field in Brush.__slots__ if field != "opacity"))
+
+
+def preset_lookup(*, include_tips):
+    """Map unambiguous settings to names. Do not build tips for vector-only work."""
+    result = {}
+    for name, brush in _PRESETS.items():
+        if isinstance(brush, _GeneratedTip) and not include_tips:
+            continue
+        key = brush_key(Brush.preset(name))
+        result[key] = None if key in result else name
+    return result
 
 
 if TYPE_CHECKING:

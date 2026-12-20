@@ -7,13 +7,10 @@ values as unmatched, and never import or run a study's Python files.
 import argparse
 import ast
 from collections import Counter
-from dataclasses import fields
-from operator import attrgetter
 from pathlib import Path
 
 from impasto import PRESETS, Brush, Canvas
-
-_key = attrgetter(*(f.name for f in fields(Brush) if f.name != "opacity"))
+from impasto.brush import brush_key
 
 
 def variants(folder):
@@ -44,11 +41,11 @@ def variants(folder):
 def count(project, folder):
     candidates = {}
     for name, brush in variants(folder):
-        key = _key(brush)
+        key = brush_key(brush)
         candidates[key] = name if candidates.get(key, name) == name else None
     canvas = Canvas.open(project)
     return Counter(
-        candidates.get(_key(op.brush))
+        candidates.get(brush_key(op.brush))
         for layer in canvas.layers()
         if layer["count"] and not layer["group"]
         for block in canvas._node(layer["id"]).blocks

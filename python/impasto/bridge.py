@@ -13,7 +13,7 @@ from pathlib import Path, PureWindowsPath
 
 import numpy as np
 
-from .brush import Brush, preset_names
+from .brush import Brush, preset_groups, preset_names
 from .canvas import Canvas, _box
 from .document import ConflictError
 from .files import EXPORT_FORMATS, NATIVE_FORMATS
@@ -107,7 +107,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": list(preset_names()),
-        "help": "Topics: canvas, method, brush, path, trials, revisions, techniques:word, pens:word for try_brushes, guides or guide:oil. full=true lists signatures.",
+        "help": "Topics: canvas, method, brush, brush_groups, brushes:line, path, trials, revisions, techniques:word, pens:word, guide:oil. full=true for signatures.",
     }
 
 
@@ -250,6 +250,17 @@ def reference(*topics, root=None):
             if name == "brushes":
                 details[name] = list(preset_names())
                 continue
+            if name == "brush_groups":
+                details[name] = preset_groups()
+                continue
+            if name.startswith("brushes:"):
+                groups = preset_groups()
+                group = name.partition(":")[2]
+                if group not in groups:
+                    details[name] = {"error": "unknown brush group", "try": list(groups)}
+                else:
+                    details[name] = groups[group]
+                continue
             if name in ("index", "path"):
                 details[name] = compact_reference() if name == "index" else _UNITS
                 continue
@@ -326,6 +337,7 @@ def reference(*topics, root=None):
         **({"painting_guide": guide} if guide else {}),
         "actions": actions,
         "brushes": list(preset_names()),
+        "brush_groups": "Topic brush_groups lists functions. Try brushes:line for one group.",
         "guides": "Use topics guides for the index or guide:oil for one optional note.",
         "units": _UNITS,
         "layer_options": [
@@ -721,11 +733,13 @@ class Workspace:
         doc.save(path)
         return {**doc.summary(), **receipt}
 
-    def info(self, project, *, tags=False, recent=0):
+    def info(self, project, *, tags=False, recent=0, brushes=False):
         doc = self.open(project)
         result = doc.summary()
         if type(recent) is not int or not 0 <= recent <= 32:
             raise ValueError("recent must be in 0..32")
+        if brushes:
+            result["brushes"] = doc.brush_usage()
         if recent:
             result["recent"] = [
                 {"revision": key, "label": doc.version_title(key)}
