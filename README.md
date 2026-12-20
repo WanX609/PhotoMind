@@ -12,6 +12,8 @@
 
 ## 怎么用
 
+外部 Agent 默认在后台画画。希望从第一笔开始看时，告诉 Agent「打开 PhotoMind 实时绘画，等观看页就绪再落笔」。已有窗口会复用。[实时开画命令](docs/INTEGRATION.md#实时开画)
+
 - **安装和更新**　Windows x64 使用 `PhotoMind.Studio-win-Setup.exe`，或完整解压便携包。新版在「设置 → 软件更新」中获取。私有构建的[更新位置](desktop/README.md#安装和更新)可以是共享文件夹。
 - **看 Agent 画画**　打开 PhotoMind，点右上角「实时绘画」。可先等下一幅画，也可以中途加入。密集笔触会按落笔顺序展开。打开保存版后，[逐笔回放](desktop/README.md#打开与回放)默认用「实录」还原停顿与成批落笔。想均匀看完可选「原速」或其他倍速。
 - **接着改**　在画布上把任务交给本机 Codex，或用已有的 Agent 打开 `.photomind` 工程（兼容 `.impasto`）。能查找原笔迹、试画多个方案，再决定保留哪一稿。
@@ -48,3 +50,7 @@ c.save("retouched.photomind")
 ```
 
 [从零画一幅](docs/START.md#第一幅画) · [工具库](desktop/README.md#工具库) · [自建技法](docs/KIT.md) · [SDK](docs/SDK.md) · [设计](DESIGN.md) · [架构](ARCHITECTURE.md) · [依赖和素材](docs/DEPENDENCIES.md)
+
+## 开源与商业授权
+
+主程序和引擎使用 [AGPL-3.0-only](LICENSE)，允许内部使用和商业创作。需要其他授权时请看[商业授权与许可范围](LICENSING.md)。[插件与开发接口](https://github.com/WanX609/PhotoMind-Plugins)使用 MIT，人机协作插件[独立下载](https://github.com/WanX609/PhotoMind-Plugins/releases/latest)。

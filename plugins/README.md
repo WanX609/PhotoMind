@@ -1,5 +1,7 @@
 # PhotoMind 插件
 
+[MIT 许可](LICENSE) · [独立源码](https://github.com/WanX609/PhotoMind-Plugins) · [下载人机协作插件](https://github.com/WanX609/PhotoMind-Plugins/releases/latest)
+
 点顶部拼图图标「插件」，或按 `Ctrl Shift X`，查看可用和已安装的插件。也可以从设置里的「扩展与更新」进入。人机协作单独发布，默认不安装。没装插件也能实时观看、编辑本地工程、回放和导出。
 
 ## 安装和更新

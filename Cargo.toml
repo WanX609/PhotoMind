@@ -2,6 +2,7 @@
 name = "impasto-core"
 version = "0.9.0"
 edition = "2021"
+license = "AGPL-3.0-only"
 publish = false
 
 [lib]

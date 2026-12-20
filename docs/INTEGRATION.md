@@ -4,6 +4,8 @@
 
 ### 实时开画
 
+外部 Python、CLI 和 MCP 默认不主动启动桌面。已经开启实时观看时，允许实时连接的本机进程可以直接接入。无人值守时可在启动绘画进程前设置 `IMPASTO_LIVE=0`。
+
 Windows 上，用户要观看时，可用可信的桌面程序路径一次完成建稿和等待首笔。下面的示例在仓库根目录执行。
 
 ```powershell
@@ -225,8 +227,8 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 {
   "mcpServers": {
     "impasto": {
-      "command": "C:/PhotoMind/.venv/Scripts/impasto-mcp.exe",
-      "args": ["--root", "C:/PhotoMind/.artifacts/paintings"]
+      "command": "D:/PhotoMind/.venv/Scripts/impasto-mcp.exe",
+      "args": ["--root", "D:/PhotoMind/.artifacts/paintings"]
     }
   }
 }

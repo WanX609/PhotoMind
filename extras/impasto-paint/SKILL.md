@@ -5,6 +5,8 @@ description: 用 PhotoMind 从空白画布逐笔绘画，或精修已有 .photom
 
 ## 选择入口
 
+默认无头绘画。用户要求现场观看时，在 Windows 用 `photomind new "标题" 1800 1200 --watch <PhotoMind.exe路径>`，按需要换尺寸。等 `watch=ready` 后打开返回的 `project` 落笔。已就绪就复用，失败时保留原工程。
+
 - 大量落笔时直接用 Python 的 `from impasto import Canvas`。`c = Canvas(1200, 900)` 创建透明画布，`c = Canvas.open(path)` 继续已有项目。
 - 使用命令行时先查 `impasto reference` 和 `impasto info FILE`。MCP 提供相应的 `painting_reference` 与 `info`。工具自带签名、笔刷列表和请求示例。
 
