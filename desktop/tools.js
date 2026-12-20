@@ -636,14 +636,10 @@ globalThis.photoMindTools=(()=>{
   }
   shell.onclick=click
   bar.querySelector('.shelfActions').onclick=click
-  // A queued close from the previous dialog can arrive after reopening the shelf.
-  function dispose(){
-   if(dialog.open&&shell.isConnected)return
-   dialog.removeEventListener('close',dispose)
+  onModalEnd(()=>{
    serial++;loadNo++
    if(shell.isConnected)dialog.replaceChildren()
-  }
-  dialog.addEventListener('close',dispose)
+  })
   reload(initial).then(()=>{
    if(editor&&alive())specEditor(chosen,{...editor,title:'保存工具'})
   }).catch(warn)

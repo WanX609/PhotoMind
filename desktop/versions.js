@@ -37,8 +37,7 @@ export async function browse(p,{send,historyFrame,mutate,open,releaseFrame},targ
  let page,selected,busy=false,ready=false,epoch=0,loading=false
  const alive=()=>dialog.open&&root.isConnected&&p===current&&p.revision===base&&!p.closed
  const fail=e=>{if(alive())note.textContent=e.message||String(e)}
- const release=()=>{++epoch;releaseFrame(before);releaseFrame(after)}
- dialog.addEventListener('close',release,{once:true})
+ onModalEnd(()=>{++epoch;releaseFrame(before);releaseFrame(after)})
  const update=()=>{
   const locked=!!(busy||loading||!selected||p.writer||p.checking)
   input.disabled=locked

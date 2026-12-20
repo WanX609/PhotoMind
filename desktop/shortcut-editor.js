@@ -146,7 +146,7 @@ export function openEditor(node,pack,send,fallback){
    '<button id="bindingSave" class="primary" disabled>保存</button>')
   const session=recording=new AbortController()
   const {signal}=session
-  dialog.addEventListener('close',()=>session.abort(),{once:true,signal})
+  onModalEnd(()=>session.abort())
   if(all){
    $('#bindingNote').textContent='所有自定义按键都会被移除。'
    allow({},'恢复默认');return

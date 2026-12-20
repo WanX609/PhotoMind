@@ -165,6 +165,9 @@
   act('history')
   act('versions:'+initial)
   await wait(()=>dialog.open&&$('.compareStage:not(.pending) input:enabled'),'compare actual history')
+  // A native close event from the previous sheet can be queued until a
+  // rendering opportunity after this comparison has already been opened.
+  dialog.dispatchEvent(new Event('close'))
   const divider=$('.compareStage input')
   divider.value=33;divider.dispatchEvent(new Event('input'))
   assert($('.compareStage').style.getPropertyValue('--split')==='33%','comparison divider')
@@ -176,7 +179,8 @@
   const pixel=c=>[c.width,c.height,...c.getContext('2d').getImageData(25,34,1,1).data]
   const oldPixels=pixel($('.compareStage .before')),newPixels=pixel($('.compareStage .after'))
   const right=$('.compareStage .after')
-  assert(getComputedStyle($('.compareStage .before')).clipPath.includes('67%')&&right.width===320,'compare split not applied')
+  const clipped=getComputedStyle($('.compareStage .before')).clipPath
+  assert(clipped.includes('67%')&&right.width===320,'compare split not applied '+JSON.stringify([clipped,right.width]))
   assert(oldPixels.at(-1)===0&&newPixels.at(-1)===255,'bad compare '+JSON.stringify([pixel(a.frame),oldPixels,newPixels]))
   assert(dialog.scrollHeight<=dialog.clientHeight+1,'version actions out of view')
   await capture('versions')
@@ -184,6 +188,7 @@
   await capture('versions-open')
   $('[data-op="fork"]').click()
   await wait(()=>current.native&&current!==a,'version fork')
+  await wait(()=>right.width===1,'closed comparison retained its preview')
   assert(!current.path&&dirty(current)&&current.revision===initial,'independent version')
   closeTab(current.id,true)
   await wait(()=>current===a&&$('#art'),'return after fork')

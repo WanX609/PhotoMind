@@ -54,8 +54,23 @@ function menu(el,html,right=false){
  pop.style.top=clamp(r.bottom+6+pop.offsetHeight>innerHeight?r.top-pop.offsetHeight-6:r.bottom+6,8,innerHeight-pop.offsetHeight-8)+'px'
 }
 function closeMenu(){if(pop.matches(':popover-open'))pop.hidePopover()}
+// All sheets share one native dialog. Its queued close event may arrive
+// after a new sheet is visible. Dispose each presentation once, also when
+// its contents are replaced without ever closing the native dialog.
+let modalOwner
+function onModalEnd(dispose){
+ modalOwner??=new AbortController()
+ modalOwner.signal.addEventListener('abort',dispose,{once:true})
+}
+function endModal(){
+ const owner=modalOwner
+ modalOwner=null
+ owner?.abort()
+}
+dialog.addEventListener('close',()=>{if(!dialog.open)endModal()})
 function modal(title,body,buttons=''){
  closeMenu()
+ endModal()
  dialog.innerHTML=`<div class="bar">${esc(title)}<i class="spacer"></i>${btn('dismiss','close','关闭')}</div>${body}${buttons?'<div class="actions"><button data-act="dismiss">取消</button>'+buttons+'</div>':''}`
  if(!dialog.open)dialog.showModal()
  dialog.querySelector('[autofocus]')?.focus()
@@ -1474,7 +1489,7 @@ function editConnection(r={}){
  if(clear)clear.onchange=reset
  if(key)key.oninput=reset
  $('#apiUrl').oninput=reset
- dialog.addEventListener('close',()=>{if(key)key.value=''},{once:true})
+ onModalEnd(()=>{if(key)key.value=''})
  picker.onchange=()=>{if(picker.value)model.value=picker.value}
  async function perform(list){
   const raw=$('#apiUrl').value.trim().replace(/\/+$/,'')
