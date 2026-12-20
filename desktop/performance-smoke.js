@@ -229,7 +229,7 @@
    const info=await desktop.send('support',null,{action:'info'})
    record.cacheMiB=Math.round(info.bytes/1048576)
    closeTab(p.id)
-   await wait(()=>current.main,'close project')
+   await wait(()=>isSession(current),'close project')
    start=now()
    const reopen=open()
    await wait(()=>$('#openingStage canvas')||current.native,'warm preview')

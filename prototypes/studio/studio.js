@@ -179,7 +179,7 @@ function renderHead(){
  if(current?.kind==='settings'){head.replaceChildren();return}
  const dark=document.documentElement.dataset.theme==='dark'
  head.innerHTML=`<button class="appBtn" data-act="menu" title="PhotoMind 菜单" aria-label="PhotoMind 菜单">${logo}${icon('down',12)}</button><div class="line"></div>
- <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${p.running?'painting':''} ${dirty(p)?'dirty':''} ${p.main||p.kind==='directory'?'pinned':p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':p.kind==='directory'?'folder':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main||p.kind==='directory'?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
+ <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${p.running?'painting':''} ${dirty(p)?'dirty':''} ${p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':p.kind==='directory'?'folder':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
  ${btn('new','plus','新建或打开','square',20)}<i class="spacer"></i>
  ${desktop&&isSession(current)?`<button class="connection shelfShortcut" data-act="toolShelf" title="${esc(keymap.title('toolShelf','工具库'))}">${icon('grid',16)}<span>工具库</span></button>`:''}
  ${liveUI?.button()||''}
@@ -199,11 +199,22 @@ function renderHead(){
  $('.tab.here')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 function dirty(p){return p.native?!!p.pending||p.revision!==p.saved:p.layers && p.history[p.index]!==p.saved}
-function newTab(){
- const main=tabs.length===0
- const p={id:++seq,kind:'session',main,returnTo:current?.id,name:main?'主会话':'会话 '+(++sessionCounter),draft:'',ratio:0}
+function addSession(initial=false){
+ const p={id:++seq,kind:'session',returnTo:initial?undefined:current?.id,name:initial?'主会话':'会话 '+(++sessionCounter),draft:'',ratio:0}
  tabs.push(p)
- if(main)tabs.push({id:++seq,kind:'directory',name:'工程目录',query:'',scroll:0})
+ return p
+}
+function directoryTab(){
+ let p=tabs.find(t=>t.kind==='directory')
+ if(!p){
+  p={id:++seq,kind:'directory',name:'工程目录',query:'',scroll:0,returnTo:current?.id}
+  tabs.push(p)
+ }
+ return p
+}
+function newTab(initial=false){
+ const p=addSession(initial)
+ if(initial)directoryTab()
  activate(p)
 }
 function remember(p){
@@ -264,14 +275,16 @@ function activate(p){
 // Keep the return path intact when a background tab disappears first.
 function removeTabAt(index){
  const [closed]=tabs.splice(index,1)
+ // A sleeping project cannot be the only fallback if opening it fails.
+ if(!tabs.some(t=>!t.sleeping))addSession().returnTo=undefined
  for(const tab of tabs){
   if(tab.returnTo!==closed.id)continue
-  tab.returnTo=tab.id===closed.returnTo?tabs[0].id:closed.returnTo
+  tab.returnTo=tab.id===closed.returnTo?undefined:closed.returnTo
  }
 }
 function closeTab(id,force=false){
  const pos=tabs.findIndex(p=>p.id===+id),p=tabs[pos]
- if(!p||p.main||p.kind==='directory')return
+ if(!p)return
  if(p.sleeping){desktop.workspace.close(p);return}
  if(p.openingView){p.openingView.cancel();return}
  if(p.live)liveUI.stop(p)
@@ -1815,7 +1828,7 @@ function run(action,el){
  if(liveUI?.handle(a,arg,el,p))return
  if(desktop?.handle(a,arg,el,p,l))return
  switch(a){
-  case 'new':menu(el,item('session','chat','新建会话',keymap.hint('session'))+item('blank','canvas','新建画布',keymap.hint('blank'))+item('open','folder',desktop?'打开工程或图像':'打开图像或草稿',keymap.hint('open')));break
+  case 'new':menu(el,item('session','chat','新建会话',keymap.hint('session'))+item('directory','folder','工程目录')+item('blank','canvas','新建画布',keymap.hint('blank'))+item('open','folder',desktop?'打开工程或图像':'打开图像或草稿',keymap.hint('open')));break
   case 'session':newTab();break
   case 'recent':{
    const doc=opened.find(t=>t.id===+arg)
@@ -1825,7 +1838,7 @@ function run(action,el){
   case 'close':closeTab(arg);break
   case 'discard':dialog.close();closeTab(arg,true);break
   case 'dismiss':dialog.close();break
-  case 'directory':activate(tabs.find(t=>t.kind==='directory'));break
+  case 'directory':activate(directoryTab());break
   case 'grid':case 'list':list=a==='list';save('recentView',a);$('.projectScroll').scrollTop=0;renderGallery();break
   case 'open':case 'attach':$('#file').click();break
   case 'blank':blank();break
@@ -2095,4 +2108,4 @@ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').hidden=
 document.addEventListener('drop',e=>{e.preventDefault();$('#drop').hidden=true;if(!$('#replay')&&!dialog.open&&current.kind!=='settings'&&e.dataTransfer.files.length)files([...e.dataTransfer.files])})
 document.addEventListener('paste',e=>{if(!$('#replay')&&!dialog.open&&current.kind!=='settings'&&e.clipboardData.files.length)files([...e.clipboardData.files])})
 $('#file').accept+=',.json'
-newTab()
+newTab(true)

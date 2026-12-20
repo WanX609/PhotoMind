@@ -46,7 +46,7 @@
  }
  try{
   step("home")
-  await wait(()=>$('.tabs .pinned')&&$('.emptyProjects')&&!$('.sample'),'clean recent projects')
+  await wait(()=>$('.tabs .tab')&&$('.emptyProjects')&&!$('.sample'),'clean recent projects')
   if(window.__canvasBench){
    const small=await desktop.create('小画布',640,480,'白色')
    const large=await desktop.create('4K',3840,2160,'白色')
@@ -252,7 +252,7 @@
   v.setPointerCapture=grab
   const shortcut=shiftKey=>key(shiftKey?'Z':'z',{ctrlKey:true,shiftKey})
   shortcut(false);shortcut(false);shortcut(true)
-  const homeTab=tabs.find(t=>t.main)
+  const homeTab=tabs.find(isSession)
   document.querySelector('[data-tab="'+homeTab.id+'"]').click()
   assert(current===homeTab,'switch before brush commits')
   await p.queue
@@ -766,7 +766,7 @@
   assert(!first.showTrial&&$('#art').toDataURL()===first.frame.toDataURL(),'view original')
   compare()
   assert(first.showTrial&&$('#art').toDataURL()===tmp.toDataURL(),'restore preview')
-  activate(tabs.find(t=>t.main));activate(first)
+  activate(tabs.find(isSession));activate(first)
   assert(first.trial.image===tmp&&first.panel.isConnected&&$('#art').toDataURL()===tmp.toDataURL(),'tab lost preview')
   const second=await desktop.create('并行试画',first.w,first.h,'白色')
   desktop.showPanel(second,first.recipe)

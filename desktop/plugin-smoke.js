@@ -46,7 +46,7 @@
   return change('install',id,{ticket:candidate.ticket})
  }
  try{
-  await wait(()=>desktop.enginePath()&&$('.tabs .pinned'),'startup')
+  await wait(()=>desktop.enginePath()&&$('.tabs .tab'),'startup')
   const home=current
   const status=()=>$('.viewStat')?.textContent
   const live=()=>liveUI.handle('liveNext')

@@ -335,7 +335,7 @@ globalThis.photoMind=(()=>{
   if(prior){
    activate(prior)
    if(brief){
-    if(prior.cmd||prior.running)toast('画布里已有指令，新的要求保留在主会话。')
+    if(prior.cmd||prior.running)toast('画布里已有指令，新的要求保留在原会话。')
     else{prior.cmd=brief;$('#cmd').value=brief;creation.offer(prior)}
    }
    return Promise.resolve(prior)

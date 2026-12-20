@@ -16,8 +16,8 @@
  window.addEventListener('error',e=>log.errors.push(e.message))
  window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
  try{
-  await wait(()=>desktop.enginePath()&&$('.tabs .pinned'),'home')
-  const home=current
+  await wait(()=>desktop.enginePath()&&$('.tabs .tab'),'home')
+  let home=current
   if(window.__resumeTest){
    log.steps.push('restart')
    assert(desktop.plugins.views.some(p=>p.view==='live.workspace')&&desktop.plugins.commands().length===2,'plugin persistence after restart')
@@ -50,6 +50,32 @@
    log.ok=!log.errors.length
    return
   }
+  const tab=p=>$('[data-tab="'+p.id+'"]')
+  function dragBefore(from,to){
+   const drag=new DataTransfer()
+   assert(tab(from).draggable&&tab(to).draggable,'locked tab')
+   tab(from).dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:drag}))
+   const x=tab(to).getBoundingClientRect().x+4
+   for(const type of ['dragover','drop'])
+    tab(to).dispatchEvent(new DragEvent(type,{clientX:x,bubbles:true,cancelable:true,dataTransfer:drag}))
+   assert(tabs.indexOf(from)+1===tabs.indexOf(to),'tab order')
+  }
+  const directory=directoryTab()
+  dragBefore(directory,home)
+  dragBefore(home,directory)
+  assert(current===home,'drag changed focus')
+  act('close:'+home.id)
+  assert(current===directory,'close main session')
+  tab(directory).dispatchEvent(new MouseEvent('auxclick',{button:1,bubbles:true}))
+  assert(tabs.length===1&&isSession(current)&&current!==home,'last tab fallback')
+  home=current
+  act('new');act('directory')
+  assert(current.kind==='directory'&&current!==directory,'reopen directory from plus')
+  activate(home)
+  act('directory')
+  assert(tabs.length===2&&current.kind==='directory','duplicate directory')
+  activate(home)
+  log.steps.push('session-directory-tabs')
   log.steps.push('plugins')
   assert(!desktop.plugins.views.some(p=>p.view==='live.workspace'),'collaboration must be opt-in')
   const plugins=$('#head [data-act=plugins]')
@@ -100,12 +126,7 @@
   const b=await desktop.create('风',320,240,'白色')
   await desktop.edit(b,selected(),'stroke','微风',{path:[[60,35],[70,95]],size:11,color:'blue'})
   await wait(()=>a.backup?.time&&b.backup?.time,'automatic backup')
-  const tab=p=>$('[data-tab="'+p.id+'"]')
-  const drag=new DataTransfer()
-  tab(b).dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:drag}))
-  const x=tab(a).getBoundingClientRect().x+4
-  tab(a).dispatchEvent(new DragEvent('dragover',{clientX:x,bubbles:true,cancelable:true,dataTransfer:drag}))
-  tab(a).dispatchEvent(new DragEvent('drop',{clientX:x,bubbles:true,cancelable:true,dataTransfer:drag}))
+  dragBefore(b,a)
   assert(tabs.indexOf(b)<tabs.indexOf(a)&&current===b&&tabs[0]===home,'drag tab order or focus')
   log.steps.push('drag-tab')
   assert(!a.path&&!b.path&&dirty(a)&&dirty(b),'automatic backup must not mark original saved')

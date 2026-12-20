@@ -5,7 +5,6 @@ function createDeskTabs({open,send,updateRecent,getItems}){
  const closed=[]
  let started=false,restore=false,keyName='',last='',timer
  const keyOf=p=>p?.path?.toLowerCase()
- const moveable=p=>p&&!p.main&&p.kind!=='directory'
  const livePath=p=>(p.native||p.sleeping||p.openingView)&&p.path&&!p.unlisted
  function persist(){
   clearTimeout(timer)
@@ -42,12 +41,12 @@ function createDeskTabs({open,send,updateRecent,getItems}){
   started=true
   if(resume){
    renderHead()
-   if(active&&!host.file&&!host.watch&&current.main&&!current.draft&&!dialog.open)await wake(active)
+   if(active&&!host.file&&!host.watch&&isSession(current)&&!current.draft&&!dialog.open)await wake(active)
   }
  }
  async function wake(p){
   if(p.opening)return p.opening
-  if(current.closed||!tabs.includes(current))activate(tabs[0])
+  if(current.closed||!tabs.includes(current))activate(tabs.find(t=>!t.sleeping))
   p.opening=open('recentOpen',{path:p.path},{path:p.path,sleeping:p})
   renderHead()
   try{
@@ -117,7 +116,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
   for(const node of strip.children){
    const p=lookup(node)
    if(!p)continue
-   node.draggable=moveable(p)
+   node.draggable=true
    if(p.path)node.title=p.path
    if(p.openingView)node.classList.add('opening')
    if(p.sleeping){
@@ -131,7 +130,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    if(e.button!==1)return
    e.preventDefault()
    const p=lookup(tab(e))
-   if(moveable(p))closeTab(p.id)
+   if(p)closeTab(p.id)
   }
   strip.oncontextmenu=e=>{
    e.preventDefault()
@@ -140,7 +139,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
     p?.native&&!p.writer&&!p.checking&&!p.running&&item('saveTab:'+p.id,'save','保存工程'),
     p?.path&&item('showTab:'+p.id,'folder','打开所在文件夹'),
     p?.path&&item('pathTab:'+p.id,'copy','复制工程路径'),
-    moveable(p)&&item('close:'+p.id,'close','关闭标签',current===p?keymap.hint('closeTab'):''),
+    p&&item('close:'+p.id,'close','关闭标签',current===p?keymap.hint('closeTab'):''),
     reopenItem()
    ].filter(Boolean)
    if(actions.length)menu(el||strip,actions.join(''))
@@ -151,7 +150,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
   }
   strip.ondragstart=e=>{
    const el=tab(e)
-   if(!e.dataTransfer||!moveable(lookup(el))||e.target.closest('button')){e.preventDefault();return}
+   if(!e.dataTransfer||!lookup(el)||e.target.closest('button')){e.preventDefault();return}
    drag=el
    e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-photomind-tab',el.dataset.tab)
    el.classList.add('dragging')
@@ -163,7 +162,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    if(e.clientX<rect.left+25)strip.scrollLeft-=18
    if(e.clientX>rect.right-25)strip.scrollLeft+=18
    const over=tab(e)
-   if(!moveable(lookup(over))||over===drag)return
+   if(!lookup(over)||over===drag)return
    const r=over.getBoundingClientRect()
    target=over;target.classList.add(e.clientX>=r.left+r.width/2?'dropRight':'dropLeft')
   }
@@ -173,7 +172,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    if(!drag)return
    e.stopPropagation();e.preventDefault()
    const from=lookup(drag),to=lookup(target)
-   if(moveable(from)&&moveable(to)&&from!==to){
+   if(from&&to&&from!==to){
     const after=target.classList.contains('dropRight')
     tabs.splice(tabs.indexOf(from),1)
     tabs.splice(tabs.indexOf(to)+Number(after),0,from)

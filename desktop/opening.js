@@ -64,7 +64,7 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,retry,ma
   const pos=tabs.indexOf(tab)
   if(pos<0)return
   removeTabAt(pos)
-  if(current===tab)activate(tabs.find(p=>p.id===tab.returnTo&&!p.sleeping)||tabs[0])
+  if(current===tab)activate(tabs.find(p=>p.id===tab.returnTo&&!p.sleeping)||tabs.find(p=>!p.sleeping))
   else renderHead()
  }
  function fail(e){

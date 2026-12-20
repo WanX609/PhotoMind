@@ -455,7 +455,7 @@ globalThis.photoMindLive=(()=>{
  window.addEventListener('DOMContentLoaded',async()=>{
   await refresh()
   // --watch selects the next update even while WebView2 is still starting.
-  if(state.selected&&!state.error&&!liveTab&&current?.main&&!current.draft)follow(state.selected)
+  if(state.selected&&!state.error&&!liveTab&&current&&isSession(current)&&!current.draft)follow(state.selected)
   document.addEventListener('visibilitychange',()=>{if(!pending&&state.enabled)refresh()})
  })
  return {button,mount,handle,key,layout,stop,changed,leaving,syncLock,extensionsChanged}

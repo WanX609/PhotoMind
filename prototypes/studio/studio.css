@@ -281,7 +281,6 @@ dialog .tabs2{margin-bottom:16px}
 @media(max-width:740px){.tabs{max-width:calc(100% - 185px)}#head{gap:3px;padding:0 5px}#head .line,#head .export span,#head .connection span,.status #xy,.status .miniHide{display:none}.tab{min-width:90px;max-width:145px}.home{padding:35px 20px}.brand{font-size:39px;margin-bottom:25px}.gallery{grid-template-columns:1fr 1fr;gap:16px}.shelf{margin-top:40px}.actions{gap:3px}.actions button{padding:7px}.status{padding:0 5px}.agentbox{margin-bottom:10px}.options{gap:3px}.composer textarea{font-size:14px}.brand .logo{width:46px}.controls{gap:0}.export{padding:0 7px}.shelf .detail{align-items:start}}
 @media(max-width:400px){.tab{min-width:75px;max-width:110px}.actions kbd,.options .tip,.miniHide{display:none}.actions{gap:0}.home{padding:25px 13px}.tabs{max-width:calc(100% - 197px)}.appBtn{padding:3px}.sample img{aspect-ratio:1.35}}
 
-.tab.pinned{min-width:104px;max-width:118px;gap:9px;padding-left:14px}
 .tab.here{background:var(--raised);box-shadow:0 1px 3px #00000009}
 #head{height:46px}
 #page{height:calc(100dvh - 46px)}

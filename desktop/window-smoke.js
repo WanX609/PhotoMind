@@ -85,7 +85,7 @@
   assert($('.tab.here')?.getBoundingClientRect().width>0,name+' active tab')
  }
  try{
-  for(let tries=0;!$('.tabs .pinned')&&tries<200;tries++)await delay(30)
+  for(let tries=0;!$('.tabs .tab')&&tries<200;tries++)await delay(30)
   log.screen=await check('initial')
   assert((await check('frame')).background.toLowerCase()===palette()[1].toLowerCase(),'frame color mismatch')
   await measure('home')
