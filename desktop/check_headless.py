@@ -122,6 +122,9 @@ def main():
             or archive.name != "PhotoMind.Studio-win-Portable.zip"
         ):
             raise ValueError("Use a temporary release under .artifacts")
+    # isolated_run clears test flags. Opt the child into actual encoding
+    # explicitly so that a requested video check cannot be silently skipped.
+    video = os.environ.get("PHOTOMIND_TEST_VIDEO") == "1"
     with isolated_run() as root:
         runtime = root / "current/runtime"
         with ZipFile(archive) as package:
@@ -154,6 +157,7 @@ def main():
                     "IMPASTO_LIVE": "0",
                     "LOCALAPPDATA": str(root / "profile"),
                     "PHOTOMIND_AGENT": agent,
+                    "PHOTOMIND_TEST_VIDEO": "1" if video else "0",
                 },
             )
             expected = INTERRUPTED if stage == "pick" else 0
@@ -161,7 +165,9 @@ def main():
                 raise RuntimeError(f"{stage} returned {result.returncode}, expected {expected}")
         assert not (root / "profile/PhotoMind/plugins").exists()
         assert not (root / "profile/PhotoMind/keybindings.json").exists()
-        if os.environ.get("PHOTOMIND_TEST_VIDEO") == "1":
+        if video:
+            (encoded,) = (root / "交付").glob("*.mp4")
+            assert encoded.stat().st_size > 0
             print("Headless release OK: MP4 preflight and 2x export", flush=True)
     print(
         "Headless release OK: project paths, trial, interruption, tool pack, recovery, exports and fork"
