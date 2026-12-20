@@ -1,0 +1,28 @@
+name: Verify public downloads
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/published.json"
+      - "scripts/check_published.py"
+      - "docs/examples/**"
+      - ".github/workflows/published.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify pinned packages, desktop CLI, separate wheel and editable projects
+        run: python -I scripts/check_published.py

@@ -1,0 +1,98 @@
+"""Smoke-test public GitHub binaries on disposable GitHub-hosted runners."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = json.loads((ROOT / "scripts/published.json").read_bytes())
+CHECK = ROOT / "docs/examples/check_cli.py"
+
+
+def get(name):
+    tag, digest = ASSETS[name]
+    path = Path.cwd() / name
+    url = f"https://github.com/WanX609/PhotoMind/releases/download/{tag}/{name}"
+    print(f"Downloading {name}", flush=True)
+    with urllib.request.urlopen(url, timeout=120) as reply, path.open("xb") as out:
+        shutil.copyfileobj(reply, out)
+    with path.open("rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != digest:
+            raise ValueError(f"Wrong checksum for {name}")
+    return path
+
+
+def run(*args):
+    subprocess.run(args, timeout=240, check=True)
+
+
+def check():
+    if (
+        os.environ.get("GITHUB_ACTIONS") != "true"
+        or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
+    ):
+        raise RuntimeError(
+            "Use a fresh hosted runner. For a local check use docs/examples/check_cli.py."
+        )
+    root = Path(os.environ["RUNNER_TEMP"]).resolve() / "Published apps"
+    root.mkdir()
+    os.chdir(root)
+    os.environ.pop("PYTHONPATH", None)
+    os.environ.update(IMPASTO_LIVE="0", PYTHONUTF8="1")
+    if sys.platform == "win32":
+        setup = get("PhotoMind.Studio-win-Setup.exe")
+        install = root / "Installed"
+        run(setup, "--silent", "--installto", install)
+        run(sys.executable, "-I", CHECK, install / "current/runtime/python.exe", "-m", "impasto")
+        with zipfile.ZipFile(get("PhotoMind.Studio-win-Portable.zip")) as z:
+            z.extractall(root / "Portable")
+        cli = [root / "Portable/current/runtime/python.exe", "-m", "impasto"]
+        wheel_tag = "win_amd64"
+    elif sys.platform == "darwin":
+        arch = platform.machine()
+        run("ditto", "-x", "-k", get(f"PhotoMind-macOS-{arch}.zip"), root)
+        app = root / "PhotoMind.app"
+        run("codesign", "--verify", "--deep", "--strict", app)
+        cli = [app / "Contents/Resources/bin/photomind"]
+        wheel_tag = f"macosx_15_0_{arch}"
+    else:
+        raise RuntimeError("No desktop archive for this runner")
+    run(sys.executable, "-I", CHECK, *cli)
+    wheel = get(next(name for name in ASSETS if name.endswith(wheel_tag + ".whl")))
+    run(sys.executable, "-m", "pip", "install", wheel)
+    run(sys.executable, "-I", CHECK, "photomind")
+    from PIL import Image, ImageChops
+
+    for slug, count in [("dusk-bend", 26), ("moss-ruins", 15), ("spring-lake", 20)]:
+        project = get(f"{slug}.photomind")
+        info = json.loads(subprocess.check_output([*cli, "info", project], timeout=90))
+        if len(info["layers"]) != count:
+            raise ValueError("Missing layers")
+        png = root / f"{slug}.png"
+        run(*cli, "export", project, png)
+        expected = next((ROOT / "experiments/finals" / slug).glob("*.png"))
+        with Image.open(png) as image, Image.open(expected) as ref:
+            if image.size != ref.size:
+                raise ValueError("Size mismatch")
+            delta = ImageChops.difference(image.convert("RGBA"), ref.convert("RGBA"))
+            peak = max(pair[1] for pair in delta.getextrema())
+            print(
+                f"{slug}: {count} layers, {info['history']} revisions, max channel delta {peak}",
+                flush=True,
+            )
+            if peak > 0:
+                raise ValueError("Check rendering difference against gallery")
+    print("All downloaded artifacts verified", flush=True)
+
+
+if __name__ == "__main__":
+    check()

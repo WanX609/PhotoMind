@@ -1,0 +1,42 @@
+{
+  "PhotoMind.Studio-win-Setup.exe": [
+    "v0.17.0",
+    "adc5eefd5bb01a64d4c7ef7a0e02269b6a4dd1a97820d2b7d24d6719b2916108"
+  ],
+  "PhotoMind.Studio-win-Portable.zip": [
+    "v0.17.0",
+    "ebabdc1f43eaf2683a01cdf54210baaf39a423541915df373d88f0ba6ae32e42"
+  ],
+  "dusk-bend.photomind": [
+    "v0.17.0",
+    "9bba3d92156b72a94ed729c6bc7f97b0517aa35b7ec99897bcaa31effe22cadf"
+  ],
+  "moss-ruins.photomind": [
+    "v0.17.0",
+    "5c9599898ced06e38f95eb33a055d725f3f87e1daae770750196bb9a9a6b81f8"
+  ],
+  "spring-lake.photomind": [
+    "v0.17.0",
+    "e479ccfdda0131b10eab6c55cc07e6c965a5b707779119a9e5f6eec8f58a7d74"
+  ],
+  "impasto_paint-0.9.0-cp310-abi3-win_amd64.whl": [
+    "v0.17.0",
+    "f2fd81db4b2641839fb62b9d30b11ebbfbf527334289e68e4b251afa76e19d5d"
+  ],
+  "PhotoMind-macOS-arm64.zip": [
+    "v0.17.0-mac.1",
+    "b80b81281dca33e4aff402949104db6a8e476622f8d9d4d0f4afd9809e4517c7"
+  ],
+  "impasto_paint-0.9.0-cp310-abi3-macosx_15_0_arm64.whl": [
+    "v0.17.0-mac.1",
+    "486a8b1bcb93cf5ee4a56c0b2a0923e5f6fbe3465188be122b6b960eb9f2c8d6"
+  ],
+  "PhotoMind-macOS-x86_64.zip": [
+    "v0.17.0-mac.1",
+    "4a922fb7ef17dcaf80d87d63b8d2784b5b4ab11fc734fdb0acfe83403233b4bf"
+  ],
+  "impasto_paint-0.9.0-cp310-abi3-macosx_15_0_x86_64.whl": [
+    "v0.17.0-mac.1",
+    "a65744fdec953516953b936358f1275dfba87c33674df47daf6ef86f11e9ff2a"
+  ]
+}
