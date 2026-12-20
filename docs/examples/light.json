@@ -1,0 +1,6 @@
+[
+  {"op":"gradient","start":[0,0],"end":[0,300],"color1":"#223552","color2":"#efa377"},
+  {"op":"layer","name":"Light","as":"light"},
+  {"op":"stroke","path":[[70,175,0.18],[215,169,1],[405,130,0.06]],"color":"#ffeaba","size":24,"brush":"filbert","as":"beam"},
+  {"op":"tag","name":"Light trace","ids":["$beam"]}
+]

@@ -4,7 +4,7 @@
 
 ## 输入和预算
 
-- [Z3lvs 的 T. A. Moulton Barn and the Teton Range in the morning](https://commons.wikimedia.org/wiki/File:T._A._Moulton_Barn_and_the_Teton_Range_in_the_morning,_Grand_Teton_National_Park.jpg)，CC0 1.0，原图 1920 × 1280。SHA-256 为 `f75942e0f401e26b43d7605e418f417afbb5eda52fff7eddabf7a4325839b8546`。原图只以视觉附件进入模型。不得取像素、描摹提取、导入底图或调用生图模型。
+- [Z3lvs 的 T. A. Moulton Barn and the Teton Range in the morning](https://commons.wikimedia.org/wiki/File:T._A._Moulton_Barn_and_the_Teton_Range_in_the_morning,_Grand_Teton_National_Park.jpg)，CC0 1.0，原图 1920 × 1280。SHA-256 为 `f75942e0f401e26b43d7605e418f417afbbeda52fff7eddabf7a4325839b8546`。原图只以视觉附件进入模型。不得取像素、描摹提取、导入底图或调用生图模型。
 - 1200 × 800，独立透明新稿，GPT-6.3-Astra medium，Codex CLI 0.171.0。每次只提供公共提示、当前软件的原生 API 速查和这一稿的历史。每回合用独立临时上下文，回送前三次成果各一次，失败重试时重复同一输入。模型可以查阅对应的本地原生文档。使用一套原生接口，不指定用哪种技法、图层数量或笔数。
 - 每次试验最多 4 个成功阶段、12 次模型请求、40,960 字节已接受的 Python 创作代码、1,800 秒活跃时间。活跃时间包括客户端调用、失败、运行脚本、载入/保存及预览，剔除人工审核、排队和测量准备。第四阶段要求自己发现并局部修正一处问题。以实际达成阶段为准，失败稿保留。脚本只在沙箱内、经过审阅后执行。每次操作从上次已保存的原生稿继续。各程序自己绘制，采集程序仅负责传递和保存指令、分阶段记录原生输出。
 - 预定三次重复，串行工作，顺序轮换。第一轮 Klad、Arachne、PhotoMind，第二轮 PhotoMind、Klad、Arachne，第三轮 Arachne、PhotoMind、Klad。系统故障、取消、超限单独记录。无择优重跑。硬件与工具预检不计入成绩。比较中位数、范围与各次原始值。单照片样本不能外推为全局排名。
@@ -16,3 +16,7 @@
 3. 使用标准短上下文 API 费率作等价估计，分列未缓存输入、缓存输入、输出、缓存写入及推理输出。推理输出包含在输出中。真实订阅扣费与模型内部推理秒数不可观测。模型端到端耗时含启动、网络和传输。绘画执行按隔离进程树起止计，含脚本几何、原生服务和预览。另以标准笔划任务测量绘画 API，用于排除模型与创作复杂度差异。
 4. 按次保存客户端事件、原生命令日志、代码、原生项目和计时图帧。CPU 时间为约 20 ms 轮询的进程累积下界，内存为同时驻留集之和。GPU 使用 Windows PDH，约每 200 ms 匹配进程，缺测不填零。同一设备上的其他进程只作为环境噪声。安装、构建、录像编码、评阅用量单列或排除。
 5. 统计重试、有效视觉反馈、阶段提交、能否重开、图层、原生文档体积、改稿区域和非破坏性。不同底层操作不折算成一种“笔”。人机协作、跨软件兼容性、其他题材留给长期研究。
+
+## 校勘记
+
+首轮进行中，在生成汇总表时发现[预注册文本](https://github.com/WanX609/PhotoMind/blob/5c64c3af498b84cc7f88d294204ad8926f273f52/research/three-studios/PROTOCOL.md)的 SHA-256 手录成 65 位，`…afbb5eda…` 多出一个 5。2026-12-20 UTC 从原链接重新下载并核验，两份均为 1,535,708 字节，相同的 64 位摘要。此处纠正抄录，附上整个实验使用的[原始文件](teton.jpg)。没有替换输入、重画或调整指标。
