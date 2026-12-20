@@ -8,15 +8,17 @@ export function createManager(command,use){
  const slots={'live.workspace':'实时画布','live.status':'实时状态栏'}
  const capabilities=p=>[p.liveEditor?'需升级':slots[p.view],p.canvases?.length?p.canvases.length+' 个画布预设':'',
     p.commands?.length?p.commands.length+' 条指令模板':'',p.tools?.length?p.tools.length+' 个绘画工具':''].filter(Boolean).join(' · ')
- function info(pack,source,review=false){
+ function info(pack,source,review=false,id=''){
   const details=[...(pack.canvases||[]).map(c=>esc(c.name)+'　'+c.width+' × '+c.height),
     ...(pack.commands||[]).map(c=>esc(c.name)+'　'+esc(c.text)),...(pack.tools||[]).map(esc)]
   const grants=pack.permissions?.map(p=>permissions[p]).join('、')
   const publisher=pack.id.startsWith('photomind.')&&!pack.liveEditor
   return `<div class="packName">${esc(pack.name)} <small>v${esc(pack.version)}</small>${publisher?'<small class="verified">PhotoMind 已签名</small>':''}</div>
-   <p>${esc(pack.description)}</p>${grants?'<p class="packGrants">'+esc(grants)+'</p>':''}
+   <p>${esc(pack.description)}</p>
    <details ${review?'open':''}><summary>${esc(capabilities(pack))}</summary>
-   <div class="packSource">${esc(pack.id)}　·　${esc(source)}</div>${details.map(x=>'<p>'+x+'</p>').join('')}</details>`
+   ${grants?'<p class="packGrants">'+esc(grants)+'</p>':''}
+   <div class="packSource">${esc(pack.id)}　·　${esc(source)}</div>${details.map(x=>'<p>'+x+'</p>').join('')}
+   ${id?button('file','从文件更新',id):''}</details>`
  }
  function installed(row){
   const {pack,source,previous,enabled,upgrade}=row,id=pack.id
@@ -24,7 +26,7 @@ export function createManager(command,use){
    (upgrade?button(catalog==='file'?'file':'check','升级',id,'primary'):button('check','检查更新',id))+
    (previous?button('rollback','回退到 '+previous,id):'')+button('ask','移除',id)+
    (upgrade?'':button(enabled?'disable':'enable',enabled?'停用':'启用',id,enabled?'chip':'primary'))
-  return `<div class="prefrow pack" data-pack="${esc(id)}"><div>${info(pack,source)}
+  return `<div class="prefrow pack" data-pack="${esc(id)}"><div>${info(pack,source,false,id)}
    ${upgrade?'<p>已改为独立插件，升级后可继续使用。</p>':''}
    ${remove===id?'<p>将移除插件和它的旧版本，保留作品及已另存的工具。</p>':''}</div>
    <div class="row">${buttons}</div></div>`
@@ -43,7 +45,7 @@ export function createManager(command,use){
    <div id="packMessage" role="status"></div>
    ${preview?`<h3>${preview.update?'确认更新':'确认安装'}</h3><div class="prefrow pack">
     <div>${info(preview.pack,preview.source,true)}
-    ${preview.expanded&&!preview.resume?'<p>插件权限已变化，更新后需重新启用。</p>':''}
+    ${preview.moved?'<p>插件来源已更换，更新后需重新启用。</p>':preview.expanded&&!preview.resume?'<p>插件权限已变化，更新后需重新启用。</p>':''}
     ${preview.pack.view&&!preview.pack.id.startsWith('photomind.')?'<p>含社区脚本，仅安装你信任的来源。</p>':''}</div>
     <div class="row">${button('back','取消')}${button('install',install,'','primary')}</div></div>`:''}
    ${state.installed.length?'<h3>已安装</h3>'+state.installed.map(installed).join(''):''}
@@ -84,7 +86,7 @@ export function createManager(command,use){
     state=data.state;use(state.active);preview=null;remove=''
     if(op==='install')message=args.resume?'已升级并启用':'已安装'
     if(op==='rollback')message='已恢复上一版本'
-   }else if(data.current){preview=null;message='已是最新版本'}
+   }else if(data.current){preview=null;message=data.older?'已安装的版本更新，保留当前版本。':'已是最新版本'}
    else if(data.pack){preview=data;remove=''}
   }catch(e){
    message=e.message

@@ -108,6 +108,7 @@ function controls(pack,model,actions,invoke){
   const badge=$('.liveReadonly'),label=bounded(model.badge||'',18)
   if(badge.textContent!==label)badge.innerHTML=label?icon('lock',15)+esc(label):''
   badge.hidden=!label
+  badge.title=bounded(model.hint||'')
  }
  if(!Array.isArray(model.actions)||model.actions.length>3)throw Error('Invalid toolbar')
  const signature=JSON.stringify(model.actions)
@@ -120,9 +121,10 @@ function controls(pack,model,actions,invoke){
   const button=document.createElement('button')
   button.className=item.compact?'square':item.primary?'primary':'chip'
   button.dataset.viewAction=item.command
-  button.title=bounded(item.label,38)
-  button.setAttribute('aria-label',button.title)
-  button.innerHTML=glyph(item.icon,16)+(item.compact?'':'<span>'+esc(button.title)+'</span>')
+  const label=bounded(item.label,38)
+  button.title=item.title?bounded(item.title):label
+  button.setAttribute('aria-label',label)
+  button.innerHTML=glyph(item.icon,16)+(item.compact?'':'<span>'+esc(label)+'</span>')
   button.disabled=!!item.disabled
   button.onclick=()=>invoke(item.command,item.replace===true)
   return button
@@ -180,7 +182,7 @@ export function mountViews(p,stage,{latest,refresh}){
      $('.liveBottom').classList.remove('status')
      for(const node of $$('.viewActions,.viewDivider,.liveTop [data-act=side],.rail,#side,#sideGrip'))node.remove()
      const badge=$('.liveReadonly')
-     badge.hidden=false;badge.innerHTML=icon('eye',15)+'只读'
+     badge.hidden=false;badge.title='';badge.innerHTML=icon('eye',15)+'只读'
      layout()
     }
     refresh()

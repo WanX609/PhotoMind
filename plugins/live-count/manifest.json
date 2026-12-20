@@ -1,4 +1,5 @@
 {
+  "$schema": "../manifest.schema.json",
   "api": 2,
   "id": "example.live-count",
   "version": "1.0.0",

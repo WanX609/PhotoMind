@@ -497,14 +497,16 @@ internal sealed partial class LiveFeed : IDisposable
             string.Equals(r.Note.path,path,StringComparison.OrdinalIgnoreCase));
     }
 
-    public string SavedFile(int id,JsonElement? expected=null)
+    public string SavedFile(int id,JsonElement? expected=null,bool currentOnly=false)
     {
         lock(gate)
         {
             var row=rows.FirstOrDefault(r=>r.Id==id);
             if (row?.Note.saved==true && row.Note.path.Length>0)
             {
-                if (expected is { } stamp && (id!=selected || row.Failed || row.Client!=0 && !row.Note.stopped ||
+                if (currentOnly && id!=selected)
+                    throw new InvalidOperationException("绘画会话已变化，请确认当前画布。");
+                if (expected is { } stamp && (row.Failed || row.Client!=0 && !row.Note.stopped ||
                     row.Note.status!="saved" || row.Note.revision!=stamp.Field("revision") ||
                     row.Note.generation!=stamp.GetProperty("generation").GetInt64() ||
                     !ReferenceEquals(last?.Note,row.Note)))

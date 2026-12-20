@@ -206,7 +206,8 @@ internal sealed partial class MainForm
             string? selected=cmd switch
             {
                 "recentOpen"=>recent.Keys.Concat(listedProjects.Keys).FirstOrDefault(s=>string.Equals(s,body.Field("path"),StringComparison.OrdinalIgnoreCase)),
-                "liveOpen" or "liveFork"=>live?.SavedFile(body.GetProperty("session").GetInt32(),replace?body:null),
+                "liveOpen" or "liveFork"=>live?.SavedFile(body.GetProperty("session").GetInt32(),replace?body:null,
+                    currentOnly:replace||cmd=="liveFork"),
                 "initial"=>initial,
                 "drop"=>dropped,
                 _=>PickOpen()

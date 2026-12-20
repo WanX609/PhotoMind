@@ -453,7 +453,10 @@ def main():
             check=True,
         )
         output = DIST / "Releases" / "plugins" / name
-        copy(path, output)
+        from impasto.files import publish
+
+        output.parent.mkdir(parents=True, exist_ok=True)
+        publish(output, lambda stream: stream.write(path.read_bytes()), overwrite=True)
         print(output)
         return
     if not args.release:

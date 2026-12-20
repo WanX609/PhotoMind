@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace PhotoMind;
 
-internal sealed record PackRevision(Pack pack,string? digest);
+internal sealed record PackRevision(Pack pack,string? digest,string? source=null);
 internal sealed record Installation(Pack pack,string source,bool enabled,string? digest=null,PackRevision? previous=null)
 {
     internal bool Active=>enabled&&!pack.liveEditor;
@@ -31,6 +31,10 @@ internal sealed partial class MainForm
         private sealed record OldInstall(Pack pack,string source,bool enabled,Pack? previous=null);
         internal IEnumerable<Installation> Items=>installed.Values;
         internal Installation? Find(string id)=>installed.GetValueOrDefault(id);
+        // Local replacements under another filename never inherit trust silently.
+        internal static bool SameSource(string a,string b)=>string.Equals(a,b,
+            Path.IsPathFullyQualified(a)&&Path.IsPathFullyQualified(b)?
+                StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal);
         internal string? Warning=>warning;
 
         internal PluginStore(string root,Action<string> revoke)
@@ -56,7 +60,7 @@ internal sealed partial class MainForm
                         if (row.previous is { } prior)
                         {
                             if (prior.pack?.id!=row.pack.id || prior.pack.liveEditor) throw new InvalidDataException();
-                            CheckEntry(prior.pack,row.source,prior.digest);
+                            CheckEntry(prior.pack,prior.source??row.source,prior.digest);
                         }
                         CheckSlot(row);
                         installed.Add(row.pack.id,row);
@@ -97,9 +101,10 @@ internal sealed partial class MainForm
 
         internal static Installation Candidate(PluginPackage content,byte[] bytes,string source,Installation? old,bool consent)
         {
-            bool resume=old?.enabled==true && (!old.AddsPermissions(content.Manifest) || consent);
+            bool trusted=old==null || content.Manifest.Publisher || SameSource(old.source,source);
+            bool resume=old?.enabled==true && trusted && (!old.AddsPermissions(content.Manifest) || consent);
             var previous=old==null || old.pack.liveEditor?null:
-                old.pack.version==content.Manifest.version?old.previous:new PackRevision(old.pack,old.digest);
+                old.pack.version==content.Manifest.version?old.previous:new PackRevision(old.pack,old.digest,old.source);
             return new(content.Manifest,source,resume,content.Manifest.api==1?null:Digest(bytes),previous);
         }
 
@@ -116,7 +121,7 @@ internal sealed partial class MainForm
         internal static byte[] ReadFile(string file)
         {
             if (!file.EndsWith(".pmpack",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("请选择 .pmpack 插件。");
-            using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
+            using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
             if (stream.Length>PluginPackage.MaxBytes) throw new InvalidDataException("插件文件不能超过 256 KB。");
             var data=new byte[stream.Length];
             stream.ReadExactly(data);
@@ -127,7 +132,7 @@ internal sealed partial class MainForm
         // invalidates late clicks as well as requests from an older installation.
         internal string Grant(Installation install)
         {
-            if (Find(install.pack.id)!=install || !install.Active || install.pack.view==null)
+            if (!ReferenceEquals(Find(install.pack.id),install) || !install.Active || install.pack.view==null)
                 throw new InvalidDataException("插件状态已变化。");
             string token=Guid.NewGuid().ToString("N");
             // Concurrent tab loads can finish out of order. Releasing a stale

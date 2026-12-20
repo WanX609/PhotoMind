@@ -29,6 +29,8 @@ def exercise(stage):
 
     assert Path(impasto.__file__).resolve().is_relative_to(runtime)
 
+    assert "impasto.tool_packs" not in sys.modules
+
     def destinations(folder):
         locations = {"projects": str(root / "作品集"), "exports": str(root / folder)}
         (profile / "PhotoMind/locations.json").write_text(json.dumps(locations), "utf8")
@@ -79,6 +81,18 @@ def exercise(stage):
             assert first.size == second.size == (360, 240)
             assert first.tobytes() == second.tobytes()
         return
+    assert "impasto.tool_packs" not in sys.modules
+    if stage == "pack":
+        from impasto import TechniqueBook
+
+        book = TechniqueBook(root)
+        book.save("纸上", actions=[{"op": "stroke", "path": "@path", "size": 4, "color": "red"}])
+        book.pack("studio.ink.pmpack", "纸上")
+        book.install_from_pack("studio.ink.pmpack", "纸上", as_name="画稿")
+        scratch = doc.draft()
+        book.use(scratch, "画稿", {"path": [[3, 5], [20, 40]]})
+        assert scratch.version != chosen and Canvas.open(project).version == chosen
+        return
     assert stage == "fork" and len(doc.layers()) == 3
     latest = doc.version
     doc.undo()
@@ -93,9 +107,20 @@ def exercise(stage):
 def main():
     from check_runtime import ROOT, isolated_run
 
+    archive = ROOT / "dist/Releases/PhotoMind.Studio-win-Portable.zip"
+    if stage := os.environ.get("PHOTOMIND_TEST_RELEASE"):
+        archive = Path(stage).resolve(strict=True)
+        if (
+            not archive.is_relative_to(ROOT / ".artifacts")
+            or archive.name != "PhotoMind.Studio-win-Portable.zip"
+        ):
+            raise ValueError("Use a temporary release under .artifacts")
     with isolated_run() as root:
         runtime = root / "current/runtime"
-        with ZipFile(ROOT / "dist/Releases/PhotoMind.Studio-win-Portable.zip") as package:
+        with ZipFile(archive) as package:
+            assert not any(
+                p.endswith((".pmpack", "/collaboration.js", ".dpapi")) for p in package.namelist()
+            )
             for entry in package.infolist():
                 if entry.filename.startswith("current/runtime/"):
                     if not (root / entry.filename).resolve().is_relative_to(runtime):
@@ -104,7 +129,13 @@ def main():
         assert list((root / "current").iterdir()) == [runtime]
         for folder in ("profile/PhotoMind", "作品集", "交付", "新位置"):
             (root / folder).mkdir(parents=True)
-        stages = {"first": "Codex", "pick": "dsh", "resume": "Cursor", "fork": "test"}
+        stages = {
+            "first": "Codex",
+            "pick": "dsh",
+            "pack": "test",
+            "resume": "Cursor",
+            "fork": "test",
+        }
         for stage, agent in stages.items():
             result = subprocess.run(
                 [runtime / "python.exe", "-I", "-B", "-X", "utf8", Path(__file__).resolve(), stage],
@@ -122,7 +153,9 @@ def main():
             if result.returncode != expected:
                 raise RuntimeError(f"{stage} returned {result.returncode}, expected {expected}")
         assert not (root / "profile/PhotoMind/plugins").exists()
-    print("Headless release OK: project paths, trial, interruption, recovery, exports and fork")
+    print(
+        "Headless release OK: project paths, trial, interruption, tool pack, recovery, exports and fork"
+    )
 
 
 if __name__ == "__main__":

@@ -52,9 +52,33 @@
   const live=()=>liveUI.handle('liveNext')
   let state=(await send({op:'list'})).state
   assert(!loaded()&&!preferences()&&workers.size===0&&!JSON.stringify(state).includes('function render'),'eager script load')
-  assert(!row(state,'example.sketchbook').enabled,'old preference changed')
+  if(stage<4)assert(!row(state,'example.sketchbook').enabled,'old preference changed')
   const view=()=>page.classList.contains('extensionView')
-  if(stage===1){
+  if(stage===4||stage===5){
+   const hint=()=>$('.liveReadonly')?.title
+   if(stage===4){
+    const pack=await send({op:'official'})
+    await change('install',official,{ticket:pack.ticket})
+    state=await change('enable',official)
+   }
+   live()
+   await wait(view,'signed workspace')
+   if(stage===5){
+    const previous=row(state,official).pack.version
+    const upgrade=await send({op:'check',id:official})
+    assert(!upgrade.expanded&&upgrade.update,'unexpected publisher upgrade')
+    state=await change('install',official,{ticket:upgrade.ticket})
+    assert(row(state,official).previous===previous,'no rollback point')
+    await wait(()=>view()&&hint()&&workers.size===1,'signed view update')
+   }
+   report.version=row(state,official).pack.version;report.hint=hint()
+   if(stage===5){
+    await change('rollback',official)
+    await wait(()=>view()&&!hint()&&workers.size===1,'signed view rollback')
+    report.restored=hint()
+   }
+   report.steps.push('publisher')
+  }else if(stage===1){
    report.steps.push('upgrade')
    assert(row(state,official).upgrade&&!row(state,official).enabled,'legacy flag still active')
    connection('plugins')
@@ -85,10 +109,29 @@
    for(const name of ['unknown','forbidden','tampered','duplicate','junk','legacy','oversize']){
     await rejected(()=>preview(name),name)
    }
+   for(const url of ['http://example.org/pack.pmpack','https://localhost/pack.pmpack',
+    'https://example.org/pack.zip','https://example.org/pack.pmpack?key=private']){
+    await rejected(()=>send({op:'url',url}),'invalid download URL')
+   }
    report.steps.push('offline','validation')
+   const sketch='example.sketchbook'
+   const original=row(state,sketch).source
+   await change('enable',sketch)
+   await rejected(()=>preview('moved'),'silent change of origin')
+   await rejected(()=>preview('counter','file',sketch),'wrong ID')
+   const moved=await preview('moved','file',sketch)
+   assert(moved.moved&&!moved.expanded,'source change not disclosed')
+   state=await change('install',sketch,{ticket:moved.ticket})
+   assert(!row(state,sketch).enabled&&row(state,sketch).source!==original,'silent re-enable')
+   state=await change('rollback',sketch)
+   assert(!row(state,sketch).enabled&&row(state,sketch).source===original,'lost source on rollback')
+   report.steps.push('origin')
    const canceled=await preview('counter')
    await send({op:'cancel'})
    await rejected(()=>send({op:'install',ticket:canceled.ticket}),'expired approval')
+   const forgotten=await preview('counter')
+   await send({op:'list'})
+   await rejected(()=>send({op:'install',ticket:forgotten.ticket}),'hidden approval')
    state=await install('counter')
    assert(!row(state,counter).enabled,'implicitly trusted')
    await rejected(()=>send({op:'activate',id:counter,version:'1.0.0'}),'disabled view')
@@ -125,6 +168,12 @@
    await rejected(()=>desktop.send('liveFork',null,{grant,session:1}),'revoked copy','未获准')
    assert(!workers.size&&!view()&&$('#liveStage'),'disable did not return to viewer')
    report.steps.push('consent','timeout','revocation')
+   await install('observer')
+   await change('enable','example.observer')
+   await wait(view,'read-only workspace')
+   assert(!page.classList.contains('viewControls')&&!$('.liveReadonly').hidden&&
+     $('.liveReadonly').textContent==='只读','community view hid host controls')
+   await change('remove','example.observer')
    await install('badview')
    await change('enable','example.panel')
    await wait(()=>$('#toast').textContent.includes('返回内容无效')&&!workers.size,'malformed layout')

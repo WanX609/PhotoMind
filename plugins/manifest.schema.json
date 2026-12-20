@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PhotoMind 扩展清单 · API 2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["api", "id", "version", "name", "description"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "编辑器提示。打包时移除。"
+    },
+    "api": { "const": 2 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$",
+      "maxLength": 72,
+      "description": "例如 atelier.lines。photomind.* 保留给已签名的官方扩展。"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "maxLength": 26
+    },
+    "name": { "$ref": "#/$defs/text", "maxLength": 44 },
+    "description": { "$ref": "#/$defs/text", "maxLength": 256 },
+    "commands": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "text"],
+        "properties": {
+          "name": { "$ref": "#/$defs/text", "maxLength": 32 },
+          "text": { "$ref": "#/$defs/text", "maxLength": 1000 }
+        }
+      }
+    },
+    "canvases": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "description": "总面积不超过 1600 万像素。",
+        "additionalProperties": false,
+        "required": ["name", "width", "height"],
+        "properties": {
+          "name": { "$ref": "#/$defs/text", "maxLength": 32 },
+          "width": { "$ref": "#/$defs/side" },
+          "height": { "$ref": "#/$defs/side" }
+        }
+      }
+    },
+    "view": { "enum": ["live.status", "live.workspace"] },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "contains": { "const": "live.read" },
+      "items": { "enum": ["live.read", "live.layers", "live.stop", "project.copy", "project.open"] }
+    }
+  },
+  "dependentRequired": {
+    "view": ["permissions"],
+    "permissions": ["view"]
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "view": { "const": "live.status" }
+        }
+      },
+      "then": {
+        "properties": {
+          "permissions": {
+            "items": { "const": "live.read" }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "id": {
+            "not": { "pattern": "^photomind\\." }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "permissions": {
+            "items": { "enum": ["live.read", "live.layers"] }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!\\s*$)[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+    },
+    "side": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8192
+    }
+  }
+}

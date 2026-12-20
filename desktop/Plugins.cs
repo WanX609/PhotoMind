@@ -50,7 +50,6 @@ internal sealed partial class MainForm
         return contents[..n];
     }
 
-
     private async Task<string> PreviewPlugin(string op,Installation? found,JsonElement body)
     {
         pendingPlugin=null;
@@ -84,17 +83,21 @@ internal sealed partial class MainForm
         var content=await Task.Run(()=>PluginPackage.Parse(data),token);
         token.ThrowIfCancellationRequested();
         var pack=content.Manifest;
-        if (op=="check" && pack.id!=found?.pack.id || source==PluginStore.Catalog && pack.id!=PluginPackage.Original)
+        if (op=="check" && pack.id!=found?.pack.id ||
+            op=="file" && body.Field("id") is {Length:>0} expected && pack.id!=expected ||
+            source==PluginStore.Catalog && pack.id!=PluginPackage.Original)
             throw new InvalidDataException("该来源的插件编号已变化，已保留当前版本。");
         var old=pluginStore.Find(pack.id);
+        bool moved=old!=null && !pack.Publisher && !PluginStore.SameSource(old.source,source);
         if (old!=null)
         {
             // A separately obtained signed release can replace a missing catalog.
-            if (old.source!=source && !pack.Publisher)
-                throw new InvalidDataException("同名插件来自其他位置，已保留当前安装。");
+            if (moved && (op!="file" || found!=old))
+                throw new InvalidDataException("来源不同。请在已安装的插件中选择「从文件更新」。");
             if (Version.Parse(pack.version)<=Version.Parse(old.pack.version))
             {
-                if (pack.version!=old.pack.version || old.digest==null) return Wire.Success(new {current=true});
+                if (pack.version!=old.pack.version || old.digest==null)
+                    return Wire.Success(new {current=true,older=pack.version!=old.pack.version});
                 try { await Task.Run(()=>pluginStore.Read(old));return Wire.Success(new {current=true}); }
                 catch (Exception e) when (e is IOException or InvalidDataException or JsonException) { }
             }
@@ -102,7 +105,7 @@ internal sealed partial class MainForm
         string ticket=Guid.NewGuid().ToString("N");
         pendingPlugin=new(content,data,source,ticket);
         return Wire.Success(new {pack,ticket,update=old!=null,source=path,
-            expanded=old?.AddsPermissions(pack)==true,resume=old?.enabled==true && old.pack.liveEditor});
+            moved,expanded=old?.AddsPermissions(pack)==true,resume=old?.enabled==true && old.pack.liveEditor});
     }
 
     private async Task<string> PluginContent(string op,string id,JsonElement body)
@@ -136,6 +139,7 @@ internal sealed partial class MainForm
             var found=pluginStore.Find(id);
             if (op=="list")
             {
+                pendingPlugin=null;
                 var path=CatalogPath();
                 return Wire.Success(new {state=PluginState(),catalog=path.Length==0?"file":Path.IsPathFullyQualified(path)?"local":"https"});
             }
@@ -156,8 +160,10 @@ internal sealed partial class MainForm
                 if (op=="remove") pluginStore.Change(id,null);
                 else if (op=="rollback" && found.previous is { } previous)
                 {
+                    string source=previous.source??found.source;
+                    bool trusted=previous.pack.Publisher || PluginStore.SameSource(source,found.source);
                     var next=found with {pack=previous.pack,digest=previous.digest,previous=null,
-                        enabled=found.Active&&!found.AddsPermissions(previous.pack)};
+                        source=source,enabled=found.Active&&trusted&&!found.AddsPermissions(previous.pack)};
                     if (next.digest!=null) await Task.Run(()=>pluginStore.Read(next));
                     pluginStore.Change(id,next);
                 }

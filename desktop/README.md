@@ -105,7 +105,7 @@ Agent 在本机完成一次可识别的改稿后，历史面板可以直接比�
 
 ### 人机协作（可选）
 
-在设置的「插件」中获取人机协作包，检查来源与权限，安装后手动启用。插件关闭时只保留轻量观看。未配置在线发布源的本地构建可从随附目录获取同一份包。插件更新、回退、移除及社区包格式见[插件说明](../plugins/README.md)。
+在人机协作首次使用前，打开「设置 → 插件」，获取独立插件，检查来源与权限后安装并启用。旧版已启用的用户可选择「升级并启用」。没有配置发布源时，通过「从文件安装」选择 [photomind.collaboration.pmpack](../plugins/photomind.collaboration.pmpack)。更新、回退、移除及社区包见[插件说明](../plugins/README.md)。
 
 - 启用后，观看页使用编辑器的画布、工具和图层栏。正在写入、等待下一笔或在播放未追完的笔迹时保持锁定。可以查看图层、缩放、平移，也可以从已保存版本打开独立副本。
 - 支持停止的本机绘画进程可收到「停止绘画」请求。确认后，当前画布交回最近的保存版，丢弃未保存的预览。只终止这份画布的写入权，其他画布继续。程序在后续写入时收到 `impasto.DrawingStopped`。不会强行关闭外部 Agent。
@@ -196,6 +196,8 @@ dotnet tool install vpk --version 1.2.161 --tool-path .tools\vpk --configfile de
 .\.venv\Scripts\python.exe desktop\build.py --release
 ```
 
+协作包不随主程序打包。发布插件时单独运行 `python desktop/build.py --plugins-only`，校验源码和签名后生成 `dist\Releases\plugins\photomind.collaboration.pmpack`。只更新插件不需要重建主程序。详见[独立发布步骤](../plugins/API.md#版本和发布)。
+
 `dist\Releases` 保存安装程序、便携包、完整更新包和索引。保留上版更新包，后续可生成差分。有可用的旧包时会优先尝试差分更新，首次更新或无法复用旧包时可能需要下载完整版本。运行 `.\desktop\shortcut.ps1 -Portable` 可首次解压到相邻的 `dist\PhotoMind-Portable` 并建立桌面入口，由它跟踪本地发布文件夹。再次运行只更新快捷方式。已在使用的便携版从应用内升级。
 
 分发给其他电脑时，发布者可以用 `--update-url` 预设专用的 HTTPS 目录，或让使用者在设置中选择可信文件夹。先同步 `.nupkg`，再同步 `releases.win.json`。参阅 [Velopack 更新源](https://docs.velopack.io/integrating/update-sources)。构建本身不上传任何文件，不在客户端保存私有仓库访问令牌。当前构建未做 Windows 发行签名，仅供本地或可信私有环境使用。
@@ -214,10 +216,11 @@ $py = ".\.venv\Scripts\python.exe"
 
 | 入口 | 覆盖范围 |
 | --- | --- |
-| `check_headless.py` | 构建发行版后运行。只解压本机便携包的引擎，四个独立进程接力验证试稿、提交后中断、重开、改导出目录和旧稿分支。无需桌面、插件或模型账号。 |
+| `check_headless.py` | 构建发行版后运行。只解压本机便携包的引擎，五个独立进程接力验证试稿、提交后中断、共享画法、重开、改导出目录和旧稿分支。无需桌面、插件或模型账号。 |
 | `check_runtime.py` | 新建、工具、手绘、回放、原生保存和路径设置。`--canvas` 单独在另一窗口测试 4K 切换和缩放。`--video` 加测视频。`--perf` 记录编辑耗时。 |
 | `--workspace` | 重启两次，测试自动备份、恢复失败重试、工程目录、标签、版本、插件安装和升级回退。加 `--compact` 检查小窗口。 |
 | `--all` | 覆盖编辑器、工作区及下列独立流程。需要本机 Codex。涉及视频时需本机 FFmpeg。 |
+| `check_plugins.py` | 测试旧配置升级、按需启停、离线重开、更新回退、权限变化、损坏修复、故障隔离和共享画法。用 `--previous 旧包 --package 新包` 可复核 2.0.0 到 2.0.1 的独立升级。 |
 | `check_creation.py` | 真实 Codex 客户端连接本机模拟模型，独立配置，测试选区、续画、补充要求、中断、并发保护和交付。不用个人模型凭据。 |
 | `check_handoff.py` | 试稿、保存、MCP 交接、六种图像导出和并发冲突。检测到 FFmpeg 时还会解码 MP4 并验证取消和清理。 |
 | `check_live.py` | Python、MCP、CLI 接力，另存、回退、重连。加 `--collaboration` 单独验证图层查看、停止、接手和旧写入保护。加 `--project 文件` 可在隔离副本上复测多版本工程，单独检查长边至多 1,440 像素的实时预览和原尺寸画布。 |

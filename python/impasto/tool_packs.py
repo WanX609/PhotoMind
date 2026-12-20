@@ -22,7 +22,12 @@ def _text(value, limit):
 
 
 def _check(manifest, tools):
-    if not isinstance(manifest, dict) or set(manifest) != _FIELDS or manifest["api"] != 2:
+    if (
+        not isinstance(manifest, dict)
+        or set(manifest) != _FIELDS
+        or type(manifest["api"]) is not int
+        or manifest["api"] != 2
+    ):
         raise ValueError("expected a data-only PhotoMind API 2 manifest")
     key, version = manifest["id"], manifest["version"]
     if (
@@ -58,7 +63,10 @@ def read(path):
         data = stream.read(_LIMIT + 1)
     if len(data) > _LIMIT:
         raise ValueError("package exceeds 256 KiB")
-    outer = json.loads(data.decode("utf8"), object_pairs_hook=_unique)
+    try:
+        outer = json.loads(data.decode("utf8"), object_pairs_hook=_unique)
+    except RecursionError as error:
+        raise ValueError("package nesting too deep") from error
     body = outer.get("package") if isinstance(outer, dict) else None
     if not isinstance(body, dict) or len(outer) != 1 or set(body) != {"manifest", "techniques"}:
         raise ValueError("expected a data-only technique pack, without scripts or permissions")

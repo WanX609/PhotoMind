@@ -90,7 +90,7 @@
   await measure('home')
   log.viewport=[innerWidth,innerHeight,devicePixelRatio]
   log.initialAssets=performance.getEntriesByType('resource').map(r=>r.name.split('/').slice(-2).join('/'))
-  assert(!log.initialAssets.some(s=>/replay|art\.webp|tools\.js/.test(s))&&!log.home.worker,'non-lazy home')
+  assert(!log.initialAssets.some(s=>/replay|art\.webp|tools\.js|plugin-manager|live-views|view-worker|\.pmpack/.test(s))&&!log.home.worker,'non-lazy home')
   await capture('home')
   assert($('[data-act=toolShelf]'),'tool shelf visible on home')
   act('settings')

@@ -121,6 +121,8 @@ def test_headless_rejects_executable_and_invalid_packs(tmp_path):
         b" " * (256 * 1024 + 1),
         script.read_bytes(),
         valid.replace(b'"api":2', b'"api":1,"api":2'),
+        valid.replace(b'"api":2', b'"api":2.0'),
+        b"[" * 5000 + b"]" * 5000,
         json.dumps({"package": {**body, "worker": "throw Error()"}}).encode(),
         valid.replace(b'"stroke"', b'"use"'),
         valid.replace(b'"stroke"', b'"save"'),

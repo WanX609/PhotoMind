@@ -13,7 +13,7 @@ function render(state) {
   }
   if (showStop) {
     actions.push({ command: 'live.stop', label: live.stopping ? '正在停止…' : '停止绘画',
-      disabled: live.stopping, icon: 'stop' })
+      title: '请求当前 Agent 交回最近的保存版', disabled: live.stopping, icon: 'stop' })
   }
   if (ready) {
     actions.push({ command: 'project.open', label: '接手编辑', primary: true, replace: true })
@@ -28,6 +28,9 @@ function render(state) {
     layout: 'editor',
     transport: false,
     badge: ready ? '' : '已锁定',
+    hint: behind ? '正在同步笔触，追上保存进度后可以接手' :
+      live.connected ? 'Agent 仍在绘画。可以缩放、平移或从最近保存的版本创建副本' :
+      recover ? '连接已中断，可以从最近保存的版本恢复副本' : '等待同步保存版',
     actions,
     panel: {
       title: '图层',

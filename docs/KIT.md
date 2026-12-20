@@ -63,6 +63,26 @@ MCP 仍用现有工具。以下三步可跨会话。
 
 `@参数` 必须占据整个值。每个文件最多 128 KiB，包含 1 到 64 个绘画动作（含 overpaint）。不执行代码，不支持嵌套、外部笔刷文件和依赖预览的 frame。实际笔刷参数和坐标在试画或执行时校验。只有 SDK 可显式传 `overwrite=True`。需要数学运算和循环时，使用下面的本地 Python Kit。
 
+## 跨工作区分享工具
+
+把上面的 `fog` 打成一个可以单独交付的工具包。CLI 在存有 `techniques/fog.json` 的工作区运行前两行，最后一行在收到同一份包的新工作区运行。
+
+```powershell
+photomind technique fog --pack atelier.fog.pmpack --pack-version 1.0.0
+photomind reference pack:atelier.fog.pmpack
+photomind technique fog --from-pack atelier.fog.pmpack
+```
+
+| 操作 | Python，`book = TechniqueBook(".")` | 现有 MCP 工具的参数 |
+| --- | --- | --- |
+| 打包 | `book.pack("atelier.fog.pmpack", ["fog"])` | `create` 传 `{"project":"atelier.fog.pmpack","actions":{"techniques":["fog"]}}` |
+| 看清单 | `book.inspect_pack("atelier.fog.pmpack")` | `painting_reference` 传 `{"topics":["pack:atelier.fog.pmpack"]}` |
+| 选一项另存 | `book.install_from_pack("atelier.fog.pmpack", "fog", as_name="mist")` | `create` 传 `{"project":"techniques/mist.json","actions":{"from":{"pack":"atelier.fog.pmpack","name":"fog"}}}` |
+
+文件名去掉后缀就是插件编号，例如 `atelier.fog`。包和目标工具均不覆盖同名文件。通过桌面「设置 → 插件」安装并启用后，打开「工具库」可直接试画。若希望卸载插件后仍能复用原技法，请先另存一份。已采用的笔迹独立存在于工程中。
+
+无头 SDK 只读取明确指定的纯画法包，不加载桌面脚本和已安装插件清单。需要查用法时才在 `painting_reference` 中请求 `techniques`，默认工具清单不变。详见[插件接口](../plugins/API.md)。
+
 ## 把技法存成 Python 工具
 
 已有很多技法时先用 `kit.names()` 看短名。可用 `kit.catalog("树 pine", limit=3)` 只读几条相关签名和说明，`kit.describe("spruce")` 查详情。搜索按空格拆词，不分大小写，匹配函数名或文档字符串中的任一子串，名字匹配优先。未使用语义模型或外部索引。显式导入可信的 Python 模块后才能查询。工程不会自动加载这些模块。

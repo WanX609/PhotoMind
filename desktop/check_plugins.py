@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import argparse
+import hashlib
 import json
 import time
+from pathlib import Path
 
 from check_runtime import APP, ROOT, isolated_run, window
 
@@ -45,11 +48,22 @@ def fixtures(root):
         write(label, {"package": {"manifest": manifest, "worker": worker}})
 
     write("counter", {"package": counter})
-    write("tampered", package.read_bytes().replace(b"2.0.0", b"2.0.1"))
+    write("moved", {**legacy[1]["pack"], "version": "1.1.0"})
+    write("tampered", package.read_bytes().replace(b"function render(", b"function changed("))
     write("junk", b"{")
     write("oversize", b" " * (256 * 1024 + 1))
     write("duplicate", b'{"api":1,"api":2}')
     write("legacy", legacy[0]["pack"])
+    status(
+        "observer",
+        "1.0.0",
+        """function render({frame}){
+          if ('layers' in frame) throw Error()
+          return {layout:'editor',transport:false,badge:'',actions:[],panel:{title:'观察',rows:[]}}
+        }""",
+        id="example.observer",
+        view="live.workspace",
+    )
     status("unknown", "1.1.0", counter["worker"], api=3)
     status("forbidden", "1.1.0", counter["worker"], permissions=["live.read", "live.stop"])
     status(
@@ -84,10 +98,40 @@ def fixtures(root):
     return package
 
 
+def upgrade_test(previous, candidate):
+    # One unchanged app, two real signed packages. The private key is never
+    # needed to verify an update. Only the approved catalog is replaced.
+    binaries = [APP / file for file in ("PhotoMind.exe", "PhotoMind.dll", "www/live-views.js")]
+
+    def fingerprint():
+        return [hashlib.sha256(p.read_bytes()).digest() for p in binaries]
+
+    unchanged = fingerprint()
+    with isolated_run(plugins=True) as root:
+        pack = root / "catalog/photomind.collaboration.pmpack"
+        pack.write_bytes(previous.read_bytes())
+        before = window(LIVE=1, PLUGINS=4)
+        pack.write_bytes(candidate.read_bytes())
+        after = window(LIVE=1, PLUGINS=5)
+        assert before["hint"] == after["restored"] != after["hint"]
+        assert before["version"] != after["version"]
+        assert unchanged == fingerprint()
+        print("Signed upgrade and rollback, unchanged host:", before["version"], after["version"])
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--previous", type=Path, help="verify an earlier signed view without hints")
+    parser.add_argument("--package", type=Path, help="also exercise an independently staged feed")
+    args = parser.parse_args()
+    candidate = args.package or ROOT / "plugins/photomind.collaboration.pmpack"
+    if args.previous:
+        upgrade_test(args.previous, candidate)
     assert not (APP / "www/collaboration.js").exists()
     assert not list(APP.rglob("*.pmpack"))
     with isolated_run(plugins=True) as root:
+        if args.package:
+            (root / "catalog/photomind.collaboration.pmpack").write_bytes(candidate.read_bytes())
         signed = fixtures(root)
         original = signed.read_bytes()
         old_index = (root / "plugins.json").read_bytes()
