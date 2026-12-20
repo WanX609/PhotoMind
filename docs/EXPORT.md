@@ -24,6 +24,8 @@ PSD 默认使用 16 位线性 sRGB。在 Photoshop 中保留嵌入的 `PhotoMind
 
 默认输出到工程旁的「导出」目录，重名自动编号。要集中管理成品，在「设置 → 保存与导出 → 导出位置」中选择「固定文件夹」。Windows 桌面、CLI 和 Python 共用此选择。手动指定的路径优先，受限工作区内的 MCP 仍在工程旁导出。
 
+导出平面图像时可指定像素宽高，例如 `impasto export scene.photomind cover.png --output-size 1200 800`。Python 的 `doc.export_info`、`doc.export` 与 MCP 的 `preflight`、`export` 对应 `output_size=[1200, 800]`。尺寸只应用于导出结果，保持原比例时请传入等比尺寸。
+
 Python 可用 `doc.export(format="png")`、`doc.export(format="mp4")` 或 `doc.deliver()`，也可以继续传入完整输出路径。
 
 桌面版在「导出 → 交付 Photoshop」选一个存放位置。程序新建同名文件夹，重名时自动加序号。里面有同一版的分层 PSD、用来核色的 PNG 和可继续改稿的 `.photomind`。交付不会切换正在编辑的工程，也不会替你保存对原工程的修改。原生工程含历史版本，发给外部人员前请确认是否要分享这些内容。
@@ -38,18 +40,22 @@ SDK 使用 `doc.deliver("Lotus", revision=doc.version)`。MCP 在 `export` 中�
 
 打开有至少两个回放步骤的工程，选「导出 → 绘画过程视频…」。在实时观看页先点「打开保存版」。导出锁定开始时的版本，之后可以继续改稿。视频只含画面，不录界面、指令或声音。**历史中曾出现而后来覆盖的画面也可能出现在视频里**，分享前请先看一遍。
 
-- 默认「创作原时长」按当前分支从第一笔到最后一笔的时间确定片长，思考时间计入总长，所有动作按原顺序均匀分布，不额外停留。按 30 帧/秒取最近帧。计时缺失、倒退、片长不足两帧或超过一小时时，默认改用 30 秒。
+- 「倍速」以当前分支第一笔到最后一笔的用时为基准，默认「原速」。思考时间计入总长，所有动作按原顺序均匀分布，不额外停留。选 2× 就把 12 分钟的创作压缩到 6 分钟。每个选项旁会显示片长。成功导出后会记住设置，快速导出沿用倍速，并按当前工程重新计算片长。
+- 按 30 帧/秒取最近帧，至少保留首尾两帧。原始计时缺失、倒退、短于两帧，或原速超过一小时时，默认选用定长 30 秒。缺少计时时可按 30 秒估算倍速。长工程可选择加速到一小时以内的倍速。
 - 也可选 15、30、60 秒或完整回放。定长和创作原时长会将密集笔触合在一帧。完整回放每步一帧，无法拆开的旧记录和复合编辑各占一步。定长与完整回放在片尾展示成稿 2 秒。
 - 输出为 MP4（H.264、BT.709、YUV 4:2:0）。按画布方向适配 720p、1080p 或 4K 的边界，方形和竖构图也保留，界面显示实际像素。原尺寸选项的上限是横向 3840 × 2160 或竖向 2160 × 3840，奇数边补齐到偶数。历史画布尺寸变化时居中适配。透明区域默认白底，可改颜色。
 - 本机需安装带 `libx264` 的 [FFmpeg](https://ffmpeg.org/download.html)，将可执行文件目录加入 `PATH` 后重启 PhotoMind。Windows 也会查找 `%LOCALAPPDATA%\ffmpeg\bin`。没有编码器时仍可保存工程、回放和导出图片。视频先在目标目录写临时文件，完成后才替换目标。可用进度条旁的「取消」终止。
 
 ```powershell
-impasto preflight scene.photomind mp4
+impasto preflight scene.photomind mp4 --speed 2 --resolution 720
 impasto export scene.photomind process.mp4 --resolution 1080
+impasto export scene.photomind preview.mp4 --speed 2 --resolution 720
 impasto export scene.photomind all.mp4 --duration 0 --resolution 0 --background "#202020"
 ```
 
-Python 可用 `doc.export("process.mp4", resolution=1080)`。省略时长时使用与桌面端相同的默认策略。指定 duration 可选 1 到 3600 整秒，短于 8 秒时片尾最多占四分之一。`duration=0` 为完整回放，`resolution=0` 为原尺寸（最高 4K）。通过 `revision` 选择截止版本。MCP 复用 `export`，输出名以 `.mp4` 结尾即可使用 相同的默认时长和 1080p 分辨率。
+预检可用 `doc.export_info("mp4", speed=2, resolution=720)`，返回实际尺寸 `size`、总帧数 `frames` 和用于绘制的帧数 `motionFrames`。先看 `ready` 与 `issues`。预检不生成视频。
+
+Python 可用 `doc.export("process.mp4", speed=2, resolution=1080)`。CLI、Python 和 MCP 的 `export` 共用相同参数。倍速 `speed` 为 0.25 到 64 的数值，与固定时长 `duration` 二选一。都省略时采用上述默认策略。`duration` 可选 1 到 3600 整秒，短于 8 秒时片尾最多占四分之一。`duration=0` 为完整回放，`resolution=0` 为原尺寸（最高 4K）。通过 `revision` 选择截止版本。无需打开桌面窗口。
 
 ## 单文件导出
 

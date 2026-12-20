@@ -1,5 +1,6 @@
 """History, desktop and SDK must all describe the same MP4, with no screen capture."""
 
+import asyncio
 import json
 import subprocess
 import threading
@@ -59,6 +60,119 @@ def test_elapsed_evenly_distributes_bursts(tmp_path, monkeypatch):
     frames = decode(out, doc.size)
     assert len(frames) == 75
     assert list(frames[:, 12, 12].argmax(axis=1)) == [0] * 25 + [1] * 25 + [2] * 25
+
+
+@codec
+@pytest.mark.parametrize(("speed", "expected"), [(0.5, 150), (1.25, 60), (2, 38), (64, 2)])
+def test_speed_uses_elapsed_time_and_keeps_both_endpoints(tmp_path, monkeypatch, speed, expected):
+    times = iter([1_000_000_000, 1_000_001_000, 3_500_000_000])
+    monkeypatch.setattr(document, "time", SimpleNamespace(time_ns=lambda: next(times)))
+    doc = painting()
+    out = tmp_path / "speed.mp4"
+    plan = doc.export_info("mp4", speed=speed, resolution=0)
+    assert plan["frames"] == plan["motionFrames"] == expected
+    assert plan["size"] == doc.size
+    assert doc.export(out, speed=speed, resolution=0)["frames"] == expected
+    frames = decode(out, doc.size)
+    assert len(frames) == expected
+    assert frames[0, 12, 12].argmax() == 0 and frames[-1, 12, 12].argmax() == 2
+    if expected % 3 == 0:
+        assert list(frames[:, 12, 12].argmax(axis=1)) == [
+            i for i in range(3) for _ in range(expected // 3)
+        ]
+
+
+@codec
+def test_slow_motion_rounds_after_scaling(tmp_path, monkeypatch):
+    times = iter([1_000_000_000, 1_000_001_000, 1_080_000_000])
+    monkeypatch.setattr(document, "time", SimpleNamespace(time_ns=lambda: next(times)))
+    doc = painting()
+    # 80 ms = 2.4 frames at 1x. Rounding before scaling would give 8 frames.
+    assert doc.export_info("mp4", speed=0.25)["frames"] == 10
+    assert doc.export(tmp_path / "slow.mp4", speed=0.25, resolution=0)["frames"] == 10
+
+
+@codec
+def test_cli_and_mcp_export_same_multiplier(tmp_path, monkeypatch):
+    pytest.importorskip("mcp")
+    from impasto.mcp_server import build
+
+    name = "scene.photomind"
+    with monkeypatch.context() as ctx:
+        ctx.setattr(document, "time", SimpleNamespace(time_ns=lambda: 1_000_000_000))
+        doc = painting()
+    doc.save(tmp_path / name)
+    out = tmp_path / "cli.mp4"
+    args = vars(
+        parser().parse_args(
+            ["export", str(tmp_path / name), str(out), "--speed", "4", "--resolution", "0"]
+        )
+    )
+    assert invoke(args.pop("command"), args)["frames"] == 225
+    pre = vars(
+        parser().parse_args(
+            ["preflight", str(tmp_path / name), "mp4", "--speed", "4", "--resolution", "0"]
+        )
+    )
+    assert invoke(pre.pop("command"), pre)["frames"] == 225
+    full = build(tmp_path, full=True)
+    _, plan = asyncio.run(
+        full.call_tool("preflight", {"project": name, "format": "mp4", "speed": 4, "resolution": 0})
+    )
+    assert plan["frames"] == 225 and list(plan["size"]) == list(doc.size)
+    app = build(tmp_path)
+    _, result = asyncio.run(
+        app.call_tool("export", {"project": name, "output": "mcp.mp4", "speed": 4, "resolution": 0})
+    )
+    assert result["frames"] == len(decode(tmp_path / "mcp.mp4", doc.size)) == 225
+    assert list(result["size"]) == list(doc.size)
+    with pytest.raises(ValueError, match="MP4"):
+        doc.export(tmp_path / "not.png", speed=2)
+    with pytest.raises(ValueError):
+        Workspace(tmp_path).export(name, "bundle", bundle=True, speed=2)
+
+
+def test_cli_and_mcp_can_export_resized_flat_images_without_changing_project(tmp_path):
+    pytest.importorskip("mcp")
+    from impasto.mcp_server import build
+
+    doc = painting()
+    project = tmp_path / "size.photomind"
+    doc.save(project)
+    for verb, target in (("preflight", "png"), ("export", str(tmp_path / "small.png"))):
+        options = vars(
+            parser().parse_args([verb, str(project), target, "--output-size", "40", "30"])
+        )
+        assert invoke(options.pop("command"), options)["size"] == (40, 30)
+    with Image.open(tmp_path / "small.png") as image:
+        assert image.size == (40, 30)
+    app = build(tmp_path)
+    _, result = asyncio.run(
+        app.call_tool(
+            "export", {"project": project.name, "output": "cover.png", "output_size": [32, 24]}
+        )
+    )
+    assert list(result["size"]) == [32, 24]
+    assert Canvas.open(project).size == (64, 48)
+    with pytest.raises(ValueError):
+        doc.export_info("psd", output_size=(40, 30))
+    with pytest.raises(ValueError):
+        doc.export_info("mp4", output_size=(40, 30))
+    with pytest.raises(ValueError):
+        doc.export_info("png", speed=2)
+    with pytest.raises(ValueError):
+        Workspace(tmp_path).export(project.name, "bundle", bundle=True, output_size=(40, 30))
+
+
+@codec
+def test_speed_can_compress_a_long_session(tmp_path, monkeypatch):
+    times = iter([1_000_000_000, 1_000_001_000, 7_201_000_000_000])
+    monkeypatch.setattr(document, "time", SimpleNamespace(time_ns=lambda: next(times)))
+    movie = video.Movie(painting())
+    assert movie.info()["creationFrames"] is None
+    assert movie.timing(None, 4) == (54000, 54000)
+    with pytest.raises(ValueError, match="1 hour"):
+        movie.encode(tmp_path / "too-long.mp4", speed=1)
 
 
 @codec
@@ -209,6 +323,12 @@ def test_cli_export_limits_and_cancel_preserve_previous_file(tmp_path):
         {"layer": doc.active},
         {"duration": -1},
         {"duration": True},
+        {"speed": True},
+        {"speed": 0},
+        {"speed": float("nan")},
+        {"speed": 65},
+        {"speed": 2, "duration": 0},
+        {"speed": 1, "duration": 5},
         {"resolution": 480},
         {"background": "#00000000"},
         {"psd_depth": 16},

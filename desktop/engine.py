@@ -598,6 +598,7 @@ class VideoJob:
             result = movie.encode(
                 path,
                 duration=body.get("duration"),
+                speed=body.get("speed"),
                 resolution=body["resolution"],
                 background=body.get("background"),
                 overwrite=not body.get("quick", False),
@@ -1146,7 +1147,16 @@ class Studio:
                 raise ValueError("已有视频正在导出")
             movie = Movie(s.doc)
             if cmd == "videoInfo":
-                return movie.info()
+                rates = (1, 0.25, 0.5, 0.75, 1.25, 1.5, 2, 3, 4, 8, 16, 32, 64)
+                return {
+                    **movie.info(),
+                    "speeds": [
+                        [rate, frames]
+                        for rate in rates
+                        if (frames := movie.speed_frames(rate)) is not None
+                    ],
+                    "fullFrames": movie.timing(0, None)[0],
+                }
             if not path or Path(path).suffix.lower() != ".mp4":
                 raise ValueError("请选择 MP4 文件")
             self.video = VideoJob(key, movie, path, body)

@@ -542,6 +542,10 @@ def build(root, *, full=False):
         background: str | None = None,
         proof: bool = False,
         psd_depth: Literal[8, 16] | None = None,
+        speed: float | None = None,
+        duration: int | None = None,
+        resolution: int | None = None,
+        output_size: tuple[int, int] | None = None,
     ) -> dict[str, Any]:
         """Check export support and any affected layers or lost features without writing files."""
         return files.preflight(
@@ -553,6 +557,10 @@ def build(root, *, full=False):
             background=background,
             proof=proof,
             psd_depth=psd_depth,
+            speed=speed,
+            duration=duration,
+            resolution=resolution,
+            output_size=output_size,
         )
 
     @expose(annotations=write)
@@ -569,8 +577,12 @@ def build(root, *, full=False):
         proof: bool = False,
         psd_depth: Literal[8, 16] | None = None,
         format: str | None = None,
+        speed: float | None = None,
+        duration: int | None = None,
+        resolution: int | None = None,
+        output_size: tuple[int, int] | None = None,
     ) -> dict[str, Any]:
-        """Write PNG/WebP/JPEG/TIFF/PSD/ORA or 30s MP4. Omit output to file by format (default png) beside the project. Bundle: PSD + PNG + project. PSD defaults to 16-bit linear RGB."""
+        """PNG/WebP/JPEG/TIFF (optional output_size [w,h]), PSD/ORA/MP4. Omit output for automatic path. Bundle: PSD + PNG + project. MP4: speed (0.25–64× elapsed) or duration (seconds, 0=all steps), resolution 0/720/1080/2160."""
         return files.export(
             project,
             output,
@@ -584,6 +596,10 @@ def build(root, *, full=False):
             bundle=bundle,
             proof=proof,
             psd_depth=psd_depth,
+            speed=speed,
+            duration=duration,
+            resolution=resolution,
+            output_size=output_size,
         )
 
     return app

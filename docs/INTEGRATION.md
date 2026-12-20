@@ -182,7 +182,8 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 | 写入一次修订 | `apply FILE --base REV --input request.json` | `apply` |
 | 查看历史、撤销、重做、恢复 | `history FILE`，`undo FILE --base REV`，`redo FILE --base REV`，`restore FILE OLD --base REV` | `history`，`navigate` |
 | 预检和交付 | `preflight FILE psd`，`export FILE OUT.psd` | `preflight`，`export` |
-| [绘画过程视频](EXPORT.md#绘画过程视频) | `export FILE OUT.mp4 --duration 30 --resolution 1080` | `export` 的 `output` 指定 `.mp4` |
+| 指定平面图像尺寸 | `export FILE cover.png --output-size 1200 800` | `export` 和 `preflight` 可传 `output_size=[1200, 800]` |
+| [绘画过程视频](EXPORT.md#绘画过程视频) | `export FILE OUT.mp4 --speed 2 --resolution 1080` | `preflight` 可先查询帧数，`export` 指定 `format="mp4"`，可传 `speed` 或 `duration` 以及 `resolution` |
 
 `impasto 命令 --help` 列出各参数。正常结果以 UTF-8 JSON 输出，命令行解析错误退出码为 2，修订或覆盖冲突为 3，其他运行错误为 1，运行错误写入 stderr。`apply` 还支持 `--json` 和直接从标准输入读取 UTF-8 JSON。Windows PowerShell 5 管道可能转换非 ASCII 字符，中文优先使用 UTF-8 文件和 `--input`。
 

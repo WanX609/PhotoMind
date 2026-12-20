@@ -265,23 +265,36 @@ def parser():
                 help="omit output to use the PhotoMind export location (default: png)",
             )
             out.add_argument(
-                "--duration",
-                type=int,
-                help="MP4 seconds, default elapsed drawing time (fallback 30). 0 = one frame per step",
-            )
-            out.add_argument(
-                "--resolution",
-                type=int,
-                choices=(0, 720, 1080, 2160),
-                help="MP4 resolution, default 1080. 0 = original up to 4K",
-            )
-            out.add_argument(
                 "--bundle",
                 action="store_true",
                 help="output a new folder with PSD, PNG and project",
             )
             out.add_argument("--overwrite", action="store_true")
             out.add_argument("--quality", type=int, default=95, help="JPEG quality")
+        timing = out.add_mutually_exclusive_group()
+        timing.add_argument(
+            "--duration",
+            type=int,
+            help="MP4 seconds, default elapsed drawing time (fallback 30). 0 = one frame per step",
+        )
+        timing.add_argument(
+            "--speed",
+            type=float,
+            help="MP4 multiplier (0.25–64) for evenly spaced strokes over the drawing time",
+        )
+        out.add_argument(
+            "--resolution",
+            type=int,
+            choices=(0, 720, 1080, 2160),
+            help="MP4 resolution, default 1080. 0 = original up to 4K",
+        )
+        out.add_argument(
+            "--output-size",
+            type=int,
+            nargs=2,
+            metavar=("WIDTH", "HEIGHT"),
+            help="size in pixels for PNG, JPEG, WebP or TIFF, without resizing the project",
+        )
         out.add_argument(
             "--proof",
             action="store_true",

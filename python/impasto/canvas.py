@@ -1076,11 +1076,28 @@ class Canvas(Drawing):
         background=None,
         proof=False,
         psd_depth=None,
+        duration=None,
+        speed=None,
+        resolution=None,
+        output_size=None,
     ):
         """List retained features, rasterization and any required layer merges before export."""
         from .exporting import preflight
 
-        return preflight(self, format, revision, layer, policy, background, proof, psd_depth)
+        return preflight(
+            self,
+            format,
+            revision,
+            layer,
+            policy,
+            background,
+            proof,
+            psd_depth,
+            duration=duration,
+            speed=speed,
+            resolution=resolution,
+            output_size=output_size,
+        )
 
     def export(
         self,
@@ -1096,10 +1113,11 @@ class Canvas(Drawing):
         psd_depth=None,
         overwrite=True,
         duration=None,
+        speed=None,
         resolution=None,
         output_size=None,
     ):
-        """Export a committed revision. output_size=(w,h) resamples only a flattened delivery."""
+        """Export a revision. MP4: choose speed or duration. output_size resamples a flat image."""
         from .exporting import export
 
         automatic = path is None
@@ -1122,6 +1140,7 @@ class Canvas(Drawing):
             psd_depth=psd_depth,
             overwrite=overwrite,
             duration=duration,
+            speed=speed,
             resolution=resolution,
             output_size=output_size,
         )
