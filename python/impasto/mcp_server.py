@@ -119,7 +119,7 @@ def build(root, *, full=False):
 
     @expose(annotations=read)
     def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
-        """Ask by op/brush name, actions, trials, revisions, techniques, guides, guide:oil."""
+        """Op/brush name, brush_groups, brushes:line, actions, trials, revisions, techniques:word, pens:word, guides, guide:oil."""
         return (
             reference(*(topics or []), root=files.root) if topics or full else compact_reference()
         )
@@ -143,9 +143,11 @@ def build(root, *, full=False):
         )
 
     @expose(annotations=read)
-    def info(project: str, tags: bool = False, recent: int = 0) -> dict[str, Any]:
-        """Revision, size, layers. tags for IDs, recent for 0..32 revisions."""
-        return files.info(project, tags=tags, recent=recent)
+    def info(
+        project: str, tags: bool = False, recent: int = 0, brushes: bool = False
+    ) -> dict[str, Any]:
+        """Revision, size, layers. tags for IDs, recent for 0..32 revisions, brushes for top six used here."""
+        return files.info(project, tags=tags, recent=recent, brushes=brushes)
 
     @expose(annotations=read, structured_output=False)
     def preview(
@@ -218,7 +220,7 @@ def build(root, *, full=False):
     @expose(annotations=read, structured_output=False)
     def try_brushes(project: str, recipe: dict[str, Any], base: str | None = None):
         """Compare on independent drafts. recipe takes path, color, size, brushes (1..6
-        names or objects with brush and settings), optional box, max_side, layer, seed."""
+        names, brush settings or pens:word results), optional box, max_side, layer, seed."""
         metadata, png = files.try_brushes(project, recipe, base=base)
         return [_json(metadata), Image(data=png, format="png")]
 

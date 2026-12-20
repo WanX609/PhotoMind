@@ -6,6 +6,36 @@
 
 在桌面里发起 Codex 创作时，工作目录按工程身份和路径隔离。Agent 在这个目录用 `TechniqueBook(".")` 保存的画法，会显示在当前工程工具库的「本工程的 Agent」下。可试画、导出，或另存到个人工具。反过来，用户也可以把某一项个人工具另存到「本工程的 Agent」，再让 Agent 用 `TechniqueBook(".").catalog()` 发现并复用。只收录经过校验的技法文件，脚本不会加入工具库。
 
+## Agent 选笔与试画
+
+新画先查 `impasto reference brush_groups`。铺色 `paint`、线条 `line`、肌理 `texture`、水彩与罩染 `wash`、厚涂 `impasto`、混色 `blend`、擦除 `erase` 各列一组。只查一组可用 `impasto reference brushes:line`。MCP 的 `painting_reference` 接受相同主题。原来的 `brushes` 仍返回完整名称列表，每支只出现一次。Python 可从 `impasto.brush` 导入 `preset_groups` 或 `preset_names`。
+
+续画时用 `impasto info 画稿.photomind --brushes`、MCP 的 `info(project=..., brushes=True)` 或 Python 的 `doc.brush_usage()`，按当前版本留存的笔触数列出前六种设置，包含隐藏图层。统计忽略透明度、颜色和笔径，保留笔尖、纹理和其他笔刷参数。返回的 `count` 是笔触数，复合画法可能产生多笔。仅在设置能唯一匹配时给出 `preset`，其余返回 `null`。用样本 `id` 查看实际笔触或提取画笔。未要求统计时不扫描笔触，切换画稿不会改变全局顺序。
+
+- 按需搜索工程画法用 `techniques:薄油`。先匹配完整名称，再优先覆盖全部关键词，覆盖相同时优先名称命中。关键词以空格分隔。超过 12 个参数时只报数量，按 `details` 取完整定义。Python 的 `book.catalog()` 默认仍返回最多 12 条完整摘要。
+- 只找能直接试笔的画法用 `pens:金边`。只返回能绑定路径、颜色、笔径且其他参数都有默认值的单层画笔。相同版本的别名只留排名最前的一个。仍可用 `techniques` 找出所有别名或需要更多输入的画法。
+- 两种查询在 CLI 和 MCP 每页最多 5 条。把 `next` 原样用作下一次查询主题。翻页期间修改了文件时从第一页重新查。查找按需读取当前文件，未命中可能扫描全目录。
+- 把 `pens` 的 `found` 直接放入 `preview` 的 `actions=[{"op":"try_brushes","brushes":…,"path":[[16,24],[96,42]],"color":"white","size":12}]` 并传当前工程版本。可混入内置笔刷，总数最多 6 支。各笔使用独立草稿。内置笔使用试笔的 seed，自制笔保留自身的种子设置。CLI 用 `try-brushes` 的 `--recipe`，去掉 `op`。文件版本改变时重新查询。
+- 采用自制笔时，按返回的 `controls` 映射参数，用 `op=use` 传入画法名、版本和参数。在相同画布、图层和选区下复现。所有笔刷仍需在实际试画时验证参数和路径。
+
+以下示例使用已导入的「鎏金勾线」，把内置笔和自制笔画在相同位置。只生成对比图，不改原稿。
+
+```python
+from impasto import Canvas, TechniqueBook
+
+book = TechniqueBook(".")
+pens = book.catalog("金边", pens=True, limit=5)
+doc = Canvas(160, 96)
+doc.fill("navy")
+sheet = doc.try_brushes([[16, 24], [76, 61], [140, 42]], "#428fa1", 18,
+                        ["ink", *pens], book=book)
+sheet.save("pens.png")
+```
+
+历史频率只用于离线分析。用 `python benchmarks/brush_usage.py --study 成稿.photomind 脚本目录` 指定样本，可重复传入 `--study`。每幅画等权，每幅只选一份成稿。脚本只读工程和脚本中的字面量，不执行画稿脚本。检索耗时另用 `python benchmarks/technique_discovery.py` 复测。
+
+## 把 Python 画法发布为工具
+
 发布者可以从一个可信的 Python 函数开始。下面的例子在主笔旁沿原路径再画一道高光。
 
 ```python
@@ -50,7 +80,7 @@ ids = book.use(c, "薄油", {"focus":[160,80,340,230]})
 MCP 仍用现有工具。以下三步可跨会话。
 
 1. 向 `create` 传 `{"project":"techniques/fog.json","actions":{"description":"雾线","defaults":{"ink":"#eeeedd"},"actions":[{"op":"stroke","size":24,"opacity":0.3,"color":"@ink","path":"@path"}]}}`。没有说明和默认值时，`actions` 直接传动作数组即可。不填宽高，同名创建失败。
-2. `painting_reference` 按需查询 `techniques`（示例和前 12 条摘要）、`techniques:雾`（搜索）或 `technique:fog`（读取完整定义）。CLI 可用 `impasto technique fog --input 画法.json` 保存动作数组或带 actions 的对象，用 `impasto reference techniques:雾` 搜索。CLI 的工作区是当前目录，MCP 用启动时指定的根目录。
+2. `painting_reference` 按需查询 `techniques`（示例和前 5 条摘要）、`techniques:雾`（搜索）或 `technique:fog`（读取完整定义）。CLI 可用 `impasto technique fog --input 画法.json` 保存动作数组或带 actions 的对象，用 `impasto reference techniques:雾` 搜索。CLI 的工作区是当前目录，MCP 用启动时指定的根目录。
 3. 把 `{"op":"use","name":"fog","params":{"path":[[40,30],[220,60]]},"as":"fog1"}` 放入 `preview` 试画或 `apply` 提交。可选 `revision` 是技法摘要中的指纹，避免文件变化后误用。同批可以用 `$fog1` 给整组笔迹打标签，支持一次撤销。
 
 如果眼前已经有一笔想复用，SDK 可以直接用 `book.capture("foam", c, mark)`。MCP 调 `create` 即可，不用先读出笔刷参数。

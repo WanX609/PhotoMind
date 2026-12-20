@@ -19,6 +19,42 @@ GLOW = {
 PARAMS = {"path": [[10, 14], [40, 25]]}
 
 
+def test_reference_pages_prioritize_exact_names_and_preserve_query(tmp_path):
+    book = TechniqueBook(tmp_path)
+    names = [f"a{i:02}glow" for i in range(14)]
+    for name in [*names, "glow", "other"]:
+        book.save(name, **GLOW)
+    assert len(book.catalog()) == 12
+    topic = "techniques:GLOW"
+    seen = []
+    for _ in range(3):
+        result = reference(topic, root=tmp_path)[topic]
+        assert len(result["found"]) == 5
+        seen.extend(row["name"] for row in result["found"])
+        topic = result.get("next")
+    assert topic is None
+    assert seen == ["glow", *names]
+    first = reference("techniques", root=tmp_path)["techniques"]
+    second = reference(first["next"], root=tmp_path)[first["next"]]
+    assert "create" in first and "create" not in second
+    assert second["found"] == book.catalog(offset=5, limit=5)
+
+
+def test_cli_technique_next_is_a_topic_and_stays_local(tmp_path, monkeypatch, capsys):
+    book = TechniqueBook(tmp_path)
+    for i in range(6):
+        book.save(f"水光{i}", **GLOW)
+    monkeypatch.chdir(tmp_path)
+    topic = "techniques:水光"
+    assert main(["reference", topic]) == 0
+    more = json.loads(capsys.readouterr().out)[topic]["next"]
+    assert main(["reference", more]) == 0
+    last = json.loads(capsys.readouterr().out)[more]
+    assert last == {"found": [book.describe("水光5")]}
+    (tmp_path / "other").mkdir()
+    assert reference(more, root=tmp_path / "other")[more] == {"found": []}
+
+
 def test_save_discover_edit_delete_file_does_not_break_art(tmp_path):
     book = TechniqueBook(tmp_path)
     saved = book.save("灯光", **GLOW)
@@ -154,7 +190,16 @@ def test_mcp_round_trip_scoped_to_root(tmp_path):
             "create", project="test.impasto", width=100, height=60, actions=[guide["use"]]
         )
         assert len(obj["results"][0]) == 1
-        assert "mist" not in json.dumps(await call("painting_reference"))
+        initial = await call("painting_reference")
+        book = TechniqueBook(tmp_path)
+        for i in range(5):
+            book.save(f"fog{i}", **GLOW)
+        assert initial == await call("painting_reference")
+        assert "mist" not in json.dumps(initial)
+        first = (await call("painting_reference", topics=["techniques:fog"]))["techniques:fog"]
+        more = first["next"]
+        assert (await call("painting_reference", topics=[more]))[more] == {"found": [saved]}
+        assert len(await app.list_tools()) == 8
 
     asyncio.run(run())
 
