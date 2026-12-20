@@ -96,6 +96,13 @@ internal sealed partial class MainForm
             File.WriteAllText(path,body);
             return Wire.Success(true);
         }
+        if (phase is "nested" or "nested-auto" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
+        {
+            string folder=Directory.CreateDirectory(Path.Combine(ProjectsRoot,"历史作品","画师","系列","第一卷")).FullName;
+            File.Copy(Path.Combine(workspace,"重新定位.photomind"),
+                Path.Combine(folder,phase=="nested"?"深层旧稿.impasto":"深层新稿.photomind"));
+            return Wire.Success(true);
+        }
         if (phase=="disconnect" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
         {
             File.Move(Path.Combine(workspace,"移走测试.photomind"),Path.Combine(workspace,"重新定位.photomind"));

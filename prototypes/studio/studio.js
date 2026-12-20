@@ -361,7 +361,8 @@ function renderGallery(reset=false){
  ${s.thumb?`<img loading="lazy" decoding="async" src="${s.thumb}" alt="">`:'<div class="checker blankThumb"></div>'}
  <span class="detail">${directory&&s.pinned?icon('pin',14):''}<span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small class="dimensions">${s.missing?'重新定位…':s.size.join(' × ')}</small></span></button>${desktop&&s.path?'<button class="entryMenu" aria-label="工程选项" title="工程选项">⋯</button>':''}</div>`).join('')}</div>`
  const empty=`<div class="emptyProjects">${query?'没有匹配的工程':'还没有工程'}${directory?'':'<button data-act="open">打开工程…</button>'}</div>`
- const bar=directory?`<b>${rows.length} 个工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}`:
+ const missing=directory?rows.filter(s=>s.missing).length:0
+ const bar=directory?`<b>${rows.length-missing} 个工程${missing?' · '+missing+' 个待定位':''}</b>${desktop?btn('refreshDirectory','refresh','刷新工程目录（自动扫描作品文件夹及其子文件夹）'):''}<i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}`:
   `<b>最近打开</b><i class="spacer"></i><button class="allProjects" data-act="directory">查看全部 ${icon('right',15)}</button>`
  shelf.innerHTML=`<div class="bar">${bar}</div>
  <div class="projectScroll" tabindex="0" role="region" aria-label="${directory?'工程目录':'最近打开'}">${rows.length?gallery:empty}</div>`

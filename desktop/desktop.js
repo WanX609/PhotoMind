@@ -121,12 +121,20 @@ globalThis.photoMind=(()=>{
    if(isSession(current)||current.kind==='directory')renderGallery()
   }).finally(()=>{
    shelf.pending=null
-   if(shelf.again){shelf.again=false;updateRecent().catch(printError)}
+   if(shelf.again){shelf.again=false;return updateRecent()}
   })
   return shelf.pending
  }
  function refreshRecents(){
   if(host.python&&!document.hidden&&(isSession(current)||current.kind==='directory'))updateRecent().catch(printError)
+ }
+ async function refreshDirectory(button){
+  button.disabled=true
+  try{
+   await during('正在查找工程…',updateRecent)
+   if(current.kind==='directory')toast('已刷新工程目录')
+  }catch(e){printError(e)}
+  finally{button.disabled=false}
  }
  function recents(){
   return shelf.items.map(({index,name,path,time,fileStamp,cover,pinned,missing})=>{
@@ -1429,6 +1437,7 @@ globalThis.photoMind=(()=>{
  }
  function handle(a,arg,el,p,l){
   if((p.writer||p.checking)&&['handoff','agentStart','submit','resize','sizeMenu','applySize','save','mirror','gray','paintPanel','toolShelf','cut','adopt'].includes(a)){toast('已锁定');return true}
+  if(a==='refreshDirectory'){refreshDirectory(el);return true}
   if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
   if(workspace.handle(a,arg)||output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
   if(a==='toolShelf'){

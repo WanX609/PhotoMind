@@ -78,12 +78,14 @@ internal sealed partial class MainForm
     private static Entry[] Discover(string root,Dictionary<string,long> opened)
     {
         // Merge saved work with explicit opens, without treating a scan as an open.
-        var options=new EnumerationOptions { RecurseSubdirectories=true, MaxRecursionDepth=2,
+        // Archives may add several grouping folders above each project's own directory.
+        var options=new EnumerationOptions { RecurseSubdirectories=true,
             IgnoreInaccessible=true, AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.System|FileAttributes.Hidden };
         try
         {
+            string agent=Path.Combine(root,"Agent")+Path.DirectorySeparatorChar;
             foreach (string path in Directory.EnumerateFiles(root,"*",options).Where(IsProject))
-                if (!path.StartsWith(Path.Combine(root,"Agent")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)
+                if (!path.StartsWith(agent,StringComparison.OrdinalIgnoreCase)
                     || !Path.GetFileName(path).StartsWith("canvas-",StringComparison.OrdinalIgnoreCase))
                     opened.TryAdd(path,0);
         }

@@ -50,7 +50,7 @@ async def check(process, fixture, collaboration):
     if collaboration:
         from impasto import DrawingStopped
 
-        # Deliberately outside the projects-root scan depth and without any exported PNG.
+        # Nested live save without an exported PNG must retain its in-memory preview.
         project = root / "另存" / "客户端" / "作品" / "潮汐.photomind"
         project.parent.mkdir(parents=True)
         doc = Canvas(640, 400)

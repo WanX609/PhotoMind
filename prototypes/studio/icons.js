@@ -42,6 +42,7 @@ const paths = {
   copy:'M8 8h12v13H8zM4 16V3h12',trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
   play:'M6 4v16l14-8Z',pause:'M8 5v14M16 5v14',check:'M4 12l5 5L20 6',
   export:'M12 15V2M7 7l5-5 5 5M4 13v7h16v-7',
+  refresh:'M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14.6-3.5M4 13a8 8 0 0 0 14.6 3.5',
   history:'M3 5v6h6M3 11a9 9 0 1 1 1 6M12 7v6l4 2',
   panel:'M3 4h18v16H3zM15 4v16', swap:'M4 7h15l-4-4M20 17H5l4 4',
   edit:'M4 20l1-5L17 3l4 4L9 19zM14 6l4 4',
