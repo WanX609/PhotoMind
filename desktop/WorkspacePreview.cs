@@ -44,7 +44,7 @@ internal sealed partial class LiveFeed
         folder=Path.GetFullPath(folder);
         if (folder.Length<3 || !char.IsAsciiLetter(folder[0]) || folder[1]!=':' ||
             new DriveInfo(folder).DriveType==DriveType.Network)
-            throw new ArgumentException("请选择本机工作文件夹。");
+            throw new ArgumentException(UiText.T("请选择本机工作文件夹。"));
         string token=Guid.NewGuid().ToString("N");
         string path=Path.Combine(folder,$".photomind-{token}.pmlive");
         var file=new FileStream(path,FileMode.CreateNew,FileAccess.ReadWrite,

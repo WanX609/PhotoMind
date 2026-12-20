@@ -12,6 +12,7 @@ export interface ShortcutCommand {
 }
 
 type ShortcutState = {
+  locale?: string // Host UI language since 0.18.0. Command IDs remain stable.
   commands: ShortcutCommand[]
   values: Record<string, string> // overrides only, '' unbinds
 }
@@ -21,6 +22,7 @@ export type ShortcutRender = {
 }
 
 export interface Snapshot {
+  locale?: string // Use for view labels only. Never translate document names.
   live: {
     connected: boolean
     saved: boolean

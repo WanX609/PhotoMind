@@ -24,7 +24,7 @@ internal sealed partial class MainForm
                 if (agent && !stem.StartsWith("canvas-",StringComparison.OrdinalIgnoreCase)) continue;
                 string id=agent ? stem[7..] : stem;
                 if (!Guid.TryParseExact(id,"N",out _)) continue;
-                string title=agent ? "Agent 工作副本" : "未命名工程";
+                string title=agent ? UiText.T("Agent 工作副本") : UiText.T("未命名工程");
                 try
                 {
                     var meta=new FileInfo(Path.ChangeExtension(file.FullName,".json"));
@@ -57,17 +57,17 @@ internal sealed partial class MainForm
         if (cmd=="recoveryList")
             return Wire.Success(rescueIndex.Values.OrderByDescending(r=>r.time).ToArray());
         if (!rescueIndex.TryGetValue(body.Field("id"),out var row))
-            return Wire.Failure("该恢复记录已处理。");
+            return Wire.Failure(UiText.T("该恢复记录已处理。"));
         var source=new FileInfo(row.path);
         if (!source.Exists || source.LinkTarget!=null ||
             new DateTimeOffset(source.LastWriteTimeUtc).ToUnixTimeMilliseconds()!=row.time)
-            return Wire.Failure("恢复文件已移动或更新。请重新检查文件。");
+            return Wire.Failure(UiText.T("恢复文件已移动或更新。请重新检查文件。"));
         CheckFolder(source.DirectoryName!);
         if (row.agent) CheckFolder(Path.GetDirectoryName(source.DirectoryName!)!);
         if (cmd=="recoveryReady")
         {
             if (!stagedRescues.TryGetValue(doc,out var staged) || staged!=row)
-                return Wire.Failure("恢复记录已变更。");
+                return Wire.Failure(UiText.T("恢复记录已变更。"));
             string accepted=await engine.Request("recoveryReady",doc,body);
             if (accepted.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
             {
@@ -77,7 +77,7 @@ internal sealed partial class MainForm
             }
             return accepted;
         }
-        if (stagedRescues.ContainsValue(row)) return Wire.Failure("正在打开该恢复副本。");
+        if (stagedRescues.ContainsValue(row)) return Wire.Failure(UiText.T("正在打开该恢复副本。"));
         if (cmd=="recoveryFolder") return OpenLocation(source.DirectoryName!);
         if (cmd=="recoveryRemove")
         {
@@ -87,7 +87,7 @@ internal sealed partial class MainForm
                 File.Delete(row.path);
                 File.Delete(Path.ChangeExtension(row.path,".json"));
             }
-            if (File.Exists(row.path)) return Wire.Failure("未能移除恢复副本。");
+            if (File.Exists(row.path)) return Wire.Failure(UiText.T("未能移除恢复副本。"));
             rescueIndex.Remove(row.id);
             return Wire.Success(true);
         }

@@ -2,17 +2,14 @@
 
 // UI strings stay out of protocol keys, logs, filenames and history labels.
 // A missing locale always falls back to the complete bundled vocabulary.
-const deskStrings={
- 'zh-CN':{
-  startup:'启动',resume:'恢复上次打开的工程标签',lazy:'切换到画布时加载，不自动连接 Agent。',
-  closed:'重新打开关闭的工程',storage:'存储',cache:'画布预览缓存',clear:'清理',empty:'无缓存',
-  working:'计算中…',logs:'打开日志',report:'问题反馈',privacy:'内容仅供复制，不自动发送。',
-  support:'诊断与反馈',copy:'复制反馈',copied:'已复制',select:'请按 Ctrl C 复制',retry:'重试',
-  observe:'遇到的问题',steps:'复现步骤',partial:'部分预览正被使用，请稍后重试。',
-  safe:'仅清理可重新生成的画布预览和缩略图。',reset:'恢复默认',done:'已清理预览缓存'
- }
+const deskText={
+  startup:tr('启动'),resume:tr('恢复上次打开的工程标签'),lazy:tr('切换到画布时加载，不自动连接 Agent。'),
+  closed:tr('重新打开关闭的工程'),storage:tr('存储'),cache:tr('画布预览缓存'),clear:tr('清理'),empty:tr('无缓存'),
+  working:tr('计算中…'),logs:tr('打开日志'),report:tr('问题反馈'),privacy:tr('内容仅供复制，不自动发送。'),
+  support:tr('诊断与反馈'),copy:tr('复制反馈'),copied:tr('已复制'),select:tr('请按 Ctrl C 复制'),retry:tr('重试'),
+  observe:tr('遇到的问题'),steps:tr('复现步骤'),partial:tr('部分预览正被使用，请稍后重试。'),
+  safe:tr('仅清理可重新生成的画布预览和缩略图。'),reset:tr('恢复默认'),done:tr('已清理预览缓存')
 }
-const deskText=deskStrings[document.documentElement.lang]||deskStrings['zh-CN']
 
 function workspaceOptions(pane,send,restore,change){
  const t=deskText

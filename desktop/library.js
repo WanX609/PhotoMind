@@ -143,7 +143,7 @@ globalThis.createLibrary=({send,updateRecent,setIdle})=>{
     const live=visible(row.path)
     if(live)live.unlisted=true
     moveCover(row,result,false)
-    toast('已从目录移除，磁盘文件已保留')
+    toast(tr('已从目录移除，磁盘文件已保留'))
    }
    if(result.path){
     moveCover(row,result,name==='copy')
@@ -151,35 +151,35 @@ globalThis.createLibrary=({send,updateRecent,setIdle})=>{
      desktop.views.move(row.path,result.path)
      desktop.workspace.move(row.path,result.path)
     }
-    if(name==='copy')toast('已创建副本 · '+result.path.split(/[\\/]/).pop())
+    if(name==='copy')toast(tr('已创建副本 ·')+' '+result.path.split(/[\\/]/).pop())
    }
    await updateRecent()
   }catch(e){
    if(dialog.open&&$('#manageError'))$('#manageError').textContent=e.message
-   else modal('工程操作未完成','<div class="readPath">'+esc(e.message)+'</div>',ok('libraryRetry:'+name,'重试'))
+   else modal(tr('工程操作未完成'),'<div class="readPath">'+esc(e.message)+'</div>',ok('libraryRetry:'+name,tr('重试')))
   }finally{row.busy=false}
  }
  function options(el,row){
   chosen=row
-  menu(el,item('manage:'+(row.pinned?'unpin':'pin'),'pin',row.pinned?'取消固定':'固定到目录顶部')+
-    (row.missing?item('manage:locate','folder','重新定位…'):
-    item('manage:rename','edit','重命名…')+item('manage:copy','copy','创建副本')+
-    item('manage:folder','folder','打开所在位置'))+
-    '<hr>'+item('manage:remove','close','从目录移除'),true)
+  menu(el,item('manage:'+(row.pinned?'unpin':'pin'),'pin',row.pinned?tr('取消固定'):tr('固定到目录顶部'))+
+    (row.missing?item('manage:locate','folder',tr('重新定位…')):
+    item('manage:rename','edit',tr('重命名…'))+item('manage:copy','copy',tr('创建副本'))+
+    item('manage:folder','folder',tr('打开所在位置')))+
+    '<hr>'+item('manage:remove','close',tr('从目录移除')),true)
  }
  function handle(a,arg,el){
   if(a==='libraryRetry'){dialog.close();apply(arg);return true}
   if(a==='manageConfirm'){apply(arg);return true}
   if(a!=='manage'||!chosen)return false
   if(arg==='rename'){
-   if(visible(chosen.path)?.native)toast('请先关闭这幅工程，再重命名。')
+   if(visible(chosen.path)?.native)toast(tr('请先关闭这幅工程，再重命名。'))
    else{
-    modal('重命名工程',input('projectName','文件名',chosen.title,'text','autofocus maxlength="150"')+
-     '<p>仅更改原生工程文件名，已导出的文件保持不变。</p><p role="alert" id="manageError"></p>',ok('manageConfirm:rename','重命名'))
+    modal(tr('重命名工程'),input('projectName',tr('文件名'),chosen.title,'text','autofocus maxlength="150"')+
+     `<p>${tr('仅更改原生工程文件名，已导出的文件保持不变。')}</p><p role="alert" id="manageError"></p>`,ok('manageConfirm:rename',tr('重命名')))
     $('#projectName').select()
    }
   }else if(arg==='remove'){
-   modal('从工程目录移除？','<div class="readPath">'+esc(chosen.path)+'</div><p>文件仍在磁盘上，下次手动打开会重新收录。</p><p role="alert" id="manageError"></p>',ok('manageConfirm:remove','移除记录'))
+   modal(tr('从工程目录移除？'),'<div class="readPath">'+esc(chosen.path)+`</div><p>${tr('文件仍在磁盘上，下次手动打开会重新收录。')}</p><p role="alert" id="manageError"></p>`,ok('manageConfirm:remove',tr('移除记录')))
   }else apply(arg)
   return true
  }

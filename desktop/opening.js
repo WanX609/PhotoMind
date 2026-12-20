@@ -14,7 +14,7 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,retry,ma
  // never be promoted to an editable frame, even on a cache hit.
  const live=options.preview
  let visual=live?surface(live.width,live.height,live):null
- let status='正在打开',ratio=null,error='',timer,wake,ended=false,received=false
+ let status=tr('正在打开'),ratio=null,error='',timer,wake,ended=false,received=false
  const started=performance.now()
  function refresh(){
   if(current!==tab||ended)return
@@ -22,29 +22,29 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,retry,ma
   if(!stage)return
   if(visual&&visual.parentNode!==stage)stage.replaceChildren(visual)
   const note=$('#openingStatus')
-  note.textContent=error||(visual instanceof HTMLImageElement?'缩略预览 · ':'')+status+(typeof ratio==='number'?'  '+ratio+'%':'')
+  note.textContent=error||(visual instanceof HTMLImageElement?tr('缩略预览 ·'):'')+status+(typeof ratio==='number'?'  '+ratio+'%':'')
   const meter=$('#openingProgress')
   if(typeof ratio==='number')meter.value=ratio
   else meter.removeAttribute('value')
   meter.hidden=!!error
   $('#retryOpen').hidden=!error
-  $('#cancelOpen').textContent=error?'关闭':'取消'
+  $('#cancelOpen').textContent=error?tr('关闭'):tr('取消')
   $('#openingBar').classList.toggle('failed',!!error)
  }
  function show(){
   page.className='openingPage'
-  page.innerHTML='<section id="openingStage" aria-label="工程预览"></section>'+
-    '<div id="openingBar"><span id="openingStatus" role="status"></span><progress id="openingProgress" max="100" aria-label="打开进度"></progress>'+
-    '<button id="retryOpen" hidden>重试</button><button id="cancelOpen" title="取消打开  Esc">取消</button></div>'
+  page.innerHTML=`<section id="openingStage" aria-label="${tr('工程预览')}"></section>`+
+    `<div id="openingBar"><span id="openingStatus" role="status"></span><progress id="openingProgress" max="100" aria-label="${tr('打开进度')}"></progress>`+
+    `<button id="retryOpen" hidden>${tr('重试')}</button><button id="cancelOpen" title="${tr('取消打开  Esc')}">${tr('取消')}</button></div>`
   $('#cancelOpen').onclick=cancel
-  if(manual)$('#retryOpen').textContent='重新选择…'
+  if(manual)$('#retryOpen').textContent=tr('重新选择…')
   $('#retryOpen').onclick=()=>{cancel();retry()}
   refresh()
  }
  function small(src){
   if(ended||!src||visual)return
   const image=new Image()
-  image.alt='工程缩略图';image.src=src;image.decoding='async'
+  image.alt=tr('工程缩略图');image.src=src;image.decoding='async'
   visual=image
   refresh()
  }
@@ -71,7 +71,7 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,retry,ma
   error=e.message||String(e)
   tab.unlisted=true
   refresh()
-  if(current!==tab)toast('无法打开「'+tab.name+'」')
+  if(current!==tab)toast(tr('无法打开「{0}」',tab.name))
  }
  async function load(){
   while(!ended){
@@ -82,7 +82,7 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,retry,ma
     return reply
    }
    if(reply.image){releaseFrame(visual);visual=reply.image;received=true}
-   status=({queued:'等待打开',loading:'读取工程',render:'准备画布'})[reply.phase]||'正在打开'
+   status=({queued:tr('等待打开'),loading:tr('读取工程'),render:tr('准备画布')})[reply.phase]||tr('正在打开')
    ratio=reply.percent
    refresh()
    await new Promise(resolve=>{

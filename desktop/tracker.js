@@ -43,9 +43,9 @@ globalThis.photoMindTracker=(()=>{
   position=point.length===2&&point.every(n=>n>=0&&n<=1)?point:[1,0]
   box=document.createElement('aside')
   box.className='followPanel';box.tabIndex=0
-  box.setAttribute('aria-label','跟笔放大镜，方向键移动，加减键调整大小')
-  box.title='拖动移动，下角调整大小，滚轮缩放细节，双击复位'
-  box.innerHTML=`<header><span class="followMap"><i></i></span>落笔位置<span class="followLocation"></span></header><canvas class="checker" width="512" height="320"></canvas><span class="loupeGrip left"></span><span class="loupeGrip right"></span>`
+  box.setAttribute('aria-label',tr('跟笔放大镜，方向键移动，加减键调整大小'))
+  box.title=tr('拖动移动，下角调整大小，滚轮缩放细节，双击复位')
+  box.innerHTML=`<header><span class="followMap"><i></i></span>${tr('落笔位置')}<span class="followLocation"></span></header><canvas class="checker" width="512" height="320"></canvas><span class="loupeGrip left"></span><span class="loupeGrip right"></span>`
   host.append(box)
   detail=box.querySelector('canvas');location=box.querySelector('.followLocation');marker=box.querySelector('i')
   observer=new ResizeObserver(()=>{if(host===stage)placePanel()})
@@ -170,7 +170,7 @@ globalThis.photoMindTracker=(()=>{
   c.drawImage(src,ox,oy,w*s,h*s)
   const marked=px!=null
   marker.hidden=!marked
-  location.textContent=marked?(bounds?'':'≈ ')+Math.floor(px)+', '+Math.floor(py):'全景'
+  location.textContent=marked?(bounds?'':'≈ ')+Math.floor(px)+', '+Math.floor(py):tr('全景')
   if(marked){
    marker.style.left=(px/w*100)+'%';marker.style.top=(py/h*100)+'%'
    // A hollow sight keeps the new paint visible. No overlay is ever written

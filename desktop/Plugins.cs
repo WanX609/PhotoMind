@@ -19,7 +19,7 @@ internal sealed partial class MainForm
 
     private string CatalogPath(string id)
     {
-        var repo=CatalogItem.All.GetValueOrDefault(id)?.repository??throw new InvalidDataException("没有此官方插件。");
+        var repo=CatalogItem.All.GetValueOrDefault(id)?.repository??throw new InvalidDataException(UiText.T("没有此官方插件。"));
         string file=id+".pmpack";
         if (check) return Path.Combine(workspace,"catalog",file);
         var service=updates??=new StudioUpdates(profile);
@@ -44,15 +44,15 @@ internal sealed partial class MainForm
         if (!Uri.TryCreate(source,UriKind.Absolute,out var url) || url.Scheme!="https" ||
             url.UserInfo!="" || url.IsLoopback || url.Fragment!="" || url.Query!="" ||
             !url.AbsolutePath.EndsWith(".pmpack",StringComparison.OrdinalIgnoreCase) || source.Length>1024)
-            throw new InvalidDataException("请填写完整的 HTTPS .pmpack 文件地址，不含账号或查询参数。");
+            throw new InvalidDataException(UiText.T("请填写完整的 HTTPS .pmpack 文件地址，不含账号或查询参数。"));
         using var client=new HttpClient(new HttpClientHandler { AllowAutoRedirect=false,UseCookies=false });
         using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token);
         response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength>PluginPackage.MaxBytes) throw new InvalidDataException("插件文件过大。");
+        if (response.Content.Headers.ContentLength>PluginPackage.MaxBytes) throw new InvalidDataException(UiText.T("插件文件过大。"));
         using var stream=await response.Content.ReadAsStreamAsync(token);
         byte[] contents=new byte[PluginPackage.MaxBytes+1];
         int n=await stream.ReadAtLeastAsync(contents,contents.Length,false,token);
-        if (n>PluginPackage.MaxBytes) throw new InvalidDataException("插件文件过大。");
+        if (n>PluginPackage.MaxBytes) throw new InvalidDataException(UiText.T("插件文件过大。"));
         return contents[..n];
     }
 
@@ -60,19 +60,19 @@ internal sealed partial class MainForm
     {
         pendingPlugin=null;
         string source=PluginStore.Catalog;
-        if (op=="check") source=found?.source??throw new InvalidDataException("插件已移除。");
+        if (op=="check") source=found?.source??throw new InvalidDataException(UiText.T("插件已移除。"));
         else if (op=="url")
         {
             source=body.Field("url").Trim();
             if (!source.StartsWith("https://",StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("仅支持 HTTPS 插件地址。");
+                throw new InvalidDataException(UiText.T("仅支持 HTTPS 插件地址。"));
         }
         else if (op=="file")
         {
             if (check) source=Path.Combine(workspace,"fixture.pmpack");
             else
             {
-                using var picker=new OpenFileDialog { Title="从文件安装插件",Filter="PhotoMind 插件|*.pmpack",RestoreDirectory=true };
+                using var picker=new OpenFileDialog { Title=UiText.T("从文件安装插件"),Filter=UiText.T("PhotoMind 插件")+"|*.pmpack",RestoreDirectory=true };
                 if (picker.ShowDialog(this)!=DialogResult.OK) return Wire.Success(new {cancelled=true});
                 source=picker.FileName;
             }
@@ -83,7 +83,7 @@ internal sealed partial class MainForm
         // Older callers omit the id for the original collaboration package.
         var requested=found?.pack.id??(body.Field("id") is {Length:>0} key?key:PluginPackage.Original);
         var path=source==PluginStore.Catalog?CatalogPath(requested):source;
-        if (path.Length==0) throw new InvalidDataException("请从文件安装，或在软件更新中选择发布文件夹。");
+        if (path.Length==0) throw new InvalidDataException(UiText.T("请从文件安装，或在软件更新中选择发布文件夹。"));
         var token=request.Token;
         var data=Path.IsPathFullyQualified(path)
             ? await Task.Run(()=>PluginStore.ReadFile(path),token).WaitAsync(token)
@@ -94,14 +94,14 @@ internal sealed partial class MainForm
         if (op=="check" && pack.id!=found?.pack.id ||
             op=="file" && body.Field("id") is {Length:>0} expected && pack.id!=expected ||
             source==PluginStore.Catalog && pack.id!=requested)
-            throw new InvalidDataException("该来源的插件编号已变化，已保留当前版本。");
+            throw new InvalidDataException(UiText.T("该来源的插件编号已变化，已保留当前版本。"));
         var old=pluginStore.Find(pack.id);
         bool moved=old!=null && !pack.Publisher && !PluginStore.SameSource(old.source,source);
         if (old!=null)
         {
             // A separately obtained signed release can replace a missing catalog.
             if (moved && (op!="file" || found!=old))
-                throw new InvalidDataException("来源不同。请在已安装的插件中选择「从文件更新」。");
+                throw new InvalidDataException(UiText.T("来源不同。请在已安装的插件中选择「从文件更新」。"));
             if (Version.Parse(pack.version)<=Version.Parse(old.pack.version))
             {
                 if (pack.version!=old.pack.version || old.digest==null)
@@ -120,14 +120,14 @@ internal sealed partial class MainForm
     {
         var found=pluginStore.Find(id);
         if (found is not {Active:true,digest:not null} || found.pack.version!=body.Field("version"))
-            return Wire.Failure("插件已停用或版本已变化。");
+            return Wire.Failure(UiText.T("插件已停用或版本已变化。"));
         var payload=await Task.Run(()=>pluginStore.Read(found));
-        if (!ReferenceEquals(found,pluginStore.Find(id))) return Wire.Failure("插件状态已变化。");
+        if (!ReferenceEquals(found,pluginStore.Find(id))) return Wire.Failure(UiText.T("插件状态已变化。"));
         if (op=="activate" && payload.Worker!=null)
             return Wire.Success(new {worker=payload.Worker,grant=pluginStore.Grant(found)});
         if (op=="tool" && payload.Tools!=null && payload.Tools.TryGetValue(body.Field("name"),out var tool))
             return Wire.Success(tool);
-        return Wire.Failure("插件未提供此功能。");
+        return Wire.Failure(UiText.T("插件未提供此功能。"));
     }
 
     private async Task<string> PluginCommand(JsonElement body)
@@ -158,7 +158,7 @@ internal sealed partial class MainForm
             if (op=="install")
             {
                 if (pendingPlugin is not { } candidate || candidate.ticket!=body.Field("ticket"))
-                    throw new InvalidDataException("安装预览已过期，请重新选择。");
+                    throw new InvalidDataException(UiText.T("安装预览已过期，请重新选择。"));
                 pendingPlugin=null;
                 var next=candidate.content.Manifest;
                 var old=pluginStore.Find(next.id);
@@ -183,20 +183,20 @@ internal sealed partial class MainForm
                     if (op=="enable" && found.digest!=null) await Task.Run(()=>pluginStore.Read(found));
                     pluginStore.Change(id,found with {enabled=op=="enable"});
                 }
-                else return Wire.Failure("插件操作不可用。");
+                else return Wire.Failure(UiText.T("插件操作不可用。"));
             }
-            else return Wire.Failure("插件不存在。");
+            else return Wire.Failure(UiText.T("插件不存在。"));
             pendingPlugin=null;
             return Wire.Success(new {state=PluginState()});
         }
         catch (InvalidDataException e) { return Wire.Failure(e.Message); }
-        catch (OperationCanceledException) { return Wire.Failure("下载已取消或超时，已保留当前版本。"); }
-        catch (JsonException) { return Wire.Failure("无法解析插件。请检查格式和接口版本。"); }
-        catch (HttpRequestException) { return Wire.Failure("无法下载插件，请检查来源，或改用本地文件。"); }
+        catch (OperationCanceledException) { return Wire.Failure(UiText.T("下载已取消或超时，已保留当前版本。")); }
+        catch (JsonException) { return Wire.Failure(UiText.T("无法解析插件。请检查格式和接口版本。")); }
+        catch (HttpRequestException) { return Wire.Failure(UiText.T("无法下载插件，请检查来源，或改用本地文件。")); }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
-        { return Wire.Failure(manage?"未找到插件包。请从文件安装，或检查发布文件夹。":"未找到已安装的插件。请在设置中检查更新或重新安装。"); }
+        { return Wire.Failure(manage?UiText.T("未找到插件包。请从文件安装，或检查发布文件夹。"):UiText.T("未找到已安装的插件。请在设置中检查更新或重新安装。")); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
-        { return Wire.Failure("无法读写插件。请检查位置和权限，原版本已保留。"); }
+        { return Wire.Failure(UiText.T("无法读写插件。请检查位置和权限，原版本已保留。")); }
         finally { if (manage) {pluginFetch=null;pluginQueue.Release();} }
     }
 }

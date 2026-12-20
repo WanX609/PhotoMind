@@ -361,8 +361,9 @@ def brush_menu():
         swatch.stroke(path, "#202020", 33, brush=brush, seed=3)
         swatch.image().save(folder / (brush + ".webp"), "WEBP", lossless=True)
     (WEB / "tips.js").write_text(
-        f"const desktopBrushes={json.dumps(tips, ensure_ascii=False)};\n"
-        "const desktopTips=Object.fromEntries(desktopBrushes);\n",
+        f"const desktopBrushes={json.dumps(tips, ensure_ascii=False)}"
+        ".map(([name,id,group])=>[tr(name),id,tr(group)]);\n"
+        "const desktopTips=Object.fromEntries(desktopBrushes.map(([name,id])=>[id,name]));\n",
         encoding="utf8",
     )
 
@@ -380,6 +381,7 @@ def ui():
         '<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="tools.css">',
     )
     files = [
+        "i18n.js",
         "samples.js",
         "icons.js",
         "tips.js",

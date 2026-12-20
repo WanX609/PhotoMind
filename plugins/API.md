@@ -12,6 +12,14 @@
 - `canvases` 每项含 `name, width, height`，单边 1 至 8192 像素，总面积不超过 1600 万像素。`commands` 每项含 `name, text`，文本限 1000 字符。这两类贡献的名称限 32 字符。旧接口 1 使用平铺 JSON，最多 64 KiB，仅支持这两类贡献。旧的 `liveEditor` 标记只用于迁移已有安装。
 - `techniques/*.json` 以文件名为工具名。打包时用 SDK 校验 [impasto.technique.1](../docs/KIT.md) 格式。每个工具最多 128 KiB、64 个绘画动作。安装时不执行，使用时交回已有的试画校验流程。跨 Agent 分享请用只含画法的包。
 
+## 界面语言
+
+从 0.18 起，实时视图和快捷键视图都可以在 `render(state)` 中读取可选的 `state.locale`，例如 `zh-CN`、`en`、`ja`、`ko`。用它选择插件自身的标签，保持命令 ID、文件名和工程内容原样。旧宿主缺少这个字段时沿用插件默认语言。
+
+发布者可以提供纯数据语言包。`manifest.languages` 列出 1 至 12 个不重复的语言标签，`package.translations` 按相同标签提供字典。一个包不能同时声明界面、脚本、权限、工具、色板、画布或命令。每个字典最多 4096 条，每项的键和值各不超过 2048 个 UTF-16 码元。保留 `{0}` 到 `{9}` 对应的占位符及出现次数。整个包仍限 256 KiB。
+
+宿主只接受已签名的语言包。新增语言需要重新确认启用，同一语言只启用一个提供者。参考[语言仓库](https://github.com/WanX609/PhotoMind-Languages)和[构建与验证](../docs/LOCALIZATION.md)。
+
 ## 实时视图
 
 `worker.js` 是一个最多 96 KiB 的普通脚本，提供同步函数 `render(state)`。输入输出的完整类型见 [api.d.ts](api.d.ts)。无需导入 PhotoMind。状态栏示例只需返回 `{text: String(state.frame.count)}`，最多 60 字符。

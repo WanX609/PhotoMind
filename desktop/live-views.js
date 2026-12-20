@@ -23,9 +23,9 @@ function eventFor(pack,p,r,behind,more){
 function stop(row,grant,alive,refresh){
  if(!row?.writer||row.stopped||!row.connected||!row.saved)return
  // A producer can keep saving while the confirmation dialog is open.
- modal('停止「'+row.name+'」本轮绘画？',
-  '<p>保留停止时最后一次成功保存的版本，未保存的笔触会丢失。</p><p>只停止当前画布的写入，其他会话和程序会继续运行。</p>',
-  ok('liveStopConfirm','停止绘画'))
+ modal(tr('停止「{0}」本轮绘画？',row.name),
+  `<p>${tr('保留停止时最后一次成功保存的版本，未保存的笔触会丢失。')}</p><p>${tr('只停止当前画布的写入，其他会话和程序会继续运行。')}</p>`,
+  ok('liveStopConfirm',tr('停止绘画')))
  const button=dialog.querySelector('[data-act=liveStopConfirm]')
  button.onclick=async e=>{
   e.stopPropagation()
@@ -58,10 +58,13 @@ async function open(p,row,grant,copy,replace,behind){
  }finally{p.taking=false}
 }
 
-function drawTree(panel){
+// The original signed collaboration worker predates locale-aware views.
+// Translate only its fixed chrome. Never look up user layer names or details.
+const chromeText=pack=>pack.id==='photomind.collaboration'?tr:value=>value
+function drawTree(pack,panel){
  const stack=$('#layers .stack'),rows=panel.rows
  if(!Array.isArray(rows)||rows.length>256)throw Error('Invalid tree')
- const title=bounded(panel.title)
+ const local=chromeText(pack),title=local(bounded(panel.title))
  $('#layers .tabs2 span').textContent=title
  stack.setAttribute('aria-label',title)
  const signature=JSON.stringify(rows.map(l=>[l.text,l.selected,l.group,l.muted,l.lock,l.depth,l.icon]))
@@ -78,7 +81,9 @@ function drawTree(panel){
   const detail=bounded(row.detail||'',32)
   if(labels[i].textContent!==detail)labels[i].textContent=detail
  })
- const footer=$('#layers .panelFoot'),text=bounded(panel.footer||'')
+ const footer=$('#layers .panelFoot'),raw=bounded(panel.footer||'')
+ const count=pack.id==='photomind.collaboration'&&raw.match(/^(\d+) 个图层$/)
+ const text=count?tr('{0} 个图层',Number(count[1])):local(raw)
  if(footer.textContent!==text)footer.textContent=text
 }
 
@@ -90,7 +95,7 @@ function editor(stage,pack){
  actions.dataset.view=pack.id
  top.after(rail)
  top.append(actions)
- actions.insertAdjacentHTML('afterend','<i class="line viewDivider"></i>'+btn('side','panel','显示或隐藏面板'))
+ actions.insertAdjacentHTML('afterend','<i class="line viewDivider"></i>'+btn('side','panel',tr('显示或隐藏面板')))
  stage.insertAdjacentHTML('afterend',inspectorMarkup())
  page.className='editor extensionView'+(!showSide?' hideSide':'')
  page.classList.toggle('viewControls',pack.permissions.includes('project.open'))
@@ -104,12 +109,13 @@ function editor(stage,pack){
 }
 
 function controls(pack,model,actions,invoke){
+ const local=chromeText(pack)
  // A read-only community view cannot hide or relabel host protections.
  if(pack.permissions.includes('project.open')){
-  const badge=$('.liveReadonly'),label=bounded(model.badge||'',18)
+  const badge=$('.liveReadonly'),label=local(bounded(model.badge||'',18))
   if(badge.textContent!==label)badge.innerHTML=label?icon('lock',15)+esc(label):''
   badge.hidden=!label
-  badge.title=bounded(model.hint||'')
+  badge.title=local(bounded(model.hint||''))
  }
  if(!Array.isArray(model.actions)||model.actions.length>3)throw Error('Invalid toolbar')
  const signature=JSON.stringify(model.actions)
@@ -122,8 +128,8 @@ function controls(pack,model,actions,invoke){
   const button=document.createElement('button')
   button.className=item.compact?'square':item.primary?'primary':'chip'
   button.dataset.viewAction=item.command
-  const label=bounded(item.label,38)
-  button.title=item.title?bounded(item.title):label
+  const label=local(bounded(item.label,38))
+  button.title=item.title?local(bounded(item.title)):label
   button.setAttribute('aria-label',label)
   button.innerHTML=glyph(item.icon,16)+(item.compact?'':'<span>'+esc(label)+'</span>')
   button.disabled=!!item.disabled
@@ -174,7 +180,7 @@ export function mountViews(p,stage,{latest,refresh}){
     if(cmd==='live.stop')stop(row,grant,()=>alive()&&active,refresh)
     else open(p,row,grant,cmd==='project.copy',cmd==='project.open'&&replace,behind).catch(e=>toast(e.message))
    })
-   drawTree(model.panel)
+   drawTree(pack,model.panel)
   },reason=>{
    active=false
    chip?.remove()
@@ -188,7 +194,7 @@ export function mountViews(p,stage,{latest,refresh}){
      $('.liveBottom').classList.remove('status')
      for(const node of $$('.viewActions,.viewDivider,.liveTop [data-act=side],.rail,#side,#sideGrip'))node.remove()
      const badge=$('.liveReadonly')
-     badge.hidden=false;badge.title='';badge.innerHTML=icon('eye',15)+'只读'
+     badge.hidden=false;badge.title='';badge.innerHTML=icon('eye',15)+tr('只读')
      layout()
     }
     refresh()

@@ -8,6 +8,7 @@ function createPluginUI(send){
   const last=views.map(p=>p.id+'@'+p.version).join(',')
   const old=active
   active=packs||[]
+  uiLanguage.update(active)
   if(old.some(p=>p.tools?.length)){
    const keep=pen=>!pen?.plugin||active.some(p=>p.id===pen.plugin&&p.version===pen.version&&p.tools?.includes(pen.name))
    for(const tab of tabs){
@@ -42,7 +43,7 @@ function createPluginUI(send){
     manager??=createManager(command,use)
    }
    if(node.isConnected)manager.open()
-  }catch{if(node.isConnected)node.textContent='无法加载插件管理页面。请重新打开设置。'}
+  }catch{if(node.isConnected)node.textContent=tr('无法加载插件管理页面。请重新打开设置。')}
  }
  function closeShortcuts(){
   editor?.dispose()
@@ -52,15 +53,15 @@ function createPluginUI(send){
   const node=$('#keysPane')
   const fallback=(message,repair)=>{
    node.innerHTML='<div class="prefrow"><span>'+esc(message)+'</span>'+
-    (repair?'<button class="chip" id="bindingRepair">备份并恢复默认</button>':'<button class="chip" data-act="plugins">管理插件</button>')+
+    (repair?`<button class="chip" id="bindingRepair">${tr('备份并恢复默认')}</button>`:`<button class="chip" data-act="plugins">${tr('管理插件')}</button>`)+
     '</div>'+keymap.reference()
    if(repair)node.querySelector('#bindingRepair').onclick=repair
   }
-  if(!shortcuts){fallback('启用「自定义快捷键」可以更改按键');return}
+  if(!shortcuts){fallback(tr('启用「自定义快捷键」可以更改按键'));return}
   try{
    const {openEditor}=await import('./shortcut-editor.js')
    if(node.isConnected&&shortcuts)editor=openEditor(node,shortcuts,command,fallback)
-  }catch{if(node.isConnected)fallback('快捷键编辑器加载失败')}
+  }catch{if(node.isConnected)fallback(tr('快捷键编辑器加载失败'))}
  }
  function paletteMenu(el){
   if(!palettes.length)return
@@ -68,7 +69,7 @@ function createPluginUI(send){
    <span class="cut" title="${esc(p.id)}">${esc(p.name)}</span>
    <div class="packColors">${p.swatches.map(c=>
     `<button class="swatch" style="--swatch:${c}" data-act="swatch:${c}" title="${c}"
-      aria-label="前景色 ${c}" aria-pressed="${c.toLowerCase()===fg.toLowerCase()}"></button>`).join('')}</div>
+      aria-label="${tr('前景色 {0}',c)}" aria-pressed="${c.toLowerCase()===fg.toLowerCase()}"></button>`).join('')}</div>
    </div>`).join(''),true)
  }
  return {open,use,editShortcuts,closeShortcuts,get views(){return views},command,

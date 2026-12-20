@@ -8,35 +8,35 @@ function createUpdateUI(send){
   const first=percent===null
   percent=clamp(Math.round(value),0,100)
   if(first)render()
-  else if(!cancelling&&$('#updateProgress'))$('#updateProgress').textContent='正在下载 · '+percent+'%'
+  else if(!cancelling&&$('#updateProgress'))$('#updateProgress').textContent=tr('正在下载 ·')+' '+percent+'%'
  }
  function render(){
   document.documentElement.classList.toggle('hasUpdate',!!state?.latest)
   const pane=$('#updatePane')
   if(!pane)return
-  if(!state){pane.textContent=error||'正在读取版本…';return}
+  if(!state){pane.textContent=error||tr('正在读取版本…');return}
   const {latest,version,source,mode,custom,installed,prepared,checkedFeed,size}=state
   const operation=prepared?'restart':latest?'download':'check'
-  const label=prepared?'重启更新':latest?'下载更新':'检查更新'
-  const info=!installed?'开发版本':prepared?'版本 '+latest+' 已就绪':
-   latest?'可更新至 '+latest+' · 完整包 '+Math.ceil(size/1048576)+' MiB':
-   !source?'请选择可信的更新文件夹':checkedFeed?'已是最新版本':''
+  const label=prepared?tr('重启更新'):latest?tr('下载更新'):tr('检查更新')
+  const info=!installed?tr('开发版本'):prepared?tr('版本 {0} 已就绪',latest):
+   latest?tr('可更新至 {0} · 完整包 {1} MiB',latest,Math.ceil(size/1048576)):
+   !source?tr('请选择可信的更新文件夹'):checkedFeed?tr('已是最新版本'):''
   const button=(cmd,text,kind='chip')=>'<button class="'+kind+'" data-update="'+cmd+'"'+(action?' disabled':'')+'>'+text+'</button>'
-  const text=cancelling?'正在取消…':percent!==null?'正在下载 · '+percent+'%':
-   ['check','startup','scheduled'].includes(action)?'正在检查…':info
+  const text=cancelling?tr('正在取消…'):percent!==null?tr('正在下载 ·')+' '+percent+'%':
+   ['check','startup','scheduled'].includes(action)?tr('正在检查…'):info
   let html='<div class="prefrow visual"><div>PhotoMind '+esc(version)+'<small role="status" id="updateProgress">'+
    esc(text)+'</small></div>'+
-   (percent!==null?'<button class="chip" data-update="cancel" '+(cancelling?'disabled':'')+'>取消下载</button>':
+   (percent!==null?'<button class="chip" data-update="cancel" '+(cancelling?'disabled':'')+`>${tr('取消下载')}</button>`:
     installed&&(source||prepared)?'<div class="row">'+
-     (latest&&!prepared?button('check','重新检查'):'')+button(operation,label,latest?'primary':'chip')+'</div>':'')+'</div>'
+     (latest&&!prepared?button('check',tr('重新检查')):'')+button(operation,label,latest?'primary':'chip')+'</div>':'')+'</div>'
   if(installed){
-   const modes={notify:'自动检查，提醒我下载',download:'自动下载，提醒我重启',manual:'仅手动检查'}
-   if(source)html+='<div class="prefrow visual"><div>更新方式<small>安装前会等待你确认重启。</small></div>'+
-    '<select aria-label="更新方式" id="updateMode" '+(action?'disabled':'')+'>'+
+   const modes={notify:tr('自动检查，提醒我下载'),download:tr('自动下载，提醒我重启'),manual:tr('仅手动检查')}
+   if(source)html+=`<div class="prefrow visual"><div>${tr('更新方式')}<small>${tr('安装前会等待你确认重启。')}</small></div>`+
+    `<select aria-label="${tr('更新方式')}" id="updateMode" `+(action?'disabled':'')+'>'+
     Object.entries(modes).map(([k,v])=>'<option value="'+k+'" '+(mode===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'
-   if(!prepared)html+='<div class="prefrow visual"><div>更新位置<small title="'+esc(source||'')+'">'+esc(state.official?'GitHub Releases':source||'尚未设置')+'</small></div><div class="row">'+
-    (state.offerPublisher?button('official','切换到 GitHub'):'')+
-    (custom?button('reset','恢复默认'):'')+button('folder',source?'更改文件夹':'选择文件夹')+'</div></div>'
+   if(!prepared)html+=`<div class="prefrow visual"><div>${tr('更新位置')}<small title="`+esc(source||'')+'">'+esc(state.official?'GitHub Releases':source||tr('尚未设置'))+'</small></div><div class="row">'+
+    (state.offerPublisher?button('official',tr('切换到 GitHub')):'')+
+    (custom?button('reset',tr('恢复默认')):'')+button('folder',source?tr('更改文件夹'):tr('选择文件夹'))+'</div></div>'
   }
   pane.innerHTML=html+(error?'<p role="alert">'+esc(error)+'</p>':'')
   pane.onclick=e=>{

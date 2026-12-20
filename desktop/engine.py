@@ -10,6 +10,7 @@ import argparse
 import base64
 import io
 import json
+import os
 import struct
 import sys
 from concurrent.futures import CancelledError, ThreadPoolExecutor
@@ -65,7 +66,16 @@ def _decode(source):
         return image.convert("RGBA")
 
 
-def _from_image(image, label="原图"):
+# Only the desktop process supplies these labels. Never translate names
+# already present in the document, or use a display name as an identifier.
+_LABELS = json.loads(os.environ.get("PHOTOMIND_EDITOR_LABELS", "{}"))
+
+
+def _label(key):
+    return _LABELS.get(key, key)
+
+
+def _from_image(image, label=None):
     _dimensions(*image.size)
     dpi = image.info.get("dpi")
     ppi = 72
@@ -77,8 +87,8 @@ def _from_image(image, label="原图"):
     ):
         ppi = round(dpi[0])
     doc = Canvas(*image.size, cache_mb=BUDGET, ppi=ppi)
-    with doc.edit("打开图像"):
-        doc.configure(name=label)
+    with doc.edit(_label("打开图像")):
+        doc.configure(name=label if label is not None else _label("原图"))
         doc.write(np.asarray(image.convert("RGBA")))
     return doc
 
@@ -94,7 +104,7 @@ def _from_draft(path):
     if not record["layers"] or w * h * len(record["layers"]) > 90_000_000:
         raise ValueError("草稿的图层数量或尺寸无效")
     doc = Canvas(w, h, cache_mb=BUDGET)
-    with doc.edit("导入分层草稿"):
+    with doc.edit(_label("导入分层草稿")):
         for i, desc in enumerate(record["layers"]):
             if i:
                 doc.layer(str(desc["name"]))
@@ -140,14 +150,14 @@ def _new(body):
     w, h = body["width"], body["height"]
     _dimensions(w, h)
     doc = Canvas(w, h, cache_mb=BUDGET, ppi=body.get("ppi", 72))
-    with doc.edit("新建画布"):
+    with doc.edit(_label("新建画布")):
         if body.get("background"):
-            doc.configure(name="背景")
+            doc.configure(name=_label("背景"))
             doc.fill(body["background"])
             doc.configure(locked=True)
-            doc.layer("图层 1")
+            doc.layer(_label("图层 1"))
         else:
-            doc.configure(name="图层 1")
+            doc.configure(name=_label("图层 1"))
     return doc
 
 
@@ -441,7 +451,7 @@ class Session:
                 select = doc.active
             elif action == "duplicate":
                 source = doc._node(layer, paint=True)
-                select = doc.layer(source.name + " 副本", above=layer)
+                select = doc.layer(source.name + " " + _label("副本"), above=layer)
                 ids = [op.id for op in items(source.blocks)]
                 if ids:
                     doc.duplicate(ids, layer=select)
@@ -537,7 +547,7 @@ class Session:
         if len({"action", "recipe", "spec", "options"} & body.keys()) != 1:
             raise ValueError("请选择一个试画工具")
         draft = self.doc.draft()
-        with draft.edit(body.get("label", "自动铺笔")):
+        with draft.edit(body.get("label", _label("自动铺笔"))):
             if "options" not in body:
                 mark_count = toolbox.paint_tool(draft, body, book)
             else:
@@ -991,7 +1001,7 @@ class Studio:
             session.saved = None
             result = session.display()
             self._activate(key)
-            title = str(body.get("title", "恢复的工程"))[:150]
+            title = str(body.get("title", _label("恢复的工程")))[:150]
             if body.get("stage"):
                 session.awaiting_recovery = (cmd, path, title)
             else:
@@ -1024,7 +1034,7 @@ class Studio:
             image = source.image(body.get("box"))
             if body.get("mirror"):
                 image = ImageOps.mirror(image)
-            result = self._register(key, _from_image(image, "合并副本"))
+            result = self._register(key, _from_image(image, _label("合并副本")))
             self.sessions[key].saved = result["saved"] = None
             return result
         if cmd in toolbox.LIBRARY:
@@ -1291,7 +1301,9 @@ def run():
                         "目标工程已存在或已被其他程序更新。请另存为新文件，或重新打开最新工程。"
                     )
                 if isinstance(exc, ExportError):
-                    message = "该格式无法完整保留这些图层，请保留原工程或改用 PNG。" + message
+                    message = (
+                        _label("该格式无法完整保留这些图层，请保留原工程或改用 PNG。") + message
+                    )
                 result = {"ok": False, "error": message[:480], "type": type(exc).__name__}
             write_reply(sys.stdout.buffer, result)
             del result

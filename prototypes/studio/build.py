@@ -125,6 +125,8 @@ if __name__ == "__main__":
     )
     OUT.mkdir(exist_ok=True)
     page = (HERE / "template.html").read_text(encoding="utf8")
+    english = (HERE / "locales/en.json").read_text(encoding="utf8")
+    page = page.replace("{{english}}", english.replace("<", r"\u003c"))
     for name in re.findall(r"\{\{([\w-]+\.(?:js|css))\}\}", page):
         source = (HERE / name).read_text(encoding="utf8")
         page = page.replace("{{" + name + "}}", source)

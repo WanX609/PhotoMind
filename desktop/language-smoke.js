@@ -1,0 +1,179 @@
+// One real WebView launch per stage, with an isolated desktop profile.
+(async()=>{
+ const {stage,locale,filter,example,loadMs,languageWaited,languageChars}=window.__languageTest
+ const report={stage,locale,ok:false,errors:[],width:innerWidth,loadMs,languageWaited,languageChars}
+ const assert=(v,msg)=>{if(!v)throw Error(msg)}
+ const delay=ms=>new Promise(r=>setTimeout(r,ms))
+ const wait=async(fn,why)=>{
+  const start=performance.now()
+  while(!fn()){
+   if(performance.now()-start>12000)throw Error(why+' '+($('#toast')?.textContent||''))
+   await delay(25)
+  }
+ }
+ const capture=async id=>{
+  await delay(120)
+  await desktop.send('capture',null,{name:'locale-'+stage+'-'+id})
+ }
+ function fits(selector){
+  const n=$(selector)
+  assert(n?.clientWidth&&n.scrollWidth<=n.clientWidth+1,selector+' overflow '+n?.scrollWidth+'/'+n?.clientWidth)
+ }
+ window.addEventListener('error',e=>report.errors.push(e.message))
+ window.addEventListener('unhandledrejection',e=>report.errors.push(String(e.reason)))
+ const id='photomind.languages'
+ async function plugin(op,args={}){
+  const data=await desktop.plugins.command({op,id,...args})
+  if(data.state)desktop.plugins.use(data.state.active,data.state.bindings)
+  return data
+ }
+ async function reject(call){
+  let blocked=false
+  try{await call()}catch{blocked=true}
+  assert(blocked,'expected rejection')
+ }
+ async function settings(next){
+  connection('appearance')
+  await wait(()=>$('#uiLanguage'),'missing language picker')
+  const picker=$('#uiLanguage')
+  assert(picker.value===uiLanguage.preference,'preference not selected')
+  fits('.prefContent')
+  fits('.languageRow')
+  report.languages=Array.from(picker.options,o=>o.value)
+  report.notice=$('#languageNotice').textContent
+  if(next){
+   picker.value=next
+   assert(picker.value===next,'missing choice '+next)
+   picker.dispatchEvent(new Event('change',{bubbles:true}))
+   await wait(()=>!picker.disabled&&uiLanguage.preference===next,'preference not saved')
+   assert(uiLanguage.locale===locale,'unrequested reload')
+   if(next!=='system')assert($('#languageNotice').textContent,'missing restart information')
+  }
+  await capture('settings')
+ }
+ async function paint(){
+  const name='图层 {0} · '+stage
+  const p=await desktop.create(name,640,400,'白色')
+  assert(current===p&&p.native&&p.layers.at(-1).name===tr('图层 1'),'new layer '+p.layers.at(-1)?.name)
+  await capture('editor')
+  for(const s of ['#head','.options','.status'])fits(s)
+  run('tip',$('[data-act="tip"]'))
+  const brushButton=$('.brushMenu [data-keyword="dry_knife"]')
+  assert(brushButton?.textContent.trim()===desktopTips.dry_knife,'brush label')
+  brushButton.click()
+  assert(tip==='dry_knife'&&$('.tipName').textContent===desktopTips[tip],'brush key')
+  const v=$('#viewport'),grab=v.setPointerCapture
+  v.setPointerCapture=()=>{}
+  function event(kind,x,y){
+   const rect=v.getBoundingClientRect()
+   v.dispatchEvent(new PointerEvent(kind,{pointerId:1,pointerType:'mouse',bubbles:true,
+    clientX:rect.left+p.left+x*p.zoom,clientY:rect.top+p.top+y*p.zoom,button:0}))
+  }
+  event('pointerdown',20,45);event('pointermove',180,80);event('pointerup',280,130)
+  v.setPointerCapture=grab
+  await p.queue
+  assert(p.layers.at(-1).count===1,'stroke')
+  for(const shiftKey of [false,true]){
+   v.dispatchEvent(new KeyboardEvent('keydown',{key:shiftKey?'Z':'z',ctrlKey:true,shiftKey,bubbles:true,cancelable:true}))
+   await p.queue
+   assert(p.layers.at(-1).count===(shiftKey?1:0),'history '+shiftKey)
+  }
+  assert(localCommand(tr('新建图层'))==='add'&&localCommand('新建图层')==='add','local command')
+  assert(await desktop.saveProject(p,false,'Codex'),'save')
+  assert(p.name===name,'changed project title '+p.name)
+  report.file=p.path
+  run('export')
+  await capture('export')
+  run('deliver:png')
+  await p.queue;await p.exportTask
+  report.painted=true
+ }
+ try{
+  await wait(()=>desktop.enginePath()&&$('.tabs .tab'),'startup')
+  const native=await desktop.send('measure')
+  report.ready=native.ms
+  report.privateWorkingSetMiB=native.privateWorkingSetMiB
+  report.worker=native.worker
+  assert(!native.worker,'language started engine')
+  if(locale==='zh-CN')assert(languageChars<512,'source locale loaded a catalog')
+  assert(document.documentElement.lang===locale&&uiLanguage.locale===locale,'native and web language')
+  assert(filter===tr('PhotoMind 原生工程')+'|*.photomind'&&example===tr('重新定位 {0}','{1}.photomind'),'native lookup')
+  assert(tr('未知标签')==='未知标签'&&tr('保存「{0}」的修改？','{1}').includes('{1}'),'fallback or nested formatting')
+  for(const cmd of ['新建透明画布','new transparent canvas','新規透明キャンバス','새 투명 캔버스']){
+   const [,w,h,bg,brief]=canvasRequest(cmd+' 640×400',sizes[0])
+   assert(w===640&&h===400&&bg==='透明'&&!brief,'setup '+cmd)
+   const painting=cmd+' 640×400 — 青い花 {1} · sketch'
+   assert(canvasRequest(painting,sizes[0]).at(-1)===painting,'lost creative brief')
+  }
+  const named=canvasRequest('Create a new canvas 640x400 named "Lake at dusk"',sizes[0])
+  assert(named[0]==='Lake at dusk'&&!named.at(-1),'quoted title')
+  report.heading=$('.tabs .tab').textContent.trim()
+  assert(report.heading===tr('主会话'),'home title: '+report.heading)
+  if(stage===1){
+   await reject(()=>desktop.send('language',null,{locale:'../en'}))
+   await reject(()=>desktop.send('language',null,{locale:'ja'}))
+   await settings('en')
+  }else if(stage===2){
+   assert(tr('{0} 个图层',1)==='1 layer'&&tr('{0} 个图层',2)==='2 layers','plurals')
+   assert(tr.context('settings','应用')==='Application'&&tr('应用')==='Apply','context')
+   assert(localCommand('NEW LAYER')==='add','case-insensitive command')
+   connection('plugins')
+   await wait(()=>$('#pluginPane [data-pack="'+id+'"]'),'catalog')
+   await capture('plugins')
+   const row=op=>$('#pluginPane [data-pack="'+id+'"] [data-plugin="'+op+'"]')
+   row('official').click()
+   await wait(()=>$('#pluginPane [data-plugin="install"]'),'language pack review')
+   assert($('#pluginPane details').textContent.includes('日本語'),'language names missing')
+   $('#pluginPane [data-plugin="install"]').click()
+   await wait(()=>row('enable'),'auto-enabled')
+   await reject(()=>desktop.send('language',null,{locale:'ko'}))
+   row('enable').click()
+   await wait(()=>row('disable'),'enable')
+   const on=await plugin('list'),pack=on.state.active.find(p=>p.id===id)
+   assert(JSON.stringify(on.state).length<10000&&!pack.view&&pack.languages.join(',')==='ja,ko','large contribution')
+   await reject(()=>plugin('activate',{version:pack.version}))
+   $('#pluginPane [data-pack="'+id+'"] [data-act="settings"]').click()
+   await wait(()=>$('#uiLanguage'),'go to display language')
+   await settings('ja')
+  }else if(stage===3){
+   await settings('ko')
+  }else if(stage===4){
+   run('directory')
+   const name='图层 {0} · 1'
+   const card=()=>$$('.projectEntry').find(c=>c.querySelector('.detail .cut').textContent===name)
+   await wait(()=>card(),'previous project')
+   card().querySelector('.sample').click()
+   await wait(()=>current.native&&current.name===name,'reopen in Korean')
+   assert(current.layers.at(-1).name==='图层 1'&&current.layers.at(-1).count===1&&!dirty(current),'layer name or stroke changed')
+   await settings('system')
+  }else if(stage===5){
+   await settings('ja')
+   await plugin('disable')
+  }else if(stage===6){
+   await settings()
+   assert(uiLanguage.preference==='ja'&&!report.languages.includes('ko')&&report.notice,'disabled pack')
+   await plugin('enable')
+   assert(uiLanguage.notice()===tr('重启 PhotoMind 后生效。'),'stale warning after re-enabling')
+  }else if(stage===7){
+   await settings()
+   assert(uiLanguage.preference==='ja'&&report.notice,'missing package recovery')
+  }else if(stage===8){
+   await settings()
+   assert(!report.notice,'restored package')
+   await plugin('remove')
+  }else if(stage===9){
+   await settings('zh-CN')
+   assert(report.notice,'removed pack recovery')
+  }else if(stage>=10){
+   await settings()
+   if(stage>10)assert(uiLanguage.preference==='system','invalid preference not ignored')
+  }
+  if(stage<=4)await paint()
+  assert(!report.errors.length,report.errors.join(', '))
+  report.ok=true
+ }catch(e){
+  report.failure=String(e)+' '+(e.stack||'')
+  await capture('failure').catch(()=>{})
+ }
+ window.__report=report
+})()

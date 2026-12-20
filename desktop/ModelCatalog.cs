@@ -15,7 +15,7 @@ internal sealed partial class MainForm
     private static string RequestedModel(JsonElement body)
     {
         string model=body.Field("model");
-        if (model!="" && !ValidId(model)) throw new ArgumentException("模型 ID 格式不正确。");
+        if (model!="" && !ValidId(model)) throw new ArgumentException(UiText.T("模型 ID 格式不正确。"));
         return model;
     }
 
@@ -24,8 +24,8 @@ internal sealed partial class MainForm
     {
         string name=body.Field("client");
         if (name is not ("codex" or "agy") || !clients.TryGetValue(name,out var exe))
-            return Wire.Failure("未找到本机客户端。");
-        if (listingModels) return Wire.Failure("正在读取模型列表，请稍候。");
+            return Wire.Failure(UiText.T("未找到本机客户端。"));
+        if (listingModels) return Wire.Failure(UiText.T("正在读取模型列表，请稍候。"));
         if (check) return Wire.Success(new[]{new ModelChoice("gpt-5.4-mini","Fixture Mini")});
         listingModels=true;
         try
@@ -104,10 +104,10 @@ internal sealed partial class MainForm
                     try { process.Kill(true); } catch(InvalidOperationException) { }
                 }
             }
-            return entries.Count==0 ? Wire.Failure("客户端未返回模型。可使用默认模型或填写 ID。") : Wire.Success(entries);
+            return entries.Count==0 ? Wire.Failure(UiText.T("客户端未返回模型。可使用默认模型或填写 ID。")) : Wire.Success(entries);
         }
-        catch(OperationCanceledException) {return Wire.Failure("查询超时，请检查客户端是否已登录。");}
-        catch(Exception) {return Wire.Failure("无法读取模型，请检查客户端版本和登录状态。");}
+        catch(OperationCanceledException) {return Wire.Failure(UiText.T("查询超时，请检查客户端是否已登录。"));}
+        catch(Exception) {return Wire.Failure(UiText.T("无法读取模型，请检查客户端版本和登录状态。"));}
         finally {listingModels=false;}
     }
 }

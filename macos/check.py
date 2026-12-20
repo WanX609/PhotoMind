@@ -2,6 +2,7 @@
 
 import json
 import os
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -86,4 +87,13 @@ if __name__ == "__main__":
     app = Path(sys.argv[1]).resolve() / "Contents"
     example = Path("gallery/koi.impasto").resolve()
     check([app / "Resources/bin/photomind"], example)
-    subprocess.run([app / "MacOS/PhotoMind", "--smoke-test", example], timeout=65, check=True)
+    for lang in ("en", "zh-Hans", "ja", "ko"):
+        table = app / "Resources" / f"{lang}.lproj" / "Localizable.strings"
+        label = plistlib.loads(table.read_bytes())["Open Project…"]
+        output = subprocess.check_output(
+            [app / "MacOS/PhotoMind", "-AppleLanguages", f'("{lang}")', "--smoke-test", example],
+            timeout=65,
+            encoding="utf-8",
+        )
+        assert f"PhotoMind window OK {label}" in output, (lang, label, output)
+        print(lang, output.strip())

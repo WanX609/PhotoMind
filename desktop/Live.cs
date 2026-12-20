@@ -123,7 +123,7 @@ internal sealed partial class LiveFeed : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            error="本机实时预览启动失败，请检查用户目录权限后重新开启。";
+            error=UiText.T("本机实时预览启动失败，请检查用户目录权限后重新开启。");
         }
     }
 
@@ -150,7 +150,7 @@ internal sealed partial class LiveFeed : IDisposable
         {
             lock(gate)
             {
-                error="实时连接已中断，关闭后重新开启即可重试。";
+                error=UiText.T("实时连接已中断，关闭后重新开启即可重试。");
                 RetireMarker();
             }
         }
@@ -403,7 +403,7 @@ internal sealed partial class LiveFeed : IDisposable
             var row=rows.FirstOrDefault(x=>x.Id==id);
             if (id!=selected || row==null || id<=0 || row.Client==0 || writer.Length==0 ||
                 row.Note.writer!=writer || row.Note.stopped || !row.Note.saved)
-                throw new InvalidOperationException("绘画会话已变化，请确认当前画布。");
+                throw new InvalidOperationException(UiText.T("绘画会话已变化，请确认当前画布。"));
             row.Stopping=writer;
         }
     }
@@ -441,7 +441,7 @@ internal sealed partial class LiveFeed : IDisposable
             {
                 int id=request.GetProperty("select").GetInt32();
                 if (id is not (-1 or 0) && !rows.Any(r=>r.Id==id))
-                    throw new ArgumentException("这幅画布已离开，请重新选择。");
+                    throw new ArgumentException(UiText.T("这幅画布已离开，请重新选择。"));
                 if (id==-1 && selected>0 && request.TryGetProperty("resume",out var resume) && resume.GetBoolean())
                     id=selected;
                 if (selected!=id)
@@ -505,17 +505,17 @@ internal sealed partial class LiveFeed : IDisposable
             if (row?.Note.saved==true && row.Note.path.Length>0)
             {
                 if (currentOnly && id!=selected)
-                    throw new InvalidOperationException("绘画会话已变化，请确认当前画布。");
+                    throw new InvalidOperationException(UiText.T("绘画会话已变化，请确认当前画布。"));
                 if (expected is { } stamp && (row.Failed || row.Client!=0 && !row.Note.stopped ||
                     row.Note.status!="saved" || row.Note.revision!=stamp.Field("revision") ||
                     row.Note.generation!=stamp.GetProperty("generation").GetInt64() ||
                     !ReferenceEquals(last?.Note,row.Note)))
-                    throw new InvalidOperationException("工程有新进展，请等待当前画面同步。");
+                    throw new InvalidOperationException(UiText.T("工程有新进展，请等待当前画面同步。"));
                 if (id==Paired && File.GetAttributes(row.Note.path).HasFlag(FileAttributes.ReparsePoint))
-                    throw new ArgumentException("请从文件菜单直接打开实际工程。");
+                    throw new ArgumentException(UiText.T("请从文件菜单直接打开实际工程。"));
                 return row.Note.path;
             }
-            throw new ArgumentException("这幅画还没有保存为原生工程。");
+            throw new ArgumentException(UiText.T("这幅画还没有保存为原生工程。"));
         }
     }
 
@@ -568,9 +568,9 @@ internal sealed partial class MainForm
     {
         if (command=="livePair")
         {
-            if (live==null) return Wire.Failure("请先开启本机实时预览。");
+            if (live==null) return Wire.Failure(UiText.T("请先开启本机实时预览。"));
             using var picker = new FolderBrowserDialog {
-                Description="选择 Agent 可以读写的本机工作文件夹。临时预览会在退出观看后删除。",
+                Description=UiText.T("选择 Agent 可以读写的本机工作文件夹。临时预览会在退出观看后删除。"),
                 UseDescriptionForTitle=true, ShowNewFolderButton=true, ShowPinnedPlaces=true
             };
             if (!check && picker.ShowDialog(this)!=DialogResult.OK) return Wire.Success(null!);
@@ -590,7 +590,7 @@ internal sealed partial class MainForm
         if (live==null) return Wire.Success(new {enabled=false,selected=0,rows=Array.Empty<object>()});
         if (command=="liveStop")
         {
-            if (!pluginStore.Allows(body.Field("grant"),"live.stop")) return Wire.Failure("插件未获准执行此操作。");
+            if (!pluginStore.Allows(body.Field("grant"),"live.stop")) return Wire.Failure(UiText.T("插件未获准执行此操作。"));
             live.RequestStop(body.GetProperty("session").GetInt32(),body.Field("writer"));
             return Wire.Success(true);
         }

@@ -1,5 +1,6 @@
 """Assemble an ad hoc signed .app and a headless CLI for the current Mac architecture."""
 
+import json
 import platform
 import plistlib
 import shutil
@@ -21,6 +22,23 @@ def run(*args):
     subprocess.run(args, check=True, cwd=ROOT)
 
 
+def localizations(resources):
+    """Compile only the SwiftUI vocabulary. No runtime plugin host on the Mac."""
+    keys = json.loads((ROOT / "macos/strings.json").read_bytes())
+    pack = json.loads((ROOT / "plugins/photomind.languages.pmpack").read_bytes())
+    dictionaries = pack["package"]["translations"]
+    for code in ("en", "zh-Hans", "ja", "ko"):
+        directory = resources / f"{code}.lproj"
+        directory.mkdir()
+        strings = {
+            key: key if code == "en" else zh if code == "zh-Hans" else dictionaries[code][zh]
+            for key, zh in keys.items()
+        }
+        (directory / "Localizable.strings").write_bytes(
+            plistlib.dumps(strings, fmt=plistlib.FMT_BINARY)
+        )
+
+
 def main():
     if sys.platform != "darwin":
         raise SystemExit("Build on a Mac. See .github/workflows/macos.yml")
@@ -33,6 +51,7 @@ def main():
     arch = platform.machine()
     EXE.parent.mkdir(parents=True, exist_ok=False)
     RESOURCES.mkdir()
+    localizations(RESOURCES)
     # Convert the project's existing Windows app icon using the platform tooling.
     run(
         "sips",
@@ -82,6 +101,7 @@ def main():
         plistlib.dump(
             {
                 "CFBundleExecutable": "PhotoMind",
+                "CFBundleDevelopmentRegion": "en",
                 "CFBundleIdentifier": "io.github.wanx609.photomind",
                 "CFBundleName": "PhotoMind",
                 "CFBundleIconFile": "PhotoMind.icns",

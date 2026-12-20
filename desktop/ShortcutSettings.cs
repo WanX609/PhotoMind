@@ -42,37 +42,37 @@ internal sealed partial class MainForm
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new([],""); }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or JsonException)
         {
-            return new([],stamp,"无法读取快捷键配置，已使用默认按键。请检查 "+BindingFile);
+            return new([],stamp,UiText.T("无法读取快捷键配置，已使用默认按键。请检查")+" "+BindingFile);
         }
     }
 
     private string ShortcutCommand(JsonElement body)
     {
         if (!pluginStore.Allows(body.Field("grant"),"shortcuts.configure") || Bindings() is not {} current)
-            return Wire.Failure("快捷键插件已停用或版本已变化。");
+            return Wire.Failure(UiText.T("快捷键插件已停用或版本已变化。"));
         bool restore=body.TryGetProperty("restore",out var repair) && repair.ValueKind==JsonValueKind.True;
         if (!body.TryGetProperty("values",out var values) && !restore) return Wire.Success(current);
         if (!body.TryGetProperty("stamp",out var stamp) || stamp.ValueKind!=JsonValueKind.String ||
             current.stamp!=stamp.GetString())
-            return Wire.Failure("快捷键配置已在其他位置修改。请重新载入后再试。");
+            return Wire.Failure(UiText.T("快捷键配置已在其他位置修改。请重新载入后再试。"));
         if (restore)
         {
-            if (current.stamp.Length==0) return Wire.Failure("无法读取原始配置。请检查文件并重新载入。");
+            if (current.stamp.Length==0) return Wire.Failure(UiText.T("无法读取原始配置。请检查文件并重新载入。"));
             // Preserve even malformed user files byte for byte. Never touch a
             // file we could not read, or one that changed since the warning.
             string backup=Path.ChangeExtension(BindingFile,$"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.bak");
             try { File.Move(BindingFile,backup); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            { return Wire.Failure("无法备份快捷键配置，已保留原文件。"); }
+            { return Wire.Failure(UiText.T("无法备份快捷键配置，已保留原文件。")); }
             return Wire.Success(new {backup});
         }
         if (current.error!=null) return Wire.Failure(current.error);
         Dictionary<string,string> next;
         try { next=ReadBindings(values); }
-        catch (InvalidDataException) { return Wire.Failure("快捷键配置格式不正确。"); }
+        catch (InvalidDataException) { return Wire.Failure(UiText.T("快捷键配置格式不正确。")); }
         try { WriteSettings(BindingFile,next); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        { return Wire.Failure("无法保存快捷键。请检查文件权限和磁盘空间。"); }
+        { return Wire.Failure(UiText.T("无法保存快捷键。请检查文件权限和磁盘空间。")); }
         return Wire.Success(Bindings()!);
     }
 }

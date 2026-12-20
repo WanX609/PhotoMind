@@ -56,9 +56,18 @@ internal sealed class EngineProcess(string workspace, string recovery, Func<ulon
         }) start.ArgumentList.Add(item);
         // Small edits do not need a second pool of BLAS workers in addition to the renderer.
         start.Environment["IMPASTO_LIVE"] = "0"; // Local editing must not appear as another Agent.
+        // Pass only labels for newly authored layers/history to the desktop
+        // worker. The public Python SDK and headless CLI never read a catalog.
+        start.Environment.Remove("PHOTOMIND_EDITOR_LABELS");
+        if (UiText.Locale!=UiText.Source)
+        {
+            string[] keys=["原图","打开图像","导入分层草稿","新建画布","背景","图层 1","副本",
+                "自动铺笔","恢复的工程","合并副本","该格式无法完整保留这些图层，请保留原工程或改用 PNG。"];
+            start.Environment["PHOTOMIND_EDITOR_LABELS"]=Wire.Json(keys.ToDictionary(k=>k,k=>UiText.T(k)));
+        }
         start.Environment["OPENBLAS_NUM_THREADS"] = "1";
         start.Environment["OMP_NUM_THREADS"] = "1";
-        var process = Process.Start(start) ?? throw new IOException("无法启动本地绘画引擎。");
+        var process = Process.Start(start) ?? throw new IOException(UiText.T("无法启动本地绘画引擎。"));
         process.ErrorDataReceived += (_, args) => { if (args.Data is { Length: > 0 } line) lastError = line; };
         process.BeginErrorReadLine();
         return process;
@@ -69,7 +78,7 @@ internal sealed class EngineProcess(string workspace, string recovery, Func<ulon
     {
         if (child==null && cmd is "close" or "discard" or "endReplay") return Wire.Success(new{});
         child ??= Start();
-        if (child.HasExited) throw new IOException("本地绘画进程已结束，请重新启动 PhotoMind。" + lastError);
+        if (child.HasExited) throw new IOException(UiText.T("本地绘画进程已结束，请重新启动 PhotoMind。") + lastError);
         var request = Wire.Json(new { cmd, doc, body, path });
         await child.StandardInput.WriteLineAsync(request);
         await child.StandardInput.FlushAsync();
@@ -79,7 +88,7 @@ internal sealed class EngineProcess(string workspace, string recovery, Func<ulon
         int textBytes=BinaryPrimitives.ReadInt32LittleEndian(header);
         int rgbaBytes=BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(4));
         if (textBytes is <=0 or >64000000 || rgbaBytes is <0 or >64000000 || rgbaBytes%4!=0)
-            throw new InvalidDataException("本地引擎返回的显示数据无效");
+            throw new InvalidDataException(UiText.T("本地引擎返回的显示数据无效"));
         var meta=ArrayPool<byte>.Shared.Rent(textBytes);
         string response;
         try
@@ -113,7 +122,7 @@ internal sealed class EngineProcess(string workspace, string recovery, Func<ulon
         // No mapping is posted, pooled or closed until all reads have finished.
         var address=destination.Buffer;
         if (address==IntPtr.Zero || (ulong)count!=destination.Size)
-            throw new InvalidDataException("画面缓冲区尺寸不匹配");
+            throw new InvalidDataException(UiText.T("画面缓冲区尺寸不匹配"));
         byte[] scratch=ArrayPool<byte>.Shared.Rent(Math.Min(count, 256*1024));
         try
         {

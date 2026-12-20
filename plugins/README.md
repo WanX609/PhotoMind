@@ -1,10 +1,12 @@
 # PhotoMind 插件
 
-[MIT 许可](LICENSE) · [人机协作](https://github.com/WanX609/PhotoMind-Collaboration/releases/latest) · [自定义快捷键](https://github.com/WanX609/PhotoMind-Shortcuts/releases/latest)
+[MIT 许可](LICENSE) · [人机协作](https://github.com/WanX609/PhotoMind-Collaboration/releases/latest) · [自定义快捷键](https://github.com/WanX609/PhotoMind-Shortcuts/releases/latest) · [日语与韩语](https://github.com/WanX609/PhotoMind-Languages/releases/latest)
 
 点顶部拼图图标「插件」，或按 `Ctrl Shift X`，查看可用和已安装的插件。也可以从设置里的「扩展与更新」进入。每个官方插件独立维护、按需安装，主程序不打包插件。此处保留用于离线回归测试的已签名版本和社区开发示例。没装插件也能实时观看、编辑本地工程、回放和导出。
 
 ## 安装和更新
+
+语言包适用于 Windows 0.18 及以上版本。启用后点击「显示语言」选择日本語或 한국어，重新打开应用。中英文随主程序提供。切换语言不会翻译图层名称、旧版本或自定义指令。[多语言说明](../docs/LOCALIZATION.md)
 
 1. 在想要的插件旁点「获取插件」或「下载」。也可以从对应仓库的 Releases 下载 `.pmpack`，再点「从文件安装」。社区插件可选本地文件，也可以输入 HTTPS 文件直链。
 2. 检查名称、编号、版本、来源和权限。点「安装」，再点「启用」。社区视图会运行作者提供的脚本，请只启用可信来源。

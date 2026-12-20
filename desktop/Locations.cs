@@ -53,7 +53,7 @@ internal sealed partial class MainForm
         // Don't re-create a missing custom folder on a disconnected or
         // re-mounted drive. An explicit choice in Settings can replace it.
         if (!Directory.Exists(path) || new DirectoryInfo(path).LinkTarget!=null)
-            throw new IOException($"文件夹不可用，请检查磁盘或更改「保存与导出」设置。\n{path}");
+            throw new IOException(UiText.T("文件夹不可用，请检查磁盘或更改「保存与导出」设置。")+"\n"+path);
     }
 
     private static string ValidateSelection(string path)
@@ -62,7 +62,7 @@ internal sealed partial class MainForm
         RequireFolder(folder);
         if (folder.Equals(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),StringComparison.OrdinalIgnoreCase)
             || folder.StartsWith(AppContext.BaseDirectory,StringComparison.OrdinalIgnoreCase))
-            throw new IOException("请选择 PhotoMind 安装目录以外的文件夹，避免更新时丢失作品。");
+            throw new IOException(UiText.T("请选择 PhotoMind 安装目录以外的文件夹，避免更新时丢失作品。"));
         try
         {
             using var probe=new FileStream(Path.Combine(folder,".photomind-"+Guid.NewGuid().ToString("N")),
@@ -70,7 +70,7 @@ internal sealed partial class MainForm
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new IOException("这个文件夹无法写入，请选择其他位置。",ex);
+            throw new IOException(UiText.T("这个文件夹无法写入，请选择其他位置。"),ex);
         }
         return folder;
     }
@@ -79,7 +79,7 @@ internal sealed partial class MainForm
     {
         bool saved=paths.ContainsKey(doc);
         if (locationError && (export || !saved))
-            throw new IOException("无法读取保存位置，请在「保存与导出」中恢复默认或重新选择。");
+            throw new IOException(UiText.T("无法读取保存位置，请在「保存与导出」中恢复默认或重新选择。"));
         if (export && locations.exports is string fixedFolder)
         {
             RequireFolder(fixedFolder);
@@ -88,11 +88,11 @@ internal sealed partial class MainForm
         string folder=ProjectFolder(doc);
         if (!saved && locations.projects==null) Directory.CreateDirectory(folder);
         else if (!saved) RequireFolder(folder);
-        else if (!Directory.Exists(folder)) throw new IOException("工程所在的文件夹已移动或不可用。");
+        else if (!Directory.Exists(folder)) throw new IOException(UiText.T("工程所在的文件夹已移动或不可用。"));
         if (!export) return folder;
         string dest=ExportFolder(doc);
         if ((Directory.CreateDirectory(dest).Attributes & FileAttributes.ReparsePoint)!=0)
-            throw new IOException("导出文件夹不能指向其他位置。");
+            throw new IOException(UiText.T("导出文件夹不能指向其他位置。"));
         return dest;
     }
 
@@ -100,9 +100,9 @@ internal sealed partial class MainForm
     {
         // Self-tests only target disposable subdirectories of their own run.
         if (check)
-            return Directory.CreateDirectory(Path.Combine(workspace,projects?"作品位置":"固定导出")).FullName;
+            return Directory.CreateDirectory(Path.Combine(workspace,projects?UiText.T("作品位置"):UiText.T("固定导出"))).FullName;
         using var dialog=new FolderBrowserDialog {
-            Description=projects?"选择新工程的作品文件夹":"选择固定导出文件夹",
+            Description=projects?UiText.T("选择新工程的作品文件夹"):UiText.T("选择固定导出文件夹"),
             UseDescriptionForTitle=true,
             InitialDirectory=projects?ProjectsRoot:locations.exports??ProjectsRoot
         };
@@ -128,7 +128,7 @@ internal sealed partial class MainForm
             case "resetExports": StoreLocations(locations with { exports=null }); break;
             case "openExports": return OpenLocation(EnsureFolder(doc,true));
             case "status": break;
-            default: return Wire.Failure("未识别的位置设置");
+            default: return Wire.Failure(UiText.T("未识别的位置设置"));
         }
         return Wire.Success(new {
             projects=ProjectsRoot, exports=ExportFolder(doc), customProjects=locations.projects!=null,

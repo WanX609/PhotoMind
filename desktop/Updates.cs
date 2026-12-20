@@ -105,7 +105,7 @@ internal sealed class StudioUpdates
         "manual"=>preferences with {Automatic=false,Download=false},
         "notify"=>preferences with {Automatic=true,Download=false},
         "download"=>preferences with {Automatic=true,Download=true},
-        _=>throw new ArgumentException("未知的更新方式。")
+        _=>throw new ArgumentException(UiText.T("未知的更新方式。"))
     });
 
     internal void Cancel()=>download?.Cancel();
@@ -185,7 +185,7 @@ internal sealed partial class MainForm
         string action=body.Field("action");
         if (action=="status" || check || !service.Installed) return service.Status();
         if (action=="cancel") { service.Cancel();return service.Status(); }
-        if (service.Busy) return Wire.Failure("正在处理更新，请稍候。");
+        if (service.Busy) return Wire.Failure(UiText.T("正在处理更新，请稍候。"));
         try
         {
             switch (action)
@@ -194,13 +194,13 @@ internal sealed partial class MainForm
                     if (check) return service.Status();
                     using (var dialog=new FolderBrowserDialog
                     {
-                        Description="选择可信的 PhotoMind 更新文件夹", UseDescriptionForTitle=true, ShowNewFolderButton=false
+                        Description=UiText.T("选择可信的 PhotoMind 更新文件夹"), UseDescriptionForTitle=true, ShowNewFolderButton=false
                     })
                     {
                         if (dialog.ShowDialog(this)!=DialogResult.OK) break;
                         var path=dialog.SelectedPath;
                         if (!await Task.Run(()=>StudioUpdates.HasFeed(path)))
-                            return Wire.Failure("这里没有找到 PhotoMind 更新清单，请选择发布文件夹。");
+                            return Wire.Failure(UiText.T("这里没有找到 PhotoMind 更新清单，请选择发布文件夹。"));
                         service.Location(path);
                     }
                     break;
@@ -218,12 +218,12 @@ internal sealed partial class MainForm
                 case "restart":
                     if (closing || painting!=null ||
                         await Web.ExecuteScriptAsync("desktop.updates.canRestart()")!="true")
-                        return Wire.Failure("请先保存修改、处理未发送的指令，结束观看并等待创作和导出完成。");
+                        return Wire.Failure(UiText.T("请先保存修改、处理未发送的指令，结束观看并等待创作和导出完成。"));
                     service.Restart(paths.TryGetValue(doc,out string? pathToOpen)?[pathToOpen]:[]);
                     approvedClose=true;
                     BeginInvoke(Close);
                     break;
-                default: return Wire.Failure("未知的更新操作。");
+                default: return Wire.Failure(UiText.T("未知的更新操作。"));
             }
             return service.Status();
         }
@@ -231,11 +231,11 @@ internal sealed partial class MainForm
         catch (Exception)
         {
             return Wire.Failure(action switch {
-                "download"=>"下载或校验失败。现有版本可以继续使用，请重新检查更新。",
-                "startup" or "scheduled" when service.HasOffer=>"自动下载或校验失败，稍后可手动重试。",
-                "restart"=>"无法启动更新程序，请稍后重试。",
-                "automatic" or "mode" or "folder" or "reset" or "official"=>"无法保存更新设置，请检查文件夹权限。",
-                _=>"无法读取有效的 PhotoMind 更新，请检查更新位置或网络。"
+                "download"=>UiText.T("下载或校验失败。现有版本可以继续使用，请重新检查更新。"),
+                "startup" or "scheduled" when service.HasOffer=>UiText.T("自动下载或校验失败，稍后可手动重试。"),
+                "restart"=>UiText.T("无法启动更新程序，请稍后重试。"),
+                "automatic" or "mode" or "folder" or "reset" or "official"=>UiText.T("无法保存更新设置，请检查文件夹权限。"),
+                _=>UiText.T("无法读取有效的 PhotoMind 更新，请检查更新位置或网络。")
             });
         }
     }

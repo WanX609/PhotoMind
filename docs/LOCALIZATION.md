@@ -1,0 +1,49 @@
+# PhotoMind 界面语言
+
+Windows 0.18 起，在「设置 → 外观 → 显示语言」选择跟随系统、简体中文或 English。日语和韩语来自独立的 [PhotoMind Languages](https://github.com/WanX609/PhotoMind-Languages)。在「插件」安装、启用，再点「显示语言」。保存工作并重新打开应用后生效。当前画布、回放和正在运行的任务不会被强制重载。
+
+默认用系统界面语言，从完整标签逐级查找。安装对应插件后，`ja-JP` 和 `ko-KR` 可以分别匹配 `ja` 和 `ko`。找不到时，中文回落到简体中文，其余回落到 English。手动选择的语言包失效时保留偏好，临时使用英语。可以在插件中修复或回退。Windows 文件选择器的系统按钮仍由操作系统显示。
+
+| 入口 | 资源与生命周期 |
+|---|---|
+| Windows | 简体中文使用源文，英文随主程序提供。只在启动时准备一次界面文本，与 WebView 初始化并行。 |
+| macOS 预览版 | 系统设置 → 通用 → 语言与地区 → 应用程序。构建时从相同词表提取 SwiftUI 用到的内容到四份原生 `.lproj`，不需要 Windows 插件宿主。 |
+| 离线网页原型 | 内置中文、英文，偏好存在当前浏览器，刷新生效。 |
+| CLI、SDK、MCP | 不读取桌面偏好或语言包。命令、动作 ID、JSON 字段和文件布局保持稳定。 |
+
+## 添加界面文字
+
+1. 在实际显示的位置标记完整句子。共用 [英文词表](../prototypes/studio/locales/en.json)。用有意义的上下文区分同形词。例如设置分组 `settings:应用` 对应 Application，确认按钮 `应用` 对应 Apply。
+2. 用编号参数表达可重排的动态内容。保留每个参数的出现次数。界面展示层仍须对传入 HTML 的用户数据做转义。文本只替换一轮，文件名中的 `{1}` 不会再次展开。
+3. 用户给作品、图层、笔刷和版本取的名字，已有历史内容、提示词、文件名与快捷键标识原样保留。新建图层可按当前语言取默认名称。交给模型的脚本示例和操作约定由宿主提供，插件不参与组装指令。
+
+```js
+button.textContent = tr('保存')
+label.textContent = tr('{0} 个图层', layers.length)
+title.textContent = tr.context('settings', '应用')
+```
+
+```csharp
+dialog.Title = UiText.T("重新定位 {0}", Path.GetFileName(file));
+```
+
+英文数量词用第一个参数和 `Intl.PluralRules` 选择可选的 `#one` 变体。新增其他复数规则时应先扩充分支与测试。当前未验证从右到左的排版。Mac 静态界面用 SwiftUI 字符串，构造的标签和 AppKit 对话框用 `localized`。在 [strings.json](../macos/strings.json) 里把 Mac 键映射到同一条源文。
+
+## 独立语言包
+
+[API 2](../plugins/API.md) 的 `languages` 是语言标签列表。官方包在 `package.translations` 中按标签提供键值表。界面包可以改变本机确认对话框的措辞，因此必须由发布方签名。社区开发者可直接在语言仓库提交译文，普通插件也可用只读的 `state.locale` 翻译自己的视图。
+
+- 包只包含文本，不注册脚本、画布、快捷操作、工具或权限。上限 256 KiB。后续语言可拆为单独的包，启用时同一语言只能有一个提供者。
+- 安装时校验全部内容，启动时核对摘要、签名和清单，只构造选中语言的字典。缺少的词条沿用内置英文，未知键忽略。应用运行期间不轮询文件、不扫描 DOM，也不为翻译启动绘画进程。
+- 偏好单独存放于 `%LOCALAPPDATA%\PhotoMind\language.json`。只存 `locale`，不把语言包或设置写进任何工程。升级或停用在下次打开时生效。
+
+## 检查
+
+```sh
+python scripts/check_locales.py --complete
+python -m pytest -q tests/test_localization.py tests/test_plugin_authoring.py tests/test_editor_interaction.py
+```
+
+第一条仅用标准库，核对显式键、桌面错误、笔刷标签、插件元数据和 Mac 资源。`--complete` 还要求当前随仓库验证的日语、韩语资源和英文主词表逐键一致。外部旧语言包可以缺少新词。动态生成的标签仍需在实际界面检查。
+
+Windows 先按 [构建说明](../desktop/README.md) 编译，再运行 `python desktop/check_language.py`。设置环境变量 `PHOTOMIND_TEST_COMPACT=1` 可重复窄窗口流程。测试使用临时用户资料，检查跨语言重开、安装与停用、损坏恢复、真实落笔、撤销、重做和导出。输出包含语言准备时间、WebView 就绪时是否还在等待、传入脚本的字符数和进程组私有工作集。完整回归还需运行 `python desktop/check_runtime.py --all --video` 和 `python desktop/check_headless.py`。

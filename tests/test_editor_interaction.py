@@ -75,6 +75,24 @@ def test_brush_input_and_temporary_tools(editor):
     ]
 
 
+def test_language_switch_preserves_the_drawing_and_local_text(editor):
+    win = editor
+    language = win.evaluate("uiLanguage.locale")
+    next_language = "en" if language == "zh-CN" else "zh-CN"
+    win.evaluate("connection('appearance')")
+    win.select_option("#uiLanguage", next_language)
+    win.wait_for_function("() => !document.querySelector('#languageNotice').hidden")
+    assert win.evaluate("document.documentElement.lang") == language
+    assert win.evaluate("tabs.some(t => t.name === '近岸' && t.w === 640)") is True
+    win.reload()
+    assert win.evaluate("document.documentElement.lang") == next_language
+    assert win.evaluate("tr('主会话')") == ("Main session" if next_language == "en" else "主会话")
+    assert win.evaluate("tr('保存「{0}」的修改？','{0} {1}')").count("{0} {1}") == 1
+    win.evaluate("localStorage.setItem('photomind.ui.language', '<b>invalid</b>')")
+    win.reload()
+    assert win.evaluate("uiLanguage.preference") == "system"
+
+
 def test_custom_keys_dispatch_real_input_and_keep_text_editing_local(editor):
     win, key = editor, editor.keyboard
     state = win.evaluate

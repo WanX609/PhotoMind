@@ -48,6 +48,22 @@ def _manifest(source):
             raise ValueError(f"invalid {field}")
     if any(int(part) > 2147483647 for part in manifest["version"].split(".")):
         raise ValueError("version number out of range")
+    if "languages" in manifest:
+        tags = manifest["languages"]
+        rule = schema["properties"]["languages"]
+        if (
+            not manifest["id"].startswith("photomind.")
+            or not isinstance(tags, list)
+            or not 1 <= len(tags) <= rule["maxItems"]
+            or not all(
+                isinstance(t, str) and re.fullmatch(rule["items"]["pattern"], t) for t in tags
+            )
+            or len(set(tags)) != len(tags)
+            or manifest.keys() - required - {"languages"}
+        ):
+            raise ValueError(
+                "language packs must be data-only publisher packages with unique locales"
+            )
     if "view" in manifest or "permissions" in manifest:
         view, grants = manifest.get("view"), manifest.get("permissions")
         if view not in schema["properties"]["view"]["enum"] or not isinstance(grants, list):
@@ -100,6 +116,27 @@ def _manifest(source):
     return manifest
 
 
+def check_messages(table, name):
+    """Apply the desktop's plain-text contract to built-in and extension catalogs."""
+    if not isinstance(table, dict) or not 1 <= len(table) <= 4096:
+        raise ValueError("expected a non-empty message catalog")
+    for key, value in table.items():
+        for text in (key, value):
+            if (
+                not isinstance(text, str)
+                or not text.strip()
+                or len(text.encode("utf-16-le")) > 4096
+                or re.search(
+                    r'[{}<>&"|\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]',
+                    re.sub(r"\{[0-9]\}", "", text),
+                )
+            ):
+                raise ValueError(f"invalid message text for {key!r} in {name}")
+        if sorted(re.findall(r"\{[0-9]\}", key)) != sorted(re.findall(r"\{[0-9]\}", value)):
+            raise ValueError(f"placeholder mismatch for {key!r} in {name}")
+    return table
+
+
 def build(source):
     manifest = _manifest(source)
     package = {"manifest": manifest}
@@ -109,7 +146,22 @@ def build(source):
             raise ValueError("provide a worker of up to 96 KiB")
         package["worker"] = worker
     tools = sorted((source / "techniques").glob("*.json"))
-    if not tools and not any(manifest.get(k) for k in ("view", "commands", "canvases", "swatches")):
+    if "languages" in manifest:
+        tags = manifest["languages"]
+        files = {p.stem: p for p in (source / "languages").glob("*.json")}
+        if tools or (source / "worker.js").exists() or set(tags) != set(files):
+            raise ValueError(
+                "provide exactly one JSON catalog per declared locale and no executable content"
+            )
+        package["translations"] = {
+            tag: check_messages(
+                json.loads(files[tag].read_text("utf8"), object_pairs_hook=_unique), tag
+            )
+            for tag in tags
+        }
+    if not tools and not any(
+        manifest.get(k) for k in ("view", "commands", "canvases", "swatches", "languages")
+    ):
         raise ValueError("empty plugin")
     if tools:
         if (

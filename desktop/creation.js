@@ -6,7 +6,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
  let running=null
  const available=()=>method==='cli'&&(!provider||provider==='Codex')&&desktop.canLaunch('Codex')
  const warn=e=>toast(e.message||String(e))
- const title=p=>p.running?p.runState?.phase||'正在准备':p.lastRun?.title
+ const title=p=>p.running?p.runState?.phase||tr('正在准备'):p.lastRun?.title
  function setText(p,text){
   p.cmd=text
   if(current===p&&$('#cmd'))$('#cmd').value=text
@@ -25,10 +25,10 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   let badge=bar.querySelector('.taskBadge')
   if(!badge){
    bar.querySelector('.line').insertAdjacentHTML('afterend',
-    '<button class="taskBadge" data-act="taskInfo" title="查看创作进度"></button>')
+    `<button class="taskBadge" data-act="taskInfo" title="${tr('查看创作进度')}"></button>`)
    badge=bar.querySelector('.taskBadge')
    bar.querySelector('[data-act=submit]').insertAdjacentHTML('beforebegin',
-    '<button class="stopTask square" data-act="agentStop" aria-label="停止创作" title="停止并保留最近保存的版本"><i></i></button>')
+    `<button class="stopTask square" data-act="agentStop" aria-label="${tr('停止创作')}" title="${tr('停止并保留最近保存的版本')}"><i></i></button>`)
   }
   const state=p.runState||{},on=!!p.running
   badge.hidden=!title(p)
@@ -40,9 +40,9 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   stop.hidden=!on
   stop.disabled=state.stopping||p.finishing
   go.disabled=on&&!state.steer
-  go.title=on?'补充要求':'发送指令'
+  go.title=on?tr('补充要求'):tr('发送指令')
   go.setAttribute('aria-label',go.title)
-  $('#cmd').placeholder=on?(state.sending?'正在发送补充要求…':'补充要求，按回车发送'):'输入编辑指令，或按 / 查看操作'
+  $('#cmd').placeholder=on?(state.sending?tr('正在发送补充要求…'):tr('补充要求，按回车发送')):tr('输入编辑指令，或按 / 查看操作')
   page.classList.toggle('agentRunning',on)
   if(on&&hideBar){hideBar=false;bar.hidden=false;layout()}
   const details=$('#agentReport')
@@ -57,33 +57,33 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
  }
  function showDetails(p){
   modal('Codex · '+p.name,`<p class="agentReport" id="agentReport">${esc(report(p))}</p>
-   <div class="actions">${p.lastRun?.recovery?'<button data-act="agentRecovery">查看工作副本</button>':''}
-   ${p.running?'<button data-act="agentStop">停止创作</button>':'<button data-act="agentManual">手动交接</button>'+ok('agentContinue','继续创作')}</div>`)
+   <div class="actions">${p.lastRun?.recovery?`<button data-act="agentRecovery">${tr('查看工作副本')}</button>`:''}
+   ${p.running?`<button data-act="agentStop">${tr('停止创作')}</button>`:`<button data-act="agentManual">${tr('手动交接')}</button>`+ok('agentContinue',tr('继续创作'))}</div>`)
  }
  async function offer(p,again=false){
   if(p.running)return showDetails(p)
   if(p.preparing)return
   if(!available())return handoff(p)
-  if(p.external||p.panel||p.checking||p.pending||gesture)return toast('请先完成当前编辑或同步磁盘版本。')
-  if(running){toast('「'+running.name+'」正在创作，请先结束本轮。');return}
+  if(p.external||p.panel||p.checking||p.pending||gesture)return toast(tr('请先完成当前编辑或同步磁盘版本。'))
+  if(running){toast(tr('「{0}」正在创作，请先结束本轮。',running.name));return}
   const revision=p.revision
   try{
    const {resume,recovery}=p.path?await send('agentInfo',p):{resume:false}
    if(current!==p||revision!==p.revision||p.running||p.closed)return
-   const task=p.cmd||(again?'从已保存的版本继续完成上次的绘画要求。':'')
-   const label=resume?'继续创作':'开始创作'
+   const task=p.cmd||(again?agentText('从已保存的版本继续完成上次的绘画要求。','Continue the previous painting request from the saved project.'):'')
+   const label=resume?tr('继续创作'):tr('开始创作')
    const guide=read('guide',baseGuide).trim()
    const attach=p.rect||p.layers.some(l=>l.count&&!l.locked)
-   modal('用 Codex 绘画 · '+modelLabel('Codex'),`<p>${esc(p.name)} · ${p.w} × ${p.h} px${p.rect?' · 已框选区域':''}</p>
-    <textarea class="field handoff" id="taskText" autofocus aria-label="绘画要求" maxlength="32000" placeholder="描述你希望画面如何变化…">${esc(task)}</textarea>
+   modal(tr('用 Codex 绘画 ·')+' '+modelLabel('Codex'),`<p>${esc(p.name)} · ${p.w} × ${p.h} px${p.rect?tr('· 已框选区域'):''}</p>
+    <textarea class="field handoff" id="taskText" autofocus aria-label="${tr('绘画要求')}" maxlength="32000" placeholder="${tr('描述你希望画面如何变化…')}">${esc(task)}</textarea>
     <div class="taskOptions">
-     <label><input type="checkbox" id="taskPreview" ${attach?'checked':''}>附上${p.rect?'选区':'画布'}预览</label>
-     ${guide?'<label><input type="checkbox" id="taskGuide">附加工程约定</label>':''}
-     ${resume?'<label><input type="checkbox" id="freshThread">开启新会话</label>':''}
+     <label><input type="checkbox" id="taskPreview" ${attach?'checked':''}>${p.rect?tr('附上选区预览'):tr('附上画布预览')}</label>
+     ${guide?`<label><input type="checkbox" id="taskGuide">${tr('附加工程约定')}</label>`:''}
+     ${resume?`<label><input type="checkbox" id="freshThread">${tr('开启新会话')}</label>`:''}
     </div>
-    ${recovery?'<button class="chip" data-act="agentRecovery">查看未写回的工作副本</button>':''}
-    <p>使用本机 Codex 额度。${!p.path?'新工程位置 <span class="readPath">'+esc(desktop.folder()+'\\Codex')+'</span>':dirty(p)?'先保存工程，':''}在副本中运行命令，结束后写回新版本。</p>`,
-    '<button data-act="agentManual">手动交接</button>'+ok('agentStart',label))
+    ${recovery?`<button class="chip" data-act="agentRecovery">${tr('查看未写回的工作副本')}</button>`:''}
+    <p>${tr('使用本机 Codex 额度。')} ${!p.path?`${tr('新工程位置')}<span class="readPath">`+esc(desktop.folder()+'\\Codex')+'</span>':dirty(p)?tr('将先保存工程。'):''} ${tr('在副本中运行命令，结束后写回新版本。')}</p>`,
+    `<button data-act="agentManual">${tr('手动交接')}</button>`+ok('agentStart',label))
    dialog.dataset.runDoc=p.id
    dialog.dataset.runRevision=revision
    const field=$('#taskText'),go=dialog.querySelector('[data-act=agentStart]')
@@ -94,7 +94,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    }
    field.setSelectionRange(task.length,task.length)
    const box=$('#freshThread')
-   if(box)box.onchange=()=>go.textContent=box.checked?'开始创作':label
+   if(box)box.onchange=()=>go.textContent=box.checked?tr('开始创作'):label
   }catch(e){warn(e);desktop.poll()}
  }
  async function start(p){
@@ -112,7 +112,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
     p.preparing=true
     if(!await saveProject(p,false,p.path?null:'Codex'))return
    }
-   if(dirty(p)||p.closed)throw Error('画布已有新修改，请重新确认任务。')
+   if(dirty(p)||p.closed)throw Error(tr('画布已有新修改，请重新确认任务。'))
    Object.assign(p,{running:true,runModel:model,runState:{},lastRun:null,liveSerial:0,runText:text})
    mount(p);renderHead();if(current===p)renderStatus()
    const info=await send('agentStart',p,{text,model,fresh,layer,box:clip(p),attach,guide,liveMode:liveMode()})
@@ -121,7 +121,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
    poll(p)
   }catch(e){
    p.running=false
-   p.runState={};p.lastRun={title:'未能开始',detail:e.message}
+   p.runState={};p.lastRun={title:tr('未能开始'),detail:e.message}
    warn(e)
   }finally{
    p.preparing=false
@@ -131,7 +131,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
  async function steer(p){
   const text=p.cmd.trim()
   if(!text)return
-  if(!p.runState?.steer)return toast('请稍候，补充要求仍在输入框里。')
+  if(!p.runState?.steer)return toast(tr('请稍候，补充要求仍在输入框里。'))
   p.runState.steer=false
   mount(p)
   try{
@@ -157,7 +157,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
     const state=data.state
     if(state.rejected&&p.runState?.rejected!==state.rejected){
      setText(p,[state.rejected,p.cmd].filter(Boolean).join('\n'))
-     toast('补充要求未送达，已保留在输入框。')
+     toast(tr('补充要求未送达，已保留在输入框。'))
     }
     p.runState=state
     if(data.image){
@@ -182,7 +182,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
  async function finish(p){
   p.finishing=true
   const state=p.runState
-  state.phase='正在核对版本';state.steer=false
+  state.phase=tr('正在核对版本');state.steer=false
   mount(p)
   try{
    const data=await send('agentFinish',p)
@@ -191,13 +191,13 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
     await display(p,data)
     p.rect=null;p.external=false
    }
-   const label=state.stopping?'已停止':state.failed?'任务中断':data.changed?'已保存改稿':'没有新版本'
-   p.lastRun={title:label,detail:data.changed?'已写入工程，可在历史记录中回看或撤销。':'没有收到新保存的笔迹，原画保持不变。'}
+   const label=state.stopping?tr('已停止'):state.failed?tr('任务中断'):data.changed?tr('已保存改稿'):tr('没有新版本')
+   p.lastRun={title:label,detail:data.changed?tr('已写入工程，可在历史记录中回看或撤销。'):tr('没有收到新保存的笔迹，原画保持不变。')}
    if(state.failed&&!p.cmd)setText(p,p.runText)
    if(current===p&&!dialog.open)toast(label)
   }catch(e){
-   p.lastRun={title:'未写回工程',detail:e.message,recovery:true}
-   if(current===p)toast('未写回工程，点任务状态查看副本。')
+   p.lastRun={title:tr('未写回工程'),detail:e.message,recovery:true}
+   if(current===p)toast(tr('未写回工程，点任务状态查看副本。'))
   }finally{
    if(current===p)photoMindTracker.clear($('#viewport'))
    releaseFrame(p.liveFrame)
@@ -225,7 +225,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
   if(a==='agentRecovery'){send(a,p).catch(warn);return true}
   if(p.running&&['resize','sizeMenu','applySize','undo','redo','play','export','save','saveAs','paintPanel','handoff','mirror','gray',
    'add','cut','placeText','duplicate','delete','name','eye','lock','toolShelf','library','bar'].includes(a)){
-   toast('创作期间可以查看画面或补充要求，停止后可编辑。');return true
+   toast(tr('创作期间可以查看画面或补充要求，停止后可编辑。'));return true
   }
   return false
  }

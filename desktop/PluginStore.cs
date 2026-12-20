@@ -8,7 +8,8 @@ internal sealed record Installation(Pack pack,string source,bool enabled,string?
 {
     internal bool Active=>enabled&&!pack.liveEditor;
     internal bool AddsPermissions(Pack next)=>pack.view!=next.view ||
-        (next.permissions??[]).Except(pack.permissions??[]).Any();
+        (next.permissions??[]).Except(pack.permissions??[]).Any() ||
+        (next.languages??[]).Except(pack.languages??[]).Any();
 }
 
 // A single atomic pointer change publishes an installation. The file at the
@@ -35,7 +36,7 @@ internal sealed partial class MainForm
         internal static bool SameSource(string a,string b)=>string.Equals(a,b,
             Path.IsPathFullyQualified(a)&&Path.IsPathFullyQualified(b)?
                 StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal);
-        internal string? Warning=>warning;
+        internal string? Warning=>warning==null?null:UiText.T(warning);
 
         internal PluginStore(string root,Action<string> revoke)
         {
@@ -66,11 +67,11 @@ internal sealed partial class MainForm
                         installed.Add(row.pack.id,row);
                     }
                     catch (Exception e) when (e is JsonException or InvalidDataException or ArgumentException)
-                    { warning="部分插件记录无效，已跳过并保留原记录。"; }
+                    { warning=UiText.T("部分插件记录无效，已跳过并保留原记录。"); }
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
-            { warning="插件配置无法读取，已暂停加载并保留原记录。"; }
+            { warning=UiText.T("插件配置无法读取，已暂停加载并保留原记录。"); }
         }
 
         private static Installation Migrate(JsonElement element)
@@ -89,11 +90,15 @@ internal sealed partial class MainForm
         }
         private void CheckSlot(Installation row)
         {
+            if (row.Active && row.pack.languages!=null &&
+                Items.Any(x=>x.Active && x.pack.id!=row.pack.id &&
+                    row.pack.languages.Intersect(x.pack.languages??[]).Any()))
+                throw new InvalidDataException(UiText.T("请先停用提供相同语言的插件。"));
             if (!row.Active || row.pack.view==null) return;
             var others=Items.Where(x=>x.Active && x.pack.id!=row.pack.id && x.pack.view==row.pack.view);
             int limit=row.pack.view=="live.status"?3:1;
             if (others.Count()>=limit)
-                throw new InvalidDataException($"此处最多可启用 {limit} 个插件，请先停用「{others.First().pack.name}」。");
+                throw new InvalidDataException(UiText.T("此处最多可启用 {0} 个插件，请先停用「{1}」。",limit,others.First().pack.name));
         }
 
         private string ObjectFile(string digest)=>Path.Combine(directory,digest+".pmpack");
@@ -108,21 +113,21 @@ internal sealed partial class MainForm
             return new(content.Manifest,source,resume,content.Manifest.api==1?null:Digest(bytes),previous);
         }
 
-        internal PluginPackage Read(Installation entry)
+        internal PluginPackage Read(Installation entry,string? selectedLanguage=null)
         {
-            if (entry.digest==null) throw new InvalidDataException("请先升级插件。");
+            if (entry.digest==null) throw new InvalidDataException(UiText.T("请先升级插件。"));
             var bytes=ReadFile(ObjectFile(entry.digest));
-            if (Digest(bytes)!=entry.digest) throw new InvalidDataException("插件文件已损坏，请重新安装或回退。");
-            var content=PluginPackage.Parse(bytes);
+            if (Digest(bytes)!=entry.digest) throw new InvalidDataException(UiText.T("插件文件已损坏，请重新安装或回退。"));
+            var content=PluginPackage.Parse(bytes,selectedLanguage);
             if (Wire.Json(content.Manifest)!=Wire.Json(entry.pack))
-                throw new InvalidDataException("插件信息已变化，请重新安装。");
+                throw new InvalidDataException(UiText.T("插件信息已变化，请重新安装。"));
             return content;
         }
         internal static byte[] ReadFile(string file)
         {
-            if (!file.EndsWith(".pmpack",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("请选择 .pmpack 插件。");
+            if (!file.EndsWith(".pmpack",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(UiText.T("请选择 .pmpack 插件。"));
             using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
-            if (stream.Length>PluginPackage.MaxBytes) throw new InvalidDataException("插件文件不能超过 256 KB。");
+            if (stream.Length>PluginPackage.MaxBytes) throw new InvalidDataException(UiText.T("插件文件不能超过 256 KB。"));
             var data=new byte[stream.Length];
             stream.ReadExactly(data);
             return data;
@@ -133,7 +138,7 @@ internal sealed partial class MainForm
         internal string Grant(Installation install)
         {
             if (!ReferenceEquals(Find(install.pack.id),install) || !install.Active || install.pack.view==null)
-                throw new InvalidDataException("插件状态已变化。");
+                throw new InvalidDataException(UiText.T("插件状态已变化。"));
             string token=Guid.NewGuid().ToString("N");
             // Concurrent tab loads can finish out of order. Releasing a stale
             // view must never revoke the newest view of the same extension.
@@ -158,11 +163,11 @@ internal sealed partial class MainForm
                 CheckSlot(next);
                 rows.Add(next);
             }
-            if (rows.Count>Limit) throw new InvalidDataException("已达到 32 个插件的上限。");
+            if (rows.Count>Limit) throw new InvalidDataException(UiText.T("已达到 32 个插件的上限。"));
             var old=Find(id);
             Directory.CreateDirectory(directory);
             if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
-                throw new InvalidDataException("插件目录不能是链接。");
+                throw new InvalidDataException(UiText.T("插件目录不能是链接。"));
             if (warning!=null && File.Exists(index))
                 File.Copy(index,index+".backup-"+Guid.NewGuid().ToString("N"));
             if (data!=null && next?.digest is string digest)
@@ -198,7 +203,7 @@ internal sealed partial class MainForm
             if (digest==null || Items.Any(r=>r.digest==digest || r.previous?.digest==digest)) return;
             try { File.Delete(ObjectFile(digest)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            { warning="插件已切换。旧文件仍被占用。"; }
+            { warning=UiText.T("插件已切换。旧文件仍被占用。"); }
         }
     }
 }

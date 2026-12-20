@@ -2,6 +2,22 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
+// SwiftUI localizes literals, but constructed labels and AppKit dialogs need
+// the same bundle lookup explicitly. Never look up a layer name or file path.
+private func localized(_ key: String, _ count: Int? = nil) -> String {
+    let text = Bundle.main.localizedString(forKey: key, value: nil, table: nil)
+    guard let count = count else { return text }
+    return text.replacingOccurrences(of: "{0}", with: String(count))
+}
+
+private func localizedError(_ error: String) -> String {
+    let suffix = "Save a copy to keep this edit."
+    if error.hasSuffix(" " + suffix) {
+        return localized(String(error.dropLast(suffix.count + 1))) + " " + localized(suffix)
+    }
+    return localized(error)
+}
+
 private struct Layer: Decodable, Identifiable {
     let id, name: String
     let locked, visible, group: Bool
@@ -90,7 +106,7 @@ private final class Studio: ObservableObject {
             case .failure(let problem):
                 error = problem.localizedDescription
             case .success(let reply):
-                error = reply.error
+                error = reply.error.map(localizedError)
                 pending = reply.unsaved ?? pending
                 if let document = reply.document, let path = reply.path,
                    let bytes = reply.image, let image = NSImage(data: bytes) {
@@ -112,7 +128,7 @@ private final class Studio: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                     guard let window = NSApp.windows.first(where: { $0.isVisible }) else { exit(2) }
                     window.displayIfNeeded()
-                    print("PhotoMind window OK")
+                    print("PhotoMind window OK", localized("Open Project…"))
                     exit(0)
                 }
             }
@@ -120,7 +136,7 @@ private final class Studio: ObservableObject {
     }
 
     func open(_ url: URL) {
-        if pending { error = "Save a copy of the current edit first."; return }
+        if pending { error = localized("Save a copy of the current edit first."); return }
         request("open", ["path":url.path])
     }
 
@@ -132,8 +148,9 @@ private final class Studio: ObservableObject {
 
     func destination(_ ext: String, create: [Int]? = nil) {
         let panel = NSSavePanel()
-        let name = create == nil ? (file?.deletingPathExtension().lastPathComponent ?? "Canvas") : "Untitled"
-        panel.nameFieldStringValue = name + (ext == "photomind" && create == nil ? " copy" : "") + "." + ext
+        let name = create == nil ? (file?.deletingPathExtension().lastPathComponent ?? localized("Canvas")) : localized("Untitled")
+        let suffix = ext == "photomind" && create == nil ? " " + localized("copy") : ""
+        panel.nameFieldStringValue = name + suffix + "." + ext
         if let type = UTType(filenameExtension: ext) { panel.allowedContentTypes = [type] }
         if panel.runModal() == .OK, let url = panel.url {
             if let dims = create {
@@ -215,7 +232,7 @@ private struct Workspace: View {
                     Text("Brush").font(.headline)
                     Picker("Preset", selection: $studio.brush) {
                         ForEach(["round","soft","filbert","oil","loaded_oil","dry","gouache","pencil","eraser"], id:\.self) {
-                            Text($0.replacingOccurrences(of:"_", with:" ").capitalized).tag($0)
+                            Text(localized($0.replacingOccurrences(of:"_", with:" ").capitalized)).tag($0)
                         }
                     }.labelsHidden()
                     HStack {
@@ -227,8 +244,9 @@ private struct Workspace: View {
                     HStack {
                         Text("Layers").font(.headline)
                         Spacer()
-                        Button { studio.request("layer",["name":"Layer \(doc.layers.count+1)"]) }
+                        Button { studio.request("layer",["name":localized("Layer {0}", doc.layers.count + 1)]) }
                             label: { Image(systemName:"plus") }.disabled(!studio.ready)
+                            .help("New layer")
                     }
                     ScrollView {
                         LazyVStack(spacing: 3) {
@@ -237,6 +255,7 @@ private struct Workspace: View {
                                     Button { studio.request("visibility",["layer":layer.id,"visible":!layer.visible]) }
                                         label: { Image(systemName:layer.visible ? "eye" : "eye.slash").frame(width:20) }
                                         .buttonStyle(.borderless).disabled(!studio.ready)
+                                        .help(localized(layer.visible ? "Hide layer" : "Show layer"))
                                     Text(layer.name).lineLimit(1)
                                     Spacer()
                                     if layer.locked { Image(systemName:"lock") }
@@ -250,8 +269,9 @@ private struct Workspace: View {
                         }
                     }
                     Divider()
-                    Text("\(doc.size[0]) × \(doc.size[1]) px  ·  \(doc.history) revisions")
-                    Text(studio.pending ? "Unsaved · Save a copy" : "Edits save automatically")
+                    let revisions = localized(doc.history == 1 ? "{0} revision" : "{0} revisions", doc.history)
+                    Text(verbatim: "\(doc.size[0]) × \(doc.size[1]) px  ·  \(revisions)")
+                    Text(localized(studio.pending ? "Unsaved · Save a copy" : "Edits save automatically"))
                         .font(.caption).foregroundColor(studio.pending ? .orange : .secondary)
                     if let url = studio.file {
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
@@ -312,9 +332,9 @@ private class Delegate: NSObject, NSApplicationDelegate {
         if studio.busy { NSSound.beep(); return .terminateCancel }
         if studio.pending {
             let alert = NSAlert()
-            alert.messageText = "Discard the edit that could not be saved?"
-            alert.addButton(withTitle:"Cancel")
-            alert.addButton(withTitle:"Discard")
+            alert.messageText = localized("Discard the edit that could not be saved?")
+            alert.addButton(withTitle:localized("Cancel"))
+            alert.addButton(withTitle:localized("Discard"))
             return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
         }
         return .terminateNow

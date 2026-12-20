@@ -69,13 +69,13 @@ function createDeskTabs({open,send,updateRecent,getItems}){
   renderHead()
  }
  function reopenItem(){
-  return closed.length?item('reopenTab','history','重新打开关闭的工程',keymap.hint('reopenTab')):''
+  return closed.length?item('reopenTab','history',tr('重新打开关闭的工程'),keymap.hint('reopenTab')):''
  }
  function reopen(){
   const t=closed.shift()
-  if(!t){toast('没有刚关闭的工程');return}
+  if(!t){toast(tr('没有刚关闭的工程'));return}
   open('recentOpen',{path:t.path},{path:t.path}).then(project=>{
-   if(!project){closed.unshift(t);toast('请在工程目录中重新定位文件')}
+   if(!project){closed.unshift(t);toast(tr('请在工程目录中重新定位文件'))}
   })
  }
  function key(e,k){
@@ -104,8 +104,8 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    document.body.append(box);box.select()
    const success=document.execCommand('copy')
    box.remove()
-   if(success)toast('已复制工程路径')
-   else modal('工程位置','<div class="readPath">'+esc(p.path)+'</div>')
+   if(success)toast(tr('已复制工程路径'))
+   else modal(tr('工程位置'),'<div class="readPath">'+esc(p.path)+'</div>')
   }
   return true
  }
@@ -122,7 +122,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    if(p.sleeping){
     node.classList.add('sleeping')
     if(p.opening)node.classList.add('opening')
-    if(p.unavailable)node.title+=' · 位置不可用'
+    if(p.unavailable)node.title+=tr('· 位置不可用')
    }
   }
   strip.onmousedown=e=>{if(e.button===1)e.preventDefault()}
@@ -136,10 +136,10 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    e.preventDefault()
    const el=tab(e),p=lookup(el)
    const actions=[
-    p?.native&&!p.writer&&!p.checking&&!p.running&&item('saveTab:'+p.id,'save','保存工程'),
-    p?.path&&item('showTab:'+p.id,'folder','打开所在文件夹'),
-    p?.path&&item('pathTab:'+p.id,'copy','复制工程路径'),
-    p&&item('close:'+p.id,'close','关闭标签',current===p?keymap.hint('closeTab'):''),
+    p?.native&&!p.writer&&!p.checking&&!p.running&&item('saveTab:'+p.id,'save',tr('保存工程')),
+    p?.path&&item('showTab:'+p.id,'folder',tr('打开所在文件夹')),
+    p?.path&&item('pathTab:'+p.id,'copy',tr('复制工程路径')),
+    p&&item('close:'+p.id,'close',tr('关闭标签'),current===p?keymap.hint('closeTab'):''),
     reopenItem()
    ].filter(Boolean)
    if(actions.length)menu(el||strip,actions.join(''))

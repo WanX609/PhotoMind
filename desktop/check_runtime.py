@@ -109,6 +109,7 @@ def isolated_run(*, plugins=False):
             for name in (
                 "photomind.collaboration",
                 "photomind.shortcuts",
+                "photomind.languages",
                 "example.sketchbook",
                 "example.live-count",
             ):

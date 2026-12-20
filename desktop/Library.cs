@@ -47,9 +47,9 @@ internal sealed partial class MainForm
     {
         var info=new FileInfo(path);
         if (!info.Exists || info.LinkTarget!=null)
-            throw new IOException("请先重新定位工程，或打开实际文件。");
+            throw new IOException(UiText.T("请先重新定位工程，或打开实际文件。"));
         if (File.Exists(path+"-wal") || File.Exists(path+"-journal"))
-            throw new IOException("工程正在写入或需要恢复，请稍后再试。");
+            throw new IOException(UiText.T("工程正在写入或需要恢复，请稍后再试。"));
     }
 
     private async Task<string> LibraryCommand(JsonElement body)
@@ -59,7 +59,7 @@ internal sealed partial class MainForm
         {
             string action=body.Field("action");
             if (!listedProjects.TryGetValue(body.Field("path"),out var entry))
-                return Wire.Failure("目录已更新，请重新选择工程。");
+                return Wire.Failure(UiText.T("目录已更新，请重新选择工程。"));
             string file=entry.path;
             int owner=paths.FirstOrDefault(pair=>pair.Value.Equals(file,StringComparison.OrdinalIgnoreCase)).Key;
             if (action=="folder") return OpenLocation(Path.GetDirectoryName(file)!);
@@ -71,7 +71,7 @@ internal sealed partial class MainForm
                 return Wire.Success(true);
             }
             if (openingFiles.Values.Any(job=>job.file.Equals(file,StringComparison.OrdinalIgnoreCase)))
-                return Wire.Failure("请先完成或取消打开这幅工程。");
+                return Wire.Failure(UiText.T("请先完成或取消打开这幅工程。"));
             if (action=="remove")
             {
                 pinnedPaths.Remove(file);
@@ -84,17 +84,17 @@ internal sealed partial class MainForm
             string dest;
             if (action=="locate")
             {
-                if (File.Exists(file)) return Wire.Failure("工程已重新连接，直接打开即可。");
-                if (owner!=0) return Wire.Failure("请先另存修改并关闭该画布，再重新定位。");
+                if (File.Exists(file)) return Wire.Failure(UiText.T("工程已重新连接，直接打开即可。"));
+                if (owner!=0) return Wire.Failure(UiText.T("请先另存修改并关闭该画布，再重新定位。"));
                 if (check) dest=Path.Combine(workspace,"重新定位.photomind");
                 else
                 {
-                    using var pick=new OpenFileDialog {Title="重新定位 "+Path.GetFileName(file),
+                    using var pick=new OpenFileDialog {Title=UiText.T("重新定位 {0}",Path.GetFileName(file)),
                         Filter=ReadNative,CheckFileExists=true,RestoreDirectory=true};
                     if (pick.ShowDialog(this)!=DialogResult.OK) return Wire.Success(null!);
                     dest=pick.FileName;
                 }
-                if (!IsProject(dest)) return Wire.Failure("请选择 PhotoMind 工程。");
+                if (!IsProject(dest)) return Wire.Failure(UiText.T("请选择 PhotoMind 工程。"));
                 string result=await engine.Request("validateProject",0,body,dest);
                 if (!result.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) return result;
             }
@@ -105,7 +105,7 @@ internal sealed partial class MainForm
                 string stem=Path.GetFileNameWithoutExtension(file);
                 if (action=="copy")
                 {
-                    dest=Path.Combine(parent,FreeName(parent,stem+" 副本",".photomind")+".photomind");
+                    dest=Path.Combine(parent,FreeName(parent,stem+" "+UiText.T("副本"),".photomind")+".photomind");
                     // Source comes exclusively from the native catalog. Never pass a page path.
                     var packet=JsonSerializer.SerializeToElement(new {source=file});
                     string result=await engine.Request("projectCopy",owner,packet,dest);
@@ -117,15 +117,15 @@ internal sealed partial class MainForm
                     string revision=reply.RootElement.GetProperty("data").Field("revision");
                     return Wire.Success(new {path=dest,fileStamp=FileStamp(new FileInfo(dest)),revision});
                 }
-                if (action!="rename") return Wire.Failure("未知的工程操作。");
+                if (action!="rename") return Wire.Failure(UiText.T("未知的工程操作。"));
                 if (owner!=0 || live?.Writing(file)==true)
-                    return Wire.Failure("请先关闭这幅工程并结束创作，再重命名。");
+                    return Wire.Failure(UiText.T("请先关闭这幅工程并结束创作，再重命名。"));
                 string name=body.Field("name").Trim();
                 if (string.IsNullOrWhiteSpace(name) || name!=SafeName(name) || name.Length>150)
-                    return Wire.Failure("名称含有不支持的字符或过长。");
+                    return Wire.Failure(UiText.T("名称含有不支持的字符或过长。"));
                 dest=Path.Combine(parent,name+Path.GetExtension(file));
                 if (dest==file) return Wire.Success(null!);
-                if (File.Exists(dest)) return Wire.Failure("已有同名工程。");
+                if (File.Exists(dest)) return Wire.Failure(UiText.T("已有同名工程。"));
                 // Move only the project. Exports and artist files are independent.
                 File.Move(file,dest,false);
             }

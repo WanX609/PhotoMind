@@ -72,17 +72,17 @@ internal sealed partial class MainForm
             start.ArgumentList.Add("--mcp-config");
             start.ArgumentList.Add(Wire.Json(new {mcpServers=new {photomind=new {command,args}}}));
         }
-        else throw new ArgumentException("未知的本机客户端");
+        else throw new ArgumentException(UiText.T("未知的本机客户端"));
         return start;
     }
 
     private string OpenClient(int id, JsonElement body)
     {
         if (!paths.TryGetValue(id, out var file) || !File.Exists(file))
-            return Wire.Failure("请先保存工程。");
+            return Wire.Failure(UiText.T("请先保存工程。"));
         string name = body.Field("client");
         if (!clients.TryGetValue(name, out var exe) || !File.Exists(exe))
-            return Wire.Failure("没有找到本机客户端，请复制配置到已有的 Agent。");
+            return Wire.Failure(UiText.T("没有找到本机客户端，请复制配置到已有的 Agent。"));
         bool useMcp=body.TryGetProperty("mcp",out var flag) && flag.ValueKind==JsonValueKind.True;
         var start = AgentStart(name, exe, Path.GetDirectoryName(file)!,useMcp);
         string model=RequestedModel(body);
@@ -100,11 +100,11 @@ internal sealed partial class MainForm
             return Wire.Success(true);
         }
         string prompt = body.Field("brief");
-        if (string.IsNullOrWhiteSpace(prompt)) return Wire.Failure("交接指令为空。");
+        if (string.IsNullOrWhiteSpace(prompt)) return Wire.Failure(UiText.T("交接指令为空。"));
         Clipboard.SetText(prompt);
         // The external interactive terminal remains under the user's control.
         // Prompt text never appears in CLI arguments, config files or a command shell.
         using var child = Process.Start(start);
-        return child!=null ? Wire.Success(true) : Wire.Failure("未能打开本机客户端。");
+        return child!=null ? Wire.Success(true) : Wire.Failure(UiText.T("未能打开本机客户端。"));
     }
 }

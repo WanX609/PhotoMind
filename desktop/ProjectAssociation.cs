@@ -14,7 +14,8 @@ internal static class ProjectAssociation
     {
         if (VelopackLocator.Current.IsPortable) return;
         using var entry=Registry.CurrentUser.CreateSubKey(Root+Id);
-        entry.SetValue("","PhotoMind 工程");
+        // Installer callbacks run before a user profile or language pack exists.
+        entry.SetValue("","PhotoMind (.photomind)");
         using (var icon=entry.CreateSubKey("DefaultIcon")) icon.SetValue("",$"\"{Environment.ProcessPath}\",0");
         using (var command=entry.CreateSubKey(@"shell\open\command")) command.SetValue("",Command);
         using var extension=Registry.CurrentUser.CreateSubKey(Root+Extension);

@@ -360,7 +360,7 @@
   assert(p.layers.at(-1).count===7,'stroke from saved pen')
   act('undo');await p.queue
   act('tip')
-  assert(desktopBrushes.length===registry.brushes.length&&registry.brushes.every(k=>Object.values(desktopTips).includes(k)),'preset registry mismatch')
+  assert(desktopBrushes.length===registry.brushes.length&&registry.brushes.every(k=>Object.hasOwn(desktopTips,k)),'preset registry mismatch')
   log.brushes=desktopBrushes.length
   await wait(()=>$$('.brushMenu img').length===log.brushes&&$$('.brushMenu img').every(img=>img.naturalWidth===304),'native brush samples')
   assert($('.brushList').scrollWidth===$('.brushList').clientWidth,'brush menu overflow')
@@ -372,9 +372,9 @@
   lookup.value='干刮刀';lookup.dispatchEvent(new Event('input'))
   await capture('brush-search')
   lookup.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
-  assert(!p.pen&&desktopTips[tip]==='dry_knife','choose additional native preset')
+  assert(!p.pen&&tip==='dry_knife','choose additional native preset')
   act('tip');act('brush:0')
-  assert(!p.pen&&desktopTips[tip]==='round','built-in brush')
+  assert(!p.pen&&tip==='round','built-in brush')
   act('tip');act('pickSaved:0')
   assert(p.pen?.name==='朱砂','recent pen')
   act('tip');act('brush:0')

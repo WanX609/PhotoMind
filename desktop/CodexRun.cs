@@ -14,7 +14,7 @@ internal sealed class CodexRun : IDisposable
     private readonly CancellationTokenSource deadline = new();
     private readonly object gate = new();
     private readonly string folder, threadFile, model;
-    private string thread, turn="", phase="正在连接", message="", error="", pending="", rejected="";
+    private string thread, turn="", phase=UiText.T("正在连接"), message="", error="", pending="", rejected="";
     private bool stopping, completed, ended, failed, disposed;
     private int steerId=10;
     public bool Ended { get { lock(gate) return ended; } }
@@ -38,7 +38,7 @@ internal sealed class CodexRun : IDisposable
         start.CreateNoWindow=true;
         start.RedirectStandardInput=start.RedirectStandardOutput=start.RedirectStandardError=true;
         start.StandardInputEncoding=start.StandardOutputEncoding=start.StandardErrorEncoding=new UTF8Encoding(false);
-        child=Process.Start(start) ?? throw new IOException("无法启动本机 Codex");
+        child=Process.Start(start) ?? throw new IOException(UiText.T("无法启动本机 Codex"));
         _=Task.Run(()=>Listen(text,preview));
     }
 
@@ -53,7 +53,7 @@ internal sealed class CodexRun : IDisposable
         lock(gate)
         {
             if (turn=="" || stopping || completed || ended || pending!="")
-                throw new InvalidOperationException("本轮还不能接收补充要求。指令已保留。");
+                throw new InvalidOperationException(UiText.T("本轮还不能接收补充要求。指令已保留。"));
             pending=text;
             rejected="";
             Call(++steerId,"turn/steer",new {threadId=thread,expectedTurnId=turn,input=Input(text)});
@@ -66,7 +66,7 @@ internal sealed class CodexRun : IDisposable
         {
             if (ended || completed || stopping) return;
             stopping=true;
-            phase="正在停止";
+            phase=UiText.T("正在停止");
             if (turn=="") deadline.Cancel();
             else
             {
@@ -95,9 +95,9 @@ internal sealed class CodexRun : IDisposable
                 if (request==steerId) { rejected=pending;pending="";return; }
                 if (request==4 && stopping) { deadline.Cancel();return; }
                 throw new InvalidDataException(request switch {
-                    2 when thread!="" => "无法恢复上次会话。可以在当前工程上开启新会话。",
-                    2 => "Codex 无法打开工作目录，请检查本机配置。",
-                    _ => "Codex 未能接受任务，请检查登录状态和客户端版本。"
+                    2 when thread!="" => UiText.T("无法恢复上次会话。可以在当前工程上开启新会话。"),
+                    2 => UiText.T("Codex 无法打开工作目录，请检查本机配置。"),
+                    _ => UiText.T("Codex 未能接受任务，请检查登录状态和客户端版本。")
                 });
             }
             var result=obj.GetProperty("result");
@@ -120,22 +120,22 @@ internal sealed class CodexRun : IDisposable
                     (sandbox.TryGetProperty("networkAccess",out var network) && network.GetBoolean()) ||
                     (sandbox.TryGetProperty("writableRoots",out var extra) &&
                      extra.EnumerateArray().Any(path=>!SameFolder(path.GetString()??""))))
-                    throw new InvalidDataException("Codex 返回了更宽的工作权限。未发送指令，可改用手动交接。");
+                    throw new InvalidDataException(UiText.T("Codex 返回了更宽的工作权限。未发送指令，可改用手动交接。"));
                 string active=result.GetProperty("thread").Field("id");
                 if (!Guid.TryParse(active,out _) || thread!="" && active!=thread)
-                    throw new InvalidDataException("未能确认当前 Codex 会话。");
+                    throw new InvalidDataException(UiText.T("未能确认当前 Codex 会话。"));
                 thread=active;
                 if (!stopping)
                 {
-                    phase="正在发送";
+                    phase=UiText.T("正在发送");
                     Call(3,"turn/start",new {threadId=thread,input=Input(text,preview)});
                 }
             }
             else if (request==3)
             {
                 turn=result.GetProperty("turn").Field("id");
-                if (turn=="") throw new InvalidDataException("没有收到 Codex 任务编号。");
-                phase="正在构思";
+                if (turn=="") throw new InvalidDataException(UiText.T("没有收到 Codex 任务编号。"));
+                phase=UiText.T("正在构思");
                 deadline.CancelAfter(Timeout.Infinite);
                 File.WriteAllText(threadFile+".tmp",thread);
                 File.Move(threadFile+".tmp",threadFile,true);
@@ -153,7 +153,7 @@ internal sealed class CodexRun : IDisposable
                 case "interrupted": stopping=true;break;
                 default:
                     failed=true;
-                    error="Codex 未完成本轮，请检查本机登录、模型权限或网络。";
+                    error=UiText.T("Codex 未完成本轮，请检查本机登录、模型权限或网络。");
                     break;
             }
             completed=true;
@@ -164,9 +164,9 @@ internal sealed class CodexRun : IDisposable
             string kind=item.Field("type");
             if (method=="item/started")
                 phase=kind switch {
-                    "commandExecution" or "fileChange" => "正在操作工程",
-                    "imageView" => "正在观察",
-                    _ => "正在构思"
+                    "commandExecution" or "fileChange" => UiText.T("正在操作工程"),
+                    "imageView" => UiText.T("正在观察"),
+                    _ => UiText.T("正在构思")
                 };
             else if (kind=="agentMessage" && item.Field("text") is { Length: > 0 } reply)
                 message=Brief(reply);
@@ -215,7 +215,7 @@ internal sealed class CodexRun : IDisposable
                 {
                     failed=true;
                     error=ex is InvalidDataException?ex.Message:
-                        "未能保持 Codex 连接。请确认本机 Codex 已登录且支持应用连接。";
+                        UiText.T("未能保持 Codex 连接。请确认本机 Codex 已登录且支持应用连接。");
                 }
             }
         }
@@ -237,7 +237,7 @@ internal sealed class CodexRun : IDisposable
             try { await stderr.WaitAsync(TimeSpan.FromSeconds(1)); } catch (Exception) { }
             lock(gate)
             {
-                phase=failed?"任务中断":stopping?"已停止":"本轮结束";
+                phase=failed?UiText.T("任务中断"):stopping?UiText.T("已停止"):UiText.T("本轮结束");
                 ended=true;
                 child.Dispose();
                 deadline.Dispose();

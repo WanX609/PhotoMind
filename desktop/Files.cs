@@ -6,19 +6,19 @@ namespace PhotoMind;
 
 internal sealed partial class MainForm
 {
-    private const string Native = "PhotoMind 原生工程|*.photomind";
-    private const string ReadNative = Native+";*.impasto";
+    private static string Native => UiText.T("PhotoMind 原生工程")+"|*.photomind";
+    private static string ReadNative => Native+";*.impasto";
 
     internal static bool IsProject(string path) =>
         Path.GetExtension(path).ToLowerInvariant() is ".photomind" or ".impasto";
 
     private const string Images = "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.avif";
     private const string Drafts = "*.photomind.json;*.impasto-ui.json";
-    private const string Filters = "所有支持的文件|*.photomind;*.impasto;" + Images + ";" + Drafts + "|" + ReadNative +
-        "|图像|" + Images + "|分层草稿|" + Drafts;
-    private static readonly string[] Deliveries = ["PNG 图像|*.png", "Photoshop 分层文档|*.psd",
-        "OpenRaster 分层文档|*.ora", "JPEG 图像（白底）|*.jpg", "WebP 图像|*.webp", "TIFF 图像|*.tiff",
-        "绘画过程视频|*.mp4"];
+    private static string Filters => UiText.T("所有支持的文件")+"|*.photomind;*.impasto;" + Images + ";" + Drafts + "|" + ReadNative +
+        "|"+UiText.T("图像")+"|" + Images + "|"+UiText.T("分层草稿")+"|" + Drafts;
+    private static string[] Deliveries => [UiText.T("PNG 图像")+"|*.png", UiText.T("Photoshop 分层文档")+"|*.psd",
+        UiText.T("OpenRaster 分层文档")+"|*.ora", UiText.T("JPEG 图像（白底）")+"|*.jpg", UiText.T("WebP 图像")+"|*.webp", UiText.T("TIFF 图像")+"|*.tiff",
+        UiText.T("绘画过程视频")+"|*.mp4"];
     private static readonly string[] Formats = ["png","psd","ora","jpg","webp","tiff","mp4"];
 
     private string? PickTool(bool save, string name)
@@ -27,15 +27,15 @@ internal sealed partial class MainForm
         using FileDialog dialog = save
             ? new SaveFileDialog { FileName=Path.GetFileName(name)+".json", OverwritePrompt=false }
             : new OpenFileDialog { CheckFileExists=true };
-        dialog.Title = save ? "导出工具" : "导入工具";
-        dialog.Filter = "PhotoMind 绘画工具|*.json";
+        dialog.Title = save ? UiText.T("导出工具") : UiText.T("导入工具");
+        dialog.Filter = UiText.T("PhotoMind 绘画工具")+"|*.json";
         dialog.DefaultExt = "json";
         dialog.RestoreDirectory = true;
         dialog.InitialDirectory = workspace;
         while (dialog.ShowDialog(this)==DialogResult.OK)
         {
             if (!save || !File.Exists(dialog.FileName)) return dialog.FileName;
-            MessageBox.Show(this, "已有同名文件，请换一个名称。", "导出工具");
+            MessageBox.Show(this, UiText.T("已有同名文件，请换一个名称。"), UiText.T("导出工具"));
         }
         return null;
     }
@@ -45,7 +45,7 @@ internal sealed partial class MainForm
         if (check) return Path.Combine(workspace, "舟与海.photomind");
         using var dialog = new OpenFileDialog
         {
-            Title="打开工程或图像",Filter=Filters,CheckFileExists=true,RestoreDirectory=true,
+            Title=UiText.T("打开工程或图像"),Filter=Filters,CheckFileExists=true,RestoreDirectory=true,
             InitialDirectory=Directory.Exists(ProjectsRoot)?ProjectsRoot:null
         };
         return dialog.ShowDialog(this)==DialogResult.OK?dialog.FileName:null;
@@ -56,7 +56,7 @@ internal sealed partial class MainForm
         string name = Path.GetFileName(rawName);
         foreach (char c in Path.GetInvalidFileNameChars()) name=name.Replace(c,'_');
         name = name.Trim().TrimEnd(' ','.');
-        if (string.IsNullOrWhiteSpace(name)) return "未命名工程";
+        if (string.IsNullOrWhiteSpace(name)) return UiText.T("未命名工程");
         if (System.Text.RegularExpressions.Regex.IsMatch(name, @"(?i)^(con|nul|prn|aux|conin\$|conout\$|(?:lpt|com)[1-9¹²³]) *(\.|$)"))
             name="_"+name;
         return name;
@@ -66,13 +66,13 @@ internal sealed partial class MainForm
     {
         string name = SafeName(rawName);
         int index=Array.IndexOf(Formats,extension);
-        if (extension != null && index<0) throw new ArgumentException("不支持此导出格式");
+        if (extension != null && index<0) throw new ArgumentException(UiText.T("不支持此导出格式"));
         string folder=DialogFolder(doc,extension!=null);
         if (extension!=null) name=FreeName(folder,name,"."+extension);
         if (check) return Path.Combine(folder, name+"."+(extension??"photomind"));
         using var dialog=new SaveFileDialog
         {
-            Title=extension==null?"保存原生工程 · 请选择新文件名":extension=="mp4"?"导出绘画过程":"导出图像",
+            Title=extension==null?UiText.T("保存原生工程 · 请选择新文件名"):extension=="mp4"?UiText.T("导出绘画过程"):UiText.T("导出图像"),
             Filter=extension==null?Native:Deliveries[index],
             OverwritePrompt=extension!=null, FileName=name, DefaultExt=extension??"photomind",
             RestoreDirectory=true,InitialDirectory=folder,AddExtension=true
@@ -83,16 +83,16 @@ internal sealed partial class MainForm
             {
                 if (Path.GetExtension(dialog.FileName).Equals("."+extension,StringComparison.OrdinalIgnoreCase))
                     return dialog.FileName;
-                MessageBox.Show(this,"请使用 ."+extension+" 扩展名。要更换格式，请返回导出菜单。","导出");
+                MessageBox.Show(this,UiText.T("请使用 .{0} 扩展名。要更换格式，请返回导出菜单。",extension),UiText.T("导出"));
                 continue;
             }
             if (!IsProject(dialog.FileName))
             {
-                MessageBox.Show(this,"请使用 .photomind 扩展名。","保存工程");
+                MessageBox.Show(this,UiText.T("请使用 .photomind 扩展名。"),UiText.T("保存工程"));
                 continue;
             }
             if (!File.Exists(dialog.FileName)) return dialog.FileName;
-            MessageBox.Show(this,"此名称已有工程，请输入新名称。若需改稿，请先打开已有工程。","另存为");
+            MessageBox.Show(this,UiText.T("此名称已有工程，请输入新名称。若需改稿，请先打开已有工程。"),UiText.T("另存为"));
         }
         return null;
     }
@@ -139,7 +139,7 @@ internal sealed partial class MainForm
         }
         catch (Exception ex) when (!check && ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this,"默认位置暂不可用，请为本次保存另选文件夹。默认设置不会改变。\n\n"+
+            MessageBox.Show(this,UiText.T("默认位置暂不可用，请为本次保存另选文件夹。默认设置不会改变。")+"\n\n"+
                 (export?ExportFolder(doc):ProjectFolder(doc)),"PhotoMind",MessageBoxButtons.OK,MessageBoxIcon.Information);
             return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         }
@@ -149,14 +149,14 @@ internal sealed partial class MainForm
     {
         string? file=video?videoFile:deliveries.GetValueOrDefault(doc);
         if (file==null || !File.Exists(file))
-            return Wire.Failure("找不到刚导出的文件。");
+            return Wire.Failure(UiText.T("找不到刚导出的文件。"));
         return OpenLocation(inEditor?file:Path.GetDirectoryName(file)!,inEditor);
     }
 
     private string OpenLocation(string target,bool inEditor=false)
     {
         string? exe=inEditor?Photoshop():Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
-        if (exe==null) return Wire.Failure("找不到 Photoshop，请从文件夹打开。");
+        if (exe==null) return Wire.Failure(UiText.T("找不到 Photoshop，请从文件夹打开。"));
         var start=new ProcessStartInfo(exe){UseShellExecute=false};
         start.ArgumentList.Add(target);
         if (check) return Wire.Success(start.ArgumentList[0]);
@@ -184,10 +184,10 @@ internal sealed partial class MainForm
         // Write conflicts are a document invariant even with no extensions installed.
         if (cmd is ("edit" or "navigate" or "adopt" or "agentStart" or "save" or "agentSave") &&
             paths.TryGetValue(doc,out var original) && live?.Writing(original)==true)
-            return Wire.Failure("Agent 正在使用此工程，请等本轮结束或另存副本。");
+            return Wire.Failure(UiText.T("Agent 正在使用此工程，请等本轮结束或另存副本。"));
         if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
             "reload" or "preview" or "adopt" or "agentSave" or "openClient"))
-            return Wire.Failure("正在创作，请先停止本轮。");
+            return Wire.Failure(UiText.T("正在创作，请先停止本轮。"));
         if (cmd is "agentSave" or "agentInfo" or "agentStart" or "agentSteer" or "agentStop"
             or "agentState" or "agentFinish" or "agentRecovery")
             return await PaintingCommand(cmd,doc,body);
@@ -204,7 +204,7 @@ internal sealed partial class MainForm
             bool replace=cmd=="liveOpen" && Flag(body,"replace");
             if (cmd=="liveFork" && !pluginStore.Allows(body.Field("grant"),"project.copy") ||
                 replace && !pluginStore.Allows(body.Field("grant"),"project.open"))
-                return Wire.Failure("插件未获准执行此操作。");
+                return Wire.Failure(UiText.T("插件未获准执行此操作。"));
             string? selected=cmd switch
             {
                 "recentOpen"=>recent.Keys.Concat(listedProjects.Keys).FirstOrDefault(s=>string.Equals(s,body.Field("path"),StringComparison.OrdinalIgnoreCase)),
@@ -215,10 +215,10 @@ internal sealed partial class MainForm
                 _=>PickOpen()
             };
             if (selected is null) return Wire.Success(null!);
-            if (!File.Exists(selected)) throw new FileNotFoundException("找不到该文件，它可能已移动。");
+            if (!File.Exists(selected)) throw new FileNotFoundException(UiText.T("找不到该文件，它可能已移动。"));
             if (cmd=="liveFork")
             {
-                string title=Path.GetFileNameWithoutExtension(selected)+" 副本";
+                string title=Path.GetFileNameWithoutExtension(selected)+" "+UiText.T("副本");
                 if (Flag(body,"backgroundOpen")) return await BeginOpen(doc,selected,"liveFork",title);
                 return await engine.Request("recoverAgent",doc,JsonSerializer.SerializeToElement(new {title}),selected);
             }
@@ -229,7 +229,7 @@ internal sealed partial class MainForm
         }
         if (cmd=="openPoll")
         {
-            if (!openingFiles.TryGetValue(doc,out var file)) return Wire.Failure("打开已取消");
+            if (!openingFiles.TryGetValue(doc,out var file)) return Wire.Failure(UiText.T("打开已取消"));
             var reply=await engine.Request(cmd,doc,body);
             using var parsed=JsonDocument.Parse(reply);
             var root=parsed.RootElement;
@@ -264,7 +264,7 @@ internal sealed partial class MainForm
         if (cmd=="discardAll")
         {
             if (painting!=null || pendingImage!=null || pendingMovie!=null)
-                return Wire.Failure("请先结束正在进行的任务。");
+                return Wire.Failure(UiText.T("请先结束正在进行的任务。"));
             return await engine.Request(cmd,doc,body);
         }
         if (cmd=="close")
@@ -285,6 +285,6 @@ internal sealed partial class MainForm
             "readRecipe" or "extractBrush" or "saveRecipe" or "preview" or "discard" or
             "adopt" or "timeline" or "frame" or "historyFrame" or "endReplay")
             return await engine.Request(cmd,doc,body);
-        return Wire.Failure("未识别的本地操作");
+        return Wire.Failure(UiText.T("未识别的本地操作"));
     }
 }

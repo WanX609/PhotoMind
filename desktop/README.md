@@ -6,6 +6,8 @@
 
 ## 安装和更新
 
+在「设置 → 外观 → 显示语言」切换简体中文和英语。日语、韩语通过「插件」安装并启用 [PhotoMind Languages](https://github.com/WanX609/PhotoMind-Languages/releases/latest)。重新打开程序生效。[语言包、系统匹配与故障恢复](../docs/LOCALIZATION.md)
+
 - **安装版**　运行 [PhotoMind.Studio-win-Setup.exe](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Setup.exe)，安装到当前账户，从开始菜单打开。安装程序会[检查 WebView2](https://docs.velopack.io/packaging/bootstrapping)，缺少时可能需要联网。安装版注册 `.photomind` 打开方式，保留已有文件关联。
 - **便携版**　完整解压 [PhotoMind.Studio-win-Portable.zip](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Portable.zip)，运行最外层的 `PhotoMind.exe`。保留整个目录，系统需有 Edge WebView2 Runtime。请勿覆盖运行中的程序。
 - **设置 → 软件更新**　公开发行版默认从 GitHub 检查稳定版本。可选「自动检查，提醒我下载」「自动下载，提醒我重启」或「仅手动检查」。保留旧版关闭自动检查的选择。检查在启动后和长时间运行时进行。新版本可用时齿轮上有圆点。下载可取消，失败可重新检查。只有主动选择「重启更新」才会替换程序。请先保存修改和工程约定、处理未发送的指令、退出观看并等待创作和导出结束。

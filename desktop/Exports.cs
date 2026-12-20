@@ -66,12 +66,12 @@ internal sealed partial class MainForm
             return Wire.Success(entries.Concat(outputs.Where(r=>project.Length>0 &&
                 project.Equals(r.project,StringComparison.OrdinalIgnoreCase))).OrderByDescending(r=>r.time).ToArray());
         var entry=entries.Concat(outputs).FirstOrDefault(r=>r.id==body.Field("id"));
-        if (entry==null) return Wire.Failure("未找到导出记录。");
+        if (entry==null) return Wire.Failure(UiText.T("未找到导出记录。"));
         string file=entry.output;
         if (action=="copy") { if (!check) Clipboard.SetText(file); return Wire.Success(file); }
         if (action=="folder" && Directory.Exists(Path.GetDirectoryName(file)))
             return OpenLocation(Path.GetDirectoryName(file)!);
-        if (!File.Exists(file)) return Wire.Failure("导出文件已移动或删除。\n"+file);
+        if (!File.Exists(file)) return Wire.Failure(UiText.T("导出文件已移动或删除。")+"\n"+file);
         if (action=="open" && Formats.Contains(Path.GetExtension(file).TrimStart('.').ToLowerInvariant()))
         {
             if (!check)
@@ -80,7 +80,7 @@ internal sealed partial class MainForm
             }
             return Wire.Success(file);
         }
-        return Wire.Failure("不支持该导出操作。");
+        return Wire.Failure(UiText.T("不支持该导出操作。"));
     }
 
     private static bool Flag(JsonElement data,string key) =>
@@ -141,9 +141,9 @@ internal sealed partial class MainForm
         }
         bool bundle=cmd=="deliver";
         string fmt=bundle?"bundle":body.Field("format");
-        if (!bundle&&!Formats.Contains(fmt)) return Wire.Failure("请选择有效的导出格式。");
+        if (!bundle&&!Formats.Contains(fmt)) return Wire.Failure(UiText.T("请选择有效的导出格式。"));
         movie=fmt=="mp4";
-        if ((movie?pendingMovie:pendingImage)!=null) return Wire.Failure("请等待上一次导出完成。");
+        if ((movie?pendingMovie:pendingImage)!=null) return Wire.Failure(UiText.T("请等待上一次导出完成。"));
         bool quick=Flag(body,"quick");
         bool asyncJob=Flag(body,"asyncJob")&&!movie;
         string project=paths.GetValueOrDefault(doc)??"";
@@ -152,14 +152,14 @@ internal sealed partial class MainForm
         if (cmd=="batchItem")
         {
             if (!listedProjects.TryGetValue(body.Field("path"),out var item) || item.missing || movie || bundle)
-                return Wire.Failure("找不到工程，或不支持批量导出此格式。");
+                return Wire.Failure(UiText.T("找不到工程，或不支持批量导出此格式。"));
             project=item.path;
             CheckSource(project);
             name=Path.GetFileNameWithoutExtension(project);
             var parent=locations.exports==null?Path.Combine(Path.GetDirectoryName(project)!,"导出"):EnsureFolder(0,true);
-            if (locationError) throw new IOException("请先检查保存位置。");
+            if (locationError) throw new IOException(UiText.T("请先检查保存位置。"));
             if (Directory.CreateDirectory(parent).Attributes.HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException("导出文件夹不能是链接。");
+                throw new IOException(UiText.T("导出文件夹不能是链接。"));
             dest=Path.Combine(parent,FreeName(parent,name,"."+fmt)+"."+fmt);
             asyncJob=true;
             body=JsonSerializer.SerializeToElement(new {source=project,format=fmt,quick=true});
@@ -170,7 +170,7 @@ internal sealed partial class MainForm
             if (bundle&&!quick&&!check)
             {
                 using var dialog=new FolderBrowserDialog {
-                    Description="选择交付位置，PhotoMind 将在此新建文件夹", UseDescriptionForTitle=true,
+                    Description=UiText.T("选择交付位置，PhotoMind 将在此新建文件夹"), UseDescriptionForTitle=true,
                     InitialDirectory=parent
                 };
                 if (dialog.ShowDialog(this)!=DialogResult.OK) return Wire.Success(null!);

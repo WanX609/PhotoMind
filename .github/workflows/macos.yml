@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "macos/**"
+      - "plugins/photomind.languages.pmpack"
       - ".github/workflows/macos.yml"
 permissions:
   contents: read
@@ -33,7 +34,7 @@ jobs:
           python -m pip install --no-deps dist/wheels/*.whl
       - name: Assemble the app
         run: |
-          python macos/package.py 0.17.0
+          python macos/package.py 0.18.0
           python -m pip freeze > dist/dependencies.txt
           shasum -a 256 dist/*.zip dist/wheels/*.whl
       - name: Test an unpacked copy from a path with spaces

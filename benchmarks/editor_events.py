@@ -25,6 +25,9 @@ def bundle(target, revision=None):
         return (ROOT / UI / name).read_text(encoding="utf8")
 
     page = load("template.html")
+    # Keep timing historical revisions that predate the optional UI catalog.
+    if "{{english}}" in page:
+        page = page.replace("{{english}}", load("locales/en.json").replace("<", r"\u003c"))
     for name in re.findall(r"\{\{([\w-]+\.(?:js|css))\}\}", page):
         page = page.replace("{{" + name + "}}", load(name))
     target.write_text(

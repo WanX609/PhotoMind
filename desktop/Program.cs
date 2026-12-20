@@ -149,7 +149,13 @@ internal sealed partial class MainForm : Form
         {
             var root = Path.Combine(AppContext.BaseDirectory,"www");
             if (!File.Exists(Path.Combine(root, "index.html")))
-                throw new FileNotFoundException("缺少界面资源。请保留 PhotoMind 运行目录中的所有文件。");
+                throw new FileNotFoundException(UiText.T("缺少界面资源。请保留 PhotoMind 运行目录中的所有文件。"));
+            var language=Task.Run(()=>{
+                long started=Stopwatch.GetTimestamp();
+                string snapshot=LoadLanguage();
+                if (check) languageLoadMs=Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                return snapshot;
+            });
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile,"WebView2"));
             await browser.EnsureCoreWebView2Async(env);
             Web.SetVirtualHostNameToFolderMapping(Host,root,CoreWebView2HostResourceAccessKind.Deny);
@@ -173,14 +179,19 @@ internal sealed partial class MainForm : Form
             Web.WebMessageReceived += Receive;
             Web.NavigationCompleted += async (_,e) =>
             {
-                if (!e.IsSuccess) { Fail("本地页面加载失败。"+ e.WebErrorStatus); return; }
+                if (!e.IsSuccess) { Fail(UiText.T("本地页面加载失败。")+ e.WebErrorStatus); return; }
                 ready = true;
                 if (launches.Count>0) Web.PostWebMessageAsJson("""{"activation":true}""");
                 if (check) await RunChecks();
             };
+            if (check) languageWaited=!language.IsCompleted;
+            string snapshot=await language;
+            if (check) languageChars=snapshot.Length;
+            await Web.AddScriptToExecuteOnDocumentCreatedAsync(
+                $"if(window===top && location.href==='{Page}')globalThis.photoMindLocale={snapshot};");
             Web.Navigate(Page);
         }
-        catch (Exception ex) { Fail("无法启动 PhotoMind。请检查 Microsoft Edge WebView2 运行时。\n" + ex.Message); }
+        catch (Exception ex) { Fail(UiText.T("无法启动 PhotoMind。请检查 Microsoft Edge WebView2 运行时。")+"\n" + ex.Message); }
     }
 
     private void Fail(string error)
@@ -208,7 +219,7 @@ internal sealed partial class MainForm : Form
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
-            if (MessageBox.Show(this,"无法连接编辑器。退出后可重新打开恢复副本，尚未备份的修改可能丢失。继续退出？",
+            if (MessageBox.Show(this,UiText.T("无法连接编辑器。退出后可重新打开恢复副本，尚未备份的修改可能丢失。继续退出？"),
                 "PhotoMind",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
             {
                 approvedClose=true;
@@ -287,7 +298,7 @@ internal sealed partial class MainForm : Form
             doc=data.GetProperty("doc").GetInt32();
             cmd=data.GetProperty("cmd").GetString()!;
             var body=data.GetProperty("body");
-            if (cmd is "support" or "plugins" or "connections" or "modelList" or "updates" or "recent" or "recentCover")
+            if (cmd is "support" or "plugins" or "language" or "connections" or "modelList" or "updates" or "recent" or "recentCover")
             {
                 // Configuration and downloads must not block painting or take its frame buffer.
                 queue.Release();
@@ -297,6 +308,7 @@ internal sealed partial class MainForm : Form
                     answer=cmd switch {
                         "support"=>await SupportCommand(body),
                         "plugins"=>await PluginCommand(body),
+                        "language"=>SaveLanguage(body.Field("locale")),
                         "recent"=>await ReadRecent(body.Field("stamp"),body.Field("mode")),
                         "recentCover"=>await ReadCover(body.Field("path")),
                         "updates"=>await UpdateCommand(body,doc),
@@ -304,7 +316,7 @@ internal sealed partial class MainForm : Form
                         _=>await Connections(body)
                     };
                 }
-                catch (Exception) { answer=Wire.Failure("无法读取或保存本机配置，请检查 Windows 账户和文件权限。"); }
+                catch (Exception) { answer=Wire.Failure(UiText.T("无法读取或保存本机配置，请检查 Windows 账户和文件权限。")); }
                 Record(cmd,answer,start);
                 if (!IsDisposed && Web.Source==Page)
                     Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");

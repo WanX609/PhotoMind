@@ -25,8 +25,8 @@ export function createViewWorker(pack,ready,render,failed){
   if(closed)return
   if(!worker||pending){queued=state;return}
   pending=state
-  timeout=setTimeout(()=>fail('响应超时'),serial===0?3500:1500)
-  worker.postMessage({serial:++serial,state})
+  timeout=setTimeout(()=>fail(tr('响应超时')),serial===0?3500:1500)
+  worker.postMessage({serial:++serial,state:{...state,locale:uiLanguage.locale}})
  }
  async function start(){
   const response=await send({op:'activate',id,version})
@@ -42,8 +42,8 @@ export function createViewWorker(pack,ready,render,failed){
     }
     ${response.worker}\n`
   worker=new Worker('data:text/javascript;charset=utf-8,'+encodeURIComponent(code),{name:id})
-  worker.onerror=event=>{event.preventDefault();fail('脚本运行失败')}
-  worker.onmessageerror=()=>fail('消息无效')
+  worker.onerror=event=>{event.preventDefault();fail(tr('脚本运行失败'))}
+  worker.onmessageerror=()=>fail(tr('消息无效'))
   worker.onmessage=({data})=>{
    if(closed)return
    clearTimeout(timeout)
@@ -55,7 +55,7 @@ export function createViewWorker(pack,ready,render,failed){
     pending=false
     render(packet.result,grant,sent)
     if(queued){const next=queued;queued=null;update(next)}
-   }catch{fail('返回内容无效')}
+   }catch{fail(tr('返回内容无效'))}
   }
   ready(grant)
   if(queued&&!pending){const next=queued;queued=null;update(next)}

@@ -10,5 +10,11 @@
     "repository": "PhotoMind-Shortcuts",
     "name": "自定义快捷键",
     "description": "在「设置 → 快捷键」里搜索操作、更改按键和处理冲突。"
+  },
+  {
+    "id": "photomind.languages",
+    "repository": "PhotoMind-Languages",
+    "name": "界面语言 · 日语和韩语",
+    "description": "在外观设置中添加日语和韩语。"
   }
 ]

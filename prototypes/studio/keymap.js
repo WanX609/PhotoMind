@@ -7,32 +7,32 @@ function createKeymap(tools,native){
  function group(section,items){
   for(const [id,label,...defaults] of items.filter(Boolean))commands.push({id,label,section,defaults})
  }
- group('常用',[
-  ['session','新建会话','Alt+N'],['blank','新建画布','Alt+B'],['open',native?'打开工程或图像':'打开图像或草稿','Ctrl+O'],
-  native&&['save','保存工程','Ctrl+S'],native&&['saveAs','另存为','Ctrl+Shift+S'],
-  ['export','导出',native?'Ctrl+Alt+Shift+S':'Ctrl+S'],
-  native&&['closeTab','关闭标签','Ctrl+W'],native&&['reopenTab','重新打开关闭的工程','Ctrl+Shift+T'],
-  native&&['toolShelf','工具库','Ctrl+K'],native&&['plugins','管理插件','Ctrl+Shift+X'],['settings','打开设置','Ctrl+,']
+ group(tr('常用'),[
+  ['session',tr('新建会话'),'Alt+N'],['blank',tr('新建画布'),'Alt+B'],['open',native?tr('打开工程或图像'):tr('打开图像或草稿'),'Ctrl+O'],
+  native&&['save',tr('保存工程'),'Ctrl+S'],native&&['saveAs',tr('另存为'),'Ctrl+Shift+S'],
+  ['export',tr('导出'),native?'Ctrl+Alt+Shift+S':'Ctrl+S'],
+  native&&['closeTab',tr('关闭标签'),'Ctrl+W'],native&&['reopenTab',tr('重新打开关闭的工程'),'Ctrl+Shift+T'],
+  native&&['toolShelf',tr('工具库'),'Ctrl+K'],native&&['plugins',tr('管理插件'),'Ctrl+Shift+X'],['settings',tr('打开设置'),'Ctrl+,']
  ])
- group('编辑',[
-  ['undo','撤销','Ctrl+Z'],['redo','重做','Ctrl+Shift+Z','Ctrl+Y'],
-  ['selectAll','全选','Ctrl+A'],['clear','取消选择','Ctrl+D'],
-  ['add','新建图层','Ctrl+Shift+N'],['duplicate','复制图层','Ctrl+J'],
-  native&&['resize:image','图像大小','Ctrl+Alt+I'],native&&['resize:canvas','画布大小','Ctrl+Alt+C']
+ group(tr('编辑'),[
+  ['undo',tr('撤销'),'Ctrl+Z'],['redo',tr('重做'),'Ctrl+Shift+Z','Ctrl+Y'],
+  ['selectAll',tr('全选'),'Ctrl+A'],['clear',tr('取消选择'),'Ctrl+D'],
+  ['add',tr('新建图层'),'Ctrl+Shift+N'],['duplicate',tr('复制图层'),'Ctrl+J'],
+  native&&['resize:image',tr('图像大小'),'Ctrl+Alt+I'],native&&['resize:canvas',tr('画布大小'),'Ctrl+Alt+C']
  ])
- group('工具',[
+ group(tr('工具'),[
   ...Object.entries(tools).map(([id,[label,key]])=>['tool:'+id,label,key,...(id==='move'?['V']:[])]),
-  ['smaller','减小笔径','['],['larger','增大笔径',']'],['swap','交换前景色和背景色','X'],
-  ['defaultColors','默认前景色和背景色','D'],['commands','画布快捷操作','/']
+  ['smaller',tr('减小笔径'),'['],['larger',tr('增大笔径'),']'],['swap',tr('交换前景色和背景色'),'X'],
+  ['defaultColors',tr('默认前景色和背景色'),'D'],['commands',tr('画布快捷操作'),'/']
  ])
- group('视图',[
-  ['fit','适应窗口','Ctrl+0','0'],['scale:100','原始大小','Ctrl+1','1'],
-  ['in','放大','Ctrl+=','Ctrl+Shift+='],['out','缩小','Ctrl+-'],
-  native&&['compare','试画与原稿对比','\\'],['play','回放'],['side','显示或隐藏面板'],['bar','显示或隐藏指令栏']
+ group(tr('视图'),[
+  ['fit',tr('适应窗口'),'Ctrl+0','0'],['scale:100',tr('原始大小'),'Ctrl+1','1'],
+  ['in',tr('放大'),'Ctrl+=','Ctrl+Shift+='],['out',tr('缩小'),'Ctrl+-'],
+  native&&['compare',tr('试画与原稿对比'),'\\'],['play',tr('回放')],['side',tr('显示或隐藏面板')],['bar',tr('显示或隐藏指令栏')]
  ])
  const gestures=[
-  ['取消本次操作','Esc'],['切换专注模式','Tab'],['平移画布','空格 + 拖动'],
-  ['临时取色','Alt + 单击'],...(native?[['选画笔','画布上单击右键'],['切换标签','Ctrl + Tab']]:[])
+  [tr('取消本次操作'),'Esc'],[tr('切换专注模式'),'Tab'],[tr('平移画布'),tr('空格 + 拖动')],
+  [tr('临时取色'),tr('Alt + 单击')],...(native?[[tr('选画笔'),tr('画布上单击右键')],[tr('切换标签'),'Ctrl + Tab']]:[])
  ]
  const reserved=new Set(['Ctrl+F','Ctrl+C','Ctrl+V','Ctrl+X','Alt+F4','Ctrl+Alt+Delete'])
  const valid=key=>/^(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:[A-Z0-9,./;'\x60\[\]\\=-]|F(?:[1-9]|1[0-2]))$/.test(key)&&!reserved.has(key)
@@ -44,13 +44,13 @@ function createKeymap(tools,native){
  const ids=new Set(commands.map(c=>c.id))
  let overrides={},keys=new Map(),bindings=new Map()
  function resolve(values){
-  if(!values||Object.keys(values).some(id=>!ids.has(id)))throw Error('快捷键配置中有未知操作')
+  if(!values||Object.keys(values).some(id=>!ids.has(id)))throw Error(tr('快捷键配置中有未知操作'))
   const next=new Map(),lookup=new Map()
   for(const {id,defaults} of commands){
    const list=Object.hasOwn(values,id)?(values[id]===''?[]:[values[id]]):defaults
    for(const key of list){
-    if(typeof key!=='string'||!valid(key))throw Error('不支持的按键 · '+id)
-    if(lookup.has(key))throw Error('快捷键冲突 · '+key)
+    if(typeof key!=='string'||!valid(key))throw Error(tr('不支持的按键 ·')+' '+id)
+    if(lookup.has(key))throw Error(tr('快捷键冲突 ·')+' '+key)
     lookup.set(key,id)
    }
    next.set(id,list)
@@ -67,11 +67,11 @@ function createKeymap(tools,native){
   let section='',html=''
   for(const c of commands){
    if(section!==c.section){section=c.section;html+='<h3>'+section+'</h3>'}
-   html+='<div class="prefrow">'+esc(c.label)+'<kbd>'+esc(show(c.id)||'未设置')+'</kbd></div>'
+   html+='<div class="prefrow">'+esc(c.label)+'<kbd>'+esc(show(c.id)||tr('未设置'))+'</kbd></div>'
   }
   return html+fixed()
  }
- const fixed=()=>'<h3>操作手势</h3>'+gestures.map(([name,key])=>'<div class="prefrow">'+name+'<kbd>'+key+'</kbd></div>').join('')
+ const fixed=()=>`<h3>${tr('操作手势')}</h3>`+gestures.map(([name,key])=>'<div class="prefrow">'+name+'<kbd>'+key+'</kbd></div>').join('')
  return {commands,chord,valid,apply,resolve,show,fixed,reference,get values(){return {...overrides}},
   match:e=>bindings.get(chord(e)),title:(id,name)=>name+(show(id)?'  '+show(id):''),
   hint:id=>show(id)?'<kbd>'+esc(keys.get(id)[0])+'</kbd>':''}

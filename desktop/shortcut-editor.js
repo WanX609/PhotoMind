@@ -13,13 +13,13 @@ export function openEditor(node,pack,send,fallback){
  }
  function failed(reason){
   if(!onPage())return
-  dispose();fallback('快捷键插件 · '+reason)
+  dispose();fallback(tr('快捷键插件 ·')+' '+reason)
  }
  function invalid(state,message){
   keymap.apply({});renderHead();dispose()
   fallback(message,state.stamp?()=>{
-   modal('恢复默认快捷键？','<p id="backupNote">将原配置备份到同一文件夹。你可以稍后找回其中的自定义按键。</p>',
-    '<button id="bindingBackup" class="primary">备份并恢复默认</button>')
+   modal(tr('恢复默认快捷键？'),`<p id="backupNote">${tr('将原配置备份到同一文件夹。你可以稍后找回其中的自定义按键。')}</p>`,
+    `<button id="bindingBackup" class="primary">${tr('备份并恢复默认')}</button>`)
    const button=$('#bindingBackup'),note=$('#backupNote')
    button.onclick=async()=>{
     const {id,version}=pack
@@ -32,10 +32,10 @@ export function openEditor(node,pack,send,fallback){
      if(!node.isConnected)return
      if(button.isConnected)dialog.close()
      settingsPage()
-     toast('已备份至 '+backup)
+     toast(tr('已备份至 {0}',backup))
     }catch(e){
      note.textContent=e.message
-     button.disabled=false;button.textContent='重新载入'
+     button.disabled=false;button.textContent=tr('重新载入')
      button.onclick=()=>{dialog.close();settingsPage()}
     }finally{if(access)send({op:'release',id,grant:access.grant}).catch(()=>{})}
    }
@@ -48,10 +48,10 @@ export function openEditor(node,pack,send,fallback){
    if(!onPage())return
    if(state.error){invalid(state,state.error);return}
    try{keymap.apply(state.values)}
-   catch(e){invalid(state,e.message+'。请检查 keybindings.json');return}
+   catch(e){invalid(state,e.message+' '+tr('请检查 keybindings.json'));return}
    stamp=state.stamp
-   node.innerHTML='<div class="keyFilters row"><input type="search" id="bindingFind" placeholder="搜索操作或按键" aria-label="搜索操作或按键">'+
-    '<button class="chip" id="bindingChanged" aria-pressed="false">仅已修改</button><button class="chip" id="bindingReset">全部恢复默认</button></div>'+
+   node.innerHTML=`<div class="keyFilters row"><input type="search" id="bindingFind" placeholder="${tr('搜索操作或按键')}" aria-label="${tr('搜索操作或按键')}">`+
+    `<button class="chip" id="bindingChanged" aria-pressed="false">${tr('仅已修改')}</button><button class="chip" id="bindingReset">${tr('全部恢复默认')}</button></div>`+
     '<div id="bindingRows"></div>'
    $('#bindingFind').oninput=filter
    $('#bindingChanged').onclick=e=>{
@@ -87,12 +87,12 @@ export function openEditor(node,pack,send,fallback){
   for(const c of commands){
    if(!ids.has(c.id))continue
    if(section!==c.section){section=c.section;html+='<h3>'+section+'</h3>'}
-   const changed=Object.hasOwn(sent.values,c.id),label=esc(c.label),value=esc(keymap.show(c.id)||'未设置')
+   const changed=Object.hasOwn(sent.values,c.id),label=esc(c.label),value=esc(keymap.show(c.id)||tr('未设置'))
    html+='<div class="prefrow"><span>'+label+'</span><i class="spacer"></i>'+
-    (changed?'<button class="bindingRestore" data-reset data-binding="'+c.id+'" title="恢复默认" aria-label="恢复'+label+'的默认键">'+icon('undo',15)+'</button>':'')+
-    '<button class="chip" data-binding="'+c.id+'" aria-label="更改'+label+' · '+value+'"><kbd>'+value+'</kbd></button></div>'
+    (changed?`<button class="bindingRestore" data-reset data-binding="${c.id}" title="${tr('恢复默认')}" aria-label="${tr('恢复{0}的默认键',label)}">${icon('undo',15)}</button>`:'')+
+    `<button class="chip" data-binding="${c.id}" aria-label="${tr('更改{0}',label)} · ${value}"><kbd>${value}</kbd></button></div>`
   }
-  $('#bindingRows').innerHTML=(html||'<p role="status">'+(sent.modified&&!sent.query?'还没有修改快捷键':'没有匹配的操作')+'</p>')+
+  $('#bindingRows').innerHTML=(html||'<p role="status">'+(sent.modified&&!sent.query?tr('还没有修改快捷键'):tr('没有匹配的操作'))+'</p>')+
    (sent.modified||sent.query?'':keymap.fixed())
  }
  function propose({id,key},conflicts){
@@ -112,9 +112,9 @@ export function openEditor(node,pack,send,fallback){
    labels.push('「'+c.label+'」')
   }
   keymap.resolve(next)
-  $('#bindingNote').textContent=labels.length?'与'+labels.join('、')+'冲突。替换后原操作将让出此按键。':
-   key===null?'恢复此操作的默认按键':key===''?'移除此操作的快捷键':'按其他组合键可重新录入'
-  allow(next,labels.length?'替换并保存':'保存')
+  $('#bindingNote').textContent=labels.length?tr('与「{0}」冲突。替换后原操作将让出此按键。',labels.join(', ')):
+   key===null?tr('恢复此操作的默认按键'):key===''?tr('移除此操作的快捷键'):tr('按其他组合键可重新录入')
+  allow(next,labels.length?tr('替换并保存'):tr('保存'))
  }
  function allow(next,title){
   const save=$('#bindingSave')
@@ -133,33 +133,33 @@ export function openEditor(node,pack,send,fallback){
    }catch(e){
     if(!onPage())return
     note.textContent=e.message
-    save.textContent='重新载入';save.onclick=()=>{pane.close();settingsPage()}
+    save.textContent=tr('重新载入');save.onclick=()=>{pane.close();settingsPage()}
    }finally{pane.inert=false}
   }
  }
  function record(c,reset=false){
   const all=!c
-  modal(all?'恢复全部默认快捷键':'更改「'+c.label+'」的快捷键',
-   (all?'':'<div id="bindingCapture" tabindex="0" autofocus role="group" aria-label="录入快捷键"></div>')+
+  modal(all?tr('恢复全部默认快捷键'):tr('更改「{0}」的快捷键',c.label),
+   (all?'':`<div id="bindingCapture" tabindex="0" autofocus role="group" aria-label="${tr('录入快捷键')}"></div>`)+
    '<p id="bindingNote" role="status"></p>',
-   (c&&keymap.show(c.id)?'<button id="bindingRemove">清除按键</button>':'')+
-   '<button id="bindingSave" class="primary" disabled>保存</button>')
+   (c&&keymap.show(c.id)?`<button id="bindingRemove">${tr('清除按键')}</button>`:'')+
+   `<button id="bindingSave" class="primary" disabled>${tr('保存')}</button>`)
   const session=recording=new AbortController()
   const {signal}=session
   onModalEnd(()=>session.abort())
   if(all){
-   $('#bindingNote').textContent='所有自定义按键都会被移除。'
-   allow({},'恢复默认');return
+   $('#bindingNote').textContent=tr('所有自定义按键都会被移除。')
+   allow({},tr('恢复默认'));return
   }
   const capture=$('#bindingCapture'),note=$('#bindingNote'),save=$('#bindingSave')
   const choose=key=>{
    save.disabled=true
-   capture.textContent=key===null?c.defaults.join(' / ')||'未设置':key||'未设置'
+   capture.textContent=key===null?c.defaults.join(' / ')||tr('未设置'):key||tr('未设置')
    request({edit:{id:c.id,key}})
   }
   if($('#bindingRemove'))$('#bindingRemove').onclick=()=>choose('')
   if(reset)choose(null)
-  else{capture.textContent='请按下新的快捷键';note.textContent='当前 · '+(keymap.show(c.id)||'未设置')}
+  else{capture.textContent=tr('请按下新的快捷键');note.textContent=tr('当前 ·')+' '+(keymap.show(c.id)||tr('未设置'))}
   // Listen only inside this explicit capture dialog. Tab and Esc remain native.
   dialog.addEventListener('keydown',e=>{
    if(e.key==='Escape'||e.key==='Tab'||e.isComposing||e.keyCode===229)return
@@ -172,8 +172,8 @@ export function openEditor(node,pack,send,fallback){
    const key=keymap.chord(e)
    if(!keymap.valid(key)||e.metaKey){
     requested=null;save.disabled=true
-    capture.textContent='请换一个组合键'
-    note.textContent='可使用字母、数字、标点或功能键，保留系统与文本编辑快捷键。'
+    capture.textContent=tr('请换一个组合键')
+    note.textContent=tr('可使用字母、数字、标点或功能键，保留系统与文本编辑快捷键。')
    }else choose(key)
   },{signal})
  }

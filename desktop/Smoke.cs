@@ -166,6 +166,10 @@ internal sealed partial class MainForm
         return Wire.Success(true);
     }
 
+    private double languageLoadMs;
+    private bool languageWaited;
+    private int languageChars;
+
     private async Task RunChecks()
     {
         try
@@ -176,12 +180,21 @@ internal sealed partial class MainForm
                 await Web.ExecuteScriptAsync("window.__collaboration=true");
             bool pluginsTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS"),out int stage);
             if (pluginsTest) await Web.ExecuteScriptAsync($"window.__pluginStage={stage}");
+            bool languageTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LANGUAGE"),out int language);
+            if (languageTest)
+            {
+                var data=new {stage=language,locale=UiText.Locale,filter=Native,
+                    loadMs=Math.Round(languageLoadMs,1),languageWaited,languageChars,
+                    example=UiText.T("重新定位 {0}","{1}.photomind")};
+                await Web.ExecuteScriptAsync($"window.__languageTest={JsonSerializer.Serialize(data)}");
+            }
             bool paintingTest=ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out _);
             bool gallery=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_DIRECTORY"),out int idle)
                 && idle is >=0 and <=60;
             if (gallery) await Web.ExecuteScriptAsync($"window.__galleryIdle={idle}");
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
                 gallery?"PhotoMind.directory-smoke.js":
+                languageTest?"PhotoMind.language-smoke.js":
                 pluginsTest?"PhotoMind.plugin-smoke.js":
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESIZE")=="1"?"PhotoMind.window-smoke.js":
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1"?"PhotoMind.performance-smoke.js":

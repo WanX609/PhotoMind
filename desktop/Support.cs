@@ -72,7 +72,7 @@ internal sealed partial class MainForm
             Directory.CreateDirectory(LogFolder);
             return OpenLocation(LogFolder);
         }
-        if (action is not ("info" or "clear")) return Wire.Failure("无法识别的工作区操作。");
+        if (action is not ("info" or "clear")) return Wire.Failure(UiText.T("无法识别的工作区操作。"));
         bool clear=action=="clear";
         var (bytes,count,skipped)=await Task.Run(()=>Previews(clear));
         return Wire.Success(new {
