@@ -167,7 +167,7 @@ globalThis.photoMind=(()=>{
   ctx.clearRect(x,y,image.width,image.height)
   ctx.drawImage(image,x,y)
  }
- async function display(p,data,preview=null){
+ async function display(p,data,preview=null,choice=p.layerChoice){
   const [w,h]=data.size
   const previous=new Map((p.layers||[]).map(l=>[l.ref,l]))
   const sample=data.cached?samples[p.sample]:null
@@ -199,7 +199,7 @@ globalThis.photoMind=(()=>{
     alpha:Math.round(l.opacity*100),count:l.count,group:l.group,adjustment:l.adjustment,
     masked:l.mask,clip:l.clip,pen:l.pen,x:0,y:0}
   })
-  const selected=layers.find(l=>l.ref===data.select)||layers.find(l=>l.id===p.sel)||
+  const selected=(choice===p.layerChoice&&layers.find(l=>l.ref===data.select))||layers.find(l=>l.id===p.sel)||
      layers.find(l=>l.ref===data.active)||layers.at(-1)
   if(data.append){
    if(p.history[p.index].revision!==data.append.parent)throw Error('正在同步完整历史记录')
@@ -231,7 +231,7 @@ globalThis.photoMind=(()=>{
   }
   const owner=current
   const p={id:++seq,kind:'project',returnTo:owner.id,native:true,rect:null,zoom:1,dx:0,dy:0,fit:true,
-    ink:[],pending:0,queue:Promise.resolve(),sample:options.sample,cmd:options.brief||'',brief:options.brief||''}
+    ink:[],pending:0,queue:Promise.resolve(),layerChoice:0,sample:options.sample,cmd:options.brief||'',brief:options.brief||''}
   p.name=options.title
   opening++
   const background=['recentOpen','open','initial','drop','liveOpen','liveFork','recoveryOpen'].includes(cmd)
@@ -364,15 +364,16 @@ globalThis.photoMind=(()=>{
   if(p.checking){toast('正在同步工程');return}
   if(p.running||p.preparing||p.writer){toast('请先停止本轮创作。');return}
   if(p.panel){toast('请先采用或取消当前试画');return}
+  const choice=p.layerChoice
   return enqueue(p,async()=>{
    // Relative history commands follow every preceding stroke in this document.
-   const request=typeof body==='function'?body():body
-   if(!request)return
    let received=false,region
    try{
+    const request=typeof body==='function'?body():body
+    if(!request)return
     const result=await send(cmd,p,request)
     received=true
-    await display(p,result)
+    await display(p,result,null,choice)
     region=result.box
     return result
    }catch(e){
@@ -383,25 +384,31 @@ globalThis.photoMind=(()=>{
     if(stroke&&region&&p===current&&$('#art'))finishDisplay(p,stroke,region)
     else repaint(p)
    }
-  },!!stroke||cmd==='navigate')
+  },cmd==='edit'||cmd==='navigate')
  }
  function finishDisplay(p,stroke,region){
   const canvas=$('#art')
-  if(p.ink.length||gesture?.p===p)draw(p,canvas)
-  else if(canvas!==p.frame){
+  if(canvas!==p.frame){
    // Clear the union of the engine's exact bounds and the temporary preview.
    // On some presets the lightweight trail is wider than the final bristles.
-   let [l,t,r,b]=region
-   const pad=stroke.width+3
-   for(const [x,y] of stroke.path){
-    l=Math.min(l,x-pad);t=Math.min(t,y-pad)
-    r=Math.max(r,x+pad);b=Math.max(b,y+pad)
-   }
-   l=Math.max(0,Math.floor(l));t=Math.max(0,Math.floor(t))
+   const [x0,y0,x1,y1]=stroke.bounds
+   const l=Math.max(0,Math.floor(Math.min(x0,region[0]))),t=Math.max(0,Math.floor(Math.min(y0,region[1])))
+   const r=Math.max(x1,region[2]),b=Math.max(y1,region[3])
    const w=Math.min(p.w,Math.ceil(r))-l,h=Math.min(p.h,Math.ceil(b))-t
    const ctx=canvas.getContext('2d')
    ctx.clearRect(l,t,w,h)
    ctx.drawImage(p.frame,l,t,w,h,l,t,w,h)
+   // Outside this patch the canvas still contains the pending previews.
+   if(p.ink.length||gesture?.p===p){
+    ctx.save()
+    ctx.beginPath();ctx.rect(l,t,w,h);ctx.clip()
+    for(const next of p.ink){
+     const [x0,y0,x1,y1]=next.bounds
+     if(x1>=l&&y1>=t&&x0<l+w&&y0<t+h)trace(ctx,next)
+    }
+    if(gesture?.p===p&&gesture.t!=='move')trace(ctx,gesture)
+    ctx.restore()
+   }
   }
   const layer=p.layers.find(a=>a.ref===stroke.l.ref)
   const thumb=layer&&document.querySelector('[data-layer="'+layer.id+'"] canvas')
@@ -415,7 +422,30 @@ globalThis.photoMind=(()=>{
   if(redo)redo.disabled=p.index+1===p.history.length
  }
  function edit(p,l,kind,label,args={},extra={},stroke=null){
-  return mutate(p,'edit',{label,kind,layer:l.ref,args,...extra},stroke)
+  // A pointer can land before the new layer's native ID has arrived.
+  const pending=stroke?stroke.destination:l.id===p.sel?p.nextLayer:null
+  const creates=['add','duplicate','text','remove'].includes(kind)
+  const job=mutate(p,'edit',()=>{
+   const layer=pending?pending.ref:l.ref
+   if(!layer)throw Error('目标图层未创建，未修改原图层')
+   if(stroke)stroke.l=p.layers.find(a=>a.ref===layer)||l
+   return {label,kind,layer,args,...extra}
+  },stroke)
+  if(creates&&job){
+   const destination=p.nextLayer={blank:kind==='add'}
+   job.then(result=>{
+    destination.ref=result?.select
+    if(p.nextLayer===destination)p.nextLayer=null
+   })
+  }
+  return job
+ }
+ function toggleLayer(p,target,key,on,off){
+  return mutate(p,'edit',()=>{
+   const layer=p.layers.find(a=>a.ref===target.ref)
+   if(!layer)return
+   return {kind:'configure',label:layer[key]?off:on,layer:layer.ref,args:{[key]:!layer[key]}}
+  })
  }
  function jump(p,index,delta=0){
   const target=p.history[index]
@@ -457,8 +487,8 @@ globalThis.photoMind=(()=>{
  function begin(e,p,l,t,x,y){
   const tracing=p.panel&&p.collectPath&&t==='pen'
   if(p.panel&&!tracing||p.checking||p.replaying){toast(p.panel?'请先结束试画':'正在读取工程');return}
-  if(l.group||l.adjustment){toast('请选择一个绘画图层');return}
-  const g=gesture={native:true,id:e.pointerId,tracing,p,l,t,x,y,dx:0,dy:0,path:[[x,y,pressure(e)]],
+  if(!p.nextLayer?.blank&&(l.group||l.adjustment)){toast('请选择一个绘画图层');return}
+  const g=gesture={native:true,id:e.pointerId,tracing,p,l,t,x,y,dx:0,dy:0,path:[[x,y,pressure(e)]],destination:p.nextLayer,
    width:brush,opacity:alpha/100,tip,color:fg,clip:p.rect?.slice(),recipe:t==='pen'?p.pen:null}
   if(t!=='move'){
    const view=$('#art')
@@ -495,6 +525,12 @@ globalThis.photoMind=(()=>{
    field.dispatchEvent(new Event('input',{bubbles:true}))
    return trial(p)
   }
+  const pad=g.width+3
+  let left=g.x,right=g.x,top=g.y,bottom=g.y
+  for(const [x,y] of g.path){
+   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
+  }
+  g.bounds=[left-pad,top-pad,right+pad,bottom+pad]
   p.ink.push(g)
   const selection=clip?[clip[0],clip[1],clip[0]+clip[2],clip[1]+clip[3]]:null
   if(g.recipe){
@@ -1484,8 +1520,8 @@ globalThis.photoMind=(()=>{
     if(l.locked||p.layers.length<2)toast(l.locked?'请先解锁图层':'至少保留一个图层')
     else edit(p,l,'remove','删除图层')
     break
-   case 'eye':edit(p,target,'configure',target.visible?'隐藏图层':'显示图层',{visible:!target.visible});break
-   case 'lock':edit(p,target,'configure',target.locked?'解锁图层':'锁定图层',{locked:!target.locked});break
+   case 'eye':toggleLayer(p,target,'visible','显示图层','隐藏图层');break
+   case 'lock':toggleLayer(p,target,'locked','锁定图层','解锁图层');break
    case 'name':{
     if(arg!=='renameLayer')return false
     const value=$('#newName').value.trim()

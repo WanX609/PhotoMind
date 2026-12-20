@@ -1032,11 +1032,14 @@ function scrollHistory(p,container,top){
  spacer.style.height=(row*total)+'px'
  spacer.append(list);container.append(spacer)
  const selected=p.index*row
- container.scrollTop=clamp(top,Math.max(0,selected+row-container.clientHeight),selected)
  let first=-1,last=-1
  function update(){
+  // Compact windows can mount the panel hidden. Scroll only once it has a height.
+  const height=container.clientHeight
+  if(!height)return
+  if(first<0)container.scrollTop=clamp(top,Math.max(0,selected+row-height),selected)
   const begin=Math.max(0,Math.floor(container.scrollTop/row)-8)
-  const end=Math.min(total,Math.ceil((container.scrollTop+container.clientHeight)/row)+8)
+  const end=Math.min(total,Math.ceil((container.scrollTop+height)/row)+8)
   if(begin===first&&end===last)return
   first=begin;last=end
   list.style.top=(begin*row)+'px'
@@ -1068,9 +1071,11 @@ function renderLayers(){
   el.ondragleave=()=>el.classList.remove('over')
   el.ondrop=e=>{
    el.classList.remove('over')
-   const j=p.layers.findIndex(y=>y.id===+e.dataTransfer.getData('text/impasto')),k=p.layers.indexOf(a)
-   if(j<0||j===k)return
-   if(p.native)return desktop.reorder(p,p.layers[j],a)
+   // Pen updates refresh layer data without rebuilding these DOM rows.
+   const source=+e.dataTransfer.getData('text/impasto')
+   const j=p.layers.findIndex(y=>y.id===source),k=p.layers.findIndex(y=>y.id===a.id)
+   if(j<0||k<0||j===k)return
+   if(p.native)return desktop.reorder(p,p.layers[j],p.layers[k])
    p.layers.splice(k,0,...p.layers.splice(j,1));change('调整图层顺序')
   }
  })
@@ -1190,7 +1195,7 @@ function bindViewport(){
    modal('添加文字',input('words','内容','','text','autofocus maxlength="180"')+'<p>单独放到新图层，文字按当前字号栅格化。</p>',ok('placeText','放置文字'))
    dialog.dataset.at=JSON.stringify([x,y]);return
   }
-  if(['pen','eraser','move'].includes(t)&&!editable(l))return
+  if(['pen','eraser','move'].includes(t)&&!p.nextLayer?.blank&&!editable(l))return
   v.setPointerCapture(e.pointerId)
   if(p.native&&['move','pen','eraser'].includes(t)){
    desktop.begin(e,p,l,t,x,y)
@@ -1454,7 +1459,7 @@ function settingsPage(){
     <button data-act="copyGuide">${icon('copy',15)}复制</button>${ok('saveGuide','保存')}</div>`
  }else{
   const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
-    '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['临时取色','Alt + 单击'],['默认前景色和背景色','D'],['平移画布','空格 + 拖动'],['放大 / 缩小','Ctrl + / Ctrl −'],['取消本次操作','Esc'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
+    '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['新建 / 复制图层','Ctrl Shift N / Ctrl J'],['移动图层','V 或 M'],['全选 / 取消选择','Ctrl A / Ctrl D'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['临时取色','Alt + 单击'],['默认前景色和背景色','D'],['平移画布','空格 + 拖动'],['放大 / 缩小','Ctrl + / Ctrl −'],['取消本次操作','Esc'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
   if(desktop)keys['编辑器'].push(['选画笔','画布上单击右键'],['试画或实时预览与原稿对比','\\'])
   if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['重新打开关闭的工程','Ctrl Shift T'],['切换标签','Ctrl Tab'],['工具库','Ctrl K'],['管理插件','Ctrl Shift X'])
   keys['常用'].push(['打开设置','Ctrl ,'])
@@ -1846,7 +1851,10 @@ document.addEventListener('click',e=>{
  if(el){if(pop.contains(el))closeMenu();run(el.dataset.act,el);return}
  const tab=e.target.closest('[data-tab]'),layer=e.target.closest('[data-layer]')
  if(tab){const p=tabs.find(t=>t.id===+tab.dataset.tab);if(current!==p)activate(p)}
- if(layer){current.sel=+layer.dataset.layer;$$('.layer').forEach(n=>n.classList.toggle('selected',n===layer));if(e.detail===2)run('renameLayer');else if(topPane==='props')renderColors()
+ if(layer){
+  // A deliberate click overrides the automatic selection of a still-loading layer.
+  if(current.native){current.nextLayer=null;current.layerChoice=(current.layerChoice||0)+1}
+  current.sel=+layer.dataset.layer;$$('.layer').forEach(n=>n.classList.toggle('selected',n===layer));if(e.detail===2)run('renameLayer');else if(topPane==='props')renderColors()
   const l=selected();$('#opacity').value=l.alpha;$('#mode').value=l.mode;$('#opacity').disabled=$('#mode').disabled=l.locked
   const lock=$('.panelFoot [data-act^="lock:"]');lock.outerHTML=btn('lock:'+l.id,l.locked?'lock':'unlock',l.locked?'解锁':'锁定图层','square',16)
  }
@@ -1925,13 +1933,19 @@ document.addEventListener('keydown',e=>{
  if(k==='enter'&&['prompt','cmd'].includes(e.target.id)&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();return}
  if(k==='/'&&e.target.id==='cmd'&&!e.target.value&&!e.isComposing){e.preventDefault();run('commands',$('[data-act=commands]'));return}
  if(ctrl&&k==='s'&&current.layers){e.preventDefault();run(current.native?(e.shiftKey?'saveAs':'save'):'export');return}
- if(!current.layers||['INPUT','SELECT','TEXTAREA'].includes(tag)||pop.matches(':popover-open'))return
+ if(!current.layers||pop.matches(':popover-open')||e.target.isContentEditable)return
+ if(ctrl&&!e.altKey&&(k==='z'||k==='y')&&(tag==='SELECT'||e.target.type==='range')){
+  e.preventDefault();run(k==='y'||e.shiftKey?'redo':'undo');return
+ }
+ if(['INPUT','SELECT','TEXTAREA'].includes(tag))return
  if(ctrl&&e.altKey&&current.native&&['i','c'].includes(k)){e.preventDefault();run('resize:'+(k==='i'?'image':'canvas'));return}
  if(k==='alt'){altHeld=true;$('#viewport').updateCursor();return}
  if(e.altKey)return
  if(k==='tab'&&(e.shiftKey||tag==='BUTTON'||e.target.id==='sideGrip'))return
  if(k==='/'){e.preventDefault();if(focus)run('focus');if(hideBar)run('bar');$('#cmd').focus();run('commands',$('[data-act=commands]'));return}
  if(ctrl){
+  if(k==='n'&&e.shiftKey){e.preventDefault();if(!e.repeat)run('add');return}
+  if(k==='a'&&!e.shiftKey){e.preventDefault();current.rect=[0,0,current.w,current.h];positionSelection(current);renderOptions();return}
   const a=({s:'export',z:e.shiftKey?'redo':'undo',y:'redo',j:'duplicate',d:'clear','0':'fit','1':'scale:100','+':'in','=':'in','-':'out'})[k]
   if(a){e.preventDefault();run(a)}return
  }
@@ -1949,6 +1963,7 @@ document.addEventListener('keydown',e=>{
   }
   return
  }
+ if(k==='v'){run('tool:move');return}
  if(k==='d'){bg='#ffffff';setFG('#000000');return}
  const a=({tab:'focus',x:'swap','0':'fit','1':'scale:100',enter:'cut'})[k]
  if(a){e.preventDefault();run(a);return}

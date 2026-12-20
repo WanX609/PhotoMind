@@ -942,6 +942,13 @@
      if(i>=2)times.push(Math.round((performance.now()-start)*100)/100)
      await delay(16)
     }
+    const burst=performance.now()
+    for(let i=0;i<24;i++){
+     const y=120+i*24
+     send('pointerdown',90,y,.6);send('pointerup',260,y,0)
+    }
+    await art.queue
+    const burstMs=Math.round(performance.now()-burst)
     target.setPointerCapture=prev
     const ref=selected().ref
     const inspectCanvas=canvas=>canvas.getContext('2d').getImageData(0,0,width,height).data
@@ -949,15 +956,20 @@
     const sync=await desktop.send('sync',art)
     const source=inspectCanvas(sync.image)
     for(let i=0;i<display.length;i++)if(display[i]!==source[i])throw Error('stale pixel '+i+' width '+width)
-    assert(sync.layers.find(n=>n.id===ref).count===old+22,'unexpected count')
-    log.editors.push({width,height,layers:art.layers.length,times})
+    assert(sync.layers.find(n=>n.id===ref).count===old+46,'unexpected count')
+    log.editors.push({width,height,layers:art.layers.length,times,burstMs})
     desktop.close(art,true)
    }
    const sheet=await desktop.open('new',{width:220,height:170,background:'white'},{title:'History'})
    for(let i=0;i<140;i++){
     await desktop.edit(sheet,selected(),'stroke','落笔'+i,{path:[[20+i,30+i%30]],color:'#884323',size:8})
    }
+   if(!showSide)act('side')
    act('history')
+   act('side')
+   await desktop.edit(sheet,selected(),'stroke','隐藏侧栏时落笔',{path:[[23,23]],color:'teal',size:8})
+   act('side')
+   await wait(()=>$('.historyrow.selected'),'show latest history after reopening panel')
    const n=sheet.history.length
    log.historySteps=n
    log.historyRows=$$('.historyrow').length
@@ -969,6 +981,93 @@
    await desktop.edit(sheet,selected(),'stroke','另起一笔',{path:[[86,92]],color:'teal',size:14})
    assert(sheet.index===5&&sheet.history.length===6&&sheet.history[5].label==='另起一笔','history after branching')
    desktop.close(sheet,true)
+  }
+  step('manual layer and selection workflow')
+  {
+   const doc=await desktop.open('new',{width:480,height:340,background:'white'},{title:'Manual'})
+   const view=$('#viewport'),original=selected().ref
+   view.setPointerCapture=()=>{}
+   const press=(key,extra={})=>view.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...extra}))
+   const drag=(x,y,x2,y2)=>{
+    const r=view.getBoundingClientRect()
+    for(const [kind,u,w] of [['pointerdown',x,y],['pointermove',x2,y2],['pointerup',x2,y2]])
+     view.dispatchEvent(new PointerEvent(kind,{pointerId:1,pointerType:'mouse',button:0,bubbles:true,
+      clientX:r.left+doc.left+u*doc.zoom,clientY:r.top+doc.top+w*doc.zoom}))
+   }
+   const pixel=(x,y)=>Array.from($('#art').getContext('2d').getImageData(x,y,1,1).data).join(',')
+   const white='255,255,255,255'
+   pane='layers';renderLayers()
+   press('b');act('tip');act('brush:0');setFG('#101010');brush=18;alpha=100
+   act('add');drag(50,70,300,70);await doc.queue
+   assert(selected().count===1&&doc.layers.find(l=>l.ref===original).count===0,'draw immediately after adding a layer')
+   const ink=pixel(100,70)
+   assert(ink!==white,'visible ink')
+   const eye='eye:'+selected().id
+   act(eye);act(eye);await doc.queue
+   assert(selected().visible&&pixel(100,70)===ink,'double visibility toggle')
+   press('r');drag(200,110,80,40);press('e');drag(30,70,290,70);await doc.queue
+   assert(pixel(100,70)===white&&pixel(240,70)===ink,'selection clips eraser')
+   press('d',{ctrlKey:true});assert(!doc.rect,'deselect')
+   press('z',{ctrlKey:true});await doc.queue
+   assert(pixel(100,70)===ink,'undo restores erased pixels')
+   press('m');drag(100,70,100,120);await doc.queue
+   assert(pixel(100,70)===white&&pixel(100,120)===ink,'move layer')
+   const opacity=$('#opacity')
+   opacity.value='50';opacity.dispatchEvent(new Event('change',{bubbles:true}));await doc.queue
+   assert(selected().alpha===50&&pixel(100,120)!==ink,'layer opacity')
+   press('j',{ctrlKey:true});await doc.queue
+   assert(doc.layers.length===4&&selected().alpha===50,'duplicate with opacity')
+   act('lock:'+selected().id);await doc.queue
+   const locked=doc.revision
+   press('b');drag(100,200,230,200);await doc.queue
+   assert(locked===doc.revision&&pixel(150,200)===white,'locked layer rejects paint')
+   $('.panelFoot [data-act^="lock:"]').click();await doc.queue
+   act('delete');await doc.queue
+   assert(doc.layers.length===3,'delete layer')
+   press('z',{ctrlKey:true});await doc.queue
+   assert(doc.layers.length===4,'undo layer deletion')
+   press('a',{ctrlKey:true});assert(doc.rect.join(',')==='0,0,480,340','select all pixels')
+   press('d',{ctrlKey:true})
+   press('v');assert(tool==='move','move shortcut')
+   press('b')
+   const choose=layer=>document.querySelector('[data-layer="'+layer.id+'"]')
+   choose(doc.layers.at(-1)).click()
+   const beforeClick=selected().ref
+   press('N',{ctrlKey:true,shiftKey:true})
+   choose(doc.layers.find(l=>l.ref===original)).click()
+   drag(50,230,250,230);await doc.queue
+   assert(doc.layers.length===5&&original!==beforeClick&&selected().ref===original&&selected().count===1,'manual layer choice wins over delayed auto-selection')
+   const slider=$('#alpha')
+   slider.focus()
+   slider.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true,cancelable:true}))
+   await doc.queue
+   assert(selected().count===0&&pixel(120,230)===white,'undo with opacity slider focused')
+   const cmd=$('#cmd'),rev=doc.revision
+   cmd.focus()
+   cmd.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true,cancelable:true}))
+   await doc.queue
+   assert(doc.revision===rev,'editing text must not undo paint')
+   view.focus()
+   const lock='lock:'+selected().id
+   act(lock);act(lock);await doc.queue
+   assert(!selected().locked,'rapid lock and unlock')
+   act(lock);await doc.queue
+   act('add');drag(40,150,200,150);await doc.queue
+   assert(selected().count===1&&!selected().locked&&pixel(100,150)!==white,'paint on new layer above locked one')
+   const painted=selected().ref
+   const to=doc.layers.at(-1),transfer=new DataTransfer()
+   choose(selected()).dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}))
+   choose(to).dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer}))
+   await doc.queue
+   assert(to.ref!==painted&&doc.layers.at(-1).ref===painted,'drag layer to top')
+   choose(selected()).dispatchEvent(new MouseEvent('click',{detail:2,bubbles:true}))
+   $('#newName').value='手绘修订';act('name:renameLayer');await doc.queue
+   assert(selected().name==='手绘修订','rename selected layer')
+   press('t');drag(32,280,32,280)
+   $('#words').value='PhotoMind';act('placeText');await doc.queue
+   assert(doc.layers.length===7&&selected().name==='PhotoMind','text on a separate layer')
+   press('b')
+   desktop.close(doc,true)
   }
   step('save and export locations')
   const initialFolder=await desktop.send('projectFolder')
