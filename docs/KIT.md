@@ -6,6 +6,8 @@
 
 在桌面里发起 Codex 创作时，工作目录按工程身份和路径隔离。Agent 在这个目录用 `TechniqueBook(".")` 保存的画法，会显示在当前工程工具库的「本工程的 Agent」下。可试画、导出，或另存到个人工具。反过来，用户也可以把某一项个人工具另存到「本工程的 Agent」，再让 Agent 用 `TechniqueBook(".").catalog()` 发现并复用。只收录经过校验的技法文件，脚本不会加入工具库。
 
+Agent 先用 `impasto reference techniques:薄油` 或 MCP 的 `painting_reference` 按需搜索。完整名称优先，每页最多 5 条摘要。有 `next` 时，把它的值原样作为下一次查询的主题。选定后才用 `technique:名称` 读取完整画法。翻页期间若增删或修改了画法，请从第一页重新查询。Python 的 `book.catalog()` 默认仍返回最多 12 条，可用 `limit` 和 `offset` 调整。
+
 发布者可以从一个可信的 Python 函数开始。下面的例子在主笔旁沿原路径再画一道高光。
 
 ```python

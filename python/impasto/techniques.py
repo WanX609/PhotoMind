@@ -7,6 +7,7 @@ import inspect
 import json
 import re
 from functools import lru_cache
+from heapq import nsmallest
 from pathlib import Path
 
 from .files import publish
@@ -264,16 +265,22 @@ class TechniqueBook:
             raise ValueError("use limit 1..100 and offset >= 0")
         if not isinstance(query, str):
             raise TypeError("query must be text")
-        words = set(query.casefold().split())
-        ranked = []
-        for item in self.entries():
-            name = item["name"].casefold()
-            desc = item["description"].casefold()
-            score = sum(2 if w in name else int(w in desc) for w in words)
-            if score or not words:
-                ranked.append((-score, name, item))
-        ranked.sort(key=lambda row: row[:2])
-        return [item for _, _, item in ranked[offset : offset + limit]]
+        query = query.strip()
+        folded = query.casefold()
+        words = set(folded.split())
+
+        def matches():
+            for item in self.entries():
+                raw = item["name"]
+                name = raw.casefold()
+                desc = item["description"].casefold()
+                score = sum(2 if w in name else int(w in desc) for w in words)
+                if score or not words:
+                    # Prefer exact names, then folded matches. Break ties across filesystems.
+                    yield (raw != query, name != folded, -score, name, raw), item
+
+        ranked = nsmallest(offset + limit, matches(), key=lambda row: row[0])
+        return [item for _, item in ranked[offset:]]
 
     def expand(self, name, params=None, *, revision=None):
         """Resolve whole values once, with no evaluation or interpolation."""

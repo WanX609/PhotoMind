@@ -107,7 +107,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": sorted(preset_names()),
-        "help": "Topics: canvas, method, brush, path, trials, revisions, techniques, guides or guide:oil. full=true lists signatures.",
+        "help": "Topics: canvas, method, brush, path, trials, revisions, techniques or techniques:word, guides or guide:oil. full=true lists signatures.",
     }
 
 
@@ -135,6 +135,10 @@ _UNITS = (
 )
 
 
+_TECHNIQUE_PAGE = 5
+_TECHNIQUES = re.compile(r"techniques(?:@([0-9]{1,10}))?(?::(.*))?", re.DOTALL)
+
+
 def reference(*topics, root=None):
     """Generate action names and keyword signatures from the same SDK that will run them."""
     if topics:
@@ -154,10 +158,18 @@ def reference(*topics, root=None):
             if name.startswith("pack:"):
                 details[name] = TechniqueBook(root or ".").inspect_pack(name.partition(":")[2])
                 continue
-            if name == "use" or name == "techniques" or name.startswith("techniques:"):
-                query = name.partition(":")[2]
-                details[name] = {"found": TechniqueBook(root or ".").catalog(query)}
-                if not query:
+            page = _TECHNIQUES.fullmatch("techniques" if name == "use" else name)
+            if page:
+                offset = int(page[1] or 0)
+                query = page[2] or ""
+                rows = TechniqueBook(root or ".").catalog(
+                    query, limit=_TECHNIQUE_PAGE + 1, offset=offset
+                )
+                details[name] = {"found": rows[:_TECHNIQUE_PAGE]}
+                if len(rows) > _TECHNIQUE_PAGE:
+                    suffix = f":{query}" if query else ""
+                    details[name]["next"] = f"techniques@{offset + _TECHNIQUE_PAGE}{suffix}"
+                if not query and not offset:
                     details[name]["use"] = {"op": "use", "name": "mist", "params": {"ink": "white"}}
                     details[name]["help"] = (
                         "techniques:word to search, technique:mist for source. Optional revision pins a recipe."
