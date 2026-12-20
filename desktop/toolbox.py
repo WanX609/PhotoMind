@@ -11,6 +11,7 @@ from impasto import TechniqueBook
 from impasto.bridge import ACTIONS, PORTABLE, _execute
 from impasto.brush import preset_names
 from impasto.files import publish
+from impasto.techniques import pen_controls
 
 # File selection stays in the Windows host. Neither discovery nor importing executes a tool.
 LIBRARY = frozenset(
@@ -180,35 +181,6 @@ def inspect_tool(doc, body):
     else:
         result = getattr(doc, op)(**options)
     return {"value": result}
-
-
-def pen_controls(actions):
-    """Find the three bindings needed for a freehand gesture on a single layer."""
-    first = actions[0]
-    slots = {}
-    for field in ("path", "color", "size"):
-        value = first.get(field)
-        if not isinstance(value, str) or not value.startswith("@"):
-            return None
-        slots[field] = value[1:]
-    if len(set(slots.values())) != len(slots):
-        return None
-    aliases = set()
-    for step in actions:
-        if "layer" in step or "inside" in step:
-            return None
-        kind = step["op"]
-        if kind == "follow_stroke":
-            if not isinstance(step.get("source"), str) or step["source"] not in aliases:
-                return None
-        elif kind in ("stroke", "impasto", "broken_stroke", "relief_stroke"):
-            if step.get("path") != first["path"]:
-                return None
-        else:
-            return None
-        if "as" in step and kind in ("stroke", "follow_stroke"):
-            aliases.add("$" + step["as"])
-    return slots
 
 
 def draw_pen(doc, layer, args):

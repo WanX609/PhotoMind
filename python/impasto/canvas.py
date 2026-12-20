@@ -514,12 +514,13 @@ class Canvas(Drawing):
         )
 
     def try_brushes(
-        self, path, color, size, brushes, *, box=None, max_side=256, layer=None, seed=0
+        self, path, color, size, brushes, *, box=None, max_side=256, layer=None, seed=0, book=None
     ):
         """Return a PIL comparison on the unmodified painting outside edit blocks.
         Up to six brush names or dicts with brush and settings. Supports impasto and
-        relief_stroke too. Box crops observation only. Use canvas coordinates."""
-        return brush_sheet(self, path, color, size, brushes, box, max_side, layer, seed)
+        relief_stroke too. For pinned pens from book.catalog(pens=True), supply book.
+        Box crops observation only. Use canvas coordinates."""
+        return brush_sheet(self, path, color, size, brushes, box, max_side, layer, seed, book)
 
     def preview_selection(self, q, box=None, *, indices=None, variants=(), max_side=384):
         """Compare the original, numbered geometry and up to four independent drafts.

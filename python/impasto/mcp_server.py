@@ -119,7 +119,7 @@ def build(root, *, full=False):
 
     @expose(annotations=read)
     def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
-        """Ask by op/brush name, actions, trials, revisions, techniques, guides, guide:oil."""
+        """Ask by op/brush name, actions, trials, revisions, techniques:word, pens:word, guides, guide:oil."""
         return (
             reference(*(topics or []), root=files.root) if topics or full else compact_reference()
         )
@@ -218,7 +218,7 @@ def build(root, *, full=False):
     @expose(annotations=read, structured_output=False)
     def try_brushes(project: str, recipe: dict[str, Any], base: str | None = None):
         """Compare on independent drafts. recipe takes path, color, size, brushes (1..6
-        names or objects with brush and settings), optional box, max_side, layer, seed."""
+        names, brush settings or pens:word results), optional box, max_side, layer, seed."""
         metadata, png = files.try_brushes(project, recipe, base=base)
         return [_json(metadata), Image(data=png, format="png")]
 

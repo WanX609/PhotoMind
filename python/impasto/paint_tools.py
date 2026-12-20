@@ -37,7 +37,7 @@ def parallel_path(mark, offset, span):
     return curve.tolist()
 
 
-def brush_sheet(doc, path, color, size, brushes, box, max_side, layer, seed):
+def brush_sheet(doc, path, color, size, brushes, box, max_side, layer, seed, book):
     doc._idle()
     if isinstance(brushes, (str, dict)) or type(max_side) is not int or not 64 <= max_side <= 768:
         raise ValueError("provide a list of brushes and max_side 64..768")
@@ -58,6 +58,8 @@ def brush_sheet(doc, path, color, size, brushes, box, max_side, layer, seed):
 
     def panel(i, label, im):
         x, y = i % cols * stride, i // cols * (h + 23)
+        if not label.isascii() or draw.textlength(label) > stride - 8:
+            label = f"#{i}"
         draw.text((x + 4, y + 3), label, fill="white")
         sheet.paste(im, (x, y + 20))
 
@@ -66,14 +68,21 @@ def brush_sheet(doc, path, color, size, brushes, box, max_side, layer, seed):
         draft = doc.draft()
         draft._selection = doc._selection
         opts = {"brush": entry} if isinstance(entry, str) else dict(entry)
-        name = opts.pop("brush")
-        if name == "impasto":
-            method = draft.impasto
-        elif name == "relief_stroke":
-            method = draft.relief_stroke
+        if "technique" in opts:
+            if book is None:
+                raise ValueError("supply the TechniqueBook used to find this pen")
+            name = opts["technique"]
+            slots = book._try_pen(draft, opts, path, color, size, layer)
+            sheet.info.setdefault("controls", {})[name] = slots
         else:
-            method = draft.stroke
-            opts["brush"] = name
-        method(path, color, size, seed=seed, layer=layer, **opts)
+            name = opts.pop("brush")
+            if name == "impasto":
+                method = draft.impasto
+            elif name == "relief_stroke":
+                method = draft.relief_stroke
+            else:
+                method = draft.stroke
+                opts["brush"] = name
+            method(path, color, size, seed=seed, layer=layer, **opts)
         panel(i, f"{i}. {name}", draft.image(box, max_side=max_side))
     return sheet

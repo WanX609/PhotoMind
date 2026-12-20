@@ -555,8 +555,14 @@ _PRESETS = {
 }
 
 
+# Offline study sample, weighted equally per painting (benchmarks/brush_usage.py).
+# Order the live registry once. Never inspect old documents or build bitmap tips at startup.
+_FREQUENT = ("ridged_oil", "loaded_oil", "oil", "filbert", "palette_knife", "dry_knife")
+_PRESETS = {name: _PRESETS[name] for name in (*_FREQUENT, *sorted(_PRESETS.keys() - _FREQUENT))}
+
+
 def preset_names():
-    """A live view of names, without constructing unused bitmap tips."""
+    """A live view of names, frequent presets first, without building bitmap tips."""
     return _PRESETS.keys()
 
 
@@ -566,7 +572,7 @@ if TYPE_CHECKING:
 
 def __getattr__(name):
     # Explicitly requesting the public dictionary still returns a normal, mutable
-    # dict of Brush objects in declaration order. Engine callers need only a name.
+    # dict of Brush objects in discovery order. Engine callers need only a name.
     if name != "PRESETS":
         raise AttributeError(name)
     for key in _PRESETS:

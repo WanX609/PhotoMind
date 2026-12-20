@@ -6,8 +6,10 @@ import hashlib
 import inspect
 import json
 import re
+import stat
+import sys
 from functools import lru_cache
-from heapq import nsmallest
+from itertools import islice
 from pathlib import Path
 
 from .files import publish
@@ -85,6 +87,35 @@ def _check(spec):
     if not isinstance(spec["defaults"], dict) or not spec["defaults"].keys() <= names:
         raise ValueError("defaults must match @parameters")
     return names
+
+
+def pen_controls(actions):
+    """Find the three bindings needed for a freehand gesture on a single layer."""
+    first = actions[0]
+    slots = {}
+    for field in ("path", "color", "size"):
+        value = first.get(field)
+        if not isinstance(value, str) or not value.startswith("@"):
+            return None
+        slots[field] = value[1:]
+    if len(set(slots.values())) != len(slots):
+        return None
+    aliases = set()
+    for step in actions:
+        if "layer" in step or "inside" in step:
+            return None
+        kind = step["op"]
+        if kind == "follow_stroke":
+            if not isinstance(step.get("source"), str) or step["source"] not in aliases:
+                return None
+        elif kind in ("stroke", "impasto", "broken_stroke", "relief_stroke"):
+            if step.get("path") != first["path"]:
+                return None
+        else:
+            return None
+        if "as" in step and kind in ("stroke", "follow_stroke"):
+            aliases.add("$" + step["as"])
+    return slots
 
 
 class TechniqueBook:
@@ -249,38 +280,121 @@ class TechniqueBook:
             result["actions"] = spec["actions"]
         return result
 
-    def entries(self):
-        """Stream validated summaries in one scan, without retaining action payloads."""
+    def _paths(self):
+        # Only consider direct children with legal leaf names. Resolve the common
+        # parent once, not for every file. Named reads/writes still use _path.
+        from .bridge import _DEVICE
+
         if self._directory.resolve() != self._directory:
             raise ValueError("technique directory links are not allowed")
         for path in self._directory.glob("*.json"):
-            try:
-                yield self.describe(path.stem)
-            except (ValueError, TypeError, OSError, RecursionError):
-                continue
+            if _NAME.fullmatch(path.stem) and not _DEVICE.match(path.name):
+                yield path
 
-    def catalog(self, query="", *, limit=12, offset=0):
-        """Search names and descriptions. Ignore unrelated or invalid files."""
+    def _summary(self, path, pens):
+        try:
+            info = path.lstat()
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or info.st_size > _MAX_BYTES
+            ):
+                return None
+            spec, names, digest = self._decode(self._bytes(path))
+            if pens:
+                slots = pen_controls(spec["actions"])
+                if not slots or names - spec["defaults"].keys() - set(slots.values()):
+                    return None
+                return {
+                    "technique": path.stem,
+                    "revision": digest,
+                    "description": spec["description"],
+                }
+            return self._describe(path.stem, spec, names, digest)
+        except (ValueError, TypeError, OSError, RecursionError):
+            return None
+
+    def entries(self):
+        """Stream validated summaries in one scan, without retaining action payloads."""
+        for path in self._paths():
+            if item := self._summary(path, False):
+                yield item
+
+    def catalog(self, query="", *, limit=12, offset=0, pens=False):
+        """Search names and descriptions. pens=True returns distinct pinned trial inputs."""
         if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
             raise ValueError("use limit 1..100 and offset >= 0")
+        if type(pens) is not bool:
+            raise TypeError("pens must be a boolean")
         if not isinstance(query, str):
             raise TypeError("query must be text")
         query = query.strip()
         folded = query.casefold()
         words = set(folded.split())
 
-        def matches():
-            for item in self.entries():
-                raw = item["name"]
-                name = raw.casefold()
-                desc = item["description"].casefold()
-                score = sum(2 if w in name else int(w in desc) for w in words)
-                if score or not words:
-                    # Prefer exact names, then folded matches. Break ties across filesystems.
-                    yield (raw != query, name != folded, -score, name, raw), item
+        def rank(path):
+            raw = path.stem
+            name = raw.casefold()
+            hits = sum(word in name for word in words)
+            return raw != query, name != folded, -hits, name, raw
 
-        ranked = nsmallest(offset + limit, matches(), key=lambda row: row[0])
-        return [item for _, item in ranked[offset:]]
+        def matches():
+            # Files are ordered by their best possible rank. As soon as a page
+            # fills with complete matches, no later description can improve it.
+            # Retain only the requested prefix of each lower coverage tier.
+            partial = {}
+            for path in sorted(self._paths(), key=rank):
+                item = self._summary(path, pens)
+                if item is None:
+                    continue
+                name, desc = path.stem.casefold(), item["description"].casefold()
+                covered = sum(w in name or w in desc for w in words)
+                if covered == len(words):
+                    yield item
+                elif covered:
+                    tier = partial.setdefault(covered, {})
+                    if len(tier) < offset + limit:
+                        key = item["revision"] if pens else path.stem
+                        tier.setdefault(key, item)
+            for coverage in sorted(partial, reverse=True):
+                yield from partial[coverage].values()
+
+        def unique_pens(items):
+            # Identical aliases must not fill a comparison sheet. An exact
+            # name still wins, and ordinary catalog queries expose all aliases.
+            seen = set()
+            for item in items:
+                if item["revision"] not in seen:
+                    seen.add(item["revision"])
+                    yield item
+
+        items = unique_pens(matches()) if pens else matches()
+        if offset > sys.maxsize - limit:
+            return []
+        return list(islice(items, offset, offset + limit))
+
+    def _try_pen(self, doc, entry, path, color, size, layer):
+        """Run a pinned pen only on a disposable brush-sheet draft."""
+        from .bridge import _execute
+
+        name = entry["technique"]
+        if entry.keys() - {"technique", "revision", "description"} or not entry.get("revision"):
+            raise ValueError("supply a technique and revision from pens:word")
+        spec, names, digest = self._read(name)
+        if digest != entry["revision"]:
+            raise ValueError(f"technique {name!r} has changed")
+        slots = pen_controls(spec["actions"])
+        if not slots:
+            raise ValueError(f"{name!r} is not a pen; use preview with op=use")
+        params = {slots["path"]: path, slots["color"]: color, slots["size"]: size}
+        steps = self._resolve(spec, names, params)
+        if layer is not None:
+            for step in steps:
+                step["layer"] = layer
+        with doc._change(name):
+            _execute(doc, steps, self._files, doc.version)
+        return slots
 
     def expand(self, name, params=None, *, revision=None):
         """Resolve whole values once, with no evaluation or interpolation."""

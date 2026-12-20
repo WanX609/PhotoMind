@@ -106,8 +106,8 @@ def compact_reference():
     return {
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
-        "brushes": sorted(preset_names()),
-        "help": "Topics: canvas, method, brush, path, trials, revisions, techniques or techniques:word, guides or guide:oil. full=true lists signatures.",
+        "brushes": list(preset_names()),
+        "help": "Topics: canvas, method, brush, path, trials, revisions, techniques:word, pens:word for try_brushes, guides or guide:oil. full=true lists signatures.",
     }
 
 
@@ -136,7 +136,21 @@ _UNITS = (
 
 
 _TECHNIQUE_PAGE = 5
-_TECHNIQUES = re.compile(r"techniques(?:@([0-9]{1,10}))?(?::(.*))?", re.DOTALL)
+_TECHNIQUES = re.compile(r"(techniques|pens)(?:@([0-9]{1,10}))?(?::(.*))?", re.DOTALL)
+
+
+def _brief_technique(row):
+    """Keep unusually large signatures out of discovery without inventing partial lists."""
+    if "required" in row and len(row["required"]) + len(row["defaults"]) > 12:
+        return {
+            "name": row["name"],
+            "description": row["description"],
+            "revision": row["revision"],
+            "required_count": len(row["required"]),
+            "defaults_count": len(row["defaults"]),
+            "details": "technique:" + row["name"],
+        }
+    return row
 
 
 def reference(*topics, root=None):
@@ -160,19 +174,26 @@ def reference(*topics, root=None):
                 continue
             page = _TECHNIQUES.fullmatch("techniques" if name == "use" else name)
             if page:
-                offset = int(page[1] or 0)
-                query = page[2] or ""
+                kind, start, term = page.groups()
+                offset = int(start or 0)
+                query = term or ""
                 rows = TechniqueBook(root or ".").catalog(
-                    query, limit=_TECHNIQUE_PAGE + 1, offset=offset
+                    query, limit=_TECHNIQUE_PAGE + 1, offset=offset, pens=kind == "pens"
                 )
-                details[name] = {"found": rows[:_TECHNIQUE_PAGE]}
+                details[name] = {"found": [_brief_technique(r) for r in rows[:_TECHNIQUE_PAGE]]}
                 if len(rows) > _TECHNIQUE_PAGE:
                     suffix = f":{query}" if query else ""
-                    details[name]["next"] = f"techniques@{offset + _TECHNIQUE_PAGE}{suffix}"
+                    details[name]["next"] = f"{kind}@{offset + _TECHNIQUE_PAGE}{suffix}"
+                if kind == "pens":
+                    if rows and not offset:
+                        details[name]["try"] = (
+                            "Pass found as brushes to preview op=try_brushes with path, color, size."
+                        )
+                    continue
                 if not query and not offset:
                     details[name]["use"] = {"op": "use", "name": "mist", "params": {"ink": "white"}}
                     details[name]["help"] = (
-                        "techniques:word to search, technique:mist for source. Optional revision pins a recipe."
+                        "techniques:word to search, pens:word for try_brushes, technique:mist for source. Optional revision pins a recipe."
                     )
                     details[name]["pack"] = {
                         "project": "artist.fog.pmpack",
@@ -227,7 +248,7 @@ def reference(*topics, root=None):
                 }
                 continue
             if name == "brushes":
-                details[name] = sorted(preset_names())
+                details[name] = list(preset_names())
                 continue
             if name in ("index", "path"):
                 details[name] = compact_reference() if name == "index" else _UNITS
@@ -304,7 +325,7 @@ def reference(*topics, root=None):
     return {
         **({"painting_guide": guide} if guide else {}),
         "actions": actions,
-        "brushes": sorted(preset_names()),
+        "brushes": list(preset_names()),
         "guides": "Use topics guides for the index or guide:oil for one optional note.",
         "units": _UNITS,
         "layer_options": [
@@ -544,6 +565,9 @@ class _Proposal:
     delta: dict
 
 
+_DEVICE = re.compile(r"(?i)^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)")
+
+
 class Workspace:
     """Only the local CLI may omit the root. The MCP server always binds a directory."""
 
@@ -573,14 +597,7 @@ class Workspace:
                 or path.anchor
                 or ":" in str(value)
                 or ".." in win.parts
-                or any(
-                    p.endswith((" ", "."))
-                    or re.match(
-                        r"(?i)^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)",
-                        p,
-                    )
-                    for p in win.parts
-                )
+                or any(p.endswith((" ", ".")) or _DEVICE.match(p) for p in win.parts)
             ):
                 raise ValueError("use a relative file path under the workspace")
             path = (self.root / path).resolve()
@@ -736,10 +753,15 @@ class Workspace:
         doc = self.open(project)
         if base is not None:
             _require_head(doc, base)
-        sheet = doc.try_brushes(**recipe)
+        if "book" in recipe:
+            raise ValueError("try_brushes uses the current workspace")
+        sheet = doc.try_brushes(book=self.techniques, **recipe)
         data = io.BytesIO()
         sheet.save(data, "PNG", compress_level=3)
-        return {"revision": doc.version, "brushes": recipe["brushes"]}, data.getvalue()
+        meta = {"revision": doc.version, "brushes": recipe["brushes"]}
+        if "controls" in sheet.info:
+            meta["controls"] = sheet.info["controls"]
+        return meta, data.getvalue()
 
     def preview_selection(
         self,
