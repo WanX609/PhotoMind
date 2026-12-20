@@ -23,11 +23,13 @@ def exercise(stage):
     ):
         raise RuntimeError("An isolated test runtime is required")
 
+    threads = os.environ.get("OPENBLAS_NUM_THREADS", "1")
     import impasto
     from impasto import Canvas
     from PIL import Image
 
     assert Path(impasto.__file__).resolve().is_relative_to(runtime)
+    assert os.environ.get("OPENBLAS_NUM_THREADS") == threads
 
     assert "impasto.tool_packs" not in sys.modules
 

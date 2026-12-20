@@ -470,25 +470,17 @@ class _LiveRenderer(StackRenderer):
     def _stack(self, state):
         # A viewer can join tens of thousands of strokes into an existing
         # painting. Use the same bounded cold pass as the editor for flat stacks.
-        if (
-            not self.cache
-            and len(state.roots) == len(state.nodes)
-            and self._layer_capacity() >= 2
-            and len(state.roots) > 1
-            and sum(n.count for n in state.nodes.values()) >= 512
-        ):
-            visible = (state.nodes[k] for k in state.roots if state.nodes[k].visible)
-            try:
-                image = self.warm_layers(visible, compose=state)
-                if image is not None:
-                    return image
-            except RuntimeError:
-                # A short Python producer may already be shutting down its
-                # thread pool. Retry synchronously, retaining no partial work.
-                self.clear()
-            finally:
-                # The backdrop has its own budget and is kept by compose().
-                self.composite = None
+        try:
+            image = self._cold_stack(state)
+            if image is not None:
+                return image
+        except RuntimeError:
+            # A short Python producer may already be shutting down its
+            # thread pool. Retry synchronously, retaining no partial work.
+            self.clear()
+        finally:
+            # The backdrop has its own budget and is kept by compose().
+            self.composite = None
         return self.draw(state)
 
 

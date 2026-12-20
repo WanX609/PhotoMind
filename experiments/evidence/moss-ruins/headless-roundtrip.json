@@ -1,0 +1,11 @@
+{
+  "check": "desktop/check_headless_work.py",
+  "platform": "PhotoMind 0.17.0 Windows x64, isolated packaged Python",
+  "reference": "../../finals/moss-ruins/苔痕之间.png",
+  "size": [2400, 1600],
+  "layers": 15,
+  "operations": 48126,
+  "trial": "Four strokes on a new paint layer in a disposable native copy. Inspect the center crop, undo, redo, save, reopen, compare crop and undo again.",
+  "matchesReference": ["initial", "undo", "reopenThenUndo"],
+  "rgbaSha256": "3e8e9cd2620f7dceb4d7f467e40ddb0f32a273cd807c74d39b7f222a95fc962d"
+}

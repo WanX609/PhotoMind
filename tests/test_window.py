@@ -87,3 +87,107 @@ def test_draw_does_not_hold_cache_until_cyclic_gc():
     finally:
         if gc_was_enabled:
             gc.enable()
+
+
+def test_listing_layers_does_not_pin_the_canvas_or_its_cache():
+    doc = Canvas(130, 90)
+    group = doc.group("far shore")
+    child = doc.layer("mist", parent=group)
+    doc.fill("#eef1ef")
+    doc.image()
+    ref = weakref.ref(doc._renderer)
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        layers = doc.layers()
+        assert [(x["id"], x["parent"]) for x in layers[-2:]] == [(group, None), (child, group)]
+        del doc
+        assert ref() is None
+    finally:
+        if enabled:
+            gc.enable()
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_dense_stack_preserves_backdrop_for_agent_trial_and_undo(parallel):
+    doc = Canvas(128, 128, tile_size=32, cache_mb=1, parallel=parallel)
+    with doc.edit("underpainting"):
+        for i in range(6):
+            doc.layer(str(i), opacity=0.64)
+            doc.fill("#667889")
+            doc.strokes([[(i, y), (120, y)] for y in range(100)], "white", 1)
+    original = doc.read(linear=True)
+    renderer = doc._renderer
+    assert renderer.composite and renderer.cached_bytes <= renderer.budget
+    doc.render_stats(reset=True)
+    doc.layer("highlights", mode="screen", opacity=0.6)
+    doc.stroke([(12, 14), (64, 77)], "#bcab65", 12, brush="wet_oil")
+    box = (10, 10, 31, 37)
+    crop = doc.read(box, linear=True)
+    assert doc.render_stats(reset=True)["operations"] == 1
+    assert not np.array_equal(crop, original[10:37, 10:31])
+    doc.undo()
+    doc.undo()
+    np.testing.assert_array_equal(doc.read(linear=True), original)
+    assert doc.render_stats(reset=True)["operations"] == 0
+    doc.redo()
+    doc.redo()
+    full = doc.read(linear=True)
+    assert doc.render_stats()["operations"] == 1
+    np.testing.assert_array_equal(crop, full[10:37, 10:31])
+    assert renderer.cached_bytes <= renderer.budget
+    doc.clear_cache()
+    np.testing.assert_array_equal(full, doc.read(linear=True))
+
+
+@pytest.mark.parametrize("change", ["clip", "mask", "nested", "filter", "trial", "hidden"])
+def test_new_layer_does_not_hide_changes_to_the_cached_stack(change):
+    doc = Canvas(90, 70, tile_size=32)
+    doc.fill("navy")
+    group = doc.group("reflection")
+    shore = doc.layer("stone", parent=group)
+    doc.stroke([(12, 20), (33, 44)], "#c38266", 17)
+    doc.snapshot()
+    if change == "trial":
+        doc = doc.draft()
+    if change == "mask":
+        doc.configure(group, mask=np.zeros((70, 90), "u1"))
+    if change == "nested":
+        doc.fill("#7abcab", layer=shore)
+    if change == "hidden":
+        doc.configure(shore, visible=False)
+    doc.layer("light", clip=change == "clip", mode="screen", opacity=0.7)
+    doc.stroke([(1, 2), (89, 60)], "#eea877", 21)
+    if change == "filter":
+        doc.adjustment("soften", "blur", 3)
+    box = (5, 8, 29, 32)
+    local = doc.read(box, linear=True)
+    pixel = doc._renderer.draw(doc._state, point=(9, 13), committed=True).sample(0, 0)
+    current = doc.read(linear=True)
+    doc.clear_cache()
+    reference = doc.read(linear=True)
+    np.testing.assert_array_equal(local, reference[8:32, 5:29])
+    np.testing.assert_array_equal(current, reference)
+    assert tuple(pixel) == doc.snapshot().sample(9, 13)
+
+
+def test_cold_stack_after_eyedropper_and_individual_layer_read():
+    doc = Canvas(128, 96, tile_size=32, cache_mb=2)
+    with doc.edit("cold stack"):
+        doc.fill("#333333")
+        for i in range(6):
+            doc.layer(str(i))
+            doc.strokes([[(12, 12 + y % 40), (91, 70)] for y in range(110)], "yellow", 1)
+        doc.layer("hidden", visible=False)
+        doc.fill("white")
+    expected = doc.read(linear=True)
+    doc.clear_cache()
+    doc.image(layer="hidden")
+    doc.image(layer="0")
+    doc.sample(43, 21)
+    doc.render_stats(reset=True)
+    np.testing.assert_array_equal(doc.read(linear=True), expected)
+    stats = doc.render_stats()
+    assert stats["cache_hits"] >= 1
+    assert stats["operations"] <= 551
+    assert stats["cached_bytes"] <= doc._renderer.budget

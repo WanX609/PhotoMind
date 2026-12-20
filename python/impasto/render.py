@@ -306,12 +306,27 @@ class Renderer:
         # Bound cold work by worst-case fully painted layers, including edge tiles.
         return int(self.budget // (self._index_bytes + self._slots * self._tile_bytes))
 
-    def warm_layers(self, nodes, *, record=None, compose=None, visit=None):
+    def _cold_stack(self, state, *, resume=False):
+        """Shared cold start for flat live and headless stacks, in display order."""
+        if (
+            self.parallel
+            and (resume or not self.cache)
+            and self.composite is None
+            and len(state.roots) == len(state.nodes)
+            and len(state.roots) > 1
+            and self._layer_capacity() >= 2
+            and sum(n.count for n in state.nodes.values() if n.visible and n.id not in self.cache)
+            >= 512
+        ):
+            visible = (state.nodes[k] for k in state.roots if state.nodes[k].visible)
+            return self.warm_layers(visible, compose=state, resume=resume)
+
+    def warm_layers(self, nodes, *, record=None, compose=None, visit=None, resume=False):
         """Prepare cold layers in bounded batches. With a stack, consume them in
         bottom-to-top traversal order, including thumbnails of hidden layers.
         The caller passes the same traversal as Document.layers().
         """
-        if not self.parallel or self.cache or self.composite is not None:
+        if not self.parallel or (self.cache and not resume) or self.composite is not None:
             return
         capacity = self._layer_capacity()
         if capacity < 2 and record is None and compose is None:
@@ -358,7 +373,7 @@ class Renderer:
             reservations[node.id] = self._index_bytes + tiles * self._tile_bytes
             return work
 
-        def prepare(node):
+        def prepare(node, prior):
             if self.check:
                 self.check()
             # Native painting releases the GIL. Keep tile ownership and statistics
@@ -366,7 +381,7 @@ class Renderer:
             worker = Renderer(*self.size, parallel=True, cache_mb=0)
             worker.check = self.check
             blocks = tuple(node.blocks)
-            surface = record(worker, node) if record else worker._redraw(None, blocks)
+            surface = record(worker, node) if record else worker._redraw(prior, blocks)
             return node.id, (blocks, surface), worker.stats
 
         # Waiting for a whole project to fit in the LRU causes a second or even
@@ -384,15 +399,24 @@ class Renderer:
             return self._surface_bytes(job.result()[1][1])
 
         def consume(pool):
+            def submit(node):
+                # An eyedropper or crop may already have promoted some wet
+                # layers. Transfer full tiles to a worker only on the owner
+                # thread. A cached window is never a complete layer.
+                self.cache.pop((node.id, "window"), None)
+                return pool.submit(prepare, node, self.cache.pop(node.id, None))
+
             # Issue the longest layers early even when they're at the very top
             # of the stack. Leave slots for ordered progress in every window.
             ordered = sorted(layers, key=cost, reverse=True)
             rank = {n.id: i for i, n in enumerate(ordered)}
+            for key in self.cache:
+                rank.setdefault(key, len(rank))
             early = ordered[: min(workers - 1, ahead // 2)]
             running_first = {n.id for n in early}
             upcoming = (n for n in layers if n.id not in running_first)
             reserved = running_first | {n.id for n in islice(upcoming, ahead - len(early))}
-            pending = {n.id: pool.submit(prepare, n) for n in ordered if n.id in reserved}
+            pending = {n.id: submit(n) for n in ordered if n.id in reserved}
             try:
                 for layer in layers:
                     key, (blocks, raw), stats = pending.pop(layer.id).result()
@@ -400,7 +424,7 @@ class Renderer:
                         self.check()
                     following = next(upcoming, None)
                     if following is not None:
-                        pending[following.id] = pool.submit(prepare, following)
+                        pending[following.id] = submit(following)
                     held = sum(reserve(k, job) for k, job in pending.items())
                     self.budget = max(0, budget - held)
                     # Traversal order is unrelated to future edits. Keep the most
@@ -436,6 +460,10 @@ class Renderer:
                 # Hidden nodes after the last visible layer still need thumbnails.
                 for _ in ready:
                     pass
+                if image is not None:
+                    # Only now are all reservations returned and the most
+                    # expensive layers at the back of the eviction queue.
+                    self._remember_composite(compose, image)
                 return image
             finally:
                 ready.close()
@@ -483,8 +511,39 @@ class Renderer:
 
     def _retain(self, key, signature, surface):
         self.cache[key] = (signature, surface)
+        self._trim()
+
+    def _trim(self):
         while self.cache and self.cached_bytes > self.budget:
             self.cache.popitem(last=False)
+
+    def _remember_composite(self, state, image):
+        if len(state.nodes) < 2:
+            return
+        cost = self._surface_bytes(image)
+        if cost > self.budget:
+            return
+        # Prefer a complete set of raw layers for incremental edits. If the
+        # stack already overflowed, protect the finished image against a
+        # sequential rescan that would evict every layer just before it is read.
+        if self.cached_bytes + cost > self.budget and all(
+            not n.visible or not n.blocks or k in self.cache for k, n in state.nodes.items()
+        ):
+            return
+        self.composite = state, image
+        self._trim()
+
+    @staticmethod
+    def _extends(state, base):
+        # A new clip must be applied to its immediate base, never to a merged
+        # stack. Compare nested nodes too. Immutable blocks compare by identity.
+        count = len(base.roots)
+        return (
+            len(state.roots) > count
+            and state.roots[:count] == base.roots
+            and not state.nodes[state.roots[count]].clip
+            and all(state.nodes.get(k) == n for k, n in base.nodes.items())
+        )
 
     @staticmethod
     def _covers(box, window):
@@ -495,7 +554,7 @@ class Renderer:
             and box[3] >= window[3]
         )
 
-    def _warm_window(self, state, window):
+    def _warm_window(self, state, window, roots):
         """Prepare independent wet layers for a small edit or observation."""
         w, h, tile = self.size
         l, t, r, b = window
@@ -510,7 +569,7 @@ class Renderer:
         pad = min(tile, 64, max(r - l, b - t))
         region = (max(0, l - pad), max(0, t - pad), min(w, r + pad), min(h, b + pad))
         jobs = []
-        for key in state.roots:
+        for key in roots:
             node = state.nodes[key]
             if (
                 not node.visible
@@ -528,7 +587,7 @@ class Renderer:
                 continue
             if any(next(p.within(window), None) is not None for p in pages(node.blocks)):
                 jobs.append((node, hit))
-                if len(jobs) >= min(slots, 4):
+                if len(jobs) >= slots:
                     break
         if not jobs:
             return
@@ -551,7 +610,9 @@ class Renderer:
         # Even a promotion to full paint in every worker fits the unspent
         # budget. Publish only complete surfaces back on their owner's thread.
         ready = {}
-        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        # Slots bound retained surfaces. A smaller pool keeps consuming jobs
+        # when one of the early layers contains a long chain of wet strokes.
+        with ThreadPoolExecutor(max_workers=min(4, len(jobs))) as pool:
             for layer, visible, cache, stats in pool.map(prepare, jobs):
                 ready[layer] = visible
                 self.cache.pop((layer, "window"), None)
@@ -597,13 +658,17 @@ class Renderer:
     ):
         # Only a committed state is immutable. During an edit the same object can
         # change after each call, so it must never be a composite-cache key.
+        roots = state.roots
+        backdrop = None
         if committed and source is None and self.composite is not None:
             cached, image = self.composite
             if state is cached:
                 self.stats["composite_hits"] += 1
                 return image.one(*point) if point is not None else image.fork()
-        if self.composite is not None and self.composite[0] is not state:
-            self.composite = None
+            if self._extends(state, cached):
+                roots = roots[len(cached.roots) :]
+                backdrop = image
+                self.stats["composite_hits"] += 1
 
         # Adjustment layers can depend on distant pixels in other layers.
         # A stack-wide contrast or blur still needs all source pixels.
@@ -619,19 +684,18 @@ class Renderer:
                 area = (r - x) * (b - y)
                 if area * 2 >= self.size[0] * self.size[1]:
                     window = None
-                    if source is None and not self.cache:
-                        # A cold, whole-canvas inspection can paint independent
-                        # roots concurrently, just like the desktop preview.
-                        self.warm_layers(
-                            node
-                            for key in state.roots
-                            if (node := state.nodes[key]).visible and not node.clip
-                        )
                 else:
                     if source is None and prepared is None:
-                        nearby = self._warm_window(state, window)
+                        nearby = self._warm_window(state, window, roots)
                     if area < 4 * self.size[2] ** 2:
                         parallel = False
+
+        whole = committed and source is None and window is None and point is None
+        if whole and prepared is None and backdrop is None:
+            self.composite = None
+            cold = self._cold_stack(state, resume=True)
+            if cold is not None:
+                return cold
 
         def render_layer(node):
             if self.check:
@@ -656,8 +720,15 @@ class Renderer:
                 raw.mask(mask, node.opacity)
             return raw
 
-        def stack(ids):
-            combined = Surface(*self.size) if point is None else Surface.blank_pixel()
+        def stack(ids, base_image=None):
+            if base_image is None:
+                combined = Surface(*self.size) if point is None else Surface.blank_pixel()
+            elif point is not None:
+                combined = base_image.one(*point)
+            elif window is not None:
+                combined = base_image.window_tiles(window)
+            else:
+                combined = base_image.fork()
             i = 0
             while i < len(ids):
                 node = state.nodes[ids[i]]
@@ -694,18 +765,12 @@ class Renderer:
         try:
             if source is not None:
                 return render_layer(state.nodes[source]).fork()
-            combined = stack(state.roots)
+            combined = stack(roots, backdrop)
         finally:
             # Break the mutual closure so closed editors promptly release large tile caches.
             stack = None
-        if (
-            committed
-            and window is None
-            and point is None
-            and len(state.nodes) > 1
-            and self.cached_bytes + self._surface_bytes(combined) <= self.budget
-        ):
-            self.composite = state, combined
+        if whole and prepared is None and backdrop is None:
+            self._remember_composite(state, combined)
         return combined
 
 

@@ -1,7 +1,20 @@
 """Impasto: a programmable, headless painting studio."""
 
+import os
+import sys
 from importlib import import_module
 from typing import TYPE_CHECKING
+
+# The Windows bundle runs from <isolated prefix>/impasto with a private ._pth.
+# Use the renderer's thread pool there, including for a direct headless script.
+# Never configure NumPy in a user's Python installation or override their choice.
+if (
+    sys.platform == "win32"
+    and sys.flags.isolated
+    and sys.flags.no_site
+    and os.path.dirname(os.path.dirname(__file__)) == sys.prefix
+):
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 if TYPE_CHECKING:
     from . import geometry
