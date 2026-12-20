@@ -134,6 +134,7 @@ internal sealed partial class MainForm
             bool paintingTest=ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out _);
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
                 pluginsTest?"PhotoMind.plugin-smoke.js":
+                Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESIZE")=="1"?"PhotoMind.window-smoke.js":
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1"?"PhotoMind.performance-smoke.js":
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1"?"PhotoMind.workspace-smoke.js":
                 paintingTest?"PhotoMind.creation-smoke.js":watch?"PhotoMind.live-smoke.js":"PhotoMind.smoke.js");

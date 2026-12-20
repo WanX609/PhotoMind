@@ -14,20 +14,26 @@ internal sealed partial class MainForm
     private object PluginState()=>new {
         installed=pluginStore.Items.Select(x=>new { x.pack,enabled=x.Active,source=x.source==PluginStore.Catalog?"PhotoMind":x.source,
             previous=x.previous?.pack.version, upgrade=x.pack.liveEditor }),
-        error=pluginStore.Warning,active=Contributions()
+        error=pluginStore.Warning,active=Contributions(),bindings=Bindings()
     };
 
-    private string CatalogPath()
+    private string CatalogPath(string id)
     {
-        string file=PluginPackage.Original+".pmpack";
+        var repo=PluginPackage.Repository(id)??throw new InvalidDataException("没有此官方插件。");
+        string file=id+".pmpack";
         if (check) return Path.Combine(workspace,"catalog",file);
         var service=updates??=new StudioUpdates(profile);
         var root=service.Source;
         if (root==null)
         {
-            if (service.Installed) return "";
-            // Development builds can read a sibling feed, never a bundled copy.
-            root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","Releases"));
+            // Development builds can use a sibling feed. A standalone copy
+            // without a feed gets only the signed package the user selected.
+            if (!service.Installed)
+            {
+                string local=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","Releases","plugins",file));
+                if (File.Exists(local)) return local;
+            }
+            return $"https://raw.githubusercontent.com/WanX609/{repo}/main/plugins/{file}";
         }
         return Path.IsPathFullyQualified(root)?Path.Combine(root,"plugins",file)
             :new Uri(new Uri(root.TrimEnd('/')+"/"),"plugins/"+file).AbsoluteUri;
@@ -74,7 +80,9 @@ internal sealed partial class MainForm
         using var request=CancellationTokenSource.CreateLinkedTokenSource(appLifetime.Token);
         request.CancelAfter(TimeSpan.FromSeconds(20));
         pluginFetch=request;
-        var path=source==PluginStore.Catalog?CatalogPath():source;
+        // Older callers omit the id for the original collaboration package.
+        var requested=found?.pack.id??(body.Field("id") is {Length:>0} key?key:PluginPackage.Original);
+        var path=source==PluginStore.Catalog?CatalogPath(requested):source;
         if (path.Length==0) throw new InvalidDataException("请从文件安装，或在软件更新中选择发布文件夹。");
         var token=request.Token;
         var data=Path.IsPathFullyQualified(path)
@@ -85,7 +93,7 @@ internal sealed partial class MainForm
         var pack=content.Manifest;
         if (op=="check" && pack.id!=found?.pack.id ||
             op=="file" && body.Field("id") is {Length:>0} expected && pack.id!=expected ||
-            source==PluginStore.Catalog && pack.id!=PluginPackage.Original)
+            source==PluginStore.Catalog && pack.id!=requested)
             throw new InvalidDataException("该来源的插件编号已变化，已保留当前版本。");
         var old=pluginStore.Find(pack.id);
         bool moved=old!=null && !pack.Publisher && !PluginStore.SameSource(old.source,source);
@@ -137,11 +145,13 @@ internal sealed partial class MainForm
         {
             if (!manage) return await PluginContent(op,id,body);
             var found=pluginStore.Find(id);
+            if (op=="bindings") return ShortcutCommand(body);
             if (op=="list")
             {
                 pendingPlugin=null;
-                var path=CatalogPath();
-                return Wire.Success(new {state=PluginState(),catalog=path.Length==0?"file":Path.IsPathFullyQualified(path)?"local":"https"});
+                var catalog=new[]{PluginPackage.Original,PluginPackage.Shortcuts}.ToDictionary(
+                    key=>key,key=>Path.IsPathFullyQualified(CatalogPath(key))?"local":"https");
+                return Wire.Success(new {state=PluginState(),catalog});
             }
             if (op is "check" or "file" or "official" or "url") return await PreviewPlugin(op,found,body);
             if (op=="install")

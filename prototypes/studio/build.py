@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import sys
 from base64 import b64encode
 from io import BytesIO
@@ -110,15 +111,24 @@ def render(key, title, groups):
 
 if __name__ == "__main__":
     data = "[" + ",".join(render(key, *entry) for key, entry in SAMPLES.items()) + "]"
-    replays = "[" + ",".join(
-        replay(ROOT / "gallery" / (key + ".impasto"),
-               ROOT / ".artifacts" / "studio-ui", "--refresh" in sys.argv)
-        for key in SAMPLES
-    ) + "]"
+    replays = (
+        "["
+        + ",".join(
+            replay(
+                ROOT / "gallery" / (key + ".impasto"),
+                ROOT / ".artifacts" / "studio-ui",
+                "--refresh" in sys.argv,
+            )
+            for key in SAMPLES
+        )
+        + "]"
+    )
     OUT.mkdir(exist_ok=True)
     page = (HERE / "template.html").read_text(encoding="utf8")
-    for name in ["studio.css", "icons.js", "player.js", "studio.js"]:
+    for name in re.findall(r"\{\{([\w-]+\.(?:js|css))\}\}", page):
         source = (HERE / name).read_text(encoding="utf8")
         page = page.replace("{{" + name + "}}", source)
-    (OUT / "PhotoMind.html").write_text(page.replace("{{samples}}", data).replace("{{replays}}", replays), encoding="utf8")
+    (OUT / "PhotoMind.html").write_text(
+        page.replace("{{samples}}", data).replace("{{replays}}", replays), encoding="utf8"
+    )
     print(OUT / "PhotoMind.html")

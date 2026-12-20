@@ -7,7 +7,6 @@ import zlib
 from pathlib import Path
 
 import numpy as np
-
 from impasto import Canvas
 from impasto.render import items, pixels
 
@@ -76,6 +75,7 @@ def compile_tape(doc):
     renderer = doc._renderer
     full = (0, 0, w, h)
     prior = {}
+    previous = None
     levels = np.linspace(0, 1, 65536)
     srgb = np.rint(255 * np.where(levels <= .0031308, levels * 12.92,
                                  1.055 * levels ** (1 / 2.4) - .055)).astype(np.uint8)
@@ -142,7 +142,7 @@ def compile_tape(doc):
             if diff.max() > 2:
                 tape.add(0, 0, target, 4)
     tape.flush()
-    return dict(width=w//2, height=h//2, count=tape.count, chunks=tape.chunks)
+    return {"width": w//2, "height": h//2, "count": tape.count, "chunks": tape.chunks}
 
 
 def replay(path, cache_dir, refresh=False):

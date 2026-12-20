@@ -83,7 +83,7 @@ internal sealed partial class MainForm
         private static void CheckEntry(Pack pack,string source,string? digest)
         {
             pack.Validate(legacy:source==Catalog);
-            if (source==Catalog && pack.id!=PluginPackage.Original ||
+            if (source==Catalog && PluginPackage.Repository(pack.id)==null ||
                 (pack.api==1 ? digest!=null : digest is not {Length:64} || !digest.All(char.IsAsciiHexDigit)))
                 throw new InvalidDataException();
         }
@@ -91,7 +91,7 @@ internal sealed partial class MainForm
         {
             if (!row.Active || row.pack.view==null) return;
             var others=Items.Where(x=>x.Active && x.pack.id!=row.pack.id && x.pack.view==row.pack.view);
-            int limit=row.pack.view=="live.workspace"?1:3;
+            int limit=row.pack.view=="live.status"?3:1;
             if (others.Count()>=limit)
                 throw new InvalidDataException($"此处最多可启用 {limit} 个插件，请先停用「{others.First().pack.name}」。");
         }

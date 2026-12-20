@@ -26,10 +26,11 @@
 - **看 Agent 画画**　打开 PhotoMind，点右上角「实时绘画」。可先等下一幅画，也可以中途加入。密集笔触会按落笔顺序展开。打开保存版后，[逐笔回放](desktop/README.md#打开与回放)默认用「实录」还原停顿与成批落笔。想均匀看完可选「原速」或其他倍速。
 - **接着改**　在画布上把任务交给本机 Codex，或用已有的 Agent 打开 `.photomind` 工程（兼容 `.impasto`）。能查找原笔迹、试画多个方案，再决定保留哪一稿。
 - **人工接手**　点顶部「插件」或按 `Ctrl Shift X`，安装并启用[人机协作](desktop/README.md#人机协作可选)。观看中可以查看图层。等 Agent 交回保存版，或先另开副本，动笔修改后再交给 Agent。
+- **改快捷键**　在「插件」中获取并启用「自定义快捷键」，打开「设置 → 快捷键」搜索操作、录入组合键或恢复默认。
 - **分享工具**　Agent 可以把画法打成 `.pmpack`，用户从[插件设置](plugins/README.md)安装后在工具库里试画。其他 Agent 也能[直接导入画法](docs/KIT.md#跨工作区分享工具)。
 - **防止丢稿**　桌面编辑自动保留[恢复副本](desktop/README.md#保存与恢复)。版本可以命名、比较和另存，恢复旧稿会保留后续历史。
 - **保存位置**　在「设置 → 保存与导出」更改新工程位置。导出可以跟随工程，也可以集中到一个固定文件夹。更改设置不会移动已有作品。
-- **导出绘画视频**　打开有历史的工程，点「导出 → 绘画过程视频…」。首次默认按实际创作总时长均匀展开笔迹，缺少有效计时则用 30 秒。也能自选时长或逐步完整导出。需要本机 FFmpeg。[视频选项](docs/EXPORT.md#绘画过程视频)
+- **导出绘画视频**　打开有历史的工程，点「导出 → 绘画过程视频…」。首次默认按实际创作总时长均匀展开笔迹，缺少有效计时则用 30 秒。支持 0.25× 至 64× 倍速、自选时长和逐步完整导出。需要本机 FFmpeg。[视频选项](docs/EXPORT.md#绘画过程视频)
 - **交给 Photoshop**　点「导出 → 交付 Photoshop」，得到分层 PSD、核色 PNG 和原生工程。逐笔编辑和历史保留在原生工程里。[导出说明](docs/EXPORT.md)
 
 ## PhotoMind 和 Klad
@@ -61,4 +62,4 @@ c.save("retouched.photomind")
 
 ## 开源与商业授权
 
-主程序和引擎使用 [AGPL-3.0-only](LICENSE)，允许内部使用和商业创作。需要其他授权时请看[商业授权与许可范围](LICENSING.md)。[插件与开发接口](https://github.com/WanX609/PhotoMind-Plugins)使用 MIT，人机协作插件[独立下载](https://github.com/WanX609/PhotoMind-Plugins/releases/latest)。
+主程序和引擎使用 [AGPL-3.0-only](LICENSE)，允许内部使用和商业创作。需要其他授权时请看[商业授权与许可范围](LICENSING.md)。[插件开发接口](plugins/)使用 MIT。[人机协作](https://github.com/WanX609/PhotoMind-Collaboration)和[自定义快捷键](https://github.com/WanX609/PhotoMind-Shortcuts)分别用 MIT 独立发布，均可在桌面端按需安装。

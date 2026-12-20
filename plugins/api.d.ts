@@ -3,6 +3,23 @@
 // coalesce. The worker is destroyed when the watch tab leaves the foreground.
 export type Render = (state: Snapshot) => Status | Workspace
 
+// settings.shortcuts (desktop 0.16+), separate from the live render callback.
+export interface ShortcutCommand {
+  id: string
+  label: string
+  section: string
+  defaults: string[]
+}
+
+type ShortcutState = {
+  commands: ShortcutCommand[]
+  values: Record<string, string> // overrides only, '' unbinds
+}
+export type ShortcutRender = {
+  (state: ShortcutState & {query: string, modified: boolean}): {ids: string[]}
+  (state: ShortcutState & {edit: {id: string, key: string | null}}): {conflicts: string[]}
+}
+
 export interface Snapshot {
   live: {
     connected: boolean

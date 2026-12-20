@@ -25,17 +25,29 @@
 
 视图在独立的 Web Worker 中运行，使用不透明来源和页面的内容安全策略。传入的状态不含画布像素、文件路径、模型凭据、写入者标识或原生授权。脚本没有宿主 DOM 和桌面命令通道。隔离和超时有助于限制误操作，仍须信任脚本作者。此接口不提供对恶意代码的操作系统级资源隔离。参考 [WebView2 的消息边界建议](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security) 和 [Web Worker 内容安全策略](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers#content_security_policy)。
 
+## 快捷键设置
+
+PhotoMind 桌面版 0.16 起支持 `view: "settings.shortcuts"`，权限只能是 `["shortcuts.configure"]`。同一时间只允许一个快捷键设置视图。参考 [独立插件](https://github.com/WanX609/PhotoMind-Shortcuts) 和 [类型声明](api.d.ts)。
+
+- 打开「设置 → 快捷键」时才启动 Worker。筛选请求提供 `commands`、`values`、`query` 和 `modified`，返回按显示顺序排列的 `{ids: string[]}`。
+- 用户录入快捷键时提供 `commands`、`values` 和 `edit: {id, key}`。返回占用该按键的其他操作 `{conflicts: string[]}`。`key: ""` 解除绑定，`key: null` 恢复默认键及别名。主程序核对冲突，在用户确认后才写入。
+- 普通打字和绘画时的按键不会转发给插件。停用后立即恢复默认键，保留用户配置。命令表、菜单提示和按键分派共用 [同一份定义](../prototypes/studio/keymap.js)。
+
+用户或本地 Agent 可编辑 `%LOCALAPPDATA%\PhotoMind\keybindings.json`（UTF-8），仅保存覆盖项，例如 `{"tool:pen":"P","undo":"Ctrl+U"}`。修改后重新进入快捷键页生效。修饰键按 Ctrl、Alt、Shift 的顺序组合，主键使用大写字母、数字、F1 至 F12 或受支持的标点。系统手势及剪贴板等保留组合不能绑定。遇到格式错误、未知操作或冲突时保留原配置并回退默认键。可在快捷键页确认「备份并恢复默认」，原文件会在同一目录保留为带时间的 `.bak`。配置只在启用插件的桌面端生效，绘画脚本无需读取此文件。
+
 ## 版本和发布
 
 - 包安装到当前用户的 `%LOCALAPPDATA%\PhotoMind\plugins`。索引记录插件清单、启用状态、来源、文件摘要和可回退版本。主体按内容摘要存储。旧的 `plugins.json` 只读迁移。损坏记录会提示，重写前备份原索引。
-- 安装预览与确认共用同一份已检查的数据。用户明确检查更新时才重新读取来源。HTTPS 仅支持无账号、无查询参数、无重定向的文件直链。更新先写入新包，最后替换索引。来源或权限扩大时需重新启用。
+- 安装预览与确认共用同一份已检查的数据。用户明确检查更新时才重新读取来源。自定义 HTTPS 来源只支持无账号、无查询参数、无重定向的文件直链。更新先写入新包，最后替换索引。来源或权限扩大时需重新启用。
 - 普通社区包可直接分发。官方包额外提供 `signature`，宿主以固定的公钥验证 `package` 对象的原始 UTF-8 字节。不要对签名后的内容重新排版。构建机只需公钥和 PowerShell 7.2+。发布密钥由发布者自己的 Windows 帐户加密保管，默认存放在 `%LOCALAPPDATA%\PhotoMindPublisher\extension-signing.dpapi`。不要提交、打包或分享私钥。更换发布密钥需要给宿主同步可信公钥。
-- 具备签名权限的维护者修改官方协作插件时，先递增版本并审核源码，再执行下列命令。最后一行只更新独立插件源。已有签名包可直接执行最后一行。安装包和插件不要求同时发版。
+- 官方插件分别维护源码、测试、版本和发布记录。发布者在插件仓库中先递增版本并审核源码，在主程序仓库中执行下列命令（假定两个仓库为同级目录）。最后一行只复制已验证的指定包，已有签名包可直接执行。
 
 ```powershell
-python scripts/pack_plugin.py plugins/collaboration plugins/photomind.collaboration.pmpack
-./scripts/sign_plugin.ps1 -Package plugins/photomind.collaboration.pmpack
-python desktop/build.py --plugins-only
+$repo = "../PhotoMind-Collaboration"
+$package = "$repo/plugins/photomind.collaboration.pmpack"
+python "$repo/scripts/pack_plugin.py" "$repo/plugins/collaboration" $package
+./scripts/sign_plugin.ps1 -Package $package
+python desktop/build.py --plugins-only --plugin-package $package
 ```
 
 `dist/Releases/plugins/photomind.collaboration.pmpack` 可单独复制到受信任的发布目录，保留 `plugins/` 这一级。检查包时可以用 `./scripts/sign_plugin.ps1 -Package plugins/photomind.collaboration.pmpack -Verify`。插件签名只覆盖插件内容，Windows 应用签名另行处理。

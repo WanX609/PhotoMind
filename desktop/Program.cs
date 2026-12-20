@@ -69,7 +69,7 @@ internal sealed partial class MainForm : Form
 {
     private const string Host = "app.photomind.invalid";
     private const string Page = "https://" + Host + "/index.html";
-    private readonly WebView2 browser = new() { Dock = DockStyle.Fill, AllowExternalDrop = true };
+    private readonly WebView2 browser = new() { AllowExternalDrop = true };
     private readonly Stopwatch clock;
     private readonly string profile;
     private readonly string workspace;
@@ -126,7 +126,10 @@ internal sealed partial class MainForm : Form
             ApplyPlacement();
             FormClosed+=(_,_)=>StorePlacement();
         }
+        browser.Bounds=ClientRectangle;
         Controls.Add(browser);
+        resizeTimer.Tick+=(_,_)=>FitBrowser();
+        FormClosed+=(_,_)=>resizeTimer.Dispose();
         FormClosing += ConfirmClose;
         FormClosed += (_,_) => { appLifetime.Cancel(); appLifetime.Dispose(); painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); replayPixels?.Dispose(); engine.Dispose(); };
         startupWatch=watch;

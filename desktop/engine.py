@@ -1147,7 +1147,7 @@ class Studio:
                 raise ValueError("已有视频正在导出")
             movie = Movie(s.doc)
             if cmd == "videoInfo":
-                rates = (1, 0.25, 0.5, 0.75, 1.25, 1.5, 2, 3, 4, 8, 16, 32, 64)
+                rates = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 8, 16, 32, 64)
                 return {
                     **movie.info(),
                     "speeds": [

@@ -16,15 +16,23 @@ globalThis.createLibrary=({send,updateRecent})=>{
       item.size?.length===2&&item.size.every?.(Number.isSafeInteger))previews.set(key(path),item)
   }
  }catch{}
- function persist(){
+ let pendingWrite=0
+ function persist(immediate=false){
   let remaining=limit
   for(const [id,entry] of [...previews].reverse()){
    remaining-=id.length+entry.thumb.length+150
    if(remaining<0)previews.delete(id)
   }
   while(previews.size>160)previews.delete(previews.keys().next().value)
+  if(immediate){flush();return}
+  if(!pendingWrite)pendingWrite=requestIdleCallback(flush,{timeout:700})
+ }
+ function flush(){
+  if(pendingWrite)cancelIdleCallback(pendingWrite)
+  pendingWrite=0
   save('nativeCovers',JSON.stringify(Object.fromEntries(previews)))
  }
+ addEventListener('pagehide',()=>{if(pendingWrite)flush()})
  function cache(path,entry){
   previews.delete(key(path))
   previews.set(key(path),entry)
@@ -63,7 +71,7 @@ globalThis.createLibrary=({send,updateRecent})=>{
  }
  function clearCovers(){
   previews.clear()
-  persist()
+  persist(true)
  }
  async function apply(name){
   const row=chosen
@@ -118,16 +126,18 @@ globalThis.createLibrary=({send,updateRecent})=>{
   return true
  }
  function bind(region,rows){
-  region.querySelectorAll('.projectEntry').forEach((card,index)=>{
-   const row=rows[index],button=card.querySelector('.entryMenu')
+  region.onclick=region.oncontextmenu=e=>{
+   const card=e.target.closest('.projectEntry')
+   if(!card)return
+   const row=rows[card.dataset.row],button=card.querySelector('.entryMenu')
    if(!button)return
-   button.onclick=()=>options(button,row)
-   card.oncontextmenu=e=>{e.preventDefault();options(button,row)}
-   if(row.missing)card.querySelector('.sample').onclick=e=>{
+   if(e.type==='contextmenu'||button.contains(e.target)){
+    e.preventDefault();options(button,row)
+   }else if(row.missing&&e.target.closest('.sample')){
     e.stopPropagation()
     chosen=row;apply('locate')
    }
-  })
+  }
  }
  return {bind,handle,remember,rememberShot,preview,clearCovers}
 }

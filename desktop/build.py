@@ -7,6 +7,7 @@ import json
 import math
 import os
 import py_compile
+import re
 import shutil
 import subprocess
 import sys
@@ -346,6 +347,7 @@ def brush_menu():
 def ui():
     brush_menu()
     page = (UI / "template.html").read_text(encoding="utf8")
+    shared = re.findall(r"\{\{([\w-]+\.(?:js|css))\}\}", page)
     page = page.replace(
         "style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none';",
         "style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' data:; base-uri 'none'; form-action 'none';",
@@ -371,6 +373,7 @@ def ui():
         "protection.js",
         "desktop.js",
         "live.js",
+        "keymap.js",
         "studio.js",
     ]
     page = (
@@ -378,7 +381,7 @@ def ui():
         + "\n".join(f'<script src="{f}"></script>' for f in files)
         + "\n</body></html>\n"
     )
-    for file in ["studio.css", "icons.js", "player.js", "studio.js"]:
+    for file in shared:
         copy(UI / file, WEB / file)
     for file in [
         "exports.js",
@@ -395,6 +398,7 @@ def ui():
         "creation.js",
         "tools.js",
         "plugin-manager.js",
+        "shortcut-editor.js",
         "live-views.js",
         "view-worker.js",
         "versions.js",
@@ -419,45 +423,54 @@ def main():
         "--plugins-only", action="store_true", help="stage the separate publisher feed"
     )
     parser.add_argument(
+        "--plugin-package", type=Path, help="stage one signed official plugin with --plugins-only"
+    )
+    parser.add_argument(
         "--release", action="store_true", help="build a clean installer and update feed"
     )
     parser.add_argument(
         "--update-url", help="trusted HTTPS release directory for distributed builds"
     )
     args = parser.parse_args()
+    if args.plugin_package and not args.plugins_only:
+        parser.error("--plugin-package requires --plugins-only")
     if args.plugins_only:
         if args.release or args.update_url or args.assets_only or args.fast:
             parser.error("publish the plugin feed separately from the application")
-        name = "photomind.collaboration.pmpack"
-        path = ROOT / "plugins" / name
-        subprocess.run(
-            [
-                sys.executable,
-                ROOT / "scripts/pack_plugin.py",
-                path.parent / "collaboration",
-                path,
-                "--check",
-            ],
-            check=True,
-        )
-        subprocess.run(
-            [
-                "pwsh",
-                "-NoProfile",
-                "-File",
-                ROOT / "scripts/sign_plugin.ps1",
-                "-Package",
-                path,
-                "-Verify",
-            ],
-            check=True,
-        )
-        output = DIST / "Releases" / "plugins" / name
         from impasto.files import publish
 
-        output.parent.mkdir(parents=True, exist_ok=True)
-        publish(output, lambda stream: stream.write(path.read_bytes()), overwrite=True)
-        print(output)
+        # Plugin sources and releases live in their own repositories. These
+        # signed copies keep offline desktop regression runs reproducible.
+        official = {"photomind.collaboration", "photomind.shortcuts"}
+        packages = (
+            [args.plugin_package]
+            if args.plugin_package
+            else [ROOT / "plugins" / (key + ".pmpack") for key in sorted(official)]
+        )
+        for path in packages:
+            data = path.read_bytes()
+            if len(data) > 256 * 1024 or path.stem not in official or path.suffix != ".pmpack":
+                parser.error("expected an official PhotoMind package")
+            if json.loads(data)["package"]["manifest"]["id"] != path.stem:
+                parser.error("plugin identifier does not match the file name")
+            subprocess.run(
+                [
+                    "pwsh",
+                    "-NoProfile",
+                    "-File",
+                    ROOT / "scripts/sign_plugin.ps1",
+                    "-Package",
+                    path,
+                    "-Verify",
+                ],
+                check=True,
+            )
+            output = DIST / "Releases" / "plugins" / path.name
+            output.parent.mkdir(parents=True, exist_ok=True)
+            if data != path.read_bytes():
+                parser.error("package changed during verification")
+            publish(output, lambda stream, payload=data: stream.write(payload), overwrite=True)
+            print(output)
         return
     if not args.release:
         if args.update_url:
