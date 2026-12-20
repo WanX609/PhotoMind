@@ -214,8 +214,7 @@ globalThis.photoMind=(()=>{
   protection.check(p)
  }
  function repaint(p){
-  if(p===current&&$('#art')){renderHead();refresh();if(topPane==='props')renderColors()}
-  else if(isSession(current))home()
+  if(p===current&&$('#art')){refresh();if(topPane==='props')renderColors()}
  }
  async function open(cmd,body={},options={}){
   const key=options.path?.toLowerCase()
@@ -339,11 +338,11 @@ globalThis.photoMind=(()=>{
  }
 
  // Keep changes ordered per document. A slow render must not drop the next pen stroke.
- function enqueue(p,job,pen=false){
+ function enqueue(p,job,quiet=false){
   p.pending++
   // A quick pen-down should neither steal input focus nor rebuild the tabs.
-  const slow=pen?setTimeout(()=>{if(!p.closed&&p===current)renderStatus()},150):0
-  if(!pen&&p===current){renderHead();renderStatus()}
+  const slow=quiet?setTimeout(()=>{if(!p.closed&&p===current)renderStatus()},150):0
+  if(!quiet&&p===current){renderHead();renderStatus()}
   const work=p.queue.then(job).catch(e=>{
    if(p===current)printError(e)
    console.warn(e)
@@ -351,9 +350,10 @@ globalThis.photoMind=(()=>{
   }).finally(()=>{
    clearTimeout(slow)
    p.pending--
-   if(!p.closed&&p===current){
-    if(pen)document.querySelector('[data-tab="'+p.id+'"]')?.classList.toggle('dirty',dirty(p))
-    else renderHead()
+   if(!p.closed){
+    if(!quiet&&p===current)renderHead()
+    else document.querySelector('[data-tab="'+p.id+'"]')?.classList.toggle('dirty',dirty(p))
+    if(p!==current)return
     if(!p.pending)renderStatus()
    }
   })
@@ -365,9 +365,12 @@ globalThis.photoMind=(()=>{
   if(p.running||p.preparing||p.writer){toast('请先停止本轮创作。');return}
   if(p.panel){toast('请先采用或取消当前试画');return}
   return enqueue(p,async()=>{
+   // Relative history commands follow every preceding stroke in this document.
+   const request=typeof body==='function'?body():body
+   if(!request)return
    let received=false,region
    try{
-    const result=await send(cmd,p,body)
+    const result=await send(cmd,p,request)
     received=true
     await display(p,result)
     region=result.box
@@ -380,7 +383,7 @@ globalThis.photoMind=(()=>{
     if(stroke&&region&&p===current&&$('#art'))finishDisplay(p,stroke,region)
     else repaint(p)
    }
-  },!!stroke)
+  },!!stroke||cmd==='navigate')
  }
  function finishDisplay(p,stroke,region){
   const canvas=$('#art')
@@ -414,11 +417,14 @@ globalThis.photoMind=(()=>{
  function edit(p,l,kind,label,args={},extra={},stroke=null){
   return mutate(p,'edit',{label,kind,layer:l.ref,args,...extra},stroke)
  }
- function jump(p,index){
-  const record=p.history[index]
-  if(!record||p.index===index)return
-  p.rect=null
-  return mutate(p,'navigate',{revision:record.revision,partial:true})
+ function jump(p,index,delta=0){
+  const target=p.history[index]
+  return mutate(p,'navigate',()=>{
+   const record=delta?p.history[p.index+delta]:target
+   if(!record||record.revision===p.revision)return
+   p.rect=null
+   return {revision:record.revision,partial:true}
+  })
  }
  function reorder(p,l,target){
   const siblings=p.layers.filter(n=>n.parent===target.parent)
@@ -1420,6 +1426,7 @@ globalThis.photoMind=(()=>{
   }
   const target=arg&&p.layers.find(x=>x.id===+arg)
   switch(a){
+   case 'undo':case 'redo':jump(p,null,a==='undo'?-1:1);break
    case 'sizeMenu':menu(el,sizeItems());break
    case 'resize':resizeDialog(p,arg);break
    case 'applySize':{

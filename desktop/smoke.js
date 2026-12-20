@@ -244,6 +244,25 @@
   const original=inspect()
   act('undo');await p.queue;assert(p.layers.at(-1).count===5,'undo')
   act('redo');await p.queue;assert(p.layers.at(-1).count===6,'redo')
+  step('queued pen shortcuts across tabs')
+  v.setPointerCapture=()=>{}
+  for(const y of [70,90]){
+   event('pointerdown',30,y);event('pointerup',210,y)
+  }
+  v.setPointerCapture=grab
+  const shortcut=shiftKey=>key(shiftKey?'Z':'z',{ctrlKey:true,shiftKey})
+  shortcut(false);shortcut(false);shortcut(true)
+  const homeTab=tabs.find(t=>t.main)
+  document.querySelector('[data-tab="'+homeTab.id+'"]').click()
+  assert(current===homeTab,'switch before brush commits')
+  await p.queue
+  assert(current===homeTab&&!p.pending&&!p.ink.length&&p.layers.at(-1).count===7,'background undo and redo')
+  document.querySelector('[data-tab="'+p.id+'"]').click()
+  v=$('#viewport')
+  shortcut(true);await p.queue
+  assert(p.layers.at(-1).count===8,'keyboard redo after returning')
+  shortcut(false);shortcut(false);await p.queue
+  assert(p.layers.at(-1).count===6,'two keyboard undos')
   step("tool library")
   const prior=p.revision
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))
