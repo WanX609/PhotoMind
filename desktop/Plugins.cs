@@ -24,7 +24,7 @@ internal sealed partial class MainForm
         if (check) return Path.Combine(workspace,"catalog",file);
         var service=updates??=new StudioUpdates(profile);
         var root=service.Source;
-        if (root==null)
+        if (root==null || service.Official)
         {
             // Development builds can use a sibling feed. A standalone copy
             // without a feed gets only the signed package the user selected.

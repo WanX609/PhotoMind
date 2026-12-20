@@ -15,9 +15,9 @@
   await wait(()=>!loadingCovers&&!pendingCovers.size,'cover queue did not settle')
   await frame();await frame()
  }
- async function sampleIdle(){
+ async function sampleIdle(seconds=window.__galleryIdle){
   const samples=[await measure()]
-  for(let i=0;i<window.__galleryIdle;i++){
+  for(let i=0;i<seconds;i++){
    await delay(1000)
    samples.push(await measure())
   }
@@ -54,6 +54,7 @@
   await wait(()=>desktop.recents().length,'no projects discovered')
   await quiet()
   log.home=await measure()
+  log.homeIdle=await sampleIdle(Math.min(30,window.__galleryIdle))
   log.screen=[innerWidth,innerHeight,devicePixelRatio]
   log.count=desktop.recents().length
   list=false

@@ -39,6 +39,51 @@
   try{send('pointerdown',0);send('pointermove',30);send('pointerup',60)}
   finally{view.setPointerCapture=grab}
  }
+ async function updateChoices(){
+  const fake={installed:true,version:'0.16.3',automatic:true,mode:'notify',source:'local',offerPublisher:true}
+  const clicks=cmd=>$('#updatePane [data-update="'+cmd+'"]:not(:disabled)')
+  let fail=true,cancel,checks=0
+  const ui=createUpdateUI(async (cmd,doc,body)=>{
+   verify(cmd==='updates','unrelated update command')
+   switch(body.action){
+    case 'startup':case 'check':
+     checks++
+     Object.assign(fake,{checkedFeed:true,latest:'0.17.0',size:2048})
+     break
+    case 'mode':fake.mode=body.mode;fake.automatic=body.mode!=='manual';break
+    case 'official':Object.assign(fake,{source:'https://github.com/',official:true,offerPublisher:false});break
+    case 'download':
+     if(fail){fail=false;throw Error('校验失败')}
+     ui.progress(42)
+     await new Promise(resolve=>{cancel=resolve})
+     break
+    case 'cancel':cancel();break
+    case 'status':break
+    default:throw Error('unexpected restart')
+   }
+   return {...fake}
+  })
+  ui.open()
+  await until(()=>clicks('official'),'portable channel option')
+  clicks('official').click()
+  await until(()=>$('#updatePane').innerText.includes('GitHub Releases')&&clicks('download'),'publisher feed')
+  for(const option of ['manual','download','notify']){
+   const select=$('#updateMode')
+   select.value=option;select.dispatchEvent(new Event('change'))
+   await until(()=>$('#updateMode:not(:disabled)')?.value===option,'mode '+option)
+  }
+  clicks('download').click()
+  await until(()=>$('#updatePane [role=alert]')&&clicks('check')&&clicks('download'),'retry after verification failure')
+  clicks('check').click()
+  await until(()=>checks===2&&clicks('download')&&!$('#updatePane [role=alert]'),'refresh failed release')
+  clicks('download').click()
+  await until(()=>clicks('cancel')&&$('#updateProgress').textContent.includes('42%'),'cancellable update')
+  ui.open()
+  clicks('cancel').click()
+  await until(()=>clicks('download'),'cancel lost available update')
+  verify(checks===2&&!$('#updatePane [role=alert]'),'reopening duplicated check')
+  desktop.updates.open()
+ }
  async function coEdit(){
   verify(!desktop.plugins.views.some(p=>p.view==='live.workspace')&&!document.querySelector('.extensionView'),'plugin enabled by default')
   connection('plugins')
@@ -327,6 +372,7 @@
   verify(!desktop.updates.canRestart(),'unsaved settings lost on restart')
   current.guide=guide
   await capture('updates')
+  await updateChoices()
   click('section:appearance')
   const hex=$('.uiColor input[type=text]')
   hex.value='34abcd'
@@ -486,12 +532,14 @@
   verify(rows()[0].textContent.includes('码头')&&rows()[1].textContent.includes('岸线47'),'merge opened and saved projects')
   const directory=tabs.find(t=>t.kind==='directory')
   switchTo(directory)
-  await until(()=>rows().length===49,'all projects including older Agent saves')
+  await until(()=>$('.shelf .bar b')?.textContent.includes('49 个工程')&&
+   desktop.recents().length===49,'all projects including older Agent saves')
   for(const mode of ['list','grid']){
    click(mode)
    const region=$('.projectScroll')
    region.scrollTop=region.scrollHeight
-   verify(region.scrollTop>0&&rows().length===49,'scroll directory '+mode)
+   await until(()=>region.scrollTop>0&&region.querySelector('[data-row="48"] .sample')?.textContent.includes('岸线0'),
+    'scroll directory to oldest project '+mode)
   }
   const search=$('#projectQuery')
   search.value='岸线0';search.dispatchEvent(new Event('input'))

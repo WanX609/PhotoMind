@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Velopack;
 using Velopack.Locators;
+using Velopack.Sources;
 
 namespace PhotoMind;
 
@@ -9,15 +10,20 @@ namespace PhotoMind;
 internal sealed class StudioUpdates
 {
     private const string Product="PhotoMind.Studio";
-    private sealed record Preferences(string? Folder=null, bool Automatic=true);
+    internal const string GitHub="https://github.com/WanX609/PhotoMind/";
+    // Preserve both old values of Automatic. Downloads always require opt-in.
+    private sealed record Preferences(string? Folder=null, bool Automatic=true, bool Download=false, bool UsePublisher=false);
     private readonly string preferenceFile;
     private readonly string? publisher;
+    private readonly string? portableFeed;
     private Preferences preferences=new();
     private UpdateManager? manager;
     private UpdateInfo? available;
     private VelopackAsset? ready;
+    private CancellationTokenSource? download;
     private bool busy,checkedFeed;
     internal bool Busy => busy;
+    internal bool HasOffer => available!=null;
     internal static bool HasFeed(string folder)
     {
         // A shared folder can contain several products. Never report "up to date"
@@ -31,7 +37,8 @@ internal sealed class StudioUpdates
     }
 
     internal bool Installed => VelopackLocator.Current.AppId==Product && VelopackLocator.Current.CurrentlyInstalledVersion!=null;
-    internal string? Source => preferences.Folder??publisher;
+    internal string? Source => preferences.Folder??(preferences.UsePublisher && publisher!=null?publisher:portableFeed??publisher);
+    internal bool Official => Source==GitHub;
 
     internal StudioUpdates(string profile)
     {
@@ -52,8 +59,8 @@ internal sealed class StudioUpdates
         {
             // A local portable distribution may opt in to a sibling feed.
             if (locator.IsPortable && File.Exists(channel) && File.ReadAllText(channel).Trim()=="../Releases")
-                publisher=Path.GetFullPath(Path.Combine(locator.RootAppDir!,"..","Releases"));
-            else if (File.Exists(config) && Uri.TryCreate(File.ReadAllText(config).Trim(),UriKind.Absolute,out var url)
+                portableFeed=Path.GetFullPath(Path.Combine(locator.RootAppDir!,"..","Releases"));
+            if (File.Exists(config) && Uri.TryCreate(File.ReadAllText(config).Trim(),UriKind.Absolute,out var url)
                 && url.Scheme=="https" && url.UserInfo=="" && url.Query=="" && url.Fragment=="")
                 publisher=url.AbsoluteUri;
         }
@@ -66,18 +73,20 @@ internal sealed class StudioUpdates
         return Wire.Success(new {
             version=VelopackLocator.Current.CurrentlyInstalledVersion?.ToString()
                 ??Application.ProductVersion.Split('+')[0],
-            installed=Installed,source=Source,custom=preferences.Folder!=null,automatic=preferences.Automatic,
+            installed=Installed,source=Source,custom=preferences.Folder!=null||preferences.UsePublisher,
+            official=Official,offerPublisher=publisher==GitHub && portableFeed!=null && !Official,automatic=preferences.Automatic,
+            mode=!preferences.Automatic?"manual":preferences.Download?"download":"notify",downloading=download!=null,
             busy,checkedFeed,latest=target?.Version.ToString(),size=target?.Size,prepared=ready!=null
         });
     }
 
-    internal void Configure(string? folder,bool automatic)
+    private void Configure(Preferences next)
     {
-        if (!Installed || busy || ready!=null) throw new InvalidOperationException();
-        var next=new Preferences(folder,automatic);
+        bool moved=preferences.Folder!=next.Folder || preferences.UsePublisher!=next.UsePublisher;
+        if (!Installed || busy || ready!=null && moved) throw new InvalidOperationException();
         File.WriteAllText(preferenceFile+".tmp",Wire.Json(next));
         File.Move(preferenceFile+".tmp",preferenceFile,true);
-        if (preferences.Folder!=folder)
+        if (moved)
         {
             manager=null;
             available=null;
@@ -86,13 +95,41 @@ internal sealed class StudioUpdates
         preferences=next;
     }
 
-    internal void Automatic(bool value) => Configure(preferences.Folder,value);
+    internal void Location(string? path)=>Configure(preferences with {Folder=path,UsePublisher=false});
+    internal void OfficialFeed()
+    {
+        if (publisher!=GitHub) throw new InvalidOperationException();
+        Configure(preferences with {Folder=null,UsePublisher=portableFeed!=null});
+    }
+    internal void Mode(string mode)=>Configure(mode switch {
+        "manual"=>preferences with {Automatic=false,Download=false},
+        "notify"=>preferences with {Automatic=true,Download=false},
+        "download"=>preferences with {Automatic=true,Download=true},
+        _=>throw new ArgumentException("未知的更新方式。")
+    });
+
+    internal void Cancel()=>download?.Cancel();
 
     private static bool ValidPackage(VelopackAsset item) =>
         item.PackageId==Product && item.Version>VelopackLocator.Current.CurrentlyInstalledVersion &&
         !string.IsNullOrWhiteSpace(item.FileName) && Path.GetFileName(item.FileName)==item.FileName &&
         item.FileName.StartsWith(Product+"-",StringComparison.OrdinalIgnoreCase) &&
         item.FileName.EndsWith(".nupkg",StringComparison.OrdinalIgnoreCase);
+
+    private async Task DownloadAsync(Action<int> progress,CancellationToken token)
+    {
+        var target=available??throw new InvalidOperationException();
+        using var request=CancellationTokenSource.CreateLinkedTokenSource(token);
+        download=request;
+        try
+        {
+            progress(0);
+            await Task.Run(()=>manager!.DownloadUpdatesAsync(target,progress,request.Token),request.Token);
+            ready=target.TargetFullRelease;
+            available=null;
+        }
+        finally { download=null; }
+    }
 
     internal async Task RunAsync(string action,Action<int> progress,CancellationToken token)
     {
@@ -101,18 +138,16 @@ internal sealed class StudioUpdates
         try
         {
             // Folder feeds may live on a slow or disconnected network share.
-            manager??=await Task.Run(()=>new UpdateManager(Source??Path.GetDirectoryName(preferenceFile)!),token);
+            manager??=await Task.Run(()=>Official
+                ?new UpdateManager(new GithubSource(GitHub.TrimEnd('/'),accessToken:null,prerelease:false))
+                :new UpdateManager(Source??Path.GetDirectoryName(preferenceFile)!),token);
             var pending=await Task.Run(()=>manager.UpdatePendingRestart,token);
             if (pending!=null && ValidPackage(pending)) { ready=pending;return; }
-            if (Source==null || action=="startup" && (!preferences.Automatic || checkedFeed)) return;
+            bool background=action is "startup" or "scheduled";
+            if (Source==null || background && (!preferences.Automatic || available!=null || action=="startup" && checkedFeed)) return;
             if (action=="download")
             {
-                if (available==null) throw new InvalidOperationException();
-                var target=available;
-                available=null;
-                checkedFeed=false;
-                await Task.Run(()=>manager.DownloadUpdatesAsync(target,progress,token),token);
-                ready=target.TargetFullRelease;
+                await DownloadAsync(progress,token);
                 return;
             }
             checkedFeed=false;
@@ -121,11 +156,14 @@ internal sealed class StudioUpdates
                 if (Path.IsPathFullyQualified(Source) && !HasFeed(Source)) throw new InvalidDataException();
                 return await manager.CheckForUpdatesAsync();
             },token);
-            if (result!=null && (!ValidPackage(result.TargetFullRelease) ||
-                result.DeltasToTarget.Any(d=>!ValidPackage(d)) || result.TargetFullRelease.SHA256?.Length!=64))
+            static bool VerifiedAsset(VelopackAsset asset)=>ValidPackage(asset) && asset.Size>0 &&
+                asset.SHA256 is { Length:64 } digest && digest.All(char.IsAsciiHexDigit);
+            if (result!=null && (!VerifiedAsset(result.TargetFullRelease) ||
+                result.DeltasToTarget.Any(d=>!VerifiedAsset(d))))
                 throw new InvalidDataException();
             available=result;
             checkedFeed=true;
+            if (background && preferences.Download && available!=null) await DownloadAsync(progress,token);
         }
         finally { busy=false; }
     }
@@ -145,7 +183,8 @@ internal sealed partial class MainForm
     {
         var service=updates??=new StudioUpdates(profile);
         string action=body.Field("action");
-        if (action=="status" || !service.Installed) return service.Status();
+        if (action=="status" || check || !service.Installed) return service.Status();
+        if (action=="cancel") { service.Cancel();return service.Status(); }
         if (service.Busy) return Wire.Failure("正在处理更新，请稍候。");
         try
         {
@@ -162,12 +201,14 @@ internal sealed partial class MainForm
                         var path=dialog.SelectedPath;
                         if (!await Task.Run(()=>StudioUpdates.HasFeed(path)))
                             return Wire.Failure("这里没有找到 PhotoMind 更新清单，请选择发布文件夹。");
-                        service.Configure(path,true);
+                        service.Location(path);
                     }
                     break;
-                case "reset": service.Configure(null,true); break;
-                case "automatic": service.Automatic(body.GetProperty("enabled").GetBoolean()); break;
-                case "startup": case "check": case "download":
+                case "reset": service.Location(null); break;
+                case "official": service.OfficialFeed(); break;
+                case "mode": service.Mode(body.Field("mode")); break;
+                case "automatic": service.Mode(body.GetProperty("enabled").GetBoolean()?"notify":"manual"); break;
+                case "startup": case "scheduled": case "check": case "download":
                     var progress=new Progress<int>(value=>{
                         if (!IsDisposed && !Disposing && Web.Source==Page)
                             Web.PostWebMessageAsJson(Wire.Json(new {updateProgress=value}));
@@ -175,7 +216,7 @@ internal sealed partial class MainForm
                     await service.RunAsync(action,((IProgress<int>)progress).Report,appLifetime.Token);
                     break;
                 case "restart":
-                    if (check || closing || painting!=null ||
+                    if (closing || painting!=null ||
                         await Web.ExecuteScriptAsync("desktop.updates.canRestart()")!="true")
                         return Wire.Failure("请先保存修改、处理未发送的指令，结束观看并等待创作和导出完成。");
                     service.Restart(paths.TryGetValue(doc,out string? pathToOpen)?[pathToOpen]:[]);
@@ -186,12 +227,14 @@ internal sealed partial class MainForm
             }
             return service.Status();
         }
+        catch (OperationCanceledException) { return service.Status(); }
         catch (Exception)
         {
             return Wire.Failure(action switch {
                 "download"=>"下载或校验失败。现有版本可以继续使用，请重新检查更新。",
+                "startup" or "scheduled" when service.HasOffer=>"自动下载或校验失败，稍后可手动重试。",
                 "restart"=>"无法启动更新程序，请稍后重试。",
-                "automatic" or "folder" or "reset"=>"无法保存更新设置，请检查文件夹权限。",
+                "automatic" or "mode" or "folder" or "reset" or "official"=>"无法保存更新设置，请检查文件夹权限。",
                 _=>"无法读取有效的 PhotoMind 更新，请检查更新位置或网络。"
             });
         }

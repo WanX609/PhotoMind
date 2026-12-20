@@ -22,7 +22,7 @@
 
 外部 Agent 默认在后台画画。希望从第一笔开始看时，告诉 Agent「打开 PhotoMind 实时绘画，等观看页就绪再落笔」。已有窗口会复用。[实时开画命令](docs/INTEGRATION.md#实时开画)
 
-- **安装和更新**　Windows x64 使用 `PhotoMind.Studio-win-Setup.exe`，或完整解压便携包。新版在「设置 → 软件更新」中获取。私有构建的[更新位置](desktop/README.md#安装和更新)可以是共享文件夹。
+- **安装和更新**　Windows x64 下载[安装程序](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Setup.exe)或[便携包](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Portable.zip)。在「设置 → 软件更新」选择自动提醒、自动下载或手动检查。安装前由你确认重启。[旧版升级和校验](desktop/README.md#安装和更新)
 - **看 Agent 画画**　打开 PhotoMind，点右上角「实时绘画」。可先等下一幅画，也可以中途加入。密集笔触会按落笔顺序展开。打开保存版后，[逐笔回放](desktop/README.md#打开与回放)默认用「实录」还原停顿与成批落笔。想均匀看完可选「原速」或其他倍速。
 - **接着改**　在画布上把任务交给本机 Codex，或用已有的 Agent 打开 `.photomind` 工程（兼容 `.impasto`）。能查找原笔迹、试画多个方案，再决定保留哪一稿。
 - **人工接手**　点顶部「插件」或按 `Ctrl Shift X`，安装并启用[人机协作](desktop/README.md#人机协作可选)。观看中可以查看图层。等 Agent 交回保存版，或先另开副本，动笔修改后再交给 Agent。

@@ -46,6 +46,29 @@ def copy(source, dest):
         shutil.copy2(source, dest)
 
 
+def native_notices():
+    """Include the license texts matching the exact locked native dependencies."""
+    metadata = json.loads(
+        subprocess.check_output(
+            ["cargo", "metadata", "--format-version", "1", "--locked", "--offline"], cwd=ROOT
+        )
+    )
+    for crate in metadata["packages"]:
+        if crate["id"] in metadata["workspace_members"]:
+            continue
+        folder = Path(crate["manifest_path"]).parent
+        notices = [
+            path
+            for path in folder.iterdir()
+            if path.is_file()
+            and path.name.upper().startswith(("LICENSE", "LICENCE", "NOTICE", "COPYING"))
+        ]
+        if not notices:
+            raise RuntimeError(f"Missing native dependency license for {crate['name']}")
+        for path in notices:
+            copy(path, OUT / "licenses" / f"{crate['name']}-{crate['version']}" / path.name)
+
+
 def package_python():
     """A private, isolated interpreter. Do not copy user profiles, site hooks or the venv."""
     if sys.platform != "win32" or sys.implementation.name != "cpython" or sys.maxsize <= 2**32:
@@ -411,6 +434,41 @@ def ui():
     (WEB / "index.html").write_text(page, encoding="utf8")
 
 
+def release_checksums(output, version):
+    """Hash only this release, even if the local feed holds older versions."""
+    from impasto.files import publish
+
+    index = json.loads((output / "releases.win.json").read_bytes())
+    packages = {
+        item["FileName"]: item["SHA256"].lower()
+        for item in index["Assets"]
+        if item["PackageId"] == "PhotoMind.Studio" and item["Version"] == version
+    }
+    prefix = f"PhotoMind.Studio-{version}-"
+    if prefix + "full.nupkg" not in packages or not packages.keys() <= {
+        prefix + "full.nupkg",
+        prefix + "delta.nupkg",
+    }:
+        raise ValueError("Unexpected update manifest for this release")
+    lines = []
+    for name in (
+        "PhotoMind.Studio-win-Setup.exe",
+        "PhotoMind.Studio-win-Portable.zip",
+        *sorted(packages),
+        "releases.win.json",
+        "RELEASES",
+    ):
+        digest = hashlib.sha256()
+        with (output / name).open("rb") as stream:
+            while chunk := stream.read(1024 * 1024):
+                digest.update(chunk)
+        if name in packages and digest.hexdigest() != packages[name]:
+            raise ValueError(f"Update package failed verification: {name}")
+        lines.append(f"{digest.hexdigest()}  {name}\n")
+    data = "".join(lines).encode("ascii")
+    publish(output / "SHA256SUMS.txt", lambda stream: stream.write(data), overwrite=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--fast", action="store_true", help="reuse the CPython runtime and gallery")
@@ -429,7 +487,7 @@ def main():
         "--release", action="store_true", help="build a clean installer and update feed"
     )
     parser.add_argument(
-        "--update-url", help="trusted HTTPS release directory for distributed builds"
+        "--update-url", help="official GitHub repository or trusted HTTPS release directory"
     )
     args = parser.parse_args()
     if args.plugin_package and not args.plugins_only:
@@ -502,9 +560,16 @@ def main():
     staging = ROOT / ".artifacts"
     staging.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=staging, prefix="release-") as stage:
-        build(args, Path(stage))
+        build(args, Path(stage) / "app")
+        native_notices()
         if args.update_url:
             (OUT / "UpdateSource.txt").write_text(args.update_url.rstrip("/") + "/", "utf8")
+            if args.update_url.rstrip("/") == "https://github.com/WanX609/PhotoMind":
+                (OUT / "Source.txt").write_text(
+                    f"PhotoMind {version} (AGPL-3.0-only)\n"
+                    f"Source: https://github.com/WanX609/PhotoMind/tree/v{version}\n",
+                    encoding="utf8",
+                )
         subprocess.run(
             [
                 vpk,
@@ -528,12 +593,16 @@ def main():
                 "--icon",
                 HERE / "PhotoMind.ico",
                 "--framework",
-                "net9.0-x64-desktop,webview2",
+                "webview2",
                 "--shortcuts",
                 "StartMenuRoot",
             ],
+            # The pinned packager targets .NET 9. Allow it to run on the
+            # project's .NET 10 SDK without changing the host or packaged app.
+            env={"DOTNET_ROLL_FORWARD": "Major", **os.environ},
             check=True,
         )
+    release_checksums(output, version)
     print(output / "PhotoMind.Studio-win-Setup.exe")
 
 
@@ -566,6 +635,17 @@ def build(args, folder):
             subprocess.run(
                 ["dotnet", "restore", HERE / "PhotoMind.csproj", "--locked-mode"], check=True
             )
+        # A preceding --fast build may leave a DLL whose CodeView record points
+        # to a local PDB even when publish omits the PDB itself. Isolate compiler
+        # outputs from incremental builds, reusing only restored packages.
+        release_options = []
+        if args.release:
+            release_options = [
+                "-p:DebugType=None",
+                "-p:DebugSymbols=false",
+                f"-p:IntermediateOutputPath={OUT.parent.as_posix()}/obj/",
+                f"-p:OutputPath={OUT.parent.as_posix()}/bin/",
+            ]
         subprocess.run(
             [
                 "dotnet",
@@ -574,11 +654,20 @@ def build(args, folder):
                 "-c",
                 "Release",
                 "--no-restore",
+                *release_options,
                 "-o",
                 OUT,
             ],
             check=True,
         )
+        if args.release:
+            assembly = (OUT / "PhotoMind.dll").read_bytes().lower()
+            if any(
+                str(path).lower().encode(encoding) in assembly
+                for path in (ROOT, Path.home())
+                for encoding in ("utf-8", "utf-16-le")
+            ):
+                raise RuntimeError("Desktop assembly contains a local build path")
         nuget = Path(os.environ.get("NUGET_PACKAGES", Path.home() / ".nuget" / "packages"))
         package = next(
             iter(json.loads((HERE / "packages.lock.json").read_bytes())["dependencies"].values())
@@ -587,6 +676,25 @@ def build(args, folder):
         for name in ["LICENSE.txt", "NOTICE.txt"]:
             copy(sdk / name, OUT / "WebView2" / name)
         copy(HERE / "Velopack-LICENSE.txt", OUT / "Velopack-LICENSE.txt")
+        copy(ROOT / "LICENSE", OUT / "LICENSE")
+        copy(ROOT / "LICENSING.md", OUT / "LICENSING.md")
+        # Resolve notices against the runtime packs actually shipped, not the
+        # machine-wide SDK, which can have a different servicing version.
+        deps = json.loads((OUT / "PhotoMind.deps.json").read_bytes())
+        for library in deps["libraries"]:
+            if not library.startswith("runtimepack."):
+                continue
+            package_id, version = library.removeprefix("runtimepack.").split("/")
+            files = nuget / package_id.lower() / version
+            notices = [
+                p
+                for p in files.iterdir()
+                if p.name.upper() in {"LICENSE", "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"}
+            ]
+            if not any(p.stem.upper() == "LICENSE" for p in notices):
+                raise RuntimeError(f"Missing license for {library}")
+            for notice in notices:
+                copy(notice, OUT / "licenses" / package_id / notice.name)
         if not args.release:
             print(OUT / "PhotoMind.exe")
 

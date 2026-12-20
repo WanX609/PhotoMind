@@ -2,13 +2,15 @@
 
 [山湖小屋同底稿对照](../experiments/reports/BRUSHWORK.md) · [画廊](../experiments/gallery.html#brushwork) · [Agent 接入](../docs/INTEGRATION.md) · [自建技法](../docs/KIT.md) · [导出限制](../docs/EXPORT.md)
 
-双击桌面上的 **PhotoMind**，也可以从开始菜单打开安装版。可将一份工程或图像拖到程序图标上。运行时请保留整个目录。本机版仅构建了 Windows x64，依赖 .NET 9 Windows Desktop Runtime 和 Edge WebView2 Runtime。绘画、回放和文件保存都在本机完成。无需另开浏览器、启动服务或配置模型。
+从 [GitHub Releases](https://github.com/WanX609/PhotoMind/releases/latest) 下载 Windows x64 版。桌面包自带 .NET 10 和 Python 运行时。把工程或图像拖到程序图标上就能打开。绘画、回放和保存均可在本地完成。
 
 ## 安装和更新
 
-- **安装版**　在 Windows x64 运行 `PhotoMind.Studio-win-Setup.exe`，使用当前账户安装，从开始菜单打开。安装程序会检查 [.NET 桌面运行时和 WebView2](https://docs.velopack.io/packaging/bootstrapping)，缺少组件时可能需要联网。安装版向 Windows 注册 `.photomind` 工程的打开方式。保留已有的文件关联。
-- **便携版**　完整解压 `PhotoMind.Studio-win-Portable.zip`，启动最外层的 `PhotoMind.exe`。不要拆出内部的 `current` 文件夹，也不要用新版覆盖正在运行的便携目录。
-- **设置 → 软件更新**　选择可信的发布文件夹，其中应有 `releases.win.json` 和对应的更新包。可使用团队共享或同步的文件夹。若发布时已预设更新地址，可直接检查。可以关闭启动时自动检查。发现新版本时齿轮上会出现小圆点，点击「下载更新」，有空再选「重启更新」。先保存修改和工程约定、处理未发送的指令、退出观看，等创作和导出结束。配置和工程存放在应用目录之外。
+- **安装版**　运行 [PhotoMind.Studio-win-Setup.exe](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Setup.exe)，安装到当前账户，从开始菜单打开。安装程序会[检查 WebView2](https://docs.velopack.io/packaging/bootstrapping)，缺少时可能需要联网。安装版注册 `.photomind` 打开方式，保留已有文件关联。
+- **便携版**　完整解压 [PhotoMind.Studio-win-Portable.zip](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Portable.zip)，运行最外层的 `PhotoMind.exe`。保留整个目录，系统需有 Edge WebView2 Runtime。请勿覆盖运行中的程序。
+- **设置 → 软件更新**　公开发行版默认从 GitHub 检查稳定版本。可选「自动检查，提醒我下载」「自动下载，提醒我重启」或「仅手动检查」。保留旧版关闭自动检查的选择。检查在启动后和长时间运行时进行。新版本可用时齿轮上有圆点。下载可取消，失败可重新检查。只有主动选择「重启更新」才会替换程序。请先保存修改和工程约定、处理未发送的指令、退出观看并等待创作和导出结束。
+- **从旧版更新**　已经连接发布文件夹的便携版可直接检查该目录，升级后可在设置中切换到 GitHub。旧包若没有可用更新源，可以把同一发行版的 `releases.win.json` 和 `PhotoMind.Studio-版本-full.nupkg` 放进同一目录，在旧版设置中选择该目录后更新。也可以用新版安装程序或将新版便携包单独解压。自定义文件夹会保留，切回公开更新源需选择「恢复默认」或「切换到 GitHub」。
+- **核对下载**　当前安装程序未做 Windows 代码签名。请通过本仓库的发布页下载，可用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 对照同一发布页中的 `SHA256SUMS.txt`。
 - 仓库里的开发版用于调试。已发布的更新只替换安装版或便携版，外部 Agent 独立安装的 SDK 和自建环境保持原样。
 
 ## 保存与恢复
@@ -193,7 +195,7 @@ WinForms 宿主使用 [WebView2 本地目录映射](https://learn.microsoft.com/
 
 ## 在本机重新构建
 
-先按[入门指南](../docs/START.md#安装和打开)装好开发环境。桌面版使用 x64 CPython 3.12 和 .NET 9 SDK 构建。首次构建通过锁文件还原 [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50)。从仓库根目录运行，更新前先退出正在使用同一份程序文件的 PhotoMind。
+先按[入门指南](../docs/START.md#安装和打开)装好开发环境。桌面构建使用 x64 CPython 3.12 和 .NET 10 SDK。首次构建通过锁文件还原 [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50)。从仓库根目录运行，更新前先退出正在使用同一份程序文件的 PhotoMind。
 
 ```powershell
 .\.venv\Scripts\python.exe desktop\build.py
@@ -211,14 +213,16 @@ WinForms 宿主使用 [WebView2 本地目录映射](https://learn.microsoft.com/
 
 ```powershell
 dotnet tool install vpk --version 1.2.161 --tool-path .tools\vpk --configfile desktop\NuGet.Config
-.\.venv\Scripts\python.exe desktop\build.py --release
+.\.venv\Scripts\python.exe desktop\build.py --release --update-url https://github.com/WanX609/PhotoMind/
 ```
 
 插件不随主程序打包。运行 `python desktop/build.py --plugins-only` 会校验已签名的插件样本并复制到 `dist\Releases\plugins`。可用 `--plugin-package` 指定一个独立仓库的已签名包。只更新插件不需要重建主程序。详见[独立发布步骤](../plugins/API.md#版本和发布)。
 
 `dist\Releases` 保存安装程序、便携包、完整更新包和索引。保留上版更新包，后续可生成差分。有可用的旧包时会优先尝试差分更新，首次更新或无法复用旧包时可能需要下载完整版本。运行 `.\desktop\shortcut.ps1 -Portable` 可首次解压到相邻的 `dist\PhotoMind-Portable` 并建立桌面入口，由它跟踪本地发布文件夹。再次运行只更新快捷方式。已在使用的便携版从应用内升级。
 
-分发给其他电脑时，发布者可以用 `--update-url` 预设专用的 HTTPS 目录，或让使用者在设置中选择可信文件夹。先同步 `.nupkg`，再同步 `releases.win.json`。参阅 [Velopack 更新源](https://docs.velopack.io/integrating/update-sources)。构建本身不上传任何文件，不在客户端保存私有仓库访问令牌。当前构建未做 Windows 发行签名，仅供本地或可信私有环境使用。
+上面的命令为官方仓库构建。发布同名版本标签，附上安装程序、便携包、完整更新包、可用差分、索引和 SHA-256 校验清单。构建本身不会上传。官方版通过 [Velopack 的 GitHub 更新源](https://docs.velopack.io/integrating/update-sources)获取已公开的稳定发行版，不需要用户令牌。主程序与插件独立更新。
+
+自建分发可把 `--update-url` 改为自己的 HTTPS 文件目录，或省略它并手动选择更新文件夹。先同步更新包，再同步 `releases.win.json`。
 
 ## 验证
 
@@ -234,7 +238,9 @@ $py = ".\.venv\Scripts\python.exe"
 
 | 入口 | 覆盖范围 |
 | --- | --- |
-| `check_headless.py` | 构建发行版后运行。只解压本机便携包的引擎，五个独立进程接力验证试稿、提交后中断、共享画法、重开、改导出目录和旧稿分支。设置环境变量 `PHOTOMIND_TEST_VIDEO=1` 可额外验证 MP4 预检和 2× 导出，需 FFmpeg。无需桌面、插件或模型账号。 |
+| `check_headless.py` | 从便携包中只解压引擎，五个独立进程接力验证试稿、中断恢复、共享画法、重开、导出目录和旧稿分支。设置 `PHOTOMIND_TEST_VIDEO=1` 可加测 MP4 预检和 2× 导出，需 FFmpeg。 |
+| `check_headless_work.py 工程1 工程2` | 打开真实工程副本，分别计时导入、打开、首次渲染、局部试笔、撤销、重做、重开和像素复核。默认关闭实时观看，加 `--automatic` 验证默认行为。见[《苔痕之间》校验记录](../experiments/evidence/moss-ruins/headless-roundtrip.json)。 |
+| `check_directory.py 工程根目录 --idle 30` | 只读扫描真实目录。主会话、目录首次打开和滚动往返后各采样 30 秒，分别记录私有提交、私有工作集、页面帧间隔和封面解码次数。 |
 | `check_runtime.py` | 新建、工具、手绘、回放、原生保存和路径设置。`--canvas` 单独在另一窗口测试 4K 切换和缩放。`--video` 加测视频。`--perf` 记录编辑耗时。 |
 | `--workspace` | 重启两次，测试自动备份、恢复失败重试、工程目录、标签、版本、插件安装和升级回退。加 `--compact` 检查小窗口。 |
 | `--all` | 覆盖编辑器、工作区及下列独立流程。需要本机 Codex。涉及视频时需本机 FFmpeg。 |

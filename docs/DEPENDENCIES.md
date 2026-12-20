@@ -2,9 +2,11 @@
 
 核查日期 2026-12-19。主程序及引擎使用 [AGPL-3.0-only](../LICENSE)，插件例外见[许可说明](../LICENSING.md)。以下第三方组件保留各自许可。
 
-## 桌面版 0.12
+## 桌面版 0.17
 
 桌面端按 [NuGet 锁文件](../desktop/packages.lock.json)使用 WebView2 SDK 1.0.4402.50 和 [Velopack 1.2.161](https://www.nuget.org/packages/Velopack/1.2.161)。前者随包保留 SDK 的 LICENSE 和 NOTICE，后者的 [MIT 声明](../desktop/Velopack-LICENSE.txt)复制到程序目录。安装工具 vpk 与运行库使用同版本。桌面构建携带私有 Python 运行时、引擎和所需依赖，不从用户环境复制密钥或配置。
+
+Windows x64 发行包自带 .NET 10。构建脚本按发布时的 `PhotoMind.deps.json` 从对应运行时包复制许可与第三方声明，按 Cargo 锁文件收集本机引擎依赖声明。可在程序目录的 `licenses` 中核对。公开包的 `Source.txt` 指向对应发行标签。
 
 ## 引擎 0.9 实际使用
 
