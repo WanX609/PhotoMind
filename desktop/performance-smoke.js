@@ -10,6 +10,47 @@
   const t=now()
   while(!cond()){if(ms(t)>timeout)throw Error('timeout '+why+' '+$('#openingStatus')?.textContent);await delay(6)}
  }
+ // The slider moves when a frame is requested. Measure only completed frames.
+ // Keep a fixed number of samples, even on drawings that took hours.
+ async function playThrough(record){
+  const output=$('#replay output'),end=record.count
+  assert($('#rate').value==='auto'&&end>1,'expected default uniform replay')
+  const result=record.through={frames:0,over100:0,maxGap:0,quarters:[]}
+  let first,last,previous=0,reversed=false
+  function sample(){
+   const step=+output.dataset.step
+   if(!step||step===previous)return
+   const t=now()
+   if(!previous){first=last=t;result.first=step}
+   if(step<previous)reversed=true
+   const gap=t-last
+   if(gap>result.maxGap){result.maxGap=gap;result.slowest=[previous,step]}
+   if(gap>100)result.over100++
+   while(result.quarters.length<4&&(step-1)*4>=(end-1)*(result.quarters.length+1))
+    result.quarters.push([step,+(t-first).toFixed(1)])
+   result.frames++;last=t;previous=step
+  }
+  const observer=new MutationObserver(sample)
+  observer.observe(output,{attributes:true,attributeFilter:['data-step']})
+  try{
+   sample()
+   const deadline=now()+window.__playThrough*1000
+   while(previous!==end){
+    assert(output.isConnected&&now()<deadline,'play-through timed out at '+previous)
+    await delay(100)
+   }
+  }finally{observer.disconnect()}
+  result.ms=+(last-first).toFixed(1)
+  result.maxGap=+result.maxGap.toFixed(1)
+  assert(!reversed&&result.first===1&&$('#toggleReplay').title.startsWith('播放'),'replay order or completion')
+  // Compare to independent timing metadata after the player has stopped.
+  const {elapsedUs}=await desktop.send('timeline',current)
+  if(elapsedUs){
+   result.expected=elapsedUs/1000
+   const error=Math.max(...result.quarters.map(([step,t])=>Math.abs(t-(step-1)/(end-1)*result.expected)))
+   assert(error<1000,'uneven replay, deviation '+Math.round(error)+' ms')
+  }
+ }
  const change=(sel,v,type='change')=>{
   const el=$(sel);el.value=v
   assert(el.value===String(v),'value '+sel+' '+v)
@@ -109,6 +150,7 @@
    await wait(()=>$('#replay[open]')&&$('#seek').max>0,'timeline')
    record.timeline=ms(start)
    record.count=+$('#seek').max
+   if(window.__playThrough)await playThrough(record)
    record.seeks=[]
    for(const f of [0,.1,.6,.9,.3,.55,.551,.552,.553,1])record.seeks.push(await seek(f))
    const finalFrame=await identity()

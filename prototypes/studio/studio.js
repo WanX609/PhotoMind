@@ -573,7 +573,9 @@ function replay(preferEdits=false,original=replays[current.sample]){
   toggle.innerHTML=icon('play',18);toggle.title='播放  Space'
   if(!busy&&displayed)counter.value=displayed.label
  }
- player.pause=pause
+ // A menu item disappears as soon as it opens a dialog. Give the dialog a
+ // stable return target so Space works immediately if the user cancels.
+ player.pauseForDialog=()=>{pause();toggle.focus({preventScroll:true})}
  function schedule(){
   clearTimeout(clock)
   if(!running||busy)return
@@ -1605,7 +1607,7 @@ async function files(items){
 function setTool(k){tool=k;renderOptions()}
 function run(action,el){
  const [a,arg]=action.split(':'),p=current,l=p.layers&&selected()
- if(a==='blank'||a==='open')$('#replay')?.pause()
+ if(a==='blank'||a==='open')$('#replay[open]')?.pauseForDialog()
  if(liveUI?.handle(a,arg,el,p))return
  if(desktop?.handle(a,arg,el,p,l))return
  switch(a){

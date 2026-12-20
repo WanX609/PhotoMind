@@ -231,6 +231,6 @@ $py = ".\.venv\Scripts\python.exe"
 | `check_handoff.py` | 试稿、保存、MCP 交接、六种图像导出和并发冲突。检测到 FFmpeg 时还会解码 MP4 并验证取消和清理。 |
 | `check_live.py` | Python、MCP、CLI 接力，另存、回退、重连。加 `--collaboration` 单独验证图层查看、停止、接手和旧写入保护。加 `--project 文件` 可在隔离副本上复测多版本工程，单独检查长边至多 1,440 像素的实时预览和原尺寸画布。 |
 | `check_pair.py` | 通过共享工作文件夹对照保存和清理。分会话测试可用 `--host` 和另一端的 `--join PID`。 |
-| `check_performance.py 工程1 工程2` | 使用工程副本检查打开、回放定位、切换、连续拖动和再次打开。加 `--edit` 检查切换标签、落笔和撤销。 |
+| `check_performance.py 工程1 工程2` | 使用工程副本检查打开、回放定位、切换、连续拖动和再次打开。加 `--edit` 检查切换标签、落笔和撤销。加 `--play-through 900` 给完整回放额外预留 900 秒，记录四等分的时刻、最长画面间隔和对应步数。多幅作品请按总时长预留。 |
 
 窗口测试默认把报告和截图放在 `.artifacts/desktop-check/`，逐轮回收自己创建的工程副本。验证便携版或升级时，可把 `PHOTOMIND_TEST_APP` 设为本仓库 `.artifacts/` 内独立测试副本的 `current` 目录。测试使用自己的工作区，不要指向日常使用的程序。需要排错时单次使用 `--keep`。模拟指针耗时测到界面完成更新，实物数位板到屏幕的延迟需另外测量。见[同机测速](../docs/PERFORMANCE.md)与[早期记录](../experiments/reports/BRUSHWORK.md#桌面响应)。

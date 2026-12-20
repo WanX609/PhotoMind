@@ -147,7 +147,7 @@ def window(**flags):
     clock = time.time_ns()
     with start(**flags) as app:
         try:
-            rc = app.wait(timeout=205)
+            rc = app.wait(timeout=205 + flags.get("PLAY_THROUGH", 0))
         except subprocess.TimeoutExpired:
             app.terminate()
             raise

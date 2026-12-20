@@ -14,7 +14,16 @@ def main():
     parser.add_argument(
         "--edit", action="store_true", help="test a tab switch and six brush edits on the copies"
     )
+    parser.add_argument(
+        "--play-through",
+        type=int,
+        metavar="SECONDS",
+        default=0,
+        help="also measure uninterrupted default playback, with this total time budget",
+    )
     args = parser.parse_args()
+    if not 0 <= args.play_through <= 86400:
+        parser.error("play-through test budget must be 0–86400 seconds")
     with isolated_run() as root:
         for number, source in enumerate(args.projects):
             if source.suffix.lower() not in (".impasto", ".photomind"):
@@ -26,7 +35,10 @@ def main():
                 if png.is_file():
                     shutil.copyfile(png, dest.with_suffix(".png"))
                     break
-        print(json.dumps(window(SEEK=1, PERF=int(args.edit)), ensure_ascii=False))
+        result = window(SEEK=1, PERF=int(args.edit), PLAY_THROUGH=args.play_through)
+        if args.play_through and any("through" not in project for project in result["projects"]):
+            raise RuntimeError("This desktop build does not include the full playback check")
+        print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":

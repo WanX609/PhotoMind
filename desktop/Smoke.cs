@@ -152,8 +152,16 @@ internal sealed partial class MainForm
                 await Web.ExecuteScriptAsync("window.__perf=true");
             if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESUME")=="1")
                 await Web.ExecuteScriptAsync("window.__resumeTest=true");
+            int extra=0;
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1" &&
+                int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLAY_THROUGH"),out int seconds) &&
+                seconds is >0 and <=86400)
+            {
+                extra=seconds;
+                await Web.ExecuteScriptAsync($"window.__playThrough={seconds}");
+            }
             await Web.ExecuteScriptAsync(script);
-            while (clock.Elapsed.TotalSeconds<180)
+            while (clock.Elapsed.TotalSeconds<180L+extra)
             {
                 string report=await Web.ExecuteScriptAsync("window.__report || null");
                 if (report!="null")
