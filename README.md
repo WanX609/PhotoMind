@@ -1,12 +1,23 @@
 # PhotoMind
 
-让 Agent 逐笔画画，人可以实时看、从保存的版本接手，换个会话也能继续改。Windows 桌面版和 Python、CLI、MCP 共用 **Impasto** 绘画引擎。
+中文 · [English](README.en.md)　|　[使用手册](https://wanx609.github.io/PhotoMind/guide/zh.html) · [仓库版](docs/MANUAL.md) · [Agent 命令行](docs/CLI.md) · [三款绘画工具实测](https://wanx609.github.io/PhotoMind/) · [研究计划](research/ROADMAP.md)
+
+**给 Agent 用的分层绘画软件。** 让它画一片山，再试两种光线，最后只挪动两笔高光。Agent 可以直接按笔触编号改稿，你可以实时观看、保留候选版本，或者把分层 PSD 交给画师。桌面和命令行共用 Impasto 引擎。
+
+| 想怎么用 | 下载 |
+|---|---|
+| Windows x64 | [安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/PhotoMind.Studio-win-Setup.exe) · [便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/PhotoMind.Studio-win-Portable.zip) · [校验](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0) |
+| macOS 15 及以上 | [Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0-mac.1/PhotoMind-macOS-arm64.zip) · [Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0-mac.1/PhotoMind-macOS-x86_64.zip) · [预览范围及安装限制](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0-mac.1) |
+| 无窗口创作 | [独立 Python 包与 CLI](docs/CLI.md) · [可直接运行的例子](docs/examples/) |
+
+Mac 预览版支持分层绘画、保存、撤销和导出。未经过 Apple 公证，系统可能阻止打开。实时观看和插件管理暂限 Windows。[各版本下载与渲染核验](docs/RELEASE_CHECKS.md)
 
 [桌面版使用说明](desktop/README.md) · [安装引擎](docs/START.md#安装和打开) · [Codex、Claude Code 和 DSH 插件](https://github.com/WanX609/PhotoMind-Integrations#readme) · [接入 Agent](docs/INTEGRATION.md) · [绘画速查](docs/QUICK_PAINT.md) · [改稿速查](docs/QUICK_EDIT.md)
 
 | 雾里的晚祷 | 苔痕之间 | 春日湖畔 |
 |:---:|:---:|:---:|
 | [![雾里的晚祷](experiments/finals/dusk-bend/雾里的晚祷.png)](experiments/finals/dusk-bend/雾里的晚祷.png) | [![苔痕之间](experiments/finals/moss-ruins/苔痕之间.png)](experiments/finals/moss-ruins/苔痕之间.png) | [![春日湖畔](experiments/finals/spring-lake/春日湖畔.png)](experiments/finals/spring-lake/春日湖畔.png) |
+| [下载原稿 · 26 层](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/dusk-bend.photomind) | [下载原稿 · 15 层](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.photomind) | [下载原稿 · 20 层](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind) |
 
 ### 《雾里的晚祷》创作过程
 
@@ -33,7 +44,9 @@
 - **导出绘画视频**　打开有历史的工程，点「导出 → 绘画过程视频…」。首次默认按实际创作总时长均匀展开笔迹，缺少有效计时则用 30 秒。支持 0.25× 至 64× 倍速、自选时长和逐步完整导出。需要本机 FFmpeg。[视频选项](docs/EXPORT.md#绘画过程视频)
 - **交给 Photoshop**　点「导出 → 交付 Photoshop」，得到分层 PSD、核色 PNG 和原生工程。逐笔编辑和历史保留在原生工程里。[导出说明](docs/EXPORT.md)
 
-## PhotoMind 和 Klad
+## 各款工具怎么选
+
+[中文横评](https://wanx609.github.io/PhotoMind/)并排展示参考照片与 PhotoMind、Arachne、Klad 的原生绘画结果。[实验协议与脚本](research/three-studios/)可用于复核。下表保留早期 Klad 1.0.4 的具体工作流对照，当前版本以新实验为准。
 
 | 工作环节 | PhotoMind | Klad 1.0.4 |
 |---|---|---|
