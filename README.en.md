@@ -47,7 +47,15 @@ Or pass an agent this [CLI walkthrough](docs/MANUAL.en.md#command-line). It incl
 
 ## Compare workflows
 
-A [photo-based study](https://wanx609.github.io/PhotoMind/) compares PhotoMind, Arachne and Klad with the same reference image, canvas and model budget. The Chinese report includes anonymous evaluation, individual attempts, costs and downloadable projects. Read the [protocol and native adapters](research/three-studios/) before generalizing from a single subject.
+We asked the same vision model to paint one barn and mountain range three times in each tool. Each run started from scratch and ended with a local revision. Here is the first round in full.
+
+| [Reference · Z3lvs, CC0](https://commons.wikimedia.org/wiki/File:T._A._Moulton_Barn_and_the_Teton_Range_in_the_morning,_Grand_Teton_National_Park.jpg) | PhotoMind 0.17.0 | Arachne 0.4.0 | Klad 1.0.7 |
+|---|---|---|---|
+| ![Teton range and barn](research/three-studios/teton.jpg) | ![PhotoMind, round one](experiments/finals/three-studios/03-pm.png) | ![Arachne, round one](experiments/finals/three-studios/02-ar.png) | ![Klad, round one](experiments/finals/three-studios/01-kl.png) |
+
+Median local execution took **12.0 s** with PhotoMind, **129.0 s** with Arachne and **40.4 s** with Klad, including process startup, scripts, saves and previews. With model requests included, the corresponding medians were 496, 630 and 540 seconds. Median estimated model costs were within two US cents. Klad used the least peak process memory and produced the smallest project files. This was a PhotoMind team test on one subject and one Windows machine.
+
+[Blind gallery](https://wanx609.github.io/PhotoMind/?blind=1#gallery) · [Interactive report in Chinese](https://wanx609.github.io/PhotoMind/) · [22-second comparison film](https://github.com/WanX609/PhotoMind/releases/download/study-teton-2026/teton-r1-compare.mp4) · [36 native checkpoints, videos and logs](https://github.com/WanX609/PhotoMind/releases/tag/study-teton-2026) · [Protocol and native adapters](research/three-studios/)
 
 ## License
 

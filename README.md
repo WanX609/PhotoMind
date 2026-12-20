@@ -47,7 +47,11 @@ Mac 预览版支持分层绘画、保存、撤销和导出。未经过 Apple 公
 
 ## 各款工具怎么选
 
-[中文横评](https://wanx609.github.io/PhotoMind/)并排展示参考照片与 PhotoMind、Arachne、Klad 的原生绘画结果。[实验协议与脚本](research/three-studios/)可用于复核。下表保留早期 Klad 1.0.4 的具体工作流对照，当前版本以新实验为准。
+[先匿名看画](https://wanx609.github.io/PhotoMind/?blind=1#gallery) · [四栏放大与对照视频](https://wanx609.github.io/PhotoMind/) · [下载 36 份阶段工程与测量记录](https://github.com/WanX609/PhotoMind/releases/tag/study-teton-2026)
+
+同一张谷仓照片，同一个视觉模型，各画三次。PhotoMind 的绘画执行时间中位数为 12.0 秒，Klad 为 40.4 秒，Arachne 为 129.0 秒。计入模型请求后三者分别用时 496、540、630 秒，模型估算费用中位数相差不到 2 美分。Klad 的工程更小，峰值内存也更低。[实测结果与边界](experiments/reports/THREE_STUDIOS.md) · [实验协议与脚本](research/three-studios/)
+
+下表保留早期 Klad 1.0.4 的具体工作流对照，两次试验的版本不同。
 
 | 工作环节 | PhotoMind | Klad 1.0.4 |
 |---|---|---|

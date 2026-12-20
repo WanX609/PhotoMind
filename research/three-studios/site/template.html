@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="用同一张大提顿山谷仓照片，比较 PhotoMind、Arachne 与 Klad 的 Agent 绘画流程。可匿名看图、联动放大、回看阶段、复核费用并下载原生工程。">
+<title>同一座谷仓，三种画法 · PhotoMind 实验室</title>
+<meta property="og:type" content="article">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="同一座谷仓，三种画法">
+<meta property="og:description" content="同一个视觉模型，三款绘画工具，九份独立成稿。匿名看图、同步放大、核对成本，下载可编辑工程。">
+<meta property="og:image" content="https://wanx609.github.io/PhotoMind/media/teton.jpg">
+<meta property="og:image:alt" content="参考照片，大提顿山与山脚下的木谷仓。摄影 Z3lvs，CC0。">
+<meta name="twitter:card" content="summary_large_image">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="PhotoMind 实验室首页"><svg width="32" height="27" viewBox="0 0 38 32" fill="currentColor" aria-hidden="true"><path d="M0 25 11 6 18 3 5 27 1 29 3 24ZM7 32 22 2 29 0 14 29ZM18 30 33 5 38 2 28 22 26 23 24 27Z"/></svg>PhotoMind<span>实验室</span></a>
+    <nav aria-label="跳到章节"><a href="#gallery">作品</a><a href="#scores">画质</a><a href="#performance">效率</a><a href="#workflow">改稿</a><a href="#method">方法</a></nav>
+    <a class="toplink" href="#downloads">下载实验资料 <span aria-hidden="true">↓</span></a>
+  </div>
+</header>
+<main id="top" class="wrap">
+  <section class="intro">
+    <div><div class="kicker"><span class="dot"></span>绘画实验 <b>01</b><span class="line"></span>2026.12</div>
+    <h1>同一座谷仓，三种画法<span class="punct">。</span></h1>
+    <p class="deck">让同一个视觉模型看同一张照片，分别用 PhotoMind、Arachne 和 Klad 画下大提顿山的晨光。</p></div>
+    <div class="brief"><span>PhotoMind 项目组自测</span><strong>GPT-6.3-Astra <em>· medium</em></strong><span id="breadth"></span></div>
+  </section>
+  <section id="gallery" aria-label="同尺寸作品与局部对照">
+    <div class="controls">
+      <div class="switch" id="rounds" aria-label="重复轮次"></div>
+      <div class="switch" id="stages" aria-label="创作阶段"></div>
+      <button id="play" hidden aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5 13 8l-9 5.5Z" fill="currentColor"/></svg>同屏回看</button>
+      <button id="blind" class="action" aria-pressed="false">匿名看图</button>
+    </div>
+    <div class="quad" id="grid"></div>
+    <div class="caption"><span>参考摄影 <a href="https://commons.wikimedia.org/wiki/File:T._A._Moulton_Barn_and_the_Teton_Range_in_the_morning,_Grand_Teton_National_Park.jpg">Z3lvs · CC0 ↗</a></span><span>点击画面看原图，移动指针可同步取景。</span></div>
+    <div class="controls crops">
+      <h2>同处放大</h2>
+      <div class="switch" id="spots" aria-label="细节位置"></div>
+      <label for="zoom">放大 <output id="zoomLabel">4×</output></label><input id="zoom" type="range" value="4" min="2" max="9" step=".5" aria-label="局部放大倍数">
+    </div>
+    <div id="details" class="quad"></div>
+    <div class="caption"><span id="region"></span><span>拖动局部图可调整四栏位置 · 照片保留原分辨率</span></div>
+    <div id="personal" hidden>
+      <h2>先记下你的选择</h2>
+      <p>每轮独立打乱顺序，同轮的四稿保持位置。可以逐项选择，也可以直接揭晓。选择只在本页保留，刷新即清空，不上传也不计入机器评分。</p>
+      <div id="votes" class="vote-box"></div>
+      <button id="reveal" class="action">揭晓工具与实测结果</button>
+    </div>
+    <p id="personalResult" hidden></p>
+    <noscript>请启用 JavaScript 以切换作品、查看测量数据和匿名评阅。也可直接查看 <a href="https://github.com/WanX609/PhotoMind/tree/main/experiments/finals/three-studios">原始 PNG</a>。</noscript>
+  </section>
+  <div id="findings">
+  <aside class="thesis">
+    <div class="kicker">主要发现 <span class="line"></span> 三轮中位数 · 机器评分</div>
+    <p id="headline"></p>
+    <div class="strip" id="summary"></div>
+    <p class="takeaway">第二轮尤其值得看。Klad 的亮度结构和色差最接近照片，PhotoMind 的机器评分较高。可以切到同一处的屋瓦、围栏和草叶，再判断你更在意哪种还原。</p>
+    <p class="fine">每款工具各自选笔刷、图层和技法，预算上限相同。费用是公开 API 等价估算。题材只有一张照片，换题、换模型或换版本可能改变结论。</p>
+  </aside>
+  <section class="major" id="scores">
+    <div class="heading"><span>01</span><div><h2>画得像，还是画得好？</h2>
+    <p>先把工具名称和工程信息藏起来，对照原图评五项。再用图像测量解释构图、色光和纹理差异。两组分数分开阅读。<a href="?blind=1#gallery">分享匿名看图版 ↗</a></p></div></div>
+    <div class="cols"><div><h3>匿名机器评阅 <small>0–10 分</small></h3><div id="ratings"></div></div>
+      <div><h3>和参考照片的距离</h3><div id="similar"></div>
+      <p class="fine">SSIM 衡量缩小后的亮度结构，越高越接近原图。ΔE76 衡量平均色差，越低越接近。纹理比取相邻亮度差的均方根与原图之比。1× 表示数量接近，纹理更密未必更好。</p></div></div>
+    <p class="fine" id="judgeNote"></p>
+    <details><summary>换一次评阅，结论还一样吗？</summary>
+      <div id="pairwise"></div><p class="fine">把同一轮、同一位评阅者给两幅画的五项均分并排比较。即使高出 0.2 也计入偏好，平分单列。三次评阅共用同一轮的画，所有轮次共用一张照片，不能视为独立的观众投票或显著性检验。</p>
+    </details>
+    <div class="controls"><h3>评语与具体位置</h3><div class="switch mirror" aria-label="评阅轮次"></div></div>
+    <div id="comments" class="comments"></div>
+    <details><summary>查看每轮的评阅原分和全部评语</summary><div id="judgeTable"></div></details>
+  </section>
+  <section class="major" id="performance">
+    <div class="heading"><span>02</span><div><h2>时间和钱花在了哪里</h2><p>同一台机器串行完成创作。计时区分模型请求、脚本和原生引擎进程。以下汇总默认取各工具三次结果的中位数，单次明细保留在表格里。</p></div></div>
+    <div class="cols">
+      <div><h3>活跃时长 <small>秒</small></h3><div id="latency"></div><p class="fine">包括模型客户端启动、网络、生成与返回。模型内部独立推理秒数没有提供。复核代码和排队的空档计入首尾墙钟。</p></div>
+      <div><h3>模型费用估算 <small>美元 / 幅</small></h3><div id="costChart"></div><p class="fine">按标准短上下文单价，未缓存输入 $8、缓存输入 $0.40、输出 $40，单位均为每百万 Token。推理输出已包含在输出中。实际订阅扣费未知。<a href="https://developers.openai.com/api/docs/pricing/">费率来源 ↗</a></p></div>
+    </div>
+    <div class="budget">
+      <div class="controls"><h3>同样的费用，画到哪一步？</h3>
+        <div class="switch mirror" aria-label="预算对照轮次"></div>
+        <label for="limit">每幅上限 <output id="limitLabel"></output></label>
+        <input id="limit" type="range" min="0" step="0.05" value="1.50" max="3" aria-label="每幅模型费用上限，单位美元">
+      </div>
+      <div class="quad" id="perDollar"></div>
+      <p class="fine">拖动查看各工具在所选金额内已完整保存的最后一稿。费用来自实测调用，按累计估算值截取阶段。原实验给的是相同的响应、代码与时间上限，画师没有按这里的金额重新规划。仅对完整成稿做了机器评阅。</p>
+    </div>
+    <h3>单次执行与资源峰值</h3><div id="runTable"></div>
+    <p class="fine" id="gpuNote"></p>
+    <h3>用量、重试与视觉反馈</h3><div id="tokenTable"></div>
+    <p class="fine">输入列包含缓存命中。模型每次提交一个脚本，计为一次绘画工具调用。重试和查阅文档分别统计。回看按实际附上的上阶段画面计，不把模型没看过的录制帧算进去。各软件内部的 Python 方法、进程调用和批内行数不等价。</p>
+    <details><summary>Agent 要读多少说明、写多少代码？</summary>
+      <div id="friction"></div>
+      <p class="fine">速查长度按字符计算，脚本按已接受的 UTF-8 字节计算，其他列为每幅中位数。输入包含客户端上下文、重复传入的图片和本稿历史。每次都重新给出当前软件的速查，允许模型主动查阅更多文档。脚本长度和查阅次数可以帮助定位操作负担，无法独立衡量上手难度。</p>
+    </details>
+    <details><summary>展开冷启动、绘制、保存、预览与每阶段明细</summary>
+      <div id="timeTable"></div><div id="stageTable"></div><p class="fine" id="extraTime"></p>
+    </details>
+    <div class="cols targets">
+      <div><h3>画质接近时，成本能比吗？</h3><div id="threshold"></div></div>
+      <div><h3>同样的 1,000 条线段</h3><div id="controlTable"></div>
+      <p class="fine">独立微测不调用模型。固定起止点、颜色和名义直径，每次新建 1200 × 800 工程，使用各自的普通笔尖，固定脚本批量提交。笔尖实现、抗锯齿和保存方式仍不同。保留进程启动和输出时间。</p></div>
+    </div>
+  </section>
+  <section class="major" id="workflow">
+    <div class="heading"><span>03</span><div><h2>第二天，能接着改吗？</h2>
+    <p>第四阶段的图片输入为第三稿和参考图。模型根据本稿记录主动找问题，在已有工程上局部修正。对比第三、四稿实际像素，并另起进程重开归档文件。</p></div></div>
+    <div class="controls"><h3>修正前后</h3><div class="switch mirror" aria-label="修正轮次"></div><div class="switch" id="differenceMode" aria-label="修正显示方式"></div><label id="wipeLabel" for="wipe">对照</label><input id="wipe" type="range" value="48" min="0" max="100" aria-label="第三稿与成稿分割位置"></div>
+    <div id="beforeAfter" class="comments"></div>
+    <p class="fine"><span id="differenceKey">左侧第三稿，右侧成稿。</span>变化面积统计任一颜色通道变化超过 3/255 的像素比例。变化图为逐像素测量，亮点仅说明该处有改动。下方数值显示第四稿相对第三稿的变化，SSIM 升高、色差降低表示相应指标更接近参考。</p>
+    <div id="projectTable"></div>
+    <h3>不同工具的取舍</h3><div id="tradeoffs" class="comments">
+      <article><h3>PhotoMind</h3><p>适合反复试色、分层改稿和保留绘制历史。三幅画都用进程内 Canvas 铺色和画笔细化，每份保留 19–20 个版本。第一轮主峰的斜向明暗组织得到较好的评语。</p>
+      <p>代价是工程中位数 28.38 MiB，最大的一份达到 44.76 MiB。画面上，屋瓦和前景草叶都有重复过齐的情况。</p></article>
+      <article><h3>Arachne</h3><p>适合已有工作台、需要按修订号提交图层操作的流程。第一轮可以看近处草叶交叠，第二轮可以看板缝与栅栏。三轮的纹理量中位数较接近原图。</p>
+      <p>山腰的短笔触有时难以区分树林和岩面。这次每阶段都重启工作台，执行和内存开销最高。常驻同一服务的耗时仍待单测。</p></article>
+      <article><h3>Klad</h3><p>适合混合矢量、笔触和轻量归档。三次都保留了矢量节点。工程中位数 1.86 MiB，重开并渲染中位数 0.76 秒。第二轮的亮度结构和色差也是九幅中最接近照片的。</p>
+      <p>围栏和草丛的笔迹有时过于规整。通过 CLI 完成一幅画需启动 161–251 次原生子进程。批内有多项操作，这个数与模型请求次数分开计算。</p></article>
+    </div>
+    <div id="decisions" class="editorial">
+      <h3>PhotoMind 下一步该改什么</h3>
+      <p>本轮最稳定的优势是脚本交给引擎后，较快得到可继续修改的工程。三次绘画执行都在 18 秒内完成。换成相同的 1,000 段笔划，绘制时间中位数也最低。不同接口的进程启动和批处理方式都会影响这个结果。</p>
+      <p>先查历史里重复存储的数据，给大工程的体积、重开时间和原样恢复加回归测试。再测只回送改动区域和必要图层摘要，能否减少上下文。九幅画的活跃时间约 89% 花在模型请求上，这次没有看到明显的 Token 或费用优势。</p>
+      <p>对于画质，下一步要换照片、换模型，并邀请独立画师在看不到工具名称时评阅。九幅画中有七幅在最后一次修改后提高了亮度结构相似度，九幅的平均色差都下降。还需要单独比较修改前后的艺术表现。</p>
+    </div>
+  </section>
+  <section class="major" id="method">
+    <div class="heading"><span>04</span><div><h2>如何复核这次实验</h2>
+    <p>公开原始条件、软件版本、提示与费用口径。模型只看图像附件，在独立的工作区里通过对应原生接口落笔。发布者是 PhotoMind 开发方，匿名评阅使用了与创作同系列的模型。</p></div></div>
+    <div class="methods">
+      <h3>软件与来源</h3><div>
+        <p><a href="https://github.com/WanX609/PhotoMind/tree/133527674929613e4785eb36e37630e62d19e58d">PhotoMind 0.17.0</a> · Impasto 0.9.0。本地编译的原生引擎与 Python Canvas，关闭桌面与实时连接。</p>
+        <p><a href="https://github.com/AvroraCL/arachne/releases/tag/v0.4.0">Arachne 0.4.0</a> · 9b5084f。发行包内的二维原生 CLI 与独立的本机工作台服务。<a href="https://github.com/AvroraCL/arachne/blob/v0.4.0/manual/en/teaching.md">官方指南 ↗</a></p>
+        <p><a href="https://github.com/klad-app/klad/releases/tag/v1.0.7">Klad 1.0.7</a> · 49cc961。按锁定依赖从发布标签编译的原生 CLI。使用绘画、矢量或原生铺笔策略由模型决定。<a href="https://github.com/klad-app/klad/blob/v1.0.7/docs/skill/SKILL.md">官方指南 ↗</a></p>
+      </div>
+      <h3>测试环境</h3><div><p>Windows 11 x64（26200）· Intel Core i9-14900HX，24 核 / 32 线程 · 可用物理内存总量 15.7 GiB · NVIDIA GeForce RTX 5060 Laptop，8 GB，驱动 621.47。混合显卡环境。Python 3.12.14，Node.js 24.14，Codex CLI 0.171.0。版本于 2026-12-20 UTC 冻结。</p></div>
+      <h3>相同预算</h3><div><p>每次最多 4 个成功阶段、12 次模型响应、40,960 字节已接受脚本和 1,800 秒活跃时间。没有给某一方补画、手调构图或选最佳稿。三轮执行顺序依次为 Klad / Arachne / PhotoMind、PhotoMind / Klad / Arachne、Arachne / PhotoMind / Klad。</p>
+        <p>新上下文按阶段回送本稿代码、图层摘要和上阶段原生预览。公共指令相同，附带各自 API 速查，可按需查文档。禁用扩散、生图服务、参考像素提取和外部绘制。照片不会出现在画笔工作目录内。技术预检、盲评和整理录像的开销单列或排除。</p></div>
+      <h3>公开提示词</h3><div><details><summary>查看共同任务原文和每款工具的补充说明</summary><div id="prompts"></div></details><p><a href="https://github.com/WanX609/PhotoMind/blob/5c64c3af498b84cc7f88d294204ad8926f273f52/research/three-studios/PROTOCOL.md">原始协议</a> · <a href="https://github.com/WanX609/PhotoMind/tree/main/research/three-studios">协议勘误、环境和复现脚本</a> · <a href="https://github.com/WanX609/PhotoMind/blob/main/research/ROADMAP.md">研究计划</a></p></div>
+    </div>
+  </section>
+  <section class="major" id="downloads">
+    <div class="heading"><span>05</span><div><h2>带走工程，自己复核</h2>
+    <p>每轮工程包含四个阶段的可编辑文件。记录包保留绘制代码、执行样本、经过隐私处理的调用日志、匿名评分与原生画面。打开临时下载的代码前请先审阅。</p></div></div>
+    <div id="bundles"></div><div class="cta" id="dataset"></div>
+    <p class="fine" id="filmNotes"></p>
+    <p class="fine">本报告由 PhotoMind 项目组制作。参考照片按 CC0 1.0 提供。实验素材中不包含第三方软件安装包。价格、软件接口和模型行为可能随版本变化。</p>
+  </section>
+  </div>
+</main>
+<footer><div class="wrap"><b>PhotoMind</b><a href="https://github.com/WanX609/PhotoMind">GitHub ↗</a><a id="guide" href="guide/zh.html">使用手册</a><a href="#top">回到开头 ↑</a></div></footer>
+<dialog id="lightbox" aria-label="作品全图"><div><h3 id="viewTitle"></h3><a id="download" download>下载 PNG</a><button id="close">关闭 ×</button></div><img id="viewImage" alt="放大后的画面"></dialog>
+<dialog id="cinema" aria-label="同屏回看">
+  <div><h3 id="reelTitle"></h3><a id="filmLink" download>下载 MP4</a><button id="exitFilm">关闭 ×</button></div>
+  <video id="reel" controls muted playsinline preload="none" aria-label="同轮四栏画面，按创作阶段同步"></video>
+  <p class="fine">按阶段对齐的实测快照。每阶段 5 秒，成稿额外停留 2 秒。请在效率表中比较实际耗时。</p>
+</dialog>
+<script id="data" type="application/json">__EVIDENCE__</script>
+<script>/*INTERACTIONS*/</script>
+</body></html>

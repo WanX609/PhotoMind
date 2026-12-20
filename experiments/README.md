@@ -60,3 +60,4 @@
 |月港|[报告](reports/HARBOR_TRIAL.md)|[harbor](finals/harbor/)|[记录](evidence/harbor/)|
 |改帆|[报告](reports/SAIL_TRIAL.md)|[底稿](../gallery/headland.impasto)|[记录](evidence/sail/)|
 |秋林与早期试用|[报告](reports/AGENT_TRIALS.md)|[forest](finals/forest/)|[记录](evidence/forest/)|
+|大提顿山谷仓 · 三款绘画工具|[实测](reports/THREE_STUDIOS.md) · [交互对照](https://wanx609.github.io/PhotoMind/)|[三轮成稿](finals/three-studios/)|[阶段与测量](evidence/three-studios/)|

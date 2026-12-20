@@ -86,10 +86,15 @@ class Reference:
         }
 
 
+def changed_pixels(before, after):
+    """Binary measurement, on the same white background as the other image metrics."""
+    a, b = rgb(before), rgb(after)
+    return np.max(np.abs(a - b), axis=2) > 3.0001 / 255
+
+
 def revision(before, after):
     """Report the area actually changed and the bounding box, independent of model descriptions."""
-    a, b = rgb(before), rgb(after)
-    changed = np.max(np.abs(a - b), axis=2) > 3.0001 / 255
+    changed = changed_pixels(before, after)
     yy, xx = np.nonzero(changed)
     box = [int(xx.min()), int(yy.min()), int(xx.max() + 1), int(yy.max() + 1)] if len(yy) else None
     return {"changed": round(float(changed.mean()) * 100, 4), "bbox": box}

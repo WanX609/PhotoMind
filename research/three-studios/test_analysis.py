@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 from aggregate import high, source_files, total
-from metrics import Reference, dollars, lab, revision, ssim
+from metrics import Reference, changed_pixels, dollars, lab, revision, ssim
 from PIL import Image
 
 
@@ -53,6 +53,22 @@ class Measures(unittest.TestCase):
             x.paste("black", (100, 200, 220, 280))
             x.save(b)
             self.assertEqual(revision(a, b), {"changed": 1, "bbox": [100, 200, 220, 280]})
+
+    def test_change_mask_threshold_and_alpha(self):
+        with TemporaryDirectory() as folder:
+            a, b = Path(folder) / "a.png", Path(folder) / "b.png"
+            x = Image.new("RGBA", (1200, 800), "white")
+            x.save(a)
+            x.putpixel((1, 1), (252, 255, 255, 255))
+            x.putpixel((2, 1), (255, 251, 255, 255))
+            x.putpixel((3, 1), (0, 0, 0, 0))
+            x.save(b)
+            mask = changed_pixels(a, b)
+            self.assertEqual(mask.sum(), 1)
+            self.assertTrue(mask[1, 2])
+            Image.fromarray(mask).save(b)
+            with Image.open(b) as replay:
+                np.testing.assert_array_equal(np.asarray(replay), mask)
 
 
 if __name__ == "__main__":

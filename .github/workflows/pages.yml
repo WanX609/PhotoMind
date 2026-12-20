@@ -1,0 +1,66 @@
+name: Report and manuals
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'research/three-studios/**'
+      - 'experiments/evidence/three-studios/**'
+      - 'experiments/finals/three-studios/**'
+      - 'docs/**'
+      - 'scripts/manual_site.py'
+      - '.github/pages.txt'
+      - '.github/workflows/pages.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: photomind-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --require-hashes -r .github/pages.txt
+      - run: python scripts/manual_site.py _site/guide
+      - run: node --check research/three-studios/site/report.js
+      - name: Fetch the three comparison films
+        run: |
+          mkdir _films
+          for round in 1 2 3
+          do
+            file="teton-r${round}-compare.mp4"
+            curl -fsSL --retry 4 "https://github.com/WanX609/PhotoMind/releases/download/study-teton-2026/$file" -o "_films/$file"
+          done
+      - run: python research/three-studios/build_site.py _site --videos _films
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Deploy the checked public files
+        uses: actions/deploy-pages@v4
+        id: publish

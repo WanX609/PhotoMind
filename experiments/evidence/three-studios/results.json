@@ -1,0 +1,3966 @@
+{
+  "sha": "f75942e0f401e26b43d7605e418f417afbbeda52fff7eddabf7a4325839b8546",
+  "trials": [
+    {
+      "id": "01-kl",
+      "engine": "kl",
+      "round": 1,
+      "stages": [
+        {
+          "stage": 1,
+          "usd": 0.442912,
+          "time": 175.44539,
+          "source": 12584,
+          "sha": "4c854293bd2a7332a34656379b1ab6a9a8faa7ad672416acc22e1681d0b4ce1d",
+          "ssim": 0.4954,
+          "deltaE": 9.2215,
+          "texture": 0.5864,
+          "close": false,
+          "layers": 11,
+          "operations": 6245,
+          "revisions": null,
+          "vectors": 58,
+          "bytes": 326716,
+          "changes": null
+        },
+        {
+          "stage": 2,
+          "usd": 0.869128,
+          "time": 285.42624,
+          "source": 20659,
+          "sha": "3a50311d378597586d1576ee0ac1d7d81edd1d2c4c48a67f5339ac75bdbdef95",
+          "ssim": 0.4998,
+          "deltaE": 8.9476,
+          "texture": 0.6272,
+          "close": false,
+          "layers": 13,
+          "operations": 17012,
+          "revisions": null,
+          "vectors": 58,
+          "bytes": 670533,
+          "changes": {
+            "changed": 8.9392,
+            "bbox": [
+              0,
+              166,
+              1200,
+              507
+            ]
+          }
+        },
+        {
+          "stage": 3,
+          "usd": 1.378568,
+          "time": 437.45127,
+          "source": 31570,
+          "sha": "e1e13f30657fc44bb44f9135ba4552698f52537bc4e6f0565ce30a8eb00930df",
+          "ssim": 0.50533,
+          "deltaE": 8.6132,
+          "texture": 0.6479,
+          "close": false,
+          "layers": 15,
+          "operations": 44311,
+          "revisions": null,
+          "vectors": 58,
+          "bytes": 1610817,
+          "changes": {
+            "changed": 29.5059,
+            "bbox": [
+              0,
+              339,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 4,
+          "usd": 1.862072,
+          "time": 540.32449,
+          "source": 38646,
+          "sha": "f0fdd7f7004fd1115d9cf43772ee571a53ce3e794e8b8ecf261bee07dcc06173",
+          "ssim": 0.4991,
+          "deltaE": 8.49,
+          "texture": 0.6569,
+          "close": false,
+          "layers": 18,
+          "operations": 54419,
+          "revisions": null,
+          "vectors": 58,
+          "bytes": 1948799,
+          "changes": {
+            "changed": 8.0828,
+            "bbox": [
+              0,
+              178,
+              1200,
+              800
+            ]
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "time": 6.937542,
+          "stage": 1,
+          "status": 0,
+          "cpu": 5.375,
+          "rss": 82.438,
+          "nSamples": 247,
+          "nGpu": 32,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.080568,
+          "draw": 5.18032,
+          "inspect": 0.102868,
+          "capture": 1.227879,
+          "render": 1.419941,
+          "frames": 5,
+          "cli": 45,
+          "cliErrors": 0,
+          "cliSeconds": 6.68748
+        },
+        {
+          "time": 6.907231,
+          "stage": 2,
+          "status": 0,
+          "cpu": 5.375,
+          "rss": 96.617,
+          "nSamples": 241,
+          "nGpu": 33,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.107223,
+          "draw": 5.388046,
+          "inspect": 0.103413,
+          "capture": 0.878448,
+          "render": 1.187404,
+          "frames": 4,
+          "cli": 29,
+          "cliErrors": 0,
+          "cliSeconds": 6.466472
+        },
+        {
+          "time": 15.244265,
+          "stage": 3,
+          "status": 0,
+          "cpu": 12.40625,
+          "rss": 115.434,
+          "nSamples": 518,
+          "nGpu": 72,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.209878,
+          "draw": 12.866873,
+          "inspect": 0.136681,
+          "capture": 1.543249,
+          "render": 1.897217,
+          "frames": 5,
+          "cli": 56,
+          "cliErrors": 0,
+          "cliSeconds": 14.564034
+        },
+        {
+          "time": 8.180357,
+          "stage": 4,
+          "status": 0,
+          "cpu": 7.203125,
+          "rss": 129.164,
+          "nSamples": 280,
+          "nGpu": 38,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.40488,
+          "draw": 5.665895,
+          "inspect": 0.143219,
+          "capture": 1.408809,
+          "render": 1.830667,
+          "frames": 5,
+          "cli": 31,
+          "cliErrors": 0,
+          "cliSeconds": 7.520046
+        }
+      ],
+      "calls": [
+        {
+          "call": 1,
+          "stage": 1,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 168.507852,
+          "images": 1,
+          "usd": 0.442912,
+          "usage": {
+            "input_tokens": 25074,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 6058,
+            "reasoning_output_tokens": 25
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 2,
+          "stage": 2,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 103.073614,
+          "images": 2,
+          "usd": 0.426216,
+          "usage": {
+            "input_tokens": 33107,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4034,
+            "reasoning_output_tokens": 84
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 3,
+          "stage": 3,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 136.780761,
+          "images": 2,
+          "usd": 0.50944,
+          "usage": {
+            "input_tokens": 36900,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5356,
+            "reasoning_output_tokens": 21
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 4,
+          "stage": 4,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 94.692867,
+          "images": 2,
+          "usd": 0.483504,
+          "usage": {
+            "input_tokens": 41958,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3696,
+            "reasoning_output_tokens": 42
+          },
+          "clientWarnings": 0
+        }
+      ],
+      "model": 503.055094,
+      "engineTime": 37.269395,
+      "time": 540.32449,
+      "wall": 778.19466,
+      "failedTime": 0,
+      "cpu": 30.359375,
+      "capture": 5.058385,
+      "render": 6.335229,
+      "inspect": 0.486181,
+      "setup": 0.802549,
+      "draw": 29.101134,
+      "cli": 161,
+      "cliErrors": 0,
+      "cliSeconds": 35.238032,
+      "frames": 19,
+      "nSamples": 1286,
+      "nGpu": 175,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "rss": 129.164,
+      "usage": {
+        "input_tokens": 137039,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19144,
+        "reasoning_output_tokens": 172
+      },
+      "usd": 1.862072,
+      "firstClose": null,
+      "feedback": 3,
+      "uniqueFeedback": 3,
+      "requests": 4,
+      "errors": 0,
+      "submissions": 4,
+      "lookups": 0,
+      "retries": 0,
+      "warnings": 0,
+      "reopen": [
+        {
+          "status": 0,
+          "seconds": 0.7681,
+          "changed": 0,
+          "maximum": 0,
+          "mean": 0.0
+        }
+      ],
+      "judgment": {
+        "ratings": [
+          {
+            "panel": "panel-1",
+            "slot": "A",
+            "score": 7.8,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 7,
+            "expression": 7,
+            "evidence": "左侧谷仓的暖褐色木墙与背后冷蓝山麓形成清晰的空间层次。",
+            "caveat": "前景草地的横向色块和反复排列的细草笔触略显机械。"
+          },
+          {
+            "panel": "panel-2",
+            "slot": "C",
+            "score": 8,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 7,
+            "expression": 8,
+            "evidence": "主峰两侧的岩层笔触顺着山势转折，衬出积雪嵌入沟谷的纵深。",
+            "caveat": "右下方草丛的细直线条排列过于均匀，削弱了植株的体积感。"
+          },
+          {
+            "panel": "panel-3",
+            "slot": "B",
+            "score": 8.4,
+            "composition": 9,
+            "color": 8,
+            "detail": 9,
+            "stroke": 8,
+            "expression": 8,
+            "evidence": "主峰背光面的斜向岩纹与山坳积雪交错，清楚交代了山体的转折。",
+            "caveat": "右下角草丛的笔触过于等长密集，削弱了草丛的体积感。"
+          }
+        ],
+        "composition": 9,
+        "color": 8,
+        "detail": 8.3333,
+        "stroke": 7.3333,
+        "expression": 7.6667,
+        "score": 8.0667
+      },
+      "maskSha": "0a53762506d9fd6e16317f34fd32cae12c4bf100f56f6c47c527c47bce04f13f",
+      "video": {
+        "duration": 16.8,
+        "frames": 19
+      },
+      "visibility": [
+        {
+          "id": "01-kl",
+          "hide": {
+            "status": 0,
+            "seconds": 1.16224
+          },
+          "restore": {
+            "status": 0,
+            "seconds": 1.34573
+          },
+          "name": "17  Silver tips and meadow light",
+          "layer": "l93",
+          "hidden": {
+            "changed": 52144,
+            "maximum": 123
+          },
+          "reopen": {
+            "changed": 0,
+            "maximum": 0
+          },
+          "restored": {
+            "changed": 0,
+            "maximum": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "02-ar",
+      "engine": "ar",
+      "round": 1,
+      "stages": [
+        {
+          "stage": 1,
+          "usd": 0.395208,
+          "time": 158.15467,
+          "source": 10601,
+          "sha": "b4e4d884ce61d83952c2a0f23ffde4ea45b1f9b28c9052e55dad8b43dae9d6b1",
+          "ssim": 0.4908,
+          "deltaE": 8.8614,
+          "texture": 0.5538,
+          "close": false,
+          "layers": 8,
+          "operations": 3043,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 433386,
+          "changes": null
+        },
+        {
+          "stage": 2,
+          "usd": 0.832472,
+          "time": 295.60454,
+          "source": 19404,
+          "sha": "b68ed4cf32873762bb22eeb7546b6815114feef2613ba46983b34b796b1b36bd",
+          "ssim": 0.49264,
+          "deltaE": 8.8365,
+          "texture": 0.5967,
+          "close": false,
+          "layers": 9,
+          "operations": 11282,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 1467094,
+          "changes": {
+            "changed": 21.544,
+            "bbox": [
+              0,
+              167,
+              1200,
+              562
+            ]
+          }
+        },
+        {
+          "stage": 3,
+          "usd": 1.3502,
+          "time": 504.81531,
+          "source": 30803,
+          "sha": "4ef459f998ebb88dc9c3e14ff4c9bee55fe21024682be57b7c6120ee193abb5d",
+          "ssim": 0.50929,
+          "deltaE": 8.2517,
+          "texture": 0.6907,
+          "close": false,
+          "layers": 14,
+          "operations": 37809,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 4964240,
+          "changes": {
+            "changed": 35.3636,
+            "bbox": [
+              0,
+              280,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 4,
+          "usd": 1.826696,
+          "time": 626.45563,
+          "source": 37402,
+          "sha": "d70a2ddeef92640f8a79860c068c4f4c52ea908f0c3fe1efb2a3b1ee213db6a0",
+          "ssim": 0.51075,
+          "deltaE": 8.1723,
+          "texture": 0.7308,
+          "close": false,
+          "layers": 18,
+          "operations": 43260,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 5655596,
+          "changes": {
+            "changed": 5.8744,
+            "bbox": [
+              0,
+              171,
+              1200,
+              800
+            ]
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "time": 5.450381,
+          "stage": 1,
+          "status": 0,
+          "cpu": 4.09375,
+          "rss": 340.059,
+          "nSamples": 188,
+          "nGpu": 26,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.216738,
+          "draw": 2.521183,
+          "inspect": 0.120223,
+          "capture": 1.108395,
+          "render": 1.44535,
+          "frames": 5,
+          "cli": 23,
+          "cliErrors": 0,
+          "cliSeconds": 4.197292
+        },
+        {
+          "time": 12.534883,
+          "stage": 2,
+          "status": 0,
+          "cpu": 10.609375,
+          "rss": 447.715,
+          "nSamples": 429,
+          "nGpu": 59,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.401405,
+          "draw": 7.811671,
+          "inspect": 0.148185,
+          "capture": 2.451392,
+          "render": 3.001062,
+          "frames": 6,
+          "cli": 17,
+          "cliErrors": 0,
+          "cliSeconds": 11.203353
+        },
+        {
+          "time": 56.854699,
+          "stage": 3,
+          "status": 0,
+          "cpu": 51.5625,
+          "rss": 570.801,
+          "nSamples": 1911,
+          "nGpu": 271,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.561755,
+          "draw": 50.53089,
+          "inspect": 0.313291,
+          "capture": 3.232165,
+          "render": 4.271976,
+          "frames": 5,
+          "cli": 21,
+          "cliErrors": 0,
+          "cliSeconds": 55.252874
+        },
+        {
+          "time": 25.556521,
+          "stage": 4,
+          "status": 0,
+          "cpu": 23.15625,
+          "rss": 702.918,
+          "nSamples": 804,
+          "nGpu": 118,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 2.129133,
+          "draw": 17.411907,
+          "inspect": 0.369398,
+          "capture": 4.23167,
+          "render": 5.456172,
+          "frames": 5,
+          "cli": 18,
+          "cliErrors": 0,
+          "cliSeconds": 24.209247
+        }
+      ],
+      "calls": [
+        {
+          "call": 1,
+          "stage": 1,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 152.70429,
+          "images": 1,
+          "usd": 0.395208,
+          "usage": {
+            "input_tokens": 22946,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5291,
+            "reasoning_output_tokens": 99
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 2,
+          "stage": 2,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 124.914986,
+          "images": 2,
+          "usd": 0.437264,
+          "usage": {
+            "input_tokens": 31653,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4601,
+            "reasoning_output_tokens": 61
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 3,
+          "stage": 3,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 152.356069,
+          "images": 2,
+          "usd": 0.517728,
+          "usage": {
+            "input_tokens": 36011,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5741,
+            "reasoning_output_tokens": 44
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 4,
+          "stage": 4,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 96.083801,
+          "images": 2,
+          "usd": 0.476496,
+          "usage": {
+            "input_tokens": 41732,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3566,
+            "reasoning_output_tokens": 59
+          },
+          "clientWarnings": 0
+        }
+      ],
+      "model": 526.059146,
+      "engineTime": 100.396484,
+      "time": 626.45563,
+      "wall": 701.13333,
+      "failedTime": 0,
+      "cpu": 89.421875,
+      "capture": 11.023622,
+      "render": 14.17456,
+      "inspect": 0.951097,
+      "setup": 6.309031,
+      "draw": 78.275651,
+      "cli": 79,
+      "cliErrors": 0,
+      "cliSeconds": 94.862766,
+      "frames": 21,
+      "nSamples": 3332,
+      "nGpu": 474,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "rss": 702.918,
+      "usage": {
+        "input_tokens": 132342,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19199,
+        "reasoning_output_tokens": 263
+      },
+      "usd": 1.826696,
+      "firstClose": null,
+      "feedback": 3,
+      "uniqueFeedback": 3,
+      "requests": 4,
+      "errors": 0,
+      "submissions": 4,
+      "lookups": 0,
+      "retries": 0,
+      "warnings": 0,
+      "reopen": [
+        {
+          "status": 0,
+          "seconds": 3.6914,
+          "changed": 0,
+          "maximum": 0,
+          "mean": 0.0
+        }
+      ],
+      "judgment": {
+        "ratings": [
+          {
+            "panel": "panel-1",
+            "slot": "C",
+            "score": 7.8,
+            "composition": 9,
+            "color": 8,
+            "detail": 7,
+            "stroke": 7,
+            "expression": 8,
+            "evidence": "前景草丛中交错倾斜的厚重色笔带出了草叶迎光的生动层次。",
+            "caveat": "山腰大面积柔化的蓝灰笔迹使岩壁与林带的分界显得模糊。"
+          },
+          {
+            "panel": "panel-2",
+            "slot": "B",
+            "score": 7.8,
+            "composition": 9,
+            "color": 8,
+            "detail": 7,
+            "stroke": 7,
+            "expression": 8,
+            "evidence": "前景草地的倾斜笔触穿插金黄与深绿，呈现出鲜活的光影节奏。",
+            "caveat": "主峰下方的山林轮廓过于模糊，岩壁与树丛的材质区分不足。"
+          },
+          {
+            "panel": "panel-3",
+            "slot": "A",
+            "score": 7.6,
+            "composition": 9,
+            "color": 8,
+            "detail": 7,
+            "stroke": 7,
+            "expression": 7,
+            "evidence": "左侧谷仓的屋脊与偏右的雪峰形成呼应，围栏自然串联两侧。",
+            "caveat": "山腰的圆钝笔触模糊了岩壁与林带的分界。"
+          }
+        ],
+        "composition": 9,
+        "color": 8,
+        "detail": 7,
+        "stroke": 7,
+        "expression": 7.6667,
+        "score": 7.7333
+      },
+      "maskSha": "85526b95c62155a3649fa01c88f86b90d6aba0d46b524c121106026bcb0affd1",
+      "video": {
+        "duration": 18.4,
+        "frames": 21
+      },
+      "visibility": [
+        {
+          "id": "02-ar",
+          "hide": {
+            "status": 0,
+            "seconds": 4.39926
+          },
+          "restore": {
+            "status": 0,
+            "seconds": 5.48011
+          },
+          "name": "Sage • silver leaf tips",
+          "layer": "a8f5059b-9906-4c39-9bd3-e50d036249fb",
+          "hidden": {
+            "changed": 20817,
+            "maximum": 130
+          },
+          "reopen": {
+            "changed": 0,
+            "maximum": 0
+          },
+          "restored": {
+            "changed": 0,
+            "maximum": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "03-pm",
+      "engine": "pm",
+      "round": 1,
+      "stages": [
+        {
+          "stage": 1,
+          "usd": 0.39256,
+          "time": 152.20409,
+          "source": 10146,
+          "sha": "32a22ec16f13119c29848d19cbe1d26fede1062ee1820f98aea24906c5cb8e15",
+          "ssim": 0.49614,
+          "deltaE": 9.0914,
+          "texture": 0.393,
+          "close": false,
+          "layers": 8,
+          "operations": 8903,
+          "revisions": 5,
+          "vectors": null,
+          "bytes": 7827456,
+          "changes": null
+        },
+        {
+          "stage": 2,
+          "usd": 0.853312,
+          "time": 288.01572,
+          "source": 19876,
+          "sha": "43bd5fcabfa415f4c313ea2b18f6bd9f071c0f481aa4d1ed6dcf5c83f1b244dd",
+          "ssim": 0.50603,
+          "deltaE": 8.9201,
+          "texture": 0.4943,
+          "close": false,
+          "layers": 8,
+          "operations": 23661,
+          "revisions": 10,
+          "vectors": null,
+          "bytes": 14848000,
+          "changes": {
+            "changed": 28.4422,
+            "bbox": [
+              0,
+              31,
+              1200,
+              604
+            ]
+          }
+        },
+        {
+          "stage": 3,
+          "usd": 1.348048,
+          "time": 411.93864,
+          "source": 29070,
+          "sha": "1fa865e80eb31648794ee2f772648c970b355edbcaec97fb7dd28f5316c781a7",
+          "ssim": 0.52388,
+          "deltaE": 8.0769,
+          "texture": 0.5831,
+          "close": false,
+          "layers": 11,
+          "operations": 53718,
+          "revisions": 15,
+          "vectors": null,
+          "bytes": 23904256,
+          "changes": {
+            "changed": 27.9041,
+            "bbox": [
+              0,
+              339,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 4,
+          "usd": 1.863992,
+          "time": 527.8924,
+          "source": 37245,
+          "sha": "158b8b7a213e3d747ba9bd815379cd636655772598b0ddcb90d1843505f757aa",
+          "ssim": 0.54682,
+          "deltaE": 7.9056,
+          "texture": 0.626,
+          "close": false,
+          "layers": 12,
+          "operations": 62719,
+          "revisions": 19,
+          "vectors": null,
+          "bytes": 25722880,
+          "changes": {
+            "changed": 11.7782,
+            "bbox": [
+              0,
+              341,
+              1200,
+              800
+            ]
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "time": 2.011943,
+          "stage": 1,
+          "status": 0,
+          "cpu": 2.78125,
+          "rss": 142.672,
+          "nSamples": 73,
+          "nGpu": 10,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.105114,
+          "draw": 0.651495,
+          "inspect": 0.407355,
+          "capture": 0.578745,
+          "render": 0.700333,
+          "frames": 4,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        },
+        {
+          "time": 2.75624,
+          "stage": 2,
+          "status": 0,
+          "cpu": 4.25,
+          "rss": 190.18,
+          "nSamples": 100,
+          "nGpu": 13,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.396142,
+          "draw": 0.805251,
+          "inspect": 0.40864,
+          "capture": 0.863808,
+          "render": 0.987752,
+          "frames": 5,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        },
+        {
+          "time": 4.034518,
+          "stage": 3,
+          "status": 0,
+          "cpu": 5.75,
+          "rss": 249.855,
+          "nSamples": 149,
+          "nGpu": 19,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.700162,
+          "draw": 1.318163,
+          "inspect": 0.596771,
+          "capture": 1.101701,
+          "render": 1.241473,
+          "frames": 5,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        },
+        {
+          "time": 2.966051,
+          "stage": 4,
+          "status": 0,
+          "cpu": 6.21875,
+          "rss": 273.367,
+          "nSamples": 107,
+          "nGpu": 14,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.130956,
+          "draw": 0.332965,
+          "inspect": 0.189127,
+          "capture": 1.046723,
+          "render": 1.130698,
+          "frames": 5,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        }
+      ],
+      "calls": [
+        {
+          "call": 1,
+          "stage": 1,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 150.192144,
+          "images": 1,
+          "usd": 0.39256,
+          "usage": {
+            "input_tokens": 23020,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5210,
+            "reasoning_output_tokens": 49
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 2,
+          "stage": 2,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 133.055396,
+          "images": 2,
+          "usd": 0.460752,
+          "usage": {
+            "input_tokens": 32059,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5107,
+            "reasoning_output_tokens": 35
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 3,
+          "stage": 3,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 119.888397,
+          "images": 2,
+          "usd": 0.494736,
+          "usage": {
+            "input_tokens": 36872,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4994,
+            "reasoning_output_tokens": 36
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 4,
+          "stage": 4,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 112.987715,
+          "images": 2,
+          "usd": 0.515944,
+          "usage": {
+            "input_tokens": 41768,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4545,
+            "reasoning_output_tokens": 98
+          },
+          "clientWarnings": 0
+        }
+      ],
+      "model": 516.123652,
+      "engineTime": 11.768752,
+      "time": 527.8924,
+      "wall": 602.27287,
+      "failedTime": 0,
+      "cpu": 19.0,
+      "capture": 3.590977,
+      "render": 4.060256,
+      "inspect": 1.601893,
+      "setup": 2.332374,
+      "draw": 3.107874,
+      "cli": 0,
+      "cliErrors": 0,
+      "cliSeconds": 0,
+      "frames": 19,
+      "nSamples": 429,
+      "nGpu": 56,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "rss": 273.367,
+      "usage": {
+        "input_tokens": 133719,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19856,
+        "reasoning_output_tokens": 218
+      },
+      "usd": 1.863992,
+      "firstClose": null,
+      "feedback": 3,
+      "uniqueFeedback": 3,
+      "requests": 4,
+      "errors": 0,
+      "submissions": 4,
+      "lookups": 0,
+      "retries": 0,
+      "warnings": 0,
+      "reopen": [
+        {
+          "status": 0,
+          "seconds": 2.1176,
+          "changed": 0,
+          "maximum": 0,
+          "mean": 0.0
+        }
+      ],
+      "judgment": {
+        "ratings": [
+          {
+            "panel": "panel-1",
+            "slot": "B",
+            "score": 8.8,
+            "composition": 9,
+            "color": 9,
+            "detail": 9,
+            "stroke": 8,
+            "expression": 9,
+            "evidence": "中央主峰沿岩面转折铺开的冷暖色块与亮白积雪呈现出明亮的晨光。",
+            "caveat": "右侧围栏的几根横杆衔接含糊，削弱了木架的结构感。"
+          },
+          {
+            "panel": "panel-2",
+            "slot": "A",
+            "score": 8.8,
+            "composition": 9,
+            "color": 9,
+            "detail": 9,
+            "stroke": 8,
+            "expression": 9,
+            "evidence": "左侧谷仓的暖褐木板与远山的冷蓝阴影相映，晨光下的空间层次鲜明。",
+            "caveat": "下缘草丛的浅色短笔触过于密集，叶片形态略显重复。"
+          },
+          {
+            "panel": "panel-3",
+            "slot": "C",
+            "score": 8.8,
+            "composition": 9,
+            "color": 9,
+            "detail": 8,
+            "stroke": 9,
+            "expression": 9,
+            "evidence": "主峰向阳面的暖灰色块与蓝紫阴影相接，呈现出清晨岩壁的明亮质感。",
+            "caveat": "右侧围栏的几根横杆在立柱旁突然中断，木架的连接关系略显含混。"
+          }
+        ],
+        "composition": 9,
+        "color": 9,
+        "detail": 8.6667,
+        "stroke": 8.3333,
+        "expression": 9,
+        "score": 8.8
+      },
+      "maskSha": "ae4387bd3b91d4a85a8e2d52561d83a43362cf3d4f8df3d1ea9d38daf2530242",
+      "video": {
+        "duration": 16.8,
+        "frames": 19
+      },
+      "visibility": [
+        {
+          "id": "03-pm",
+          "hide": {
+            "status": 0,
+            "seconds": 2.1692
+          },
+          "restore": {
+            "status": 0,
+            "seconds": 2.31212
+          },
+          "name": "Sage • light and shade",
+          "layer": "60cedcbb5dfa46ab8cbf7d1db0ddb1b9",
+          "hidden": {
+            "changed": 79163,
+            "maximum": 154
+          },
+          "reopen": {
+            "changed": 0,
+            "maximum": 0
+          },
+          "restored": {
+            "changed": 0,
+            "maximum": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "04-pm",
+      "engine": "pm",
+      "round": 2,
+      "stages": [
+        {
+          "stage": 1,
+          "usd": 0.448816,
+          "time": 167.20017,
+          "source": 12423,
+          "sha": "8dc1d52ef1897c82182bfc79e81e793b00e7e2edd264fc07bda57afaeb032afe",
+          "ssim": 0.56444,
+          "deltaE": 8.696,
+          "texture": 0.3784,
+          "close": false,
+          "layers": 8,
+          "operations": 5566,
+          "revisions": 6,
+          "vectors": null,
+          "bytes": 3379200,
+          "changes": null
+        },
+        {
+          "stage": 2,
+          "usd": 0.898856,
+          "time": 288.37712,
+          "source": 21884,
+          "sha": "df07cff47afc9a56e6667ea30efb12f0318e69a7b0628b9745ef94969060996e",
+          "ssim": 0.55492,
+          "deltaE": 8.5553,
+          "texture": 0.5234,
+          "close": false,
+          "layers": 8,
+          "operations": 15664,
+          "revisions": 10,
+          "vectors": null,
+          "bytes": 9150464,
+          "changes": {
+            "changed": 22.4755,
+            "bbox": [
+              0,
+              25,
+              1200,
+              574
+            ]
+          }
+        },
+        {
+          "stage": 3,
+          "usd": 1.411832,
+          "time": 420.3311,
+          "source": 32581,
+          "sha": "826c1d2c1a941f4fd4880f0624ce1267085b5333fcc5848c2d154bf9a63be5d7",
+          "ssim": 0.54962,
+          "deltaE": 8.0203,
+          "texture": 0.6282,
+          "close": false,
+          "layers": 12,
+          "operations": 38170,
+          "revisions": 15,
+          "vectors": null,
+          "bytes": 23015424,
+          "changes": {
+            "changed": 29.9519,
+            "bbox": [
+              0,
+              439,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 4,
+          "usd": 1.845256,
+          "time": 496.4093,
+          "source": 37796,
+          "sha": "4d9792b55e42c89dff019f08e281d2f709321849c7164ed6b5c5ba71c4e3f549",
+          "ssim": 0.56305,
+          "deltaE": 7.8611,
+          "texture": 0.6508,
+          "close": false,
+          "layers": 14,
+          "operations": 53972,
+          "revisions": 19,
+          "vectors": null,
+          "bytes": 29757440,
+          "changes": {
+            "changed": 14.4109,
+            "bbox": [
+              0,
+              279,
+              1200,
+              800
+            ]
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "time": 1.319002,
+          "stage": 1,
+          "status": 0,
+          "cpu": 1.703125,
+          "rss": 137.883,
+          "nSamples": 47,
+          "nGpu": 6,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.104273,
+          "draw": 0.360523,
+          "inspect": 0.196885,
+          "capture": 0.41409,
+          "render": 0.494349,
+          "frames": 5,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        },
+        {
+          "time": 2.073479,
+          "stage": 2,
+          "status": 0,
+          "cpu": 3.15625,
+          "rss": 165.895,
+          "nSamples": 75,
+          "nGpu": 10,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.269638,
+          "draw": 0.633325,
+          "inspect": 0.318415,
+          "capture": 0.622621,
+          "render": 0.695755,
+          "frames": 5,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        },
+        {
+          "time": 4.538131,
+          "stage": 3,
+          "status": 0,
+          "cpu": 6.671875,
+          "rss": 220.398,
+          "nSamples": 168,
+          "nGpu": 22,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.494419,
+          "draw": 1.43697,
+          "inspect": 0.783799,
+          "capture": 1.529525,
+          "render": 1.647601,
+          "frames": 6,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        },
+        {
+          "time": 4.1015,
+          "stage": 4,
+          "status": 0,
+          "cpu": 7.609375,
+          "rss": 265.07,
+          "nSamples": 151,
+          "nGpu": 20,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.101975,
+          "draw": 1.047283,
+          "inspect": 0.439622,
+          "capture": 1.19654,
+          "render": 1.320765,
+          "frames": 5,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        }
+      ],
+      "calls": [
+        {
+          "call": 1,
+          "stage": 1,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 165.88117,
+          "images": 1,
+          "usd": 0.448816,
+          "usage": {
+            "input_tokens": 25032,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 6214,
+            "reasoning_output_tokens": 51
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 2,
+          "stage": 2,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 119.103465,
+          "images": 2,
+          "usd": 0.45004,
+          "usage": {
+            "input_tokens": 33065,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4638,
+            "reasoning_output_tokens": 25
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 3,
+          "stage": 3,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 127.415852,
+          "images": 2,
+          "usd": 0.512976,
+          "usage": {
+            "input_tokens": 37417,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5341,
+            "reasoning_output_tokens": 29
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 4,
+          "stage": 4,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 71.976704,
+          "images": 2,
+          "usd": 0.433424,
+          "usage": {
+            "input_tokens": 40658,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2704,
+            "reasoning_output_tokens": 32
+          },
+          "clientWarnings": 0
+        }
+      ],
+      "model": 484.377191,
+      "engineTime": 12.032112,
+      "time": 496.4093,
+      "wall": 567.2883,
+      "failedTime": 0,
+      "cpu": 19.140625,
+      "capture": 3.762776,
+      "render": 4.15847,
+      "inspect": 1.738721,
+      "setup": 1.970305,
+      "draw": 3.478101,
+      "cli": 0,
+      "cliErrors": 0,
+      "cliSeconds": 0,
+      "frames": 21,
+      "nSamples": 441,
+      "nGpu": 58,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "rss": 265.07,
+      "usage": {
+        "input_tokens": 136172,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 18897,
+        "reasoning_output_tokens": 137
+      },
+      "usd": 1.845256,
+      "firstClose": null,
+      "feedback": 3,
+      "uniqueFeedback": 3,
+      "requests": 4,
+      "errors": 0,
+      "submissions": 4,
+      "lookups": 0,
+      "retries": 0,
+      "warnings": 0,
+      "reopen": [
+        {
+          "status": 0,
+          "seconds": 2.2395,
+          "changed": 0,
+          "maximum": 0,
+          "mean": 0.0
+        }
+      ],
+      "judgment": {
+        "ratings": [
+          {
+            "panel": "panel-1",
+            "slot": "A",
+            "score": 8.2,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 8,
+            "expression": 8,
+            "evidence": "主峰受光岩面的斜向色块与谷仓竖向木纹形成鲜明呼应。",
+            "caveat": "画面下缘的灰绿草丛笔触过于齐密，削弱了前景的空间起伏。"
+          },
+          {
+            "panel": "panel-2",
+            "slot": "C",
+            "score": 8.6,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 9,
+            "expression": 9,
+            "evidence": "主峰沿岩壁转折铺开的冷暖色块让雪峰显得峻拔有力。",
+            "caveat": "谷仓正面的浅色横缝过亮且规整，削弱了旧木的风化感。"
+          },
+          {
+            "panel": "panel-3",
+            "slot": "B",
+            "score": 8.4,
+            "composition": 9,
+            "color": 8,
+            "detail": 9,
+            "stroke": 8,
+            "expression": 8,
+            "evidence": "左侧屋顶的错落木瓦与墙面横木的明暗变化清晰地表现出晨光方向。",
+            "caveat": "主峰右侧雪谷的暗面被切成生硬的色块，岩壁转折略显突兀。"
+          }
+        ],
+        "composition": 9,
+        "color": 8,
+        "detail": 8.3333,
+        "stroke": 8.3333,
+        "expression": 8.3333,
+        "score": 8.4
+      },
+      "maskSha": "b269546359f4359ea4c2f350c6fcf7cf5578bdbf3e8cfd2a359230f32ae52de4",
+      "video": {
+        "duration": 18.4,
+        "frames": 21
+      },
+      "visibility": [
+        {
+          "id": "04-pm",
+          "hide": {
+            "status": 0,
+            "seconds": 2.25643
+          },
+          "restore": {
+            "status": 0,
+            "seconds": 2.40323
+          },
+          "name": "Sage | sunlit flowering tips",
+          "layer": "34a8dd0475554800b51555b4b780aab5",
+          "hidden": {
+            "changed": 76474,
+            "maximum": 147
+          },
+          "reopen": {
+            "changed": 0,
+            "maximum": 0
+          },
+          "restored": {
+            "changed": 0,
+            "maximum": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "05-kl",
+      "engine": "kl",
+      "round": 2,
+      "stages": [
+        {
+          "stage": 1,
+          "usd": 0.410152,
+          "time": 157.46414,
+          "source": 11548,
+          "sha": "2a34aad4c5a601593caa9a650d55bf23394abb420e059a5063eeb1e93c6a49d8",
+          "ssim": 0.54703,
+          "deltaE": 8.2322,
+          "texture": 0.435,
+          "close": false,
+          "layers": 10,
+          "operations": 4786,
+          "revisions": null,
+          "vectors": 95,
+          "bytes": 250696,
+          "changes": null
+        },
+        {
+          "stage": 2,
+          "usd": 0.850536,
+          "time": 279.54222,
+          "source": 20541,
+          "sha": "eb4bc63e5914199d2d24b65f74699048016f49b3803130876e3f6b47c598d508",
+          "ssim": 0.54496,
+          "deltaE": 8.14,
+          "texture": 0.4702,
+          "close": false,
+          "layers": 15,
+          "operations": 22251,
+          "revisions": null,
+          "vectors": 95,
+          "bytes": 866878,
+          "changes": {
+            "changed": 18.0566,
+            "bbox": [
+              0,
+              0,
+              1200,
+              525
+            ]
+          }
+        },
+        {
+          "stage": 3,
+          "usd": 1.337064,
+          "time": 431.08324,
+          "source": 30253,
+          "sha": "3fc5a859a0f18ad1a17e45d5ad497418237fef9d576964e849f863362ec7aeb3",
+          "ssim": 0.56287,
+          "deltaE": 7.63,
+          "texture": 0.5841,
+          "close": false,
+          "layers": 20,
+          "operations": 55815,
+          "revisions": null,
+          "vectors": 95,
+          "bytes": 2083335,
+          "changes": {
+            "changed": 32.6502,
+            "bbox": [
+              0,
+              339,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 4,
+          "usd": 1.834096,
+          "time": 546.37725,
+          "source": 37916,
+          "sha": "63493a4392b5a7d9467c1a4fcab4fbe718951eef29dd0f8df7d29393573d00b3",
+          "ssim": 0.58215,
+          "deltaE": 7.3321,
+          "texture": 0.6206,
+          "close": false,
+          "layers": 24,
+          "operations": 74105,
+          "revisions": null,
+          "vectors": 95,
+          "bytes": 2702969,
+          "changes": {
+            "changed": 12.0655,
+            "bbox": [
+              0,
+              177,
+              1200,
+              800
+            ]
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "time": 5.782242,
+          "stage": 1,
+          "status": 0,
+          "cpu": 3.140625,
+          "rss": 80.145,
+          "nSamples": 207,
+          "nGpu": 27,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.088274,
+          "draw": 4.55123,
+          "inspect": 0.100011,
+          "capture": 0.738519,
+          "render": 0.901558,
+          "frames": 5,
+          "cli": 43,
+          "cliErrors": 0,
+          "cliSeconds": 5.574739
+        },
+        {
+          "time": 11.80181,
+          "stage": 2,
+          "status": 0,
+          "cpu": 8.328125,
+          "rss": 104.074,
+          "nSamples": 413,
+          "nGpu": 55,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.108439,
+          "draw": 10.403697,
+          "inspect": 0.108296,
+          "capture": 0.855516,
+          "render": 1.04069,
+          "frames": 5,
+          "cli": 58,
+          "cliErrors": 0,
+          "cliSeconds": 11.223853
+        },
+        {
+          "time": 21.716251,
+          "stage": 3,
+          "status": 0,
+          "cpu": 16.0625,
+          "rss": 132.23,
+          "nSamples": 752,
+          "nGpu": 100,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.292164,
+          "draw": 19.677836,
+          "inspect": 0.169776,
+          "capture": 1.132329,
+          "render": 1.425364,
+          "frames": 5,
+          "cli": 94,
+          "cliErrors": 0,
+          "cliSeconds": 20.87364
+        },
+        {
+          "time": 13.016964,
+          "stage": 4,
+          "status": 0,
+          "cpu": 9.921875,
+          "rss": 151.906,
+          "nSamples": 449,
+          "nGpu": 61,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.461347,
+          "draw": 11.257164,
+          "inspect": 0.150005,
+          "capture": 0.754262,
+          "render": 1.028112,
+          "frames": 4,
+          "cli": 56,
+          "cliErrors": 0,
+          "cliSeconds": 12.199562
+        }
+      ],
+      "calls": [
+        {
+          "call": 1,
+          "stage": 1,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 151.681894,
+          "images": 1,
+          "usd": 0.410152,
+          "usage": {
+            "input_tokens": 25074,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5239,
+            "reasoning_output_tokens": 31
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 2,
+          "stage": 2,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 110.276276,
+          "images": 2,
+          "usd": 0.440384,
+          "usage": {
+            "input_tokens": 32273,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4555,
+            "reasoning_output_tokens": 37
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 3,
+          "stage": 3,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 129.824771,
+          "images": 2,
+          "usd": 0.486528,
+          "usage": {
+            "input_tokens": 34581,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5247,
+            "reasoning_output_tokens": 23
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 4,
+          "stage": 4,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 102.27704,
+          "images": 2,
+          "usd": 0.497032,
+          "usage": {
+            "input_tokens": 41554,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4115,
+            "reasoning_output_tokens": 48
+          },
+          "clientWarnings": 0
+        }
+      ],
+      "model": 494.059981,
+      "engineTime": 52.317267,
+      "time": 546.37725,
+      "wall": 720.20497,
+      "failedTime": 0,
+      "cpu": 37.453125,
+      "capture": 3.480626,
+      "render": 4.395724,
+      "inspect": 0.528088,
+      "setup": 0.950224,
+      "draw": 45.889927,
+      "cli": 251,
+      "cliErrors": 0,
+      "cliSeconds": 49.871794,
+      "frames": 19,
+      "nSamples": 1821,
+      "nGpu": 243,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "rss": 151.906,
+      "usage": {
+        "input_tokens": 133482,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19156,
+        "reasoning_output_tokens": 139
+      },
+      "usd": 1.834096,
+      "firstClose": null,
+      "feedback": 3,
+      "uniqueFeedback": 3,
+      "requests": 4,
+      "errors": 0,
+      "submissions": 4,
+      "lookups": 0,
+      "retries": 0,
+      "warnings": 0,
+      "reopen": [
+        {
+          "status": 0,
+          "seconds": 0.5828,
+          "changed": 0,
+          "maximum": 0,
+          "mean": 0.0
+        }
+      ],
+      "judgment": {
+        "ratings": [
+          {
+            "panel": "panel-1",
+            "slot": "C",
+            "score": 7.8,
+            "composition": 9,
+            "color": 8,
+            "detail": 7,
+            "stroke": 7,
+            "expression": 8,
+            "evidence": "主峰左侧的深蓝阴影与峰顶暖白积雪形成集中的晨光焦点。",
+            "caveat": "右侧围栏的横杆过于平直纤细，缺少旧木应有的厚度与明暗变化。"
+          },
+          {
+            "panel": "panel-2",
+            "slot": "B",
+            "score": 7.8,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 7,
+            "expression": 7,
+            "evidence": "主峰左侧的深蓝阴影与受光岩面拉开了山体的纵深。",
+            "caveat": "下缘草丛的细线过于均匀密集，缺少成簇的明暗变化。"
+          },
+          {
+            "panel": "panel-3",
+            "slot": "A",
+            "score": 7.6,
+            "composition": 9,
+            "color": 8,
+            "detail": 7,
+            "stroke": 7,
+            "expression": 7,
+            "evidence": "主峰下方的冷蓝山影与谷仓受光的暖褐木墙形成鲜明的远近层次。",
+            "caveat": "右侧围栏的横杆过于纤细平直，削弱了木料的厚度和重量感。"
+          }
+        ],
+        "composition": 9,
+        "color": 8,
+        "detail": 7.3333,
+        "stroke": 7,
+        "expression": 7.3333,
+        "score": 7.7333
+      },
+      "maskSha": "c40e517af48f4a43f2bf6bb1d7eb469c2fdf9c2d36995f68951f9329c4da4872",
+      "video": {
+        "duration": 16.8,
+        "frames": 19
+      },
+      "visibility": [
+        {
+          "id": "05-kl",
+          "hide": {
+            "status": 0,
+            "seconds": 1.42524
+          },
+          "restore": {
+            "status": 0,
+            "seconds": 1.64163
+          },
+          "name": "23 • Pools of shade and silver flowering tips",
+          "layer": "l142",
+          "hidden": {
+            "changed": 61547,
+            "maximum": 125
+          },
+          "reopen": {
+            "changed": 0,
+            "maximum": 0
+          },
+          "restored": {
+            "changed": 0,
+            "maximum": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "06-ar",
+      "engine": "ar",
+      "round": 2,
+      "stages": [
+        {
+          "stage": 1,
+          "usd": 0.430824,
+          "time": 165.27189,
+          "source": 11191,
+          "sha": "e77aa5ae4fa8653240f8555ba380ac62edb77f56291b22404d97ac8e863f7f61",
+          "ssim": 0.48762,
+          "deltaE": 9.3123,
+          "texture": 0.9498,
+          "close": false,
+          "layers": 6,
+          "operations": 6551,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 1048755,
+          "changes": null
+        },
+        {
+          "stage": 2,
+          "usd": 0.919304,
+          "time": 354.14314,
+          "source": 22182,
+          "sha": "960ee72a8c9fa1f6099e3b44d79feca11797942f51ca59d8160714bd82f28b19",
+          "ssim": 0.48558,
+          "deltaE": 8.8322,
+          "texture": 0.5522,
+          "close": false,
+          "layers": 6,
+          "operations": 30228,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 4303238,
+          "changes": {
+            "changed": 52.8041,
+            "bbox": [
+              0,
+              165,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 3,
+          "usd": 1.433312,
+          "time": 539.20755,
+          "source": 32299,
+          "sha": "f0b54d411887baea7543d233806d74d0e92451e3ce01247af14f5c221126b6f8",
+          "ssim": 0.46761,
+          "deltaE": 8.6674,
+          "texture": 0.7113,
+          "close": false,
+          "layers": 7,
+          "operations": 42813,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 5972886,
+          "changes": {
+            "changed": 20.9997,
+            "bbox": [
+              0,
+              321,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 4,
+          "usd": 1.89148,
+          "time": 652.59888,
+          "source": 37756,
+          "sha": "f6008fb197532ab8fed1381ab0bbbd9dc1e4ab75266a76d45a1e7abaf5c894c6",
+          "ssim": 0.48686,
+          "deltaE": 8.5247,
+          "texture": 0.7168,
+          "close": false,
+          "layers": 9,
+          "operations": 51245,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 7105381,
+          "changes": {
+            "changed": 12.3221,
+            "bbox": [
+              0,
+              269,
+              1200,
+              800
+            ]
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "time": 8.672243,
+          "stage": 1,
+          "status": 0,
+          "cpu": 6.984375,
+          "rss": 365.113,
+          "nSamples": 292,
+          "nGpu": 41,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.203515,
+          "draw": 5.068859,
+          "inspect": 0.145094,
+          "capture": 1.628059,
+          "render": 2.088917,
+          "frames": 6,
+          "cli": 20,
+          "cliErrors": 0,
+          "cliSeconds": 7.325844
+        },
+        {
+          "time": 45.053336,
+          "stage": 2,
+          "status": 0,
+          "cpu": 40.125,
+          "rss": 538.211,
+          "nSamples": 1509,
+          "nGpu": 215,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.481896,
+          "draw": 37.671996,
+          "inspect": 0.286558,
+          "capture": 4.359758,
+          "render": 5.45092,
+          "frames": 6,
+          "cli": 15,
+          "cliErrors": 0,
+          "cliSeconds": 43.456422
+        },
+        {
+          "time": 39.195179,
+          "stage": 3,
+          "status": 0,
+          "cpu": 36.140625,
+          "rss": 614.074,
+          "nSamples": 1311,
+          "nGpu": 184,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.981312,
+          "draw": 29.651063,
+          "inspect": 0.355729,
+          "capture": 5.773013,
+          "render": 7.041687,
+          "frames": 6,
+          "cli": 17,
+          "cliErrors": 0,
+          "cliSeconds": 37.781794
+        },
+        {
+          "time": 36.092087,
+          "stage": 4,
+          "status": 0,
+          "cpu": 35.171875,
+          "rss": 799.301,
+          "nSamples": 1176,
+          "nGpu": 169,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 2.332037,
+          "draw": 27.6286,
+          "inspect": 0.391787,
+          "capture": 4.139436,
+          "render": 5.560541,
+          "frames": 4,
+          "cli": 15,
+          "cliErrors": 0,
+          "cliSeconds": 34.741207
+        }
+      ],
+      "calls": [
+        {
+          "call": 1,
+          "stage": 1,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 156.599648,
+          "images": 1,
+          "usd": 0.430824,
+          "usage": {
+            "input_tokens": 24958,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5779,
+            "reasoning_output_tokens": 55
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 2,
+          "stage": 2,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 143.817913,
+          "images": 2,
+          "usd": 0.48848,
+          "usage": {
+            "input_tokens": 32105,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5791,
+            "reasoning_output_tokens": 113
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 3,
+          "stage": 3,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 145.869233,
+          "images": 2,
+          "usd": 0.514008,
+          "usage": {
+            "input_tokens": 37571,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5336,
+            "reasoning_output_tokens": 38
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 4,
+          "stage": 4,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 77.299239,
+          "images": 2,
+          "usd": 0.458168,
+          "usage": {
+            "input_tokens": 42681,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2918,
+            "reasoning_output_tokens": 41
+          },
+          "clientWarnings": 0
+        }
+      ],
+      "model": 523.586033,
+      "engineTime": 129.012845,
+      "time": 652.59888,
+      "wall": 722.37228,
+      "failedTime": 0,
+      "cpu": 118.421875,
+      "capture": 15.900266,
+      "render": 20.142065,
+      "inspect": 1.179168,
+      "setup": 6.99876,
+      "draw": 100.020518,
+      "cli": 67,
+      "cliErrors": 0,
+      "cliSeconds": 123.305267,
+      "frames": 22,
+      "nSamples": 4288,
+      "nGpu": 609,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "rss": 799.301,
+      "usage": {
+        "input_tokens": 137315,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19824,
+        "reasoning_output_tokens": 247
+      },
+      "usd": 1.89148,
+      "firstClose": null,
+      "feedback": 3,
+      "uniqueFeedback": 3,
+      "requests": 4,
+      "errors": 0,
+      "submissions": 4,
+      "lookups": 0,
+      "retries": 0,
+      "warnings": 0,
+      "reopen": [
+        {
+          "status": 0,
+          "seconds": 4.3806,
+          "changed": 0,
+          "maximum": 0,
+          "mean": 0.0
+        }
+      ],
+      "judgment": {
+        "ratings": [
+          {
+            "panel": "panel-1",
+            "slot": "B",
+            "score": 8.2,
+            "composition": 9,
+            "color": 8,
+            "detail": 9,
+            "stroke": 7,
+            "expression": 8,
+            "evidence": "左侧谷仓的木板明暗与前方围栏的交叠关系清晰可信。",
+            "caveat": "山腰密集的圆短笔触趋于雷同，削弱了岩壁与林地的材质区别。"
+          },
+          {
+            "panel": "panel-2",
+            "slot": "A",
+            "score": 8.4,
+            "composition": 9,
+            "color": 8,
+            "detail": 9,
+            "stroke": 8,
+            "expression": 8,
+            "evidence": "左侧谷仓的竖板、横木与屋瓦各有清晰的纹理走向。",
+            "caveat": "左上方云层边缘过于模糊，削弱了晨光的通透感。"
+          },
+          {
+            "panel": "panel-3",
+            "slot": "C",
+            "score": 8.2,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 8,
+            "expression": 8,
+            "evidence": "主峰两侧的笔触顺着岩壁起伏铺开，雪沟与背光山面的衔接自然。",
+            "caveat": "前景草地上密布的浅黄短笔触较为均匀，削弱了草丛之间的疏密变化。"
+          }
+        ],
+        "composition": 9,
+        "color": 8,
+        "detail": 8.6667,
+        "stroke": 7.6667,
+        "expression": 8,
+        "score": 8.2667
+      },
+      "maskSha": "7e86e086bf1301bb92b552ae9eedc65141f3ea16dfd7275208f7739676d967c1",
+      "video": {
+        "duration": 19.2,
+        "frames": 22
+      },
+      "visibility": [
+        {
+          "id": "06-ar",
+          "hide": {
+            "status": 0,
+            "seconds": 5.39986
+          },
+          "restore": {
+            "status": 0,
+            "seconds": 6.70478
+          },
+          "name": "Sage • last light",
+          "layer": "b99b3bbe-6bc8-4b58-8758-058501e992c0",
+          "hidden": {
+            "changed": 68641,
+            "maximum": 161
+          },
+          "reopen": {
+            "changed": 0,
+            "maximum": 0
+          },
+          "restored": {
+            "changed": 0,
+            "maximum": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "07-ar",
+      "engine": "ar",
+      "round": 3,
+      "stages": [
+        {
+          "stage": 1,
+          "usd": 0.405488,
+          "time": 164.82658,
+          "source": 11145,
+          "sha": "9011c1c9eab4ee3a0ce8b42694bccbbebbc711b7a1ff430d6518b7b8e570b25e",
+          "ssim": 0.49358,
+          "deltaE": 8.7715,
+          "texture": 0.5428,
+          "close": false,
+          "layers": 6,
+          "operations": 9447,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 948578,
+          "changes": null
+        },
+        {
+          "stage": 2,
+          "usd": 0.849944,
+          "time": 309.19283,
+          "source": 20367,
+          "sha": "24061fe3e99d0b649f19f3e2668d5d110c68e5609738d07f5c443da664e6090b",
+          "ssim": 0.50328,
+          "deltaE": 8.4816,
+          "texture": 0.6828,
+          "close": false,
+          "layers": 6,
+          "operations": 22268,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 2256757,
+          "changes": {
+            "changed": 17.9095,
+            "bbox": [
+              0,
+              166,
+              1200,
+              577
+            ]
+          }
+        },
+        {
+          "stage": 3,
+          "usd": 1.328376,
+          "time": 466.65743,
+          "source": 29435,
+          "sha": "333c8c465dc5877887dc9dff4ec60b30b69e6dfad4ffad6f86d350b1411219a3",
+          "ssim": 0.5496,
+          "deltaE": 8.007,
+          "texture": 0.7779,
+          "close": false,
+          "layers": 7,
+          "operations": 42082,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 4638661,
+          "changes": {
+            "changed": 35.0698,
+            "bbox": [
+              0,
+              345,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 4,
+          "usd": 1.703787,
+          "time": 629.88113,
+          "source": 36633,
+          "sha": "c323177e039d7a299e6bb5ad8be4978896bdc9d0fc1ffbb9937242e9728d5826",
+          "ssim": 0.54438,
+          "deltaE": 7.8772,
+          "texture": 0.7578,
+          "close": false,
+          "layers": 7,
+          "operations": 62216,
+          "revisions": null,
+          "vectors": null,
+          "bytes": 7058485,
+          "changes": {
+            "changed": 19.724,
+            "bbox": [
+              0,
+              176,
+              1200,
+              800
+            ]
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "time": 8.929718,
+          "stage": 1,
+          "status": 0,
+          "cpu": 6.96875,
+          "rss": 368.105,
+          "nSamples": 310,
+          "nGpu": 42,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.207201,
+          "draw": 5.860955,
+          "inspect": 0.134213,
+          "capture": 1.121119,
+          "render": 1.576061,
+          "frames": 5,
+          "cli": 19,
+          "cliErrors": 0,
+          "cliSeconds": 7.617681
+        },
+        {
+          "time": 19.993581,
+          "stage": 2,
+          "status": 0,
+          "cpu": 17.546875,
+          "rss": 496.762,
+          "nSamples": 673,
+          "nGpu": 94,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.498852,
+          "draw": 15.067971,
+          "inspect": 0.191406,
+          "capture": 2.356579,
+          "render": 3.061622,
+          "frames": 5,
+          "cli": 14,
+          "cliErrors": 0,
+          "cliSeconds": 18.596602
+        },
+        {
+          "time": 43.334844,
+          "stage": 3,
+          "status": 0,
+          "cpu": 40.03125,
+          "rss": 597.637,
+          "nSamples": 1446,
+          "nGpu": 204,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.760121,
+          "draw": 36.400669,
+          "inspect": 0.337748,
+          "capture": 3.512454,
+          "render": 4.67053,
+          "frames": 5,
+          "cli": 17,
+          "cliErrors": 0,
+          "cliSeconds": 41.894095
+        },
+        {
+          "time": 66.616777,
+          "stage": 4,
+          "status": 0,
+          "cpu": 65.9375,
+          "rss": 820.84,
+          "nSamples": 2174,
+          "nGpu": 313,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 2.351979,
+          "draw": 56.652376,
+          "inspect": 0.432049,
+          "capture": 5.556933,
+          "render": 7.013707,
+          "frames": 5,
+          "cli": 16,
+          "cliErrors": 0,
+          "cliSeconds": 65.147152
+        }
+      ],
+      "calls": [
+        {
+          "call": 1,
+          "stage": 1,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 155.896864,
+          "images": 1,
+          "usd": 0.405488,
+          "usage": {
+            "input_tokens": 22946,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5548,
+            "reasoning_output_tokens": 53
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 2,
+          "stage": 2,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 124.372666,
+          "images": 2,
+          "usd": 0.444456,
+          "usage": {
+            "input_tokens": 31852,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4741,
+            "reasoning_output_tokens": 36
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 3,
+          "stage": 3,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 114.129761,
+          "images": 2,
+          "usd": 0.478432,
+          "usage": {
+            "input_tokens": 36344,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4692,
+            "reasoning_output_tokens": 43
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 4,
+          "stage": 4,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 96.606921,
+          "images": 2,
+          "usd": 0.3754112,
+          "usage": {
+            "input_tokens": 40788,
+            "cached_input_tokens": 12928,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3684,
+            "reasoning_output_tokens": 90
+          },
+          "clientWarnings": 0
+        }
+      ],
+      "model": 491.006212,
+      "engineTime": 138.87492,
+      "time": 629.88113,
+      "wall": 786.55656,
+      "failedTime": 0,
+      "cpu": 130.484375,
+      "capture": 12.547085,
+      "render": 16.32192,
+      "inspect": 1.095416,
+      "setup": 6.818153,
+      "draw": 113.981971,
+      "cli": 66,
+      "cliErrors": 0,
+      "cliSeconds": 133.25553,
+      "frames": 20,
+      "nSamples": 4603,
+      "nGpu": 653,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "rss": 820.84,
+      "usage": {
+        "input_tokens": 131930,
+        "cached_input_tokens": 12928,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 18665,
+        "reasoning_output_tokens": 222
+      },
+      "usd": 1.703787,
+      "firstClose": null,
+      "feedback": 3,
+      "uniqueFeedback": 3,
+      "requests": 4,
+      "errors": 0,
+      "submissions": 4,
+      "lookups": 0,
+      "retries": 0,
+      "warnings": 0,
+      "reopen": [
+        {
+          "status": 0,
+          "seconds": 4.7815,
+          "changed": 0,
+          "maximum": 0,
+          "mean": 0.0
+        }
+      ],
+      "judgment": {
+        "ratings": [
+          {
+            "panel": "panel-1",
+            "slot": "B",
+            "score": 7.8,
+            "composition": 8,
+            "color": 8,
+            "detail": 8,
+            "stroke": 7,
+            "expression": 8,
+            "evidence": "主峰向下延伸的冷蓝阴影与暖白雪面形成鲜明的晨光效果。",
+            "caveat": "山腰林带的圆斑笔触较为雷同，削弱了坡面的纵深。"
+          },
+          {
+            "panel": "panel-2",
+            "slot": "A",
+            "score": 7.6,
+            "composition": 9,
+            "color": 7,
+            "detail": 8,
+            "stroke": 7,
+            "expression": 7,
+            "evidence": "左侧谷仓的屋脊与右侧主峰形成呼应，围栏自然串联两处空间。",
+            "caveat": "中景山坡的圆斑笔触较为重复，削弱了山体的纵深感。"
+          },
+          {
+            "panel": "panel-3",
+            "slot": "C",
+            "score": 8,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 7,
+            "expression": 8,
+            "evidence": "主峰下方明暗交错的宽笔触塑造出山体向谷底延伸的纵深。",
+            "caveat": "谷仓右侧屋檐的黑色轮廓过重，削弱了晨光下木材的质感。"
+          }
+        ],
+        "composition": 8.6667,
+        "color": 7.6667,
+        "detail": 8,
+        "stroke": 7,
+        "expression": 7.6667,
+        "score": 7.8
+      },
+      "maskSha": "9d5a2b14e98fe85131e00929406e4fc32a7c2899f636320e70351b1ab32335b3",
+      "video": {
+        "duration": 17.6,
+        "frames": 20
+      },
+      "visibility": [
+        {
+          "id": "07-ar",
+          "hide": {
+            "status": 0,
+            "seconds": 4.79633
+          },
+          "restore": {
+            "status": 0,
+            "seconds": 6.35416
+          },
+          "name": "Silver sage and seed heads",
+          "layer": "ab09a761-6304-4a34-bdf3-b19cb57e5311",
+          "hidden": {
+            "changed": 138974,
+            "maximum": 145
+          },
+          "reopen": {
+            "changed": 0,
+            "maximum": 0
+          },
+          "restored": {
+            "changed": 0,
+            "maximum": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "08-pm",
+      "engine": "pm",
+      "round": 3,
+      "stages": [
+        {
+          "stage": 1,
+          "usd": 0.421576,
+          "time": 151.28035,
+          "source": 11443,
+          "sha": "77d50484eba80939464682c28e458b41a8f96456393468dc6203eb38a8798d22",
+          "ssim": 0.52561,
+          "deltaE": 8.6857,
+          "texture": 0.3642,
+          "close": false,
+          "layers": 8,
+          "operations": 8849,
+          "revisions": 6,
+          "vectors": null,
+          "bytes": 5369856,
+          "changes": null
+        },
+        {
+          "stage": 2,
+          "usd": 0.757451,
+          "time": 279.45251,
+          "source": 21460,
+          "sha": "bd11721046f8a154b8f6001195516c9e53bd8d65b2104f209d2f4ea597ec5ccf",
+          "ssim": 0.52652,
+          "deltaE": 8.4698,
+          "texture": 0.4855,
+          "close": false,
+          "layers": 8,
+          "operations": 20617,
+          "revisions": 10,
+          "vectors": null,
+          "bytes": 11214848,
+          "changes": {
+            "changed": 16.4204,
+            "bbox": [
+              0,
+              173,
+              1200,
+              568
+            ]
+          }
+        },
+        {
+          "stage": 3,
+          "usd": 1.260499,
+          "time": 405.77187,
+          "source": 32307,
+          "sha": "d6218c46bf6ad27f92b42fec0323b1db98ba215ead608597f86917e964d0aeca",
+          "ssim": 0.52869,
+          "deltaE": 8.5262,
+          "texture": 0.5526,
+          "close": false,
+          "layers": 10,
+          "operations": 46956,
+          "revisions": 15,
+          "vectors": null,
+          "bytes": 26886144,
+          "changes": {
+            "changed": 36.3266,
+            "bbox": [
+              0,
+              28,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 4,
+          "usd": 1.713475,
+          "time": 494.05113,
+          "source": 39165,
+          "sha": "4589de3facf97c2a3afbec926a9cb2a0bda0625c1da8476019111a7ced73b010",
+          "ssim": 0.53493,
+          "deltaE": 8.3436,
+          "texture": 0.605,
+          "close": false,
+          "layers": 12,
+          "operations": 82199,
+          "revisions": 20,
+          "vectors": null,
+          "bytes": 46931968,
+          "changes": {
+            "changed": 16.2901,
+            "bbox": [
+              0,
+              179,
+              1200,
+              800
+            ]
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "time": 2.041966,
+          "stage": 1,
+          "status": 0,
+          "cpu": 3.296875,
+          "rss": 145.031,
+          "nSamples": 75,
+          "nGpu": 10,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.14661,
+          "draw": 0.576433,
+          "inspect": 0.315872,
+          "capture": 0.745549,
+          "render": 0.857315,
+          "frames": 5,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        },
+        {
+          "time": 2.465204,
+          "stage": 2,
+          "status": 0,
+          "cpu": 4.875,
+          "rss": 180.273,
+          "nSamples": 91,
+          "nGpu": 12,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.372575,
+          "draw": 0.721723,
+          "inspect": 0.375283,
+          "capture": 0.721314,
+          "render": 0.852287,
+          "frames": 4,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        },
+        {
+          "time": 5.854009,
+          "stage": 3,
+          "status": 0,
+          "cpu": 8.609375,
+          "rss": 225.492,
+          "nSamples": 205,
+          "nGpu": 28,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.692137,
+          "draw": 1.813155,
+          "inspect": 1.163358,
+          "capture": 1.854788,
+          "render": 2.016517,
+          "frames": 5,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        },
+        {
+          "time": 7.585818,
+          "stage": 4,
+          "status": 0,
+          "cpu": 11.015625,
+          "rss": 295.836,
+          "nSamples": 278,
+          "nGpu": 36,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 1.545939,
+          "draw": 2.308646,
+          "inspect": 1.509152,
+          "capture": 1.897174,
+          "render": 2.043056,
+          "frames": 5,
+          "cli": 0,
+          "cliErrors": 0,
+          "cliSeconds": 0
+        }
+      ],
+      "calls": [
+        {
+          "call": 1,
+          "stage": 1,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 149.238383,
+          "images": 1,
+          "usd": 0.421576,
+          "usage": {
+            "input_tokens": 25032,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5533,
+            "reasoning_output_tokens": 23
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 2,
+          "stage": 2,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 125.706958,
+          "images": 2,
+          "usd": 0.3358752,
+          "usage": {
+            "input_tokens": 30361,
+            "cached_input_tokens": 12928,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4781,
+            "reasoning_output_tokens": 23
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 3,
+          "stage": 3,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 120.465349,
+          "images": 2,
+          "usd": 0.503048,
+          "usage": {
+            "input_tokens": 36871,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5202,
+            "reasoning_output_tokens": 22
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 4,
+          "stage": 4,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 80.693439,
+          "images": 2,
+          "usd": 0.452976,
+          "usage": {
+            "input_tokens": 39947,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3335,
+            "reasoning_output_tokens": 29
+          },
+          "clientWarnings": 0
+        }
+      ],
+      "model": 476.104129,
+      "engineTime": 17.946997,
+      "time": 494.05113,
+      "wall": 583.14086,
+      "failedTime": 0,
+      "cpu": 27.796875,
+      "capture": 5.218825,
+      "render": 5.769175,
+      "inspect": 3.363665,
+      "setup": 2.757261,
+      "draw": 5.419957,
+      "cli": 0,
+      "cliErrors": 0,
+      "cliSeconds": 0,
+      "frames": 19,
+      "nSamples": 649,
+      "nGpu": 86,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "rss": 295.836,
+      "usage": {
+        "input_tokens": 132211,
+        "cached_input_tokens": 12928,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 18851,
+        "reasoning_output_tokens": 97
+      },
+      "usd": 1.713475,
+      "firstClose": null,
+      "feedback": 3,
+      "uniqueFeedback": 3,
+      "requests": 4,
+      "errors": 0,
+      "submissions": 4,
+      "lookups": 0,
+      "retries": 0,
+      "warnings": 0,
+      "reopen": [
+        {
+          "status": 0,
+          "seconds": 4.6378,
+          "changed": 0,
+          "maximum": 0,
+          "mean": 0.0
+        }
+      ],
+      "judgment": {
+        "ratings": [
+          {
+            "panel": "panel-1",
+            "slot": "C",
+            "score": 8.6,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 9,
+            "expression": 9,
+            "evidence": "中央主峰的斜向笔触顺着岩壁转折展开，雪脊与暗面衔接有力。",
+            "caveat": "左侧谷仓下半段屋瓦排列过于规整，略失风化的质感。"
+          },
+          {
+            "panel": "panel-2",
+            "slot": "B",
+            "score": 8.2,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 8,
+            "expression": 8,
+            "evidence": "主峰的冷灰色岩面衬托出明亮雪线，与谷仓受光面的暖褐色相映成趣。",
+            "caveat": "左侧屋顶下半部的瓦片排列过于规整，少了风化木瓦的质感。"
+          },
+          {
+            "panel": "panel-3",
+            "slot": "A",
+            "score": 8.2,
+            "composition": 9,
+            "color": 8,
+            "detail": 8,
+            "stroke": 8,
+            "expression": 8,
+            "evidence": "主峰冷灰色的斜向笔触与谷仓暖褐色的竖向木纹形成鲜明呼应。",
+            "caveat": "山脚大片深蓝色压低了晨光中的空气感。"
+          }
+        ],
+        "composition": 9,
+        "color": 8,
+        "detail": 8,
+        "stroke": 8.3333,
+        "expression": 8.3333,
+        "score": 8.3333
+      },
+      "maskSha": "5b0a02e8e7dc7b6bc6db7107c6ddc25527d8e41cda0834bd7c7a869fe8ff91f7",
+      "video": {
+        "duration": 16.8,
+        "frames": 19
+      },
+      "visibility": [
+        {
+          "id": "08-pm",
+          "hide": {
+            "status": 0,
+            "seconds": 3.98079
+          },
+          "restore": {
+            "status": 0,
+            "seconds": 4.76329
+          },
+          "name": "Revision | silver sage leaves",
+          "layer": "b413e22299674e4b92cc939bc59c1c4b",
+          "hidden": {
+            "changed": 128734,
+            "maximum": 131
+          },
+          "reopen": {
+            "changed": 0,
+            "maximum": 0
+          },
+          "restored": {
+            "changed": 0,
+            "maximum": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "09-kl",
+      "engine": "kl",
+      "round": 3,
+      "stages": [
+        {
+          "stage": 1,
+          "usd": 0.386912,
+          "time": 133.83969,
+          "source": 10034,
+          "sha": "c44675f63c3acbf7ff79dbeaee5f8a44388b3ab34854597b0713d374931c88e1",
+          "ssim": 0.51387,
+          "deltaE": 10.0634,
+          "texture": 0.3913,
+          "close": false,
+          "layers": 8,
+          "operations": 3966,
+          "revisions": null,
+          "vectors": 72,
+          "bytes": 181471,
+          "changes": null
+        },
+        {
+          "stage": 2,
+          "usd": 0.796192,
+          "time": 257.34281,
+          "source": 18402,
+          "sha": "3cab93b91589475dd4ca306415851d84a73c568515034f879b225ba24ed6738e",
+          "ssim": 0.51376,
+          "deltaE": 9.7313,
+          "texture": 0.4475,
+          "close": false,
+          "layers": 12,
+          "operations": 15445,
+          "revisions": null,
+          "vectors": 72,
+          "bytes": 520636,
+          "changes": {
+            "changed": 10.4642,
+            "bbox": [
+              0,
+              174,
+              1200,
+              522
+            ]
+          }
+        },
+        {
+          "stage": 3,
+          "usd": 1.27364,
+          "time": 399.81108,
+          "source": 27898,
+          "sha": "2e49e0f33b483afb4cbf58f55c339171ed9c0709d6b08f00d70e4d9666b30fd2",
+          "ssim": 0.50773,
+          "deltaE": 8.5524,
+          "texture": 0.7692,
+          "close": false,
+          "layers": 17,
+          "operations": 43442,
+          "revisions": null,
+          "vectors": 72,
+          "bytes": 1389402,
+          "changes": {
+            "changed": 34.2886,
+            "bbox": [
+              0,
+              338,
+              1200,
+              800
+            ]
+          }
+        },
+        {
+          "stage": 4,
+          "usd": 1.741896,
+          "time": 518.84808,
+          "source": 36011,
+          "sha": "ab565d27db3efcb99527756b4119dc56df160d603f520fc7acc909d90ec89adb",
+          "ssim": 0.52277,
+          "deltaE": 8.3294,
+          "texture": 0.8182,
+          "close": false,
+          "layers": 22,
+          "operations": 54472,
+          "revisions": null,
+          "vectors": 72,
+          "bytes": 1689927,
+          "changes": {
+            "changed": 12.0647,
+            "bbox": [
+              0,
+              0,
+              1200,
+              800
+            ]
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "time": 4.906776,
+          "stage": 1,
+          "status": 0,
+          "cpu": 3.5625,
+          "rss": 75.289,
+          "nSamples": 173,
+          "nGpu": 23,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.111885,
+          "draw": 3.600316,
+          "inspect": 0.104284,
+          "capture": 0.737772,
+          "render": 0.942639,
+          "frames": 4,
+          "cli": 34,
+          "cliErrors": 0,
+          "cliSeconds": 4.698275
+        },
+        {
+          "time": 7.595122,
+          "stage": 2,
+          "status": 0,
+          "cpu": 5.078125,
+          "rss": 95.832,
+          "nSamples": 270,
+          "nGpu": 36,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.083368,
+          "draw": 6.367149,
+          "inspect": 0.124326,
+          "capture": 0.703966,
+          "render": 0.888211,
+          "frames": 4,
+          "cli": 38,
+          "cliErrors": 0,
+          "cliSeconds": 7.22699
+        },
+        {
+          "time": 18.708496,
+          "stage": 3,
+          "status": 0,
+          "cpu": 13.984375,
+          "rss": 129.547,
+          "nSamples": 576,
+          "nGpu": 86,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.206027,
+          "draw": 16.537746,
+          "inspect": 0.139028,
+          "capture": 1.144572,
+          "render": 1.687412,
+          "frames": 5,
+          "cli": 78,
+          "cliErrors": 0,
+          "cliSeconds": 18.054377
+        },
+        {
+          "time": 9.187954,
+          "stage": 4,
+          "status": 0,
+          "cpu": 7.03125,
+          "rss": 145.012,
+          "nSamples": 313,
+          "nGpu": 43,
+          "gpu": null,
+          "vram": null,
+          "shared": null,
+          "setup": 0.434398,
+          "draw": 7.388289,
+          "inspect": 0.14218,
+          "capture": 0.830766,
+          "render": 1.088498,
+          "frames": 4,
+          "cli": 41,
+          "cliErrors": 0,
+          "cliSeconds": 8.485529
+        }
+      ],
+      "calls": [
+        {
+          "call": 1,
+          "stage": 1,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 128.932913,
+          "images": 1,
+          "usd": 0.386912,
+          "usage": {
+            "input_tokens": 25074,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4658,
+            "reasoning_output_tokens": 35
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 2,
+          "stage": 2,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 115.908,
+          "images": 2,
+          "usd": 0.40928,
+          "usage": {
+            "input_tokens": 29640,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4304,
+            "reasoning_output_tokens": 63
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 3,
+          "stage": 3,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 123.759772,
+          "images": 2,
+          "usd": 0.477448,
+          "usage": {
+            "input_tokens": 35626,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4811,
+            "reasoning_output_tokens": 19
+          },
+          "clientWarnings": 0
+        },
+        {
+          "call": 4,
+          "stage": 4,
+          "ok": true,
+          "lookup": false,
+          "tool": true,
+          "error": false,
+          "status": 0,
+          "model": 109.84905,
+          "images": 2,
+          "usd": 0.468256,
+          "usage": {
+            "input_tokens": 38162,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 4074,
+            "reasoning_output_tokens": 79
+          },
+          "clientWarnings": 0
+        }
+      ],
+      "model": 478.449735,
+      "engineTime": 40.398348,
+      "time": 518.84808,
+      "wall": 572.0124,
+      "failedTime": 0,
+      "cpu": 29.65625,
+      "capture": 3.417076,
+      "render": 4.60676,
+      "inspect": 0.509818,
+      "setup": 0.835678,
+      "draw": 33.8935,
+      "cli": 191,
+      "cliErrors": 0,
+      "cliSeconds": 38.465171,
+      "frames": 17,
+      "nSamples": 1332,
+      "nGpu": 188,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "rss": 145.012,
+      "usage": {
+        "input_tokens": 128502,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 17847,
+        "reasoning_output_tokens": 196
+      },
+      "usd": 1.741896,
+      "firstClose": null,
+      "feedback": 3,
+      "uniqueFeedback": 3,
+      "requests": 4,
+      "errors": 0,
+      "submissions": 4,
+      "lookups": 0,
+      "retries": 0,
+      "warnings": 0,
+      "reopen": [
+        {
+          "status": 0,
+          "seconds": 0.7598,
+          "changed": 0,
+          "maximum": 0,
+          "mean": 0.0
+        }
+      ],
+      "judgment": {
+        "ratings": [
+          {
+            "panel": "panel-1",
+            "slot": "A",
+            "score": 8,
+            "composition": 9,
+            "color": 8,
+            "detail": 9,
+            "stroke": 7,
+            "expression": 7,
+            "evidence": "左侧谷仓的木板接缝与屋瓦层叠清晰，准确传达了旧木结构。",
+            "caveat": "下缘草丛的长直笔触反复平行排列，显得有些僵硬。"
+          },
+          {
+            "panel": "panel-2",
+            "slot": "C",
+            "score": 8.4,
+            "composition": 9,
+            "color": 8,
+            "detail": 9,
+            "stroke": 8,
+            "expression": 8,
+            "evidence": "谷仓正面的横木接缝与山墙竖板纹理清晰，准确表现了木材的结构和受光。",
+            "caveat": "右下角草丛的浅色长笔触粗细过于一致，略显生硬。"
+          },
+          {
+            "panel": "panel-3",
+            "slot": "B",
+            "score": 8.2,
+            "composition": 9,
+            "color": 8,
+            "detail": 9,
+            "stroke": 7,
+            "expression": 8,
+            "evidence": "谷仓墙角交错的原木端头和屋顶层叠的木瓦刻画得很可信。",
+            "caveat": "前景草丛中反复出现的等宽长笔触显得机械。"
+          }
+        ],
+        "composition": 9,
+        "color": 8,
+        "detail": 9,
+        "stroke": 7.3333,
+        "expression": 7.6667,
+        "score": 8.2
+      },
+      "maskSha": "e31ed981d223de50b2c0912f1258d8ad92d12703f1e70c5801b61c1fd466fde3",
+      "video": {
+        "duration": 15.2,
+        "frames": 17
+      },
+      "visibility": [
+        {
+          "id": "09-kl",
+          "hide": {
+            "status": 0,
+            "seconds": 1.21791
+          },
+          "restore": {
+            "status": 0,
+            "seconds": 1.4518
+          },
+          "name": "21 • The silver undersides",
+          "layer": "l115",
+          "hidden": {
+            "changed": 52414,
+            "maximum": 146
+          },
+          "reopen": {
+            "changed": 0,
+            "maximum": 0
+          },
+          "restored": {
+            "changed": 0,
+            "maximum": 0
+          }
+        }
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "id": "control-01-ar",
+      "engine": "ar",
+      "time": 1.867979,
+      "stage": 1,
+      "status": 0,
+      "cpu": 1.375,
+      "rss": 252.5,
+      "nSamples": 65,
+      "nGpu": 9,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 1.202081,
+      "draw": 0.330423,
+      "inspect": 0.076632,
+      "capture": 0,
+      "render": 0.101016,
+      "frames": 1,
+      "cli": 5,
+      "cliErrors": 0,
+      "cliSeconds": 0.663304
+    },
+    {
+      "id": "control-01-kl",
+      "engine": "kl",
+      "time": 0.640562,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.5,
+      "rss": 57.895,
+      "nSamples": 22,
+      "nGpu": 4,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.090646,
+      "draw": 0.158292,
+      "inspect": 0.087241,
+      "capture": 0,
+      "render": 0.165152,
+      "frames": 1,
+      "cli": 4,
+      "cliErrors": 0,
+      "cliSeconds": 0.489004
+    },
+    {
+      "id": "control-01-pm",
+      "engine": "pm",
+      "time": 0.386358,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.421875,
+      "rss": 70.559,
+      "nSamples": 13,
+      "nGpu": 2,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.115751,
+      "draw": 0.05088,
+      "inspect": 0.018746,
+      "capture": 0,
+      "render": 0.046341,
+      "frames": 1,
+      "cli": 0,
+      "cliErrors": 0,
+      "cliSeconds": 0
+    },
+    {
+      "id": "control-02-ar",
+      "engine": "ar",
+      "time": 1.883247,
+      "stage": 1,
+      "status": 0,
+      "cpu": 1.390625,
+      "rss": 247.871,
+      "nSamples": 65,
+      "nGpu": 9,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 1.199102,
+      "draw": 0.335869,
+      "inspect": 0.088065,
+      "capture": 0,
+      "render": 0.10216,
+      "frames": 1,
+      "cli": 5,
+      "cliErrors": 0,
+      "cliSeconds": 0.674049
+    },
+    {
+      "id": "control-02-kl",
+      "engine": "kl",
+      "time": 0.627983,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.515625,
+      "rss": 61.324,
+      "nSamples": 21,
+      "nGpu": 3,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.088707,
+      "draw": 0.151004,
+      "inspect": 0.093627,
+      "capture": 0,
+      "render": 0.146971,
+      "frames": 1,
+      "cli": 4,
+      "cliErrors": 0,
+      "cliSeconds": 0.469371
+    },
+    {
+      "id": "control-02-pm",
+      "engine": "pm",
+      "time": 0.36463,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.40625,
+      "rss": 70.281,
+      "nSamples": 12,
+      "nGpu": 2,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.105801,
+      "draw": 0.049142,
+      "inspect": 0.0193,
+      "capture": 0,
+      "render": 0.042866,
+      "frames": 1,
+      "cli": 0,
+      "cliErrors": 0,
+      "cliSeconds": 0
+    },
+    {
+      "id": "control-03-ar",
+      "engine": "ar",
+      "time": 1.918461,
+      "stage": 1,
+      "status": 0,
+      "cpu": 1.46875,
+      "rss": 261.766,
+      "nSamples": 66,
+      "nGpu": 10,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 1.216981,
+      "draw": 0.343511,
+      "inspect": 0.08732,
+      "capture": 0,
+      "render": 0.113212,
+      "frames": 1,
+      "cli": 5,
+      "cliErrors": 0,
+      "cliSeconds": 0.698977
+    },
+    {
+      "id": "control-03-kl",
+      "engine": "kl",
+      "time": 0.599679,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.40625,
+      "rss": 62.5,
+      "nSamples": 20,
+      "nGpu": 3,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.086596,
+      "draw": 0.150976,
+      "inspect": 0.08191,
+      "capture": 0,
+      "render": 0.145205,
+      "frames": 1,
+      "cli": 4,
+      "cliErrors": 0,
+      "cliSeconds": 0.453155
+    },
+    {
+      "id": "control-03-pm",
+      "engine": "pm",
+      "time": 0.348416,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.40625,
+      "rss": 70.312,
+      "nSamples": 12,
+      "nGpu": 2,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.10301,
+      "draw": 0.045883,
+      "inspect": 0.018296,
+      "capture": 0,
+      "render": 0.044223,
+      "frames": 1,
+      "cli": 0,
+      "cliErrors": 0,
+      "cliSeconds": 0
+    },
+    {
+      "id": "control-04-ar",
+      "engine": "ar",
+      "time": 1.92223,
+      "stage": 1,
+      "status": 0,
+      "cpu": 1.515625,
+      "rss": 252.824,
+      "nSamples": 66,
+      "nGpu": 9,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 1.196561,
+      "draw": 0.348251,
+      "inspect": 0.088676,
+      "capture": 0,
+      "render": 0.127384,
+      "frames": 1,
+      "cli": 5,
+      "cliErrors": 0,
+      "cliSeconds": 0.711953
+    },
+    {
+      "id": "control-04-kl",
+      "engine": "kl",
+      "time": 0.620361,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.390625,
+      "rss": 58.883,
+      "nSamples": 21,
+      "nGpu": 3,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.087086,
+      "draw": 0.143991,
+      "inspect": 0.092556,
+      "capture": 0,
+      "render": 0.135888,
+      "frames": 1,
+      "cli": 4,
+      "cliErrors": 0,
+      "cliSeconds": 0.44894
+    },
+    {
+      "id": "control-04-pm",
+      "engine": "pm",
+      "time": 0.387044,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.328125,
+      "rss": 70.281,
+      "nSamples": 13,
+      "nGpu": 2,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.112431,
+      "draw": 0.050896,
+      "inspect": 0.018499,
+      "capture": 0,
+      "render": 0.048332,
+      "frames": 1,
+      "cli": 0,
+      "cliErrors": 0,
+      "cliSeconds": 0
+    },
+    {
+      "id": "control-05-ar",
+      "engine": "ar",
+      "time": 1.918014,
+      "stage": 1,
+      "status": 0,
+      "cpu": 1.328125,
+      "rss": 263.008,
+      "nSamples": 67,
+      "nGpu": 9,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 1.216071,
+      "draw": 0.353528,
+      "inspect": 0.092537,
+      "capture": 0,
+      "render": 0.107581,
+      "frames": 1,
+      "cli": 5,
+      "cliErrors": 0,
+      "cliSeconds": 0.721167
+    },
+    {
+      "id": "control-05-kl",
+      "engine": "kl",
+      "time": 0.60936,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.40625,
+      "rss": 68.473,
+      "nSamples": 21,
+      "nGpu": 3,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.087417,
+      "draw": 0.147843,
+      "inspect": 0.091023,
+      "capture": 0,
+      "render": 0.136746,
+      "frames": 1,
+      "cli": 4,
+      "cliErrors": 0,
+      "cliSeconds": 0.452809
+    },
+    {
+      "id": "control-05-pm",
+      "engine": "pm",
+      "time": 0.388858,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.296875,
+      "rss": 70.551,
+      "nSamples": 13,
+      "nGpu": 2,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.113279,
+      "draw": 0.05103,
+      "inspect": 0.019539,
+      "capture": 0,
+      "render": 0.044649,
+      "frames": 1,
+      "cli": 0,
+      "cliErrors": 0,
+      "cliSeconds": 0
+    },
+    {
+      "id": "control-06-ar",
+      "engine": "ar",
+      "time": 1.904618,
+      "stage": 1,
+      "status": 0,
+      "cpu": 1.28125,
+      "rss": 254.359,
+      "nSamples": 66,
+      "nGpu": 9,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 1.205548,
+      "draw": 0.335165,
+      "inspect": 0.089379,
+      "capture": 0,
+      "render": 0.119525,
+      "frames": 1,
+      "cli": 5,
+      "cliErrors": 0,
+      "cliSeconds": 0.693263
+    },
+    {
+      "id": "control-06-kl",
+      "engine": "kl",
+      "time": 0.614435,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.28125,
+      "rss": 57.395,
+      "nSamples": 21,
+      "nGpu": 3,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.086961,
+      "draw": 0.165214,
+      "inspect": 0.087696,
+      "capture": 0,
+      "render": 0.131162,
+      "frames": 1,
+      "cli": 4,
+      "cliErrors": 0,
+      "cliSeconds": 0.459953
+    },
+    {
+      "id": "control-06-pm",
+      "engine": "pm",
+      "time": 0.387625,
+      "stage": 1,
+      "status": 0,
+      "cpu": 0.4375,
+      "rss": 70.492,
+      "nSamples": 13,
+      "nGpu": 2,
+      "gpu": null,
+      "vram": null,
+      "shared": null,
+      "setup": 0.108763,
+      "draw": 0.053253,
+      "inspect": 0.018667,
+      "capture": 0,
+      "render": 0.047497,
+      "frames": 1,
+      "cli": 0,
+      "cliErrors": 0,
+      "cliSeconds": 0
+    }
+  ],
+  "judges": {
+    "calls": 9,
+    "time": 179.655732,
+    "usd": 1.934842,
+    "usage": {
+      "input_tokens": 249223,
+      "cached_input_tokens": 20224,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 2369,
+      "reasoning_output_tokens": 0
+    }
+  },
+  "comparisons": {
+    "1": "2e3c236ca98d0be6c1bdfb052985bfaad4ddb7e214a167392c57944f1afa83a8",
+    "2": "49e3f3c8e58c91752eb8cb813b0a1fa029680eea4942917e022a7d25aa2bf202",
+    "3": "5ad74de6d2a731f53467f9693dc85c780f3c267e0cf9bd63e22760dfbf6748fa"
+  }
+}
