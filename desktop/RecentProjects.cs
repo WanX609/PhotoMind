@@ -1,5 +1,4 @@
 using System.Drawing.Imaging;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace PhotoMind;
@@ -8,7 +7,7 @@ internal sealed partial class MainForm
 {
     private const int CoverLimit=40;
     private readonly Dictionary<string,long> recent=new(StringComparer.OrdinalIgnoreCase);
-    private Dictionary<string,Entry> listedProjects=new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string,Entry> listedProjects=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,(long stamp,string image,int[] size)> covers=new(StringComparer.OrdinalIgnoreCase);
 
     private void LoadRecent()
@@ -38,6 +37,7 @@ internal sealed partial class MainForm
         if (!IsProject(path)) return;
         paths[doc]=path;
         AssociateOutputs(doc,path);
+        pendingProjects.Add(path);
         recent[path]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         StoreRecent();
         if (removedPaths.Remove(path))
@@ -70,47 +70,58 @@ internal sealed partial class MainForm
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
         });
-        if (matches && !IsDisposed && !removedPaths.Contains(path) && recent.TryAdd(path,0)) StoreRecent();
+        if (matches && !IsDisposed && !removedPaths.Contains(path) && recent.TryAdd(path,0)) { pendingProjects.Add(path);StoreRecent(); }
     }
 
     private sealed record Entry(string path,long time,string? cover,long stamp,bool missing=false,
         bool pinned=false,string? fileStamp=null);
-    private static Entry[] Discover(string root,Dictionary<string,long> opened)
+    private const FileAttributes Excluded=FileAttributes.ReparsePoint|FileAttributes.System|FileAttributes.Hidden;
+
+    private static bool VisibleFolder(string root,string folder)
     {
-        // Merge saved work with explicit opens, without treating a scan as an open.
-        // Archives may add several grouping folders above each project's own directory.
+        for (var dir=new DirectoryInfo(folder);dir!=null;dir=dir.Parent)
+        {
+            if (dir.FullName.Equals(root,StringComparison.OrdinalIgnoreCase)) return true;
+            if (!dir.Exists || (dir.Attributes&Excluded)!=0) return false;
+        }
+        return false;
+    }
+
+    private static void Discover(string root,string folder,Dictionary<string,long> opened)
+    {
         var options=new EnumerationOptions { RecurseSubdirectories=true,
-            IgnoreInaccessible=true, AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.System|FileAttributes.Hidden };
+            IgnoreInaccessible=true, AttributesToSkip=Excluded };
         try
         {
-            string agent=Path.Combine(root,"Agent")+Path.DirectorySeparatorChar;
-            foreach (string path in Directory.EnumerateFiles(root,"*",options).Where(IsProject))
-                if (!path.StartsWith(agent,StringComparison.OrdinalIgnoreCase)
-                    || !Path.GetFileName(path).StartsWith("canvas-",StringComparison.OrdinalIgnoreCase))
-                    opened.TryAdd(path,0);
+            if (!VisibleFolder(root,folder)) return;
+            foreach (string path in Directory.EnumerateFiles(folder,"*",options).Where(IsProject))
+                opened.TryAdd(path,0);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        var files=new List<Entry>();
-        foreach (var (path,used) in opened)
+    }
+
+    private static Entry? Inspect(string root,string path,long used,bool known,bool fromEvent)
+    {
+        try
         {
             var file=new FileInfo(path);
-            if (!file.Exists)
-            {
-                files.Add(new(path,used,null,0,true));
-                continue;
-            }
-            var time=Math.Max(used,new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds());
-            files.Add(new(path,time,null,0,fileStamp:FileStamp(file)));
+            if (!file.Exists) return known?new(path,used,null,0,true):null;
+            if (!known && ((file.Attributes&Excluded)!=0 ||
+                fromEvent && !VisibleFolder(root,file.DirectoryName!) ||
+                file.Name.StartsWith("canvas-",StringComparison.OrdinalIgnoreCase) &&
+                path.StartsWith(Path.Combine(root,"Agent")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
+                return null;
+            long time=Math.Max(used,new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds());
+            string png=Path.ChangeExtension(path,".png");
+            string export=Path.Combine(file.DirectoryName!,"导出",Path.GetFileName(png));
+            var image=new FileInfo(File.Exists(export)?export:png);
+            bool cover=image.Exists && image.Length<=64*1024*1024 && !image.Attributes.HasFlag(FileAttributes.ReparsePoint);
+            return new(path,time,cover?image.FullName:null,cover?image.LastWriteTimeUtc.Ticks:0,fileStamp:FileStamp(file));
         }
-        return files.OrderByDescending(f=>f.time).ThenBy(f=>f.path,StringComparer.OrdinalIgnoreCase)
-            .Select(f=>{
-                if (f.missing) return f;
-                string png=Path.ChangeExtension(f.path,".png");
-                string export=Path.Combine(Path.GetDirectoryName(png)!,"导出",Path.GetFileName(png));
-                var image=new FileInfo(File.Exists(export)?export:png);
-                return image.Exists && image.Length<=64*1024*1024 && !image.Attributes.HasFlag(FileAttributes.ReparsePoint)
-                    ? f with {cover=image.FullName,stamp=image.LastWriteTimeUtc.Ticks} : f;
-            }).ToArray();
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return known?new(path,used,null,0,true):null;
+        }
     }
 
     private object Cover(Entry f)
@@ -139,27 +150,65 @@ internal sealed partial class MainForm
     }
 
     private readonly SemaphoreSlim recentGate=new(1,1);
-    private async Task<string> ReadRecent(string previous)
+    private string directoryStamp=Guid.NewGuid().ToString("N");
+
+    private static object Row(Entry f)=>new {name=Path.GetFileNameWithoutExtension(f.path),
+        f.path,f.time,f.fileStamp,f.pinned,f.missing,cover=f.cover!=null};
+
+    private async Task<string> ReadRecent(string previous,string mode)
     {
         await recentGate.WaitAsync();
         try
         {
             string root=ProjectsRoot;
-            var snapshot=new Dictionary<string,long>(recent,StringComparer.OrdinalIgnoreCase);
-            var discovered=await Task.Run(()=>Discover(root,snapshot));
-            var files=discovered.Where(f=>!removedPaths.Contains(f.path))
-                .Select(f=>f with {pinned=pinnedPaths.Contains(f.path)}).ToArray();
-            bool changed=false;
-            foreach (var f in files)
-                if (!f.missing && recent.TryAdd(f.path,0)) changed=true;
-            if (changed) StoreRecent();
-            string stamp=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(files)));
-            if (previous==stamp) return Wire.Success(new {stamp});
-            listedProjects=files.ToDictionary(f=>f.path,StringComparer.OrdinalIgnoreCase);
-            var items=files.Select((f,index)=>new {index,name=Path.GetFileNameWithoutExtension(f.path),
-                f.path,f.time,f.fileStamp,f.pinned,f.missing,cover=f.cover!=null});
-            return Wire.Success(new {stamp,items});
+            var paths=new HashSet<string>(pendingProjects,StringComparer.OrdinalIgnoreCase);
+            pendingProjects.Clear();
+            bool full=!CollectChanges(root,paths,out var folders) || mode=="scan";
+            if (!full && (folders.Length>0 || mode=="focus"))
+            {
+                string prefix=Path.TrimEndingDirectorySeparator(root)+Path.DirectorySeparatorChar;
+                foreach (string path in recent.Keys)
+                    if (mode=="focus" && !path.StartsWith(prefix,StringComparison.OrdinalIgnoreCase) ||
+                        folders.Any(dir=>path.StartsWith(dir+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
+                        paths.Add(path);
+            }
+            bool delta=previous==directoryStamp;
+            if (!full && paths.Count==0 && folders.Length==0 && delta) return Wire.Success(new {stamp=directoryStamp});
+            var inputs=full ? new Dictionary<string,long>(recent,StringComparer.OrdinalIgnoreCase)
+                : paths.ToDictionary(path=>path,path=>recent.GetValueOrDefault(path),StringComparer.OrdinalIgnoreCase);
+            if (full) foreach (string path in paths) inputs.TryAdd(path,0);
+            var known=new HashSet<string>(inputs.Keys.Where(recent.ContainsKey),StringComparer.OrdinalIgnoreCase);
+            var result=await Task.Run(()=>{
+                if (full) Discover(root,root,inputs);
+                else foreach (var folder in folders) Discover(root,folder,inputs);
+                return inputs.Select(pair=>(path:pair.Key,entry:Inspect(root,pair.Key,pair.Value,
+                    known.Contains(pair.Key),!full))).ToArray();
+            });
+            var updates=new List<Entry>();
+            var removed=new List<string>();
+            bool persist=false;
+            foreach (var (path,entry) in result)
+            {
+                if (removedPaths.Contains(path) || entry==null)
+                {
+                    if (listedProjects.Remove(path)) removed.Add(path);
+                    continue;
+                }
+                var next=entry with { pinned=pinnedPaths.Contains(path) };
+                if (listedProjects.TryGetValue(path,out var prior) && prior==next) continue;
+                listedProjects[path]=next;
+                updates.Add(next);
+                if (!entry.missing && recent.TryAdd(path,0)) persist=true;
+            }
+            if (persist) StoreRecent();
+            if (updates.Count+removed.Count!=0) directoryStamp=Guid.NewGuid().ToString("N");
+            if (previous==directoryStamp) return Wire.Success(new {stamp=directoryStamp});
+            if (delta) return Wire.Success(new {stamp=directoryStamp,updates=updates.Select(Row),removed});
+            var items=listedProjects.Values.OrderByDescending(f=>f.time)
+                .ThenBy(f=>f.path,StringComparer.OrdinalIgnoreCase).Select(Row);
+            return Wire.Success(new {stamp=directoryStamp,items});
         }
+        catch { StopProjectWatch();throw; }
         finally { recentGate.Release(); }
     }
 

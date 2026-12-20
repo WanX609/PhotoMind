@@ -130,6 +130,56 @@
   await desktop.send('capture',null,{name:'resize-compact'})
   await check('initial')
   opened.length=0
+  // Metadata only. No documents or preview files are created for this benchmark.
+  const original=desktop.send
+  const simulated=Array.from({length:5000},(_,i)=>({name:'模拟工程 '+i,path:'虚拟/'+i+'.photomind',time:1000000000000-i}))
+  let packet
+  desktop.send=(cmd,...args)=>cmd==='recent'?Promise.resolve(packet):original(cmd,...args)
+  log.large=[]
+  try{
+   for(const layout of [false,true]){
+    list=layout
+    packet={items:simulated,stamp:'mock'}
+    const t=performance.now()
+    await desktop.refreshRecents()
+    const region=$('.projectScroll')
+    assert(region.scrollHeight>region.clientHeight*10,'missing virtual height')
+    const initial=performance.now()-t
+    const costs=[]
+    for(let i=0;i<20;i++){
+     const start=performance.now()
+     packet={updates:[{...simulated[i],time:1100000000000+i}],stamp:'mock'+i}
+     await desktop.refreshRecents()
+     assert($('.sample').title===simulated[i].path,'delta did not reorder')
+     const mounted=$$('.projectEntry').length
+     assert(mounted>0&&mounted<150,'unbounded cards')
+     assert($('.projectScroll').scrollHeight>0,'layout')
+     costs.push(performance.now()-start)
+     await delay(18)
+    }
+    const scroll=$('.projectScroll')
+    const jump=async y=>{
+     scroll.scrollTop=y
+     await delay(110)
+     assert(scroll.querySelectorAll('.sample').length<150,'scroll grew DOM')
+    }
+    await jump(scroll.scrollHeight)
+    assert(scroll.querySelector('[data-row="4999"] .sample')?.title===simulated.at(-1).path,'last entry')
+    await jump(scroll.scrollHeight/2)
+    assert(scroll.querySelector('[data-row="2500"]'),'middle entry')
+    await jump(0)
+    assert(scroll.querySelector('[data-row="0"]'),'first entry')
+    const query=$('#projectQuery')
+    query.value='模拟工程 4999'
+    query.dispatchEvent(new Event('input'))
+    assert($$('.projectEntry').length===1&&$('.sample').title===simulated.at(-1).path,'offscreen search')
+    query.value=''
+    query.dispatchEvent(new Event('input'))
+    costs.sort((a,b)=>a-b)
+    log.large.push({layout:list?'list':'grid',total:simulated.length,mounted:$$('.projectEntry').length,
+     initialMs:round(initial),updateP95Ms:p95(costs),updateMedianMs:round(costs[10])})
+   }
+  }finally{desktop.send=original;list=false;await desktop.refreshRecents()}
   await desktop.create('4K',3840,2160,'白色')
   const canvas=$('#art')
   await measure('canvas')

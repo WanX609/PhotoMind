@@ -103,6 +103,19 @@ internal sealed partial class MainForm
                 Path.Combine(folder,phase=="nested"?"深层旧稿.impasto":"深层新稿.photomind"));
             return Wire.Success(true);
         }
+        if (phase is "watch-cover" or "watch-delete" or "watch-move" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
+        {
+            string folder=Path.Combine(ProjectsRoot,"历史作品","画师","系列","第一卷");
+            if (phase=="watch-cover")
+            {
+                string exports=Directory.CreateDirectory(Path.Combine(folder,"导出")).FullName;
+                using var bitmap=new Bitmap(12,9);
+                bitmap.Save(Path.Combine(exports,"深层新稿.png"),System.Drawing.Imaging.ImageFormat.Png);
+            }
+            else if (phase=="watch-delete") File.Delete(Path.Combine(folder,"深层新稿.photomind"));
+            else Directory.Move(folder,Path.Combine(ProjectsRoot,"合订本"));
+            return Wire.Success(true);
+        }
         if (phase=="disconnect" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
         {
             File.Move(Path.Combine(workspace,"移走测试.photomind"),Path.Combine(workspace,"重新定位.photomind"));

@@ -63,6 +63,7 @@ internal sealed partial class MainForm
             string file=entry.path;
             int owner=paths.FirstOrDefault(pair=>pair.Value.Equals(file,StringComparison.OrdinalIgnoreCase)).Key;
             if (action=="folder") return OpenLocation(Path.GetDirectoryName(file)!);
+            pendingProjects.Add(file);
             if (action=="pin" || action=="unpin")
             {
                 if (action=="pin") pinnedPaths.Add(file); else pinnedPaths.Remove(file);
@@ -110,6 +111,7 @@ internal sealed partial class MainForm
                     var packet=JsonSerializer.SerializeToElement(new {source=file});
                     string result=await engine.Request("projectCopy",owner,packet,dest);
                     if (!result.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) return result;
+                    pendingProjects.Add(dest);
                     recent[dest]=0;
                     StoreRecent();
                     using var reply=JsonDocument.Parse(result);
@@ -134,6 +136,7 @@ internal sealed partial class MainForm
             if (covers.Remove(file,out var cached)) covers[dest]=cached;
             MoveOutputs(file,dest);
             recent.Remove(file);
+            pendingProjects.Add(dest);
             recent[dest]=Math.Max(recent.GetValueOrDefault(dest),entry.time);
             StoreRecent();
             StoreLibrary();

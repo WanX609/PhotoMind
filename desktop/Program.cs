@@ -135,6 +135,8 @@ internal sealed partial class MainForm : Form
         startupWatch=watch;
         StartLive(watch);
         Shown += async (_,_) => await Init();
+        watchRetry.Tick+=(_,_)=>WakeDirectory();
+        FormClosed+=(_,_)=>{ StopProjectWatch();watchRetry.Dispose(); };
         LoadRecent();
         LoadLibrary();
         LoadPlugins();
@@ -278,7 +280,7 @@ internal sealed partial class MainForm : Form
                     answer=cmd switch {
                         "support"=>await SupportCommand(body),
                         "plugins"=>await PluginCommand(body),
-                        "recent"=>await ReadRecent(body.Field("stamp")),
+                        "recent"=>await ReadRecent(body.Field("stamp"),body.Field("mode")),
                         "recentCover"=>await ReadCover(body.Field("path")),
                         "updates"=>await UpdateCommand(body,doc),
                         "modelList"=>await ListModels(body),

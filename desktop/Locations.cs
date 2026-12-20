@@ -41,6 +41,7 @@ internal sealed partial class MainForm
         {
             File.WriteAllText(tmp,Wire.Json(next));
             File.Move(tmp,LocationsFile,true);
+            if (next.projects!=locations.projects) { watchRetry.Stop();StopProjectWatch(); }
             locations=next;
             locationError=false;
         }

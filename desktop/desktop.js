@@ -66,6 +66,7 @@ globalThis.photoMind=(()=>{
  port.addEventListener('message',e=>{
   if('maximized' in e.data)frameState(e.data.maximized)
   else if('updateProgress' in e.data)updates.progress(e.data.updateProgress)
+  else if(e.data.directoryChanged)refreshRecents()
   else if(e.data.liveChanged)liveUI.changed()
   else if(e.data.activation)activateLaunches()
   else resolvePacket(e.data)
@@ -111,27 +112,38 @@ globalThis.photoMind=(()=>{
   },240)
   return op.finally(()=>{pendingOps.delete(op);clearTimeout(delay);if(note){note.remove();busyCount--}})
  }
- const shelf={items:[]}
- async function updateRecent(){
-  if(shelf.pending){shelf.again=true;return shelf.pending}
-  shelf.pending=send('recent',null,{stamp:shelf.stamp}).then(data=>{
-   if(!data.items)return
+ const shelf={items:[],paths:new Map(),next:0}
+ async function updateRecent(mode='changes'){
+  if(shelf.pending){
+   if(!shelf.again||mode==='scan'||mode==='focus'&&shelf.again!=='scan')shelf.again=mode
+   return shelf.pending
+  }
+  shelf.pending=desktop.send('recent',null,{stamp:shelf.stamp,mode}).then(data=>{
+   if(!data.items&&!data.updates)return
+   if(data.items)shelf.paths.clear()
+   for(const path of data.removed||[])shelf.paths.delete(path.toLowerCase())
+   for(const row of data.items||data.updates){
+    const key=row.path.toLowerCase()
+    row.index=shelf.paths.get(key)?.index??shelf.next++
+    shelf.paths.set(key,row)
+   }
+   shelf.items=Array.from(shelf.paths.values()).sort((a,b)=>b.time-a.time||a.path.localeCompare(b.path))
    shelf.stamp=data.stamp
-   shelf.items=data.items
    if(isSession(current)||current.kind==='directory')renderGallery()
   }).finally(()=>{
    shelf.pending=null
-   if(shelf.again){shelf.again=false;return updateRecent()}
+   const next=shelf.again
+   if(next){shelf.again=null;return updateRecent(next)}
   })
   return shelf.pending
  }
- function refreshRecents(){
-  if(host.python&&!document.hidden&&(isSession(current)||current.kind==='directory'))updateRecent().catch(printError)
+ function refreshRecents(mode='changes'){
+  if(host.python&&!document.hidden&&(isSession(current)||current.kind==='directory'))return updateRecent(mode).catch(printError)
  }
  async function refreshDirectory(button){
   button.disabled=true
   try{
-   await during('正在查找工程…',updateRecent)
+   await during('正在查找工程…',()=>updateRecent('scan'))
    if(current.kind==='directory')toast('已刷新工程目录')
   }catch(e){printError(e)}
   finally{button.disabled=false}
@@ -1568,8 +1580,8 @@ globalThis.photoMind=(()=>{
    plugins.use(host.plugins,host.bindings)
    frameState(host.maximized)
    if(isSession(current))home()
-   window.addEventListener('focus',refreshRecents)
-   setInterval(refreshRecents,10000)
+   window.addEventListener('focus',()=>refreshRecents('focus'))
+   document.addEventListener('visibilitychange',()=>refreshRecents('focus'))
    if(host.file)await open('initial')
    await protection.init().catch(printError)
    await workspace.init(host).catch(printError)

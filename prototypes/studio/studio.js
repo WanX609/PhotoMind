@@ -14,7 +14,7 @@ let gesture,space=false,altHeld=false,timer,toastTimer,hideBar=false
 const dialog=$('#dialog'), pop=$('#pop'), page=$('#page'),head=$('#head')
 const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
-let coverObserver,loadingCovers=0
+let galleryResize,coverObserver,loadingCovers=0
 const pendingCovers=new Set()
 list=read('recentView')==='list'
 hideBar=read('hideBar')==='true'
@@ -306,6 +306,10 @@ function projectDirectory(p){
  desktop?.refreshRecents()
 }
 function stopCovers(){
+ galleryResize?.disconnect();galleryResize=null
+ resetCoverQueue()
+}
+function resetCoverQueue(){
  coverObserver?.disconnect();coverObserver=null
  pendingCovers.clear()
 }
@@ -328,7 +332,7 @@ function pumpCovers(){
  }
 }
 function loadCovers(region){
- stopCovers()
+ resetCoverQueue()
  if(!desktop||!region.querySelector('[data-cover]'))return
  coverObserver=new IntersectionObserver((entries,observer)=>{
   if(observer!==coverObserver)return
@@ -339,6 +343,49 @@ function loadCovers(region){
   pumpCovers()
  },{root:region,rootMargin:'120px'})
  region.querySelectorAll('[data-cover]').forEach(el=>coverObserver.observe(el))
+}
+// Keep scroll height accurate using the actual CSS row pitch. Mount only
+// visible rows plus a buffer; indices still refer to the full search result.
+function windowGallery(region,rows,card,scroll,asList){
+ const grid=region.firstElementChild
+ let start=-1,end=-1,columns,pitch
+ function paint(y){
+  const first=Math.max(0,Math.floor(y/pitch)-3)
+  const last=Math.ceil((y+region.clientHeight)/pitch)+3
+  const from=first*columns,to=Math.min(rows.length,last*columns)
+  if(start===from&&end===to)return
+  start=from;end=to
+  grid.style.paddingTop=first*pitch+'px'
+  grid.style.paddingBottom=Math.max(0,Math.ceil(rows.length/columns)-last)*pitch+'px'
+  for(const node of Array.from(grid.children)){
+   const i=+node.dataset.row
+   if(i<from||i>=to)node.remove()
+  }
+  const left=grid.firstElementChild?+grid.firstElementChild.dataset.row:to
+  const right=grid.lastElementChild?+grid.lastElementChild.dataset.row+1:to
+  const html=(a,b)=>rows.slice(a,b).map((row,i)=>card(row,i+a)).join('')
+  if(left>from)grid.insertAdjacentHTML('afterbegin',html(from,left))
+  if(right<to)grid.insertAdjacentHTML('beforeend',html(right,to))
+  loadCovers(region)
+ }
+ function measure(y){
+  const style=getComputedStyle(grid)
+  columns=asList?1:style.gridTemplateColumns.split(' ').length
+  pitch=grid.firstElementChild.getBoundingClientRect().height+parseFloat(style.rowGap)
+  if(!pitch)return
+  start=-1
+  paint(Math.min(y,Math.max(0,Math.ceil(rows.length/columns)*pitch-region.clientHeight)))
+  region.scrollTop=y
+ }
+ measure(scroll)
+ let width=region.clientWidth,height=region.clientHeight
+ galleryResize=new ResizeObserver(()=>{
+  if(!region.isConnected||width===region.clientWidth&&height===region.clientHeight)return
+  width=region.clientWidth;height=region.clientHeight
+  measure(region.scrollTop)
+ })
+ galleryResize.observe(region)
+ region.onscroll=()=>{if(region.isConnected&&pitch)paint(region.scrollTop)}
 }
 function renderGallery(reset=false){
  const shelf=$('.shelf')
@@ -357,19 +404,22 @@ function renderGallery(reset=false){
  const rows=directory?latest.filter(s=>!query||[s.title,s.path].some(t=>t?.toLowerCase().includes(query))):latest.filter(s=>!s.missing).slice(0,4)
  const formatTime=new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
  const asList=directory&&list
- const gallery=`<div class="gallery ${asList?'list':''}">${rows.map((s,i)=>`<div data-row="${i}" class="projectEntry${s.missing?' missing':''}"><button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}" ${s.cover?'data-cover':''}>
+ const card=(s,i)=>`<div data-row="${i}" class="projectEntry${s.missing?' missing':''}"><button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}" ${s.cover?'data-cover':''}>
  ${s.thumb?`<img loading="lazy" decoding="async" src="${s.thumb}" alt="">`:'<div class="checker blankThumb"></div>'}
- <span class="detail">${directory&&s.pinned?icon('pin',14):''}<span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small class="dimensions">${s.missing?'重新定位…':s.size.join(' × ')}</small></span></button>${desktop&&s.path?'<button class="entryMenu" aria-label="工程选项" title="工程选项">⋯</button>':''}</div>`).join('')}</div>`
+ <span class="detail">${directory&&s.pinned?icon('pin',14):''}<span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small class="dimensions">${s.missing?'重新定位…':s.size.join(' × ')}</small></span></button>${desktop&&s.path?'<button class="entryMenu" aria-label="工程选项" title="工程选项">⋯</button>':''}</div>`
+ const windowed=directory&&rows.length>250
+ const gallery=`<div class="gallery ${asList?'list':''}">${(windowed?rows.slice(0,1):rows).map(card).join('')}</div>`
  const empty=`<div class="emptyProjects">${query?'没有匹配的工程':'还没有工程'}${directory?'':'<button data-act="open">打开工程…</button>'}</div>`
  const missing=directory?rows.filter(s=>s.missing).length:0
  const bar=directory?`<b>${rows.length-missing} 个工程${missing?' · '+missing+' 个待定位':''}</b>${desktop?btn('refreshDirectory','refresh','刷新工程目录（自动扫描作品文件夹及其子文件夹）'):''}<i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}`:
   `<b>最近打开</b><i class="spacer"></i><button class="allProjects" data-act="directory">查看全部 ${icon('right',15)}</button>`
+ stopCovers()
  shelf.innerHTML=`<div class="bar">${bar}</div>
  <div class="projectScroll" tabindex="0" role="region" aria-label="${directory?'工程目录':'最近打开'}">${rows.length?gallery:empty}</div>`
  const region=shelf.querySelector('.projectScroll')
- region.scrollTop=scroll
  desktop?.library.bind(region,rows)
- loadCovers(region)
+ if(windowed)windowGallery(region,rows,card,scroll,asList)
+ else{region.scrollTop=scroll;loadCovers(region)}
 }
 function home(){
  page.className='home'
