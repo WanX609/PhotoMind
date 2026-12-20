@@ -1,0 +1,10 @@
+{
+  "x86_64": {
+    "moss-ruins": "d3fa867d6c6f3dfab8bb69f85d970b7665990d6a9e0db6d7d235e3acdf5a5597",
+    "spring-lake": "678bf5c2ddce98864167022e85cddb13cb559634ca9aac0d125bce200e3880e4"
+  },
+  "arm64": {
+    "moss-ruins": "eb160ca296331ba25fd62b253a1e269acc654a444a6976e79e5026f851f755cc",
+    "spring-lake": "abe5db3732de3b79e555e3b5bf7974b5cd7458a94c511e210cf4dc63ad627495"
+  }
+}

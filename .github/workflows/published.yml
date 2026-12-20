@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "scripts/published.json"
+      - "scripts/preview-render-hashes.json"
       - "scripts/check_published.py"
       - "docs/examples/**"
       - ".github/workflows/published.yml"
