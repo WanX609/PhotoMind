@@ -404,7 +404,6 @@
   "图层已锁定": "Layer locked",
   "图层组": "Layer group",
   "图层蒙版": "Layer mask",
-  "图片、视频和交付包存到当前工程旁的「导出」文件夹。": "Images, videos, and delivery packages are saved in the “Exports” folder next to the current project.",
   "图片、视频和交付包都存到这里，同名文件自动编号。": "Images, videos, and delivery packages are saved here. Files with matching names are numbered automatically.",
   "图片超过原型尺寸限制（单边 8192，最多 1600 万像素）": "Image exceeds the prototype’s limits (8192 pixels per side, up to 16 million pixels total)",
   "在 Photoshop 中打开": "Open in Photoshop",

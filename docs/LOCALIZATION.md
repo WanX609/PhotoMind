@@ -47,3 +47,5 @@ python -m pytest -q tests/test_localization.py tests/test_plugin_authoring.py te
 第一条仅用标准库，核对显式键、桌面错误、笔刷标签、插件元数据和 Mac 资源。`--complete` 还要求当前随仓库验证的日语、韩语资源和英文主词表逐键一致。外部旧语言包可以缺少新词。动态生成的标签仍需在实际界面检查。
 
 Windows 先按 [构建说明](../desktop/README.md) 编译，再运行 `python desktop/check_language.py`。设置环境变量 `PHOTOMIND_TEST_COMPACT=1` 可重复窄窗口流程。测试使用临时用户资料，检查跨语言重开、安装与停用、损坏恢复、真实落笔、撤销、重做和导出。输出包含语言准备时间、WebView 就绪时是否还在等待、传入脚本的字符数和进程组私有工作集。完整回归还需运行 `python desktop/check_runtime.py --all --video` 和 `python desktop/check_headless.py`。
+
+要验证语言包独立升级，可用 `python desktop/check_language.py --previous 路径/旧版.pmpack`。测试先安装旧签名包，在使用日语时升级、回退并重新升级，再用新包继续切换语言和打开同一工程。各语言界面显示的导出路径必须与实际文件夹一致。

@@ -1617,8 +1617,8 @@ globalThis.photoMind=(()=>{
         <option value="fixed" ${fixedExports?'selected':''}>${tr('固定文件夹')}</option>
        </select></div></div>
      ${pathRow('Exports',dest,tr('打开导出文件夹'))}
-     <p>${fixedExports?tr('图片、视频和交付包都存到这里，同名文件自动编号。'):
-       saved?tr('图片、视频和交付包存到当前工程旁的「导出」文件夹。'):tr('保存工程后，导出位置会跟随工程。')}</p>
+     <p>${fixedExports||saved?tr('图片、视频和交付包都存到这里，同名文件自动编号。'):
+       tr('保存工程后，导出位置会跟随工程。')}</p>
     </div>
     <p role="alert">${locationError?tr('无法读取之前的保存位置，请恢复默认或重新选择文件夹。'):''}</p>`
    $('#exportLocation').onchange=e=>run(e.target.value==='fixed'?'chooseExports':'resetExports','exportLocation')

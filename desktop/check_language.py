@@ -1,5 +1,6 @@
 """Exercise real display preferences across restarts, independently of the artist profile."""
 
+import argparse
 import json
 from pathlib import Path
 
@@ -13,12 +14,20 @@ LANGUAGES = (
 )
 
 
-def run():
+def run(previous=None):
     with isolated_run(plugins=True) as root:
         catalog = ROOT / "plugins" / "photomind.languages.pmpack"
         raw = catalog.read_bytes()
+        feed = root / "catalog" / catalog.name
+        if previous:
+            feed.write_bytes(previous.read_bytes())
         package = None
         for stage, expected in enumerate((0, 1, 2, 3, 3, 1, 1, 2, 1, 0, 0, 1), 1):
+            if previous and stage == 3:
+                feed.write_bytes(raw)
+                upgrade = window(LANGUAGE=13, UI_CULTURE="zh-CN")
+                assert upgrade["locale"] == "ja" and upgrade["updated"]
+                print(json.dumps(upgrade, ensure_ascii=False), flush=True)
             if stage == 7:
                 package = next(
                     p for p in (root / "plugins").glob("*.pmpack") if p.read_bytes() == raw
@@ -51,4 +60,6 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--previous", type=Path, help="older signed pack to upgrade and roll back")
+    run(parser.parse_args().previous)

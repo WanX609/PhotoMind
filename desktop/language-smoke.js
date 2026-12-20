@@ -86,6 +86,13 @@
   await capture('export')
   run('deliver:png')
   await p.queue;await p.exportTask
+  connection('locations')
+  await wait(()=>$('#ExportsPath'),'missing export path')
+  const dest=$('#ExportsPath')
+  const expected=p.path.slice(0,p.path.lastIndexOf('\\')+1)+'导出'
+  assert(dest.textContent===expected,'translated export path: '+dest.textContent)
+  assert(dest.closest('.locationGroup').querySelector('p').textContent===
+    tr('图片、视频和交付包都存到这里，同名文件自动编号。'),'wrong destination hint')
   report.painted=true
  }
  try{
@@ -135,6 +142,21 @@
    $('#pluginPane [data-pack="'+id+'"] [data-act="settings"]').click()
    await wait(()=>$('#uiLanguage'),'go to display language')
    await settings('ja')
+  }else if(stage===13){
+   const version=data=>data.state.active.find(p=>p.id===id)?.version
+   const before=version(await plugin('list'))
+   const update=async()=>{
+    const next=await plugin('check')
+    assert(next.update&&!next.expanded&&next.pack.version!==before,'missing independent update')
+    const data=await plugin('install',{ticket:next.ticket})
+    assert(version(data)===next.pack.version&&data.state.installed.find(r=>r.pack.id===id)?.previous===before,'update did not preserve state')
+    assert(uiLanguage.notice()===tr('语言包将在下次启动时更新。'),'missing language update notice')
+    return version(data)
+   }
+   const after=await update()
+   assert(version(await plugin('rollback'))===before&&!uiLanguage.notice(),'rollback failed')
+   assert(await update()===after,'reinstall failed')
+   report.updated=[before,after]
   }else if(stage===3){
    await settings('ko')
   }else if(stage===4){
