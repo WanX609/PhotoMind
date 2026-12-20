@@ -231,7 +231,8 @@ internal sealed partial class MainForm : Form
     // from the same document permits its reuse. Requests are serialized.
     private CoreWebView2SharedBuffer? replayPixels;
     private (int doc,int id) replayOwner;
-    private int replayReuses;
+    private int replayReuses,replayTransfers;
+    private ulong replayBytes;
 
     private CoreWebView2SharedBuffer AllocatePixels(ulong bytes)
     {
@@ -314,6 +315,7 @@ internal sealed partial class MainForm : Form
                 Web.PostSharedBufferToScript(frame,CoreWebView2SharedBufferAccess.ReadOnly,packet);
                 if (cmd=="frame")
                 {
+                    if (check) { replayTransfers++; replayBytes+=frame.Size; }
                     replayOwner=(doc,id);
                     replayPixels=frame;
                     frame=null;

@@ -493,8 +493,99 @@ function timeLabel(seconds){
  const s=Math.round(seconds)
  return (s>=3600?Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60):Math.floor(s/60))+':'+pad(s%60)
 }
+// A multiplier always scales the whole drawing. Bare numbers are absolute
+// steps/s on the drawing track and revision multipliers on the history track.
+function replayInterval(value,duration,count){
+ if(value==='recorded'||value==='auto'||value.endsWith('x'))
+  return duration/Math.max(1,count-1)/(value.endsWith('x')?parseFloat(value):1)
+ return 1000/+value
+}
+function replayRates(tape,duration){
+ if(!tape)return [[.5,1,2,4].map(n=>[String(n),n+'×'])]
+ const measured=tape.elapsedUs>0
+ const length=factor=>(measured?'':'约 ')+timeLabel(duration/1000/factor)
+ const speeds=[['auto','原速',length(1),'均匀播放笔触']]
+ if(tape.clock?.length&&tape.clock.some(entry=>entry[2]>0)){
+  const detail=measured?'保留停顿和成批落笔':'缺少计时的部分按估时播放'
+  speeds.unshift(['recorded','实录',measured?length(1):'',detail])
+ }
+ for(const n of [.5,.75,1.25,1.5,2,3,4])speeds.push([n+'x',n+'×',length(n)])
+ return [speeds,[1,5,15,30,120,600,1800].map(n=>[String(n),n+' 步/秒'])]
+}
+function bindRatePicker(trigger,picker){
+ let groups
+ const buttons=()=>Array.from(picker.querySelectorAll('[role=radio]'))
+ function show(group){
+  const rows=groups[group]
+  const tab=groups.length>1
+  const active=Math.max(0,rows.findIndex(row=>row[0]===trigger.value))
+  picker.innerHTML=(tab?'<div role="tablist" aria-label="速度单位">'+
+   ['倍速','步数'].map((label,i)=>`<button role="tab" id="speedTab${i}" data-group="${i}" aria-controls="speedList" aria-selected="${i===group}" tabindex="${i===group?0:-1}">${label}</button>`).join('')+'</div>':'')+
+   `<div role="radiogroup" id="speedList" ${tab?'aria-labelledby="speedTab'+group+'"':'aria-label="播放速度"'}>`+
+   rows.map(([value,label,span,note],i)=>`<button role="radio" data-rate="${value}" aria-checked="${value===trigger.value}" tabindex="${i===active?0:-1}">
+    <span>${label}</span><small>${span||''}</small>${note?'<small class="rateNote">'+note+'</small>':''}${icon('check',16)}</button>`).join('')+'</div>'
+ }
+ function selectGroup(i){
+  show(i)
+  picker.querySelector('[aria-selected=true]').focus({preventScroll:true})
+ }
+ function align(){
+  const r=trigger.getBoundingClientRect()
+  picker.style.bottom=(innerHeight-r.top+5)+'px'
+  picker.style.maxHeight=(r.top-14)+'px'
+  picker.style.right=Math.max(8,Math.min(innerWidth-r.right,innerWidth-240))+'px'
+ }
+ picker.onbeforetoggle=e=>{
+  if(e.newState==='closed')return
+  align()
+  show(Math.max(0,groups.findIndex(rows=>rows.some(row=>row[0]===trigger.value))))
+ }
+ picker.ontoggle=()=>{
+  if(!picker.matches(':popover-open'))return
+  const selected=picker.querySelector('[aria-checked=true]')
+  selected?.focus({preventScroll:true})
+  selected?.scrollIntoView({block:'nearest'})
+ }
+ picker.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  if(b.dataset.group!=null){selectGroup(+b.dataset.group);return}
+  picker.hidePopover()
+  trigger.focus({preventScroll:true})
+  if(trigger.value!==b.dataset.rate){
+   trigger.value=b.dataset.rate
+   trigger.dispatchEvent(new Event('change',{bubbles:true}))
+  }
+ }
+ picker.onkeydown=e=>{
+  const key=e.key
+  if(e.altKey||e.ctrlKey||e.metaKey)return
+  e.stopPropagation()
+  if(key==='Escape'){e.preventDefault();picker.hidePopover();trigger.focus();return}
+  if(key==='ArrowLeft'||key==='ArrowRight'){
+   e.preventDefault()
+   if(groups.length>1)selectGroup(1-(+picker.querySelector('[aria-selected=true]').dataset.group))
+  }else if(['ArrowDown','ArrowUp','Home','End'].includes(key)){
+   e.preventDefault()
+   const list=buttons(),i=list.indexOf(e.target)
+   const index=key==='Home'?0:key==='End'?list.length-1:i<0?list.findIndex(b=>b.tabIndex===0):
+    (i+(key==='ArrowUp'?-1:1)+list.length)%list.length
+   for(const [j,b] of list.entries())b.tabIndex=j===index?0:-1
+   list[index].focus()
+  }
+ }
+ picker.realign=align
+ return (items=groups,value=trigger.value)=>{
+  groups=items
+  const option=groups.flat().find(row=>row[0]===value)||groups[0][0]
+  trigger.value=option[0]
+  trigger.innerHTML=option[1]+icon('down',13)
+  trigger.title=option.slice(1).filter(Boolean).join(' · ')
+  trigger.setAttribute('aria-label','播放速度，'+trigger.title)
+ }
+}
 // Follow the recorded gaps and simultaneous submissions only in real-time mode.
-function recordedMarks(clock,i,elapsed){
+function recordedMarks(clock,i,elapsed,limit=Infinity){
  let lo=0,hi=clock.length
  while(lo<hi){
   const mid=(lo+hi)>>>1
@@ -505,7 +596,7 @@ function recordedMarks(clock,i,elapsed){
  if(!first)return null
  if(first[0]>i)return {until:first[0]}
  let index=i,time=0
- for(let k=lo;k<clock.length;k++){
+ for(let k=lo;k<clock.length&&index<limit;k++){
   const [start,end,us]=clock[k]
   if(start>index)break
   const wait=start===index?us/1000:0
@@ -536,8 +627,9 @@ function replay(preferEdits=false,original=replays[current.sample]){
  ${original?'<option value="original">逐笔回放</option>':''}
  ${edits?'<option value="edits">'+(p.native?'工程历史':'本次编辑')+'</option>':''}</select>
  <input aria-label="回放进度" type="range" min="0" step="1" id="seek">
- <output></output>
- <select id="rate" aria-label="播放速度"></select>
+ <output></output><button id="skipGap" hidden></button>
+ <button id="rate" popovertarget="ratePicker" aria-haspopup="dialog"></button>
+ <div id="ratePicker" role="dialog" aria-label="播放速度" popover></div>
  <i class="line"></i><button id="endReplay" title="退出回放  Esc">${icon('close',16)}退出</button></div>`
  // Keep the displayed surface itself. Repeated GPU canvas-to-canvas copies
  // followed by resizing the source can turn a paused frame transparent.
@@ -547,6 +639,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
  player.querySelector('.screen').append(canvas)
  document.body.append(player)
  const stage=$('.workspace'),toggle=$('#toggleReplay'),seek=$('#seek'),track=$('#track'),rate=$('#rate')
+ const picker=$('#ratePicker'),skip=$('#skipGap'),describeRate=bindRatePicker(rate,picker)
  // Size the overlay before the restored loupe starts observing its canvas.
  // Further resizes must run outside the observer delivery cycle.
  let layoutFrame
@@ -555,6 +648,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
   // On small windows the modal can use the space normally reserved for the panels.
   const area=r.width<560?stage.parentElement.getBoundingClientRect():r
   place(player,area.x,r.y,area.width,r.height)
+  if(picker.matches(':popover-open'))picker.realign()
  }
  placePlayer()
  const resize=new ResizeObserver(()=>{
@@ -562,14 +656,20 @@ function replay(preferEdits=false,original=replays[current.sample]){
   layoutFrame=requestAnimationFrame(placePlayer)
  })
  resize.observe(stage)
- const showMark=original&&(original.native?desktop.showMark(p,canvas):original.external?desktop.galleryPlayer(original,canvas):markPlayer(original,canvas))
+ const showMark=original&&(original.native?desktop.showMark(p,canvas,original):original.external?desktop.galleryPlayer(original,canvas):markPlayer(original,canvas))
  const counter=player.querySelector('output'),prev=$('#prevMark'),next=$('#nextMark')
  const positions=resume?.positions||{}
  const duration=original&&strokeDuration(original)
  let activeTrack,displayed,running=false,clock,origin,token=0,renderMs=0,busy=false
- const position=()=>({rate:rate.value,step:+seek.value})
+ let gap,offset=0
+ const progress=()=>gap?clamp(performance.now()-gap.from,0,gap.delay):offset
+ const position=()=>({rate:rate.value,step:+seek.value,offset:progress()})
+ function clearGap(){
+  gap=null;skip.hidden=true;counter.hidden=false
+ }
  function pause(){
   clearTimeout(clock);running=false
+  offset=progress();clearGap();showMark?.clear?.()
   toggle.innerHTML=icon('play',18);toggle.title='播放  Space'
   if(!busy&&displayed)counter.value=displayed.label
  }
@@ -584,7 +684,10 @@ function replay(preferEdits=false,original=replays[current.sample]){
    clock=setTimeout(()=>frame(i+1),Math.max(0,650/+rate.value-renderMs))
    return
   }
-  const now=performance.now(),next=now+Math.max(0,1000/30-renderMs)
+  // Switching during the initial blank frame must also start the duration
+  // clock at the first visible action, after it has arrived.
+  if(i===0&&(rate.value==='auto'||rate.value.endsWith('x'))){frame(1);return}
+  const now=performance.now(),next=now+Math.max(0,1000/(showMark?.prepare?60:30)-renderMs)
   const recorded=rate.value==='recorded'
   const at=origin?.stamp??now
   const plan=recorded&&recordedMarks(original.clock,i,next-at)
@@ -592,15 +695,20 @@ function replay(preferEdits=false,original=replays[current.sample]){
    // Keep the actual submission deadline even when several batches share a frame.
    const stamp=at+plan.delay
    origin={stamp}
-   if(stamp-now>3000)counter.value='实录间隔 · '+timeLabel(plan.delay/1000)
+   gap={...plan,from:at,stamp}
+   if(showMark?.prepare){
+    const later=recordedMarks(original.clock,plan.index,5000,plan.index+2048)
+    showMark.prepare(plan.index,later?.delay<=5000?later.index-plan.index:0)
+   }
    waitUntil(Math.max(next,stamp),()=>frame(plan.index))
    return
   }
   // Anchor to the first visible step, not the completion time of each render.
   // At most one frame is in flight. Late renders catch up by drawing a prefix.
   const end=plan?.until??original.count
-  const interval=rate.value==='auto'||recorded?duration/Math.max(1,original.count-1):1000/+rate.value
+  const interval=replayInterval(rate.value,duration,original.count)
   if(origin?.step==null)origin={at:now,step:i}
+  showMark?.prepare?.(i+1,Math.min(end-i-1,Math.ceil(5200/interval)))
   const due=step=>origin.at+(step-origin.step)*interval
   const target=Math.min(due(end),Math.max(due(i+1),next))
   waitUntil(target,()=>{
@@ -611,12 +719,27 @@ function replay(preferEdits=false,original=replays[current.sample]){
  function waitUntil(target,run){
   const wait=()=>{
    const ms=Math.max(0,Math.ceil(target-performance.now()))
-   clock=setTimeout(()=>performance.now()<target?wait():run(),Math.min(ms,2147483000))
+   // Real recordings may contain minutes of deliberation. A single timer
+   // refreshes the remaining wait once a second, without requesting frames.
+   const countdown=gap&&gap.delay>=3000
+   if(countdown){
+    const s=Math.ceil(ms/1000),label=Math.floor(s/60)+':'+pad(s%60)
+    skip.hidden=false;counter.hidden=true
+    skip.textContent='等待 '+label+'　跳过'
+    skip.title='跳过等待，显示下一次落笔'
+   }
+   clock=setTimeout(()=>performance.now()<target?wait():run(),countdown?Math.min(ms,1000):Math.min(ms,2147483000))
   }
   wait()
  }
+ skip.onclick=()=>{
+  if(!gap||!running)return
+  origin={stamp:performance.now()}
+  toggle.focus({preventScroll:true})
+  frame(gap.index)
+ }
  async function frame(index){
-  clearTimeout(clock)
+  clearTimeout(clock);clearGap();offset=0
   const begin=performance.now(),ticket=++token,valid=()=>ticket===token&&player.open
   const i=cursor(index)
   if(displayed?.track===track.value&&displayed.step===i){
@@ -647,8 +770,9 @@ function replay(preferEdits=false,original=replays[current.sample]){
  }
  function play(from){
   running=true;toggle.innerHTML=icon('pause',18);toggle.title='暂停  Space'
-  origin=null
-  frame(!from&&rate.value==='auto'?1:from)
+  origin=offset&&from&&rate.value==='recorded'?{stamp:performance.now()-offset}:null
+  const uniform=rate.value==='auto'||rate.value.endsWith('x')
+  frame(!from&&uniform?1:from)
  }
  function cursor(index){
   seek.value=clamp(index,0,+seek.max)
@@ -667,30 +791,20 @@ function replay(preferEdits=false,original=replays[current.sample]){
   }else globalThis.photoMindTracker?.clear(screen)
  }
  function start(savedFrame){
+  clearTimeout(clock);clearGap();origin=null;showMark?.clear?.()
+  if(picker.matches(':popover-open'))picker.hidePopover()
   activeTrack=track.value
   const pos=positions[activeTrack]
   const marks=activeTrack==='original'
-  const measured=marks&&original.elapsedUs>0
-  const uniform=measured?'原时长匀速':'估时匀速'
-  const note=marks?(measured?'':'约 ')+timeLabel(duration/1000)+' · 均匀分配笔触':''
-  const option=(value,name,detail)=>`<option value="${value}" data-note="${detail}" aria-label="${name}，${detail}">${name}</option>`
-  rate.innerHTML=(marks?option('auto',uniform,note):'')+
-   (marks&&original.clock?.length?option('recorded','实录',measured?'保留停顿和成批落笔':'缺少计时的部分按估时播放'):'')+
-   (marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
-    `<option value="${n}" ${!marks&&n===1?'selected':''}>${n}${marks?' 步/秒':'×'}</option>`).join('')
+  describeRate(replayRates(marks?original:null,duration),pos?.rate??(marks?'':'1'))
   seek.max=marks?original.count:p.history.length-1
   if(pos){
-   if([...rate.options].some(o=>o.value===pos.rate))rate.value=pos.rate
    pause()
+   offset=pos.offset||0
    if(savedFrame){
     counter.value=savedFrame.label;present(cursor(pos.step))
-   }else frame(pos.step)
+   }else{frame(pos.step);offset=pos.offset||0}
   }else play(0)
-  describeRate()
- }
- function describeRate(){
-  const selected=rate.selectedOptions[0]
-  rate.title=selected.getAttribute('aria-label')||'播放速度 · '+selected.textContent
  }
  toggle.onclick=()=>running?pause():play(+seek.value===+seek.max?0:+seek.value)
  function step(by){pause();frame(+seek.value+by)}
@@ -702,12 +816,13 @@ function replay(preferEdits=false,original=replays[current.sample]){
   start()
  }
  rate.onchange=()=>{
-  origin=null;describeRate()
+  origin=null;offset=0;clearGap();showMark?.clear?.();describeRate()
   if(!busy&&displayed)counter.value=displayed.label
   schedule()
  }
  $('#endReplay').onclick=()=>player.close()
  player.onkeydown=e=>{
+  if(e.target===rate||e.target===skip)return
   if(e.key===' '&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat)toggle.click()}
   if(['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.tagName!=='SELECT'){
    e.preventDefault();step(e.key==='ArrowRight'?1:-1)
@@ -1781,7 +1896,8 @@ document.addEventListener('keydown',e=>{
  if($('#replay')){
   if(k==='escape'){
    e.preventDefault()
-   if(pop.matches(':popover-open'))closeMenu()
+   if($('#ratePicker:popover-open'))$('#ratePicker').hidePopover()
+   else if(pop.matches(':popover-open'))closeMenu()
    else $('#replay').close()
   }
   return

@@ -204,6 +204,84 @@ def test_rapid_seek_uses_native_order_and_never_repaints_completed_layers(tmp_pa
     )
 
 
+def test_read_ahead_reconstructs_exact_viewport_without_crossing_layers_or_final(tmp_path):
+    import io
+    import json
+    import struct
+
+    from desktop.engine import write_reply
+
+    mask = np.tile(np.arange(159, dtype="u1"), (111, 1))
+    doc = scene(159, 111, mask=mask, opacity=0.77, mode="multiply")
+    path = tmp_path / "pond.photomind"
+    doc.save(path)
+    app = Studio(tmp_path)
+    app.request("open", 1, path=path)
+    base = {"base": doc.version}
+    timeline = app.request("timeline", 1, base)
+    assert timeline["ahead"]
+    total = timeline["count"]
+    assert total == 541 + 6 * 96
+
+    def frame(index, **options):
+        return app.request("frame", 1, base | {"index": index, "viewport": True} | options)
+
+    # Alternate a masked layer under an existing overlay and a translucent top
+    # layer. Seek backwards and across runs to exercise stale cursor rejection.
+    for first, steps in [(739, 90), (530, 11), (731, 2), (639, 94), (total - 4, 3), (87, 96)]:
+        stream = io.BytesIO()
+        write_reply(stream, {"data": frame(first, ahead=96)})
+        stream.seek(0)
+        header, size = struct.unpack("<II", stream.read(8))
+        data = json.loads(stream.read(header))["data"]
+        assert len(data["steps"]) == steps
+        payload = np.frombuffer(stream.read(), dtype="<u4")
+        assert payload.nbytes == size
+        pos = int(np.prod(data["image"]))
+        pixels = payload[:pos].copy()
+        assert pixels.tobytes() == frame(first)["image"].tobytes()
+        for i, (label, focus) in enumerate(data["steps"], first + 1):
+            end = pos + 1 + int(payload[pos])
+            pos += 1
+            while pos < end:
+                start, n = map(int, payload[pos : pos + 2])
+                pixels[start : start + n] = payload[pos + 2 : pos + 2 + n]
+                pos += 2 + n
+            assert pos == end
+            if i == first + steps or i % 11 == 0:
+                exact = frame(i)
+                assert exact["label"] == label and list(exact["focus"]) == focus
+                assert pixels.tobytes() == exact["image"].tobytes()
+        assert pos == len(payload)
+    for index, n in [(0, 24), (541, 24), (total - 1, 24), (total, 24), (10, 2049), (10, True)]:
+        assert "replay_packet" not in frame(index, ahead=n)["image"].info
+    assert frame(total, ahead=200, displayed=True)["displayed"]
+    assert frame(total)["image"].tobytes() == doc.read().tobytes()
+
+
+def test_forward_view_budget_keeps_whole_steps_and_checks_stack():
+    size = 45, 31
+    layer = _native.Surface(*size, 32)
+    track = _native.ViewTrack(size, size)
+    for x in range(3):
+        layer.write((x, 1), (1, 1), bytes([128, 240, 255, 127]), False, False)
+        track.append(layer, (x, 1, x + 1, 2))
+    track.finish()
+    below = _native.Surface(*size, 32)
+    props = "normal", 1.0, b""
+    assert track.forward((0, 3), 1, below, props, []) == (0, b"")
+    n, data = track.forward((0, 3), 31, below, props, [])
+    assert n == 1 and len(data) == 16
+    assert track.forward((1, 1), 0, below, props, []) == (0, b"")
+    for span in [(3, 2), (0, 4)]:
+        with pytest.raises(ValueError):
+            track.forward(span, 32, below, props, [])
+    with pytest.raises(ValueError):
+        track.forward((1, 3), 64, below, ("normal", 1.0, b"x"), [])
+    with pytest.raises(ValueError):
+        track.forward((1, 3), 64, below, props, [(_native.Surface(1, 1, 32), "normal")])
+
+
 def test_recolored_layer_chooses_its_actual_history_even_at_equal_counts():
     doc = scene()
     before = doc._state

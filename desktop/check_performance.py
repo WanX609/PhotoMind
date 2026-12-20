@@ -19,7 +19,7 @@ def main():
         type=int,
         metavar="SECONDS",
         default=0,
-        help="also measure uninterrupted default playback, with this total time budget",
+        help="also measure uniform 1x playback, with this total time budget",
     )
     args = parser.parse_args()
     if not 0 <= args.play_through <= 86400:
@@ -36,7 +36,12 @@ def main():
                     shutil.copyfile(png, dest.with_suffix(".png"))
                     break
         result = window(SEEK=1, PERF=int(args.edit), PLAY_THROUGH=args.play_through)
-        if args.play_through and any("through" not in project for project in result["projects"]):
+        projects = result.get("projects")
+        if not projects or len(projects) != len(args.projects):
+            raise RuntimeError(
+                "Missing project results. Check the desktop build selected for this test."
+            )
+        if args.play_through and any("through" not in project for project in projects):
             raise RuntimeError("This desktop build does not include the full playback check")
         print(json.dumps(result, ensure_ascii=False))
 

@@ -1,7 +1,9 @@
 """Interactive viewport acceleration. Editing, SDK playback and exports keep native pixels."""
 
+from bisect import bisect_left
 from dataclasses import replace
 from itertools import chain, groupby, islice
+from operator import attrgetter
 from threading import Lock
 
 from impasto import _native
@@ -133,6 +135,11 @@ class _Viewport(StackRenderer):
             nodes[key] = replace(node, mask=hit[1])
         return replace(state, nodes=nodes, size=self.size[:2])
 
+    def use(self, track):
+        if self.used is not None and self.used is not track:
+            self.used.release()
+        self.used = track
+
     def layer(self, node, window=None):
         count = node.count
         if not count:
@@ -151,9 +158,7 @@ class _Viewport(StackRenderer):
             current = _native.Surface(*self.size)
             current.write((0, 0), self.size[:2], data, True, False)
         else:
-            if self.used is not None and self.used is not track:
-                self.used.release()
-            self.used = track
+            self.use(track)
             current = track.frame(count, self.size[2])
         self._retain(node.id, signature, current)
         return current
@@ -446,12 +451,63 @@ class Views:
         surface = self.viewport.compose(view, view.roots[-1] if view.roots else None)
         return Image.frombytes("RGBA", self.size, surface.read((0, 0, *self.size), False, True))
 
-    def frame(self, timeline, index):
+    def _read_ahead(self, part, step, state, ahead):
+        """One contiguous run on one layer. Rebase on a full frame at any boundary."""
+        if not part.tracks or not self.viewport or step >= part.added:
+            return None
+        for key, runs in part.tracks.items():
+            pos = bisect_left(runs, step, key=attrgetter("end"))
+            if pos < len(runs) and runs[pos].begin < step:
+                end = min(step + ahead, runs[pos].end)
+                break
+        else:
+            return None
+        viewport = self.viewport
+        track = viewport.tracks.get(key)
+        if end <= step or key not in state.roots or not hasattr(track, "forward"):
+            return None
+        # Masks are already scaled on the viewport grid. Reuse the compositor
+        # for every invariant layer, including any isolated groups above us.
+        view = viewport.fit_masks(state)
+        node = view.nodes[key]
+        cut = view.roots.index(key)
+        rest = [view.nodes[k] for k in view.roots[cut + 1 :]]
+        if not node.visible or node.clip or node.children is not None or any(n.clip for n in rest):
+            return None
+        active = [n for n in rest if n.visible and (n.count or n.children)]
+        if len(active) > 8:
+            return None
+        if not rest and viewport._matches(view, key):
+            below = viewport.backdrop
+        else:
+            below = viewport.draw(replace(view, roots=view.roots[:cut]))
+        above = [(viewport.draw(view, source=n.id), n.mode) for n in active]
+        viewport.use(track)
+        start = node.count
+        count, pixels = track.forward(
+            (start, start + end - step),
+            4 * 1024**2,
+            below,
+            (node.mode, node.opacity, node.mask or b""),
+            above,
+        )
+        if not count:
+            return None
+        # Skip entire immutable blocks instead of walking all earlier strokes.
+        blocks = iter(part.state.nodes[key].blocks)
+        for block in blocks:
+            if start < len(block):
+                changes = islice(chain(block, items(blocks)), start, start + count)
+                return [(Timeline.mark_label(op), op.bbox) for op in changes], pixels
+            start -= len(block)
+        raise ValueError("invalid preview run")
+
+    def frame(self, timeline, index, *, ahead=0):
         if type(index) is int and index == 0:
             image = Image.new("RGBA", extent(timeline.initial_size, max(self.size)))
             image.info.update(focus=None, extent=timeline.initial_size)
             return "起稿", image
-        pos, _, state, op = timeline.position(index)
+        pos, step, state, op = timeline.position(index)
         origin = timeline.parts[pos].state
         # A partial edit can leave the opening traces useful, but their
         # independently scaled masks are never the final composite of a new head.
@@ -461,4 +517,11 @@ class Views:
             return timeline.frame(index)
         image = self.render(state, origin=origin, head=timeline.parts[-1].state)
         image.info.update(focus=op.bbox if op else None, extent=state.size)
+        if type(ahead) is int and 0 < ahead <= 2048 and index < timeline.count - 1:
+            # The very last frame always comes from the saved composite.
+            packet = self._read_ahead(
+                timeline.parts[pos], step, state, min(ahead, timeline.count - 1 - index)
+            )
+            if packet:
+                image.info["replay_packet"] = packet
         return timeline.mark_label(op), image

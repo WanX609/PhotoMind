@@ -1180,7 +1180,10 @@ class Studio:
                 s.view_file = None
         if cmd == "timeline":
             s.timeline = Timeline(s.doc)
-            return playback_info(s.timeline)
+            info = playback_info(s.timeline)
+            if s.views or s.view_file:
+                info["ahead"] = True
+            return info
         if cmd == "frame":
             # Inactive tabs release their renderer. A resumed player can
             # rebuild it only after the revision guard above has succeeded.
@@ -1203,7 +1206,7 @@ class Studio:
                     "size": s.doc.size,
                 }
             if s.views and body.get("viewport") is True:
-                label, image = s.views.frame(s.timeline, body["index"])
+                label, image = s.views.frame(s.timeline, body["index"], ahead=body.get("ahead"))
             else:
                 label, image = s.timeline.frame(body["index"])
             return {
@@ -1231,16 +1234,21 @@ def write_reply(stream, result):
     """Only small thumbnails use data URLs. Send a straight-alpha display buffer separately."""
     payload = result.get("data")
     image = payload.get("image") if payload else None
+    updates = b""
     if image is not None:
         if image.mode != "RGBA":
             raise ValueError("expected RGBA pixels")
         result = {**result, "data": {**payload, "image": image.size}}
+        if packet := image.info.get("replay_packet"):
+            result["data"]["steps"], updates = packet
     meta = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
     pixels = image.tobytes() if image is not None else b""
-    stream.write(struct.pack("<II", len(meta), len(pixels)))
+    stream.write(struct.pack("<II", len(meta), len(pixels) + len(updates)))
     stream.write(meta)
     if pixels:
         stream.write(pixels)
+    if updates:
+        stream.write(updates)
     stream.flush()
 
 

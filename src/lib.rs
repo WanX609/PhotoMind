@@ -31,6 +31,10 @@ fn valid(s: &Surface, r: Rect) -> bool {
 fn compatible(a: &Surface, b: &Surface) -> bool {
     (a.w, a.h, a.side) == (b.w, b.h, b.side)
 }
+fn blend_mode(name: &str) -> PyResult<Mode> {
+    serde_json::from_value(serde_json::Value::String(name.into()))
+        .map_err(|e| PyValueError::new_err(e.to_string()))
+}
 fn coords(p: (f32, f32)) -> bool {
     p.0.abs() < 1e7 && p.1.abs() < 1e7
 }
@@ -337,8 +341,7 @@ impl Surface {
     ) -> PyResult<()> {
         check(compatible(self, source), "different surface dimensions")?;
         check((0.0..=1.).contains(&opacity), "invalid opacity")?;
-        let mode: Mode = serde_json::from_value(serde_json::Value::String(mode.into()))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let mode = blend_mode(mode)?;
         py.allow_threads(|| self.over(source, opacity, mode, clip, parallel));
         Ok(())
     }

@@ -14,7 +14,13 @@
  // Keep a fixed number of samples, even on drawings that took hours.
  async function playThrough(record){
   const output=$('#replay output'),end=record.count
-  assert($('#rate').value==='auto'&&end>1,'expected default uniform replay')
+  // Benchmark rendering without counting the artist's intentional pauses.
+  if($('#toggleReplay').title.startsWith('暂停'))$('#toggleReplay').click()
+  change('#rate','auto')
+  change('#seek',0,'input')
+  await wait(()=>shown('original',0),'uniform replay start')
+  assert($('#rate').value==='auto'&&end>1,'expected uniform replay')
+  const baseline=await desktop.send('measure')
   const result=record.through={frames:0,over100:0,maxGap:0,quarters:[]}
   let first,last,previous=0,reversed=false
   function sample(){
@@ -33,6 +39,7 @@
   const observer=new MutationObserver(sample)
   observer.observe(output,{attributes:true,attributeFilter:['data-step']})
   try{
+   $('#toggleReplay').click()
    sample()
    const deadline=now()+window.__playThrough*1000
    while(previous!==end){
@@ -40,6 +47,9 @@
     await delay(100)
    }
   }finally{observer.disconnect()}
+  const final=await desktop.send('measure')
+  result.transfers=final.replayTransfers-baseline.replayTransfers
+  result.pixelBytes=final.replayBytes-baseline.replayBytes
   result.ms=+(last-first).toFixed(1)
   result.maxGap=+result.maxGap.toFixed(1)
   assert(!reversed&&result.first===1&&$('#toggleReplay').title.startsWith('播放'),'replay order or completion')

@@ -70,6 +70,7 @@ globalThis.photoMind=(()=>{
   else if(e.data.activation)activateLaunches()
   else resolvePacket(e.data)
  })
+ const queuedPixels=Symbol('replay')
  port.addEventListener('sharedbufferreceived',e=>{
   const buffer=e.getBuffer(),packet=e.additionalData
   try{
@@ -78,6 +79,7 @@ globalThis.photoMind=(()=>{
    const data=packet.result.data,[w,h]=data.image
    const target=waiting.get(packet.id)?.pixelTarget?.(data)
    if(target===false)data.image=null
+   else if(target===queuedPixels)data.words=new Uint32Array(buffer.slice(0))
    else{
     const canvas=target||surface(w,h)
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
@@ -740,6 +742,9 @@ globalThis.photoMind=(()=>{
   try{data=await task}
   finally{if(pendingFrames.get(canvas)===task)pendingFrames.delete(canvas)}
   if(!valid())return
+  return finishFrame(p,canvas,data)
+ }
+ function finishFrame(p,canvas,data){
   if(data.displayed){
    // Scale only after the editable image has been composited at full resolution.
    const scale=Math.min(1,1152/Math.max(p.w,p.h))
@@ -776,7 +781,99 @@ globalThis.photoMind=(()=>{
   seek.dispose=()=>{request?.resolve();request=null;worker.terminate()}
   return seek
  }
- const showMark=(p,c)=>(index,valid)=>showFrame('frame',p,c,{index,resume:true,viewport:true},valid)
+ // Forward playback owns a short queue. Each block starts with a complete
+ // viewport and can be discarded independently on seek, pause or tab change.
+ function showMark(p,canvas,tape){
+  const direct=(index,valid)=>showFrame('frame',p,canvas,{index,resume:true,viewport:true},valid)
+  if(!tape?.ahead)return direct
+  const blocks=[]
+  let epoch=0,pending=null,first=0,through=0,bytes=0,retryAt=0
+  function clear(){
+   epoch++;first=through=bytes=retryAt=blocks.length=0
+   pending=null
+  }
+  function discardBefore(index){
+   while(blocks.length&&blocks[0].end<index)bytes-=blocks.shift().words?.byteLength||0
+  }
+  function fill(){
+   // One speculative read at a time. Leave room for the largest possible
+   // keyframe and patch payload, even for projects with very large marks.
+   const last=blocks.at(-1)
+   const index=last?last.end+1:first
+   if(pending||index>through||index<retryAt||blocks.length>=6||bytes>=20*1024*1024)return
+   const version=epoch,ahead=Math.min(2048,through-first,tape.count-index)
+   const displayed=!!(p.frame&&!p.ink.length&&!p.trial)
+   const read=send('frame',p,{index,resume:true,viewport:true,displayed,ahead},null,
+    ()=>epoch===version?queuedPixels:false)
+   pending=read.then(data=>{
+    if(version!==epoch)return
+    pending=null
+    const end=index+(data.steps?.length||0)
+    if(end>=first){
+     blocks.push({data,at:index,end,offset:0,words:data.words})
+     bytes+=data.words?.byteLength||0
+    }
+    // Do not speculate through an unindexed/unsupported layer one frame at a time.
+    if(data.steps?.length)fill()
+    else if(ahead)retryAt=index+Math.min(64,ahead)
+   }).catch(()=>{if(epoch===version)pending=null})
+  }
+  async function show(index,valid){
+   discardBefore(index)
+   if(!blocks.length&&pending&&index>=first&&index<=through)await pending
+   if(!valid())return
+   discardBefore(index)
+   const block=blocks[0]
+   if(!block||index<block.at||index>block.end){
+    if(block||pending)clear()
+    return direct(index,valid)
+   }
+   const {data,words}=block
+   if(data.displayed)return finishFrame(p,canvas,data)
+   const [w,h]=data.image
+   const full=!block.image||canvas.width!==w||canvas.height!==h
+   if(!block.image){
+    block.image=new ImageData(new Uint8ClampedArray(words.buffer,0,w*h*4),w,h)
+    block.offset=w*h
+   }
+   // Absolute runs replace pixels in an unpremultiplied ImageData, never
+   // read back the screen. A delayed tick applies every intervening stroke.
+   let pos=block.offset,left=w,right=0,top=h,bottom=0
+   while(block.at<index){
+    const end=pos+1+words[pos]
+    pos++
+    if(end>words.length)throw Error('回放数据不完整')
+    while(pos<end){
+     const dest=words[pos++],n=words[pos++]
+     if(!n||pos+n>end||dest+n>w*h)throw Error('无效的回放区域')
+     words.copyWithin(dest,pos,pos+n)
+     pos+=n
+     if(!full){
+      const row=Math.floor(dest/w),last=Math.floor((dest+n-1)/w)
+      top=Math.min(top,row);bottom=Math.max(bottom,last+1)
+      left=Math.min(left,row===last?dest%w:0)
+      right=Math.max(right,row===last?dest%w+n:w)
+     }
+    }
+    block.at++
+   }
+   block.offset=pos
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+   const ctx=canvas.getContext('2d')
+   if(full)ctx.putImageData(block.image,0,0)
+   else if(bottom>top)ctx.putImageData(block.image,0,0,left,top,right-left,bottom-top)
+   const item=data.steps?.[data.steps.length-1-(block.end-index)]
+   canvas.mark=item?item[1]:data.focus
+   canvas.extent=data.size
+   return item?item[0]:data.label
+  }
+  show.prepare=(index,ahead)=>{
+   first=index;through=Math.min(tape.count,index+ahead)
+   discardBefore(index);fill()
+  }
+  show.clear=clear
+  return show
+ }
  const historyFrame=(p,c,revision,valid)=>showFrame('historyFrame',p,c,{revision,viewport:!!c.closest('#replay')},valid)
  function status(p){
   if(p.refreshTask){

@@ -1,11 +1,16 @@
 //! A disposable, seekable viewport for one paint layer. Native, linear painting
 //! always happens first. Only actually changed runs in its RGBA overview enter
 //! this stream. The same XOR run goes forwards and backwards, even for wet paint.
-use crate::{check, color::unpack, surface::Surface};
+use crate::{
+    check,
+    color::{blend, rgba, scale, unpack},
+    surface::Surface,
+};
 use pyo3::{prelude::*, types::PyBytes};
 
 type Bounds = (i64, i64, i64, i64);
 type ViewPatch<'py> = ((usize, usize), (usize, usize), Bound<'py, PyBytes>);
+type Overlay<'py> = (PyRef<'py, Surface>, String);
 const MAX_WORDS: usize = 32 * 1024 * 1024;
 const MAX_STEPS: usize = 1_000_000;
 
@@ -276,6 +281,88 @@ impl ViewTrack {
             py.allow_threads(|| self.parse(data, steps)),
             "invalid preview data",
         )
+    }
+
+    /// Project a bounded sequence of layer changes onto an unchanged stack.
+    /// Use the exact same linear blends as Surface::over. The viewer receives
+    /// absolute display pixels, never XORs against a canvas's premultiplied bytes.
+    fn forward<'py>(
+        &mut self,
+        py: Python<'py>,
+        steps: (usize, usize),
+        budget: usize,
+        below: &Surface,
+        layer: (String, f32, pyo3::pybacked::PyBackedBytes),
+        above: Vec<Overlay<'_>>,
+    ) -> PyResult<(usize, Bound<'py, PyBytes>)> {
+        let (start, limit) = steps;
+        let (w, h) = self.size;
+        let (mode, opacity, mask) = layer;
+        check(
+            start <= limit && limit < self.starts.len() && limit - start <= 2048,
+            "invalid preview range",
+        )?;
+        check(
+            budget <= 4 * 1024 * 1024
+                && (below.w, below.h) == self.size
+                && (mask.is_empty() || mask.len() == w * h)
+                && (0.0..=1.).contains(&opacity)
+                && above.len() <= 8
+                && above.iter().all(|(s, _)| (s.w, s.h) == self.size),
+            "invalid preview stack",
+        )?;
+        let mode = crate::blend_mode(&mode)?;
+        let overlay = above
+            .iter()
+            .map(|(s, name)| Ok((&**s, crate::blend_mode(name)?)))
+            .collect::<PyResult<Vec<_>>>()?;
+        // Stop on a whole action. One excessively large stroke takes the
+        // normal single-frame path and cannot grow the read-ahead budget.
+        let first = self.starts[start];
+        let count = self.starts[start + 1..limit + 1]
+            .partition_point(|&offset| offset - first <= budget / 4);
+        let length = self.starts[start + count] - first;
+        let bytes = PyBytes::new_with(py, length * 4, |bytes| {
+            if count == 0 {
+                return Ok(());
+            }
+            py.allow_threads(|| {
+                self.jump(start);
+                self.pixels.resize(w * h, 0);
+                let mut out = bytes.as_chunks_mut::<4>().0.iter_mut();
+                let mut emit = |v: u32| out.next().unwrap().copy_from_slice(&v.to_le_bytes());
+                for edges in self.starts[start..=start + count].windows(2) {
+                    let mut ops = &self.words[edges[0] + 1..edges[1]];
+                    emit(ops.len() as u32);
+                    while !ops.is_empty() {
+                        let (offset, n) = (ops[0] as usize, ops[1] as usize);
+                        emit(ops[0]);
+                        emit(ops[1]);
+                        for (j, &delta) in ops[2..2 + n].iter().enumerate() {
+                            let i = offset + j;
+                            let (x, y) = (i % w, i / w);
+                            self.pixels[i] ^= delta;
+                            let ink = unpack(&self.pixels[i].to_le_bytes());
+                            let a = if mask.is_empty() {
+                                1.0
+                            } else {
+                                mask[i] as f32 / 255.0
+                            };
+                            let mut p =
+                                blend(below.pixel(x, y), scale(ink, a * opacity), mode, false);
+                            for &(surface, m) in &overlay {
+                                p = blend(p, surface.pixel(x, y), m, false);
+                            }
+                            emit(u32::from_le_bytes(rgba(p)));
+                        }
+                        ops = &ops[2 + n..];
+                    }
+                }
+                self.cursor = start + count;
+            });
+            Ok(())
+        })?;
+        Ok((count, bytes))
     }
     fn frame(&mut self, py: Python<'_>, step: usize, tile: usize) -> PyResult<Surface> {
         check(
