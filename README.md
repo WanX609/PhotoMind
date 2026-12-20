@@ -2,7 +2,7 @@
 
 让 Agent 逐笔画画，人可以实时看、从保存的版本接手，换个会话也能继续改。Windows 桌面版和 Python、CLI、MCP 共用 **Impasto** 绘画引擎。
 
-[桌面版使用说明](desktop/README.md) · [安装引擎](docs/START.md#安装和打开) · [接入 Agent](docs/INTEGRATION.md) · [绘画速查](docs/QUICK_PAINT.md) · [改稿速查](docs/QUICK_EDIT.md)
+[桌面版使用说明](desktop/README.md) · [安装引擎](docs/START.md#安装和打开) · [Codex、Claude Code 和 DSH 插件](https://github.com/WanX609/PhotoMind-Integrations#readme) · [接入 Agent](docs/INTEGRATION.md) · [绘画速查](docs/QUICK_PAINT.md) · [改稿速查](docs/QUICK_EDIT.md)
 
 | 雾里的晚祷 | 苔痕之间 | 春日湖畔 |
 |:---:|:---:|:---:|

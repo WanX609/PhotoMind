@@ -4,6 +4,8 @@
 
 ### 先选工作方式
 
+Codex、Claude Code 和 DeepSeek Harness 可选用 [PhotoMind Integrations](https://github.com/WanX609/PhotoMind-Integrations#readme)。安装、更新和卸载说明随插件仓库维护。[下载插件包](https://github.com/WanX609/PhotoMind-Integrations/releases/latest)前请先[安装绘画引擎](START.md#安装和打开)。
+
 - **无窗口创作**可直接使用 Python、CLI 或 MCP 来新建、观察、试画、改稿、撤销、管理版本和导出，无需安装桌面插件。常用入口见[操作对照](#操作对照)。
 - **实时观看**可直接使用。要在观看中查看图层、请求 Agent 停笔或创建可编辑副本，可在桌面安装并启用[人机协作](../plugins/README.md)。接手前检查保存版和修订号，遇到版本变化先重新读取工程。
 - **自定义快捷键**启用后，本机 Agent 可按[快捷键接口](../plugins/API.md#快捷键设置)合并修改用户的键位配置。窗口布局、插件安装和授权由桌面管理，绘画任务无需模拟键鼠。
