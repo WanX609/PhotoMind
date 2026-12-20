@@ -13,6 +13,7 @@ const paths = {
   image:'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M15 8h.1',
   file:'M5 3h9l5 5v13H5zM14 3v5h5',
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  plugin:'M8 5V4a2.5 2.5 0 0 1 5 0v1h4a1 1 0 0 1 1 1v4h1.5a2.5 2.5 0 0 1 0 5H18v5a1 1 0 0 1-1 1h-4v-1.5a2.5 2.5 0 0 0-5 0V21H4a1 1 0 0 1-1-1v-5h1.5a2.5 2.5 0 0 0 0-5H3V6a1 1 0 0 1 1-1Z',
   list:'M4 5h1M4 12h1M4 19h1M9 5h11M9 12h11M9 19h11',
   link:'M9 15l6-6M10 7l2-2a5 5 0 017 7l-2 2M14 17l-2 2a5 5 0 01-7-7l2-2',
   box:'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10',

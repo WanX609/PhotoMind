@@ -189,9 +189,10 @@ class Timeline:
                         self.clock.append((start, start + n, delta))
                         start += n
                         last_us = us
-                else:
-                    if piece.tracks:
-                        valid_clock = False
+                elif piece.tracks:
+                    # A missing stamp breaks the chain. Untimed layer changes
+                    # between two recorded strokes do not erase their interval.
+                    valid_clock = False
                     last_us = None
                 # Revision time includes planning. Ignore long breaks between sessions.
                 if piece.tracks and piece.added > 1 and 0 < elapsed <= 120:

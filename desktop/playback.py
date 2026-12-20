@@ -9,11 +9,36 @@ from impasto.playback import Timeline, branch
 from impasto.render import Renderer, StackRenderer, items
 from PIL import Image
 
-__all__ = ["Timeline", "Views", "branch"]
+__all__ = ["Timeline", "Views", "branch", "playback_info"]
 
 # One budget for primary and historical traces, independent of the editable canvas.
 MAX_TRACK_BYTES = 112 * 1024**2
 SIDE = 1152
+
+
+def playback_info(timeline):
+    """Send one interval per distinct submission time, without changing step indices."""
+    result = {"count": timeline.count, "marks": timeline.marks}
+    if timeline.elapsed_us:
+        # Same first-to-last span as MP4 export, before rounding to video frames.
+        result["elapsedUs"] = timeline.elapsed_us
+    elif timeline.pace:
+        result["pace"] = timeline.pace
+    if timeline.clock and timeline.marks > 1:
+        clock = []
+        for start, end, delay in timeline.clock:
+            if timeline.elapsed_us:
+                # Structural edits have step indices but no stroke timestamp.
+                # Include them in the next submission, without inventing a wait.
+                start = clock[-1][1] if clock else 0
+            if clock and not delay and start == clock[-1][1]:
+                clock[-1][1] = end
+            else:
+                clock.append([start, end, delay])
+        if timeline.elapsed_us:
+            clock[-1][1] = timeline.count
+        result["clock"] = clock
+    return result
 
 
 def extent(size, side=SIDE):

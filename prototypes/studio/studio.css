@@ -301,13 +301,7 @@ button.primary:hover:not(:disabled){opacity:.87}
 .brushMenu button{padding:4px 10px;display:grid;grid-template-columns:65px 1fr 16px;text-align:left;width:100%;gap:10px}
 .brushMenu canvas{width:152px;height:37px;color:var(--white)}
 .brushMenu button.active{background:var(--active)}
-.preferences{overflow:auto;display:flex;flex-direction:column;background:var(--bg)}
-.prefLayout{width:min(980px,96%);margin:clamp(40px,8vh,90px) auto 50px;display:grid;grid-template-columns:215px minmax(0,1fr);gap:clamp(35px,5vw,85px);align-items:start;padding:0 20px}
-.prefLayout h2{color:var(--white);font-size:23px;line-height:1.4;margin:0 0 23px;letter-spacing:-.6px;font-weight:600}
-.prefLayout nav{position:sticky;top:24px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);padding:0 24px 25px 0}
-.prefLayout nav h2{padding-left:11px}
-.prefLayout nav button{gap:11px;justify-content:start;height:38px;padding-left:12px;font-size:14px}
-.prefLayout .return{margin-top:35px;color:var(--soft)}
+.prefLayout h2{color:var(--white);line-height:1.4;letter-spacing:-.6px;font-weight:600}
 .prefBody h3{font-size:14px;font-weight:600;margin:30px 0 12px;color:var(--white)}
 .prefBody p{color:var(--soft);font-size:13px}
 .prefBody label{font-size:13px;display:block;color:var(--ink)}
@@ -447,6 +441,11 @@ button.primary:hover:not(:disabled){opacity:.87}
   padding:7px 12px;border-radius:10px;background:none;color:inherit;cursor:pointer
  }
  .visual option{font-size:14px;min-height:39px}
+ #rate::picker(select){inset:auto;position-area:block-start span-inline-start;position-try-fallbacks:flip-inline;margin:0 0 5px;max-height:min(450px,68vh)}
+ #rate option[data-note]{display:grid;grid-template-columns:1fr auto;gap:1px 20px;padding-block:9px}
+ #rate option[data-note]::after{content:attr(data-note);grid-area:2/1;font-size:12px;font-weight:400;color:var(--soft)}
+ #rate option[data-note]::checkmark{grid-area:1/2/3;align-self:center}
+ #rate option[data-note]+option:not([data-note]){margin-top:5px}
  select option:checked{font-weight:600}
  select option:disabled{opacity:.45;cursor:default}
  select option:enabled:is(:hover,:focus-visible){background:var(--menu-hover);outline:none}
@@ -459,11 +458,22 @@ button.primary:hover:not(:disabled){opacity:.87}
 
 body:has(#page.preferences) #head{display:none}
 #page.preferences{height:100dvh;background:var(--bar);overflow:hidden}
-.prefLayout{height:100%;width:100%;margin:0;padding:0;grid-template-columns:clamp(222px,22vw,310px) minmax(0,1fr);gap:0;align-items:stretch;user-select:text;font-size:14px}
-.prefLayout nav{position:static;overflow:auto;gap:3px;padding:14px 14px 30px;border:0}
-.prefLayout nav .return{margin:0 0 17px;color:var(--white);font-weight:550}
-.prefLayout nav button{min-height:38px;border-radius:9px;color:var(--text)}
-#findSetting{margin-bottom:16px;border-radius:22px;border:1px solid var(--outline);padding:7px 14px;background:transparent;user-select:text}
+.prefLayout{display:grid;height:100%;grid-template-columns:clamp(222px,22vw,310px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);user-select:text;font-size:14px}
+.prefLayout nav{display:flex;flex-direction:column;padding:14px 0 0;min-height:0}
+.prefLayout nav button{flex:none;gap:10px;justify-content:start;min-height:38px;padding-left:12px;border-radius:9px;color:var(--text);white-space:normal;text-align:start}
+.prefLayout nav .return{margin:0 14px 14px;color:var(--white);font-weight:550}
+.settingFind{position:relative;margin:0 14px 6px;display:flex;align-items:center;color:var(--dim)}
+.settingFind svg{position:absolute;left:12px}
+#findSetting{width:100%;border-radius:22px;border:1px solid var(--outline);padding:7px 13px 7px 37px;background:transparent;color:var(--text);user-select:text}
+.settingList{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 14px 18px;scroll-padding-block:12px}
+.settingGroup{display:flex;flex-direction:column;gap:2px;margin-top:16px}
+.settingGroup h3{margin:0 12px 4px;color:var(--dim);font-size:13px;font-weight:550}
+@media(max-height:680px){
+ .prefLayout nav{padding-top:8px}
+ .prefLayout nav .return{margin-bottom:9px}
+ .settingGroup{margin-top:12px}
+ .prefLayout nav button{min-height:35px}
+}
 #noSetting{padding-inline:12px;color:var(--soft)}
 .prefBody{background:var(--bg);overflow:auto;border:1px solid var(--line);border-width:1px 0 0 1px;border-radius:16px 0 0 0;padding:clamp(28px,4vw,58px) clamp(32px,5vw,88px)}
 .prefContent{max-width:850px;margin-inline:auto}
@@ -481,7 +491,6 @@ body:has(#page.preferences) #head{display:none}
 .prefTitle button{border-radius:18px;padding-inline:15px}
 .prefContent>.prefTitle+h3{margin-top:0}
 .prefContent>.prefrow,.prefBody .visual{min-height:56px}
-.prefLayout nav button{white-space:normal;height:auto;text-align:start}
 .prefLayout nav button,.prefBody h2,.prefBody .visual>div:first-child{overflow-wrap:anywhere}
 .prefBody .visual{flex-wrap:wrap}
 .prefBody .visual.apiItem{flex-wrap:nowrap;padding-block:14px}

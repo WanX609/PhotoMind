@@ -27,7 +27,7 @@
  }
  const act=name=>{
   const b=$('[data-act="'+name+'"]')
-  assert(b&&!b.disabled,'missing or disabled: '+name)
+  assert(b&&!b.disabled&&!b.closest('[inert]'),'missing or disabled: '+name)
   b.click()
  }
  const capture=async name=>{await delay(180);await desktop.send('capture',null,{name})}
@@ -96,6 +96,14 @@
   act('settings')
   assert(!head.offsetHeight&&getComputedStyle($('.prefTitle h2')).userSelect==='text','selectable settings')
   await capture('settings-appearance')
+  const groups=()=>$$('.settingGroup:not([hidden])').map(g=>g.querySelector('h3').textContent).join('/')
+  const find=word=>{const input=$('#findSetting');input.value=word;input.dispatchEvent(new Event('input'))}
+  assert(groups()==='应用/Agent/扩展与更新'&&$('.settingGroup [aria-current]').dataset.act==='section:appearance','settings groups')
+  find('扩展 人机协作')
+  assert(groups()==='扩展与更新'&&$$('.settingGroup button:not([hidden])').length===1,'unrelated groups in search')
+  find('no-such-option')
+  assert(!groups()&&!$('#noSetting').hidden,'empty setting search')
+  find('');assert(groups()==='应用/Agent/扩展与更新'&&$('#noSetting').hidden,'restore categories')
   act('section:agents')
   const change=(id,value)=>{const node=$(id);node.value=value;node.dispatchEvent(new Event('change'))}
   for(const name of ['Cursor','DeepSeek Harness']){
@@ -558,12 +566,13 @@
   await desktop.play(current)
   await wait(()=>$('#replay[open]')&&+$('#seek').value>0,'replay')
   $('#toggleReplay').click()
-  assert($('#rate').value==='auto','automatic replay speed')
-  assert($('#rate option[value=recorded]'),'missing timestamp playback')
+  assert($('#rate').value==='auto'&&$('#rate').title.includes('原时长匀速'),'default to even playback over the creation span')
+  assert($('#rate option[value=recorded]')?.dataset.note.includes('停顿'),'unexplained recorded timing')
   const timed=[[0,1,0],[1,2,5000000],[2,500,100000]]
-  assert(scheduledMarks(timed,1,false,40).delay===1500,'auto removes long idle')
-  assert(scheduledMarks(timed,1,true,40).delay===5000,'preserve actual pause')
-  assert(scheduledMarks(timed,2,true,40).index===500,'simultaneous strokes')
+  assert(strokeDuration({elapsedUs:5100000,count:500,clock:timed})===5100,'even mode trimmed original time')
+  assert(strokeDuration({count:500,pace:[[0,200,40],[200,500,100]]})===8000,'estimate a single duration')
+  assert(recordedMarks(timed,1,40).delay===5000,'preserve actual pause')
+  assert(recordedMarks(timed,2,40).index===500,'simultaneous strokes')
   fits('#replay .transport')
   visible('#endReplay');visible('#seek');visible('#prevMark')
   assert($('#seek').clientWidth>120,'scrub range too short')
@@ -579,9 +588,73 @@
   await wait(()=>+$('#replay output').dataset.step===199,'single step back')
   await wait(()=>$('#replay .followLocation')?.textContent.includes(','),'track recorded strokes')
   await capture('follow-replay')
+  step("title bar during replay")
+  const replayProject=current
+  const checkReturn=async(rate,step)=>{
+   await wait(()=>current===replayProject&&+$('#replay output')?.dataset.step===step,'return to parked replay')
+   assert($('#rate').value===rate&&$('#toggleReplay').title.startsWith('播放')&&page.inert,'wrong playback state')
+   assert($('[data-act=export]').disabled&&$('[data-act=save]').disabled,'editing unlocked while playing')
+   for(const name of ['new','plugins','settings','toggleTheme','liveMenu'])visible('#head [data-act='+name+']')
+  }
+  const usePlus=()=>{
+   // .click() alone bypasses inert ancestors and title bar overlays.
+   visible('#head [data-act=new]');act('new')
+   for(const a of ['session','blank','open'])visible('#pop [data-act='+a+']')
+  }
+  change('#rate','1');$('#toggleReplay').click()
+  assert($('#toggleReplay').title.startsWith('暂停'),'not playing during plus check')
+  usePlus()
+  const playingAt=+$('#seek').value
+  act('session')
+  assert(isSession(current)&&!page.inert&&!$('#replay'),'new tab blocked by replay')
+  closeTab(current.id);await checkReturn('1',playingAt)
+  usePlus();act('blank')
+  assert(dialog.open&&$('#title'),'new canvas dialog blocked by replay')
+  act('dismiss');await checkReturn('1',playingAt)
+  usePlus();act('blank')
+  $('#title').value='回放中的新画布';$('#width').value=160;$('#height').value=120
+  act('create')
+  await wait(()=>current!==replayProject&&current.native&&$('#art'),'create during replay')
+  assert(!$('#replay')&&!page.inert&&current.w===160,'replay leaked into new canvas')
+  closeTab(current.id);await checkReturn('1',playingAt)
+  act('plugins')
+  await wait(()=>$('#pluginPane .packState'),'direct plugin manager')
+  assert($('.settingGroup [aria-current]').dataset.act==='section:plugins'&&$('#pluginPane .packState').textContent==='未安装','plugin not discoverable')
+  await capture('settings-plugins')
+  $('.return').click();await checkReturn('1',playingAt)
+  change('#track','edits');change('#rate','2')
+  usePlus();act('session')
+  closeTab(current.id)
+  await wait(()=>$('#replay output')?.dataset.track==='edits'&&$('#rate').value==='2','history plus navigation')
+  change('#track','original')
+  await checkReturn('1',playingAt)
   $('#endReplay').click()
   await wait(()=>!$('#replay'),'close replay')
+  assert(!page.inert&&!$('[data-act=export]').disabled&&!$('[data-act=save]').disabled,'unreleased title bar')
   assert(!$('.followPanel'),'loupe after replay')
+  step("even replay clock")
+  // Use the real renderer and a deterministic clock with two bursts. At half
+  // time, uniform playback should have shown half the steps, not just burst 1.
+  const tape=await desktop.send('timeline',current)
+  replay(false,{...tape,native:true,elapsedUs:3000000,clock:[[0,2,0],[2,tape.count,3000000]]})
+  const atStep=()=>+$('#replay output').dataset.step
+  await wait(()=>atStep()>0,'first visible mark')
+  const started=performance.now()
+  await delay(1500)
+  const halfway=atStep()/tape.count
+  assert(halfway>.35&&halfway<.65,'uneven midpoint: '+halfway)
+  await wait(()=>atStep()===tape.count,'even replay completion',4500)
+  log.even={halfway,ms:Math.round(performance.now()-started)}
+  assert(Math.abs(log.even.ms-3000)<750&&$('#toggleReplay').title.startsWith('播放'),'uniform duration drift')
+  change('#rate','recorded')
+  $('#toggleReplay').click()
+  await wait(()=>atStep()===2,'first recorded batch')
+  await delay(220)
+  assert(atStep()===2,'skipped recorded wait')
+  change('#rate','auto')
+  await wait(()=>atStep()>2,'stale recorded timer after change',1200)
+  $('#endReplay').click()
+  await wait(()=>!$('#replay'),'release clock')
   if(revealLayers)act('side')
   closeTab(current.id)
   step("try from home")

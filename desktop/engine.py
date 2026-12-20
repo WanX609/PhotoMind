@@ -27,7 +27,7 @@ from PIL import Image, ImageOps
 
 from . import toolbox
 from .changes import RecentPaint
-from .playback import Timeline, Views, branch
+from .playback import Timeline, Views, branch, playback_info
 from .previews import PreviewStore
 
 # Limit a single viewport, not the native file format or the headless renderer.
@@ -1180,14 +1180,7 @@ class Studio:
                 s.view_file = None
         if cmd == "timeline":
             s.timeline = Timeline(s.doc)
-            return {
-                "count": s.timeline.count,
-                "marks": s.timeline.marks,
-                **(
-                    {"clock": s.timeline.clock} if s.timeline.clock and s.timeline.marks > 1 else {}
-                ),
-                **({"pace": s.timeline.pace} if s.timeline.pace else {}),
-            }
+            return playback_info(s.timeline)
         if cmd == "frame":
             # Inactive tabs release their renderer. A resumed player can
             # rebuild it only after the revision guard above has succeeded.

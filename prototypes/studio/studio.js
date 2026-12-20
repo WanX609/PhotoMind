@@ -181,9 +181,10 @@ function renderHead(){
  ${desktop&&isSession(current)?`<button class="connection shelfShortcut" data-act="toolShelf" title="工具库  Ctrl K">${icon('grid',16)}<span>工具库</span></button>`:''}
  ${liveUI?.button()||''}
  <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.running?'查看创作进度':current.native?'发起创作或交接工程':'Agent 连接设置'}">${icon('link',16)}<span>${current.running?'创作中':current.native?'交给 Agent':'Agent 设置'}</span></button>
+ ${desktop?`<button class="connection" data-act="plugins" title="管理插件  Ctrl Shift X" aria-label="插件">${icon('plugin',17)}<span>插件</span></button>`:''}
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?'切换浅色':'切换深色','square',18)}
  ${btn('settings','gear','设置','square',18)}
- ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程">${icon('play',15)}回放</button>${current.native?btn('save','save','保存工程  Ctrl S'):''}<button data-act="export" class="primary export">${icon('export',15)}<span>导出</span></button>`:''}`
+ ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程" aria-label="回放">${icon('play',15)}<span>回放</span></button>${current.native?btn('save','save','保存工程  Ctrl S'):''}<button data-act="export" class="primary export" title="导出" aria-label="导出">${icon('export',15)}<span>导出</span></button>`:''}`
  const strip=$('.tabs')
  desktop?.workspace.attach(strip)
  if($('#replay[open]'))lockReplayTools(true)
@@ -197,7 +198,7 @@ function renderHead(){
 function dirty(p){return p.native?!!p.pending||p.revision!==p.saved:p.layers && p.history[p.index]!==p.saved}
 function newTab(){
  const main=tabs.length===0
- const p={id:++seq,kind:'session',main,name:main?'主会话':'会话 '+(++sessionCounter),draft:'',ratio:0}
+ const p={id:++seq,kind:'session',main,returnTo:current?.id,name:main?'主会话':'会话 '+(++sessionCounter),draft:'',ratio:0}
  tabs.push(p)
  if(main)tabs.push({id:++seq,kind:'directory',name:'工程目录',query:'',scroll:0})
  activate(p)
@@ -221,7 +222,9 @@ function thumbnail(p){
 }
 function lockReplayTools(locked){
  page.inert=locked
- for(const el of head.children)if(!el.matches('.tabs,.spacer'))el.inert=locked
+ // A replay owns the artwork, never the window's tabs or navigation.
+ for(const el of head.querySelectorAll(':scope > :is([data-act=menu],[data-act=handoff],[data-act=play],[data-act=save],[data-act=export])'))
+  el.disabled=locked
 }
 function activate(p){
  if(p.sleeping){desktop.workspace.wake(p);return}
@@ -473,9 +476,25 @@ function jump(index){
  Object.assign(p,{index,w:rec.w,h:rec.h,sel:rec.sel,layers:rec.layers.map(l=>({...l})),rect:null})
  renderHead();refresh()
 }
-// Submission boundaries, not interpolated pressure-sample times. A simultaneous
-// batch may be inspected in small steps in auto mode or shown at once in real time.
-function scheduledMarks(clock,i,exact,elapsed){
+// A single duration for the whole drawing. In older projects use the recorded
+// revision speeds only to estimate a total, never to change pace mid-playback.
+function strokeDuration(tape){
+ if(tape.elapsedUs>0)return tape.elapsedUs/1000
+ const fallback=clamp(Math.round(tape.count/120),15,1800)
+ let steps=tape.count,seconds=0
+ for(const [start,end,speed] of tape.pace||[]){
+  steps-=end-start
+  seconds+=(end-start)/speed
+ }
+ return 1000*(seconds+steps/fallback)
+}
+function timeLabel(seconds){
+ if(seconds<10)return seconds.toFixed(2)+' 秒'
+ const s=Math.round(seconds)
+ return (s>=3600?Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60):Math.floor(s/60))+':'+pad(s%60)
+}
+// Follow the recorded gaps and simultaneous submissions only in real-time mode.
+function recordedMarks(clock,i,elapsed){
  let lo=0,hi=clock.length
  while(lo<hi){
   const mid=(lo+hi)>>>1
@@ -490,17 +509,12 @@ function scheduledMarks(clock,i,exact,elapsed){
   const [start,end,us]=clock[k]
   if(start>index)break
   const wait=start===index?us/1000:0
-  const next=time+(exact?wait:Math.min(1500,wait))
+  const next=time+wait
   if(index>i&&next>elapsed)break
-  if(!exact&&end-index>1){
-   // Spread large batches for inspection without throttling the drawing process.
-   const take=Math.max(1,Math.ceil((elapsed-next)*1.8))
-   if(index+take<end)return {index:index+take,delay:Math.max(elapsed,next)}
-  }
   index=end;time=next
   if(time>=elapsed)break
  }
- return {index,delay:Math.max(elapsed,time)}
+ return {index,delay:time}
 }
 
 function replay(preferEdits=false,original=replays[current.sample]){
@@ -551,34 +565,53 @@ function replay(preferEdits=false,original=replays[current.sample]){
  const showMark=original&&(original.native?desktop.showMark(p,canvas):original.external?desktop.galleryPlayer(original,canvas):markPlayer(original,canvas))
  const counter=player.querySelector('output'),prev=$('#prevMark'),next=$('#nextMark')
  const positions=resume?.positions||{}
- let activeTrack,displayed,running=false,clock,token=0,renderMs=0,busy=false
+ const duration=original&&strokeDuration(original)
+ let activeTrack,displayed,running=false,clock,origin,token=0,renderMs=0,busy=false
  const position=()=>({rate:rate.value,step:+seek.value})
  function pause(){
   clearTimeout(clock);running=false
   toggle.innerHTML=icon('play',18);toggle.title='播放  Space'
+  if(!busy&&displayed)counter.value=displayed.label
  }
+ player.pause=pause
  function schedule(){
   clearTimeout(clock)
   if(!running||busy)return
-  const marks=track.value==='original',i=+seek.value,exact=rate.value==='recorded',auto=exact||rate.value==='auto'
-  const plan=marks&&auto&&original.clock&&scheduledMarks(original.clock,i,exact,Math.max(1000/30,renderMs))
-  if(plan?.index!=null){
-   const delay=Math.max(0,plan.delay-renderMs)
-   if(delay>3000)counter.value='下一笔 · '+Math.ceil(delay/1000)+' 秒后  '+i+' / '+seek.max
-   clock=setTimeout(()=>frame(plan.index),Math.min(delay,2147483000))
+  const i=+seek.value
+  if(track.value==='edits'){
+   clock=setTimeout(()=>frame(i+1),Math.max(0,650/+rate.value-renderMs))
    return
   }
-  const part=auto&&original.pace?.find(([,end])=>end>i)
-  const timed=part&&i>=part[0]
-  const speed=auto?(timed?part[2]:clamp(Math.round(original.count/120),15,1800)):+rate.value
-  const stride=marks?Math.max(1,Math.ceil(speed/30)):1
-  const delay=marks?1000*stride/speed:650/speed
-  const started=performance.now()
-  clock=setTimeout(()=>{
-   const elapsed=performance.now()-started+renderMs
-   const advance=marks?Math.max(stride,Math.round(speed*Math.min(elapsed,500)/1000)):1
-   frame(Math.min(i+advance,plan?.until??+seek.max,part?part[timed?1:0]:+seek.max))
-  },Math.max(0,delay-renderMs))
+  const now=performance.now(),next=now+Math.max(0,1000/30-renderMs)
+  const recorded=rate.value==='recorded'
+  const at=origin?.stamp??now
+  const plan=recorded&&recordedMarks(original.clock,i,next-at)
+  if(plan?.index!=null){
+   // Keep the actual submission deadline even when several batches share a frame.
+   const stamp=at+plan.delay
+   origin={stamp}
+   if(stamp-now>3000)counter.value='实录间隔 · '+timeLabel(plan.delay/1000)
+   waitUntil(Math.max(next,stamp),()=>frame(plan.index))
+   return
+  }
+  // Anchor to the first visible step, not the completion time of each render.
+  // At most one frame is in flight. Late renders catch up by drawing a prefix.
+  const end=plan?.until??original.count
+  const interval=rate.value==='auto'||recorded?duration/Math.max(1,original.count-1):1000/+rate.value
+  if(origin?.step==null)origin={at:now,step:i}
+  const due=step=>origin.at+(step-origin.step)*interval
+  const target=Math.min(due(end),Math.max(due(i+1),next))
+  waitUntil(target,()=>{
+   const step=origin.step+Math.floor((performance.now()-origin.at)/interval)
+   frame(Math.min(end,Math.max(i+1,step)))
+  })
+ }
+ function waitUntil(target,run){
+  const wait=()=>{
+   const ms=Math.max(0,Math.ceil(target-performance.now()))
+   clock=setTimeout(()=>performance.now()<target?wait():run(),Math.min(ms,2147483000))
+  }
+  wait()
  }
  async function frame(index){
   clearTimeout(clock)
@@ -612,7 +645,8 @@ function replay(preferEdits=false,original=replays[current.sample]){
  }
  function play(from){
   running=true;toggle.innerHTML=icon('pause',18);toggle.title='暂停  Space'
-  frame(from)
+  origin=null
+  frame(!from&&rate.value==='auto'?1:from)
  }
  function cursor(index){
   seek.value=clamp(index,0,+seek.max)
@@ -634,10 +668,14 @@ function replay(preferEdits=false,original=replays[current.sample]){
   activeTrack=track.value
   const pos=positions[activeTrack]
   const marks=activeTrack==='original'
-  const recorded=marks&&original.clock
-  rate.title=recorded?'自动缩短停顿并展开大批笔触。实录保留提交间隔，同批同时显示。缺失时间时估算。':marks?'自动按工程各轮耗时估算，缺少计时时按总步数调整。':'工程历史播放速度'
-  rate.innerHTML=(marks?'<option value="auto" selected>自动</option>':'')+(recorded?'<option value="recorded">实录</option>':'')+(marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
-   `<option value="${n}" ${!marks&&n===1?'selected':''}>${n}${marks?' 步/秒':'×'}</option>`).join('')
+  const measured=marks&&original.elapsedUs>0
+  const uniform=measured?'原时长匀速':'估时匀速'
+  const note=marks?(measured?'':'约 ')+timeLabel(duration/1000)+' · 均匀分配笔触':''
+  const option=(value,name,detail)=>`<option value="${value}" data-note="${detail}" aria-label="${name}，${detail}">${name}</option>`
+  rate.innerHTML=(marks?option('auto',uniform,note):'')+
+   (marks&&original.clock?.length?option('recorded','实录',measured?'保留停顿和成批落笔':'缺少计时的部分按估时播放'):'')+
+   (marks?[1,5,15,30,120,600,1800]:[0.5,1,2,4]).map(n=>
+    `<option value="${n}" ${!marks&&n===1?'selected':''}>${n}${marks?' 步/秒':'×'}</option>`).join('')
   seek.max=marks?original.count:p.history.length-1
   if(pos){
    if([...rate.options].some(o=>o.value===pos.rate))rate.value=pos.rate
@@ -646,6 +684,11 @@ function replay(preferEdits=false,original=replays[current.sample]){
     counter.value=savedFrame.label;present(cursor(pos.step))
    }else frame(pos.step)
   }else play(0)
+  describeRate()
+ }
+ function describeRate(){
+  const selected=rate.selectedOptions[0]
+  rate.title=selected.getAttribute('aria-label')||'播放速度 · '+selected.textContent
  }
  toggle.onclick=()=>running?pause():play(+seek.value===+seek.max?0:+seek.value)
  function step(by){pause();frame(+seek.value+by)}
@@ -656,7 +699,11 @@ function replay(preferEdits=false,original=replays[current.sample]){
   positions[activeTrack]=position()
   start()
  }
- rate.onchange=schedule
+ rate.onchange=()=>{
+  origin=null;describeRate()
+  if(!busy&&displayed)counter.value=displayed.label
+  schedule()
+ }
  $('#endReplay').onclick=()=>player.close()
  player.onkeydown=e=>{
   if(e.key===' '&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat)toggle.click()}
@@ -1235,15 +1282,19 @@ function editConnection(r={}){
  if(fetch)fetch.onclick=()=>perform(true)
 }
 
-const pages={
- appearance:['sun','外观'],...(desktop?{workspace:['layers','工作区'],locations:['folder','保存与导出']}:{}),
- agents:['link','Agent 连接'],api:['api','API 配置'],
- brief:['file','工程约定'],help:['command','快捷键'],...(desktop?{plugins:['grid','插件'],updates:['box','软件更新']}:{})
-}
+const settingGroups=[
+ ['应用',{appearance:['sun','外观'],...(desktop?{workspace:['layers','工作区'],locations:['folder','保存与导出']}:{}),help:['command','快捷键']}],
+ ['Agent',{agents:['link','Agent 连接'],api:['api','API 配置'],brief:['file','工程约定']}],
+ ...(desktop?[['扩展与更新',{plugins:['plugin','插件'],updates:['box','软件更新']}]]:[])
+]
+const pages=Object.assign({},...settingGroups.map(([,entries])=>entries))
 function settingsPage(){
  const p=current,tab=p.section
- const nav=Object.entries(pages).map(([k,[sym,title]])=>
-  `<button class="${active(k===tab)}" data-act="section:${k}">${icon(sym)}${title}</button>`).join('')
+ const navScroll=$('.settingList')?.scrollTop||0
+ const nav=settingGroups.map(([group,entries],i)=>
+  `<div class="settingGroup" role="group" aria-labelledby="settingGroup${i}">
+  <h3 id="settingGroup${i}">${group}</h3>${Object.entries(entries).map(([k,[sym,title]])=>
+   `<button class="${active(k===tab)}" ${k===tab?'aria-current="page"':''} data-act="section:${k}">${icon(sym)}${title}</button>`).join('')}</div>`).join('')
  const modes=Object.entries(themes).map(([k,title])=>`<button data-act="theme:${k}" class="themeCard ${active(appearance===k)}" aria-pressed="${appearance===k}">
  <span class="mock ${k}"><i></i><b></b><em></em></span>
  <span>${title}${appearance===k?icon('check',16):''}</span></button>`).join('')
@@ -1288,27 +1339,40 @@ function settingsPage(){
   const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
     '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['临时取色','Alt + 单击'],['默认前景色和背景色','D'],['平移画布','空格 + 拖动'],['放大 / 缩小','Ctrl + / Ctrl −'],['取消本次操作','Esc'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
   if(desktop)keys['编辑器'].push(['选画笔','画布上单击右键'],['试画或实时预览与原稿对比','\\'])
- if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['重新打开关闭的工程','Ctrl Shift T'],['切换标签','Ctrl Tab'],['工具库','Ctrl K'])
+  if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['重新打开关闭的工程','Ctrl Shift T'],['切换标签','Ctrl Tab'],['工具库','Ctrl K'],['管理插件','Ctrl Shift X'])
   keys['常用'].push(['打开设置','Ctrl ,'])
   content=Object.entries(keys).map(([title,items])=>'<h3>'+title+'</h3>'+items.map(([label,key])=>`<div class="prefrow">${label}<kbd>${key}</kbd></div>`).join('')).join('')
  }
+ const heading=`<div class="prefTitle row"><h2>${pages[tab][1]}</h2>
+  ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>`
  page.className='preferences'
- page.innerHTML=`<div class="prefLayout"><nav>
+ page.innerHTML=`<div class="prefLayout"><nav aria-label="设置">
  <button class="return" data-act="close:${p.id}">${icon('back')}返回应用</button>
- <input id="findSetting" type="search" placeholder="搜索设置" aria-label="搜索设置">
- ${nav}<p id="noSetting" hidden>没有匹配的设置</p></nav>
- <section class="prefBody"><div class="prefContent"><div class="prefTitle row"><h2>${pages[tab][1]}</h2>
- ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>${content}</div></section></div>`
+ <label class="settingFind">${icon('search',17)}<input id="findSetting" type="search" placeholder="搜索设置" aria-label="搜索设置"></label>
+ <div class="settingList">${nav}<p id="noSetting" role="status" hidden>没有匹配的设置</p></div></nav>
+ <section class="prefBody"><div class="prefContent">${tab==='plugins'?'':heading}${content}</div></section></div>`
  const search=$('#findSetting')
+ const settingList=$('.settingList')
+ settingList.scrollTop=navScroll
+ const currentItem=settingList.querySelector('[aria-current]')
+ if(currentItem){
+  const group=currentItem.closest('.settingGroup')
+  const target=group.offsetHeight<=settingList.clientHeight-24?group:currentItem
+  target.scrollIntoView({block:'nearest'})
+ }
  const words={workspace:'启动 恢复 窗口 标签页 重新打开 缓存 清理 诊断 日志 反馈 版本 空间 存储 预览 cache logs tabs startup feedback',appearance:'主题 模式 颜色 字体 强调色 背景 前景 深色 浅色 图层 实时绘画 观看 笔触 自然绘制 跟随原速 快速预览',locations:'作品文件夹 工程目录 默认位置 默认路径 存储位置 新建工程 导出路径 图片 视频 交付 PNG PSD MP4 folder location',api:'模型 密钥 服务 地址 OpenAI',agents:'CLI 命令行 MCP 客户端 '+agents.join(' '),brief:'创建 交接 说明',help:'键盘 快捷操作',plugins:'人机协作 下载 扩展 安装 停用 移除 更新 插件 交接',updates:'关于 版本 检查 更新 安装 下载'}
  search.oninput=()=>{
-  const buttons=$$('.prefLayout nav [data-act^="section:"]')
   const parts=search.value.trim().toLowerCase().split(/\s+/)
-  for(const b of buttons){
-   const text=(b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase()
-   b.hidden=parts.some(word=>!text.includes(word))
+  for(const group of settingList.querySelectorAll('.settingGroup')){
+   const label=group.querySelector('h3').textContent
+   for(const b of group.querySelectorAll('button')){
+    const text=(label+' '+b.textContent+' '+words[b.dataset.act.split(':')[1]]).toLowerCase()
+    b.hidden=parts.some(word=>!text.includes(word))
+   }
+   group.hidden=!group.querySelector('button:not([hidden])')
   }
-  $('#noSetting').hidden=buttons.some(b=>!b.hidden)
+  $('#noSetting').hidden=!!settingList.querySelector('button:not([hidden])')
+  settingList.scrollTop=0
  }
  search.onkeydown=e=>{
   if(e.key==='Enter')$('.prefLayout nav [data-act^="section:"]:not([hidden])')?.click()
@@ -1541,6 +1605,7 @@ async function files(items){
 function setTool(k){tool=k;renderOptions()}
 function run(action,el){
  const [a,arg]=action.split(':'),p=current,l=p.layers&&selected()
+ if(a==='blank'||a==='open')$('#replay')?.pause()
  if(liveUI?.handle(a,arg,el,p))return
  if(desktop?.handle(a,arg,el,p,l))return
  switch(a){
@@ -1572,7 +1637,7 @@ function run(action,el){
   case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop?desktop.workspace.reopenItem()+desktop.protection.menu()+item('projectFolder','folder','作品文件夹')+(p.path&&p.native?item('projectFolder:current','folder','打开当前工程目录'):''):'')+(desktop&&!p.live?item('toolShelf','grid','工具库','<kbd>Ctrl K</kbd>'):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
   case 'provider':menu(el,agents.map((s,i)=>item('agent:'+i,'terminal',s,effectiveAgent()===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','Agent 设置'));break
   case 'settings':connection();break
-  case 'help':case 'agents':case 'brief':connection(a);break
+  case 'help':case 'agents':case 'brief':case 'plugins':connection(a);break
   case 'section':connection(arg);break
   case 'toggleTheme':setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');break
   case 'theme':setTheme(arg);break
@@ -1701,13 +1766,24 @@ document.addEventListener('keydown',e=>{
   return
  }
  if(tag==='OPTION'||tag==='SELECT'&&e.target.matches(':open'))return
- if(desktop&&ctrl&&!dialog.open&&desktop.workspace.key(e,k))return
+ if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
+ // Keep navigation consistent with the title bar even while a document is locked.
+ if(desktop&&ctrl&&desktop.workspace.key(e,k))return
+ if(ctrl&&k===','){e.preventDefault();connection();return}
+ if(desktop&&ctrl&&e.shiftKey&&k==='x'){e.preventDefault();connection('plugins');return}
+ if(e.altKey&&k==='b'){e.preventDefault();run('blank');return}
+ if(e.altKey&&k==='n'){e.preventDefault();newTab();return}
+ if(ctrl&&k==='o'){e.preventDefault();run('open');return}
+ if(desktop&&ctrl&&k==='w'){e.preventDefault();closeTab(current.id);return}
+ if(k==='enter'&&e.target.dataset.tab){e.preventDefault();e.target.click();return}
  if($('#replay')){
-  if(k==='escape'&&!dialog.open&&!pop.matches(':popover-open')){e.preventDefault();$('#replay').close()}
+  if(k==='escape'){
+   e.preventDefault()
+   if(pop.matches(':popover-open'))closeMenu()
+   else $('#replay').close()
+  }
   return
  }
- if(ctrl&&k===','&&!dialog.open){e.preventDefault();connection();return}
- if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
  if(ctrl&&k==='f'&&current.kind==='settings'){e.preventDefault();$('#findSetting').select();return}
  if(desktop&&ctrl&&k==='k'&&!current.live&&current.kind!=='settings'){e.preventDefault();run('toolShelf');return}
  if(current.live&&!pop.matches(':popover-open')&&liveUI.key(e,k))return
@@ -1729,13 +1805,8 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();closeMenu();$('#viewport')?.focus({preventScroll:true});return
  }
  if(k==='enter'&&['prompt','cmd'].includes(e.target.id)&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();return}
- if(k==='enter'&&e.target.dataset.tab){e.target.click();return}
  if(k==='/'&&e.target.id==='cmd'&&!e.target.value&&!e.isComposing){e.preventDefault();run('commands',$('[data-act=commands]'));return}
- if(e.altKey&&k==='b'){e.preventDefault();blank();return}
- if(e.altKey&&k==='n'){e.preventDefault();newTab();return}
- if(ctrl&&k==='o'){e.preventDefault();run('open');return}
  if(ctrl&&k==='s'&&current.layers){e.preventDefault();run(current.native?(e.shiftKey?'saveAs':'save'):'export');return}
- if(desktop&&ctrl&&k==='w'){e.preventDefault();closeTab(current.id);return}
  if(!current.layers||['INPUT','SELECT','TEXTAREA'].includes(tag)||pop.matches(':popover-open'))return
  if(ctrl&&e.altKey&&current.native&&['i','c'].includes(k)){e.preventDefault();run('resize:'+(k==='i'?'image':'canvas'));return}
  if(k==='alt'){altHeld=true;$('#viewport').updateCursor();return}

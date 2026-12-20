@@ -8,12 +8,13 @@ export function createManager(command,use){
  const slots={'live.workspace':'实时画布','live.status':'实时状态栏'}
  const capabilities=p=>[p.liveEditor?'需升级':slots[p.view],p.canvases?.length?p.canvases.length+' 个画布预设':'',
     p.commands?.length?p.commands.length+' 条指令模板':'',p.tools?.length?p.tools.length+' 个绘画工具':''].filter(Boolean).join(' · ')
- function info(pack,source,review=false,id=''){
+ function info(pack,source,review=false,id='',state=''){
   const details=[...(pack.canvases||[]).map(c=>esc(c.name)+'　'+c.width+' × '+c.height),
     ...(pack.commands||[]).map(c=>esc(c.name)+'　'+esc(c.text)),...(pack.tools||[]).map(esc)]
   const grants=pack.permissions?.map(p=>permissions[p]).join('、')
   const publisher=pack.id.startsWith('photomind.')&&!pack.liveEditor
-  return `<div class="packName">${esc(pack.name)} <small>v${esc(pack.version)}</small>${publisher?'<small class="verified">PhotoMind 已签名</small>':''}</div>
+  return `<div class="packName">${esc(pack.name)} <small>v${esc(pack.version)}</small>${state}
+   ${publisher?'<small class="verified">PhotoMind 已签名</small>':''}</div>
    <p>${esc(pack.description)}</p>
    <details ${review?'open':''}><summary>${esc(capabilities(pack))}</summary>
    ${grants?'<p class="packGrants">'+esc(grants)+'</p>':''}
@@ -26,7 +27,8 @@ export function createManager(command,use){
    (upgrade?button(catalog==='file'?'file':'check','升级',id,'primary'):button('check','检查更新',id))+
    (previous?button('rollback','回退到 '+previous,id):'')+button('ask','移除',id)+
    (upgrade?'':button(enabled?'disable':'enable',enabled?'停用':'启用',id,enabled?'chip':'primary'))
-  return `<div class="prefrow pack" data-pack="${esc(id)}"><div>${info(pack,source,false,id)}
+  const state=`<small class="packState ${enabled?'on':''}">${upgrade?'待升级':enabled?'已启用':'已停用'}</small>`
+  return `<div class="prefrow pack" data-pack="${esc(id)}"><div>${info(pack,source,false,id,state)}
    ${upgrade?'<p>已改为独立插件，升级后可继续使用。</p>':''}
    ${remove===id?'<p>将移除插件和它的旧版本，保留作品及已另存的工具。</p>':''}</div>
    <div class="row">${buttons}</div></div>`
@@ -35,11 +37,12 @@ export function createManager(command,use){
   if(!node.isConnected)return
   const available=!state?.installed?.some(x=>x.pack.id===official)
   const start=`<div class="prefrow pack" data-pack="${official}">
-   <div><div class="packName">人机协作</div>
-   <p>用编辑器观看实时绘画，同步后在同一幅画上接手。</p></div><div class="row">
+   <div><div class="packName">人机协作<small class="packState">未安装</small></div>
+   <p>在「实时绘画」中查看图层，停止并同步后接手原稿，也可以另存副本。</p></div><div class="row">
    ${catalog==='file'?button('file','选择安装包',official,'primary'):button('official',catalog==='https'?'下载':'获取插件',official,'primary')}</div></div>`
   const install=preview?.resume?'升级并启用':preview?.update?'更新':'安装'
-  node.innerHTML=`<div class="row sources">${button('file','从文件安装')}${button('link','从网址安装')}</div>
+  node.innerHTML=`<div class="prefTitle row"><h2>${esc(node.getAttribute('aria-label'))}</h2>
+    <div class="row sources">${button('file','从文件安装')}${button('link','从网址安装')}</div></div>
    <div id="packUrl" class="row" hidden><input class="field" type="url" placeholder="https://…/example.pmpack" aria-label="插件下载地址">
     ${button('url','下载','','primary')}${button('back','取消')}</div>
    <div id="packMessage" role="status"></div>
@@ -49,8 +52,7 @@ export function createManager(command,use){
     ${preview.pack.view&&!preview.pack.id.startsWith('photomind.')?'<p>含社区脚本，仅安装你信任的来源。</p>':''}</div>
     <div class="row">${button('back','取消')}${button('install',install,'','primary')}</div></div>`:''}
    ${state.installed.length?'<h3>已安装</h3>'+state.installed.map(installed).join(''):''}
-   ${available&&!preview?'<h3>可用插件</h3>'+start:''}
-   <p class="packHint">支持 .pmpack 插件。首次安装后需手动启用。</p>`
+   ${available&&!preview?'<h3>可用插件</h3>'+start:''}`
   node.querySelector('#packMessage').textContent=message||state.error||''
   node.onclick=e=>{
    const btn=e.target.closest('[data-plugin]')
@@ -70,7 +72,7 @@ export function createManager(command,use){
  async function run(node,args){
   if(busy)return
   busy=true
-  const op=args.op,status=node.querySelector('#packMessage')
+  const op=args.op,status=node.querySelector('#packMessage'),pending=preview
   for(const b of node.querySelectorAll('button'))b.disabled=true
   if(status&&['check','url','official'].includes(op)){
    status.textContent=op==='check'?'正在检查…':'正在读取…'
@@ -84,7 +86,11 @@ export function createManager(command,use){
    if(data.catalog)catalog=data.catalog
    if(data.state){
     state=data.state;use(state.active);preview=null;remove=''
-    if(op==='install')message=args.resume?'已升级并启用':'已安装'
+    if(op==='install'){
+     const enabled=state.installed.some(x=>x.pack.id===pending.pack.id&&x.enabled)
+     message=args.resume?'已升级并启用':pending.update?'已更新':'已安装'
+     if(!enabled)message+='，启用后生效'
+    }
     if(op==='rollback')message='已恢复上一版本'
    }else if(data.current){preview=null;message=data.older?'已安装的版本更新，保留当前版本。':'已是最新版本'}
    else if(data.pack){preview=data;remove=''}

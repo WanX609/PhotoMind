@@ -7,9 +7,21 @@
 .desktop body:has(#page.preferences) .frameButtons { left:clamp(222px,22vw,310px);justify-content:flex-end;app-region:drag }
 .desktop body:has(#page.preferences) .frameButtons button { height:34px;app-region:no-drag }
 .desktop .prefBody { margin-top:34px;padding-top:clamp(14px,2vw,32px) }
-@media (max-width:1120px) {
+@media (max-width:1200px) {
  .desktop #head .connection span,.desktop #head .liveButton span { display:none }
  .desktop #head { gap:4px }
+ .desktop #head :is(.connection,.liveButton) { min-width:30px;padding:6px }
+}
+@media (max-width:850px) {
+ .desktop #head { gap:2px;padding-left:6px }
+ .desktop #head :is(.line,.watch span,.export span,.appBtn svg:not(.logo)) { display:none }
+ .desktop #head>.spacer { flex-basis:32px }
+ .desktop #head :is(.watch,.export,.appBtn) { width:30px;padding:0;height:30px }
+ .desktop #head .tab.pinned:not(.here) { min-width:34px;flex-basis:34px;justify-content:center;padding:0 }
+ .desktop #head .tab.pinned:not(.here) span { display:none }
+ .desktop #head .tab:not(.pinned) { min-width:100px;flex-basis:124px }
+ .desktop #head .liveButton { position:relative }
+ .desktop #head .liveButton b { position:absolute;top:-2px;right:-2px;min-width:13px;height:13px;font-size:9px;line-height:13px;padding:0 3px }
 }
 .hasUpdate :is(#head [data-act=settings],.prefLayout [data-act="section:updates"]) { position:relative }
 .hasUpdate :is(#head [data-act=settings],.prefLayout [data-act="section:updates"])::after {
@@ -292,7 +304,7 @@
 .rescueList small{color:var(--soft)}
 .rescueList strong{font-weight:550;min-width:0}
 
-#page.preferences~.outcome:not(:has(progress)){display:none}
+#page.preferences~.outcome:not(:has(progress)),body:has(> #replay[open])>.outcome:has([data-receipt]){display:none}
 .outcome{position:fixed;right:18px;bottom:95px;z-index:24;width:min(378px,90vw);background:var(--surface);color:var(--text);border:1px solid var(--outline);border-radius:9px;box-shadow:0 4px 16px #0002;font-size:13px;padding:9px 12px}
 .outcome .row,.outputBar{display:flex;align-items:center;gap:6px}
 .outcome button,.outputBar button,#historyOutputs button,#batchResult button,[data-receipt]{padding:6px 9px;color:var(--ink);font-size:12px}
@@ -309,15 +321,18 @@
 .batchFiles{margin-right:-6px}
 #dialog:has(.outputBar){width:min(510px,95vw)}
 #dialog:has(.outputBar) .menuitem{padding-block:7px}
-#pluginPane .sources { justify-content:flex-end;gap:8px }
+#pluginPane .sources { flex-wrap:wrap;gap:8px }
+#pluginPane h3 { margin:26px 0 0;padding-bottom:12px;border-bottom:1px solid var(--line) }
+#packMessage:empty { display:none }
 #pluginPane .pack { align-items:flex-start;gap:24px;padding:18px 0;flex-wrap:wrap }
 #pluginPane .pack>div:first-child { flex:1 1 280px;min-width:0 }
 #pluginPane .pack .row { flex-wrap:wrap;gap:5px;justify-content:flex-end }
-#pluginPane :is(.packSource,p,summary,.packHint,#packMessage) { font-size:13px;color:var(--soft);margin:6px 0;line-height:1.55;overflow-wrap:anywhere }
-#pluginPane .packName { font-size:15px;font-weight:540 }
-#pluginPane .packName small { margin-left:5px;font-weight:400 }
+#pluginPane :is(.packSource,p,summary,#packMessage) { font-size:13px;color:var(--soft);margin:6px 0;line-height:1.55;overflow-wrap:anywhere }
+#pluginPane .packName { display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;font-size:15px;font-weight:540;overflow-wrap:anywhere }
+#pluginPane .packName small { font-weight:400 }
+#pluginPane .packState { display:inline-flex;align-items:center;gap:5px }
+#pluginPane .packState.on::before { content:"";width:6px;height:6px;background:var(--accent);border-radius:50% }
 #pluginPane .packSource { font-size:12px }
-#pluginPane .packHint { margin-top:22px }
 #pluginPane summary { cursor:pointer;width:fit-content }
 #packUrl { gap:6px;margin:18px 0 }
 #packUrl input { flex:1 }

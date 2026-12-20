@@ -11,7 +11,7 @@ from impasto import Canvas, ConflictError
 from PIL import Image
 
 from desktop.engine import Studio, write_reply
-from desktop.playback import Timeline
+from desktop.playback import Timeline, playback_info
 
 
 def rgba(uri):
@@ -904,3 +904,45 @@ def test_replay_uses_actual_submission_times_inside_an_edit(monkeypatch):
         doc.strokes([[(8, 2)], [(9, 15)]], "green")
     t = Timeline(doc)
     assert t.clock == [(0, 1, 0), (1, 2, 70), (2, 4, 5000)]
+
+
+def test_replay_duration_survives_bursts_layer_changes_and_reopen(desk, tmp_path, monkeypatch):
+    from impasto import document
+
+    doc = Canvas(32, 32)
+    times = iter([1, 1, 1, 61_000_001, 121_000_001])
+    with monkeypatch.context() as patch:
+        patch.setattr(document, "time", type("Clock", (), {"time_ns": lambda: next(times) * 1000}))
+        with doc.edit():
+            doc.stroke([(1, 2)])
+            doc.strokes([[(2, 2)], [(3, 2)]], "red")
+            doc.stroke([(4, 2)])
+        doc.layer("远山")
+        doc.stroke([(5, 2)])
+        doc.stroke([(6, 2)])
+    path = tmp_path / "timed.photomind"
+    doc.save(path)
+    desk.request("open", "b", path=path)
+    tape = call(desk, "timeline", doc="b")
+    assert tape["elapsedUs"] == 121_000_000
+    assert tape["marks"] == 6
+    assert tape["clock"] == [[0, 4, 0], [4, 6, 61_000_000], [6, 7, 60_000_000]]
+    assert sum(delay for _, _, delay in tape["clock"]) == tape["elapsedUs"]
+    assert "pace" not in tape
+    for i in (1, 3, 4, tape["count"]):
+        frame = call(desk, "frame", doc="b", index=i)
+        np.testing.assert_array_equal(rgba(frame["image"]), np.asarray(Timeline(doc).frame(i)[1]))
+
+
+@pytest.mark.parametrize("stamps", [(5, 5), (6, 3)])
+def test_replay_does_not_claim_a_duration_for_missing_or_reversed_time(stamps, monkeypatch):
+    from impasto import document
+
+    times = iter(stamps)
+    doc = Canvas(32, 32)
+    monkeypatch.setattr(
+        document, "time", type("Clock", (), {"time_ns": lambda: next(times) * 1000})
+    )
+    doc.stroke([(1, 1)])
+    doc.stroke([(1, 2)])
+    assert "elapsedUs" not in playback_info(Timeline(doc))
