@@ -20,6 +20,7 @@ def editor(tmp_path):
         win.on("pageerror", lambda exc: errors.append(str(exc)))
         win.set_default_timeout(5000)
         win.goto(source)
+        assert not errors, f"Editor failed to start: {errors}"
         win.evaluate("create('近岸',640,400,'白色')")
         win.mouse.move(405, 295)
         yield win
@@ -72,6 +73,41 @@ def test_brush_input_and_temporary_tools(editor):
         default,
         "edx ] [0",
     ]
+
+
+def test_custom_keys_dispatch_real_input_and_keep_text_editing_local(editor):
+    win, key = editor, editor.keyboard
+    state = win.evaluate
+    state("""() => {
+        keymap.apply({'tool:pen':'P', undo:'Ctrl+U', blank:'N', redo:'Ctrl+Shift+U'})
+        renderOptions()
+    }""")
+    key.press("e")
+    key.press("b")
+    assert state("tool") == "eraser"
+    key.press("p")
+    assert state("tool") == "pen"
+    win.mouse.click(445, 310)
+    assert state("current.index") == 1
+    key.press("Control+z")
+    assert state("current.index") == 1
+    key.press("Control+u")
+    assert state("current.index") == 0
+    key.press("Control+Shift+u")
+    assert state("current.index") == 1
+    win.locator("#cmd").focus()
+    key.type("pen")
+    assert state("$('#cmd').value==='pen' && !dialog.open && tool==='pen'")
+    key.press("Control+z")
+    assert state("current.index") == 1
+    key.press("Escape")
+    key.press("n")
+    assert state("dialog.open")
+    key.press("Escape")
+    assert state("!dialog.open")
+    with pytest.raises(Exception, match="快捷键冲突"):
+        state("keymap.apply({'tool:pen':'V'})")
+    assert state("keymap.show('tool:pen')") == "P"
 
 
 def test_cancel_restores_ink_selection_and_movement(editor):

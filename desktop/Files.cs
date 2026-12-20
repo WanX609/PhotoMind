@@ -169,6 +169,8 @@ internal sealed partial class MainForm
         if (check && cmd=="signal") return Signal(doc,body.Field("phase"));
         if (check && cmd=="capture") return await CapturePage(body.Field("name"));
         if (check && cmd=="measure") return Measure();
+        if (check && cmd=="resizeCheck" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESIZE")=="1")
+            return await ResizeCheck(body.Field("mode"));
         if (cmd=="nextLaunch")
         {
             if (!launches.TryDequeue(out var arg)) return Wire.Success(null!);
@@ -177,7 +179,7 @@ internal sealed partial class MainForm
             return Wire.Success(new {kind="file",path=arg});
         }
         if (cmd=="hello") return Wire.Success(new {
-            plugins=Contributions(),watch=startupWatch,test=check,workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
+            plugins=Contributions(),bindings=Bindings(),watch=startupWatch,test=check,workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
         });
         // Write conflicts are a document invariant even with no extensions installed.
         if (cmd is ("edit" or "navigate" or "adopt" or "agentStart" or "save" or "agentSave") &&

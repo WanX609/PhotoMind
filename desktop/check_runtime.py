@@ -106,7 +106,12 @@ def isolated_run(*, plugins=False):
         if plugins:
             catalog = root / "catalog"
             catalog.mkdir()
-            for name in ("photomind.collaboration", "example.sketchbook", "example.live-count"):
+            for name in (
+                "photomind.collaboration",
+                "photomind.shortcuts",
+                "example.sketchbook",
+                "example.live-count",
+            ):
                 shutil.copyfile(ROOT / "plugins" / (name + ".pmpack"), catalog / (name + ".pmpack"))
         yield root
     finally:
@@ -169,6 +174,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--workspace", action="store_true", help="recovery, plugins, restart")
+    mode.add_argument(
+        "--resize", action="store_true", help="exercise native window sizing, maximize and restore"
+    )
     mode.add_argument("--all", action="store_true", help="include live, Agent and handoff tests")
     parser.add_argument("--compact", action="store_true")
     parser.add_argument("--keep", action="store_true", help="keep disposable test projects")
@@ -180,8 +188,12 @@ def main():
         os.environ["PHOTOMIND_TEST_COMPACT"] = "1"
     if args.keep:
         os.environ["PHOTOMIND_KEEP_TEST_DATA"] = "1"
-    if args.workspace and (args.video or args.canvas or args.perf):
-        parser.error("editor tests cannot be combined with --workspace")
+    if (args.workspace or args.resize) and (args.video or args.canvas or args.perf):
+        parser.error("editor tests cannot be combined with --workspace or --resize")
+    if args.resize:
+        with isolated_run():
+            print(json.dumps(window(RESIZE=1), ensure_ascii=False), flush=True)
+        return
     # The 4K canvas benchmark exits at the home screen. Never let that
     # shortcut silently skip requested video or full editor checks.
     if args.canvas:

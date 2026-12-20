@@ -156,6 +156,25 @@ def main():
         assert [x["pack"]["id"] for x in json.loads(index.read_bytes())] == ["example.sketchbook"]
         assert signed.read_bytes() == original
         assert (root / "工具试验.photomind").is_file()
+        keys = root / "keybindings.json"
+        assert not keys.exists()
+        run(6)
+        assert json.loads(keys.read_bytes()) == {
+            "undo": "Ctrl+U",
+            "tool:pen": "V",
+            "tool:move": "M",
+        }
+        run(7)
+        assert json.loads(keys.read_bytes()) == {}
+        keys.write_bytes(b'{"undo": "Ctrl+S"}')
+        run(8)
+        assert keys.read_bytes() == b'{"undo": "Ctrl+S"}'
+        assert not list(root.glob("keybindings.*.bak"))
+        damaged = b'{"undo": "Ctrl+S",'
+        keys.write_bytes(damaged)
+        run(9)
+        assert not keys.exists()
+        assert [f.read_bytes() for f in root.glob("keybindings.*.bak")] == [damaged]
 
 
 if __name__ == "__main__":

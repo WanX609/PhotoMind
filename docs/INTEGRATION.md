@@ -2,6 +2,12 @@
 
 ## 默认入口与兼容方式
 
+### 先选工作方式
+
+- **无窗口创作**可直接使用 Python、CLI 或 MCP 来新建、观察、试画、改稿、撤销、管理版本和导出，无需安装桌面插件。常用入口见[操作对照](#操作对照)。
+- **实时观看**可直接使用。要在观看中查看图层、请求 Agent 停笔或创建可编辑副本，可在桌面安装并启用[人机协作](../plugins/README.md)。接手前检查保存版和修订号，遇到版本变化先重新读取工程。
+- **自定义快捷键**启用后，本机 Agent 可按[快捷键接口](../plugins/API.md#快捷键设置)合并修改用户的键位配置。窗口布局、插件安装和授权由桌面管理，绘画任务无需模拟键鼠。
+
 ### 实时开画
 
 外部 Python、CLI 和 MCP 默认不主动启动桌面。已经开启实时观看时，允许实时连接的本机进程可以直接接入。无人值守时可在启动绘画进程前设置 `IMPASTO_LIVE=0`。
@@ -171,6 +177,8 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 
 人可以另开终端运行 `impasto view <工程路径>` 实时跟随保存。也可以在 Windows 将文件拖到[打开画室.cmd](../打开画室.cmd)。`Ctrl+C` 结束查看器。观看暂存过程见[实时观看](VIEWER.md)。
 
+### 操作对照
+
 | 目的 | CLI | MCP 工具 |
 |---|---|---|
 | 查看动作签名、笔刷和请求样例 | `reference` | `painting_reference` |
@@ -181,8 +189,9 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 | 试画，返回局部图与全图影响 | `preview-edit FILE OUT.png --box L T R B --input request.json` | `preview_edit` |
 | 写入一次修订 | `apply FILE --base REV --input request.json` | `apply` |
 | 查看历史、撤销、重做、恢复 | `history FILE`，`undo FILE --base REV`，`redo FILE --base REV`，`restore FILE OLD --base REV` | `history`，`navigate` |
-| 预检和交付 | `preflight FILE psd`，`export FILE OUT.psd` | `preflight`，`export` |
-| [绘画过程视频](EXPORT.md#绘画过程视频) | `export FILE OUT.mp4 --duration 30 --resolution 1080` | `export` 的 `output` 指定 `.mp4` |
+| 预检和交付 | `preflight FILE psd`，`export FILE OUT.psd` | 默认 `export(check_only=true)` 可只查不写。完整模式也提供 `preflight` |
+| 指定平面图像尺寸 | `export FILE cover.png --output-size 1200 800` | `export` 和 `preflight` 可传 `output_size=[1200, 800]` |
+| [绘画过程视频](EXPORT.md#绘画过程视频) | `export FILE OUT.mp4 --speed 2 --resolution 1080` | `preflight` 可先查询帧数，`export` 指定 `format="mp4"`，可传 `speed` 或 `duration` 以及 `resolution` |
 
 `impasto 命令 --help` 列出各参数。正常结果以 UTF-8 JSON 输出，命令行解析错误退出码为 2，修订或覆盖冲突为 3，其他运行错误为 1，运行错误写入 stderr。`apply` 还支持 `--json` 和直接从标准输入读取 UTF-8 JSON。Windows PowerShell 5 管道可能转换非 ASCII 字符，中文优先使用 UTF-8 文件和 `--input`。
 

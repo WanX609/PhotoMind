@@ -241,7 +241,7 @@ class Plan:
             image = image.crop(tight)
         return image, offset
 
-    def write(self, file, quality, output_size=None):
+    def check_size(self, output_size):
         if output_size is not None:
             if self.fmt not in ("PNG", "JPEG", "WEBP", "TIFF"):
                 raise ValueError("output_size applies to flattened images only")
@@ -252,6 +252,9 @@ class Plan:
                 or output_size[0] * output_size[1] > 64_000_000
             ):
                 raise ValueError("invalid export dimensions")
+
+    def write(self, file, quality, output_size=None):
+        self.check_size(output_size)
         if self.fmt == "PSD":
             from .psd import write_psd
 
@@ -328,19 +331,42 @@ def _check_video_options(layer, policy, proof, psd_depth, quality=95):
         raise ValueError("MP4 uses the entire canvas and does not take image-only options")
 
 
-def preflight(doc, fmt, revision, layer, policy, background, proof, psd_depth):
+def preflight(
+    doc,
+    fmt,
+    revision,
+    layer,
+    policy,
+    background,
+    proof,
+    psd_depth,
+    *,
+    duration=None,
+    speed=None,
+    resolution=None,
+    output_size=None,
+):
     if str(fmt).lower().lstrip(".") != "mp4":
-        return Plan(doc, fmt, revision, layer, policy, background, proof, psd_depth).report
-    from .video import Movie, Unavailable, matte_color
+        if duration is not None or resolution is not None or speed is not None:
+            raise ValueError("duration, speed and resolution are only available for MP4")
+        plan = Plan(doc, fmt, revision, layer, policy, background, proof, psd_depth)
+        plan.check_size(output_size)
+        return {**plan.report, "size": tuple(output_size)} if output_size else plan.report
+    if output_size is not None:
+        raise ValueError("use resolution for MP4")
+    from .video import Movie, Unavailable, dimensions, matte_color
 
     _check_video_options(layer, policy, proof, psd_depth)
     report = {"format": "MP4", "background": matte_color(background), "issues": [], "ready": False}
     try:
-        info = Movie(doc, revision).info()
+        movie = Movie(doc, revision)
+        info = movie.info()
+        frames, motion = movie.timing(duration, speed)
+        size = dimensions(movie.tape.size, 1080 if resolution is None else resolution)
     except Unavailable as exc:
         report["issues"].append({"reason": str(exc)})
         return report
-    return {**report, **info, "ready": True, "size": info["sizes"]["1080"]}
+    return {**report, **info, "ready": True, "size": size, "frames": frames, "motionFrames": motion}
 
 
 def export(
@@ -356,6 +382,7 @@ def export(
     proof=False,
     psd_depth=None,
     duration=None,
+    speed=None,
     resolution=None,
     output_size=None,
 ):
@@ -371,12 +398,13 @@ def export(
         return Movie(doc, revision).encode(
             path,
             duration=duration,
+            speed=speed,
             resolution=1080 if resolution is None else resolution,
             background=background,
             overwrite=overwrite,
         )
-    if duration is not None or resolution is not None:
-        raise ValueError("duration and resolution are only available for MP4")
+    if duration is not None or resolution is not None or speed is not None:
+        raise ValueError("duration, speed and resolution are only available for MP4")
     plan = Plan(doc, path.suffix, revision, layer, policy, background, proof, psd_depth)
     if not plan.report["ready"]:
         raise ExportError(plan.report)

@@ -8,15 +8,17 @@ const item=(act,sym,label,tail='')=>`<button data-act="${esc(act)}">${icon(sym,1
 const active=b=>b?'active':''
 let seq=0, tabs=[], current, list=false, showSide=innerWidth>740, focus=false, topPane='color', pane='layers'
 const toolList={move:['移动','M'],select:['矩形选区','R'],crop:['裁剪','C'],pen:['画笔','B'],eraser:['橡皮擦','E'],pick:['吸管','I'],text:['文字','T'],hand:['抓手','H'],zoom:['缩放','Z']}
+const keymap=createKeymap(toolList,!!desktop)
 let tool='pen',fg='#ea7147',bg='#f6ebd7',brush=22,alpha=100,tip='硬边圆笔',fontSize=56
 let gesture,space=false,altHeld=false,timer,toastTimer,hideBar=false
 const dialog=$('#dialog'), pop=$('#pop'), page=$('#page'),head=$('#head')
 const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
-let coverObserver
+let coverObserver,loadingCovers=0
+const pendingCovers=new Set()
 list=read('recentView')==='list'
 hideBar=read('hideBar')==='true'
-showSide=read('showSide',String(showSide))==='true'
+showSide=showSide&&read('showSide','true')==='true'
 const agents=['Codex','Claude Code','Google Antigravity','Cursor','Gemini CLI','GitHub Copilot','DeepSeek Harness','OpenCode']
 let provider=read('provider')
 if(provider==='DSH')provider='DeepSeek Harness'
@@ -94,6 +96,7 @@ function applyPalette(){
  const defaults=palettes.neutral[root.dataset.theme]
  root.classList.toggle('tinted',bg!==defaults[1]||fg!==defaults[2])
  style.setProperty('--paper-ui',bg)
+ desktop?.frameColor(bg)
  style.setProperty('--type-ui',fg)
 }
 const liveModes={natural:'自然绘制',follow:'跟随原速',fast:'快速预览'}
@@ -178,13 +181,13 @@ function renderHead(){
  head.innerHTML=`<button class="appBtn" data-act="menu" title="PhotoMind 菜单" aria-label="PhotoMind 菜单">${logo}${icon('down',12)}</button><div class="line"></div>
  <div class="tabs" role="tablist">${tabs.map(p=>`<div class="tab ${current===p?'here':''} ${p.running?'painting':''} ${dirty(p)?'dirty':''} ${p.main||p.kind==='directory'?'pinned':p.live?'watching':''}" data-tab="${p.id}" role="tab" tabindex="0" aria-selected="${current===p}" title="${p.layers?'双击重命名':esc(p.name)}">${p.cover?'<img src="'+p.cover+'" alt="">':icon(p.kind==='settings'?'gear':p.live?'radio':p.kind==='directory'?'folder':isSession(p)?'chat':'file',16)}<span>${esc(p.name)}</span>${p.main||p.kind==='directory'?'':btn('close:'+p.id,'close','关闭标签','square',14)}</div>`).join('')}</div>
  ${btn('new','plus','新建或打开','square',20)}<i class="spacer"></i>
- ${desktop&&isSession(current)?`<button class="connection shelfShortcut" data-act="toolShelf" title="工具库  Ctrl K">${icon('grid',16)}<span>工具库</span></button>`:''}
+ ${desktop&&isSession(current)?`<button class="connection shelfShortcut" data-act="toolShelf" title="${esc(keymap.title('toolShelf','工具库'))}">${icon('grid',16)}<span>工具库</span></button>`:''}
  ${liveUI?.button()||''}
  <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.running?'查看创作进度':current.native?'发起创作或交接工程':'Agent 连接设置'}">${icon('link',16)}<span>${current.running?'创作中':current.native?'交给 Agent':'Agent 设置'}</span></button>
- ${desktop?`<button class="connection" data-act="plugins" title="管理插件  Ctrl Shift X" aria-label="插件">${icon('plugin',17)}<span>插件</span></button>`:''}
+ ${desktop?`<button class="connection" data-act="plugins" title="${esc(keymap.title('plugins','管理插件'))}" aria-label="插件">${icon('plugin',17)}<span>插件</span></button>`:''}
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?'切换浅色':'切换深色','square',18)}
  ${btn('settings','gear','设置','square',18)}
- ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="回放绘画过程" aria-label="回放">${icon('play',15)}<span>回放</span></button>${current.native?btn('save','save','保存工程  Ctrl S'):''}<button data-act="export" class="primary export" title="导出" aria-label="导出">${icon('export',15)}<span>导出</span></button>`:''}`
+ ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="${esc(keymap.title('play','回放绘画过程'))}" aria-label="回放">${icon('play',15)}<span>回放</span></button>${current.native?btn('save','save',keymap.title('save','保存工程')):''}<button data-act="export" class="primary export" title="${esc(keymap.title('export','导出'))}" aria-label="导出">${icon('export',15)}<span>导出</span></button>`:''}`
  const strip=$('.tabs')
  desktop?.workspace.attach(strip)
  if($('#replay[open]'))lockReplayTools(true)
@@ -230,9 +233,10 @@ function activate(p){
  if(p.sleeping){desktop.workspace.wake(p);return}
  if(current===p&&$('#replay[open]'))return
  if(current!==p){clearTimeout(toastTimer);$('#toast').hidden=true}
+ if(current?.kind==='settings'&&p!==current)desktop?.plugins.closeShortcuts()
  if(current?.live&&p!==current)liveUI.leaving(current)
  if(current?.kind==='directory')current.scroll=$('.projectScroll')?.scrollTop||0
- coverObserver?.disconnect()
+ stopCovers()
  $('#replay')?.leave(current!==p&&tabs.includes(current))
  globalThis.photoMindTracker?.clear()
  if(gesture)$('#viewport')?.cancelGesture()
@@ -301,21 +305,38 @@ function projectDirectory(p){
  renderGallery()
  desktop?.refreshRecents()
 }
+function stopCovers(){
+ coverObserver?.disconnect();coverObserver=null
+ pendingCovers.clear()
+}
+// Decoding a large export shares the native queue with directory operations.
+// Only warm the next request and discard offscreen work before it crosses IPC.
+function pumpCovers(){
+ while(loadingCovers<2&&pendingCovers.size){
+  const target=pendingCovers.values().next().value
+  pendingCovers.delete(target)
+  if(!target.isConnected)continue
+  coverObserver.unobserve(target)
+  loadingCovers++
+  desktop.send('recentCover',null,{path:target.title}).then(data=>{
+   if(!data?.thumb||!target.isConnected)return
+   const img=new Image()
+   img.alt='';img.decoding='async';img.src=data.thumb
+   target.firstElementChild.replaceWith(img)
+   target.querySelector('.dimensions').textContent=data.size.join(' × ')
+  }).catch(()=>{}).finally(()=>{loadingCovers--;pumpCovers()})
+ }
+}
 function loadCovers(region){
- coverObserver?.disconnect()
- if(!desktop)return
+ stopCovers()
+ if(!desktop||!region.querySelector('[data-cover]'))return
  coverObserver=new IntersectionObserver((entries,observer)=>{
-  for(const {target, isIntersecting} of entries){
-   if(!isIntersecting||!target.isConnected)continue
-   observer.unobserve(target)
-   desktop.send('recentCover',null,{path:target.title}).then(data=>{
-    if(!data?.thumb||!target.isConnected)return
-    const img=new Image()
-    img.alt='';img.src=data.thumb
-    target.firstElementChild.replaceWith(img)
-    target.querySelector('.dimensions').textContent=data.size.join(' × ')
-   }).catch(()=>{})
+  if(observer!==coverObserver)return
+  for(const {target,isIntersecting} of entries){
+   if(isIntersecting&&target.isConnected)pendingCovers.add(target)
+   else pendingCovers.delete(target)
   }
+  pumpCovers()
  },{root:region,rootMargin:'120px'})
  region.querySelectorAll('[data-cover]').forEach(el=>coverObserver.observe(el))
 }
@@ -336,8 +357,8 @@ function renderGallery(reset=false){
  const rows=directory?latest.filter(s=>!query||[s.title,s.path].some(t=>t?.toLowerCase().includes(query))):latest.filter(s=>!s.missing).slice(0,4)
  const formatTime=new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
  const asList=directory&&list
- const gallery=`<div class="gallery ${asList?'list':''}">${rows.map(s=>`<div class="projectEntry${s.missing?' missing':''}"><button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}" ${s.cover?'data-cover':''}>
- ${s.thumb?`<img loading="lazy" src="${s.thumb}" alt="">`:'<div class="checker blankThumb"></div>'}
+ const gallery=`<div class="gallery ${asList?'list':''}">${rows.map((s,i)=>`<div data-row="${i}" class="projectEntry${s.missing?' missing':''}"><button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}" ${s.cover?'data-cover':''}>
+ ${s.thumb?`<img loading="lazy" decoding="async" src="${s.thumb}" alt="">`:'<div class="checker blankThumb"></div>'}
  <span class="detail">${directory&&s.pinned?icon('pin',14):''}<span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small class="dimensions">${s.missing?'重新定位…':s.size.join(' × ')}</small></span></button>${desktop&&s.path?'<button class="entryMenu" aria-label="工程选项" title="工程选项">⋯</button>':''}</div>`).join('')}</div>`
  const empty=`<div class="emptyProjects">${query?'没有匹配的工程':'还没有工程'}${directory?'':'<button data-act="open">打开工程…</button>'}</div>`
  const bar=directory?`<b>${rows.length} 个工程</b><i class="spacer"></i>${btn('grid','grid','网格视图','square '+active(!list),16)}${btn('list','list','列表视图','square '+active(list),17)}`:
@@ -512,7 +533,10 @@ function replayRates(tape,duration){
  for(const n of [.5,.75,1.25,1.5,2,3,4])speeds.push([n+'x',n+'×',length(n)])
  return [speeds,[1,5,15,30,120,600,1800].map(n=>[String(n),n+' 步/秒'])]
 }
-function bindRatePicker(trigger,picker){
+function bindRatePicker(trigger,picker,units=['倍速','步数']){
+ const exporting=picker.id==='movieRate'
+ const prefix=exporting?picker.id:'speed'
+ picker.classList.add('ratePicker')
  let groups
  const buttons=()=>Array.from(picker.querySelectorAll('[role=radio]'))
  function show(group){
@@ -520,14 +544,24 @@ function bindRatePicker(trigger,picker){
   const tab=groups.length>1
   const active=Math.max(0,rows.findIndex(row=>row[0]===trigger.value))
   picker.innerHTML=(tab?'<div role="tablist" aria-label="速度单位">'+
-   ['倍速','步数'].map((label,i)=>`<button role="tab" id="speedTab${i}" data-group="${i}" aria-controls="speedList" aria-selected="${i===group}" tabindex="${i===group?0:-1}">${label}</button>`).join('')+'</div>':'')+
-   `<div role="radiogroup" id="speedList" ${tab?'aria-labelledby="speedTab'+group+'"':'aria-label="播放速度"'}>`+
+   units.map((label,i)=>`<button role="tab" id="${prefix}Tab${i}" data-group="${i}" aria-controls="${prefix}List" aria-selected="${i===group}" tabindex="${i===group?0:-1}">${label}</button>`).join('')+'</div>':'')+
+   `<div role="radiogroup" class="speedList" id="${prefix}List" ${tab?'aria-labelledby="'+prefix+'Tab'+group+'"':'aria-label="播放速度"'}>`+
    rows.map(([value,label,span,note],i)=>`<button role="radio" data-rate="${value}" aria-checked="${value===trigger.value}" tabindex="${i===active?0:-1}">
     <span>${label}</span><small>${span||''}</small>${note?'<small class="rateNote">'+note+'</small>':''}${icon('check',16)}</button>`).join('')+'</div>'
  }
  function selectGroup(i){
   show(i)
   picker.querySelector('[aria-selected=true]').focus({preventScroll:true})
+  reveal()
+ }
+ function reveal(){
+  const selected=picker.querySelector('[aria-checked=true]')
+  if(exporting){
+   // Keep the common accelerations visible in the smallest window.
+   const target=selected||picker.querySelector('[data-rate=auto]')
+   if(target)target.parentElement.scrollTop+=target.getBoundingClientRect().top-
+    target.parentElement.getBoundingClientRect().top-target.offsetHeight
+  }else selected?.scrollIntoView({block:'nearest'})
  }
  function align(){
   const r=trigger.getBoundingClientRect()
@@ -544,7 +578,7 @@ function bindRatePicker(trigger,picker){
   if(!picker.matches(':popover-open'))return
   const selected=picker.querySelector('[aria-checked=true]')
   selected?.focus({preventScroll:true})
-  selected?.scrollIntoView({block:'nearest'})
+  reveal()
  }
  picker.onclick=e=>{
   const b=e.target.closest('button')
@@ -581,7 +615,7 @@ function bindRatePicker(trigger,picker){
   trigger.value=option[0]
   trigger.innerHTML=option[1]+icon('down',13)
   trigger.title=option.slice(1).filter(Boolean).join(' · ')
-  trigger.setAttribute('aria-label','播放速度，'+trigger.title)
+  trigger.setAttribute('aria-label',picker.getAttribute('aria-label')+'，'+trigger.title)
  }
 }
 // Follow the recorded gaps and simultaneous submissions only in real-time mode.
@@ -865,14 +899,15 @@ function bindSideGrip(){
  function sync(){
   const max=Math.max(min,Math.min(520,Math.floor(innerWidth*.42)))
   const next=clamp(width||(innerWidth<=950?233:266),min,max)
-  grip.setAttribute('aria-valuemax',max)
+  if(+grip.ariaValueMax!==max)grip.setAttribute('aria-valuemax',max)
+  if(+grip.ariaValueNow===next)return
   grip.setAttribute('aria-valuenow',next)
   page.style.setProperty('--inspector',next+'px')
  }
  function set(value,commit){
   cancelAnimationFrame(frame);frame=0
   width=value?clamp(Math.round(value),min,+grip.ariaValueMax):0
-  sync();layout()
+  sync();layout(!commit)
   if(commit)save('sideWidth',width||'')
  }
  function end(commit){
@@ -914,8 +949,8 @@ function bindSideGrip(){
 
 function inspectorMarkup(){return ` <aside id="side"><div id="colors"></div><div id="layers"></div></aside>
  <div id="sideGrip" role="separator" tabindex="0" aria-label="右侧面板宽度" aria-orientation="vertical" aria-controls="side" aria-valuemin="228" title="左右拖动调整面板宽度，双击恢复默认"></div>`}
-function railMarkup(){return Object.entries(toolList).map(([k,[title,key]])=>(['pen','hand'].includes(k)?'<hr>':'')+btn('tool:'+k,k,title+'  '+key,'square '+active(k===tool),19)).join('')+
- `<hr><div class="chips"><button class="back" data-act="bg" title="背景色" style="--swatch:${bg}"></button><button data-act="fg" title="前景色" style="--swatch:${fg}"></button>${btn('swap','swap','交换颜色  X','flip',12)}</div>`}
+function railMarkup(){return Object.entries(toolList).map(([k,[title]])=>(['pen','hand'].includes(k)?'<hr>':'')+btn('tool:'+k,k,keymap.title('tool:'+k,title),'square '+active(k===tool),19)).join('')+
+ `<hr><div class="chips"><button class="back" data-act="bg" title="背景色" style="--swatch:${bg}"></button><button data-act="fg" title="前景色" style="--swatch:${fg}"></button>${btn('swap','swap',keymap.title('swap','交换颜色'),'flip',12)}</div>`}
 function editor(){
  page.className='editor'+(!showSide?' hideSide':'')+(focus?' focus':'')
  page.innerHTML=`<section class="options"></section><nav class="rail"></nav><section class="workspace">
@@ -942,7 +977,7 @@ function renderOptions(){
  tool==='text'?`<label>字号<input type="number" id="fontSize" min="6" max="500" style="width:68px" value="${fontSize}"> px</label><span class="tip">单击画布输入文字</span>`:
  ['select','crop'].includes(tool)?`<span class="tip">${p.rect?p.rect.slice(2).join(' × ')+' px':'拖动以选择矩形区域'}</span><button class="chip" data-act="cut" ${p.rect?'':'disabled'}>${p.native?'从选区新建':'裁剪到选区'}</button><button data-act="clear">取消</button>`:
  `<span class="tip">${({zoom:'单击放大 · Alt 单击缩小',move:'拖动当前图层',pick:'点击画面拾取前景色',hand:'拖动画布 · 滚轮缩放'})[tool]}</span>`)+
- `${p.native?desktop.options():''}<i class="spacer"></i><button class="square" data-act="undo" title="撤销  Ctrl Z" ${p.index?'':'disabled'}>${icon('undo')}</button><button class="square" data-act="redo" title="重做  Ctrl Shift Z" ${p.index+1<p.history.length?'':'disabled'}>${icon('redo')}</button><i class="line"></i>${btn('side','panel','显示或隐藏面板') }`
+ `${p.native?desktop.options():''}<i class="spacer"></i><button class="square" data-act="undo" title="${esc(keymap.title('undo','撤销'))}" ${p.index?'':'disabled'}>${icon('undo')}</button><button class="square" data-act="redo" title="${esc(keymap.title('redo','重做'))}" ${p.index+1<p.history.length?'':'disabled'}>${icon('redo')}</button><i class="line"></i>${btn('side','panel',keymap.title('side','显示或隐藏面板')) }`
  $('.rail').innerHTML=railMarkup()
  $('#viewport').updateCursor()
 }
@@ -956,17 +991,17 @@ function setBrushSize(value){
 function renderStatus(){
  const p=current,bar=$('.status')
  if(!bar||!p.layers)return
- if(!bar.firstElementChild)bar.innerHTML=btn('out','minus','缩小','square',14)+`<button data-act="zoomMenu" aria-label="缩放比例"></button>`+
- btn('in','plus','放大','square',14)+btn('fit','fit','适应屏幕  Ctrl 0','square',15)+
+ if(!bar.firstElementChild)bar.innerHTML=btn('out','minus',keymap.title('out','缩小'),'square',14)+`<button data-act="zoomMenu" aria-label="缩放比例"></button>`+
+ btn('in','plus',keymap.title('in','放大'),'square',14)+btn('fit','fit',keymap.title('fit','适应屏幕'),'square',15)+
  `<div class="line"></div>${p.native?'<button id="docSize" data-act="sizeMenu" title="调整图像或画布大小"></button>':'<span id="docSize"></span>'}<i class="line miniHide"></i><span class="miniHide">sRGB</span>
  <i class="spacer"></i><span id="xy"></span><i class="spacer"></i><span id="docStatus"></span>
  <i class="line"></i>
- ${btn('bar','terminal','指令栏','square',15)}${btn('focus','expand','专注模式  Tab','square',14)}`
+ ${btn('bar','terminal',keymap.title('bar','指令栏'),'square',15)}${btn('focus','expand','专注模式  Tab','square',14)}`
  const size=`${p.w} × ${p.h} px`+(p.native?'　'+p.ppi+' ppi':''),info=p.native?desktop.status(p):p.index+1+' / '+p.history.length+' · 本次编辑'
  if($('#docSize').textContent!==size)$('#docSize').textContent=size
  if(bar.lastInfo!==info){$('#docStatus').innerHTML=info;bar.lastInfo=info}
 }
-function layout(){
+function layout(resizing=false){
  if(current?.live)return liveUI.layout(current)
  const p=current,v=$('#viewport')
  if(!v)return
@@ -975,15 +1010,15 @@ function layout(){
   const margin=innerWidth<740?26:66
   p.zoom=Math.max(.01,Math.min((v.bounds.width-margin)/p.w,(v.bounds.height-margin)/p.h));p.dx=p.dy=0
  }
- updateZoom(p,v)
+ updateZoom(p,v,resizing)
 }
-function updateZoom(p,v){
- positionArt(p,v)
+function updateZoom(p,v,resizing=false){
+ positionArt(p,v,resizing)
  const button=$('.status [data-act=zoomMenu]'),text=Math.round(p.zoom*1000)/10+'%'
  if(button&&button.textContent!==text)button.textContent=text
 }
-function positionArt(p,v){
- if(p.native)desktop.views.changed(p)
+function positionArt(p,v,resizing=false){
+ if(p.native&&!resizing)desktop.views.changed(p)
  p.left=(v.bounds.width-p.w*p.zoom)/2+p.dx;p.top=(v.bounds.height-p.h*p.zoom)/2+p.dy
  place($('#art'),p.left,p.top,p.zoom*p.w,p.zoom*p.h)
  positionSelection(p)
@@ -1411,6 +1446,7 @@ const settingGroups=[
 ]
 const pages=Object.assign({},...settingGroups.map(([,entries])=>entries))
 function settingsPage(){
+ desktop?.plugins.closeShortcuts()
  const p=current,tab=p.section
  const navScroll=$('.settingList')?.scrollTop||0
  const nav=settingGroups.map(([group,entries],i)=>
@@ -1458,12 +1494,7 @@ function settingsPage(){
     <div class="row"><button data-act="defaultGuide">恢复默认</button><i class="spacer"></i>
     <button data-act="copyGuide">${icon('copy',15)}复制</button>${ok('saveGuide','保存')}</div>`
  }else{
-  const keys={'常用':[['新建会话','Alt N'],['新建画布','Alt B'],['打开图像或草稿','Ctrl O'],['导出','Ctrl S']],
-    '编辑器':[['撤销 / 重做','Ctrl Z / Ctrl Shift Z'],['新建 / 复制图层','Ctrl Shift N / Ctrl J'],['移动图层','V 或 M'],['全选 / 取消选择','Ctrl A / Ctrl D'],['画笔 / 橡皮擦 / 吸管','B / E / I'],['减小 / 增大笔径','[ / ]'],['临时取色','Alt + 单击'],['默认前景色和背景色','D'],['平移画布','空格 + 拖动'],['放大 / 缩小','Ctrl + / Ctrl −'],['取消本次操作','Esc'],['切换专注模式','Tab'],['原始大小 / 适应窗口','1 / 0'],['画布快捷操作','/']]}
-  if(desktop)keys['编辑器'].push(['选画笔','画布上单击右键'],['试画或实时预览与原稿对比','\\'])
-  if(desktop)keys['常用'].splice(2,2,['打开工程或图像','Ctrl O'],['保存工程','Ctrl S'],['另存为','Ctrl Shift S'],['关闭标签','Ctrl W'],['重新打开关闭的工程','Ctrl Shift T'],['切换标签','Ctrl Tab'],['工具库','Ctrl K'],['管理插件','Ctrl Shift X'])
-  keys['常用'].push(['打开设置','Ctrl ,'])
-  content=Object.entries(keys).map(([title,items])=>'<h3>'+title+'</h3>'+items.map(([label,key])=>`<div class="prefrow">${label}<kbd>${key}</kbd></div>`).join('')).join('')
+  content='<div id="keysPane">'+(desktop?'':keymap.reference())+'</div>'
  }
  const heading=`<div class="prefTitle row"><h2>${pages[tab][1]}</h2>
   ${tab==='api'?'<button class="primary" id="addApi">'+icon('plus',15)+'添加配置</button>':''}</div>`
@@ -1513,6 +1544,7 @@ function settingsPage(){
  if(tab==='workspace')desktop.workspace.preferences()
  if(tab==='updates')desktop.updates.open()
  if(tab==='plugins')desktop.plugins.open()
+ if(tab==='help')desktop?.plugins.editShortcuts()
  if(tab==='locations')desktop.locationSettings(tabs.find(t=>t.id===p.returnTo))
  if(tab==='appearance')bindVisualSettings()
 
@@ -1731,7 +1763,7 @@ function run(action,el){
  if(liveUI?.handle(a,arg,el,p))return
  if(desktop?.handle(a,arg,el,p,l))return
  switch(a){
-  case 'new':menu(el,item('session','chat','新建会话','<kbd>Alt N</kbd>')+item('blank','canvas','新建画布','<kbd>Alt B</kbd>')+item('open','folder',desktop?'打开工程或图像':'打开图像或草稿','<kbd>Ctrl O</kbd>'));break
+  case 'new':menu(el,item('session','chat','新建会话',keymap.hint('session'))+item('blank','canvas','新建画布',keymap.hint('blank'))+item('open','folder',desktop?'打开工程或图像':'打开图像或草稿',keymap.hint('open')));break
   case 'session':newTab();break
   case 'recent':{
    const doc=opened.find(t=>t.id===+arg)
@@ -1756,7 +1788,7 @@ function run(action,el){
    break
   }
 
-  case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop?desktop.workspace.reopenItem()+desktop.protection.menu()+item('projectFolder','folder','作品文件夹')+(p.path&&p.native?item('projectFolder:current','folder','打开当前工程目录'):''):'')+(desktop&&!p.live?item('toolShelf','grid','工具库','<kbd>Ctrl K</kbd>'):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
+  case 'menu':menu(el,(p.native?desktop.menu():'')+(desktop?desktop.workspace.reopenItem()+desktop.protection.menu()+item('projectFolder','folder','作品文件夹')+(p.path&&p.native?item('projectFolder:current','folder','打开当前工程目录'):''):'')+(desktop&&!p.live?item('toolShelf','grid','工具库',keymap.hint('toolShelf')):'')+item('brief','file','工程约定')+item('help','command','快捷键'));break
   case 'provider':menu(el,agents.map((s,i)=>item('agent:'+i,'terminal',s,effectiveAgent()===s?icon('check',14):'')).join('')+'<hr>'+item('agents','sliders','Agent 设置'));break
   case 'settings':connection();break
   case 'help':case 'agents':case 'brief':case 'plugins':connection(a);break
@@ -1802,7 +1834,7 @@ function run(action,el){
   case 'export':modal('导出「'+p.name+'」',`<p>${p.w} × ${p.h} px · ${p.layers.length} 个图层</p><button class="menuitem" data-act="download:png">${icon('image')}PNG 图像<i class="spacer"></i><small>可见图层合成</small></button><button class="menuitem" data-act="download:draft">${icon('layers')}分层草稿<i class="spacer"></i><small>.photomind.json</small></button><p>草稿可以拖回本原型继续编辑，保留图层和属性，不含撤销历史。原生 .photomind 和 .impasto 工程请使用桌面版。</p>`);break
   case 'download':exportFile(arg);break
   case 'tool':setTool(arg);break
-  case 'side':showSide=!showSide;page.classList.toggle('hideSide',!showSide);layout();break
+  case 'side':showSide=!showSide;if(!narrow.matches)save('showSide',showSide);page.classList.toggle('hideSide',!showSide);layout();break
   case 'bar':hideBar=!hideBar;$('.agentbox').hidden=hideBar;layout();break
   case 'focus':focus=!focus;page.classList.toggle('focus',focus);layout();break
   case 'undo':jump(p.index-1);break
@@ -1894,12 +1926,15 @@ document.addEventListener('keydown',e=>{
  if(dialog.open){if(k==='enter'&&tag==='INPUT')dialog.querySelector('.actions .primary')?.click();return}
  // Keep navigation consistent with the title bar even while a document is locked.
  if(desktop&&ctrl&&desktop.workspace.key(e,k))return
- if(ctrl&&k===','){e.preventDefault();connection();return}
- if(desktop&&ctrl&&e.shiftKey&&k==='x'){e.preventDefault();connection('plugins');return}
- if(e.altKey&&k==='b'){e.preventDefault();run('blank');return}
- if(e.altKey&&k==='n'){e.preventDefault();newTab();return}
- if(ctrl&&k==='o'){e.preventDefault();run('open');return}
- if(desktop&&ctrl&&k==='w'){e.preventDefault();closeTab(current.id);return}
+ const action=keymap.match(e)
+ // Focused text fields keep editing, clipboard, selection and IME shortcuts.
+ const typing=e.target.isContentEditable||tag==='TEXTAREA'||tag==='INPUT'&&!['range','button','checkbox','radio','color'].includes(e.target.type)
+ const textInput=typing&&(!(ctrl||e.altKey)||ctrl&&!e.altKey&&['z','y','a'].includes(k))
+ if(!textInput&&['session','blank','open','settings','plugins','closeTab','reopenTab'].includes(action)){
+  e.preventDefault()
+  if(!e.repeat){if(action==='closeTab')closeTab(current.id);else run(action)}
+  return
+ }
  if(k==='enter'&&e.target.dataset.tab){e.preventDefault();e.target.click();return}
  if($('#replay')){
   if(k==='escape'){
@@ -1911,8 +1946,8 @@ document.addEventListener('keydown',e=>{
   return
  }
  if(ctrl&&k==='f'&&current.kind==='settings'){e.preventDefault();$('#findSetting').select();return}
- if(desktop&&ctrl&&k==='k'&&!current.live&&current.kind!=='settings'){e.preventDefault();run('toolShelf');return}
- if(current.live&&!pop.matches(':popover-open')&&liveUI.key(e,k))return
+ if(desktop&&!textInput&&action==='toolShelf'&&!current.live&&current.kind!=='settings'){e.preventDefault();run('toolShelf');return}
+ if(current.live&&!typing&&!pop.matches(':popover-open')&&liveUI.key(e,k,action))return
  if(k==='escape'){
   e.preventDefault()
   if(pop.matches(':popover-open')){
@@ -1932,43 +1967,45 @@ document.addEventListener('keydown',e=>{
  }
  if(k==='enter'&&['prompt','cmd'].includes(e.target.id)&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();return}
  if(k==='/'&&e.target.id==='cmd'&&!e.target.value&&!e.isComposing){e.preventDefault();run('commands',$('[data-act=commands]'));return}
- if(ctrl&&k==='s'&&current.layers){e.preventDefault();run(current.native?(e.shiftKey?'saveAs':'save'):'export');return}
+ if(!textInput&&['save','saveAs','export'].includes(action)&&current.layers){
+  e.preventDefault()
+  if(!e.repeat)run(current.native?action:'export')
+  return
+ }
  if(!current.layers||pop.matches(':popover-open')||e.target.isContentEditable)return
- if(ctrl&&!e.altKey&&(k==='z'||k==='y')&&(tag==='SELECT'||e.target.type==='range')){
-  e.preventDefault();run(k==='y'||e.shiftKey?'redo':'undo');return
+ if((action==='undo'||action==='redo')&&(tag==='SELECT'||e.target.type==='range')){
+  e.preventDefault();run(action);return
  }
  if(['INPUT','SELECT','TEXTAREA'].includes(tag))return
- if(ctrl&&e.altKey&&current.native&&['i','c'].includes(k)){e.preventDefault();run('resize:'+(k==='i'?'image':'canvas'));return}
  if(k==='alt'){altHeld=true;$('#viewport').updateCursor();return}
- if(e.altKey)return
- if(k==='tab'&&(e.shiftKey||tag==='BUTTON'||e.target.id==='sideGrip'))return
- if(k==='/'){e.preventDefault();if(focus)run('focus');if(hideBar)run('bar');$('#cmd').focus();run('commands',$('[data-act=commands]'));return}
- if(ctrl){
-  if(k==='n'&&e.shiftKey){e.preventDefault();if(!e.repeat)run('add');return}
-  if(k==='a'&&!e.shiftKey){e.preventDefault();current.rect=[0,0,current.w,current.h];positionSelection(current);renderOptions();return}
-  const a=({s:'export',z:e.shiftKey?'redo':'undo',y:'redo',j:'duplicate',d:'clear','0':'fit','1':'scale:100','+':'in','=':'in','-':'out'})[k]
-  if(a){e.preventDefault();run(a)}return
- }
- if(k===' '){
-  if(tag==='BUTTON')return
-  e.preventDefault()
-  if(!space){space=true;$('#viewport').updateCursor()}
-  return
- }
- if(k==='\\'&&(current.trial||current.liveFrame)){
-  e.preventDefault()
-  if(!e.repeat&&!current.accepting){
-   if(current.liveFrame)run('agentCompare')
-   else $('#techCompare input').click()
+ if(!ctrl&&!e.altKey){
+  if(k==='tab'&&!e.shiftKey&&tag!=='BUTTON'&&e.target.id!=='sideGrip'){e.preventDefault();run('focus');return}
+  if(k==='enter'){e.preventDefault();run('cut');return}
+  if(k===' '&&tag!=='BUTTON'){
+   e.preventDefault()
+   if(!space){space=true;$('#viewport').updateCursor()}
+   return
   }
-  return
  }
- if(k==='v'){run('tool:move');return}
- if(k==='d'){bg='#ffffff';setFG('#000000');return}
- const a=({tab:'focus',x:'swap','0':'fit','1':'scale:100',enter:'cut'})[k]
- if(a){e.preventDefault();run(a);return}
- if(k==='['||k===']'){e.preventDefault();setBrushSize(brush+(k==='['?-4:4));return}
- for(const [key,[,code]] of Object.entries(toolList))if(k===code.toLowerCase())run('tool:'+key)
+ if(!action)return
+ e.preventDefault()
+ if(e.repeat&&!['undo','redo','smaller','larger','in','out'].includes(action))return
+ switch(action){
+  case 'selectAll':current.rect=[0,0,current.w,current.h];positionSelection(current);renderOptions();break
+  case 'commands':
+   if(focus)run('focus')
+   if(hideBar)run('bar')
+   $('#cmd').focus();run('commands',$('[data-act=commands]'));break
+  case 'compare':
+   if(!current.accepting){
+    if(current.liveFrame)run('agentCompare')
+    else if(current.trial)$('#techCompare input')?.click()
+   }
+   break
+  case 'defaultColors':bg='#ffffff';setFG('#000000');break
+  case 'smaller':case 'larger':setBrushSize(brush+(action==='smaller'?-4:4));break
+  default:run(action)
+ }
 })
 document.addEventListener('keyup',e=>{
  if(e.key===' ')space=false
@@ -1982,11 +2019,23 @@ window.onblur=()=>{
  v?.cancelGesture();v?.updateCursor()
 }
 const narrow=matchMedia('(max-width:740px)')
-narrow.addEventListener('change',e=>{
- showSide=!e.matches
- if(current.layers&&!current.panel){page.classList.toggle('hideSide',!showSide);layout()}
-})
-window.onresize=()=>{closeMenu();$('#sideGrip')?.sync();layout();$('.tab.here')?.scrollIntoView({block:'nearest',inline:'nearest'})}
+let tabResize,compact=narrow.matches
+window.onresize=()=>{
+ closeMenu()
+ $('.ratePicker:popover-open')?.realign()
+ if(compact!==narrow.matches){
+  compact=narrow.matches
+  showSide=!compact&&read('showSide','true')==='true'
+  if(current?.layers&&!current.panel)page.classList.toggle('hideSide',!showSide)
+ }
+ if(current?.layers||current?.live){
+  $('#sideGrip')?.sync()
+  layout(true)
+ }
+ // Scrolling a tab into view flushes layout. Do it once after resizing.
+ clearTimeout(tabResize)
+ tabResize=setTimeout(()=>$('.tab.here')?.scrollIntoView({block:'nearest',inline:'nearest'}),100)
+}
 window.onbeforeunload=e=>{if(!desktop&&tabs.some(dirty)){e.preventDefault();e.returnValue=''}}
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('#drop').hidden=false}})
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').hidden=true})

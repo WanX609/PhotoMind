@@ -24,7 +24,7 @@ export function createViewWorker(pack,ready,render,failed){
  function update(state){
   if(closed)return
   if(!worker||pending){queued=state;return}
-  pending=true
+  pending=state
   timeout=setTimeout(()=>fail('响应超时'),serial===0?3500:1500)
   worker.postMessage({serial:++serial,state})
  }
@@ -49,8 +49,9 @@ export function createViewWorker(pack,ready,render,failed){
     if(!pending||typeof data!=='string'||data.length>196608)throw Error()
     const packet=JSON.parse(data)
     if(packet.serial!==serial||!packet.result||typeof packet.result!=='object')throw Error()
+    const sent=pending
     pending=false
-    render(packet.result,grant)
+    render(packet.result,grant,sent)
     if(queued){const next=queued;queued=null;update(next)}
    }catch{fail('返回内容无效')}
   }

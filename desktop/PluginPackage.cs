@@ -33,11 +33,16 @@ internal sealed record Pack(int api, string id, string version, string name, str
             throw new InvalidDataException("旧版插件不能提供此功能，请获取新版插件。");
 
         var grants=permissions??[];
-        if (view is not (null or "live.workspace" or "live.status") ||
-            (view==null ? grants.Length!=0 : !Allows("live.read")) ||
-            grants.Length!=grants.Distinct().Count() ||
-            grants.Any(g=>g!="live.read" && !(view=="live.workspace" &&
-                (g=="live.layers" || Publisher && g is ("live.stop" or "project.open" or "project.copy")))))
+        bool supported=view switch
+        {
+            null=>grants.Length==0,
+            "settings.shortcuts"=>grants is ["shortcuts.configure"],
+            "live.status"=>grants is ["live.read"],
+            "live.workspace"=>Allows("live.read") && grants.All(g=>g is "live.read" or "live.layers" ||
+                Publisher && g is ("live.stop" or "project.open" or "project.copy")),
+            _=>false
+        };
+        if (!supported || grants.Length!=grants.Distinct().Count())
             throw new InvalidDataException("此插件申请了不支持的权限或界面位置。");
 
         if ((commands?.Length??0)>12 || (canvases?.Length??0)>12 || (tools?.Length??0)>12 ||
@@ -54,6 +59,12 @@ internal sealed record Pack(int api, string id, string version, string name, str
 internal sealed record PluginPackage(Pack Manifest, string? Worker, Dictionary<string,JsonElement>? Tools)
 {
     internal const string Original="photomind.collaboration";
+    internal const string Shortcuts="photomind.shortcuts";
+    internal static string? Repository(string id)=>id switch {
+        Original=>"PhotoMind-Collaboration",
+        Shortcuts=>"PhotoMind-Shortcuts",
+        _=>null
+    };
     internal const int MaxBytes=256*1024;
     private const string PublicKey="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEniSUDT7w4jt4z6TbC+3XaHKhc0hUE1/4Cjerg+bEwsmz+ejdW+6SjUg8cfChn/OaYq+dNToWtEo8+QU2b65XXg==";
     internal static readonly JsonSerializerOptions Options=new() {

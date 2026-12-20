@@ -52,14 +52,15 @@ def _manifest(source):
         view, grants = manifest.get("view"), manifest.get("permissions")
         if view not in schema["properties"]["view"]["enum"] or not isinstance(grants, list):
             raise ValueError("a view needs a supported slot and a permissions list")
-        allowed = {"live.read"}
+        required = "shortcuts.configure" if view == "settings.shortcuts" else "live.read"
+        allowed = {required}
         if view == "live.workspace":
             allowed.add("live.layers")
             if manifest["id"].startswith("photomind."):
                 allowed.update(("project.copy", "project.open", "live.stop"))
         if (
             not all(isinstance(g, str) and g in allowed for g in grants)
-            or "live.read" not in grants
+            or required not in grants
             or len(set(grants)) != len(grants)
         ):
             raise ValueError("unexpected or missing permission for view")

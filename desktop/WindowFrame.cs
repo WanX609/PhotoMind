@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
@@ -8,6 +9,7 @@ internal sealed partial class MainForm
     // Retain the resizable system frame and its snap, system menu and keyboard
     // behavior. Let the WebView's tab strip occupy just the old caption area.
     private const int NcCalcSize=0x83, NcHitTest=0x84, HitCaption=2, HitTop=12;
+    private const int RedrawClient=0x0300; // WVR_REDRAW
     private bool maximized;
     private string WindowFile=>Path.Combine(check?workspace:profile,"window.json");
     private sealed record Placement(int left,int top,int width,int height,bool full);
@@ -51,7 +53,10 @@ internal sealed partial class MainForm
             base.WndProc(ref m);
             int edge=Math.Max(0,Marshal.ReadInt32(m.LParam)-left);
             Marshal.WriteInt32(m.LParam,4,top+(WindowState==FormWindowState.Maximized?edge:Math.Min(edge,4)));
-            m.Result=IntPtr.Zero;
+            // A maximize/restore reflows the entire browser. Do not preserve
+            // obsolete pixels at the previous size. During edge drags retain
+            // them until the next coalesced browser update.
+            m.Result=m.WParam!=IntPtr.Zero && !sizing ? new IntPtr(RedrawClient) : IntPtr.Zero;
             return;
         }
         base.WndProc(ref m);
@@ -60,11 +65,46 @@ internal sealed partial class MainForm
             m.Result=HitTop;
     }
 
+    // Avoid queuing many competing surface sizes while dragging a border.
+    // Always flush the final size, including keyboard sizing and Snap.
+    private const int FrameMs=16;
+    private readonly System.Windows.Forms.Timer resizeTimer=new(){Interval=FrameMs};
+    private bool sizing;
+    private long lastFrame;
+
+    private void FitBrowser()
+    {
+        resizeTimer.Stop();
+        if (WindowState==FormWindowState.Minimized || ClientSize.IsEmpty ||
+            browser.IsDisposed || browser.Size==ClientSize) return;
+        lastFrame=Stopwatch.GetTimestamp();
+        browser.Bounds=ClientRectangle;
+    }
+
+    protected override void OnResizeBegin(EventArgs e)
+    {
+        sizing=true;
+        base.OnResizeBegin(e);
+    }
+
+    protected override void OnResizeEnd(EventArgs e)
+    {
+        sizing=false;
+        FitBrowser();
+        base.OnResizeEnd(e);
+    }
+
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
         if (WindowState==FormWindowState.Minimized) return;
         bool value=WindowState==FormWindowState.Maximized;
+        if (browser?.Parent==this)
+        {
+            if (!sizing || value || maximized || Stopwatch.GetElapsedTime(lastFrame).TotalMilliseconds>=FrameMs)
+                FitBrowser();
+            else if (!resizeTimer.Enabled) resizeTimer.Start();
+        }
         if (maximized==value) return;
         maximized=value;
         if (ready && !IsDisposed && !Disposing)
@@ -73,6 +113,15 @@ internal sealed partial class MainForm
 
     private bool WindowCommand(string message)
     {
+        // Newly exposed strips should match the selected UI palette while the
+        // browser is producing the first frame at a larger size.
+        if (message.Length==15 && message.StartsWith("\"frame:#",StringComparison.Ordinal) && message.EndsWith('"') &&
+            int.TryParse(message.AsSpan(8,6),System.Globalization.NumberStyles.AllowHexSpecifier,null,out int rgb))
+        {
+            var color=Color.FromArgb(255,Color.FromArgb(rgb));
+            if (BackColor!=color || browser.DefaultBackgroundColor!=color) BackColor=browser.DefaultBackgroundColor=color;
+            return true;
+        }
         switch (message)
         {
             case "\"minimize\"": WindowState=FormWindowState.Minimized; break;

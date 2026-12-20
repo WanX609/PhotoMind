@@ -74,6 +74,13 @@ def exercise(stage):
         preview = Path(doc.export(format="png", output_size=(180, 120))["output"])
         with Image.open(preview) as image:
             assert preview.parent == root / "交付" and image.size == (180, 120)
+        if os.environ.get("PHOTOMIND_TEST_VIDEO") == "1":
+            plan = doc.export_info("mp4", speed=2, resolution=0)
+            assert plan["ready"] and plan["frames"] == plan["motionFrames"]
+            movie = doc.export(format="mp4", speed=2, resolution=0)
+            assert movie["frames"] == plan["frames"]
+            output = Path(movie["output"])
+            assert output.parent == root / "交付" and output.stat().st_size > 0
         destinations("新位置")
         a, b = (Path(doc.export(format="png")["output"]) for _ in range(2))
         assert a != b and a.parent == b.parent == root / "新位置"
@@ -115,6 +122,9 @@ def main():
             or archive.name != "PhotoMind.Studio-win-Portable.zip"
         ):
             raise ValueError("Use a temporary release under .artifacts")
+    # isolated_run clears test flags. Opt the child into actual encoding
+    # explicitly so that a requested video check cannot be silently skipped.
+    video = os.environ.get("PHOTOMIND_TEST_VIDEO") == "1"
     with isolated_run() as root:
         runtime = root / "current/runtime"
         with ZipFile(archive) as package:
@@ -147,12 +157,18 @@ def main():
                     "IMPASTO_LIVE": "0",
                     "LOCALAPPDATA": str(root / "profile"),
                     "PHOTOMIND_AGENT": agent,
+                    "PHOTOMIND_TEST_VIDEO": "1" if video else "0",
                 },
             )
             expected = INTERRUPTED if stage == "pick" else 0
             if result.returncode != expected:
                 raise RuntimeError(f"{stage} returned {result.returncode}, expected {expected}")
         assert not (root / "profile/PhotoMind/plugins").exists()
+        assert not (root / "profile/PhotoMind/keybindings.json").exists()
+        if video:
+            (encoded,) = (root / "交付").glob("*.mp4")
+            assert encoded.stat().st_size > 0
+            print("Headless release OK: MP4 preflight and 2x export", flush=True)
     print(
         "Headless release OK: project paths, trial, interruption, tool pack, recovery, exports and fork"
     )

@@ -457,7 +457,7 @@
   if(window.__testVideo){
    localStorage.removeItem('photomind.ui.lastVideo')
    step('video export')
-   const options=async()=>{
+   const options=async(saved=false)=>{
     act('export')
     visible('[data-act=videoOptions]')
     visible('[data-act="deliver:tiff"]')
@@ -466,12 +466,15 @@
     await wait(()=>dialog.open&&$('#movieDuration'),'video options')
     fits('.movieOptions')
     visible('[data-act=videoStart]')
-    const expected=$('#movieDuration option[value="auto"]')?'auto':'30'
-    assert($('#movieDuration').value===expected&&$('#movieSize').value==='1080','default MP4')
+    const expected=(await desktop.send('videoInfo',p)).creationFrames?'auto':'30'
+    assert($('#movieDuration').value===(saved?'2x':expected)&&$('#movieSize').value===(saved?'0':'1080'),'MP4 duration or resolution')
    }
    await options()
    await capture('export-video')
-   change('#movieDuration','0')
+   $('#movieDuration').click()
+   await wait(()=>$('#movieRate:popover-open [role=tab]'),'movie rate picker')
+   $('#movieRateTab1').click()
+   $('#movieRateList [data-rate="0"]').click()
    assert($('#movieNote').textContent.includes('一帧'),'full playback describes one frame per step')
    change('#movieSize','2160')
    change('#movieDuration','60')
@@ -483,7 +486,17 @@
    assert(p.revision===revision&&!dirty(p),'cancel changed the project')
    await options()
    change('#movieSize','0')
-   change('#movieDuration','15')
+   $('#movieDuration').click()
+   await wait(()=>$('#movieRate:popover-open [role=tab]'),'open multiplier')
+   $('#movieRateTab0').click()
+   const area=$('#movieRateList').getBoundingClientRect()
+   for(const choice of ['auto','2x']){
+    const rect=$('#movieRateList [data-rate="'+choice+'"]').getBoundingClientRect()
+    assert(rect.top>=area.top-1&&rect.bottom<=area.bottom+1,'common multiplier is clipped: '+choice)
+   }
+   await capture('export-speeds')
+   $('#movieRateList [data-rate="2x"]').click()
+   assert($('#movieDuration').value==='2x'&&$('#movieNote').textContent.includes('成片'),'video multiplier')
    act('videoStart')
    await wait(()=>$('#movieProgress progress'),'restart encode')
    act('settings')
@@ -496,6 +509,9 @@
    assert((await desktop.send('videoFolder'))===desktop.folder(p)+'导出','video export folder')
    await capture('video-complete')
    $('#movieProgress .square').click()
+   assert(desktop.output.video().speed===2,'multiplier not saved')
+   await options(true)
+   dialog.close()
   }
   const savedPath=p.path
   act('export');act('deliver:bundle');await p.queue;await p.exportTask

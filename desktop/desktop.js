@@ -655,30 +655,27 @@ globalThis.photoMind=(()=>{
    if(!wait.isConnected||!dialog.open||p.closed)return
    const info=await send('videoInfo',p)
    if(!wait.isConnected||!dialog.open||current!==p)return
-   const full=Math.round(info.count/info.fps)+2
-   const elapsed=info.creationFrames/info.fps
-   const elapsedLabel=timeLabel(elapsed)
+   const base=info.elapsedFrames||30*info.fps
+   const speeds=info.speeds.map(([n,frames])=>[
+    n===1?'auto':n+'x',n===1?(info.elapsedFrames?'原速':'1×'):n+'×',timeLabel(frames/info.fps)
+   ])
+   const lengths=[['15','15 秒'],['30','30 秒'],['60','60 秒'],['0','完整回放',timeLabel(info.fullFrames/info.fps)]]
    const choices=[[720,'高清'],[1080,'全高清'],[2160,'4K']]
    if(p.w<=3840&&p.h<=3840&&Math.min(p.w,p.h)<=2160)choices.unshift([0,'原画尺寸'])
    const sizes=choices.map(([key,name])=>`<option value="${key}" ${key===1080?'selected':''}>${name}　${info.sizes[key].join(' × ')}</option>`).join('')
    modal('导出绘画过程',`<div class="moviePreview"><canvas></canvas></div>
     <div class="movieCaption"><span>MP4 · H.264 · ${info.fps} fps</span><span>${info.count.toLocaleString()} 步</span></div>
     <div class="movieOptions">
-     <label>时长<select id="movieDuration">
-      ${elapsed?'<option value="auto" selected>创作原时长</option>':''}
-      <option value="15">15 秒</option><option value="30" ${elapsed?'':'selected'}>30 秒</option>
-      <option value="60">60 秒</option><option value="0">完整回放 · ${timeLabel(full)}</option>
-     </select></label>
+     <label>倍速或时长<button type="button" id="movieDuration" popovertarget="movieRate" aria-haspopup="dialog"></button></label>
      <label>分辨率<select id="movieSize">${sizes}</select></label>
     </div>
+    <div id="movieRate" role="dialog" aria-label="视频倍速或时长" popover></div>
     <label class="movieMatte"><input type="color" id="movieColor" value="#ffffff">透明区域底色</label>
     <p id="movieNote" class="note"></p>`,ok('videoStart','导出视频…'))
    const canvas=$('.moviePreview canvas'),matte=$('#movieColor')
    const previous=output.video()
-   for(const [selector,choice] of [['#movieSize',previous.resolution],['#movieDuration',previous.duration===null?'auto':previous.duration]]){
-    const field=$(selector)
-    if([...field.options].some(o=>o.value===String(choice)))field.value=choice
-   }
+   const size=$('#movieSize')
+   if([...size.options].some(o=>o.value===String(previous.resolution)))size.value=previous.resolution
    if(/^#[0-9a-f]{6}$/i.test(previous.background))matte.value=previous.background
    const scale=Math.min(820/p.w,300/p.h)
    canvas.width=Math.max(1,Math.round(p.w*scale));canvas.height=Math.max(1,Math.round(p.h*scale))
@@ -686,9 +683,16 @@ globalThis.photoMind=(()=>{
    matte.oninput=()=>{canvas.style.backgroundColor=matte.value}
    matte.oninput()
    const length=$('#movieDuration')
+   const describe=bindRatePicker(length,$('#movieRate'),['倍速','时长'])
+   const saved=previous.speed===1?'auto':previous.speed?previous.speed+'x':String(previous.duration)
+   const found=[...speeds,...lengths].some(s=>s[0]===saved)
+   describe(speeds.length?[speeds,lengths]:[lengths],found?saved:info.creationFrames?'auto':'30')
    length.onchange=()=>{
-    if(length.value==='auto'){
-     $('#movieNote').textContent=elapsedLabel+' · 按创作用时均匀播放笔触，保留落笔顺序。'
+    describe()
+    const speed=speeds.find(row=>row[0]===length.value)
+    if(speed){
+     const basis=info.elapsedFrames?'创作用时 '+timeLabel(base/info.fps):'无计时，按 30 秒估算'
+     $('#movieNote').textContent=basis+' · 成片 '+speed[2]+'，按顺序均匀播放笔触。'
      return
     }
     const seconds=+length.value
@@ -705,8 +709,9 @@ globalThis.photoMind=(()=>{
   if(movieJob){toast('已有视频正在导出');return}
   if(!quick&&!$('#movieDuration'))return
   const duration=quick?null:$('#movieDuration').value
-  const options=quick?{duration:quick.duration,resolution:quick.resolution,background:quick.background}:
-   {duration:duration==='auto'?null:+duration,resolution:+$('#movieSize').value,background:$('#movieColor').value}
+  const options=quick?{duration:quick.duration,speed:quick.speed,resolution:quick.resolution,background:quick.background}:
+   {...(duration==='auto'?{speed:1}:duration.endsWith('x')?{speed:parseFloat(duration)}:{duration:+duration}),
+    resolution:+$('#movieSize').value,background:$('#movieColor').value}
   const body={format:'mp4',name:p.name+'-绘画过程',...options,quick:!!quick}
   const base=quick?p.revision:dialog.dataset.revision
   const job=movieJob={project:p}
@@ -1102,11 +1107,11 @@ globalThis.photoMind=(()=>{
  }
  function options(){
   return `<i class="line"></i><button data-act="paintPanel" class="paintButton">${icon('strokes',16)}自动铺笔</button>
-   <button data-act="toolShelf" title="工具库  Ctrl K">工具库</button>`
+   <button data-act="toolShelf" title="${esc(keymap.title('toolShelf','工具库'))}">工具库</button>`
  }
  function sizeItems(){
-  return item('resize:image','image','图像大小…','<kbd>Ctrl Alt I</kbd>')+
-   item('resize:canvas','canvas','画布大小…','<kbd>Ctrl Alt C</kbd>')
+  return item('resize:image','image','图像大小…',keymap.hint('resize:image'))+
+   item('resize:canvas','canvas','画布大小…',keymap.hint('resize:canvas'))
  }
  function resizeDialog(p,mode){
   if(!idle(p)||p.running||p.preparing)return toast('请等本次编辑完成后再调整尺寸。')
@@ -1173,7 +1178,7 @@ globalThis.photoMind=(()=>{
   sync();w.select()
  }
  function menuItems(){
-  return item('save','save','保存工程','<kbd>Ctrl S</kbd>')+item('saveAs','copy','另存为…','<kbd>Ctrl Shift S</kbd>')+
+  return item('save','save','保存工程',keymap.hint('save'))+item('saveAs','copy','另存为…',keymap.hint('saveAs'))+
    item('handoff','link','交给 Agent')+'<hr>'+sizeItems()+'<hr>'
  }
  const layerTitle=l=>`<span style="padding-left:${Math.min(l.depth,4)*10}px">${l.group?icon('folder',14):l.clip?'↳ ':''}${esc(l.name)}</span>`
@@ -1407,7 +1412,7 @@ globalThis.photoMind=(()=>{
   p.panel.inert=p.accepting=p.calculating=false
   if(p.trial){refreshButtons(p,'未能采用，请重新试画。');return}
   hidePanel(p)
-  if(p===current){renderHead();toast('已采用 · 可用 Ctrl Z 撤销')}
+  if(p===current){renderHead();toast('已采用'+(keymap.show('undo')?' · 可用 '+keymap.show('undo')+' 撤销':''))}
  }
  async function browseTools(p,options={}){
   try{
@@ -1551,7 +1556,7 @@ globalThis.photoMind=(()=>{
   Object.assign(blend,{soft_light:'柔光',add:'线性减淡'})
   try{
    host=await send('hello')
-   plugins.use(host.plugins)
+   plugins.use(host.plugins,host.bindings)
    frameState(host.maximized)
    if(isSession(current))home()
    window.addEventListener('focus',refreshRecents)
@@ -1638,6 +1643,7 @@ globalThis.photoMind=(()=>{
  return {creation,updates,plugins,protection,library,output,views,workspace,locationSettings,send,open,openSample,create,files,draw,edit,jump,play,saveProject,close,leaving,mountPanel,begin,move,finish,
   options,brushPicker,layerTitle,properties,reorder,property,menu:menuItems,status,galleryPlayer,showMark,historyFrame,endReplay,recents,refreshRecents,
   config,configText,cliBrief,canLaunch,handoff,handle,showPanel,isPen,takeBrush,trial,applyTrial,poll,folder,enginePath:()=>host.python,
+  frameColor:color=>port.postMessage('frame:'+color),
   get exportingVideo(){return !!movieJob},
   inFlight:()=>!!(movieJob||output.busy()||creation.busy()||opening||busyCount||pendingOps.size||tabs.some(p=>p.pending||p.calculating||p.trial))}
 })()

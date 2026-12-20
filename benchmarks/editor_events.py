@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import statistics
 import subprocess
 import tempfile
@@ -24,7 +25,7 @@ def bundle(target, revision=None):
         return (ROOT / UI / name).read_text(encoding="utf8")
 
     page = load("template.html")
-    for name in ("studio.css", "icons.js", "player.js", "studio.js"):
+    for name in re.findall(r"\{\{([\w-]+\.(?:js|css))\}\}", page):
         page = page.replace("{{" + name + "}}", load(name))
     target.write_text(
         page.replace("{{samples}}", "[]").replace("{{replays}}", "[]"), encoding="utf8"

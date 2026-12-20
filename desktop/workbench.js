@@ -21,7 +21,7 @@ function workspaceOptions(pane,send,restore,change){
  const act=(id,name)=>'<button id="'+id+'" class="chip">'+name+'</button>'
  pane.innerHTML='<h3>'+t.startup+'</h3><label class="prefrow visual"><div>'+t.resume+
   '<small>'+t.lazy+'</small></div><input id="prefTabs" type="checkbox" '+(restore?'checked':'')+'></label>'+
-  row(t.closed,'','<kbd>Ctrl Shift T</kbd>')+
+  row(t.closed,'',keymap.hint('reopenTab'))+
   '<h3>'+t.storage+'</h3><section id="diskInfo" aria-live="polite">'+t.working+'</section>'+
   '<h3>'+t.support+'</h3><section id="diagnostics"></section><p role="alert"></p>'
  pane.querySelector('#prefTabs').onchange=e=>change(e.target.checked)

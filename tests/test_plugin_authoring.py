@@ -20,12 +20,9 @@ def write_source(root, **edits):
     return manifest
 
 
-@pytest.mark.parametrize(
-    "directory, name",
-    [("live-count", "example.live-count"), ("collaboration", "photomind.collaboration")],
-)
-def test_packed_worker_has_source_parity(directory, name):
-    source = PLUGINS / directory
+def test_packed_worker_has_source_parity():
+    source = SOURCE
+    name = "example.live-count"
     current = json.loads((PLUGINS / (name + ".pmpack")).read_bytes())
     envelope = json.loads(build(source))
     payload = envelope["package"]
@@ -33,7 +30,24 @@ def test_packed_worker_has_source_parity(directory, name):
     assert payload["manifest"]["id"] == name
     assert "$schema" not in payload["manifest"]
     assert payload["worker"] == (source / "worker.js").read_text("utf8")
-    assert ("signature" in current) == name.startswith("photomind.")
+    assert "signature" not in current
+
+
+@pytest.mark.parametrize(
+    "name,view",
+    [("photomind.collaboration", "live.workspace"), ("photomind.shortcuts", "settings.shortcuts")],
+)
+def test_official_release_fixtures(name, view, tmp_path):
+    # Source parity is tested in each standalone plugin repository. The host
+    # must still accept its released manifest and reproduce the same payload.
+    package = json.loads((PLUGINS / (name + ".pmpack")).read_bytes())
+    assert package["signature"]
+    payload = package["package"]
+    assert payload["manifest"]["id"] == name
+    assert payload["manifest"]["view"] == view
+    (tmp_path / "manifest.json").write_text(json.dumps(payload["manifest"]), "utf8")
+    (tmp_path / "worker.js").write_text(payload["worker"], "utf8")
+    assert json.loads(build(tmp_path))["package"] == payload
 
 
 def test_editor_schema_tracks_examples_and_privileges():
@@ -48,6 +62,10 @@ def test_editor_schema_tracks_examples_and_privileges():
     assert not validator.is_valid(
         {**example, "view": "live.workspace", "permissions": ["live.read", "live.stop"]}
     )
+    settings = {**example, "view": "settings.shortcuts", "permissions": ["shortcuts.configure"]}
+    assert validator.is_valid(settings)
+    assert not validator.is_valid({**settings, "permissions": ["live.read"]})
+    assert not validator.is_valid({**settings, "view": "live.workspace"})
 
 
 def test_tool_only_source_interoperates_with_headless_engine(tmp_path):
@@ -67,6 +85,9 @@ def test_tool_only_source_interoperates_with_headless_engine(tmp_path):
 @pytest.mark.parametrize(
     "bad",
     [
+        {"view": "settings.shortcuts", "permissions": ["live.read"]},
+        {"view": "settings.shortcuts", "permissions": ["shortcuts.configure", "live.read"]},
+        {"view": "live.workspace", "permissions": ["shortcuts.configure", "live.read"]},
         {"api": 2.0},
         {"version": "2.0"},
         {"id": "a/b"},

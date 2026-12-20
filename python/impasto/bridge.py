@@ -1192,6 +1192,8 @@ class Workspace:
                 or options.get("background") is not None
                 or options.get("quality", 95) != 95
                 or options.get("duration") is not None
+                or options.get("speed") is not None
+                or options.get("output_size") is not None
                 or options.get("resolution") is not None
             ):
                 raise ValueError("a bundle needs a new folder, full project and no JPEG options")

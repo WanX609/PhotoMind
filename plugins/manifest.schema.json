@@ -51,12 +51,12 @@
         }
       }
     },
-    "view": { "enum": ["live.status", "live.workspace"] },
+    "view": { "enum": ["live.status", "live.workspace", "settings.shortcuts"] },
     "permissions": {
       "type": "array",
       "uniqueItems": true,
-      "contains": { "const": "live.read" },
-      "items": { "enum": ["live.read", "live.layers", "live.stop", "project.copy", "project.open"] }
+      "minItems": 1,
+      "items": { "enum": ["live.read", "live.layers", "live.stop", "project.copy", "project.open", "shortcuts.configure"] }
     }
   },
   "dependentRequired": {
@@ -64,6 +64,14 @@
     "permissions": ["view"]
   },
   "allOf": [
+    {
+      "if": { "properties": { "view": { "const": "settings.shortcuts" } } },
+      "then": { "properties": { "permissions": { "const": ["shortcuts.configure"] } } },
+      "else": { "properties": { "permissions": {
+        "contains": { "const": "live.read" },
+        "items": { "not": { "const": "shortcuts.configure" } }
+      } } }
+    },
     {
       "if": {
         "properties": {
@@ -89,7 +97,7 @@
       "then": {
         "properties": {
           "permissions": {
-            "items": { "enum": ["live.read", "live.layers"] }
+            "items": { "enum": ["live.read", "live.layers", "shortcuts.configure"] }
           }
         }
       }

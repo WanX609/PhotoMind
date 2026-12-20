@@ -70,7 +70,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
   renderHead()
  }
  function reopenItem(){
-  return closed.length?item('reopenTab','history','重新打开关闭的工程','<kbd>Ctrl Shift T</kbd>'):''
+  return closed.length?item('reopenTab','history','重新打开关闭的工程',keymap.hint('reopenTab')):''
  }
  function reopen(){
   const t=closed.shift()
@@ -85,9 +85,6 @@ function createDeskTabs({open,send,updateRecent,getItems}){
    const next=(tabs.indexOf(current)+tabs.length+(e.shiftKey?-1:1))%tabs.length
    activate(tabs[next])
    return true
-  }
-  if(e.shiftKey&&k==='t'){
-   e.preventDefault();reopen();return true
   }
   return false
  }
@@ -143,7 +140,7 @@ function createDeskTabs({open,send,updateRecent,getItems}){
     p?.native&&!p.writer&&!p.checking&&!p.running&&item('saveTab:'+p.id,'save','保存工程'),
     p?.path&&item('showTab:'+p.id,'folder','打开所在文件夹'),
     p?.path&&item('pathTab:'+p.id,'copy','复制工程路径'),
-    moveable(p)&&item('close:'+p.id,'close','关闭标签',current===p?'<kbd>Ctrl W</kbd>':''),
+    moveable(p)&&item('close:'+p.id,'close','关闭标签',current===p?keymap.hint('closeTab'):''),
     reopenItem()
    ].filter(Boolean)
    if(actions.length)menu(el||strip,actions.join(''))

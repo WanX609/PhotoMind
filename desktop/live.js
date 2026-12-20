@@ -290,9 +290,9 @@ globalThis.photoMindLive=(()=>{
       <button data-act="livePair">通过工作文件夹连接</button></div></div>
    </section>
    <div class="bar liveBottom"><div class="row liveZoom">
-    ${btn('liveOut','minus','缩小','square',15)}
-    <button id="liveScale" data-act="liveOne" title="原始大小  1">100%</button>
-    ${btn('liveIn','plus','放大','square',15)}${btn('liveFit','fit','适应窗口  0','square',15)}
+    ${btn('liveOut','minus',keymap.title('out','缩小'),'square',15)}
+    <button id="liveScale" data-act="liveOne" title="${esc(keymap.title('scale:100','原始大小'))}">100%</button>
+    ${btn('liveIn','plus',keymap.title('in','放大'),'square',15)}${btn('liveFit','fit',keymap.title('fit','适应窗口'),'square',15)}
    </div>
    <div class="row liveTransport">
     <span id="liveMode" role="status"></span>
@@ -442,12 +442,13 @@ globalThis.photoMindLive=(()=>{
   }
   return true
  }
- function key(e,k){
-  if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return false
-  if(k==='escape')closeTab(current.id)
+ function key(e,k,action){
+  if(action==='fit'){current.fit=true;layout(current)}
+  else if(action==='scale:100')scale(current,1)
+  else if(action==='in'||action==='out')handle(action==='in'?'liveIn':'liveOut',null,null,current)
+  else if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return false
+  else if(k==='escape')closeTab(current.id)
   else if(k===' '){if(!e.repeat&&views?.transport!==false)pause(current)}
-  else if(k==='0'){current.fit=true;layout(current)}
-  else if(k==='1')scale(current,1)
   else return false
   e.preventDefault();return true
  }

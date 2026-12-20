@@ -1,11 +1,15 @@
 // Loaded only when the plugin preferences page is opened.
 export function createManager(command,use){
- const official='photomind.collaboration'
- let state,catalog='file',preview=null,remove='',busy=false
+ const official=[
+  ['photomind.collaboration','人机协作','在「实时绘画」中查看图层，停止并同步后接手原稿，也可以另存副本。'],
+  ['photomind.shortcuts','自定义快捷键','在「设置 → 快捷键」里搜索操作、更改按键和处理冲突。']
+ ]
+ let state,catalog={},preview=null,remove='',busy=false
  const button=(op,title,id='',style='chip')=>`<button type="button" class="${style}" data-plugin="${op}" data-id="${esc(id)}">${esc(title)}</button>`
  const permissions={'live.read':'读取实时绘制进度','live.layers':'查看图层名称与状态',
-  'live.stop':'请求停止本轮绘画','project.copy':'创建保存版副本','project.open':'打开同步后的原稿'}
- const slots={'live.workspace':'实时画布','live.status':'实时状态栏'}
+  'live.stop':'请求停止本轮绘画','project.copy':'创建保存版副本','project.open':'打开同步后的原稿',
+  'shortcuts.configure':'查看快捷键，提议修改，需你确认'}
+ const slots={'live.workspace':'实时画布','live.status':'实时状态栏','settings.shortcuts':'快捷键设置'}
  const capabilities=p=>[p.liveEditor?'需升级':slots[p.view],p.canvases?.length?p.canvases.length+' 个画布预设':'',
     p.commands?.length?p.commands.length+' 条指令模板':'',p.tools?.length?p.tools.length+' 个绘画工具':''].filter(Boolean).join(' · ')
  function info(pack,source,review=false,id='',state=''){
@@ -24,7 +28,8 @@ export function createManager(command,use){
  function installed(row){
   const {pack,source,previous,enabled,upgrade}=row,id=pack.id
   const buttons=id===remove?button('back','取消')+button('remove','确认移除',id,'primary'):
-   (upgrade?button(catalog==='file'?'file':'check','升级',id,'primary'):button('check','检查更新',id))+
+   (enabled&&pack.view==='settings.shortcuts'?'<button class="chip" data-act="help">配置快捷键</button>':'')+
+   (upgrade?button('check','升级',id,'primary'):button('check','检查更新',id))+
    (previous?button('rollback','回退到 '+previous,id):'')+button('ask','移除',id)+
    (upgrade?'':button(enabled?'disable':'enable',enabled?'停用':'启用',id,enabled?'chip':'primary'))
   const state=`<small class="packState ${enabled?'on':''}">${upgrade?'待升级':enabled?'已启用':'已停用'}</small>`
@@ -35,11 +40,11 @@ export function createManager(command,use){
  }
  function render(node,message=''){
   if(!node.isConnected)return
-  const available=!state?.installed?.some(x=>x.pack.id===official)
-  const start=`<div class="prefrow pack" data-pack="${official}">
-   <div><div class="packName">人机协作<small class="packState">未安装</small></div>
-   <p>在「实时绘画」中查看图层，停止并同步后接手原稿，也可以另存副本。</p></div><div class="row">
-   ${catalog==='file'?button('file','选择安装包',official,'primary'):button('official',catalog==='https'?'下载':'获取插件',official,'primary')}</div></div>`
+  const start=official.filter(([id])=>!state.installed.some(x=>x.pack.id===id)).map(([id,title,text])=>
+   `<div class="prefrow pack" data-pack="${id}">
+   <div><div class="packName">${title}<small class="packState">未安装</small></div>
+   <p>${text}</p></div><div class="row">
+   ${button('official',catalog[id]==='https'?'下载':'获取插件',id,'primary')}</div></div>`).join('')
   const install=preview?.resume?'升级并启用':preview?.update?'更新':'安装'
   node.innerHTML=`<div class="prefTitle row"><h2>${esc(node.getAttribute('aria-label'))}</h2>
     <div class="row sources">${button('file','从文件安装')}${button('link','从网址安装')}</div></div>
@@ -52,7 +57,7 @@ export function createManager(command,use){
     ${preview.pack.view&&!preview.pack.id.startsWith('photomind.')?'<p>含社区脚本，仅安装你信任的来源。</p>':''}</div>
     <div class="row">${button('back','取消')}${button('install',install,'','primary')}</div></div>`:''}
    ${state.installed.length?'<h3>已安装</h3>'+state.installed.map(installed).join(''):''}
-   ${available&&!preview?'<h3>可用插件</h3>'+start:''}`
+   ${start&&!preview?'<h3>可用插件</h3>'+start:''}`
   node.querySelector('#packMessage').textContent=message||state.error||''
   node.onclick=e=>{
    const btn=e.target.closest('[data-plugin]')
@@ -85,7 +90,7 @@ export function createManager(command,use){
    const data=await command(args)
    if(data.catalog)catalog=data.catalog
    if(data.state){
-    state=data.state;use(state.active);preview=null;remove=''
+    state=data.state;use(state.active,state.bindings);preview=null;remove=''
     if(op==='install'){
      const enabled=state.installed.some(x=>x.pack.id===pending.pack.id&&x.enabled)
      message=args.resume?'已升级并启用':pending.update?'已更新':'已安装'

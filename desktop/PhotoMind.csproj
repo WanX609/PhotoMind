@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>PhotoMind.ico</ApplicationIcon>
-    <Version>0.15.0</Version>
+    <Version>0.16.0</Version>
     <AssemblyVersion>0.11.0.0</AssemblyVersion>
     <Description>PhotoMind drawing studio</Description>
     <Company>PhotoMind</Company>
@@ -21,6 +21,7 @@
     <EmbeddedResource Include="workspace-smoke.js" />
     <EmbeddedResource Include="plugin-smoke.js" />
     <EmbeddedResource Include="performance-smoke.js" />
+    <EmbeddedResource Include="window-smoke.js" />
     <EmbeddedResource Include="live-smoke.js" />
     <EmbeddedResource Include="creation-smoke.js" />
     <PackageReference Include="Velopack" Version="1.2.161" />
