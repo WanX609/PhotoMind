@@ -22,13 +22,14 @@ function eventFor(pack,p,r,behind,more){
 // Keep authorization and final revision checks independent of view policy.
 function stop(row,grant,alive,refresh){
  if(!row?.writer||row.stopped||!row.connected||!row.saved)return
- const saved=row.savedAt?new Date(row.savedAt).toLocaleTimeString('zh-CN',{hour12:false}):'最近一次'
+ // A producer can keep saving while the confirmation dialog is open.
  modal('停止「'+row.name+'」本轮绘画？',
-  '<p>将回到'+esc(saved)+'保存的版本。尚未保存的笔触不会写入原稿。</p><p>只停止当前画布的写入，其他会话和程序会继续运行。</p>',
+  '<p>保留停止时最后一次成功保存的版本，未保存的笔触会丢失。</p><p>只停止当前画布的写入，其他会话和程序会继续运行。</p>',
   ok('liveStopConfirm','停止绘画'))
  const button=dialog.querySelector('[data-act=liveStopConfirm]')
  button.onclick=async e=>{
   e.stopPropagation()
+  if(!button.isConnected||!dialog.open)return
   if(!alive()){dialog.close();return}
   button.disabled=true
   try{

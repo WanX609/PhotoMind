@@ -69,6 +69,10 @@ async def check(process, fixture, collaboration):
                 extra = Canvas(110, 75)
                 extra.fill("teal")
                 extra.save(root / "另一幅.photomind")
+                await phase("forked")
+                copies = list(root.glob("*副本*.photomind"))
+                assert len(copies) == 1 and Canvas.open(copies[0]).version != saved
+                assert Canvas.open(project).version == saved, "editing the fork changed the source"
                 await phase("stopped")
                 doc.stroke([(21, 51)], "#2244cc", 10)
         except DrawingStopped:
@@ -113,11 +117,23 @@ async def check(process, fixture, collaboration):
             assert "other1" in calls[len(idle) :]
         finally:
             live._Preview.pixels = original
+        await phase("return-ready")
+        resumed = Canvas.open(project)
+        resumed.layer("续画")
+        resumed.stroke([(25, 192), (340, 230)], "#697e71", 11)
+        resumed.save()
+        await phase("confirming")
+        resumed.stroke([(22, 158), (267, 210)], "#9aa993", 6)
+        resumed.save()
+        await phase("returned")
+        assert Canvas.open(project).version == resumed.version
         result = await asyncio.to_thread(process.wait, 35)
         assert not idle, f"Unchanged background canvases were repainted: {idle}"
         data = json.loads((CHECK / "report.json").read_bytes())
         assert result == 0 and data["ok"], data
-        print("OK. Opt-in layer inspection, detached copy, cooperative stop and human edits.")
+        print(
+            "OK. Plugin reload, edit lock, saved fork, stop, human undo/redo and return to Agent."
+        )
         return
     if fixture:
         # Exercise the real saved project on a disposable branch. Do not replay

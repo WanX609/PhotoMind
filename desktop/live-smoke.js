@@ -27,6 +27,18 @@
  const rgb=()=>Array.from($('#liveImage').getContext('2d').getImageData(160,190,1,1).data).join(',')
  const shot=()=>current.shot
  const showList=()=>click('liveMenu',head)
+ const key=(key,shiftKey=false)=>document.dispatchEvent(new KeyboardEvent('keydown',
+  {key,ctrlKey:true,shiftKey,cancelable:true,bubbles:true}))
+ // Feed the editor real pointer events in canvas coordinates. Synthetic
+ // pointers have no Windows pointer capture, just like the editor smoke test.
+ function stroke(p,x,y){
+  const view=$('#viewport'),r=view.getBoundingClientRect(),grab=view.setPointerCapture
+  const send=(type,dx)=>view.dispatchEvent(new PointerEvent(type,{pointerId:1,pointerType:'mouse',
+   button:0,bubbles:true,clientX:r.left+p.left+(x+dx)*p.zoom,clientY:r.top+p.top+(y+dx/4)*p.zoom}))
+  view.setPointerCapture=()=>{}
+  try{send('pointerdown',0);send('pointermove',30);send('pointerup',60)}
+  finally{view.setPointerCapture=grab}
+ }
  async function coEdit(){
   verify(!desktop.plugins.views.some(p=>p.view==='live.workspace')&&!document.querySelector('.extensionView'),'plugin enabled by default')
   connection('plugins')
@@ -55,6 +67,28 @@
   await until(()=>action('live.stop')&&$('.layer.selected')?.innerText.includes('近景'),'foreground view')
   verify($('.rail').inert&&$('#colors').inert&&!action('project.open'),'writable before handover')
   verify($('.layer.selected').innerText.includes('近景'),'wrong active layer')
+  verify(!desktop.updates.canRestart(),'restart allowed while watching')
+  const visible=showSide
+  click('side',$('.liveTop'))
+  verify(showSide!==visible,'cannot collapse locked layers')
+  click('side',$('.liveTop'))
+  verify(showSide===visible,'cannot restore locked layers')
+  const previousStop=action('live.stop')
+  async function plugin(enabled){
+   connection('plugins')
+   const op=enabled?'enable':'disable'
+   const button=()=>$('[data-pack="photomind.collaboration"] [data-plugin="'+op+'"]:not([disabled])')
+   await until(button,'missing '+op);button().click()
+   await until(()=>desktop.plugins.views.some(p=>p.view==='live.workspace')===enabled,'failed to '+op)
+   closeTab(current.id)
+   await until(()=>current===viewer&&$('#liveImage')&&page.classList.contains('extensionView')===enabled,'watch lost on '+op)
+  }
+  await plugin(false)
+  previousStop.click()
+  verify(!dialog.open&&!action('live.stop')&&!$('#layers')&&shot().id===original,'stale plugin could still act')
+  await plugin(true)
+  await until(()=>action('live.stop')&&$('.layer.selected')?.innerText.includes('近景'),'lost layer inspection after re-enable')
+  verify($$('.viewActions').length===1&&$('#livePause').hidden,'duplicate transport on re-enable')
   await capture('collaboration')
   await signal('guest')
   await until(()=>tabs.some(t=>t.live&&t.target!==original&&t.name.includes('另一幅')),'no background watcher for concurrent request')
@@ -70,6 +104,10 @@
   activate(originalProject)
   await until(()=>current===originalProject&&originalProject.writer,'locked editor reopened too early')
   verify(initialRevision===current.revision,'advanced under a writer')
+  key('z');key('Z',true);key('N',true);key('s')
+  stroke(current,120,50)
+  await current.queue
+  verify(!gesture&&!current.ink.length&&!dirty(current)&&current.revision===initialRevision,'locked editor accepted input')
   let rejected=false
   try{await desktop.send('edit',current,{kind:'stroke',layer:selected().ref,args:{path:[[6,6]],size:6,color:'red'}})}catch(e){rejected=e.message.includes('Agent')}
   verify(rejected&&$('.rail').inert,'background edited a reserved file')
@@ -78,8 +116,17 @@
   click('liveInfo');verify(dialog.querySelector('textarea').value.endsWith('潮汐.photomind'),'copyable path')
   click('dismiss',dialog)
   action('project.copy').click()
+  action('project.copy')?.click()
   await until(()=>current.native,'opened a draft')
   verify(!current.path&&current.layers.length===2&&dirty(current),'fork must be detached')
+  const fork=current
+  key('N',true);await fork.queue
+  verify(fork.layers.length===3,'new layer in detached copy')
+  stroke(fork,45,85);await fork.queue
+  verify(selected().count===1,'stroke in detached copy')
+  verify(await desktop.saveProject(fork)&&fork.path!==viewer.shot.path,'fork overwrote the source')
+  verify(tabs.filter(t=>t.native&&t!==originalProject).length===1,'double click created two forks')
+  await signal('forked')
   closeTab(current.id,true)
   await until(()=>current===viewer&&action('live.stop'),'return to locked view')
   action('live.stop').click()
@@ -104,11 +151,19 @@
   verify(current.revision===expected&&current.revision!==initialRevision,'stale revision after handover')
   verify(current===originalProject&&!current.checking&&!current.writer&&!$('.rail').inert&&current.layers.length===2,'editor remained locked or duplicate')
   const art=current
-  await desktop.edit(art,selected(),'stroke','用户续画',{path:[[15,30],[190,91]],size:12,color:'red'})
+  stroke(art,15,30);await art.queue
   verify(dirty(art)&&selected().count===2,'manual stroke')
   const strokeRev=art.revision
   await desktop.edit(art,selected(),'move','移动图层',{translate:[10,15]})
   verify(art.revision!==strokeRev&&selected().count===2,'layer transform after handover')
+  const moved=art.revision
+  key('z');key('z')
+  activate(tabs.find(isSession))
+  await art.queue
+  verify(art.revision===expected&&!dirty(art),'undo while switching tabs lost saved revision')
+  activate(art)
+  key('Z',true);key('Z',true);await art.queue
+  verify(art.revision===moved&&dirty(art),'redo after tab switch lost human work')
   verify(await desktop.saveProject(art),'save after handover')
   await signal('taken')
   await until(async()=> (await state()).rows.some(r=>r.name==='第九幅'&&r.connected),'ninth canvas')
@@ -129,6 +184,25 @@
   await openWatch(1,2)
   verify($('#liveImage').getContext('2d').getImageData(1,1,1,1).data.join()==='128,0,128,255','stale parked frame')
   await signal('caught-up')
+  activate(art)
+  await signal('return-ready')
+  await until(()=>art.writer&&$('.rail').inert,'Agent could not reclaim saved file')
+  verify(art.revision===moved&&!dirty(art),'unexpected mutation during second handover')
+  liveUI.handle('follow',art.writer)
+  await until(()=>shot()?.status==='saved'&&action('live.stop')&&$('.layer.selected')?.innerText.includes('续画'),'missing returned artwork')
+  const before=shot().revision
+  verify(shot().layers.length===3&&before!==moved,'missing Agent changes')
+  action('live.stop').click()
+  await signal('confirming')
+  await until(()=>shot()?.status==='saved'&&shot().revision!==before,'save while confirming stop')
+  const latest=shot().revision
+  click('liveStopConfirm',dialog)
+  await until(()=>shot()?.stopped&&action('project.open'),'second stop failed')
+  action('project.open').click()
+  await until(()=>current===art&&!current.writer&&!current.checking&&art.revision===latest,'failed to return editor')
+  verify(art.layers.length===3&&art.layers.some(l=>l.name==='近景'&&l.count===2)&&
+   art.layers.some(l=>l.name==='续画'&&l.count===2)&&!dirty(art),'lost manual work or a late save after round trip')
+  await signal('returned')
   log.ok=!log.errors.length
  }
  async function pairing(){
