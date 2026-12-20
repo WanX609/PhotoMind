@@ -53,7 +53,7 @@ impasto export scene.photomind preview.mp4 --speed 2 --resolution 720
 impasto export scene.photomind all.mp4 --duration 0 --resolution 0 --background "#202020"
 ```
 
-预检可用 `doc.export_info("mp4", speed=2, resolution=720)`，返回实际尺寸 `size`、总帧数 `frames` 和用于绘制的帧数 `motionFrames`。先看 `ready` 与 `issues`。预检不生成视频。
+预检可用 `doc.export_info("mp4", speed=2, resolution=720)`，返回实际尺寸 `size`、总帧数 `frames` 和用于绘制的帧数 `motionFrames`。先看 `ready` 与 `issues`。默认 MCP 使用 `export` 加 `check_only=true`，完整模式还可调用 `preflight`。预检不生成视频。
 
 Python 可用 `doc.export("process.mp4", speed=2, resolution=1080)`。CLI、Python 和 MCP 的 `export` 共用相同参数。倍速 `speed` 为 0.25 到 64 的数值，与固定时长 `duration` 二选一。都省略时采用上述默认策略。`duration` 可选 1 到 3600 整秒，短于 8 秒时片尾最多占四分之一。`duration=0` 为完整回放，`resolution=0` 为原尺寸（最高 4K）。通过 `revision` 选择截止版本。无需打开桌面窗口。
 

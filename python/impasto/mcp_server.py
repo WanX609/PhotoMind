@@ -581,25 +581,36 @@ def build(root, *, full=False):
         duration: int | None = None,
         resolution: int | None = None,
         output_size: tuple[int, int] | None = None,
+        check_only: bool = False,
     ) -> dict[str, Any]:
-        """PNG/WebP/JPEG/TIFF (optional output_size [w,h]), PSD/ORA/MP4. Omit output for automatic path. Bundle: PSD + PNG + project. MP4: speed (0.25–64× elapsed) or duration (seconds, 0=all steps), resolution 0/720/1080/2160."""
+        """PNG/WebP/JPEG/TIFF (output_size [w,h]), PSD/ORA/MP4. Omit output for automatic path. check_only reports size, compatibility or video frames without writing. Bundle: PSD + PNG + project. MP4: speed (0.25–64× elapsed) or duration (seconds, 0=all steps), resolution 0/720/1080/2160."""
+        options = {
+            "revision": revision,
+            "layer": layer,
+            "policy": policy,
+            "background": background,
+            "proof": proof,
+            "psd_depth": psd_depth,
+            "speed": speed,
+            "duration": duration,
+            "resolution": resolution,
+            "output_size": output_size,
+        }
+        if check_only:
+            if bundle:
+                raise ValueError("check a single format, e.g. psd, before exporting a bundle")
+            if output is not None and format is not None:
+                raise ValueError("specify an output file or format, not both")
+            kind = Path(output).suffix if output is not None else format or "png"
+            return files.preflight(project, kind, **options)
         return files.export(
             project,
             output,
             format=format,
-            revision=revision,
-            layer=layer,
-            policy=policy,
-            background=background,
             quality=quality,
             overwrite=overwrite,
             bundle=bundle,
-            proof=proof,
-            psd_depth=psd_depth,
-            speed=speed,
-            duration=duration,
-            resolution=resolution,
-            output_size=output_size,
+            **options,
         )
 
     return app

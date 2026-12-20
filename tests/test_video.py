@@ -121,6 +121,20 @@ def test_cli_and_mcp_export_same_multiplier(tmp_path, monkeypatch):
     )
     assert plan["frames"] == 225 and list(plan["size"]) == list(doc.size)
     app = build(tmp_path)
+    _, compact = asyncio.run(
+        app.call_tool(
+            "export",
+            {
+                "project": name,
+                "output": "mcp.mp4",
+                "speed": 4,
+                "resolution": 0,
+                "check_only": True,
+            },
+        )
+    )
+    assert compact == plan
+    assert not (tmp_path / "mcp.mp4").exists()
     _, result = asyncio.run(
         app.call_tool("export", {"project": name, "output": "mcp.mp4", "speed": 4, "resolution": 0})
     )
@@ -147,6 +161,19 @@ def test_cli_and_mcp_can_export_resized_flat_images_without_changing_project(tmp
     with Image.open(tmp_path / "small.png") as image:
         assert image.size == (40, 30)
     app = build(tmp_path)
+    before = set(tmp_path.iterdir())
+    _, estimate = asyncio.run(
+        app.call_tool(
+            "export",
+            {
+                "project": project.name,
+                "format": "png",
+                "output_size": [32, 24],
+                "check_only": True,
+            },
+        )
+    )
+    assert list(estimate["size"]) == [32, 24] and set(tmp_path.iterdir()) == before
     _, result = asyncio.run(
         app.call_tool(
             "export", {"project": project.name, "output": "cover.png", "output_size": [32, 24]}

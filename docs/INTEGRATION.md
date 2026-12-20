@@ -181,7 +181,7 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 | 试画，返回局部图与全图影响 | `preview-edit FILE OUT.png --box L T R B --input request.json` | `preview_edit` |
 | 写入一次修订 | `apply FILE --base REV --input request.json` | `apply` |
 | 查看历史、撤销、重做、恢复 | `history FILE`，`undo FILE --base REV`，`redo FILE --base REV`，`restore FILE OLD --base REV` | `history`，`navigate` |
-| 预检和交付 | `preflight FILE psd`，`export FILE OUT.psd` | `preflight`，`export` |
+| 预检和交付 | `preflight FILE psd`，`export FILE OUT.psd` | 默认 `export(check_only=true)` 可只查不写。完整模式也提供 `preflight` |
 | 指定平面图像尺寸 | `export FILE cover.png --output-size 1200 800` | `export` 和 `preflight` 可传 `output_size=[1200, 800]` |
 | [绘画过程视频](EXPORT.md#绘画过程视频) | `export FILE OUT.mp4 --speed 2 --resolution 1080` | `preflight` 可先查询帧数，`export` 指定 `format="mp4"`，可传 `speed` 或 `duration` 以及 `resolution` |
 
