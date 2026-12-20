@@ -1,0 +1,54 @@
+name: macOS distribution
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "macos/**"
+      - ".github/workflows/macos.yml"
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      IMPASTO_LIVE: "0"
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the pinned native engine and Python tools
+        run: |
+          python -m pip install maturin==1.10.2 pyinstaller==6.17.0 numpy==2.3.5 Pillow==12.0.0
+          cargo fetch --locked
+          maturin build --locked --release -i python -o dist/wheels
+          python -m pip install --no-deps dist/wheels/*.whl
+      - name: Assemble the app
+        run: |
+          python macos/package.py 0.17.0
+          python -m pip freeze > dist/dependencies.txt
+          shasum -a 256 dist/*.zip dist/wheels/*.whl
+      - name: Test an unpacked copy from a path with spaces
+        run: |
+          ditto -x -k dist/PhotoMind-macOS-*.zip "$RUNNER_TEMP/Test Folder"
+          app="$RUNNER_TEMP/Test Folder/PhotoMind.app"
+          codesign --verify --deep --strict "$app"
+          python macos/check.py "$app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoMind-${{ matrix.os }}
+          path: |
+            dist/PhotoMind-macOS-*.zip
+            dist/wheels/*.whl
+            dist/dependencies.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 10
