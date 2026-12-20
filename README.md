@@ -9,6 +9,7 @@
 | Windows x64 | [安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/PhotoMind.Studio-win-Setup.exe) · [便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/PhotoMind.Studio-win-Portable.zip) · [校验](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0) |
 | macOS 15 及以上 | [Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0-mac.1/PhotoMind-macOS-arm64.zip) · [Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0-mac.1/PhotoMind-macOS-x86_64.zip) · [预览范围及安装限制](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0-mac.1) |
 | 无窗口创作 | [独立 Python 包与 CLI](docs/CLI.md) · [可直接运行的例子](docs/examples/) |
+| 离线阅读 | [中文 PDF](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/PhotoMind-Manual-zh.pdf) · [中英文手册与命令行示例](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/PhotoMind-Manuals.zip) |
 
 Mac 预览版支持分层绘画、保存、撤销和导出。未经过 Apple 公证，系统可能阻止打开。实时观看和插件管理暂限 Windows。[各版本下载与渲染核验](docs/RELEASE_CHECKS.md)
 
