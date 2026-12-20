@@ -4,6 +4,10 @@
 
 [桌面版使用说明](desktop/README.md) · [安装引擎](docs/START.md#安装和打开) · [接入 Agent](docs/INTEGRATION.md) · [绘画速查](docs/QUICK_PAINT.md) · [改稿速查](docs/QUICK_EDIT.md)
 
+| 雾里的晚祷 | 苔痕之间 | 春日湖畔 |
+|:---:|:---:|:---:|
+| [![雾里的晚祷](experiments/finals/dusk-bend/雾里的晚祷.png)](experiments/finals/dusk-bend/雾里的晚祷.png) | [![苔痕之间](experiments/finals/moss-ruins/苔痕之间.png)](experiments/finals/moss-ruins/苔痕之间.png) | [![春日湖畔](experiments/finals/spring-lake/春日湖畔.png)](experiments/finals/spring-lake/春日湖畔.png) |
+
 | 《雪窗》起稿 | 飘雪与冰花 | 成稿 |
 |:---:|:---:|:---:|
 | [![家属院](experiments/evidence/snow-window/02.png)](experiments/reports/SNOW_WINDOW.md) | [![冬夜飘雪](experiments/evidence/snow-window/04.png)](experiments/reports/SNOW_WINDOW.md) | [![千禧年的窗台](experiments/finals/snow-window/雪窗.png)](experiments/reports/SNOW_WINDOW.md) |
