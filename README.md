@@ -8,11 +8,15 @@
 |:---:|:---:|:---:|
 | [![雾里的晚祷](experiments/finals/dusk-bend/雾里的晚祷.png)](experiments/finals/dusk-bend/雾里的晚祷.png) | [![苔痕之间](experiments/finals/moss-ruins/苔痕之间.png)](experiments/finals/moss-ruins/苔痕之间.png) | [![春日湖畔](experiments/finals/spring-lake/春日湖畔.png)](experiments/finals/spring-lake/春日湖畔.png) |
 
-| 《雪窗》起稿 | 飘雪与冰花 | 成稿 |
-|:---:|:---:|:---:|
-| [![家属院](experiments/evidence/snow-window/02.png)](experiments/reports/SNOW_WINDOW.md) | [![冬夜飘雪](experiments/evidence/snow-window/04.png)](experiments/reports/SNOW_WINDOW.md) | [![千禧年的窗台](experiments/finals/snow-window/雪窗.png)](experiments/reports/SNOW_WINDOW.md) |
+### 《雾里的晚祷》创作过程
 
-[这幅画](experiments/reports/SNOW_WINDOW.md)经过 8 次编辑，保留了 9 个图层和 17,710 个绘制动作。[看十幅风景和创作过程](experiments/gallery.html#landscapes) · [全部实验](experiments/README.md)
+| 第 2 轮 · 天光与远山 | 第 4 轮 · 钟楼与倒影 | 第 8 轮 · 岸树与芦苇 |
+|:---:|:---:|:---:|
+| ![天光与远山](experiments/evidence/dusk-bend/02.png) | ![钟楼与倒影](experiments/evidence/dusk-bend/04.png) | ![岸树与芦苇](experiments/evidence/dusk-bend/08.png) |
+
+[查看完整的十轮绘制记录](experiments/reports/DUSK_BEND.md) · 26 个图层 · 47,577 笔
+
+[看十幅风景和创作过程](experiments/gallery.html#landscapes) · [全部实验](experiments/README.md)
 
 ## 怎么用
 
