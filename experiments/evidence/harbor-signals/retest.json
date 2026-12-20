@@ -1,0 +1,24 @@
+{
+  "archive_sha256": "1ad320a4fdce6271e9638f458532c3429ff80e0b1b5c8395e1d9e254ad1fc771",
+  "archive_bytes": 404002,
+  "files": 15,
+  "source_marks": 180,
+  "targets_recolored": 5,
+  "first_color": "#ffd451",
+  "second_color": "#27c8ef",
+  "new_marks_unchanged": 2,
+  "layers": 4,
+  "second_delta": {
+    "count": 666,
+    "bounds": [
+      289,
+      182,
+      326,
+      251
+    ],
+    "max_delta": 216,
+    "inside": 666,
+    "outside": 0
+  },
+  "single_undo_redo_verified": true
+}

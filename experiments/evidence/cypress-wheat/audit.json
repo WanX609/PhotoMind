@@ -1,0 +1,527 @@
+{
+  "title": "麦熟时分",
+  "dimensions": [
+    2160,
+    1512
+  ],
+  "project_file": ".artifacts/studies/cypress-wheat/麦熟时分.photomind",
+  "project_sha256": "bcd4e3c7b62227b1c18e029c6b9647cbc590ffa581f93ed97e353d7da56c6eef",
+  "final_png": "experiments/finals/cypress-wheat/麦熟时分.png",
+  "final_png_sha256": "e2885200370adc7b58a25def5cd1a4be8dd2cc37c2b06dbae8eedfd90804fd7a",
+  "final_rgba8_sha256": "16566a683ab9ed264495812a1e55e4c112378cddff8deeff86a3c163f108c12a",
+  "reopen_and_export_match": true,
+  "all_rounds_match": true,
+  "box": null,
+  "layer_count": 18,
+  "operation_count": 45075,
+  "operation_types": {
+    "gradient": 1,
+    "stroke": 45024,
+    "polygon": 50
+  },
+  "layers": [
+    {
+      "layer": "天顶 · 暖底与青空",
+      "operations": {
+        "gradient": 1,
+        "stroke": 2328
+      },
+      "count": 2329
+    },
+    {
+      "layer": "晚霞 · 卷云与落日",
+      "operations": {
+        "stroke": 3398,
+        "polygon": 9
+      },
+      "count": 3407
+    },
+    {
+      "layer": "夕照 · 天空与山口的碎光",
+      "operations": {
+        "stroke": 2064
+      },
+      "count": 2064
+    },
+    {
+      "layer": "收笔 · 云隙的光",
+      "operations": {
+        "stroke": 566
+      },
+      "count": 566
+    },
+    {
+      "layer": "远山 · 紫色峡谷与田垄",
+      "operations": {
+        "polygon": 12,
+        "stroke": 3100
+      },
+      "count": 3112
+    },
+    {
+      "layer": "坡顶 · 白色小教堂",
+      "operations": {
+        "polygon": 20,
+        "stroke": 620
+      },
+      "count": 640
+    },
+    {
+      "layer": "麦田 · 连绵的金色地块",
+      "operations": {
+        "polygon": 1,
+        "stroke": 5295
+      },
+      "count": 5296
+    },
+    {
+      "layer": "土路 · 车辙与拐弯处",
+      "operations": {
+        "polygon": 1,
+        "stroke": 3007
+      },
+      "count": 3008
+    },
+    {
+      "layer": "逆光 · 树影和田坎",
+      "operations": {
+        "stroke": 825
+      },
+      "count": 825
+    },
+    {
+      "layer": "柏树 · 路口与钟楼",
+      "operations": {
+        "stroke": 3161,
+        "polygon": 5
+      },
+      "count": 3166
+    },
+    {
+      "layer": "柏树 · 近处的双株",
+      "operations": {
+        "stroke": 2546,
+        "polygon": 2
+      },
+      "count": 2548
+    },
+    {
+      "layer": "麦浪 · 成群的斜笔",
+      "operations": {
+        "stroke": 8505
+      },
+      "count": 8505
+    },
+    {
+      "layer": "路沿 · 迎风的野草",
+      "operations": {
+        "stroke": 2102
+      },
+      "count": 2102
+    },
+    {
+      "layer": "前景 · 芒与穗",
+      "operations": {
+        "stroke": 3489
+      },
+      "count": 3489
+    },
+    {
+      "layer": "田边 · 零星野花",
+      "operations": {
+        "stroke": 560
+      },
+      "count": 560
+    },
+    {
+      "layer": "暮钟 · 瓦檐与窗洞",
+      "operations": {
+        "stroke": 724
+      },
+      "count": 724
+    },
+    {
+      "layer": "树冠 · 蓝绿与金边",
+      "operations": {
+        "stroke": 1800
+      },
+      "count": 1800
+    },
+    {
+      "layer": "收笔 · 麦芒和花瓣",
+      "operations": {
+        "stroke": 934
+      },
+      "count": 934
+    }
+  ],
+  "history_count": 19,
+  "named_versions": 18,
+  "history": [
+    {
+      "id": "899e4d9e3cd34ad3bf9cb7ec4236a404",
+      "parent": null,
+      "label": "New canvas",
+      "time": "2026-12-19T17:09:48.539+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 0
+    },
+    {
+      "id": "f44ea64a6e324bdc9748c942551bf38e",
+      "parent": "899e4d9e3cd34ad3bf9cb7ec4236a404",
+      "label": "以橙红铺底，宽笔顺着天光的涡流交叠",
+      "name": "风从天顶吹来",
+      "time": "2026-12-19T17:09:48.791+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 2329
+    },
+    {
+      "id": "c30a87f6de354be2afd9e9b002b6de74",
+      "parent": "f44ea64a6e324bdc9748c942551bf38e",
+      "label": "用交错的火色与青紫云脊围住落日",
+      "name": "向阳的卷云",
+      "time": "2026-12-19T17:09:49.111+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 3407
+    },
+    {
+      "id": "556c5b44e3684843abc72445aba43129",
+      "parent": "c30a87f6de354be2afd9e9b002b6de74",
+      "label": "从逆光的山脊铺到教堂脚下的田垄",
+      "name": "山间还留着落日的余温",
+      "time": "2026-12-19T17:12:02.490+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 3112
+    },
+    {
+      "id": "f386c6893cb54055ab8b62b71c3b5660",
+      "parent": "556c5b44e3684843abc72445aba43129",
+      "label": "搭起钟楼，分清西晒的白墙和背阴的拱廊",
+      "name": "余晖里的小教堂",
+      "time": "2026-12-19T17:12:02.533+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 640
+    },
+    {
+      "id": "f446f3382f7d4be3ad53cae5c1c39706",
+      "parent": "f386c6893cb54055ab8b62b71c3b5660",
+      "label": "用长短相间的黄与朱红铺出麦田的坡度",
+      "name": "麦田的第一阵风",
+      "time": "2026-12-19T17:14:08.044+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 5296
+    },
+    {
+      "id": "6ba90ef502af4ef2bfe2c935240d24ac",
+      "parent": "f446f3382f7d4be3ad53cae5c1c39706",
+      "label": "将黄土路拐过坡脚，留下两道斑驳的车辙",
+      "name": "土路拐过坡脚",
+      "time": "2026-12-19T17:14:08.262+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 3008
+    },
+    {
+      "id": "c66429b475724a9098e5a02d2e87c66c",
+      "parent": "6ba90ef502af4ef2bfe2c935240d24ac",
+      "label": "用蓝紫色长影衬托田埂上的橙色光线",
+      "name": "田埂上的长影",
+      "time": "2026-12-19T17:15:51.852+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 825
+    },
+    {
+      "id": "7b9d5181aef14d5d87e60e98efc0d02c",
+      "parent": "c66429b475724a9098e5a02d2e87c66c",
+      "label": "在远近两道田埂上种下成组的柏树",
+      "name": "路口的柏影",
+      "time": "2026-12-19T17:15:52.082+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 3166
+    },
+    {
+      "id": "1053c33eca6844cc8ef74de8b64f2726",
+      "parent": "7b9d5181aef14d5d87e60e98efc0d02c",
+      "label": "以弯折的群青与深绿塑造两株高柏",
+      "name": "向太阳的一面",
+      "time": "2026-12-19T17:15:52.257+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 2548
+    },
+    {
+      "id": "035449f6c41442a691046228dc895bfd",
+      "parent": "1053c33eca6844cc8ef74de8b64f2726",
+      "label": "在麦田的起伏间留出逆风、倒伏和分垄的痕迹",
+      "name": "麦浪的笔势",
+      "time": "2026-12-19T17:17:19.023+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 8505
+    },
+    {
+      "id": "10b9a6b93cb8484ab482ef1ed9f6e58d",
+      "parent": "035449f6c41442a691046228dc895bfd",
+      "label": "给土路两侧添草叶，透出少量深绿的湿土",
+      "name": "一弯黄土路",
+      "time": "2026-12-19T17:17:19.138+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 2102
+    },
+    {
+      "id": "2f5b25b18ace41e0ac647be519192821",
+      "parent": "10b9a6b93cb8484ab482ef1ed9f6e58d",
+      "label": "把近景的散笔收成有分量的麦穗",
+      "name": "沉甸甸的穗子",
+      "time": "2026-12-19T17:19:10.651+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 3489
+    },
+    {
+      "id": "c252c0dc476a436299520b43fccd3fe3",
+      "parent": "2f5b25b18ace41e0ac647be519192821",
+      "label": "沿车辙撒下朱红野罂粟和零星蓝花",
+      "name": "遇见野罂粟",
+      "time": "2026-12-19T17:19:10.683+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 560
+    },
+    {
+      "id": "ee68fc9e2de448c38ee91ccdb2acf8c3",
+      "parent": "c252c0dc476a436299520b43fccd3fe3",
+      "label": "收整檐口与门槛，在瓦片和窗洞上留暖色反光",
+      "name": "瓦片上的反光",
+      "time": "2026-12-19T17:21:43.718+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 724
+    },
+    {
+      "id": "cc1e5a66539e47f4b52d53452e9f7fa5",
+      "parent": "ee68fc9e2de448c38ee91ccdb2acf8c3",
+      "label": "把柏树的轮廓拆散，画进几束青蓝反光",
+      "name": "柏树顶上的风",
+      "time": "2026-12-19T17:21:43.831+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 1800
+    },
+    {
+      "id": "5153c971a2b04079b34ef48ff1c94b64",
+      "parent": "cc1e5a66539e47f4b52d53452e9f7fa5",
+      "label": "打破暮光的整圈和断边，让云在天顶回卷",
+      "name": "麦熟时分",
+      "time": "2026-12-19T17:21:44.035+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 2064
+    },
+    {
+      "id": "ae55a11cc2514e02b026753fc3930dc4",
+      "parent": "5153c971a2b04079b34ef48ff1c94b64",
+      "label": "让前景几枚麦穗越过朱红色的垄背，重画风里的长芒",
+      "name": "风折麦芒",
+      "time": "2026-12-19T17:23:18.737+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 934
+    },
+    {
+      "id": "c297b5cfcfa343c69bf05c5b8a8c8c47",
+      "parent": "ae55a11cc2514e02b026753fc3930dc4",
+      "label": "放松云脊的尖角，接上光圈与山谷之间的短笔",
+      "name": "麦熟时分 · 定稿",
+      "time": "2026-12-19T17:23:18.790+00:00",
+      "current": true,
+      "restored_from": null,
+      "actions": 566
+    }
+  ],
+  "reviewed_rounds": [
+    {
+      "round": 1,
+      "revision": "c30a87f6de354be2afd9e9b002b6de74",
+      "title": "向阳的卷云",
+      "local_snapshot": "01.png",
+      "rgba8_sha256": "93821088c8f86bea7c2407a39e40bbbb8305bf2310f0614eddc479594072659a",
+      "local_snapshot_rgba8_sha256": "93821088c8f86bea7c2407a39e40bbbb8305bf2310f0614eddc479594072659a",
+      "match": true
+    },
+    {
+      "round": 2,
+      "revision": "f386c6893cb54055ab8b62b71c3b5660",
+      "title": "余晖里的小教堂",
+      "local_snapshot": "02.png",
+      "rgba8_sha256": "596294c2e0c9f1ea0d3a160e885058d7709c9c0841abe1a7811fd18a68311815",
+      "local_snapshot_rgba8_sha256": "596294c2e0c9f1ea0d3a160e885058d7709c9c0841abe1a7811fd18a68311815",
+      "match": true
+    },
+    {
+      "round": 3,
+      "revision": "6ba90ef502af4ef2bfe2c935240d24ac",
+      "title": "土路拐过坡脚",
+      "local_snapshot": "03.png",
+      "rgba8_sha256": "9abc7e9318b739e7daeb96d7cc3b667958cf83b2778e17259ccdf63b0cb612f7",
+      "local_snapshot_rgba8_sha256": "9abc7e9318b739e7daeb96d7cc3b667958cf83b2778e17259ccdf63b0cb612f7",
+      "match": true
+    },
+    {
+      "round": 4,
+      "revision": "1053c33eca6844cc8ef74de8b64f2726",
+      "title": "向太阳的一面",
+      "local_snapshot": "04.png",
+      "rgba8_sha256": "f58f000f60fce6e6b9ff4a4223b0ff738ed66af07dfd0debd7cfc588ecdd6f6b",
+      "local_snapshot_rgba8_sha256": "f58f000f60fce6e6b9ff4a4223b0ff738ed66af07dfd0debd7cfc588ecdd6f6b",
+      "match": true
+    },
+    {
+      "round": 5,
+      "revision": "10b9a6b93cb8484ab482ef1ed9f6e58d",
+      "title": "一弯黄土路",
+      "local_snapshot": "05.png",
+      "rgba8_sha256": "847662a95c4e04f7010b5c672447429ec91f4e32a0ac8be1a6d68dd06e641d3e",
+      "local_snapshot_rgba8_sha256": "847662a95c4e04f7010b5c672447429ec91f4e32a0ac8be1a6d68dd06e641d3e",
+      "match": true
+    },
+    {
+      "round": 6,
+      "revision": "c252c0dc476a436299520b43fccd3fe3",
+      "title": "遇见野罂粟",
+      "local_snapshot": "06.png",
+      "rgba8_sha256": "14d51fca75f7b52b029d43e52d1e45ef1c756f0635ae1039169192277627fa19",
+      "local_snapshot_rgba8_sha256": "14d51fca75f7b52b029d43e52d1e45ef1c756f0635ae1039169192277627fa19",
+      "match": true
+    },
+    {
+      "round": 7,
+      "revision": "5153c971a2b04079b34ef48ff1c94b64",
+      "title": "麦熟时分",
+      "local_snapshot": "07.png",
+      "rgba8_sha256": "5e91b66b65e7ca74f271f28c424c23930a540723104bc1e1195e33855d2d7e74",
+      "local_snapshot_rgba8_sha256": "5e91b66b65e7ca74f271f28c424c23930a540723104bc1e1195e33855d2d7e74",
+      "match": true
+    },
+    {
+      "round": 8,
+      "revision": "c297b5cfcfa343c69bf05c5b8a8c8c47",
+      "title": "麦熟时分 · 定稿",
+      "local_snapshot": "08.png",
+      "rgba8_sha256": "16566a683ab9ed264495812a1e55e4c112378cddff8deeff86a3c163f108c12a",
+      "local_snapshot_rgba8_sha256": "16566a683ab9ed264495812a1e55e4c112378cddff8deeff86a3c163f108c12a",
+      "match": true
+    }
+  ],
+  "spatial_density": {
+    "box": [
+      162,
+      522,
+      522,
+      882
+    ],
+    "layer_count": 9,
+    "operation_count": 3328,
+    "operation_types": {
+      "gradient": 1,
+      "stroke": 3317,
+      "polygon": 10
+    },
+    "layers": [
+      {
+        "layer": "天顶 · 暖底与青空",
+        "operations": {
+          "gradient": 1,
+          "stroke": 237
+        },
+        "count": 238
+      },
+      {
+        "layer": "晚霞 · 卷云与落日",
+        "operations": {
+          "stroke": 92,
+          "polygon": 3
+        },
+        "count": 95
+      },
+      {
+        "layer": "夕照 · 天空与山口的碎光",
+        "operations": {
+          "stroke": 36
+        },
+        "count": 36
+      },
+      {
+        "layer": "远山 · 紫色峡谷与田垄",
+        "operations": {
+          "polygon": 3,
+          "stroke": 623
+        },
+        "count": 626
+      },
+      {
+        "layer": "麦田 · 连绵的金色地块",
+        "operations": {
+          "polygon": 1,
+          "stroke": 336
+        },
+        "count": 337
+      },
+      {
+        "layer": "土路 · 车辙与拐弯处",
+        "operations": {
+          "polygon": 1
+        },
+        "count": 1
+      },
+      {
+        "layer": "柏树 · 近处的双株",
+        "operations": {
+          "stroke": 1203,
+          "polygon": 2
+        },
+        "count": 1205
+      },
+      {
+        "layer": "暮钟 · 瓦檐与窗洞",
+        "operations": {
+          "stroke": 11
+        },
+        "count": 11
+      },
+      {
+        "layer": "树冠 · 蓝绿与金边",
+        "operations": {
+          "stroke": 779
+        },
+        "count": 779
+      }
+    ]
+  },
+  "submission_burst": {
+    "utc_start_microseconds": 1797700638309603,
+    "interval_microseconds": 1000000,
+    "actions": 10607,
+    "actions_with_times": 45075
+  },
+  "custom_export": {
+    "file": ".artifacts/studies/cypress-wheat/test-730x511.png",
+    "dimensions": [
+      730,
+      511
+    ],
+    "rgba8_sha256": "85a984a52db6a0ff110329f78dcd1b3796bde9495d4d88ff97cbf87da09ff79d",
+    "original_canvas_and_version_unchanged": true
+  },
+  "IMPASTO_LIVE": "0",
+  "elapsed_verification_seconds": 17.27
+}

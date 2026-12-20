@@ -1,0 +1,45 @@
+{
+  "default": {
+    "names": [
+      "painting_reference",
+      "create",
+      "info",
+      "preview",
+      "find",
+      "apply",
+      "navigate",
+      "export"
+    ],
+    "schema_chars": 7894,
+    "reference_chars": 717
+  },
+  "full": {
+    "names": [
+      "painting_reference",
+      "create",
+      "info",
+      "preview",
+      "try_brushes",
+      "preview_selection",
+      "focus",
+      "review",
+      "sample",
+      "find",
+      "operations",
+      "inspect_mark",
+      "probe",
+      "changes",
+      "preview_edit",
+      "look",
+      "stage_edit",
+      "accept",
+      "apply",
+      "history",
+      "navigate",
+      "preflight",
+      "export"
+    ],
+    "schema_chars": 19772,
+    "reference_chars": 4624
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "street-zh-a": {
+    "model": "gpt-6.3-astra",
+    "seconds": 51.2,
+    "uncached_input": 4140,
+    "output": 1286,
+    "cache_read": 147742,
+    "images": 1,
+    "calls": 5,
+    "mentions": []
+  },
+  "street-en-a": {
+    "model": "gpt-6.3-astra",
+    "seconds": 51.4,
+    "uncached_input": 3971,
+    "output": 1271,
+    "cache_read": 146975,
+    "images": 1,
+    "calls": 5,
+    "mentions": []
+  },
+  "street-zh-b": {
+    "model": "gpt-6.3-astra",
+    "seconds": 67.2,
+    "uncached_input": 4657,
+    "output": 1623,
+    "cache_read": 198728,
+    "images": 1,
+    "calls": 7,
+    "mentions": []
+  },
+  "street-en-b": {
+    "model": "gpt-6.3-astra",
+    "seconds": 48,
+    "uncached_input": 3698,
+    "output": 1307,
+    "cache_read": 121613,
+    "images": 1,
+    "calls": 4,
+    "mentions": []
+  },
+  "street-zh-direct-a": {
+    "model": "gpt-6.3-astra",
+    "seconds": 47.9,
+    "uncached_input": 4443,
+    "output": 1268,
+    "cache_read": 123267,
+    "images": 1,
+    "calls": 4,
+    "mentions": []
+  },
+  "street-en-direct-a": {
+    "model": "gpt-6.3-astra",
+    "seconds": 52.5,
+    "uncached_input": 4655,
+    "output": 1358,
+    "cache_read": 176570,
+    "images": 1,
+    "calls": 6,
+    "mentions": []
+  },
+  "street-zh-direct-b": {
+    "model": "gpt-6.3-astra",
+    "seconds": 48.8,
+    "uncached_input": 4893,
+    "output": 1309,
+    "cache_read": 124906,
+    "images": 1,
+    "calls": 4,
+    "mentions": []
+  },
+  "street-en-direct-b": {
+    "model": "gpt-6.3-astra",
+    "seconds": 47.2,
+    "uncached_input": 3877,
+    "output": 1157,
+    "cache_read": 121933,
+    "images": 1,
+    "calls": 4,
+    "mentions": []
+  }
+}

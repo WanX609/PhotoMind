@@ -1,0 +1,162 @@
+"""Exercise the real desktop against disposable plugin sources and user data."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import time
+from pathlib import Path
+
+from check_runtime import APP, ROOT, isolated_run, window
+
+
+def fixtures(root):
+    from impasto import TechniqueBook
+
+    catalog = root / "catalog"
+    package = catalog / "photomind.collaboration.pmpack"
+    counter = json.loads((catalog / "example.live-count.pmpack").read_bytes())["package"]
+    legacy = [
+        {
+            "pack": {
+                "api": 1,
+                "id": "photomind.collaboration",
+                "version": "1.0.0",
+                "name": "人机协作",
+                "description": "旧版",
+                "liveEditor": True,
+            },
+            "enabled": True,
+            "source": "catalog",
+        },
+        {
+            "pack": json.loads((catalog / "example.sketchbook.pmpack").read_bytes()),
+            "enabled": False,
+            "source": str(catalog / "example.sketchbook.pmpack"),
+        },
+    ]
+    (root / "plugins.json").write_text(json.dumps(legacy), "utf8")
+
+    def write(label, body):
+        target = catalog / ("pack-" + label + ".pmpack")
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        target.write_bytes(data)
+
+    def status(label, version, worker, **options):
+        manifest = {**counter["manifest"], "version": version, **options}
+        write(label, {"package": {"manifest": manifest, "worker": worker}})
+
+    write("counter", {"package": counter})
+    write("moved", {**legacy[1]["pack"], "version": "1.1.0"})
+    write("tampered", package.read_bytes().replace(b"function render(", b"function changed("))
+    write("junk", b"{")
+    write("oversize", b" " * (256 * 1024 + 1))
+    write("duplicate", b'{"api":1,"api":2}')
+    write("legacy", legacy[0]["pack"])
+    status(
+        "observer",
+        "1.0.0",
+        """function render({frame}){
+          if ('layers' in frame) throw Error()
+          return {layout:'editor',transport:false,badge:'',actions:[],panel:{title:'观察',rows:[]}}
+        }""",
+        id="example.observer",
+        view="live.workspace",
+    )
+    status("unknown", "1.1.0", counter["worker"], api=3)
+    status("forbidden", "1.1.0", counter["worker"], permissions=["live.read", "live.stop"])
+    status(
+        "higher",
+        "1.1.0",
+        counter["worker"],
+        view="live.workspace",
+        permissions=["live.read", "live.layers"],
+    )
+    status(
+        "v2",
+        "1.0.1",
+        """function render({frame,live}){
+      if ('layers' in frame || 'layer' in frame || 'path' in live ||
+          'writer' in live || self.origin!=='null' || self.chrome?.webview) throw Error()
+      return {text:'新版计数 <b>'}
+    }""",
+    )
+    status("error", "1.0.2", "function render(){throw Error('failed view')}")
+    status("timeout", "1.0.3", "function render(){self.close()}")
+    status(
+        "badview",
+        "1.0.0",
+        "function render(){return {layout:'editor',actions:[]}}",
+        id="example.panel",
+        view="live.workspace",
+    )
+    book = TechniqueBook(catalog)
+    book.install("试金石", (ROOT / "examples/techniques/鎏金勾线.json").read_bytes())
+    book.pack("atelier.stroke.pmpack", "试金石", name="金边笔触")
+    write("tool", (catalog / "atelier.stroke.pmpack").read_bytes())
+    return package
+
+
+def upgrade_test(previous, candidate):
+    # One unchanged app, two real signed packages. The private key is never
+    # needed to verify an update. Only the approved catalog is replaced.
+    binaries = [APP / file for file in ("PhotoMind.exe", "PhotoMind.dll", "www/live-views.js")]
+
+    def fingerprint():
+        return [hashlib.sha256(p.read_bytes()).digest() for p in binaries]
+
+    unchanged = fingerprint()
+    with isolated_run(plugins=True) as root:
+        pack = root / "catalog/photomind.collaboration.pmpack"
+        pack.write_bytes(previous.read_bytes())
+        before = window(LIVE=1, PLUGINS=4)
+        pack.write_bytes(candidate.read_bytes())
+        after = window(LIVE=1, PLUGINS=5)
+        assert before["hint"] == after["restored"] != after["hint"]
+        assert before["version"] != after["version"]
+        assert unchanged == fingerprint()
+        print("Signed upgrade and rollback, unchanged host:", before["version"], after["version"])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--previous", type=Path, help="verify an earlier signed view without hints")
+    parser.add_argument("--package", type=Path, help="also exercise an independently staged feed")
+    args = parser.parse_args()
+    candidate = args.package or ROOT / "plugins/photomind.collaboration.pmpack"
+    if args.previous:
+        upgrade_test(args.previous, candidate)
+    assert not (APP / "www/collaboration.js").exists()
+    assert not list(APP.rglob("*.pmpack"))
+    with isolated_run(plugins=True) as root:
+        if args.package:
+            (root / "catalog/photomind.collaboration.pmpack").write_bytes(candidate.read_bytes())
+        signed = fixtures(root)
+        original = signed.read_bytes()
+        old_index = (root / "plugins.json").read_bytes()
+        index = root / "plugins/installed.json"
+
+        def run(stage):
+            start = time.monotonic()
+            result = window(LIVE=1, PLUGINS=stage)
+            print(f"stage {stage} ({time.monotonic() - start:.2f}s)", result, flush=True)
+            assert (root / "plugins.json").read_bytes() == old_index
+            assert b"function render" not in index.read_bytes()
+
+        run(1)
+        current = next((root / "plugins").glob("*.pmpack"))
+        assert current.read_bytes() == original
+        signed.unlink()
+        run(2)
+        current.write_bytes(b"damaged")
+        signed.write_bytes(original)
+        run(3)
+        assert not list((root / "plugins").glob("*.pmpack"))
+        assert [x["pack"]["id"] for x in json.loads(index.read_bytes())] == ["example.sketchbook"]
+        assert signed.read_bytes() == original
+        assert (root / "工具试验.photomind").is_file()
+
+
+if __name__ == "__main__":
+    main()

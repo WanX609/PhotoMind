@@ -1,0 +1,98 @@
+{
+  "beacon-old": {
+    "klad": [
+      {
+        "strokes": 9417,
+        "stdout_bytes": 46014,
+        "save_s": 3.2879,
+        "total_s": 4.2492,
+        "sha256": "bc8331d0a5858faff11d361379d020e848829250a1b8cb0dd2c34058c934f543"
+      },
+      {
+        "strokes": 9417,
+        "stdout_bytes": 46014,
+        "save_s": 3.1802,
+        "total_s": 4.1193,
+        "sha256": "bc8331d0a5858faff11d361379d020e848829250a1b8cb0dd2c34058c934f543"
+      },
+      {
+        "strokes": 9417,
+        "stdout_bytes": 46014,
+        "save_s": 3.3994,
+        "total_s": 4.3224,
+        "sha256": "bc8331d0a5858faff11d361379d020e848829250a1b8cb0dd2c34058c934f543"
+      }
+    ],
+    "impasto": [
+      {
+        "strokes": 9417,
+        "stdout_bytes": 215,
+        "save_s": 0.5082,
+        "total_s": 1.7999,
+        "sha256": "21739dda7e31332ea2f1740ccc89280854777512bd53755efa253c3278b46653"
+      },
+      {
+        "strokes": 9417,
+        "stdout_bytes": 215,
+        "save_s": 0.475,
+        "total_s": 1.7325,
+        "sha256": "21739dda7e31332ea2f1740ccc89280854777512bd53755efa253c3278b46653"
+      },
+      {
+        "strokes": 9417,
+        "stdout_bytes": 215,
+        "save_s": 0.4916,
+        "total_s": 1.7789,
+        "sha256": "21739dda7e31332ea2f1740ccc89280854777512bd53755efa253c3278b46653"
+      }
+    ]
+  },
+  "still-klad": {
+    "klad": [
+      {
+        "strokes": 8264,
+        "stdout_bytes": 40249,
+        "save_s": 3.0221,
+        "total_s": 3.9326,
+        "sha256": "b290908f177ce2140ea1e9bb6d715db3449b9d0acaaef3e5cd7495fafce71929"
+      },
+      {
+        "strokes": 8264,
+        "stdout_bytes": 40249,
+        "save_s": 2.7483,
+        "total_s": 3.6473,
+        "sha256": "b290908f177ce2140ea1e9bb6d715db3449b9d0acaaef3e5cd7495fafce71929"
+      },
+      {
+        "strokes": 8264,
+        "stdout_bytes": 40249,
+        "save_s": 2.7665,
+        "total_s": 3.6826,
+        "sha256": "b290908f177ce2140ea1e9bb6d715db3449b9d0acaaef3e5cd7495fafce71929"
+      }
+    ],
+    "impasto": [
+      {
+        "strokes": 8264,
+        "stdout_bytes": 215,
+        "save_s": 0.4922,
+        "total_s": 1.7464,
+        "sha256": "fe48eb3d305db01430124170fecb25f6df7e8ee8a6e50e2d488297139d9c5b50"
+      },
+      {
+        "strokes": 8264,
+        "stdout_bytes": 215,
+        "save_s": 0.4732,
+        "total_s": 1.7014,
+        "sha256": "fe48eb3d305db01430124170fecb25f6df7e8ee8a6e50e2d488297139d9c5b50"
+      },
+      {
+        "strokes": 8264,
+        "stdout_bytes": 215,
+        "save_s": 0.464,
+        "total_s": 1.6988,
+        "sha256": "fe48eb3d305db01430124170fecb25f6df7e8ee8a6e50e2d488297139d9c5b50"
+      }
+    ]
+  }
+}

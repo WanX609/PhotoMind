@@ -1,0 +1,15 @@
+{
+  "steps": 14381,
+  "base_steps": 1,
+  "paint_strokes": 14380,
+  "changed_pixels_by_stroke": {
+    "1": 1468,
+    "2": 1830,
+    "7191": 128,
+    "14380": 99
+  },
+  "returned_equal": true,
+  "base_equal": true,
+  "final_equal": true,
+  "rgba_sha256": "c25e895bd29a0fc449b7d292cc96098f7d4f70f30a5490c101a2b21fb13db79b"
+}

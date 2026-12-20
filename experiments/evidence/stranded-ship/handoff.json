@@ -1,0 +1,18 @@
+{
+  "live": "0",
+  "trial": "two concurrent Canvas.open sessions with distinct edits made before either save",
+  "base": "667a24c349a44be193836e9cdb827d96",
+  "main": "4f03c3b5b522497ca544e92292722e2e",
+  "other": "38136bbbd67c4f1fa1a63efde28a152d",
+  "main_digest_after_save": "49393c0be3c2f96120a82871f627196fdd804c6e4a347d04a41c3255e3a5c0ea",
+  "main_digest_after_attempt": "49393c0be3c2f96120a82871f627196fdd804c6e4a347d04a41c3255e3a5c0ea",
+  "error": {
+    "type": "ConflictError",
+    "message": "file changed since open/save. Use a new path or reload."
+  },
+  "stale_did_not_overwrite": true,
+  "main_reopened": "4f03c3b5b522497ca544e92292722e2e",
+  "other_reopened": "38136bbbd67c4f1fa1a63efde28a152d",
+  "branch_digest": "c8fe01ead7531932571c014794995be72342af21a82938f6f690c5d70131b8fe",
+  "same_parent": true
+}

@@ -1,0 +1,327 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.VisualBasic.ApplicationServices;
+using Velopack;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace PhotoMind;
+
+internal static class Program
+{
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        VelopackApp.Build().SetAutoApplyOnStartup(false)
+            .OnAfterInstallFastCallback(_=>ProjectAssociation.Register())
+            .OnAfterUpdateFastCallback(_=>ProjectAssociation.Register())
+            .OnBeforeUninstallFastCallback(_=>ProjectAssociation.Unregister()).Run();
+        var clock = Stopwatch.StartNew();
+        ApplicationConfiguration.Initialize();
+        bool check = args is ["--self-test"] or ["--self-test","--watch"];
+        bool watch = args is ["--watch"] or ["--self-test","--watch"];
+        string settings = check
+            ? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".artifacts", "desktop-check"))
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PhotoMind");
+        Directory.CreateDirectory(settings);
+        string workspace = check
+            ? Path.Combine(settings, "runs", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"))
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PhotoMind");
+        string? initial = !check && !watch && args.Length == 1 && File.Exists(args[0]) ? Path.GetFullPath(args[0]) : null;
+        if (check)
+        {
+            if (Guid.TryParseExact(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SESSION"),"N",out var run))
+                workspace=Path.Combine(settings,"runs","test-"+run.ToString("N"));
+            using var editor = new MainForm(clock, settings, workspace, null, true, watch);
+            Application.Run(editor);
+            return editor.Status;
+        }
+        // Normalize paths in the caller's working directory before Windows forwards them.
+        var app = new StudioApp(clock, settings, workspace);
+        app.Run(watch ? ["--watch"] : initial == null ? [] : [initial]);
+        return app.Status;
+    }
+}
+
+// Let WinForms own single-instance activation and foreground permission. Self-tests
+// above never route into an artist's session or touch their open documents.
+internal sealed class StudioApp : WindowsFormsApplicationBase
+{
+    private readonly Func<MainForm> create;
+    private MainForm? editor;
+    internal int Status => editor?.Status ?? 0;
+
+    internal StudioApp(Stopwatch clock, string settings, string workspace)
+    {
+        IsSingleInstance = true;
+        create = () => new MainForm(clock, settings, workspace, CommandLineArgs.FirstOrDefault(a=>a!="--watch"),
+            false, CommandLineArgs.Contains("--watch"));
+        StartupNextInstance += (_, args) =>
+        {
+            args.BringToForeground = editor?.ActivateLaunch(args.CommandLine.FirstOrDefault() ?? "")??false;
+        };
+    }
+
+    protected override void OnCreateMainForm() => MainForm = editor = create();
+}
+
+internal sealed partial class MainForm : Form
+{
+    private const string Host = "app.photomind.invalid";
+    private const string Page = "https://" + Host + "/index.html";
+    private readonly WebView2 browser = new() { Dock = DockStyle.Fill, AllowExternalDrop = true };
+    private readonly Stopwatch clock;
+    private readonly string profile;
+    private readonly string workspace;
+    private readonly bool check;
+    private readonly EngineProcess engine;
+    private readonly CancellationTokenSource appLifetime=new();
+    private readonly SemaphoreSlim queue = new(1,1);
+    private readonly Dictionary<int,string> paths = [];
+    private string? initial;
+    private readonly Queue<string> launches = new();
+    internal bool ActivateLaunch(string arg)
+    {
+        if (IsDisposed || approvedClose) return false;
+        if (arg is not ("" or "--watch") && !Path.IsPathFullyQualified(arg)) return false;
+        if (arg=="--watch" && live?.AwaitNext()==false) return false;
+        if (WindowState==FormWindowState.Minimized) WindowState=FormWindowState.Normal;
+        launches.Enqueue(arg);
+        if (ready) Web.PostWebMessageAsJson("""{"activation":true}""");
+        return true;
+    }
+
+    private int idleTicket;
+    private readonly bool startupWatch;
+    private bool approvedClose;
+    private bool closing;
+    private bool ready;
+    private CoreWebView2 Web => browser.CoreWebView2;
+    private string RecentFile => Path.Combine(check?workspace:profile, "recent.json");
+    public int Status { get; private set; }
+
+    public MainForm(Stopwatch clock, string profile, string workspace, string? initial, bool check, bool watch)
+    {
+        this.clock = clock;
+        this.profile = profile;
+        this.workspace = workspace;
+        this.initial = initial;
+        this.check = check;
+        LoadLocations();
+        engine = new EngineProcess(workspace,RecoveryRoot,AllocatePixels);
+        Text = "PhotoMind";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        BackColor = Color.FromArgb(246,246,246);
+        MinimumSize = new Size(990,640);
+        StartPosition = FormStartPosition.CenterScreen;
+        if (check && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_COMPACT")=="1")
+            Size = MinimumSize;
+        else
+        {
+            ClientSize = new Size(1440,900);
+            WindowState = FormWindowState.Maximized;
+        }
+        if (!check || Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
+        {
+            ApplyPlacement();
+            FormClosed+=(_,_)=>StorePlacement();
+        }
+        Controls.Add(browser);
+        FormClosing += ConfirmClose;
+        FormClosed += (_,_) => { appLifetime.Cancel(); appLifetime.Dispose(); painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); replayPixels?.Dispose(); engine.Dispose(); };
+        startupWatch=watch;
+        StartLive(watch);
+        Shown += async (_,_) => await Init();
+        LoadRecent();
+        LoadLibrary();
+        LoadPlugins();
+        FindRecovery();
+    }
+
+    private async Task Init()
+    {
+        try
+        {
+            var root = Path.Combine(AppContext.BaseDirectory,"www");
+            if (!File.Exists(Path.Combine(root, "index.html")))
+                throw new FileNotFoundException("缺少界面资源。请保留 PhotoMind 运行目录中的所有文件。");
+            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile,"WebView2"));
+            await browser.EnsureCoreWebView2Async(env);
+            Web.SetVirtualHostNameToFolderMapping(Host,root,CoreWebView2HostResourceAccessKind.Deny);
+            var settings = Web.Settings;
+            settings.AreDefaultContextMenusEnabled = false;
+            settings.AreBrowserAcceleratorKeysEnabled = false;
+            settings.AreDevToolsEnabled = false;
+            settings.AreHostObjectsAllowed = false;
+            settings.IsZoomControlEnabled = false;
+            settings.IsPinchZoomEnabled = false;
+            settings.IsStatusBarEnabled = false;
+            settings.IsSwipeNavigationEnabled = false;
+            settings.IsGeneralAutofillEnabled = settings.IsPasswordAutosaveEnabled = false;
+            settings.IsNonClientRegionSupportEnabled = true;
+            Web.NavigationStarting += (_,e) => e.Cancel = ready || e.Uri != Page;
+            Web.FrameNavigationStarting += (_,e) => e.Cancel = true;
+            Web.NewWindowRequested += (_,e) => e.Handled = true;
+            Web.PermissionRequested += (_,e) => e.State=CoreWebView2PermissionState.Deny;
+            Web.DownloadStarting += (_,e) => e.Cancel=true;
+            Web.DocumentTitleChanged += (_,_) => Text = Web.DocumentTitle;
+            Web.WebMessageReceived += Receive;
+            Web.NavigationCompleted += async (_,e) =>
+            {
+                if (!e.IsSuccess) { Fail("本地页面加载失败。"+ e.WebErrorStatus); return; }
+                ready = true;
+                if (launches.Count>0) Web.PostWebMessageAsJson("""{"activation":true}""");
+                if (check) await RunChecks();
+            };
+            Web.Navigate(Page);
+        }
+        catch (Exception ex) { Fail("无法启动 PhotoMind。请检查 Microsoft Edge WebView2 运行时。\n" + ex.Message); }
+    }
+
+    private void Fail(string error)
+    {
+        Status=1;
+        if (check) File.WriteAllText(Path.Combine(profile,"failure.txt"),error);
+        else MessageBox.Show(this,error,"PhotoMind",MessageBoxButtons.OK,MessageBoxIcon.Error);
+        approvedClose=true;
+        Close();
+    }
+
+    private async void ConfirmClose(object? sender, FormClosingEventArgs e)
+    {
+        if (!ready || approvedClose || check) return;
+        e.Cancel=true;
+        if (closing) return;
+        closing=true;
+        try
+        {
+            if (await Web.ExecuteScriptAsync("desktop.protection.askQuit()")=="true" && painting==null)
+            {
+                approvedClose=true;
+                BeginInvoke(Close);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            if (MessageBox.Show(this,"无法连接编辑器。退出后可重新打开恢复副本，尚未备份的修改可能丢失。继续退出？",
+                "PhotoMind",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+            {
+                approvedClose=true;
+                BeginInvoke(Close);
+            }
+        }
+        finally { closing=false; }
+    }
+
+    private async Task ReleaseIdle(int ticket)
+    {
+        await Task.Delay(1700);
+        if (IsDisposed || ticket!=idleTicket || !engine.Idle || pendingImage!=null || pendingMovie!=null) return;
+        await queue.WaitAsync();
+        try
+        {
+            if (IsDisposed || ticket!=idleTicket || !engine.Idle || pendingImage!=null || pendingMovie!=null) return;
+            Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Low;
+            await engine.Retire();
+        }
+        finally { queue.Release(); }
+    }
+
+    // Keep at most one replay mapping. Only the matching acknowledgement
+    // from the same document permits its reuse. Requests are serialized.
+    private CoreWebView2SharedBuffer? replayPixels;
+    private (int doc,int id) replayOwner;
+    private int replayReuses,replayTransfers;
+    private ulong replayBytes;
+
+    private CoreWebView2SharedBuffer AllocatePixels(ulong bytes)
+    {
+        var previous=Interlocked.Exchange(ref replayPixels,null);
+        if (previous?.Size==bytes)
+        {
+            if (check) replayReuses++;
+            return previous;
+        }
+        previous?.Dispose();
+        return Web.Environment.CreateSharedBuffer(bytes);
+    }
+
+    private async void Receive(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (e.Source != Page || Web.Source != Page) return;
+        int id=0,doc=0;
+        long start=Stopwatch.GetTimestamp();
+        string cmd="",answer;
+        bool released=false;
+        string? dropped=e.AdditionalObjects?.OfType<CoreWebView2File>().FirstOrDefault()?.Path;
+        var raw=e.WebMessageAsJson;
+        if (raw.StartsWith('"') && WindowCommand(raw)) return;
+        await queue.WaitAsync();
+        try
+        {
+            using var message=JsonDocument.Parse(raw);
+            var data=message.RootElement;
+            id=data.GetProperty("id").GetInt32();
+            doc=data.GetProperty("doc").GetInt32();
+            cmd=data.GetProperty("cmd").GetString()!;
+            var body=data.GetProperty("body");
+            if (cmd is "support" or "plugins" or "connections" or "modelList" or "updates" or "recent" or "recentCover")
+            {
+                // Configuration and downloads must not block painting or take its frame buffer.
+                queue.Release();
+                released=true;
+                try
+                {
+                    answer=cmd switch {
+                        "support"=>await SupportCommand(body),
+                        "plugins"=>await PluginCommand(body),
+                        "recent"=>await ReadRecent(body.Field("stamp")),
+                        "recentCover"=>await ReadCover(body.Field("path")),
+                        "updates"=>await UpdateCommand(body,doc),
+                        "modelList"=>await ListModels(body),
+                        _=>await Connections(body)
+                    };
+                }
+                catch (Exception) { answer=Wire.Failure("无法读取或保存本机配置，请检查 Windows 账户和文件权限。"); }
+                Record(cmd,answer,start);
+                if (!IsDisposed && Web.Source==Page)
+                    Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");
+                return;
+            }
+            if (cmd is "new" or "open" or "liveOpen" or "liveFork" or "recoveryOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion" or "versionCopy")
+            {
+                idleTicket++;
+                Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;
+            }
+            if (replayPixels!=null && (cmd!="frame" || doc!=replayOwner.doc ||
+                !data.TryGetProperty("released",out var ack) || ack.ValueKind!=JsonValueKind.Number ||
+                !ack.TryGetInt32(out int last) || last!=replayOwner.id))
+                Interlocked.Exchange(ref replayPixels,null)?.Dispose();
+            answer=await Dispatch(cmd,doc,body,dropped);
+            if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "liveState" or "liveSelect" or "liveEnable"))
+                _=ReleaseIdle(++idleTicket);
+        }
+        catch (Exception ex) when (!released) { answer=Wire.Failure(ex.Message); }
+        catch (Exception) when (released) { return; }
+        var frame=Interlocked.Exchange(ref livePixels,null)??engine.TakePixels();
+        try
+        {
+            if (IsDisposed || Web.Source!=Page) return;
+            Record(cmd,answer,start);
+            string packet="{\"id\":"+id+",\"result\":"+answer+"}";
+            if (frame==null) Web.PostWebMessageAsJson(packet);
+            else
+            {
+                Web.PostSharedBufferToScript(frame,CoreWebView2SharedBufferAccess.ReadOnly,packet);
+                if (cmd=="frame")
+                {
+                    if (check) { replayTransfers++; replayBytes+=frame.Size; }
+                    replayOwner=(doc,id);
+                    replayPixels=frame;
+                    frame=null;
+                }
+            }
+        }
+        finally { frame?.Dispose(); queue.Release(); }
+    }
+}

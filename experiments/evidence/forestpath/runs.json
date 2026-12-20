@@ -1,0 +1,66 @@
+{
+  "klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 254.3,
+    "uncached_input": 18089,
+    "output": 5697,
+    "cache_read": 377285,
+    "images": 5,
+    "method_mentions": []
+  },
+  "baseline": {
+    "model": "gpt-6.3-astra",
+    "seconds": 206.1,
+    "uncached_input": 10986,
+    "output": 5209,
+    "cache_read": 233266,
+    "images": 6,
+    "method_mentions": [
+      "impasto",
+      "shade",
+      "stroke"
+    ]
+  },
+  "impasto": {
+    "model": "gpt-6.3-astra",
+    "seconds": 209.1,
+    "uncached_input": 11197,
+    "output": 5535,
+    "cache_read": 234879,
+    "images": 6,
+    "method_mentions": [
+      "impasto",
+      "shade",
+      "stroke"
+    ]
+  },
+  "baseline-edit": {
+    "model": "gpt-6.3-astra",
+    "seconds": 47.2,
+    "uncached_input": 5026,
+    "output": 789,
+    "cache_read": 172800,
+    "images": 2,
+    "method_mentions": [
+      "find",
+      "operations",
+      "recolor",
+      "transform",
+      "update"
+    ]
+  },
+  "impasto-edit": {
+    "model": "gpt-6.3-astra",
+    "seconds": 51.4,
+    "uncached_input": 5407,
+    "output": 807,
+    "cache_read": 173971,
+    "images": 2,
+    "method_mentions": [
+      "find",
+      "operations",
+      "transform",
+      "update"
+    ]
+  }
+}

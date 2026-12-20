@@ -1,0 +1,18 @@
+{
+  "files": [
+    "delivery/lights.impasto",
+    "delivery/lights.ora",
+    "delivery/lights.png",
+    "delivery/lights.psd",
+    "delivery/options.impasto",
+    "delivery/README.md",
+    "delivery/signals.impasto",
+    "delivery/signals.ora",
+    "delivery/signals.png",
+    "delivery/signals.psd"
+  ],
+  "size_bytes": 11985863,
+  "sha256": "e364d905c1a143de2e825e1d206a2955910418da5f594f6ce962b7ab7681c0c7",
+  "replayed": true,
+  "switched_after_unpack": true
+}

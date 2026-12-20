@@ -1,0 +1,243 @@
+{
+  "beacon-old": {
+    "model": "gpt-6.3-astra",
+    "seconds": 112.9,
+    "uncached_input": 12208,
+    "output": 3354,
+    "cache_read": 226528,
+    "images": 3,
+    "calls": 7,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md"
+    ]
+  },
+  "beacon-new": {
+    "model": "gpt-6.3-astra",
+    "seconds": 130.5,
+    "uncached_input": 12374,
+    "output": 3552,
+    "cache_read": 347705,
+    "images": 3,
+    "calls": 11,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md",
+      "guide:",
+      "overpaint"
+    ]
+  },
+  "beacon-klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 111.2,
+    "uncached_input": 17524,
+    "output": 3367,
+    "cache_read": 266199,
+    "images": 3,
+    "calls": 7,
+    "mentions": [
+      "--help",
+      "SKILL.md"
+    ]
+  },
+  "valley-old": {
+    "model": "gpt-6.3-astra",
+    "seconds": 131.5,
+    "uncached_input": 11846,
+    "output": 3790,
+    "cache_read": 259147,
+    "images": 3,
+    "calls": 8,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md"
+    ]
+  },
+  "valley-new": {
+    "model": "gpt-6.3-astra",
+    "seconds": 121.1,
+    "uncached_input": 12229,
+    "output": 3688,
+    "cache_read": 199945,
+    "images": 3,
+    "calls": 6,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md",
+      "guide:",
+      "overpaint"
+    ]
+  },
+  "valley-klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 144.8,
+    "uncached_input": 14580,
+    "output": 3959,
+    "cache_read": 303700,
+    "images": 3,
+    "calls": 9,
+    "mentions": [
+      "--help",
+      "SKILL.md"
+    ]
+  },
+  "street-old": {
+    "model": "gpt-6.3-astra",
+    "seconds": 179.6,
+    "uncached_input": 11968,
+    "output": 3960,
+    "cache_read": 313415,
+    "images": 3,
+    "calls": 10,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md"
+    ]
+  },
+  "street-new": {
+    "model": "gpt-6.3-astra",
+    "seconds": 145.9,
+    "uncached_input": 12664,
+    "output": 4047,
+    "cache_read": 382613,
+    "images": 3,
+    "calls": 12,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md",
+      "overpaint"
+    ]
+  },
+  "street-klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 149.4,
+    "uncached_input": 18035,
+    "output": 4364,
+    "cache_read": 370073,
+    "images": 4,
+    "calls": 10,
+    "mentions": [
+      "SKILL.md"
+    ]
+  },
+  "lake-old": {
+    "model": "gpt-6.3-astra",
+    "seconds": 155.7,
+    "uncached_input": 12372,
+    "output": 4079,
+    "cache_read": 379355,
+    "images": 3,
+    "calls": 12,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md"
+    ]
+  },
+  "lake-new": {
+    "model": "gpt-6.3-astra",
+    "seconds": 130.9,
+    "uncached_input": 19276,
+    "output": 3949,
+    "cache_read": 297910,
+    "images": 5,
+    "calls": 8,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md",
+      "guide:"
+    ]
+  },
+  "lake-klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 141.7,
+    "uncached_input": 17991,
+    "output": 3974,
+    "cache_read": 388543,
+    "images": 5,
+    "calls": 11,
+    "mentions": [
+      "--help",
+      "SKILL.md"
+    ]
+  },
+  "still-old": {
+    "model": "gpt-6.3-astra",
+    "seconds": 137.5,
+    "uncached_input": 13262,
+    "output": 3905,
+    "cache_read": 327296,
+    "images": 3,
+    "calls": 10,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md"
+    ]
+  },
+  "still-new": {
+    "model": "gpt-6.3-astra",
+    "seconds": 151.3,
+    "uncached_input": 13694,
+    "output": 4039,
+    "cache_read": 382418,
+    "images": 3,
+    "calls": 12,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md",
+      "guide:",
+      "overpaint"
+    ]
+  },
+  "still-klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 124.8,
+    "uncached_input": 15020,
+    "output": 3567,
+    "cache_read": 218085,
+    "images": 3,
+    "calls": 6,
+    "mentions": [
+      "SKILL.md"
+    ]
+  },
+  "arch-old": {
+    "model": "gpt-6.3-astra",
+    "seconds": 111.7,
+    "uncached_input": 12606,
+    "output": 3805,
+    "cache_read": 233003,
+    "images": 3,
+    "calls": 7,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md"
+    ]
+  },
+  "arch-new": {
+    "model": "gpt-6.3-astra",
+    "seconds": 114,
+    "uncached_input": 10875,
+    "output": 3787,
+    "cache_read": 191250,
+    "images": 3,
+    "calls": 6,
+    "mentions": [
+      "QUICK_PAINT",
+      "SDK.md",
+      "guide:"
+    ]
+  },
+  "arch-klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 113.8,
+    "uncached_input": 15790,
+    "output": 3593,
+    "cache_read": 285670,
+    "images": 4,
+    "calls": 8,
+    "mentions": [
+      "--help",
+      "SKILL.md"
+    ]
+  }
+}

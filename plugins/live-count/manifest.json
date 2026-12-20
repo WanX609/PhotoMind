@@ -1,0 +1,10 @@
+{
+  "$schema": "../manifest.schema.json",
+  "api": 2,
+  "id": "example.live-count",
+  "version": "1.0.0",
+  "name": "笔触计数",
+  "description": "在实时画布的状态栏显示本次观看新增的绘制动作。",
+  "view": "live.status",
+  "permissions": ["live.read"]
+}

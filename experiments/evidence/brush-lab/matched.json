@@ -1,0 +1,48 @@
+{
+  "beacon-old": {
+    "input_sha256": "f4ca49a9f115bfbdf0b164b52f4c26ea79c7b0acbc5c9c0129abf3a89a0262a2",
+    "klad_import_peak_channel_delta": 0,
+    "free": {
+      "strokes": 6000,
+      "plan_s": 0.075,
+      "plan_save_s": 0.1514,
+      "plan_save_png_s": 0.9086
+    },
+    "guarded": {
+      "strokes": 6000,
+      "plan_s": 0.0969,
+      "plan_save_s": 0.1862,
+      "plan_save_png_s": 0.953
+    },
+    "klad": {
+      "strokes": 16819,
+      "plan_save_s": 6.9231,
+      "plan_save_png_s": 7.7854,
+      "stdout_bytes": 89844,
+      "stderr_bytes": 32
+    }
+  },
+  "still-klad": {
+    "input_sha256": "1cd5431cba88fa40f13d8ea0c22be861a06ea5c478505648630dcbf3e084331a",
+    "klad_import_peak_channel_delta": 0,
+    "free": {
+      "strokes": 6000,
+      "plan_s": 0.0752,
+      "plan_save_s": 0.144,
+      "plan_save_png_s": 0.9461
+    },
+    "guarded": {
+      "strokes": 6000,
+      "plan_s": 0.1528,
+      "plan_save_s": 0.2572,
+      "plan_save_png_s": 1.1341
+    },
+    "klad": {
+      "strokes": 12120,
+      "plan_save_s": 4.616,
+      "plan_save_png_s": 5.4182,
+      "stdout_bytes": 61650,
+      "stderr_bytes": 32
+    }
+  }
+}

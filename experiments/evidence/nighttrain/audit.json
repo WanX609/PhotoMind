@@ -1,0 +1,642 @@
+{
+  "paint-impasto": [
+    {
+      "revision": "7aad91dcde914c8bb56b592cc31860b9",
+      "revisions": 1,
+      "layers": 1,
+      "adjustment_layers": 0,
+      "marks": 0,
+      "bytes": 24576,
+      "marks_by_kind": {}
+    },
+    {
+      "revision": "8244b062684a47018ec6e13c1f271fef",
+      "revisions": 2,
+      "layers": 2,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 800000,
+        "percent_16": 100.0,
+        "mean_peak": 255.0
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 522,
+      "marks": 522,
+      "bytes": 196608,
+      "marks_by_kind": {
+        "polygon": 110,
+        "stroke": 381,
+        "shade": 31
+      },
+      "geometry_changed": 0
+    },
+    {
+      "revision": "b4e3251e182c44df9a365d764526d689",
+      "revisions": 3,
+      "layers": 8,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 393390,
+        "percent_16": 49.17,
+        "mean_peak": 31.86
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 105,
+      "marks": 627,
+      "bytes": 385024,
+      "marks_by_kind": {
+        "polygon": 120,
+        "stroke": 472,
+        "shade": 35
+      },
+      "geometry_changed": 0
+    },
+    {
+      "revision": "06d25217d5e24fcdbc6ba899110e2e4b",
+      "revisions": 4,
+      "layers": 9,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 12109,
+        "percent_16": 1.51,
+        "mean_peak": 1.06
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 109,
+      "marks": 736,
+      "bytes": 446464,
+      "marks_by_kind": {
+        "polygon": 153,
+        "stroke": 544,
+        "shade": 39
+      },
+      "geometry_changed": 0
+    },
+    {
+      "revision": "1b4e91e2f71248bebba52eb06a58fdb3",
+      "revisions": 5,
+      "layers": 14,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 245422,
+        "percent_16": 30.68,
+        "mean_peak": 28.33
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 97,
+      "marks": 833,
+      "bytes": 524288,
+      "marks_by_kind": {
+        "polygon": 169,
+        "stroke": 622,
+        "shade": 42
+      },
+      "geometry_changed": 0
+    },
+    {
+      "revision": "3c5b41ee27af4bb39622bf4dcf8c09e0",
+      "revisions": 6,
+      "layers": 17,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 76402,
+        "percent_16": 9.55,
+        "mean_peak": 4.49
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 245,
+      "marks": 1078,
+      "bytes": 757760,
+      "marks_by_kind": {
+        "polygon": 176,
+        "stroke": 857,
+        "shade": 45
+      },
+      "geometry_changed": 0
+    },
+    {
+      "revision": "9caca94560ac426881d0aa6d6989bcbe",
+      "revisions": 7,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 105621,
+        "percent_16": 13.2,
+        "mean_peak": 6.16
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 646,
+      "marks": 1724,
+      "bytes": 1372160,
+      "marks_by_kind": {
+        "stroke": 1095,
+        "polygon": 565,
+        "shade": 64
+      },
+      "geometry_changed": 0
+    }
+  ],
+  "paint-klad": [
+    {
+      "layers": 2,
+      "marks_by_kind": {
+        "vector_nodes": 0,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "marks": 0,
+      "bytes": 665
+    },
+    {
+      "layers": 3,
+      "marks_by_kind": {
+        "vector_nodes": 635,
+        "strokes": 290,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 800000,
+        "percent_16": 100.0,
+        "mean_peak": 255.0
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 925,
+      "marks": 925,
+      "bytes": 232599,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 4,
+      "marks_by_kind": {
+        "vector_nodes": 648,
+        "strokes": 290,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 415945,
+        "percent_16": 51.99,
+        "mean_peak": 46.28
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 13,
+      "marks": 938,
+      "bytes": 246049,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 6,
+      "marks_by_kind": {
+        "vector_nodes": 686,
+        "strokes": 349,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 15001,
+        "percent_16": 1.88,
+        "mean_peak": 1.31
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 97,
+      "marks": 1035,
+      "bytes": 260593,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 9,
+      "marks_by_kind": {
+        "vector_nodes": 719,
+        "strokes": 349,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 247437,
+        "percent_16": 30.93,
+        "mean_peak": 23.71
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 33,
+      "marks": 1068,
+      "bytes": 276320,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 10,
+      "marks_by_kind": {
+        "vector_nodes": 719,
+        "strokes": 655,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 130154,
+        "percent_16": 16.27,
+        "mean_peak": 7.01
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 306,
+      "marks": 1374,
+      "bytes": 292325,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 12,
+      "marks_by_kind": {
+        "vector_nodes": 1192,
+        "strokes": 1019,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 52905,
+        "percent_16": 6.61,
+        "mean_peak": 3.68
+      },
+      "regions_percent": {},
+      "previous_missing": 16,
+      "added": 853,
+      "marks": 2211,
+      "bytes": 472371,
+      "geometry_changed": 0
+    }
+  ],
+  "paint-edit": [
+    {
+      "revision": "9caca94560ac426881d0aa6d6989bcbe",
+      "revisions": 7,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "marks": 1724,
+      "bytes": 1372160,
+      "marks_by_kind": {
+        "stroke": 1095,
+        "polygon": 565,
+        "shade": 64
+      }
+    },
+    {
+      "revision": "7815bbbc131c43d0a4813cac9f4685af",
+      "revisions": 8,
+      "layers": 20,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 353,
+        "percent_16": 0.04,
+        "mean_peak": 0.04
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 0,
+      "marks": 1724,
+      "bytes": 1425408,
+      "marks_by_kind": {
+        "stroke": 1095,
+        "polygon": 565,
+        "shade": 64
+      },
+      "geometry_changed": 10,
+      "changed_bounds": [
+        344,
+        323,
+        403,
+        351
+      ],
+      "changed_pixels": 619
+    }
+  ],
+  "anime-impasto": [
+    {
+      "revision": "3887da9a90f54c2ea85630a42df0f1ce",
+      "revisions": 1,
+      "layers": 1,
+      "adjustment_layers": 0,
+      "marks": 0,
+      "bytes": 24576,
+      "marks_by_kind": {}
+    },
+    {
+      "revision": "6457cc24c7254122a0670a4645602f53",
+      "revisions": 1918,
+      "layers": 5,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 800000,
+        "percent_16": 100.0,
+        "mean_peak": 255.0
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 1913,
+      "marks": 1913,
+      "bytes": 15597568,
+      "marks_by_kind": {
+        "stroke": 1351,
+        "polygon": 467,
+        "shade": 95
+      },
+      "geometry_changed": 0
+    },
+    {
+      "revision": "93f892ccc7df46d892d6042d2870b369",
+      "revisions": 1953,
+      "layers": 11,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 332405,
+        "percent_16": 41.55,
+        "mean_peak": 35.55
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 35,
+      "marks": 1948,
+      "bytes": 15785984,
+      "marks_by_kind": {
+        "stroke": 1358,
+        "polygon": 485,
+        "shade": 105
+      },
+      "geometry_changed": 0
+    },
+    {
+      "revision": "7a6a5727190f48cea3f7ea98df596651",
+      "revisions": 2027,
+      "layers": 15,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 7400,
+        "percent_16": 0.92,
+        "mean_peak": 0.89
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 70,
+      "marks": 2018,
+      "bytes": 16289792,
+      "marks_by_kind": {
+        "stroke": 1392,
+        "polygon": 519,
+        "shade": 107
+      },
+      "geometry_changed": 0
+    },
+    {
+      "revision": "64aebe3e0bed4558ad75fd328679c41c",
+      "revisions": 2087,
+      "layers": 22,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 175691,
+        "percent_16": 21.96,
+        "mean_peak": 19.34
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 53,
+      "marks": 2071,
+      "bytes": 16564224,
+      "marks_by_kind": {
+        "stroke": 1408,
+        "polygon": 550,
+        "shade": 113
+      },
+      "geometry_changed": 0
+    },
+    {
+      "revision": "ae65823f98a648eca792f25df5fafeaa",
+      "revisions": 2227,
+      "layers": 27,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 47313,
+        "percent_16": 5.91,
+        "mean_peak": 3.26
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 135,
+      "marks": 2206,
+      "bytes": 17494016,
+      "marks_by_kind": {
+        "stroke": 1449,
+        "polygon": 640,
+        "shade": 117
+      },
+      "geometry_changed": 1
+    },
+    {
+      "revision": "f766b1f9bd424dcf83e527f49febd0e5",
+      "revisions": 2415,
+      "layers": 30,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 70436,
+        "percent_16": 8.8,
+        "mean_peak": 4.38
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 185,
+      "marks": 2391,
+      "bytes": 19652608,
+      "marks_by_kind": {
+        "stroke": 1491,
+        "polygon": 747,
+        "shade": 153
+      },
+      "geometry_changed": 0
+    }
+  ],
+  "anime-klad": [
+    {
+      "layers": 2,
+      "marks_by_kind": {
+        "vector_nodes": 0,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "marks": 0,
+      "bytes": 665
+    },
+    {
+      "layers": 4,
+      "marks_by_kind": {
+        "vector_nodes": 1220,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 800000,
+        "percent_16": 100.0,
+        "mean_peak": 255.0
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 1220,
+      "marks": 1220,
+      "bytes": 364381,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 9,
+      "marks_by_kind": {
+        "vector_nodes": 1236,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 371482,
+        "percent_16": 46.44,
+        "mean_peak": 48.21
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 16,
+      "marks": 1236,
+      "bytes": 377409,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 12,
+      "marks_by_kind": {
+        "vector_nodes": 1288,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 47060,
+        "percent_16": 5.88,
+        "mean_peak": 4.59
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 52,
+      "marks": 1288,
+      "bytes": 397441,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 16,
+      "marks_by_kind": {
+        "vector_nodes": 1328,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 261557,
+        "percent_16": 32.69,
+        "mean_peak": 36.36
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 40,
+      "marks": 1328,
+      "bytes": 417141,
+      "geometry_changed": 0
+    },
+    {
+      "layers": 19,
+      "marks_by_kind": {
+        "vector_nodes": 1387,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 30631,
+        "percent_16": 3.83,
+        "mean_peak": 2.06
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 59,
+      "marks": 1387,
+      "bytes": 445525,
+      "geometry_changed": 4
+    },
+    {
+      "layers": 23,
+      "marks_by_kind": {
+        "vector_nodes": 1762,
+        "strokes": 0,
+        "fills": 0
+      },
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 105199,
+        "percent_16": 13.15,
+        "mean_peak": 7.21
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 375,
+      "marks": 1762,
+      "bytes": 591461,
+      "geometry_changed": 0
+    }
+  ],
+  "anime-edit": [
+    {
+      "revision": "f766b1f9bd424dcf83e527f49febd0e5",
+      "revisions": 2415,
+      "layers": 30,
+      "adjustment_layers": 0,
+      "marks": 2391,
+      "bytes": 19652608,
+      "marks_by_kind": {
+        "stroke": 1491,
+        "polygon": 747,
+        "shade": 153
+      }
+    },
+    {
+      "revision": "2dcda32bcf68419a97df476271b07537",
+      "revisions": 2416,
+      "layers": 30,
+      "adjustment_layers": 0,
+      "change": {
+        "pixels_16": 1648,
+        "percent_16": 0.21,
+        "mean_peak": 0.2
+      },
+      "regions_percent": {},
+      "previous_missing": 0,
+      "added": 0,
+      "marks": 2391,
+      "bytes": 19697664,
+      "marks_by_kind": {
+        "stroke": 1491,
+        "polygon": 747,
+        "shade": 153
+      },
+      "geometry_changed": 37,
+      "changed_bounds": [
+        325,
+        322,
+        490,
+        391
+      ],
+      "changed_pixels": 2447
+    }
+  ]
+}

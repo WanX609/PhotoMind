@@ -1,0 +1,78 @@
+{
+  "paint-klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 320.1,
+    "uncached_input": 27866,
+    "output": 9025,
+    "cache_read": 451565,
+    "images": 6,
+    "method_mentions": []
+  },
+  "anime-klad": {
+    "model": "gpt-6.3-astra",
+    "seconds": 349.8,
+    "uncached_input": 20607,
+    "output": 9296,
+    "cache_read": 368860,
+    "images": 6,
+    "method_mentions": []
+  },
+  "paint-impasto": {
+    "model": "gpt-6.3-astra",
+    "seconds": 309.3,
+    "uncached_input": 15558,
+    "output": 8958,
+    "cache_read": 242265,
+    "images": 6,
+    "method_mentions": [
+      "inside",
+      "ribbon",
+      "shade",
+      "stroke"
+    ]
+  },
+  "anime-impasto": {
+    "model": "gpt-6.3-astra",
+    "seconds": 378.3,
+    "uncached_input": 16220,
+    "output": 9821,
+    "cache_read": 307776,
+    "images": 6,
+    "method_mentions": [
+      "find",
+      "inside",
+      "shade",
+      "stroke",
+      "update"
+    ]
+  },
+  "paint-edit": {
+    "model": "gpt-6.3-astra",
+    "seconds": 72.3,
+    "uncached_input": 7759,
+    "output": 1025,
+    "cache_read": 282895,
+    "images": 3,
+    "method_mentions": [
+      "find",
+      "inspect",
+      "push",
+      "transform",
+      "update"
+    ]
+  },
+  "anime-edit": {
+    "model": "gpt-6.3-astra",
+    "seconds": 87.6,
+    "uncached_input": 5986,
+    "output": 1082,
+    "cache_read": 302911,
+    "images": 2,
+    "method_mentions": [
+      "find",
+      "inspect",
+      "push",
+      "transform"
+    ]
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "zh-a": {
+    "layers": 2,
+    "history": 292,
+    "ops": 290,
+    "sha256": "562df351d8a91a51d1b24601755529eec66ef2a4686e1a6db2b70b24e9013ff2",
+    "plan": {
+      "shop": [
+        158,
+        141
+      ],
+      "bike": [
+        71,
+        204
+      ],
+      "road": [
+        362,
+        175
+      ]
+    }
+  },
+  "en-a": {
+    "layers": 2,
+    "history": 172,
+    "ops": 170,
+    "sha256": "6886ad0315021c6cbb8cf4cba0336019a8884a509bd260dbefe994499888d58d",
+    "plan": {
+      "shop": [
+        155,
+        139
+      ],
+      "bike": [
+        91,
+        201
+      ],
+      "road": [
+        383,
+        157
+      ]
+    }
+  },
+  "zh-b": {
+    "layers": 2,
+    "history": 493,
+    "ops": 491,
+    "sha256": "fd5a97fb8aab8653f31528244ffad3d0974fa287900adf389a4275680a965a4a",
+    "plan": {
+      "shop": [
+        304,
+        137
+      ],
+      "bike": [
+        413,
+        213
+      ],
+      "road": [
+        130,
+        171
+      ]
+    }
+  },
+  "en-b": {
+    "layers": 1,
+    "history": 152,
+    "ops": 151,
+    "sha256": "53ec3c65d65a786b0b6c483897b23d8230f14825311f93588c120241470f5c8b",
+    "plan": {
+      "shop": [
+        164,
+        130
+      ],
+      "bike": [
+        66,
+        213
+      ],
+      "road": [
+        386,
+        156
+      ]
+    }
+  },
+  "zh-direct-a": {
+    "layers": 2,
+    "history": 362,
+    "ops": 360,
+    "sha256": "742b1b40fae8938fbbf0d5e143590bbb64f500977a8835f7761c2144c49732d6"
+  },
+  "en-direct-a": {
+    "layers": 2,
+    "history": 104,
+    "ops": 102,
+    "sha256": "2f685b5efdb802583110f0672fb31d26bb7a3695f05bfd02a66720b335eee9c3"
+  },
+  "zh-direct-b": {
+    "layers": 2,
+    "history": 481,
+    "ops": 479,
+    "sha256": "d96b17a672c5d1d9146dc44c84140a0f42c90267092f6f8e8c3d9a50a49ae363"
+  },
+  "en-direct-b": {
+    "layers": 1,
+    "history": 79,
+    "ops": 78,
+    "sha256": "d7b208f1a6a65ac058c8d81e99d26bcaf948b8b80dfa72dcdfc7c784435bcec4"
+  }
+}

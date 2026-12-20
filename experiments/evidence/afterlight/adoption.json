@@ -1,0 +1,133 @@
+[
+  {
+    "round": 1,
+    "shades": 2,
+    "linear": 1,
+    "radial": 1,
+    "selected": 0,
+    "grain": 0,
+    "added": 2,
+    "removed": 0,
+    "changed_palette": 0,
+    "without_shading": {
+      "pixels_16": 152474,
+      "percent_16": 36.65,
+      "mean_peak": 27.12
+    },
+    "script_methods": [
+      "activate",
+      "layer_id",
+      "shade"
+    ]
+  },
+  {
+    "round": 2,
+    "shades": 16,
+    "linear": 14,
+    "radial": 2,
+    "selected": 14,
+    "grain": 11,
+    "added": 14,
+    "removed": 0,
+    "changed_palette": 0,
+    "without_shading": {
+      "pixels_16": 243111,
+      "percent_16": 58.44,
+      "mean_peak": 40.8
+    },
+    "script_methods": [
+      "activate",
+      "layer_id",
+      "shade"
+    ]
+  },
+  {
+    "round": 3,
+    "shades": 23,
+    "linear": 19,
+    "radial": 4,
+    "selected": 20,
+    "grain": 12,
+    "added": 7,
+    "removed": 0,
+    "changed_palette": 0,
+    "without_shading": {
+      "pixels_16": 292027,
+      "percent_16": 70.2,
+      "mean_peak": 44.43
+    },
+    "script_methods": [
+      "broken_stroke",
+      "layer_id",
+      "shade"
+    ]
+  },
+  {
+    "round": 4,
+    "shades": 29,
+    "linear": 24,
+    "radial": 5,
+    "selected": 25,
+    "grain": 14,
+    "added": 6,
+    "removed": 0,
+    "changed_palette": 0,
+    "without_shading": {
+      "pixels_16": 295552,
+      "percent_16": 71.05,
+      "mean_peak": 44.85
+    },
+    "script_methods": [
+      "broken_stroke",
+      "layer_id",
+      "shade"
+    ],
+    "softened": 5,
+    "smooth_delta": {
+      "pixels_16": 1143,
+      "percent_16": 0.27,
+      "mean_peak": 1.27
+    }
+  },
+  {
+    "round": 5,
+    "shades": 22,
+    "linear": 17,
+    "radial": 5,
+    "selected": 18,
+    "grain": 7,
+    "added": 4,
+    "removed": 11,
+    "changed_palette": 0,
+    "without_shading": {
+      "pixels_16": 292787,
+      "percent_16": 70.38,
+      "mean_peak": 41.23
+    },
+    "script_methods": [
+      "layer_id",
+      "shade"
+    ]
+  },
+  {
+    "round": 6,
+    "shades": 25,
+    "linear": 18,
+    "radial": 7,
+    "selected": 20,
+    "grain": 7,
+    "added": 3,
+    "removed": 0,
+    "changed_palette": 2,
+    "without_shading": {
+      "pixels_16": 303620,
+      "percent_16": 72.99,
+      "mean_peak": 40.56
+    },
+    "script_methods": [
+      "layer_id",
+      "recolor",
+      "shade"
+    ]
+  }
+]

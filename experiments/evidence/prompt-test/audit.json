@@ -1,0 +1,86 @@
+{
+  "beacon-ia": {
+    "layers": 9,
+    "revisions": 2015,
+    "strokes": 6820,
+    "other": 142,
+    "rgba_sha256": "0581ac636fe09d3083acae53355c202ec5a0b5c6ab86243f340b9fc18c6b63b7",
+    "display_sha256": "0581ac636fe09d3083acae53355c202ec5a0b5c6ab86243f340b9fc18c6b63b7",
+    "input_sha256": "f4ca49a9f115bfbdf0b164b52f4c26ea79c7b0acbc5c9c0129abf3a89a0262a2",
+    "changed_pixels": 268801
+  },
+  "beacon-ib": {
+    "layers": 10,
+    "revisions": 29,
+    "strokes": 8150,
+    "other": 24,
+    "rgba_sha256": "228d9f2982c085d3fa5152622d5a3966fe298b58335331d58098abb9dab85316",
+    "display_sha256": "228d9f2982c085d3fa5152622d5a3966fe298b58335331d58098abb9dab85316",
+    "input_sha256": "f4ca49a9f115bfbdf0b164b52f4c26ea79c7b0acbc5c9c0129abf3a89a0262a2",
+    "changed_pixels": 484858
+  },
+  "beacon-ka": {
+    "layers": 3,
+    "strokes": 30618,
+    "fills": 0,
+    "vector_nodes": 0,
+    "artist_output": "render",
+    "rgba_sha256": "2693fee77543676ece6c4a2d97b726cce74a028b75b7809eaf423d4768418854",
+    "display_sha256": "3f8816b7bf34cb9b04b28b9f3115ac3ba0cd56ad8051f824e35cab0f29805bb5",
+    "input_sha256": "3871e2769dd46cb7d4b0d431e7323a5f97102693bd51d7da3a2acdb18613fb7a",
+    "changed_pixels": 492569
+  },
+  "beacon-kb": {
+    "layers": 2,
+    "strokes": 68226,
+    "fills": 0,
+    "vector_nodes": 0,
+    "artist_output": "render",
+    "rgba_sha256": "44f4d740ce069bf085ce18e9f9263d47ae1da8162dcde46c89ba8917f272e0cc",
+    "display_sha256": "539eae276eb9a428c62c58c4421a3858ec4baa2d473f38a1e182cb69b87b7a3f",
+    "input_sha256": "3871e2769dd46cb7d4b0d431e7323a5f97102693bd51d7da3a2acdb18613fb7a",
+    "changed_pixels": 491397
+  },
+  "still-ia": {
+    "layers": 6,
+    "revisions": 7,
+    "strokes": 10427,
+    "other": 82,
+    "rgba_sha256": "a891c22c376bfd14a5ba4cae591a146e321b27f7930a9e64b79785cfff750d08",
+    "display_sha256": "a891c22c376bfd14a5ba4cae591a146e321b27f7930a9e64b79785cfff750d08",
+    "input_sha256": "4a97c9da798cd3c0bcdd726401a563d62a04d1f76587554d5fa6d72bb9baac97",
+    "changed_pixels": 495132
+  },
+  "still-ib": {
+    "layers": 7,
+    "revisions": 21,
+    "strokes": 8997,
+    "other": 82,
+    "rgba_sha256": "cdc812e48dfe8ef5eda207dd131a5a70e5da2e79f025a3549956fc6f8a70ca56",
+    "display_sha256": "cdc812e48dfe8ef5eda207dd131a5a70e5da2e79f025a3549956fc6f8a70ca56",
+    "input_sha256": "4a97c9da798cd3c0bcdd726401a563d62a04d1f76587554d5fa6d72bb9baac97",
+    "changed_pixels": 493379
+  },
+  "still-ka": {
+    "layers": 2,
+    "strokes": 17917,
+    "fills": 0,
+    "vector_nodes": 0,
+    "artist_output": "export --background",
+    "rgba_sha256": "210952c1964e036f9f8377a7f2d6830b069e8cdc712d774120436bd7ebb07434",
+    "display_sha256": "210952c1964e036f9f8377a7f2d6830b069e8cdc712d774120436bd7ebb07434",
+    "input_sha256": "56aa8ce1b9bc2b733e8e8f0c75c16aaaa3e0b6110c00f7fd2e4b3fa65c0a41c2",
+    "changed_pixels": 493073
+  },
+  "still-kb": {
+    "layers": 2,
+    "strokes": 28042,
+    "fills": 0,
+    "vector_nodes": 0,
+    "artist_output": "render",
+    "rgba_sha256": "980d32a9ee1d693c52d136ad5815ac10aeb4e0cae8a7f367ab60d85d35ecd91d",
+    "display_sha256": "1fec19f88deb347a32b2b95d9ddcdc8183a47e73a4ae3222215ce19aa25f555d",
+    "input_sha256": "56aa8ce1b9bc2b733e8e8f0c75c16aaaa3e0b6110c00f7fd2e4b3fa65c0a41c2",
+    "changed_pixels": 490725
+  }
+}

@@ -1,0 +1,288 @@
+import sqlite3
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+from impasto import Brush, Canvas, ConflictError, storage
+
+
+def test_real_reopen_at_undo_and_restore(tmp_path):
+    p = tmp_path / "樹冠.impasto"
+    c = Canvas(180, 136)
+    c.fill("#b7ccd1")
+    g = c.group("Tree")
+    layer = c.layer("Leaves", parent=g)
+    rng = np.random.default_rng(882)
+    path = rng.uniform((0, 0), (160, 132), (3000, 1, 2))
+    with c.batch("Crown") as old:
+        c.strokes(path, colors="green", sizes=6, brush="scatter", seed=31)
+    high = c.stroke([(28, 20)], "yellow", 22)
+    c.stroke([(52, 40)], "white", 7)
+    a = c.read(linear=True)
+    v1 = c.version
+    with c.batch("Crown", replace=old.id, request_id="replace") as new:
+        c.strokes(path[:2000], colors="#c75a2e", sizes=8)
+    b = c.read(linear=True)
+    v2 = c.version
+    c.undo()
+    c.save(p)
+    del c
+    d = Canvas.open(p)
+    assert d.version == v1 and len(d.operations()) == 3002
+    assert d.inspect(high)["layer"] == layer
+    np.testing.assert_array_equal(a, d.read(linear=True))
+    assert d.redo() == v2 and len(d.operations()) == 2002
+    np.testing.assert_array_equal(b, d.read(linear=True))
+    with d.batch("Crown", replace=old.id, request_id="replace") as retry:
+        d.strokes(path[:2000], colors="#c75a2e", sizes=8)
+    assert retry.replayed and retry.id == new.id
+    d.restore(v1)
+    d.save(p)
+    e = Canvas.open(p)
+    np.testing.assert_array_equal(e.read(linear=True), a)
+    np.testing.assert_array_equal(e.read(revision=v2, linear=True), b)
+    assert e.undo() == v2
+    e.update(high, color="blue")
+    assert e.inspect(high)["color"] == (0, 0, 255, 255)
+
+
+def test_round_trip_assets_and_fresh_process(tmp_path):
+    file = tmp_path / "sample.impasto"
+    tip = np.arange(64, dtype="u1").reshape(8, 8) * 4
+    c = Canvas(192, 100)
+    c.gradient((0, 5), (168, 63), "#efdcc7", "#565559")
+    c.layer("Sample", mask=np.full((100, 192), 210, "u1"))
+    with c.selection((5, 5, 158, 95)):
+        k = c.stroke(
+            [(10, 10), (80, 30), (150, 70)], "coral", 37, brush=Brush.from_tip(tip), seed=35
+        )
+        c.stroke([(5, 6), (170, 22)], "brown", 13, brush="oil")
+    c.tag("stroke", [k])
+    c.write(np.full((3, 8, 4), 153, "u1"), (10, 80))
+    c.polygon([(83, 15), (125, 23), (57, 58)], "teal")
+    c.filter("saturation", 0.9)
+    c.save(file)
+    py = "from impasto import Canvas; import sys,hashlib; c=Canvas.open(sys.argv[1]); print(hashlib.sha256(c.read().tobytes()).hexdigest())"
+    import hashlib
+
+    assert (
+        subprocess.check_output([sys.executable, "-c", py, str(file)], text=True).strip()
+        == hashlib.sha256(c.read().tobytes()).hexdigest()
+    )
+    d = Canvas.open(file)
+    assert d.tags() == {"stroke": (k,)}
+    assert d.inspect(k)["brush"].tip == tip.tobytes()
+    with sqlite3.connect(file) as db:
+        assert db.execute("select count(*) from objects where kind='asset'").fetchone() == (3,)
+        db.execute("DELETE FROM objects WHERE kind='brush'")
+    with pytest.raises(ValueError, match="missing brush"):
+        Canvas.open(file)
+
+
+def test_atomic_failure_rolls_back_autosave(tmp_path, monkeypatch):
+    file = tmp_path / "safe.impasto"
+    c = Canvas(96, 64)
+    c.fill("red")
+    c.autosave(file)
+    old = c.summary()
+
+    def fail(*_):
+        raise sqlite3.OperationalError("injected full disk")
+
+    monkeypatch.setattr(storage, "_publish", fail)
+    with pytest.raises(sqlite3.OperationalError):
+        c.fill("blue")
+    assert c.summary() == old
+    assert Canvas.open(file).summary() == old
+    with pytest.raises(sqlite3.OperationalError):
+        c.undo()
+    assert c.summary() == old
+
+
+def test_crash_during_real_sqlite_transaction(tmp_path):
+    file = tmp_path / "crash.impasto"
+    c = Canvas(740, 740)
+    c.fill("#f59547")
+    c.save(file)
+    script = """
+import sys, os
+from impasto import Canvas, storage
+import numpy as np
+c=Canvas.open(sys.argv[1])
+c.write(np.random.default_rng(30).integers(0,256,(740,740,4),dtype='u1'))
+old=storage._publish
+def stop(*args):
+    old(*args)
+    os._exit(71)
+storage._publish=stop
+c.save(sys.argv[1])
+"""
+    result = subprocess.run([sys.executable, "-c", script, str(file)], timeout=30, check=False)
+    assert result.returncode == 71
+    d = Canvas.open(file)
+    assert d.version == c.version
+    np.testing.assert_array_equal(d.read(), c.read())
+    d.fill("white")
+    d.save(file)
+    assert Canvas.open(file).sample(20, 30) == (255, 255, 255, 255)
+
+
+def test_stale_writer_and_foreign_file(tmp_path):
+    p = tmp_path / "canvas.impasto"
+    c = Canvas(64, 64)
+    p.write_bytes(b"not a project")
+    with pytest.raises(ConflictError):
+        c.save(p)
+    assert p.read_bytes() == b"not a project"
+    path = tmp_path / "original.impasto"
+    c.save(path)
+    d = Canvas.open(path)
+    c.fill("blue")
+    c.save(path)
+    d.fill("green")
+    with pytest.raises(ConflictError):
+        d.save(path)
+    assert Canvas.open(path).sample(0, 0) == (0, 0, 255, 255)
+
+
+def test_content_addressed_page_reuse(tmp_path):
+    p = tmp_path / "pages.impasto"
+    c = Canvas(80, 80)
+    with c.batch():
+        ids = c.strokes(np.zeros((1024, 1, 2)))
+    c.save(p)
+    c.update(ids[420], color="yellow")
+    c.save(p)
+    with sqlite3.connect(p) as db:
+        assert db.execute("select count(*) from objects where kind='page'").fetchone() == (9,)
+        assert db.execute("pragma integrity_check").fetchone() == ("ok",)
+    assert Canvas.open(p).inspect(ids[420])["color"] == (255, 255, 0, 255)
+
+
+def test_new_file_inherits_from_destination_and_cleans_staging(tmp_path, monkeypatch):
+    c = Canvas(40, 32)
+    c.fill("teal")
+    target = tmp_path / "测试画稿.impasto"
+    original = storage._persist
+    writes = []
+
+    def record(doc, path, token, *, created):
+        writes.append((path, created))
+        return original(doc, path, token, created=created)
+
+    monkeypatch.setattr(storage, "_persist", record)
+    c.save(target)
+    c.fill("white")
+    c.save(target)
+    (temp, first), (direct, second) = writes
+    assert first and not second
+    assert temp.parent == target.parent and temp != target
+    assert direct == target and list(tmp_path.iterdir()) == [target]
+
+
+def test_initial_publish_is_atomic_and_respects_other_creators(tmp_path, monkeypatch):
+    c = Canvas(81, 126)
+    c.fill("orange")
+    path = tmp_path / "race.impasto"
+    publish = storage._publish
+
+    def race(db, doc, token, orders):
+        publish(db, doc, token, orders)
+        assert not path.exists()
+        path.write_bytes(b"reserved by another creator")
+
+    monkeypatch.setattr(storage, "_publish", race)
+    with pytest.raises(ConflictError):
+        c.save(path)
+    assert path.read_bytes() == b"reserved by another creator"
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_process_exit_during_first_save_leaves_no_empty_target(tmp_path):
+    path = tmp_path / "new.impasto"
+    script = """
+import sys, os
+from impasto import Canvas, storage
+c=Canvas(160,100)
+c.fill("orange")
+storage._publish=lambda *a: os._exit(72)
+c.save(sys.argv[1])
+"""
+    result = subprocess.run([sys.executable, "-c", script, str(path)], timeout=30, check=False)
+    assert result.returncode == 72 and not path.exists()
+    c = Canvas(80, 80)
+    c.fill("red")
+    c.save(path)
+    assert Canvas.open(path).sample(1, 1) == (255, 0, 0, 255)
+
+
+def test_cross_file_page_reuse_and_partial_failure(tmp_path, monkeypatch):
+    c = Canvas(320, 120)
+    c.fill("coral")
+    with c.batch("scatter"):
+        ids = c.strokes(np.random.default_rng(32).uniform(0, 100, (1025, 1, 2)), brush="pencil")
+    first, second = tmp_path / "first.impasto", tmp_path / "second.impasto"
+    c.save(first)
+    version = c.version
+    c = Canvas.open(first)
+    old = c.read()
+    c.update(ids[-2:], color="orange", size=18)
+    with monkeypatch.context() as patch:
+
+        def fail(*_):
+            raise sqlite3.OperationalError("failed publication")
+
+        patch.setattr(storage, "_publish", fail)
+        with pytest.raises(sqlite3.OperationalError):
+            c.save(second)
+    assert not second.exists()
+    c.save(second)
+    d = Canvas.open(second)
+    np.testing.assert_array_equal(d.read(), c.read())
+    np.testing.assert_array_equal(d.read(revision=version), old)
+    assert Canvas.open(first).version == version
+    c.save(first)
+    np.testing.assert_array_equal(Canvas.open(first).read(), c.read())
+
+
+def test_action_clock_round_trip_branch_trial_and_batch(tmp_path, monkeypatch):
+    from impasto import document
+
+    doc = Canvas(120, 80)
+    dest = tmp_path / "times.impasto"
+    stamps = iter([1000, 1200, 7200, 8000, 9000, 9100, 9300])
+    monkeypatch.setattr(
+        document, "time", type("Clock", (), {"time_ns": lambda: next(stamps) * 1000})
+    )
+    with doc.edit():
+        doc.stroke([(2, 5)], "red")
+        doc.layer("points")
+        doc.strokes([[(8, 2)], [(9, 15)]], "green")
+        doc.stroke([(4, 7)], "blue")
+    first = doc.version
+    assert list(doc.stroke_times()) == [1000, 1200, 1200, 7200]
+    with pytest.raises(RuntimeError), doc.edit():
+        doc.fill("blue")
+        raise RuntimeError()
+    draft = doc.draft()
+    draft.fill("blue")
+    doc.accept(draft)
+    assert list(doc.stroke_times()) == [9000]
+    doc.save(dest)
+    with doc.batch("rain", request_id="same"):
+        doc.stroke([(8, 10)])
+    with doc.batch("rain", request_id="same"):
+        doc.stroke([(8, 10)])
+    doc.save(dest)
+    c = Canvas.open(dest)
+    assert list(c.stroke_times()) == [9100]
+    assert list(c.stroke_times(first)) == [1000, 1200, 1200, 7200]
+    c.undo()
+    assert list(c.stroke_times()) == [9000]
+    c.redo()
+    assert list(c.stroke_times()) == [9100]
+    with sqlite3.connect(dest) as db:
+        db.execute("UPDATE objects SET data=zeroblob(1) WHERE kind='clock'")
+    with pytest.raises(ValueError, match="corrupt clock"):
+        Canvas.open(dest)

@@ -1,0 +1,233 @@
+{
+  "canal-klad-edit": {
+    "active_seconds": 216.6,
+    "cache_read": 855604,
+    "calls": 23,
+    "images": 5,
+    "model": "gpt-6.3-astra",
+    "output": 4609,
+    "tracebacks": 1,
+    "truncated_outputs": 3,
+    "uncached_input": 22350
+  },
+  "canal-klad-paint": {
+    "active_seconds": 201.6,
+    "cache_read": 391207,
+    "calls": 12,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 4711,
+    "tracebacks": 0,
+    "truncated_outputs": 1,
+    "uncached_input": 13897
+  },
+  "canal-new-edit": {
+    "active_seconds": 155.4,
+    "cache_read": 481482,
+    "calls": 14,
+    "images": 4,
+    "model": "gpt-6.3-astra",
+    "output": 3070,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 15742
+  },
+  "canal-new-paint": {
+    "active_seconds": 184.5,
+    "cache_read": 367526,
+    "calls": 12,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 4462,
+    "tracebacks": 1,
+    "truncated_outputs": 0,
+    "uncached_input": 11250
+  },
+  "canal-old-edit": {
+    "active_seconds": 156.8,
+    "cache_read": 559571,
+    "calls": 17,
+    "images": 4,
+    "model": "gpt-6.3-astra",
+    "output": 3091,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 15411
+  },
+  "canal-old-paint": {
+    "active_seconds": 152.4,
+    "cache_read": 264665,
+    "calls": 9,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 4156,
+    "tracebacks": 1,
+    "truncated_outputs": 0,
+    "uncached_input": 10027
+  },
+  "canal-same-edit": {
+    "active_seconds": 133.5,
+    "cache_read": 408697,
+    "calls": 13,
+    "images": 5,
+    "model": "gpt-6.3-astra",
+    "output": 2744,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 12900
+  },
+  "glass-klad-edit": {
+    "active_seconds": 154.3,
+    "cache_read": 576686,
+    "calls": 17,
+    "images": 4,
+    "model": "gpt-6.3-astra",
+    "output": 3265,
+    "tracebacks": 1,
+    "truncated_outputs": 1,
+    "uncached_input": 15445
+  },
+  "glass-klad-paint": {
+    "active_seconds": 164.5,
+    "cache_read": 292729,
+    "calls": 9,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 4205,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 13276
+  },
+  "glass-new-edit": {
+    "active_seconds": 201.6,
+    "cache_read": 466737,
+    "calls": 15,
+    "images": 4,
+    "model": "gpt-6.3-astra",
+    "output": 2777,
+    "tracebacks": 1,
+    "truncated_outputs": 0,
+    "uncached_input": 13744
+  },
+  "glass-new-paint": {
+    "active_seconds": 195.7,
+    "cache_read": 375047,
+    "calls": 12,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 4454,
+    "tracebacks": 3,
+    "truncated_outputs": 0,
+    "uncached_input": 12166
+  },
+  "glass-old-edit": {
+    "active_seconds": 171.4,
+    "cache_read": 704774,
+    "calls": 20,
+    "images": 5,
+    "model": "gpt-6.3-astra",
+    "output": 3357,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 16392
+  },
+  "glass-old-paint": {
+    "active_seconds": 127.4,
+    "cache_read": 209756,
+    "calls": 7,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 3789,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 9217
+  },
+  "glass-same-edit": {
+    "active_seconds": 189.5,
+    "cache_read": 642066,
+    "calls": 19,
+    "images": 5,
+    "model": "gpt-6.3-astra",
+    "output": 2961,
+    "tracebacks": 2,
+    "truncated_outputs": 0,
+    "uncached_input": 14859
+  },
+  "train-klad-edit": {
+    "active_seconds": 242.6,
+    "cache_read": 849522,
+    "calls": 25,
+    "images": 10,
+    "model": "gpt-6.3-astra",
+    "output": 4405,
+    "tracebacks": 0,
+    "truncated_outputs": 3,
+    "uncached_input": 19644
+  },
+  "train-klad-paint": {
+    "active_seconds": 138.2,
+    "cache_read": 200206,
+    "calls": 6,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 4016,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 11896
+  },
+  "train-new-edit": {
+    "active_seconds": 138.0,
+    "cache_read": 457528,
+    "calls": 13,
+    "images": 5,
+    "model": "gpt-6.3-astra",
+    "output": 2516,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 15978
+  },
+  "train-new-paint": {
+    "active_seconds": 156.4,
+    "cache_read": 299705,
+    "calls": 10,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 3978,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 9740
+  },
+  "train-old-edit": {
+    "active_seconds": 172.2,
+    "cache_read": 585381,
+    "calls": 17,
+    "images": 7,
+    "model": "gpt-6.3-astra",
+    "output": 2743,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 16949
+  },
+  "train-old-paint": {
+    "active_seconds": 138.0,
+    "cache_read": 159920,
+    "calls": 6,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 3891,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 32429
+  },
+  "train-same-edit": {
+    "active_seconds": 226.3,
+    "cache_read": 836764,
+    "calls": 23,
+    "images": 5,
+    "model": "gpt-6.3-astra",
+    "output": 3717,
+    "tracebacks": 2,
+    "truncated_outputs": 0,
+    "uncached_input": 20181
+  }
+}

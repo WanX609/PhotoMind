@@ -1,0 +1,732 @@
+"""Impasto v1: append-only revision graph and content-addressed pages in SQLite.
+
+Only explicit data types are decoded. There is no pickle, code execution, external path
+resolution or dependency on Python generators in the file format.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import struct
+import sys
+import zlib
+from contextlib import closing
+from dataclasses import fields
+from hashlib import sha256
+from pathlib import Path
+
+from ._native import ENGINE_VERSION, Surface
+from .brush import MODES, Brush
+from .document import ConflictError, check_ppi
+from .model import HEADER, POINT, STAMP, Block, Layer, Op, Page, Revision, State, uid
+
+APP_ID = 0x494D5031
+FORMAT = 1
+LAYER_ATTRS = tuple(f.name for f in fields(Layer) if f.name not in ("mask", "blocks"))
+MAX_BYTES = 540_000_000
+
+
+def _json(data):
+    return json.dumps(
+        data, ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True
+    ).encode("utf-8")
+
+
+def _freeze(v):
+    if isinstance(v, list):
+        return tuple(map(_freeze, v)) if v else ()
+    return v
+
+
+def _hash(kind, data):
+    h = sha256(kind.encode())
+    h.update(data)
+    return h.hexdigest()
+
+
+def _packed_hash(key, data):
+    # A Save As can change the encoding. Bind compressed bytes to their raw digest.
+    return key, sha256(data).digest()
+
+
+def _packed(db, key, kind):
+    row = db.execute("SELECT data FROM objects WHERE digest=? AND kind=?", (key, kind)).fetchone()
+    if row is None:
+        raise ValueError(f"missing {kind} resource {key}")
+    return row[0]
+
+
+def _unpack(packed, key, kind):
+    z = zlib.decompressobj()
+    payload = z.decompress(packed, MAX_BYTES)
+    if not z.eof or z.unused_data or _hash(kind, payload) != key:
+        raise ValueError(f"corrupt {kind} resource {key}")
+    return payload
+
+
+def _read_blob(db, key, kind):
+    return _unpack(_packed(db, key, kind), key, kind)
+
+
+def _resources(entries):
+    """Record the stored keys, including those of brushes from older encoders."""
+    refs = set()
+    for _, _, _, _, _, brush, selection, asset, _, *_ in entries:
+        if brush:
+            refs.add(("brush", brush))
+        if selection is not None:
+            refs.add(("asset", selection))
+        if asset is not None:
+            refs.add(("asset", asset))
+    return tuple(sorted(refs))
+
+
+class _Writer:
+    def __init__(self, db):
+        self.db = db
+        self.known = set()
+        self.identities = {}
+
+    def put(self, kind, data, *, page=None):
+        key = _hash(kind, data)
+        if key not in self.known:
+            if not self.db.execute("SELECT 1 FROM objects WHERE digest=?", (key,)).fetchone():
+                packed = zlib.compress(data, 3)
+                self.db.execute("INSERT INTO objects VALUES (?,?,?)", (key, kind, packed))
+                if page is not None and len(data) < MAX_BYTES:
+                    page.packed_hash = _packed_hash(key, packed)
+            self.known.add(key)
+        return key
+
+    def ref(self, kind, source, encode):
+        if source is None:
+            return None
+        idx = (kind, id(source))
+        if idx not in self.identities:
+            self.identities[idx] = self.put(kind, encode(source))
+        return self.identities[idx]
+
+    def asset(self, value):
+        return self.ref("asset", value, bytes)
+
+    def page(self, page):
+        # Check this particular database. Save As may be writing to a different file.
+        key = page.digest
+        if key and (
+            key in self.known
+            or self.db.execute(
+                "SELECT 1 FROM objects WHERE digest=? AND kind='page'", (key,)
+            ).fetchone()
+        ):
+            self.known.add(key)
+            return key
+        # Variable metadata is inspectable JSON. Stroke samples are raw little-endian floats.
+        raw = bytearray()
+        entries = []
+        for op in page.ops:
+            brush = self.ref("brush", op.brush, Brush.pack)
+            asset = self.asset(op.data) if op.kind == "raster" else None
+            n = 0 if asset else len(op.data)
+            entries.append(
+                [
+                    op.id,
+                    op.kind,
+                    op.bbox,
+                    op.args,
+                    op.lock,
+                    brush,
+                    self.asset(op.selection),
+                    asset,
+                    n,
+                ]
+            )
+            if op.frame:
+                entries[-1].append(op.frame)
+            if n:
+                raw.extend(op.data)
+        head = _json(entries)
+        page.digest = self.put("page", struct.pack("<I", len(head)) + head + raw, page=page)
+        page.resources = _resources(entries)
+        return page.digest
+
+    def encode_block(self, block):
+        pages = [self.page(page) for page in block.pages]
+        return _json([block.id, block.name, block.modified, pages])
+
+    def state(self, state, original):
+        layers = []
+        for n in state.nodes.values():
+            node = {k: getattr(n, k) for k in LAYER_ATTRS}
+            if n.adjustment is None:
+                node.pop("adjustment")
+            node["mask"] = self.asset(n.mask)
+            node["blocks"] = [self.ref("block", block, self.encode_block) for block in n.blocks]
+            layers.append(self.put("layer", _json(node)))
+        record = [state.roots, layers, state.active, state.tags]
+        if state.size != original or state.ppi != 72:
+            record.append([*state.size, state.ppi])
+        return self.put("state", _json(record))
+
+
+class ReadCache:
+    """One resident client's verified immutable objects. Never holds a DB handle or cursor."""
+
+    def __init__(self, budget=96 * 1024**2, *, shared=0):
+        self.budget = budget
+        self.shared = shared
+        self.check = None
+        self.identity = None
+        self.objects = {}
+        self.layers = {}
+
+    def bind(self, identity):
+        if self.identity != identity:
+            self.identity = identity
+            self.objects = {}
+            self.layers = {}
+
+    def finish(self, doc, reader):
+        # Promote only a completely verified graph. Keep decoded pages and rendered
+        # layers together or neither, so layer keys cannot pin an oversized project.
+        self.objects = reader.verified or {}
+        if not self.objects:
+            self.layers = {}
+            return
+        renderer = doc._renderer
+        # Large paintings may borrow unused tile space for verified pages.
+        # The two pools together never retain more than their old total.
+        borrowed = max(0, self.shared - reader.remaining)
+        renderer.budget = max(0, renderer.budget - borrowed)
+        cache = renderer.cache
+        for key, entry in self.layers.items():
+            layer = key[0] if isinstance(key, tuple) else key
+            if layer in doc._state.nodes:
+                cache[key] = entry
+        while cache and renderer.cached_bytes > renderer.budget:
+            cache.popitem(last=False)
+        self.layers = cache
+
+
+class _Reader:
+    def __init__(self, db, size, reuse=None, resident=None):
+        self.db = db
+        self.size = self.original = size
+        self.extents = set()
+        self.frames = {}
+        self.cache = {}
+        self.check = resident.check if resident else None
+        self.prior = resident.objects if resident else {}
+        self.remaining = resident.budget if resident else 0
+        self.verified = {} if self.remaining else None
+        if reuse is not None and reuse.size == size and resident is None:
+            # A saved trial usually shares most pages with the canvas. Borrow these
+            # objects only for this read; the canvas owns them, not the MCP cache.
+            self.prior = {
+                ("page", page.digest): (page.packed_hash, page, 0)
+                for layer in reuse._state.nodes.values()
+                for block in layer.blocks
+                for page in block.pages
+                if page.digest and page.resources is not None
+            }
+
+    def get(self, kind, key, decode):
+        idx = kind, key
+        # A mask must validate against each revision's own extent. Keep the
+        # underlying byte assets shared when identical blocks span sizes.
+        cache_key = idx if kind in ("asset", "brush") else (kind, key, self.size)
+        if cache_key not in self.cache:
+            if self.check and kind == "page":
+                self.check()
+            if kind == "page" or (self.verified is not None and kind in ("brush", "asset")):
+                self.cache[cache_key] = self._verified(idx, decode)
+            else:
+                self.cache[cache_key] = decode(_read_blob(self.db, key, kind))
+        return self.cache[cache_key]
+
+    def _verified(self, idx, decode):
+        kind, key = idx
+        # Always read this transaction's bytes. A valid manifest, filename, mtime or
+        # revision alone would not detect a damaged page or a changed linked mask.
+        data = _packed(self.db, key, kind)
+        fingerprint = _packed_hash(key, data)
+        entry = self.prior.get(idx)
+        if entry is not None:
+            previous, value, cost = entry
+            if previous != fingerprint:
+                _unpack(data, key, kind)
+            if kind == "page":
+                self._dependencies(value)
+                if any(t == "asset" for t, _ in value.resources) and any(
+                    op.selection is not None
+                    and len(op.selection)
+                    != (op.frame[2] * op.frame[3] if op.frame else self.size[0] * self.size[1])
+                    for op in value.ops
+                ):
+                    raise ValueError("invalid selection size")
+        else:
+            raw = _unpack(data, key, kind)
+            value = decode(raw)
+            # Budget by decoded bytes plus an allowance for Python records and indexes.
+            cost = len(raw) + 512
+            if kind == "page":
+                cost += 640 * len(value.ops)
+        if kind == "page":
+            value.packed_hash = fingerprint
+        if self.verified is not None:
+            self.remaining -= cost
+            if self.remaining < 0:
+                self.verified = None
+            else:
+                self.verified[idx] = fingerprint, value, cost
+        return value
+
+    def _dependencies(self, page):
+        for kind, key in page.resources:
+            self.get(kind, key, Brush.unpack if kind == "brush" else bytes)
+
+    def asset(self, key, expected):
+        if key is None:
+            return None
+        data = self.get("asset", key, bytes)
+        if len(data) != expected:
+            raise ValueError(f"invalid asset size {key}")
+        return data
+
+    def mask(self, key):
+        return self.asset(key, self.size[0] * self.size[1])
+
+    def page(self, data, digest):
+        length = struct.unpack_from("<I", data)[0]
+        start = 4 + length
+        entries = json.loads(data[4:start])
+        result = []
+        # Consecutive marks typically share a brush. Resolve its stored key once per run.
+        previous = brush = None
+        for key, kind, box, args, lock, bkey, sel, asset, n, *extra in entries:
+            frame = None
+            if extra:
+                if (
+                    len(extra) != 1
+                    or len(extra[0]) != 4
+                    or any(type(v) is not int or abs(v) >= 10_000_000 for v in extra[0])
+                ):
+                    raise ValueError("invalid paper frame")
+                frame = tuple(extra[0])
+                if frame[2:] not in self.extents:
+                    Surface(*frame[2:], 128)
+                    self.extents.add(frame[2:])
+                frame = self.frames.setdefault(frame, frame)
+            if bkey != previous:
+                brush = self.get("brush", bkey, Brush.unpack) if bkey else None
+                previous = bkey
+            args = _freeze(args)
+            if not isinstance(n, int) or n < 0 or start + n > len(data):
+                raise ValueError("invalid page length")
+            if kind == "raster":
+                w, h = args[1]
+                payload = self.asset(asset, w * h * 4)
+                if payload is None or n:
+                    raise ValueError("missing raster")
+            elif kind == "stroke":
+                payload = data[start : start + n]
+                if (
+                    not brush
+                    or n < HEADER.size
+                    or HEADER.unpack_from(payload)[0] * POINT.size != n - HEADER.size
+                ):
+                    raise ValueError(f"invalid stroke record {key}")
+            elif kind in ("filter", "polygon", "gradient", "shade") and n == 0:
+                payload = b""
+            else:
+                raise ValueError(f"unknown or invalid operation {kind!r}")
+            start += n
+            mask = self.asset(sel, frame[2] * frame[3]) if frame else self.mask(sel)
+            if mask is not None and kind in ("gradient", "shade"):
+                # Older projects could move a paper-edge mask while retaining
+                # the pre-move bounds. Rebuild the search extent in memory only.
+                x, y, w, h = frame or (0, 0, *self.size)
+                box = (x, y, x + w, y + h)
+            result.append(
+                Op(key, sys.intern(kind), tuple(box), args, payload, brush, lock, mask, frame)
+            )
+        if start != len(data):
+            raise ValueError("trailing page data")
+        page = Page(result, digest)
+        page.resources = _resources(entries)
+        return page
+
+    def block(self, data):
+        key, name, modified, pages = json.loads(data)
+        return Block(
+            tuple(self.get("page", p, lambda data, key=p: self.page(data, key)) for p in pages),
+            key,
+            name,
+            modified,
+        )
+
+    def layer(self, data):
+        node = json.loads(data)
+        node["blocks"] = [self.get("block", key, self.block) for key in node["blocks"]]
+        node["mask"] = self.mask(node["mask"])
+        if node["mode"] not in MODES or not 0 <= node["opacity"] <= 1:
+            raise ValueError("invalid layer metadata")
+        if node.get("adjustment") is not None:
+            kind, amount = node["adjustment"]
+            if (
+                kind not in ("brightness", "saturation", "contrast", "sharpness", "blur")
+                or not 0 <= amount <= (256 if kind == "blur" else 10)
+                or node["children"] is not None
+                or node["blocks"]
+                or node["mode"] != "normal"
+                or node["clip"]
+                or node["alpha_lock"]
+            ):
+                raise ValueError("invalid adjustment layer")
+            node["adjustment"] = (kind, amount)
+        return Layer(**node)
+
+    def state(self, key):
+        roots, layers, active, tags, *extent = json.loads(_read_blob(self.db, key, "state"))
+        if len(extent) > 1:
+            raise ValueError("invalid canvas record")
+        if extent:
+            width, height, ppi = extent[0]
+            self.size = width, height
+        else:
+            self.size, ppi = self.original, 72
+        check_ppi(ppi)
+        if not all(type(n) is int and n > 0 for n in self.size) or len(self.size) != 2:
+            raise ValueError("invalid canvas size")
+        if self.size not in self.extents:
+            Surface(*self.size, 128)
+            self.extents.add(self.size)
+        nodes = {}
+        for k in layers:
+            layer = self.get("layer", k, self.layer)
+            nodes[layer.id] = layer
+        todo = roots.copy()
+        visited = set()
+        while todo:
+            cur = todo.pop()
+            if cur in visited or cur not in nodes:
+                raise ValueError("invalid layer tree")
+            visited.add(cur)
+            todo.extend(nodes[cur].children or [])
+        if (
+            visited != nodes.keys()
+            or active not in nodes
+            or nodes[active].children is not None
+            or nodes[active].adjustment is not None
+        ):
+            raise ValueError("incomplete layer graph")
+        return State(roots, nodes, active, {k: tuple(v) for k, v in tags.items()}, self.size, ppi)
+
+
+def _metadata(db):
+    if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
+        raise ValueError("not a PhotoMind project")
+    if db.execute("PRAGMA user_version").fetchone()[0] != FORMAT:
+        raise ValueError("unsupported project format")
+    row = db.execute("SELECT token,manifest,digest FROM current WHERE id=1").fetchone()
+    if not row or _hash("manifest", row[1]) != row[2]:
+        raise ValueError("missing or corrupt project manifest")
+    meta = json.loads(row[1])
+    if meta["engine"] != ENGINE_VERSION:
+        raise ValueError(f"engine version {meta['engine']} required for exact replay")
+    generation = meta.get("generation", 0)
+    if type(generation) is not int or not 0 <= generation < 2**53:
+        raise ValueError("invalid save generation")
+    return row[0], meta
+
+
+def _initialize(db):
+    db.execute(f"PRAGMA application_id={APP_ID}")
+    db.execute(f"PRAGMA user_version={FORMAT}")
+    db.execute(
+        "CREATE TABLE objects(digest TEXT PRIMARY KEY, kind TEXT NOT NULL, data BLOB NOT NULL)"
+    )
+    db.execute(
+        "CREATE TABLE revisions(id TEXT PRIMARY KEY, record BLOB NOT NULL, digest TEXT NOT NULL)"
+    )
+    db.execute(
+        "CREATE TABLE current(id INTEGER PRIMARY KEY CHECK(id=1), token TEXT, manifest BLOB, digest TEXT)"
+    )
+
+
+def _publish(db, doc, token, indices):
+    payload = _json(
+        {
+            "doc": doc._doc_id,
+            "width": doc.width,
+            "height": doc.height,
+            "tile": doc._renderer.size[2],
+            "engine": ENGINE_VERSION,
+            "head": doc.version,
+            "redo": doc._redo,
+            "count": len(doc._history),
+            **indices,
+            **({"choices": list(doc._choices.items())} if doc._choices else {}),
+            **({"version_names": doc._version_names} if doc._version_names else {}),
+        }
+    )
+    db.execute(
+        "INSERT OR REPLACE INTO current VALUES (1,?,?,?)",
+        (token, payload, _hash("manifest", payload)),
+    )
+
+
+def _persist(doc, path, token, *, created):
+    mode = "rwc" if created else "rw"
+    with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True, timeout=5)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA synchronous=FULL")
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            # Order successful writes to this file, including undo and redo.
+            # A revision or a mark count alone cannot order concurrent senders.
+            generation = 1
+            if created:
+                _initialize(db)
+                orders = {}
+                clocks = {}
+            else:
+                prior, meta = _metadata(db)
+                generation += meta.get("generation", 0)
+                if generation >= 2**53:
+                    raise ValueError("save generation exhausted")
+                orders = meta.get("paint_order", {})
+                clocks = meta.get("stroke_clock", {})
+                if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
+                    raise ConflictError("file changed since open/save. Use a new path or reload.")
+            known = {r[0] for r in db.execute("SELECT id FROM revisions")}
+            writer = _Writer(db)
+            original = next(iter(doc._history.values())).state.size
+            for rev in doc._history.values():
+                if rev.id in known:
+                    continue
+                root = writer.state(rev.state, original)
+                if rev.timing:
+                    clocks[rev.id] = writer.put("clock", rev.timing)
+                if rev.runs:
+                    # Optional, checksummed resources keep the v1 revision and
+                    # state records readable by clients unaware of playback.
+                    orders[rev.id] = writer.put("order", _json(rev.runs))
+                data = _json(
+                    [
+                        rev.id,
+                        rev.parent,
+                        rev.label,
+                        rev.created,
+                        root,
+                        rev.restored_from,
+                        rev.request,
+                        rev.digest,
+                    ]
+                )
+                db.execute(
+                    "INSERT INTO revisions VALUES (?,?,?)",
+                    (rev.id, data, _hash("revision", data)),
+                )
+            indices = {"paint_order": orders, "stroke_clock": clocks, "generation": generation}
+            if original != doc.size:
+                indices["original_size"] = original
+            _publish(db, doc, token, {k: v for k, v in indices.items() if v})
+    return generation
+
+
+def save(doc, path: Path):
+    from .files import EXPORT_FORMATS
+
+    # Avoid putting SQLite under an export extension. Keep old, misnamed documents editable.
+    suffix = path.suffix[1:].lower()
+    path = path.resolve()
+    if suffix in EXPORT_FORMATS and path not in doc._file_versions:
+        raise ValueError(
+            f"save() writes native projects. Use save('art.photomind') and export('final.{suffix}')."
+        )
+    token = uid()
+    if path.exists():
+        if path not in doc._file_versions:
+            raise ConflictError("target exists. Open that project or choose a new path.")
+        generation = _persist(doc, path, token, created=False)
+    else:
+        # A crash before the first SQLite commit must not leave an empty file under the
+        # requested name. Publish a closed file on the same volume, without replacing
+        # a concurrently created document. Later saves use normal SQLite transactions.
+        # Stage directly in the destination directory. On Windows a private temporary
+        # folder would give the renamed project its owner-only ACL, blocking coworkers.
+        staging = path.with_name(f".impasto-{uid()}.tmp")
+        with staging.open("xb"):
+            pass
+        try:
+            generation = _persist(doc, staging, token, created=True)
+            try:
+                if os.name == "nt":
+                    os.rename(staging, path)
+                else:
+                    os.link(staging, path)
+            except FileExistsError as exc:
+                raise ConflictError("another writer created the target file") from exc
+        finally:
+            staging.unlink(missing_ok=True)
+    doc._file_versions[path] = token
+    doc._live_generation = generation
+    return path
+
+
+def _source_version(db, doc, source):
+    db.execute("PRAGMA trusted_schema=OFF")
+    db.execute("PRAGMA query_only=ON")
+    db.execute("BEGIN")
+    token, meta = _metadata(db)
+    if token != doc._file_versions.get(source) or meta["head"] != doc.version:
+        raise ConflictError("原工程已更新，请先同步磁盘版本")
+    return meta
+
+
+def working_copy(doc, source: Path, target: Path):
+    """Copy a saved revision, including every branch and mark, without rerendering it."""
+    doc._idle()
+    with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db:
+        _source_version(db, doc, source)
+        with target.open("xb"):
+            pass
+        try:
+            with closing(sqlite3.connect(target)) as copy:
+                db.backup(copy)
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+
+
+def read_continuation(doc, source: Path, target: Path, **options):
+    """Bind a verified append-only continuation to the original save guard. No writes."""
+    doc._idle()
+    if target.is_symlink() or target.stat().st_nlink != 1:
+        raise ValueError("工作副本需要是独立的原生工程")
+    candidate = load(type(doc), target, reuse=doc, **options)
+    if (
+        doc._doc_id != candidate._doc_id
+        or doc._renderer.size[2] != candidate._renderer.size[2]
+        or next(iter(doc._history.values())).state.size
+        != next(iter(candidate._history.values())).state.size
+        or doc._choices != candidate._choices
+        or any(doc._version_names.get(k) != candidate._version_names.get(k) for k in doc._history)
+    ):
+        raise ConflictError("工作副本已被替换，原工程保持不变")
+    with (
+        closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db,
+        closing(sqlite3.connect(target.as_uri() + "?mode=ro", uri=True)) as copy,
+    ):
+        original = _source_version(db, doc, source)
+        updated = _source_version(copy, candidate, target)
+        indices = [
+            (original.get(k, {}), updated.get(k, {})) for k in ("paint_order", "stroke_clock")
+        ]
+        digests = dict(copy.execute("SELECT id,digest FROM revisions"))
+        for key, digest in db.execute("SELECT id,digest FROM revisions"):
+            if digests.get(key) != digest or any(a.get(key) != b.get(key) for a, b in indices):
+                raise ConflictError("工作副本改写了旧版本，原工程保持不变")
+    if candidate.version == doc.version:
+        return None
+    key = candidate.version
+    while key not in doc._history:
+        key = candidate._history[key].parent
+        if key is None:
+            break
+    if key != doc.version:
+        raise ConflictError("改稿未接续当前版本，已保留独立副本")
+    candidate._file_versions = {source: doc._file_versions[source]}
+    return candidate
+
+
+def load(cls, path, *, reuse=None, resident=None, **kwargs):
+    path = path.resolve(strict=True)
+    # Opening read/write permits SQLite recovery of a hot rollback journal after a crash.
+    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        token, m = _metadata(db)
+        doc = cls(m["width"], m["height"], tile_size=m["tile"], **kwargs)
+        if resident is not None:
+            resident.bind((path, m["doc"], doc._renderer.size))
+        reader = _Reader(db, doc.size, reuse, resident)
+        reader.original = tuple(m.get("original_size", doc.size))
+        doc._history.clear()
+        doc._doc_id = m["doc"]
+        clocks = m.get("stroke_clock", {})
+        if not isinstance(clocks, dict) or not all(isinstance(v, str) for v in clocks.values()):
+            raise ValueError("invalid stroke clock index")
+        orders = m.get("paint_order", {})
+        if not isinstance(orders, dict) or not all(isinstance(k, str) for k in orders.values()):
+            raise ValueError("invalid paint order index")
+        for key, data, digest in db.execute(
+            "SELECT id,record,digest FROM revisions ORDER BY rowid"
+        ):
+            if _hash("revision", data) != digest:
+                raise ValueError("history checksum mismatch")
+            ident, parent, label, stamp, root, origin, request, request_hash = json.loads(data)
+            if key != ident or (parent is not None and parent not in doc._history):
+                raise ValueError("broken history link")
+            state = reader.state(root)
+            runs = ()
+            if key in orders:
+                rows = json.loads(_read_blob(db, orders[key], "order"))
+                if not isinstance(rows, list) or any(
+                    not isinstance(run, list)
+                    or len(run) != 2
+                    or not isinstance(run[0], str)
+                    or type(run[1]) is not int
+                    or run[1] <= 0
+                    for run in rows
+                ):
+                    raise ValueError("invalid paint order")
+                runs = tuple((layer, n) for layer, n in rows)
+            timing = _read_blob(db, clocks[key], "clock") if key in clocks else b""
+            if len(timing) % STAMP.size or any(
+                n == 0 or t <= 0 for n, t in STAMP.iter_unpack(timing)
+            ):
+                raise ValueError("invalid stroke timing")
+            doc._history[key] = Revision(
+                key, parent, label, stamp, state, origin, request, request_hash, runs, timing
+            )
+            if request:
+                doc._requests[request] = key
+        if not clocks.keys() <= doc._history.keys():
+            raise ValueError("clock for unknown revision")
+        if not orders.keys() <= doc._history.keys():
+            raise ValueError("paint order for unknown revision")
+        if len(doc._history) != m["count"] or m["head"] not in doc._history:
+            raise ValueError("incomplete history")
+        names = m.get("version_names", {})
+        if not isinstance(names, dict) or any(
+            key not in doc._history or not text or doc._version_title(text) != text
+            for key, text in names.items()
+        ):
+            raise ValueError("invalid version names")
+        doc._version_names = names
+        if "choices" in m:
+            from .trials import load_choices
+
+            doc._choices = load_choices(m["choices"], doc._history)
+        doc._head = m["head"]
+        if (
+            doc._history[doc._head].state.size != doc.size
+            or next(iter(doc._history.values())).state.size != reader.original
+        ):
+            raise ValueError("inconsistent canvas size")
+        doc._state = doc._history[doc._head].state
+        doc._redo = m["redo"]
+        prev = doc._head
+        for k in reversed(doc._redo):
+            if k not in doc._history or doc._history[k].parent != prev:
+                raise ValueError("bad redo cursor")
+            prev = k
+        doc._file_versions[path] = token
+        doc._live_generation = m.get("generation", 0)
+        if resident is not None:
+            resident.finish(doc, reader)
+        return doc

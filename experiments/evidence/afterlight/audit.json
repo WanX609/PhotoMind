@@ -1,0 +1,323 @@
+{
+  "impasto": [
+    {
+      "revision": "162f85e851da44e29246ffa45cc7c832",
+      "revisions": 2,
+      "layers": 6,
+      "marks": 13,
+      "bytes": 32768
+    },
+    {
+      "revision": "416f8eaa1fea45388c66c9a35ca9951f",
+      "revisions": 6,
+      "layers": 6,
+      "change": {
+        "pixels_16": 156960,
+        "percent_16": 37.73,
+        "mean_peak": 28.33
+      },
+      "regions_percent": {
+        "sky": 99.78,
+        "sun": 79.14,
+        "lantern": 44.92,
+        "boat": 0.0,
+        "water": 0.0
+      },
+      "previous_missing": 0,
+      "added": 57,
+      "marks": 70,
+      "bytes": 69632,
+      "from_base": {
+        "pixels_16": 156960,
+        "percent_16": 37.73,
+        "mean_peak": 28.33
+      }
+    },
+    {
+      "revision": "78c74d4bf392467ab2bdf35d6ef35dd4",
+      "revisions": 9,
+      "layers": 7,
+      "change": {
+        "pixels_16": 99072,
+        "percent_16": 23.82,
+        "mean_peak": 13.68
+      },
+      "regions_percent": {
+        "sky": 0.0,
+        "sun": 7.49,
+        "lantern": 0.0,
+        "boat": 44.9,
+        "water": 95.18
+      },
+      "previous_missing": 0,
+      "added": 389,
+      "marks": 459,
+      "bytes": 229376,
+      "from_base": {
+        "pixels_16": 250953,
+        "percent_16": 60.33,
+        "mean_peak": 41.49
+      }
+    },
+    {
+      "revision": "ac4f17e61b5e46e0bef07b79d6ab194b",
+      "revisions": 10,
+      "layers": 9,
+      "change": {
+        "pixels_16": 85616,
+        "percent_16": 20.58,
+        "mean_peak": 9.19
+      },
+      "regions_percent": {
+        "sky": 4.13,
+        "sun": 0.0,
+        "lantern": 99.91,
+        "boat": 0.0,
+        "water": 0.43
+      },
+      "previous_missing": 0,
+      "added": 229,
+      "marks": 688,
+      "bytes": 294912,
+      "from_base": {
+        "pixels_16": 308119,
+        "percent_16": 74.07,
+        "mean_peak": 46.17
+      }
+    },
+    {
+      "revision": "64db3f110a374333a67dca7c8b279bdd",
+      "revisions": 11,
+      "layers": 10,
+      "change": {
+        "pixels_16": 6374,
+        "percent_16": 1.53,
+        "mean_peak": 0.93
+      },
+      "regions_percent": {
+        "sky": 0.0,
+        "sun": 0.0,
+        "lantern": 0.0,
+        "boat": 35.53,
+        "water": 1.28
+      },
+      "previous_missing": 0,
+      "added": 133,
+      "marks": 821,
+      "bytes": 348160,
+      "from_base": {
+        "pixels_16": 313225,
+        "percent_16": 75.29,
+        "mean_peak": 46.92
+      }
+    },
+    {
+      "revision": "e5aa2507fc324c1cb72aaf40571321d7",
+      "revisions": 12,
+      "layers": 10,
+      "change": {
+        "pixels_16": 36990,
+        "percent_16": 8.89,
+        "mean_peak": 4.42
+      },
+      "regions_percent": {
+        "sky": 0.0,
+        "sun": 4.1,
+        "lantern": 0.0,
+        "boat": 0.0,
+        "water": 0.0
+      },
+      "previous_missing": 114,
+      "added": 87,
+      "marks": 794,
+      "bytes": 389120,
+      "from_base": {
+        "pixels_16": 327805,
+        "percent_16": 78.8,
+        "mean_peak": 47.58
+      }
+    },
+    {
+      "revision": "18c5723d808e4f3e936599c97ae16a06",
+      "revisions": 13,
+      "layers": 11,
+      "change": {
+        "pixels_16": 60752,
+        "percent_16": 14.6,
+        "mean_peak": 6.59
+      },
+      "regions_percent": {
+        "sky": 12.74,
+        "sun": 22.15,
+        "lantern": 89.47,
+        "boat": 10.86,
+        "water": 0.0
+      },
+      "previous_missing": 0,
+      "added": 48,
+      "marks": 842,
+      "bytes": 442368,
+      "from_base": {
+        "pixels_16": 339356,
+        "percent_16": 81.58,
+        "mean_peak": 48.82
+      }
+    }
+  ],
+  "klad": [
+    {
+      "layers": 7,
+      "marks": 13,
+      "bytes": 8221
+    },
+    {
+      "layers": 9,
+      "change": {
+        "pixels_16": 156647,
+        "percent_16": 37.66,
+        "mean_peak": 21.95
+      },
+      "regions_percent": {
+        "sky": 99.96,
+        "sun": 76.46,
+        "lantern": 44.61,
+        "boat": 0.0,
+        "water": 0.0
+      },
+      "previous_missing": 0,
+      "added": 63,
+      "marks": 76,
+      "bytes": 29917,
+      "from_base": {
+        "pixels_16": 156647,
+        "percent_16": 37.66,
+        "mean_peak": 21.95
+      }
+    },
+    {
+      "layers": 11,
+      "change": {
+        "pixels_16": 107312,
+        "percent_16": 25.8,
+        "mean_peak": 12.84
+      },
+      "regions_percent": {
+        "sky": 0.0,
+        "sun": 7.19,
+        "lantern": 0.0,
+        "boat": 57.23,
+        "water": 99.95
+      },
+      "previous_missing": 0,
+      "added": 133,
+      "marks": 209,
+      "bytes": 71044,
+      "from_base": {
+        "pixels_16": 263139,
+        "percent_16": 63.25,
+        "mean_peak": 34.62
+      }
+    },
+    {
+      "layers": 13,
+      "change": {
+        "pixels_16": 49630,
+        "percent_16": 11.93,
+        "mean_peak": 5.55
+      },
+      "regions_percent": {
+        "sky": 3.09,
+        "sun": 0.0,
+        "lantern": 94.58,
+        "boat": 0.0,
+        "water": 1.58
+      },
+      "previous_missing": 0,
+      "added": 137,
+      "marks": 346,
+      "bytes": 106170,
+      "from_base": {
+        "pixels_16": 300801,
+        "percent_16": 72.31,
+        "mean_peak": 38.97
+      }
+    },
+    {
+      "layers": 14,
+      "change": {
+        "pixels_16": 9406,
+        "percent_16": 2.26,
+        "mean_peak": 1.17
+      },
+      "regions_percent": {
+        "sky": 0.0,
+        "sun": 0.0,
+        "lantern": 0.0,
+        "boat": 45.49,
+        "water": 4.62
+      },
+      "previous_missing": 0,
+      "added": 97,
+      "marks": 443,
+      "bytes": 136654,
+      "from_base": {
+        "pixels_16": 304874,
+        "percent_16": 73.29,
+        "mean_peak": 39.77
+      }
+    },
+    {
+      "layers": 14,
+      "change": {
+        "pixels_16": 4955,
+        "percent_16": 1.19,
+        "mean_peak": 0.58
+      },
+      "regions_percent": {
+        "sky": 0.0,
+        "sun": 9.23,
+        "lantern": 0.0,
+        "boat": 0.0,
+        "water": 1.95
+      },
+      "previous_missing": 35,
+      "added": 35,
+      "marks": 443,
+      "bytes": 150512,
+      "from_base": {
+        "pixels_16": 304691,
+        "percent_16": 73.24,
+        "mean_peak": 39.62
+      }
+    },
+    {
+      "layers": 14,
+      "change": {
+        "pixels_16": 1299,
+        "percent_16": 0.31,
+        "mean_peak": 0.33
+      },
+      "regions_percent": {
+        "sky": 0.0,
+        "sun": 1.03,
+        "lantern": 0.0,
+        "boat": 0.66,
+        "water": 1.37
+      },
+      "previous_missing": 0,
+      "added": 20,
+      "marks": 463,
+      "bytes": 171044,
+      "from_base": {
+        "pixels_16": 304729,
+        "percent_16": 73.25,
+        "mean_peak": 39.63
+      }
+    }
+  ],
+  "baseline": {
+    "pixels_16": 291,
+    "percent_16": 0.07,
+    "mean_peak": 0.04
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "relay-forest-shared": {
+    "active_seconds": 97.5,
+    "cache_read": 205050,
+    "calls": 7,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 2155,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 6191
+  },
+  "relay-forest-solo": {
+    "active_seconds": 175.0,
+    "cache_read": 316192,
+    "calls": 11,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 2385,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 6916
+  },
+  "relay-free-shared": {
+    "active_seconds": 102.3,
+    "cache_read": 286909,
+    "calls": 10,
+    "images": 1,
+    "model": "gpt-6.3-astra",
+    "output": 2059,
+    "tracebacks": 2,
+    "truncated_outputs": 0,
+    "uncached_input": 6559
+  },
+  "relay-free-solo": {
+    "active_seconds": 127.0,
+    "cache_read": 319454,
+    "calls": 11,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 2384,
+    "tracebacks": 2,
+    "truncated_outputs": 0,
+    "uncached_input": 7389
+  },
+  "relay-port-shared": {
+    "active_seconds": 42.3,
+    "cache_read": 285611,
+    "calls": 11,
+    "images": 2,
+    "interrupted_seconds": 375.0,
+    "model": "gpt-6.3-astra",
+    "output": 2657,
+    "tracebacks": 2,
+    "truncated_outputs": 0,
+    "uncached_input": 11217,
+    "usage_incomplete": true
+  },
+  "relay-port-solo": {
+    "active_seconds": 118.4,
+    "cache_read": 262857,
+    "calls": 9,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 2479,
+    "tracebacks": 0,
+    "truncated_outputs": 0,
+    "uncached_input": 6944
+  },
+  "relay-shore-shared": {
+    "active_seconds": 114.7,
+    "cache_read": 345428,
+    "calls": 11,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 2965,
+    "tracebacks": 2,
+    "truncated_outputs": 0,
+    "uncached_input": 7786
+  },
+  "relay-shore-solo": {
+    "active_seconds": 80.6,
+    "cache_read": 208806,
+    "calls": 7,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 2210,
+    "tracebacks": 1,
+    "truncated_outputs": 0,
+    "uncached_input": 6756
+  },
+  "relay-valley-shared": {
+    "active_seconds": 120.0,
+    "cache_read": 318608,
+    "calls": 10,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 2754,
+    "tracebacks": 1,
+    "truncated_outputs": 0,
+    "uncached_input": 8120
+  },
+  "relay-valley-solo": {
+    "active_seconds": 165.1,
+    "cache_read": 349247,
+    "calls": 12,
+    "images": 2,
+    "model": "gpt-6.3-astra",
+    "output": 3066,
+    "tracebacks": 2,
+    "truncated_outputs": 0,
+    "uncached_input": 8036
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "impasto0": {
+    "layers": 9,
+    "counts": {
+      "gradient": 2,
+      "stroke": 1017,
+      "polygon": 163
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 235872,
+      "percent_16": 46.07,
+      "mean_peak": 23.8
+    },
+    "without_shape": {
+      "pixels_16": 425997,
+      "percent_16": 83.2,
+      "mean_peak": 115.53
+    }
+  },
+  "klad0": {
+    "layers": 7,
+    "counts": {
+      "vector_nodes": 32,
+      "stroke": 790,
+      "fills": 32
+    },
+    "output": "render --no-cache",
+    "without_paint": {
+      "pixels_16": 159761,
+      "percent_16": 31.2,
+      "mean_peak": 18.9
+    },
+    "without_shape": {
+      "pixels_16": 215183,
+      "percent_16": 42.03,
+      "mean_peak": 32.28
+    }
+  },
+  "impasto1": {
+    "layers": 8,
+    "counts": {
+      "gradient": 1,
+      "stroke": 789,
+      "polygon": 45
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 153978,
+      "percent_16": 30.07,
+      "mean_peak": 12.76
+    },
+    "without_shape": {
+      "pixels_16": 368381,
+      "percent_16": 71.95,
+      "mean_peak": 118.61
+    }
+  },
+  "klad1": {
+    "layers": 13,
+    "counts": {
+      "stroke": 3806,
+      "fills": 9,
+      "vector_nodes": 8
+    },
+    "output": "render --no-cache",
+    "without_paint": {
+      "pixels_16": 385143,
+      "percent_16": 75.22,
+      "mean_peak": 26.98
+    },
+    "without_shape": {
+      "pixels_16": 202661,
+      "percent_16": 39.58,
+      "mean_peak": 35.75
+    }
+  },
+  "impasto2": {
+    "layers": 57,
+    "counts": {
+      "gradient": 16,
+      "stroke": 300,
+      "polygon": 152
+    },
+    "output": "SDK",
+    "without_paint": {
+      "pixels_16": 47714,
+      "percent_16": 9.32,
+      "mean_peak": 6.61
+    },
+    "without_shape": {
+      "pixels_16": 503719,
+      "percent_16": 98.38,
+      "mean_peak": 246.02
+    }
+  },
+  "klad2": {
+    "layers": 7,
+    "counts": {
+      "vector_nodes": 231,
+      "stroke": 0,
+      "fills": 0
+    },
+    "output": "export",
+    "without_paint": {
+      "pixels_16": 0,
+      "percent_16": 0.0,
+      "mean_peak": 0.0
+    },
+    "without_shape": {
+      "pixels_16": 512000,
+      "percent_16": 100.0,
+      "mean_peak": 255.0
+    }
+  }
+}

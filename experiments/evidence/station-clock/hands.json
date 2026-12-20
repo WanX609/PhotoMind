@@ -1,0 +1,146 @@
+{
+  "zh": {
+    "center": [
+      340,
+      112
+    ],
+    "hands": [
+      {
+        "end": [
+          316.54,
+          94.95
+        ],
+        "length": 29.0,
+        "minute_tick": 51.0
+      },
+      {
+        "end": [
+          371.21,
+          83.9
+        ],
+        "length": 42.0,
+        "minute_tick": 8.0
+      }
+    ]
+  },
+  "en": {
+    "center": [
+      78,
+      82
+    ],
+    "hands": [
+      {
+        "end": [
+          55.35,
+          65.54
+        ],
+        "length": 28.0,
+        "minute_tick": 51.0
+      },
+      {
+        "end": [
+          100.34,
+          51.26
+        ],
+        "length": 38.0,
+        "minute_tick": 6.0
+      }
+    ]
+  },
+  "ja": {
+    "center": [
+      354,
+      92
+    ],
+    "hands": [
+      {
+        "end": [
+          331.48,
+          79.0
+        ],
+        "length": 26.0,
+        "minute_tick": 50.0
+      },
+      {
+        "end": [
+          377.42,
+          65.99
+        ],
+        "length": 35.0,
+        "minute_tick": 7.0
+      }
+    ]
+  },
+  "zh-plan": {
+    "center": [
+      348,
+      91
+    ],
+    "hands": [
+      {
+        "end": [
+          322.02,
+          76.0
+        ],
+        "length": 30.0,
+        "minute_tick": 50.0
+      },
+      {
+        "end": [
+          377.73,
+          64.23
+        ],
+        "length": 40.0,
+        "minute_tick": 8.0
+      }
+    ]
+  },
+  "en-plan": {
+    "center": [
+      342,
+      87
+    ],
+    "hands": [
+      {
+        "end": [
+          318.0,
+          72.0
+        ],
+        "length": 28.3,
+        "minute_tick": 50.33
+      },
+      {
+        "end": [
+          374.0,
+          67.0
+        ],
+        "length": 37.74,
+        "minute_tick": 9.67
+      }
+    ]
+  },
+  "ja-plan": {
+    "center": [
+      81,
+      92
+    ],
+    "hands": [
+      {
+        "end": [
+          58.0,
+          78.0
+        ],
+        "length": 26.93,
+        "minute_tick": 50.22
+      },
+      {
+        "end": [
+          100.0,
+          59.0
+        ],
+        "length": 38.08,
+        "minute_tick": 4.99
+      }
+    ]
+  }
+}

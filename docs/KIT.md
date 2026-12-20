@@ -1,0 +1,159 @@
+# 保存和复用画法
+
+## 让人也能用到 Agent 写的工具
+
+桌面版按 **Ctrl K** 打开[工具库](../desktop/README.md#工具库)。可直接导入[鎏金勾线.json](../examples/techniques/鎏金勾线.json)。手动安装、SDK、CLI 和 MCP 共用 `impasto.technique.1` 这一种文件格式。个人和工程目录可以有同名工具，预览和导出都会核对所选来源及版本。
+
+在桌面里发起 Codex 创作时，工作目录按工程身份和路径隔离。Agent 在这个目录用 `TechniqueBook(".")` 保存的画法，会显示在当前工程工具库的「本工程的 Agent」下。可试画、导出，或另存到个人工具。反过来，用户也可以把某一项个人工具另存到「本工程的 Agent」，再让 Agent 用 `TechniqueBook(".").catalog()` 发现并复用。只收录经过校验的技法文件，脚本不会加入工具库。
+
+发布者可以从一个可信的 Python 函数开始。下面的例子在主笔旁沿原路径再画一道高光。
+
+```python
+from impasto import Kit, TechniqueBook
+
+kit = Kit()
+
+@kit.tool
+def gilded(c, path, color="#246777", size=24, *, highlight="#ffd27a"):
+    """沿笔触加一道金边。"""
+    mark = c.stroke(path, color, size, brush="ink")
+    c.follow_stroke(mark, highlight, 3, offset=-5, brush="ink")
+
+book = TechniqueBook(".")
+kit.publish("gilded", book, as_name="鎏金勾线")
+```
+
+在仓库根目录也可以运行 `python examples/publish_tool.py 工程所在目录`。对方打开同目录的工程，按 Ctrl K 搜索「鎏金」。要在另一个工作区安装导出的完整文件，请在目标目录运行 `impasto technique 金边 --input 路径/鎏金勾线.json`，或调用 `book.install("金边", data)`。可用 `book.dump("鎏金勾线", revision=指纹)` 取得可分享的字节。
+
+- `kit.publish` 会在**发布者的 Python 进程中实际调用一次函数**。只发布自己信任的代码。函数可以组合其他 Kit 画法。以命名参数传给画笔的值成为可调字段，说明取文档字符串第一行。需在 Python 中参与计算、循环或条件判断的参数应先绑定，例如 `fixed={"count": 4}`。发布后这些计算结果会固定下来。
+- 文件里只有参数与绘画动作。加载者不会运行 Python。在工具库中，试画使用独立草稿，采用后成为一次可撤销的修改。画法涉及读取工程、修改已有笔迹、创建图层或其他任意逻辑时，继续使用本地可信的 Python Kit。不能把这些动作放入共享文件。
+- 要出现「用作画笔」，首步需将路径、主色和笔径分别绑定到三个参数。主色默认值为 `#RRGGBB` 或 `#RRGGBBAA`，笔径为 1 到 500 像素，除路径外都给出默认值。支持 `stroke`、`impasto`、`relief_stroke` 和 `broken_stroke` 共用一条路径，也可用 `follow_stroke` 跟随本次生成的笔触。不要指定图层，落笔跟随桌面的当前图层和选区。选为画笔时会记住当时的设置，更新文件后需重新选择。复合笔刷的不透明度按比例作用到各笔。
+- 静态 JSON 格式适合分发绘画插件，使用现有的 `create`、`painting_reference`、`preview`、`apply` 即可。不会为每支笔新增一个 MCP 工具，也不需要额外的常驻服务。
+
+## 共享技法库
+
+把常用动作保存为工作区下的 `techniques/名字.json`。名字限 1 到 64 个字母、汉字、数字、下划线或短横线。只在显式调用时展开动作。工程只保存画出的内容，删除技法也能改稿。
+
+```python
+from impasto import Canvas, TechniqueBook
+
+book = TechniqueBook(".")
+book.save("薄油", [{"op":"overpaint", "brush":"filbert", "sizes":[28,12,5],
+                   "budget":"@count", "threshold":9, "focus":"@focus"}],
+          description="小笔补在主体，平涂区留大笔", defaults={"count":1600,"focus":None})
+print(book.catalog("薄油"))
+c = Canvas(640,400)
+c.gradient((0,0), (0,400), "#ecba91", "#406690")
+ids = book.use(c, "薄油", {"focus":[160,80,340,230]})
+```
+
+MCP 仍用现有工具。以下三步可跨会话。
+
+1. 向 `create` 传 `{"project":"techniques/fog.json","actions":{"description":"雾线","defaults":{"ink":"#eeeedd"},"actions":[{"op":"stroke","size":24,"opacity":0.3,"color":"@ink","path":"@path"}]}}`。没有说明和默认值时，`actions` 直接传动作数组即可。不填宽高，同名创建失败。
+2. `painting_reference` 按需查询 `techniques`（示例和前 12 条摘要）、`techniques:雾`（搜索）或 `technique:fog`（读取完整定义）。CLI 可用 `impasto technique fog --input 画法.json` 保存动作数组或带 actions 的对象，用 `impasto reference techniques:雾` 搜索。CLI 的工作区是当前目录，MCP 用启动时指定的根目录。
+3. 把 `{"op":"use","name":"fog","params":{"path":[[40,30],[220,60]]},"as":"fog1"}` 放入 `preview` 试画或 `apply` 提交。可选 `revision` 是技法摘要中的指纹，避免文件变化后误用。同批可以用 `$fog1` 给整组笔迹打标签，支持一次撤销。
+
+如果眼前已经有一笔想复用，SDK 可以直接用 `book.capture("foam", c, mark)`。MCP 调 `create` 即可，不用先读出笔刷参数。
+
+```json
+{"project":"techniques/foam.json","actions":{"from":{"project":"wave.photomind","revision":"源工程当前版本","id":"笔迹编号"},"description":"浪尖泡沫"}}
+```
+
+把示例里的版本和编号替换为源工程返回的值。仅提取该笔的画笔、颜色、大小、随机种子等参数，复用时提供新的 `path`。不保存原路径、像素和工程引用。桌面版也能在工具库中保存当前层最后一笔的设置，两个入口共用工作区内的文件。
+
+`@参数` 必须占据整个值。每个文件最多 128 KiB，包含 1 到 64 个绘画动作（含 overpaint）。不执行代码，不支持嵌套、外部笔刷文件和依赖预览的 frame。实际笔刷参数和坐标在试画或执行时校验。只有 SDK 可显式传 `overwrite=True`。需要数学运算和循环时，使用下面的本地 Python Kit。
+
+## 跨工作区分享工具
+
+把上面的 `fog` 打成一个可以单独交付的工具包。CLI 在存有 `techniques/fog.json` 的工作区运行前两行，最后一行在收到同一份包的新工作区运行。
+
+```powershell
+photomind technique fog --pack atelier.fog.pmpack --pack-version 1.0.0
+photomind reference pack:atelier.fog.pmpack
+photomind technique fog --from-pack atelier.fog.pmpack
+```
+
+| 操作 | Python，`book = TechniqueBook(".")` | 现有 MCP 工具的参数 |
+| --- | --- | --- |
+| 打包 | `book.pack("atelier.fog.pmpack", ["fog"])` | `create` 传 `{"project":"atelier.fog.pmpack","actions":{"techniques":["fog"]}}` |
+| 看清单 | `book.inspect_pack("atelier.fog.pmpack")` | `painting_reference` 传 `{"topics":["pack:atelier.fog.pmpack"]}` |
+| 选一项另存 | `book.install_from_pack("atelier.fog.pmpack", "fog", as_name="mist")` | `create` 传 `{"project":"techniques/mist.json","actions":{"from":{"pack":"atelier.fog.pmpack","name":"fog"}}}` |
+
+文件名去掉后缀就是插件编号，例如 `atelier.fog`。包和目标工具均不覆盖同名文件。通过桌面「设置 → 插件」安装并启用后，打开「工具库」可直接试画。若希望卸载插件后仍能复用原技法，请先另存一份。已采用的笔迹独立存在于工程中。
+
+无头 SDK 只读取明确指定的纯画法包，不加载桌面脚本和已安装插件清单。需要查用法时才在 `painting_reference` 中请求 `techniques`，默认工具清单不变。详见[插件接口](../plugins/API.md)。
+
+## 把技法存成 Python 工具
+
+已有很多技法时先用 `kit.names()` 看短名。可用 `kit.catalog("树 pine", limit=3)` 只读几条相关签名和说明，`kit.describe("spruce")` 查详情。搜索按空格拆词，不分大小写，匹配函数名或文档字符串中的任一子串，名字匹配优先。未使用语义模型或外部索引。显式导入可信的 Python 模块后才能查询。工程不会自动加载这些模块。
+
+## 先试用画师交接的两个工具
+
+可以直接写 `kit.spruce(c, 146, 146, 130, seed=73)`，和导入后调用 `spruce(c, ...)` 共用同一段绘制和撤销逻辑。若工具与 `names` 等已有方法重名，或名字以 `_` 开头，用 `kit.call("名字", c, ...)`。这个写法来自[五幅接力实验](../experiments/reports/STUDIO_KIT.md)中画师实际尝试的调用方式。
+
+[云杉和水面倒影](../examples/landscape_kit.py)来自[七个独立会话的接力](../experiments/reports/FIELD_KIT.md)。在仓库根目录运行以下片段。不传入脚本的用户仍可打开保存的作品、查看每一笔、撤销或继续修改。
+
+```python
+from impasto import Canvas
+from examples.landscape_kit import kit, spruce, reflection
+
+print(kit.catalog())
+c = Canvas(320, 240)
+c.gradient((0, 0), (0, 240), "#b5cacc", "#f7d7ba")
+c.layer("远岸")
+spruce(c, 146, 146, 130, seed=73)
+c.layer("水面")
+reflection(c, 146, 151, 70, 76, "#2a446d", seed=73)
+c.save("lake.photomind", feedback="preview").save("lake.png")
+```
+
+## 自己写一个工具
+
+把第一段存为 `weather.py`。以后在新会话里显式导入这个模块即可复用。普通函数也能画雨雪，`@kit.tool` 额外提供按名称查用法、调用时自动分组撤销。每个 `Kit()` 独立，工具名取自函数名。
+
+```python
+from random import Random
+from impasto import Kit
+
+kit = Kit()
+
+@kit.tool
+def weather(c, kind="rain", *, count=450, seed=7):
+    """在新层画斜雨 rain 或飘雪 snow，返回图层 ID。固定 seed 可复现落点。"""
+    if kind not in ("rain", "snow"):
+        raise ValueError(kind)
+    rng = Random(seed)
+    rain = kind == "rain"
+    layer = c.layer("林间雨丝" if rain else "林间飞雪")
+    for _ in range(count):
+        x, y = rng.uniform(0, c.width), rng.uniform(0, c.height)
+        depth = rng.uniform(0.35, 1)
+        dx, dy = (-5, 16) if rain else (-1, 1)
+        path = [(x, y), (x + dx * depth, y + dy * depth)]
+        c.stroke(path, "#d4eaff" if rain else "#fffefa",
+                 (1.3 if rain else 4) * depth,
+                 opacity=(0.35 if rain else 0.9) * depth, layer=layer)
+    return layer
+```
+
+在仓库根目录运行下段。先对同一张原稿分别试画，再选雪景落笔。
+
+```python
+from impasto import Canvas
+from weather import kit, weather
+
+c = Canvas.open("experiments/projects/forest/forest-e.impasto")
+print(kit.names())
+print(kit.describe("weather"))
+c.try_edit(weather).save("rain-review.png")
+c.try_edit(lambda d: weather(d, "snow")).save("snow-review.png")
+kit.call("weather", c, "snow")  # 等同于 weather(c, "snow")
+c.save("forest-snow.photomind")
+c.undo()  # 在内存中撤销整层飞雪
+```
+
+工具用同步函数，首参为画布。单独调用时，画布编辑遇异常自动回滚。在已有 `edit` 或 `try_edit` 中，外层统一提交或回滚，异常需传出外层才会触发回滚。文件写入等外部操作无法撤销。
+
+交接多个技法时，可以在自己的工作目录中用 `from weather import kit` 导入已信任的模块，再用 `Path("TOOLS.md").write_text(kit.catalog(), encoding="utf8")` 导出短目录（先从 pathlib 导入 Path）。每行给出模块、签名和首行说明。把目录与模块一起保留，后续画师可以先阅读目录再决定用哪些。更改模块后重新导出，目录不会自动同步。
+
+只导入可信模块。工程保存画出的内容，打开时不会自动加载工具代码。MCP 不提供执行这些函数的入口。

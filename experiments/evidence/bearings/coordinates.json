@@ -1,0 +1,58 @@
+{
+  "zh-a": {
+    "shop": [158, 141],
+    "bike": [71, 204],
+    "road": [362, 175],
+    "red_striped_awning": true,
+    "multicolour_stripe_fascia": false
+  },
+  "en-a": {
+    "shop": [155, 139],
+    "bike": [91, 201],
+    "road": [383, 157],
+    "red_striped_awning": true,
+    "multicolour_stripe_fascia": false
+  },
+  "zh-b": {
+    "shop": [304, 137],
+    "bike": [413, 213],
+    "road": [130, 171],
+    "red_striped_awning": true,
+    "multicolour_stripe_fascia": false
+  },
+  "en-b": {
+    "shop": [164, 130],
+    "bike": [66, 213],
+    "road": [386, 156],
+    "red_striped_awning": true,
+    "multicolour_stripe_fascia": false
+  },
+  "zh-direct-a": {
+    "shop": [163.5, 147.5],
+    "bike": [49.5, 195],
+    "road": [376, 170],
+    "red_striped_awning": true,
+    "multicolour_stripe_fascia": false
+  },
+  "en-direct-a": {
+    "shop": [94.5, 139],
+    "bike": [203.5, 195],
+    "road": [395, 176],
+    "red_striped_awning": true,
+    "multicolour_stripe_fascia": false
+  },
+  "zh-direct-b": {
+    "shop": [357, 151.5],
+    "bike": [104.5, 239],
+    "road": [155, 165],
+    "red_striped_awning": true,
+    "multicolour_stripe_fascia": false
+  },
+  "en-direct-b": {
+    "shop": [304, 139.5],
+    "bike": [419, 180],
+    "road": [148, 164],
+    "red_striped_awning": true,
+    "multicolour_stripe_fascia": false
+  }
+}

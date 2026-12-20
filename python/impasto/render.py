@@ -1,0 +1,778 @@
+"""Replay ordered operations. A tile cache never owns an edit."""
+
+from __future__ import annotations
+
+from collections import OrderedDict
+from collections.abc import Iterable
+from functools import partial
+from itertools import chain, groupby, islice
+from operator import attrgetter
+from struct import calcsize
+
+import numpy as np
+from PIL import Image, ImageEnhance, ImageFilter
+
+from ._native import Surface
+from .model import PAGE_SIZE, Op, State, overlaps, union
+
+
+def pixels(surface, box, linear=False, parallel=True):
+    x, y, r, b = box
+    data = surface.read(box, linear, parallel)
+    return np.frombuffer(data, dtype="<f4" if linear else "u1").reshape((b - y, r - x, 4))
+
+
+def apply_filter(surface, box, effect, parallel):
+    kind, amount = effect
+    buf = pixels(surface, box, False, parallel)
+    im = Image.fromarray(buf)
+    if kind == "blur":
+        # Premultiply before filtering transparent edges in the 8-bit effect path.
+        im = im.convert("RGBa").filter(ImageFilter.GaussianBlur(amount)).convert("RGBA")
+    else:
+        enhancers = {
+            "brightness": ImageEnhance.Brightness,
+            "contrast": ImageEnhance.Contrast,
+            "saturation": ImageEnhance.Color,
+            "sharpness": ImageEnhance.Sharpness,
+        }
+        im = enhancers[kind](im).enhance(amount)
+    surface.write((0, 0), im.size, im.tobytes(), True, False)
+
+
+def items(blocks):
+    return chain.from_iterable(blocks)
+
+
+def paste_raster(s, op):
+    pos, (w, h), replace, *frame = op.args
+    if not frame:
+        s.write(pos, (w, h), op.data, replace, op.lock)
+        return
+    x, y = pos
+    (rx, ry), (bx, by) = frame
+    u, v = (rx - x) / w, (ry - y) / w
+    p, q = (bx - x) / h, (by - y) / h
+    det = u * q - v * p
+    if not det:
+        raise ValueError("singular raster transform")
+    inverse = (q / det, -p / det, (p * y - q * x) / det, -v / det, u / det, (v * x - u * y) / det)
+    box = op.bbox
+    if op.frame:
+        dx, dy = op.frame[:2]
+        box = (box[0] - dx, box[1] - dy, box[2] - dx, box[3] - dy)
+    s.affine(op.data, (w, h), box, inverse, replace, op.lock)
+
+
+def pages(blocks):
+    return chain.from_iterable(b.pages for b in blocks)
+
+
+def _draw_key(op):
+    # Shared immutable masks can cross the native boundary once. Compare identity
+    # to avoid scanning whole canvas buffers for adjacent independently made masks.
+    return (op.kind, op.brush, op.lock, id(op.selection))
+
+
+def _changed(before, after, *, compare_values=False):
+    """Conservative union for inserts/removals/reorders, retaining unchanged tails."""
+    i = 0
+    end = min(len(before), len(after))
+    while i < end and (before[i] is after[i] or (compare_values and before[i] == after[i])):
+        i += 1
+    j = 0
+    while j < end - i and (
+        before[-1 - j] is after[-1 - j] or (compare_values and before[-1 - j] == after[-1 - j])
+    ):
+        j += 1
+    return before[i : len(before) - j], after[i : len(after) - j]
+
+
+class Renderer:
+    def __init__(self, width, height, tile, parallel=True, cache_mb=512):
+        self.size = (width, height, tile)
+        self.parallel = parallel
+        # A caller may attach a checkpoint only while preparing a private,
+        # cancellable document. Regular editor/SDK paints keep native batches.
+        self.check = None
+        self.budget = cache_mb * 1024**2
+        # Window tiles share pixel buffers, but each Surface still owns a full
+        # grid of Option<Arc<Vec<Pixel>>> slots. Count that even for tiny crops.
+        self._slots = ((width + tile - 1) // tile) * ((height + tile - 1) // tile)
+        self._index_bytes = self._slots * calcsize("P")
+        self._tile_bytes = tile**2 * 16 + 5 * calcsize("P")  # pixels + Vec and Arc
+        self.cache = OrderedDict()
+        self.composite = None
+        self.full = (0, 0, width, height)
+        self.stats = {}
+        self.reset_stats()
+
+    def for_size(self, size):
+        if size == self.size[:2]:
+            return self
+        return type(self)(
+            *size, self.size[2], parallel=self.parallel, cache_mb=self.budget / (1024**2)
+        )
+
+    def reset_stats(self):
+        self.stats = {
+            "full": 0,
+            "windows": 0,
+            "incremental": 0,
+            "appends": 0,
+            "cache_hits": 0,
+            "composite_hits": 0,
+            "operations": 0,
+            "dabs": 0,
+            "paint_calls": 0,
+        }
+
+    def clear(self):
+        self.cache.clear()
+        self.composite = None
+
+    @property
+    def cached_bytes(self):
+        cost = sum(self._surface_bytes(s) for _, s in self.cache.values())
+        if self.composite is not None:
+            cost += self._surface_bytes(self.composite[1])
+        return cost
+
+    def _surface_bytes(self, surface):
+        return self._index_bytes + surface.tile_count() * self._tile_bytes
+
+    def _paint(self, s, ops: Iterable[Op]):
+        # A border change is a window onto the original paper. Run adjacent
+        # marks there together so grain, offscreen wet pickup and filters keep
+        # their exact context. Only blit overlapping linear pixels, never flatten.
+        for frame, run in groupby(ops, attrgetter("frame")):
+            if frame is None:
+                self._paint_batches(s, run, self.full)
+                continue
+            x, y, width, height = frame
+            if x >= self.size[0] or y >= self.size[1] or x + width <= 0 or y + height <= 0:
+                continue
+            paper = Surface(width, height, self.size[2])
+            if s.tile_count():
+                paper.blit(s, -x, -y)
+            self._paint_batches(paper, run, (0, 0, width, height))
+            s.blit(paper, x, y)
+
+    def _paint_batches(self, surface, run, full):
+        if self.check is None:
+            self._paint_run(surface, run, full)
+            return
+        # Split inside the current paper frame, never between wet pickup
+        # and its source surface. Each individual stroke stays intact.
+        while batch := tuple(islice(run, 64)):
+            self.check()
+            self._paint_run(surface, batch, full)
+
+    def _paint_run(self, s, ops, full, *, trace=None):
+        paint = s.paint if trace is None else partial(s.paint, trace=trace)
+        series = getattr(s, "paint_series", None) if self.parallel else None
+        pending = []
+
+        def flush():
+            if len(pending) == 1:
+                self.stats["dabs"] += paint(*pending[0], None, True)
+            else:
+                self.stats["dabs"] += series(pending, trace)
+            self.stats["paint_calls"] += 1
+            pending.clear()
+
+        for (kind, brush, lock, _), group in groupby(ops, key=_draw_key):
+            if kind == "stroke":
+                marks = list(group)
+                records = b"".join(op.data for op in marks)
+                packet = (brush.settings(), records, brush.tip, lock, brush.texture)
+                self.stats["operations"] += len(marks)
+                # Mix short runs while retaining the dedicated large single-brush
+                # and selection paths. Do not accumulate large raster buffers.
+                if (
+                    series
+                    and marks[0].selection is None
+                    and len(marks) < 16
+                    and len(records) <= 65536
+                ):
+                    pending.append(packet)
+                    if len(pending) == 64:
+                        flush()
+                else:
+                    if pending:
+                        flush()
+                    self.stats["dabs"] += paint(*packet, marks[0].selection, self.parallel)
+                    self.stats["paint_calls"] += 1
+                continue
+            if pending:
+                flush()
+            for op in group:
+                self.stats["operations"] += 1
+                if kind == "shade":
+                    s.shade(
+                        *op.args[:7], len(op.args) > 7 and op.args[7], lock, op.selection or b""
+                    )
+                    continue
+                old = s.fork() if op.selection is not None else None
+                if kind == "gradient":
+                    s.ramp(*op.args, lock)
+                elif kind == "polygon":
+                    s.fill_path(*op.args, lock)
+                elif kind == "raster":
+                    paste_raster(s, op)
+                elif kind == "filter":
+                    apply_filter(s, full, op.args, self.parallel)
+                else:
+                    raise ValueError(f"unknown operation: {kind}")
+                if old is not None:
+                    s.restrict(old, op.selection, self.parallel)
+        if pending:
+            flush()
+
+    def _paint_region(self, surface, blocks, area, *, clear=False):
+        """Replay independent marks in document order, with their original coordinates."""
+        surface.set_clip(area)
+        if clear:
+            surface.clear()
+        self._paint(surface, (op for page in pages(blocks) for op in page.within(area)))
+        surface.set_clip(self.full)
+        return surface
+
+    def _redraw(self, old, blocks):
+        if old is not None:
+            before, base = old
+            removed, added = _changed(before, blocks)
+            if not removed and not added:
+                self.stats["cache_hits"] += 1
+                return base
+            if (
+                not removed
+                and len(blocks) == len(before) + len(added)
+                and (not before or blocks[len(before) - 1] is before[-1])
+            ):
+                s = base.fork()
+                self._paint(s, items(added))
+                self.stats["appends"] += 1
+                return s
+            # A generation can hold 100k marks. Its container identity changes even for
+            # one edited point, so trim the unchanged operation prefix and suffix too.
+            old_pages, new_pages = _changed(tuple(pages(removed)), tuple(pages(added)))
+            old_ops = tuple(chain.from_iterable(page.ops for page in old_pages))
+            new_ops = tuple(chain.from_iterable(page.ops for page in new_pages))
+            if (
+                added
+                and removed
+                and added[-1] is blocks[-1]
+                and removed[-1] is before[-1]
+                and new_pages
+                and added[-1].pages
+                and new_pages[-1] is added[-1].pages[-1]
+                and len(new_ops) > len(old_ops)
+                and all(a is b for a, b in zip(old_ops, new_ops))
+            ):
+                s = base.fork()
+                self._paint(s, new_ops[len(old_ops) :])
+                self.stats["appends"] += 1
+                return s
+            # Loading a modified page reconstructs even its unchanged marks. A
+            # bounded value comparison recovers the exact local damage region.
+            compare = (
+                max(len(old_ops), len(new_ops)) <= PAGE_SIZE
+                and all(p.digest for p in old_pages)
+                and all(p.digest for p in new_pages)
+            )
+            gone, fresh = _changed(old_ops, new_ops, compare_values=compare)
+            changed = gone + fresh
+            if not changed:
+                return base
+            left, top, right, bottom = union(m.bbox for m in changed)
+            x, y = max(left, 0), max(top, 0)
+            r, b = min(self.full[2], right), min(self.full[3], bottom)
+            if r <= x or b <= y:
+                return base
+            # Wet dabs read previously painted pixels. A bounded replay cannot establish
+            # their incoming state, so any such layer is replayed completely.
+            if (r - x) * (b - y) < 0.65 * self.full[2] * self.full[3] and not any(
+                page.reads_neighbors for page in pages(blocks)
+            ):
+                self.stats["incremental"] += 1
+                return self._paint_region(base.fork(), blocks, (x, y, r, b), clear=True)
+        self.stats["full"] += 1
+        s = Surface(*self.size)
+        self._paint(s, items(blocks))
+        return s
+
+    def _layer_capacity(self):
+        # Bound cold work by worst-case fully painted layers, including edge tiles.
+        return int(self.budget // (self._index_bytes + self._slots * self._tile_bytes))
+
+    def warm_layers(self, nodes, *, record=None, compose=None, visit=None):
+        """Prepare cold layers in bounded batches. With a stack, consume them in
+        bottom-to-top traversal order, including thumbnails of hidden layers.
+        The caller passes the same traversal as Document.layers().
+        """
+        if not self.parallel or self.cache or self.composite is not None:
+            return
+        capacity = self._layer_capacity()
+        if capacity < 2 and record is None and compose is None:
+            return
+        layers = [n for n in nodes if n.blocks and not n.adjustment and n.children is None]
+        if not layers or (
+            record is None
+            and (compose is None or len(layers) <= capacity)
+            and (len(layers) < 2 or sum(n.count for n in layers) < 512)
+        ):
+            return
+
+        import os
+        from concurrent.futures import ThreadPoolExecutor
+
+        workers = min(4, os.cpu_count() or 1, max(1, capacity), len(layers))
+        if workers < 2 and record is None and compose is None:
+            return
+
+        reservations = {}
+
+        def cost(node):
+            # Estimate work by painted area including overdraw. Estimate storage
+            # by the outside rectangle rounded out to tile boundaries instead.
+            w, h, tile = self.size
+            left, top, right, bottom = w, h, 0, 0
+            work = 0
+            for op in items(node.blocks):
+                x, y, r, b = op.bbox
+                work += (r - x) * (b - y)
+                if x < left:
+                    left = max(x, 0)
+                if y < top:
+                    top = max(y, 0)
+                if r > right:
+                    right = min(r, w)
+                if b > bottom:
+                    bottom = min(b, h)
+                if op.frame or op.kind == "filter":
+                    left, top, right, bottom = self.full
+            columns = (right + tile - 1) // tile - left // tile
+            rows = (bottom + tile - 1) // tile - top // tile
+            tiles = max(0, columns) * max(0, rows)
+            reservations[node.id] = self._index_bytes + tiles * self._tile_bytes
+            return work
+
+        def prepare(node):
+            if self.check:
+                self.check()
+            # Native painting releases the GIL. Keep tile ownership and statistics
+            # local until the whole layer has rendered successfully.
+            worker = Renderer(*self.size, parallel=True, cache_mb=0)
+            worker.check = self.check
+            blocks = tuple(node.blocks)
+            surface = record(worker, node) if record else worker._redraw(None, blocks)
+            return node.id, (blocks, surface), worker.stats
+
+        # Waiting for a whole project to fit in the LRU causes a second or even
+        # third paint pass on large documents. Keep only a sliding window of raw
+        # layers and feed them directly to the regular compositor.
+        if compose is None and record is None:
+            layers = layers[:capacity]
+        ahead = min(len(layers), max(1, capacity), 2 * workers)
+        budget = self.budget
+
+        def reserve(key, job):
+            # Completed jobs only need the actual allocated tiles.
+            if not job.done():
+                return reservations[key]
+            return self._surface_bytes(job.result()[1][1])
+
+        def consume(pool):
+            # Issue the longest layers early even when they're at the very top
+            # of the stack. Leave slots for ordered progress in every window.
+            ordered = sorted(layers, key=cost, reverse=True)
+            rank = {n.id: i for i, n in enumerate(ordered)}
+            early = ordered[: min(workers - 1, ahead // 2)]
+            running_first = {n.id for n in early}
+            upcoming = (n for n in layers if n.id not in running_first)
+            reserved = running_first | {n.id for n in islice(upcoming, ahead - len(early))}
+            pending = {n.id: pool.submit(prepare, n) for n in ordered if n.id in reserved}
+            try:
+                for layer in layers:
+                    key, (blocks, raw), stats = pending.pop(layer.id).result()
+                    if self.check:
+                        self.check()
+                    following = next(upcoming, None)
+                    if following is not None:
+                        pending[following.id] = pool.submit(prepare, following)
+                    held = sum(reserve(k, job) for k, job in pending.items())
+                    self.budget = max(0, budget - held)
+                    # Traversal order is unrelated to future edits. Keep the most
+                    # expensive paint until the first real access takes over LRU.
+                    self.cache[key] = (blocks, raw)
+                    while self.cache and self.cached_bytes > self.budget:
+                        del self.cache[max(self.cache, key=rank.__getitem__)]
+                    for name, value in stats.items():
+                        self.stats[name] += value
+                    if visit:
+                        visit(layer, raw)
+                    yield key, raw
+            finally:
+                self.budget = budget
+                for key in sorted(self.cache, key=rank.__getitem__, reverse=True):
+                    self.cache.move_to_end(key)
+                for task in pending.values():
+                    task.cancel()
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            ready = consume(pool)
+
+            def take(node):
+                if not node.blocks:
+                    return Surface(*self.size)
+                for key, raw in ready:
+                    if key == node.id:
+                        return raw
+                raise ValueError("layers must follow the document stack order")
+
+            try:
+                image = self.draw(compose, committed=True, prepared=take) if compose else None
+                # Hidden nodes after the last visible layer still need thumbnails.
+                for _ in ready:
+                    pass
+                return image
+            finally:
+                ready.close()
+
+    def _wet_window(self, blocks, window, *, moved):
+        # A wet stroke can pick up pigment anywhere along its path before
+        # reaching the requested pixels. Walk backwards: only earlier paint
+        # inside the growing dependency rectangle can influence those pixels.
+        # Each stored stroke bound includes the pickup footprint and scatter.
+        # Filters and legacy paper transforms require the full source context.
+        area = window
+        needed = []
+        selected = total = 0
+        for block in reversed(blocks):
+            for page in reversed(block.pages):
+                for op in reversed(page.ops):
+                    if op.frame is not None or op.kind == "filter":
+                        return None
+                    x, y, r, b = op.bbox
+                    cost = (r - x) * (b - y)
+                    total += cost
+                    if not overlaps(area, op.bbox):
+                        continue
+                    needed.append(op)
+                    selected += cost
+                    if op.reads_neighbors:
+                        x, y, r, b = union((area, op.bbox))
+                        area = max(0, x), max(0, y), min(self.size[0], r), min(self.size[1], b)
+        # Dense wet underpainting can cover most of the layer even for a tiny
+        # detail. If most of the work is already needed, render the real full
+        # layer once so further inspections can move without replaying it.
+        if (
+            len(needed) >= 128
+            and selected >= total * (0.5 if moved else 0.8)
+            and self._layer_capacity() >= 2
+        ):
+            return None
+        surface = Surface(*self.size)
+        self.stats["windows"] += 1
+        if not needed:
+            return surface
+        surface.set_clip(area)
+        self._paint(surface, reversed(needed))
+        return surface.window_tiles(window)
+
+    def _retain(self, key, signature, surface):
+        self.cache[key] = (signature, surface)
+        while self.cache and self.cached_bytes > self.budget:
+            self.cache.popitem(last=False)
+
+    @staticmethod
+    def _covers(box, window):
+        return (
+            box[0] <= window[0]
+            and box[1] <= window[1]
+            and box[2] >= window[2]
+            and box[3] >= window[3]
+        )
+
+    def _warm_window(self, state, window):
+        """Prepare independent wet layers for a small edit or observation."""
+        w, h, tile = self.size
+        l, t, r, b = window
+        if not self.parallel or (r - l) * (b - t) * 4 >= w * h:
+            return
+        available = self.budget - self.cached_bytes
+        slots = available // (self._index_bytes + self._slots * self._tile_bytes)
+        if slots <= 0:
+            return
+        # A few pixels of movement should not replay thousands of wet paths.
+        # Bound padding by the query itself so an eyedropper stays inexpensive.
+        pad = min(tile, 64, max(r - l, b - t))
+        region = (max(0, l - pad), max(0, t - pad), min(w, r + pad), min(h, b + pad))
+        jobs = []
+        for key in state.roots:
+            node = state.nodes[key]
+            if (
+                not node.visible
+                or node.clip
+                or node.children is not None
+                or node.adjustment
+                or key in self.cache
+                or node.count < 128
+            ):
+                continue
+            hit = self.cache.get((key, "window"))
+            if hit and self._covers(hit[0][0], window):
+                continue  # layer() still checks every page before using it
+            if not any(p.reads_neighbors for p in pages(node.blocks)):
+                continue
+            if any(next(p.within(window), None) is not None for p in pages(node.blocks)):
+                jobs.append((node, hit))
+                if len(jobs) >= min(slots, 4):
+                    break
+        if not jobs:
+            return
+        if len(jobs) == 1:
+            node = jobs[0][0]
+            return {node.id: self.layer(node, region).window_tiles(window)}
+
+        from concurrent.futures import ThreadPoolExecutor
+
+        def prepare(job):
+            node, prior = job
+            worker = Renderer(*self.size, cache_mb=0)
+            worker.budget = self.budget
+            worker.check = self.check
+            if prior:
+                worker.cache[node.id, "window"] = prior
+            visible = worker.layer(node, region).window_tiles(window)
+            return node.id, visible, worker.cache, worker.stats
+
+        # Even a promotion to full paint in every worker fits the unspent
+        # budget. Publish only complete surfaces back on their owner's thread.
+        ready = {}
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            for layer, visible, cache, stats in pool.map(prepare, jobs):
+                ready[layer] = visible
+                self.cache.pop((layer, "window"), None)
+                for key, (signature, raw) in cache.items():
+                    self._retain(key, signature, raw)
+                for name, value in stats.items():
+                    self.stats[name] += value
+        return ready
+
+    def layer(self, node, window=None):
+        blocks = tuple(node.blocks)
+        # A partial surface must never be promoted to a layer. Keep at most
+        # one expensive wet crop per layer, inside the existing LRU budget.
+        slot = (node.id, "window")
+        prior = self.cache.pop(slot, None)
+        if window is not None and node.id not in self.cache:
+            if prior:
+                (box, previous), pixels = prior
+                if len(blocks) != len(previous) or not all(
+                    a.pages == b.pages for a, b in zip(blocks, previous, strict=True)
+                ):
+                    prior = None
+                elif self._covers(box, window):
+                    self.cache[slot] = prior
+                    self.stats["cache_hits"] += 1
+                    return pixels if box == window else pixels.window_tiles(window)
+            if not any(page.reads_neighbors for page in pages(blocks)):
+                self.stats["windows"] += 1
+                return self._paint_region(Surface(*self.size), blocks, window)
+            wet = self._wet_window(blocks, window, moved=prior is not None)
+            if wet is not None:
+                if wet.tile_count():
+                    self._retain(slot, (window, blocks), wet)
+                elif prior:
+                    self.cache[slot] = prior
+                return wet
+        s = self._redraw(self.cache.pop(node.id, None), blocks)
+        self._retain(node.id, blocks, s)
+        return s.window_tiles(window) if window is not None else s
+
+    def draw(
+        self, state: State, source=None, point=None, *, committed=False, window=None, prepared=None
+    ):
+        # Only a committed state is immutable. During an edit the same object can
+        # change after each call, so it must never be a composite-cache key.
+        if committed and source is None and self.composite is not None:
+            cached, image = self.composite
+            if state is cached:
+                self.stats["composite_hits"] += 1
+                return image.one(*point) if point is not None else image.fork()
+        if self.composite is not None and self.composite[0] is not state:
+            self.composite = None
+
+        # Adjustment layers can depend on distant pixels in other layers.
+        # A stack-wide contrast or blur still needs all source pixels.
+        parallel = self.parallel
+        nearby = None
+        if window is not None or point is not None:
+            if any(n.adjustment for n in state.nodes.values()):
+                if point is not None:
+                    return self.draw(state, source, committed=committed).one(*point)
+                window = None
+            elif window is not None:
+                x, y, r, b = window
+                area = (r - x) * (b - y)
+                if area * 2 >= self.size[0] * self.size[1]:
+                    window = None
+                    if source is None and not self.cache:
+                        # A cold, whole-canvas inspection can paint independent
+                        # roots concurrently, just like the desktop preview.
+                        self.warm_layers(
+                            node
+                            for key in state.roots
+                            if (node := state.nodes[key]).visible and not node.clip
+                        )
+                else:
+                    if source is None and prepared is None:
+                        nearby = self._warm_window(state, window)
+                    if area < 4 * self.size[2] ** 2:
+                        parallel = False
+
+        def render_layer(node):
+            if self.check:
+                self.check()
+            if node.children is not None:
+                raw = stack(node.children)
+            elif prepared is not None:
+                raw = prepared(node)
+            elif nearby and node.id in nearby:
+                raw = nearby.pop(node.id)
+            else:
+                raw = self.layer(node, window)
+            mask = node.mask or b""
+            if point is not None:
+                if node.children is None:
+                    raw = raw.one(*point)
+                if mask:
+                    offset = point[1] * self.size[0] + point[0]
+                    mask = mask[offset : offset + 1]
+            if node.mask is not None or node.opacity != 1:
+                raw = raw.fork()
+                raw.mask(mask, node.opacity)
+            return raw
+
+        def stack(ids):
+            combined = Surface(*self.size) if point is None else Surface.blank_pixel()
+            i = 0
+            while i < len(ids):
+                node = state.nodes[ids[i]]
+                i += 1
+                if node.clip or not node.visible:
+                    # An orphaned clip, including one whose base is hidden, contributes nothing.
+                    continue
+                if node.adjustment:
+                    if not node.opacity:
+                        continue
+                    old = combined.fork()
+                    apply_filter(combined, self.full, node.adjustment, self.parallel)
+                    if node.mask is not None or node.opacity < 1:
+                        if node.mask is None:
+                            mask = bytes([round(node.opacity * 255)]) * (
+                                self.size[0] * self.size[1]
+                            )
+                        else:
+                            lut = bytes(round(i * node.opacity) for i in range(256))
+                            mask = node.mask.translate(lut)
+                        combined.restrict(old, mask, self.parallel)
+                    continue
+                base = render_layer(node)
+                if i < len(ids) and state.nodes[ids[i]].clip:
+                    base = base.fork()
+                    while i < len(ids) and state.nodes[ids[i]].clip:
+                        overlay = state.nodes[ids[i]]
+                        if overlay.visible:
+                            base.composite(render_layer(overlay), 1, overlay.mode, parallel, True)
+                        i += 1
+                combined.composite(base, 1, node.mode, parallel)
+            return combined
+
+        try:
+            if source is not None:
+                return render_layer(state.nodes[source]).fork()
+            combined = stack(state.roots)
+        finally:
+            # Break the mutual closure so closed editors promptly release large tile caches.
+            stack = None
+        if (
+            committed
+            and window is None
+            and point is None
+            and len(state.nodes) > 1
+            and self.cached_bytes + self._surface_bytes(combined) <= self.budget
+        ):
+            self.composite = state, combined
+        return combined
+
+
+class StackRenderer(Renderer):
+    """Reuse the composite below an independent top paint layer within one tile budget."""
+
+    def __init__(self, *size, cache_mb=96):
+        super().__init__(*size, cache_mb=cache_mb)
+        self.limit = self.budget
+        self.lower = self.backdrop = None
+
+    def _matches(self, state, top):
+        old = self.lower
+        return (
+            old is not None
+            and old.roots == state.roots[:-1]
+            and len(old.nodes) == len(state.nodes) - 1
+            and all(
+                node is old.nodes.get(key) or node.matches(old.nodes.get(key))
+                for key, node in state.nodes.items()
+                if key != top
+            )
+        )
+
+    def _stack(self, state):
+        # Replay cursors implement layer() at preview scale. They must never
+        # paint the underlying operations directly onto a smaller canvas.
+        return self.draw(state)
+
+    def compose(self, state, target):
+        top = state.nodes[state.roots[-1]] if len(state.roots) > 1 else None
+        if (
+            not top
+            or top.clip
+            or top.adjustment
+            or top.children is not None
+            or top.id != (target or state.active)
+        ):
+            self.lower = self.backdrop = None
+            self.budget = self.limit
+            return self._stack(state)
+
+        if not self._matches(state, top.id):
+            nodes = state.nodes.copy()
+            del nodes[top.id]
+            lower = State(state.roots[:-1], nodes, state.roots[-2])
+            # A newly added top layer can promote the preceding composition.
+            # Only recurse on an exact backdrop match, so this is one level deep.
+            if self._matches(lower, lower.active):
+                base = self.compose(lower, lower.active)
+            else:
+                base = None
+            self.lower = self.backdrop = None
+            self.budget = self.limit
+            if base is None:
+                base = self._stack(lower)
+            cost = self._surface_bytes(base)
+            if cost <= self.limit:
+                self.lower, self.backdrop = lower, base
+                self.budget -= cost
+                while self.cache and self.cached_bytes > self.budget:
+                    self.cache.popitem(last=False)
+        else:
+            base = self.backdrop
+        if not top.visible:
+            return base
+        result = base.fork()
+        # Isolated rendering applies layer opacity, alpha mask and wet brushes.
+        result.composite(self.draw(state, source=top.id), 1, top.mode, self.parallel)
+        return result

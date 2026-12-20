@@ -1,0 +1,46 @@
+{
+  "zh1": {
+    "model": "gpt-6.3-astra",
+    "seconds": 29.3,
+    "uncached_input": 1573,
+    "output": 769,
+    "cache_read": 89563,
+    "images": 1,
+    "method_mentions": [
+      "save"
+    ]
+  },
+  "en1": {
+    "model": "gpt-6.3-astra",
+    "seconds": 28.3,
+    "uncached_input": 1440,
+    "output": 677,
+    "cache_read": 89447,
+    "images": 1,
+    "method_mentions": [
+      "save"
+    ]
+  },
+  "en2": {
+    "model": "gpt-6.3-astra",
+    "seconds": 27.9,
+    "uncached_input": 1448,
+    "output": 691,
+    "cache_read": 89462,
+    "images": 1,
+    "method_mentions": [
+      "save"
+    ]
+  },
+  "zh2": {
+    "model": "gpt-6.3-astra",
+    "seconds": 29.1,
+    "uncached_input": 1539,
+    "output": 753,
+    "cache_read": 89557,
+    "images": 1,
+    "method_mentions": [
+      "save"
+    ]
+  }
+}

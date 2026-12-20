@@ -1,0 +1,286 @@
+{
+  "project": "末地极光群岛.photomind",
+  "project_bytes": 22384640,
+  "project_sha256": "24258bbd5d8c996efa4f1ed8c992f0ac801c2164d980f7421078c2305fba72ce",
+  "revision": "f7020f4e2c584ba79ac1c682d6ab859a",
+  "save_mode": "Canvas.autosave with a named edit per stage, Canvas.open for each new stage and each post-commit export",
+  "live": "0",
+  "size": [
+    2160,
+    1296
+  ],
+  "stages": [
+    {
+      "stage": 1,
+      "label": "一　铺设暮光与风折的极光",
+      "before": "6586de502a654d12b812a40b626f21a6",
+      "after": "bbf4f91f4f684c89afd23d97eedef28b",
+      "history": 2,
+      "layers": 3,
+      "counts": {
+        "shade": 8,
+        "stroke": 4340,
+        "polygon": 748
+      },
+      "project_bytes": 2859008,
+      "original_png_sha256": "42e52bae2953077e0d3277b6dae1e120a82c912346ecf0de6db4a987d2e90803",
+      "reopened_png_sha256": "42e52bae2953077e0d3277b6dae1e120a82c912346ecf0de6db4a987d2e90803",
+      "original_rgba_sha256": "8dcee71bd3d5e8f60a899c7d564a9ab6f23e9ec46c98e3a448c6e629a8e1d17c",
+      "reopened_rgba_sha256": "8dcee71bd3d5e8f60a899c7d564a9ab6f23e9ec46c98e3a448c6e629a8e1d17c"
+    },
+    {
+      "stage": 2,
+      "label": "二　雕琢断环，铺陈远屿",
+      "before": "bbf4f91f4f684c89afd23d97eedef28b",
+      "after": "ef24197c2bfd4f728e1ab4592fdf1a21",
+      "history": 3,
+      "layers": 7,
+      "counts": {
+        "shade": 10,
+        "stroke": 6771,
+        "polygon": 3032
+      },
+      "project_bytes": 4694016,
+      "original_png_sha256": "718af19acb798dce7a4155d85902d203fab14f27b3fa16b68ad6f97507bdac9d",
+      "reopened_png_sha256": "718af19acb798dce7a4155d85902d203fab14f27b3fa16b68ad6f97507bdac9d",
+      "original_rgba_sha256": "d74c1e79c2f2feac423cf90288334f9ae780fc2addc440983ec6d7119e9f0316",
+      "reopened_rgba_sha256": "d74c1e79c2f2feac423cf90288334f9ae780fc2addc440983ec6d7119e9f0316"
+    },
+    {
+      "stage": 3,
+      "label": "三　切削悬壁，铺出两座近岛",
+      "before": "ef24197c2bfd4f728e1ab4592fdf1a21",
+      "after": "fe148998f8244ea48ce6e7a82fee9f69",
+      "history": 4,
+      "layers": 11,
+      "counts": {
+        "shade": 15,
+        "stroke": 12635,
+        "polygon": 4766
+      },
+      "project_bytes": 8683520,
+      "original_png_sha256": "e673cf0c8553a4bf5101608f97cf0b54ab942ce6a62fdd557b6f1120f9d1feff",
+      "reopened_png_sha256": "e673cf0c8553a4bf5101608f97cf0b54ab942ce6a62fdd557b6f1120f9d1feff",
+      "original_rgba_sha256": "e40011f40765b9d915ffee5be6959537e84772049d8a6e3518fbb874290f7b72",
+      "reopened_rgba_sha256": "e40011f40765b9d915ffee5be6959537e84772049d8a6e3518fbb874290f7b72"
+    },
+    {
+      "stage": 4,
+      "label": "四　双锋神殿与东崖残廊",
+      "before": "fe148998f8244ea48ce6e7a82fee9f69",
+      "after": "79af0ed9db0e4fb4b608838c6b79b84b",
+      "history": 5,
+      "layers": 13,
+      "counts": {
+        "shade": 16,
+        "stroke": 16375,
+        "polygon": 5697
+      },
+      "project_bytes": 10567680,
+      "original_png_sha256": "09db349643336a29d2b539c6298c9cf5554321326f1bb0c1bdc0f3be8707de35",
+      "reopened_png_sha256": "09db349643336a29d2b539c6298c9cf5554321326f1bb0c1bdc0f3be8707de35",
+      "original_rgba_sha256": "418b582aec6c041a1cd4af610498d72fd6a585a320a4ed3d6dc26f3c5a360e7c",
+      "reopened_rgba_sha256": "418b582aec6c041a1cd4af610498d72fd6a585a320a4ed3d6dc26f3c5a360e7c"
+    },
+    {
+      "stage": 5,
+      "label": "五　近岸覆草的石径与旅灯",
+      "before": "79af0ed9db0e4fb4b608838c6b79b84b",
+      "after": "986a003df52646d9a68055286275cc2c",
+      "history": 6,
+      "layers": 15,
+      "counts": {
+        "shade": 18,
+        "stroke": 21616,
+        "polygon": 6492
+      },
+      "project_bytes": 13971456,
+      "original_png_sha256": "314b98a91392c6c1f551ade2a963c4f09010ab7695e2f189148d8c29bcaae2cc",
+      "reopened_png_sha256": "314b98a91392c6c1f551ade2a963c4f09010ab7695e2f189148d8c29bcaae2cc",
+      "original_rgba_sha256": "9dad4ad86ed91a54570bd8a549178284a6c4583bb251b1e01e773b73261361c6",
+      "reopened_rgba_sha256": "9dad4ad86ed91a54570bd8a549178284a6c4583bb251b1e01e773b73261361c6"
+    },
+    {
+      "stage": 6,
+      "label": "六　删去岩沿外的散笔，弯枝生花",
+      "before": "986a003df52646d9a68055286275cc2c",
+      "after": "8fe049d8c2814a4b8895e5c0d9eb8562",
+      "history": 7,
+      "layers": 17,
+      "counts": {
+        "shade": 18,
+        "stroke": 28640,
+        "polygon": 6618
+      },
+      "project_bytes": 18202624,
+      "original_png_sha256": "45a89f0520ffad651825c87d95bc08ea8741018bbbc45840083d4b146e3b1fbd",
+      "reopened_png_sha256": "45a89f0520ffad651825c87d95bc08ea8741018bbbc45840083d4b146e3b1fbd",
+      "original_rgba_sha256": "4f4c622fd0a12f2c0d8530545d20b622ee72887327e8fbb39a787d140af8455b",
+      "reopened_rgba_sha256": "4f4c622fd0a12f2c0d8530545d20b622ee72887327e8fbb39a787d140af8455b"
+    },
+    {
+      "stage": 7,
+      "label": "七　托起尖顶，收拢树结，删减远石与雾中杂笔",
+      "before": "8fe049d8c2814a4b8895e5c0d9eb8562",
+      "after": "e5fa5fc6bad94c7396bf51430be32eca",
+      "history": 8,
+      "layers": 19,
+      "counts": {
+        "shade": 33,
+        "stroke": 31306,
+        "polygon": 6856
+      },
+      "project_bytes": 20054016,
+      "original_png_sha256": "152936368f40a210d2c22b5cce9674f654686c5b33f59c9116e227bf5b2f00cd",
+      "reopened_png_sha256": "152936368f40a210d2c22b5cce9674f654686c5b33f59c9116e227bf5b2f00cd",
+      "original_rgba_sha256": "4ce33d8f463db5b988d27b6767b8de8e9ae1f1008cf9bc97d688406f3a3b2cc2",
+      "reopened_rgba_sha256": "4ce33d8f463db5b988d27b6767b8de8e9ae1f1008cf9bc97d688406f3a3b2cc2"
+    },
+    {
+      "stage": 8,
+      "label": "八　顺石纹薄擦油彩，提亮塔心和旅灯",
+      "before": "e5fa5fc6bad94c7396bf51430be32eca",
+      "after": "f7020f4e2c584ba79ac1c682d6ab859a",
+      "history": 9,
+      "layers": 21,
+      "counts": {
+        "shade": 33,
+        "stroke": 42380,
+        "polygon": 6943
+      },
+      "project_bytes": 22384640,
+      "original_png_sha256": "6678bbd66f57cb9af783ba6c7af860c71c724fc0469100ba793e5cc818653ca5",
+      "reopened_png_sha256": "6678bbd66f57cb9af783ba6c7af860c71c724fc0469100ba793e5cc818653ca5",
+      "original_rgba_sha256": "34756c5ccd90663beb1fae92b9108f331b8f01e548363f076b70ece7af28afcd",
+      "reopened_rgba_sha256": "34756c5ccd90663beb1fae92b9108f331b8f01e548363f076b70ece7af28afcd"
+    }
+  ],
+  "history_replays": [
+    {
+      "stage": 1,
+      "version": "bbf4f91f4f684c89afd23d97eedef28b",
+      "png_sha256": "42e52bae2953077e0d3277b6dae1e120a82c912346ecf0de6db4a987d2e90803",
+      "rgba_sha256": "8dcee71bd3d5e8f60a899c7d564a9ab6f23e9ec46c98e3a448c6e629a8e1d17c"
+    },
+    {
+      "stage": 7,
+      "version": "e5fa5fc6bad94c7396bf51430be32eca",
+      "png_sha256": "152936368f40a210d2c22b5cce9674f654686c5b33f59c9116e227bf5b2f00cd",
+      "rgba_sha256": "4ce33d8f463db5b988d27b6767b8de8e9ae1f1008cf9bc97d688406f3a3b2cc2"
+    }
+  ],
+  "final_png": "末地极光群岛.png",
+  "final_png_sha256": "6678bbd66f57cb9af783ba6c7af860c71c724fc0469100ba793e5cc818653ca5",
+  "final_layers": [
+    {
+      "name": "夜幕与云隙",
+      "shade": 6,
+      "stroke": 360,
+      "polygon": 748
+    },
+    {
+      "name": "天穹 · 极光幕",
+      "stroke": 2792
+    },
+    {
+      "name": "光粉 · 风幕",
+      "shade": 2,
+      "polygon": 127,
+      "stroke": 51
+    },
+    {
+      "name": "薄云 · 远光",
+      "stroke": 1188,
+      "shade": 2
+    },
+    {
+      "name": "尽头 · 浮屿",
+      "polygon": 642,
+      "stroke": 358
+    },
+    {
+      "name": "沉环 · 断裂与刻文",
+      "polygon": 1158,
+      "stroke": 1088
+    },
+    {
+      "name": "尘帷 · 环前",
+      "shade": 2,
+      "stroke": 488
+    },
+    {
+      "name": "漂流的断崖",
+      "polygon": 403,
+      "stroke": 426
+    },
+    {
+      "name": "风尘 · 浮石群",
+      "shade": 10,
+      "stroke": 1590,
+      "polygon": 169
+    },
+    {
+      "name": "潮汐台 · 东崖",
+      "polygon": 453,
+      "stroke": 1355
+    },
+    {
+      "name": "主岛 · 裂隙",
+      "polygon": 1110,
+      "stroke": 3424,
+      "shade": 2
+    },
+    {
+      "name": "深渊 · 逆雾",
+      "shade": 6,
+      "stroke": 726
+    },
+    {
+      "name": "遗址 · 残桥与背塔",
+      "polygon": 341,
+      "stroke": 1856,
+      "shade": 1
+    },
+    {
+      "name": "圣所 · 双锋石塔",
+      "polygon": 621,
+      "stroke": 2096
+    },
+    {
+      "name": "岸台 · 黑曜石与碎阶",
+      "polygon": 790,
+      "stroke": 5151,
+      "shade": 2
+    },
+    {
+      "name": "荒径 · 朝圣者",
+      "polygon": 5,
+      "stroke": 16
+    },
+    {
+      "name": "末生花 · 岛上",
+      "polygon": 12,
+      "stroke": 2571
+    },
+    {
+      "name": "虬枝 · 暮色花冠",
+      "polygon": 126,
+      "stroke": 5372
+    },
+    {
+      "name": "漂游的星屑",
+      "polygon": 151,
+      "stroke": 398
+    },
+    {
+      "name": "油脊 · 顺形薄擦",
+      "stroke": 10906
+    },
+    {
+      "name": "余晖 · 金边与星尘",
+      "polygon": 87,
+      "stroke": 168
+    }
+  ],
+  "standalone_brush_trial": "61% ridged_oil layer in a separate draft. Final stage uses 49% and six soft eraser strokes on the same layer."
+}

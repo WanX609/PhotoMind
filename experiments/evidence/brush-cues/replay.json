@@ -1,0 +1,94 @@
+{
+  "files": 31,
+  "bytes": 1281566,
+  "archive_sha256": "301253f181fb521d22f1297d08988fc6f5ad2173581348e1fe84484295ca7acf",
+  "cases": {
+    "names": {
+      "before": [
+        "雾 A",
+        "岩石 B",
+        "浪花 C",
+        "塔轮廓 D"
+      ],
+      "after": [
+        "雾 A",
+        "岩石 C",
+        "浪花 B",
+        "塔轮廓 D"
+      ],
+      "stroke_counts": {
+        "A": 31,
+        "C": 203,
+        "D": 6,
+        "B": 123
+      },
+      "total_operations": 380,
+      "rgba_sha256": "299083f9e9d27030882006bcb6b69deba6c5ff25c57bbde9663e208e379e60ac",
+      "pixel_mismatch": 0
+    },
+    "notes": {
+      "before": [
+        "雾 A",
+        "岩石 C",
+        "浪花 B",
+        "塔轮廓 D"
+      ],
+      "after": [
+        "雾 A",
+        "岩石 C",
+        "浪花 B",
+        "塔轮廓 D"
+      ],
+      "stroke_counts": {
+        "A": 24,
+        "B": 150,
+        "D": 13,
+        "C": 80
+      },
+      "total_operations": 283,
+      "rgba_sha256": "2b9af4c56500c392315eb2ae2710f03f3f5bf28fc2c437e939988f57df78df1e",
+      "pixel_mismatch": 0
+    },
+    "numbers": {
+      "before": [
+        "雾 A",
+        "岩石 B",
+        "浪花 C",
+        "塔轮廓 D"
+      ],
+      "after": [
+        "雾 A",
+        "岩石 C",
+        "浪花 B",
+        "塔轮廓 D"
+      ],
+      "stroke_counts": {
+        "A": 19,
+        "C": 143,
+        "D": 10,
+        "B": 88
+      },
+      "total_operations": 272,
+      "rgba_sha256": "c69eaf4cd4b93b1f7d4c776acf2569e8256e263c02d0eeb964038ed3c20d8964",
+      "pixel_mismatch": 0
+    },
+    "blind": {
+      "before": null,
+      "after": [
+        "雾 A",
+        "岩石 C",
+        "浪花 B",
+        "塔轮廓 D"
+      ],
+      "stroke_counts": {
+        "A": 17,
+        "C": 96,
+        "D": 13,
+        "B": 81
+      },
+      "total_operations": 227,
+      "rgba_sha256": "fb2cab365dadc17516d4859d5aa4b78cd5dea6bfa58d945f13cfcbb395dc403d",
+      "pixel_mismatch": 0
+    }
+  }
+}

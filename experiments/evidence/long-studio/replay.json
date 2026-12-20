@@ -1,0 +1,1154 @@
+{
+  "train-old": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "49554433711c0860a812f7279c560787b0beb0dfa3370480e14a7a9d62f6c9db",
+        "layers": 6,
+        "objects": 637
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "bb2a52d47a5cbd30cefc99df3ed4edfb27a2bcfab37fd3ade31e94638f6c3c22",
+        "layers": 9,
+        "objects": 5805,
+        "pixels": 490022,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 5168,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "6680f03b58a71d8b82333e1b9da1eca21b771f9c60caa94f0f0a1b31e9ac8b57",
+        "layers": 11,
+        "objects": 7953,
+        "pixels": 157529,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 2148,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "4df3eb08272a6e27f05447efef3f05e7aeff17ce305735d0b58ce22af3685386",
+        "layers": 11,
+        "objects": 7957,
+        "pixels": 10862,
+        "bounds": [
+          678,
+          94,
+          803,
+          220
+        ],
+        "added": 4,
+        "removed": 0,
+        "edited": 2
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "aa52a7251e98c214d8cae98c620188c2730d780145ca1b92cdb811534e22132d",
+        "layers": 12,
+        "objects": 8084,
+        "pixels": 53103,
+        "bounds": [
+          45,
+          134,
+          356,
+          576
+        ],
+        "added": 127,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "79f42a36b345eb4de53ef4c86f57e053756ccffeb547dae648a80206ebe405af",
+        "layers": 12,
+        "objects": 8078,
+        "pixels": 25853,
+        "bounds": [
+          174,
+          134,
+          356,
+          316
+        ],
+        "added": 0,
+        "removed": 6,
+        "edited": 0
+      }
+    ],
+    "headlamp_vs_04": {
+      "pixels": 0,
+      "bounds": null
+    },
+    "ground_vs_05": {
+      "pixels": 0,
+      "bounds": null
+    },
+    "clock_box_vs_04": {
+      "pixels": 0,
+      "bounds": null
+    }
+  },
+  "train-new": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "7a05cc9a3c81923a53d77c6c7e86c870c7bbd5613ab6749c3d41bffd862789e3",
+        "layers": 5,
+        "objects": 425
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "855aaa46b7a7275413e58b00ed3fd74e13ad6325b97b949fefe5b0e79a66bb8e",
+        "layers": 8,
+        "objects": 5625,
+        "pixels": 492334,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 5200,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "fec4b109bc0f3dfafa18c39984994001612b3e9a5536c961b95ede11e85c1753",
+        "layers": 9,
+        "objects": 6946,
+        "pixels": 169098,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 1321,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "bb384b3dd4dd8488795de7e30964198a05cd2c1dbfa0ae69538bc538adba74d3",
+        "layers": 10,
+        "objects": 6959,
+        "pixels": 1569,
+        "bounds": [
+          681,
+          89,
+          749,
+          158
+        ],
+        "added": 13,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "664883ea16478745d4ce6a098f9697f81460000b6a0aded3aed125fccd01e12f",
+        "layers": 11,
+        "objects": 7035,
+        "pixels": 52156,
+        "bounds": [
+          36,
+          88,
+          467,
+          576
+        ],
+        "added": 76,
+        "removed": 0,
+        "edited": 6
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "5bf2309ac5bd97d27fc1069f65f17a122d0cd8dcc44849a5b83fcb06c2324c48",
+        "layers": 11,
+        "objects": 7030,
+        "pixels": 35171,
+        "bounds": [
+          197,
+          88,
+          467,
+          357
+        ],
+        "added": 0,
+        "removed": 5,
+        "edited": 6
+      }
+    ],
+    "headlamp_vs_04": {
+      "pixels": 0,
+      "bounds": null
+    },
+    "ground_vs_05": {
+      "pixels": 0,
+      "bounds": null
+    },
+    "clock_box_vs_04": {
+      "pixels": 0,
+      "bounds": null
+    }
+  },
+  "train-klad": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "0cb6a49ce729bc5cecb5f77cd2802583c7fae48be9e523626c0b0210e7e13224",
+        "layers": 1,
+        "objects": 1182
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "110533a9d7cedeb10233388cea20ae3fd05c3a8d833ff784c1276100b99c3de5",
+        "layers": 1,
+        "objects": 1603,
+        "pixels": 110267,
+        "bounds": [
+          100,
+          60,
+          864,
+          562
+        ],
+        "added": 421,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "39a655e6815c712333b02e21a6d825c929a95cd6adf4d046e50f215f0d3685b5",
+        "layers": 1,
+        "objects": 3439,
+        "pixels": 361876,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 1836,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "1adb5c044884ab789dfea5eda6d54fcabd8447b8f8203a6bfe0938440b77931c",
+        "layers": 1,
+        "objects": 3516,
+        "pixels": 16273,
+        "bounds": [
+          670,
+          64,
+          814,
+          208
+        ],
+        "added": 78,
+        "removed": 1,
+        "edited": 0
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "a1d8b8703b97aaeed30c700cc5f19d589b9339e52ed62be9d2cafa3d18e610c6",
+        "layers": 1,
+        "objects": 3622,
+        "pixels": 39626,
+        "bounds": [
+          45,
+          104,
+          332,
+          576
+        ],
+        "added": 106,
+        "removed": 0,
+        "edited": 6
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "4ba0de67bf88d640f611860a4d0a40f9813c4aac187ebef235e685eeb3472d27",
+        "layers": 1,
+        "objects": 3619,
+        "pixels": 25997,
+        "bounds": [
+          102,
+          104,
+          332,
+          314
+        ],
+        "added": 0,
+        "removed": 3,
+        "edited": 6
+      }
+    ],
+    "headlamp_vs_04": {
+      "pixels": 0,
+      "bounds": null
+    },
+    "ground_vs_05": {
+      "pixels": 0,
+      "bounds": null
+    },
+    "clock_box_vs_04": {
+      "pixels": 0,
+      "bounds": null
+    }
+  },
+  "train-same": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "49554433711c0860a812f7279c560787b0beb0dfa3370480e14a7a9d62f6c9db",
+        "layers": 6,
+        "objects": 637
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "bb2a52d47a5cbd30cefc99df3ed4edfb27a2bcfab37fd3ade31e94638f6c3c22",
+        "layers": 9,
+        "objects": 5805,
+        "pixels": 490022,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 5168,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "6680f03b58a71d8b82333e1b9da1eca21b771f9c60caa94f0f0a1b31e9ac8b57",
+        "layers": 11,
+        "objects": 7953,
+        "pixels": 157529,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 2148,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "9750d14d57443bb7257abf3e244abb07ec1674ec831de465fec555db871b7430",
+        "layers": 11,
+        "objects": 7955,
+        "pixels": 11719,
+        "bounds": [
+          677,
+          93,
+          804,
+          221
+        ],
+        "added": 2,
+        "removed": 0,
+        "edited": 2
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "781ac4414ffcdb88fe6f690f615f1f31a60f33102d3b444a534a4e576bcb9e07",
+        "layers": 12,
+        "objects": 8020,
+        "pixels": 41061,
+        "bounds": [
+          140,
+          140,
+          366,
+          576
+        ],
+        "added": 65,
+        "removed": 0,
+        "edited": 2
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "ee513989dd9fa87760dadd63fbe51ea45b189fd396e810dd632bac73058923b1",
+        "layers": 12,
+        "objects": 8018,
+        "pixels": 19191,
+        "bounds": [
+          181,
+          140,
+          350,
+          308
+        ],
+        "added": 0,
+        "removed": 2,
+        "edited": 2
+      }
+    ],
+    "headlamp_vs_04": {
+      "pixels": 0,
+      "bounds": null
+    },
+    "ground_vs_05": {
+      "pixels": 0,
+      "bounds": null
+    },
+    "clock_box_vs_04": {
+      "pixels": 0,
+      "bounds": null
+    }
+  },
+  "glass-old": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "d7d7592fa05b1b768dde566b674883f3a72c2b1ae55ab46157d83d18ebad0108",
+        "layers": 5,
+        "objects": 623
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "903b933717162bb148eeaf6c820bb2fe4431aaf5fbcfff05347f0683671e7bf6",
+        "layers": 8,
+        "objects": 3604,
+        "pixels": 153271,
+        "bounds": [
+          0,
+          3,
+          864,
+          576
+        ],
+        "added": 2981,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "4d020b9f859138fea997027e85b5112d985c00bb7bd2df425a858678f694cdd7",
+        "layers": 10,
+        "objects": 3993,
+        "pixels": 497636,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 389,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "21bd57fec7bbc864b95b948b9b59d0d4c5455afbba418fa90e0ba7d6f780c28d",
+        "layers": 10,
+        "objects": 3993,
+        "pixels": 41064,
+        "bounds": [
+          275,
+          213,
+          695,
+          471
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 48
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "a2a58b7c96726ac44a3ef3798e856cda057a983fe902b8f249c0eca74f256b0a",
+        "layers": 12,
+        "objects": 4065,
+        "pixels": 2410,
+        "bounds": [
+          414,
+          363,
+          570,
+          507
+        ],
+        "added": 72,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "1bad75167c871d0ce851d04f61ff28715fe1297e16b3a7fa81a5a796513af92f",
+        "layers": 12,
+        "objects": 4065,
+        "pixels": 10673,
+        "bounds": [
+          438,
+          213,
+          695,
+          452
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 8
+      }
+    ],
+    "updated": 8,
+    "exactly_from_third": 8
+  },
+  "glass-new": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "996622b2b4c52b1ab69cf46e9dd814200514bb3e3f8cb2e818d6dbf6ee34b5c7",
+        "layers": 5,
+        "objects": 1189
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "748d3c20a857245882facbebac3db6e392b81cc744ad57f58c11d4f99946a22d",
+        "layers": 8,
+        "objects": 2227,
+        "pixels": 199431,
+        "bounds": [
+          0,
+          35,
+          864,
+          541
+        ],
+        "added": 1038,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "2526e8d17edb2b186edd071e73b59fea490c668bbd204588481a4baf272d1769",
+        "layers": 11,
+        "objects": 3035,
+        "pixels": 185176,
+        "bounds": [
+          0,
+          0,
+          864,
+          571
+        ],
+        "added": 808,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "62c2ca813b8b49be7ac4edf60e12e948ef9ade43fbb622cdd7fb24dc299b6678",
+        "layers": 11,
+        "objects": 3035,
+        "pixels": 51335,
+        "bounds": [
+          186,
+          196,
+          670,
+          493
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 25
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "abce489cd1c94d722b7d9e70c7dea8f106eacaba396804de04053f93b48783a9",
+        "layers": 13,
+        "objects": 3154,
+        "pixels": 4745,
+        "bounds": [
+          424,
+          366,
+          647,
+          521
+        ],
+        "added": 119,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "093e20097434fad4ba8f4c7f847923cdf1b99b83ff2f13405a1b6588cf043eab",
+        "layers": 13,
+        "objects": 3154,
+        "pixels": 9131,
+        "bounds": [
+          404,
+          196,
+          670,
+          457
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 6
+      }
+    ],
+    "updated": 6,
+    "exactly_from_third": 6
+  },
+  "glass-klad": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "6ca7b67392a00238669f66326ce0fa6816446539c4df3416cf3641de40fcbe9d",
+        "layers": 1,
+        "objects": 1005
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "7a5c673bfe33073ed60cd0a71c3d241bb46b1c376f59a590920dcd462587d945",
+        "layers": 1,
+        "objects": 1767,
+        "pixels": 145744,
+        "bounds": [
+          0,
+          135,
+          864,
+          493
+        ],
+        "added": 762,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "2633ce827191758599cc760c60a8350191e87e8f8b484d82545fb1e80ae4c8d2",
+        "layers": 1,
+        "objects": 3977,
+        "pixels": 123992,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 2210,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "10640ed72a91a3dcad68216fb481cb7c75f71d0476287398604fcfae29c1b802",
+        "layers": 1,
+        "objects": 3977,
+        "pixels": 45727,
+        "bounds": [
+          292,
+          188,
+          745,
+          486
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 120
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "929d6e38d167f968db45084faf5a13ae6562096987f85e7e4441c032e85a64e2",
+        "layers": 1,
+        "objects": 4072,
+        "pixels": 2418,
+        "bounds": [
+          377,
+          364,
+          671,
+          524
+        ],
+        "added": 95,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "f0312d40b362f03afdcf378099d6f78c35e3dc3a1419829d02c826a83eafe53d",
+        "layers": 1,
+        "objects": 4072,
+        "pixels": 10332,
+        "bounds": [
+          490,
+          188,
+          745,
+          457
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 4
+      }
+    ],
+    "updated": 4,
+    "exactly_from_third": 4
+  },
+  "glass-same": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "d7d7592fa05b1b768dde566b674883f3a72c2b1ae55ab46157d83d18ebad0108",
+        "layers": 5,
+        "objects": 623
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "903b933717162bb148eeaf6c820bb2fe4431aaf5fbcfff05347f0683671e7bf6",
+        "layers": 8,
+        "objects": 3604,
+        "pixels": 153271,
+        "bounds": [
+          0,
+          3,
+          864,
+          576
+        ],
+        "added": 2981,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "4d020b9f859138fea997027e85b5112d985c00bb7bd2df425a858678f694cdd7",
+        "layers": 10,
+        "objects": 3993,
+        "pixels": 497636,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 389,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "8b8169d24e613250a5630641fee8149c5a40326a7f657a3d5c4496f933100cbb",
+        "layers": 10,
+        "objects": 3993,
+        "pixels": 40893,
+        "bounds": [
+          275,
+          213,
+          695,
+          471
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 48
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "884492a48ddd3975ec9aea09cfee624e92031f1873401e5e4722ac9b01802c8b",
+        "layers": 12,
+        "objects": 4071,
+        "pixels": 3837,
+        "bounds": [
+          428,
+          362,
+          644,
+          507
+        ],
+        "added": 78,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "cb1192afc4f1847f654d7b63f5e16a47f58151b8410e811d3ddbfb36b84ae322",
+        "layers": 12,
+        "objects": 4071,
+        "pixels": 10549,
+        "bounds": [
+          438,
+          213,
+          695,
+          462
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 8
+      }
+    ],
+    "updated": 8,
+    "exactly_from_third": 8
+  },
+  "canal-old": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "418e1487b3c106fb60636d9e21589a1dc4c19bbdd9b5c13be31cb52b479ad935",
+        "layers": 6,
+        "objects": 595
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "45ecb07483aa49a26eadc95bcd9d577cc1a9bbb7e3856f9966d881cc0d4964d7",
+        "layers": 9,
+        "objects": 1157,
+        "pixels": 133975,
+        "bounds": [
+          0,
+          66,
+          864,
+          555
+        ],
+        "added": 562,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "3d039c1b882f4ff1c86ea0e65561241e3a63b2be8d64c9f1c4ef8a1eeab9d163",
+        "layers": 12,
+        "objects": 2641,
+        "pixels": 194764,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 1484,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "0a12b085dd432203ca9d675d209873661d84d46e5783fb3babbe15ec7b19d74c",
+        "layers": 12,
+        "objects": 2641,
+        "pixels": 51900,
+        "bounds": [
+          272,
+          293,
+          674,
+          493
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 288
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "7ed3051f5f6405c6a25d13394619f9966a7d34476557ae3d89996a7f40c4aa0b",
+        "layers": 14,
+        "objects": 2724,
+        "pixels": 12618,
+        "bounds": [
+          293,
+          283,
+          393,
+          503
+        ],
+        "added": 83,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "f1c7c102fd100f13b6a8f20e60a072592452c0638630aa6a16ee7e96242ce2d7",
+        "layers": 14,
+        "objects": 2724,
+        "pixels": 59176,
+        "bounds": [
+          272,
+          283,
+          674,
+          503
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 371
+      }
+    ],
+    "original_unchanged": 2641,
+    "original_total": 2641,
+    "original_order_kept": true,
+    "indices_changed": 0
+  },
+  "canal-new": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "b00e5b75d174108068997dd5933f984aab35c5df9d411f4b0ddb7d6cd84c1ddf",
+        "layers": 4,
+        "objects": 995
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "15cb5d1d22457d7e4c6983df3b2b95f776909f85694d2f7caa06a9cbd289acf7",
+        "layers": 7,
+        "objects": 2310,
+        "pixels": 264638,
+        "bounds": [
+          0,
+          124,
+          864,
+          576
+        ],
+        "added": 1315,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "94fd7ff556d9945fac9d6a8a2199cbe81620456b43379df92eb2e6ec66e9e754",
+        "layers": 10,
+        "objects": 3661,
+        "pixels": 59624,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 1351,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "dcc8f90428e4028d1d53c6e4fa860084b3c62935a71eca2c03345462bcde64da",
+        "layers": 10,
+        "objects": 3661,
+        "pixels": 36335,
+        "bounds": [
+          211,
+          293,
+          637,
+          473
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 115
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "3811da7b992bfb79b00733bca183deed50e3fd0ce32eefae2421523ab327188e",
+        "layers": 12,
+        "objects": 3811,
+        "pixels": 20589,
+        "bounds": [
+          281,
+          286,
+          471,
+          540
+        ],
+        "added": 150,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "a40f2cecd2a4fb48fab7bb0988addf4b2d3b0af0e9fab5c3a4f5d61b694f76cd",
+        "layers": 12,
+        "objects": 3811,
+        "pixels": 48365,
+        "bounds": [
+          211,
+          286,
+          637,
+          513
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 199
+      }
+    ],
+    "original_unchanged": 3661,
+    "original_total": 3661,
+    "original_order_kept": true,
+    "indices_changed": 0
+  },
+  "canal-klad": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "d0205b93078f43514adefa5ce65bae39f726c51f10dfba5cbf9d11d4b12dd79d",
+        "layers": 2,
+        "objects": 114
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "c99753381ce25c418e9de2da7735347671fc035c933dce4bfb57213f63106628",
+        "layers": 2,
+        "objects": 1369,
+        "pixels": 247378,
+        "bounds": [
+          0,
+          173,
+          864,
+          576
+        ],
+        "added": 1255,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "af65489152f272f30a5f6fd9dc2fff4bb25edb8c95208a5d172b0fe2e5472aa0",
+        "layers": 2,
+        "objects": 3160,
+        "pixels": 126689,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 1791,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "16d603db57f2620043d291e3e46c2c24ff798f9f5e786ea84cda98aeca2bac15",
+        "layers": 2,
+        "objects": 3160,
+        "pixels": 43830,
+        "bounds": [
+          214,
+          303,
+          664,
+          512
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 192
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "a6f9c3e47210a4cd53ce87d98c7742da148340ed2e6c6c46540b09c15f55b2cf",
+        "layers": 2,
+        "objects": 3161,
+        "pixels": 13761,
+        "bounds": [
+          338,
+          300,
+          602,
+          520
+        ],
+        "added": 1,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "8486fdd9212cf37d4730b07c82fcb3bc550b8a8568e1f2fca8d00b3139d63cb6",
+        "layers": 2,
+        "objects": 3161,
+        "pixels": 49095,
+        "bounds": [
+          214,
+          300,
+          664,
+          520
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 193
+      }
+    ],
+    "original_unchanged": 3160,
+    "original_total": 3160,
+    "original_order_kept": false,
+    "indices_changed": 2972
+  },
+  "canal-same": {
+    "steps": [
+      {
+        "step": 1,
+        "rgba_sha256": "418e1487b3c106fb60636d9e21589a1dc4c19bbdd9b5c13be31cb52b479ad935",
+        "layers": 6,
+        "objects": 595
+      },
+      {
+        "step": 2,
+        "rgba_sha256": "45ecb07483aa49a26eadc95bcd9d577cc1a9bbb7e3856f9966d881cc0d4964d7",
+        "layers": 9,
+        "objects": 1157,
+        "pixels": 133975,
+        "bounds": [
+          0,
+          66,
+          864,
+          555
+        ],
+        "added": 562,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 3,
+        "rgba_sha256": "3d039c1b882f4ff1c86ea0e65561241e3a63b2be8d64c9f1c4ef8a1eeab9d163",
+        "layers": 12,
+        "objects": 2641,
+        "pixels": 194764,
+        "bounds": [
+          0,
+          0,
+          864,
+          576
+        ],
+        "added": 1484,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 4,
+        "rgba_sha256": "0a12b085dd432203ca9d675d209873661d84d46e5783fb3babbe15ec7b19d74c",
+        "layers": 12,
+        "objects": 2641,
+        "pixels": 51900,
+        "bounds": [
+          272,
+          293,
+          674,
+          493
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 288
+      },
+      {
+        "step": 5,
+        "rgba_sha256": "d2b3a5fa5be6f0bf742c44769449bba9692f2537c48b51789e3de100cee23dbb",
+        "layers": 13,
+        "objects": 2693,
+        "pixels": 15349,
+        "bounds": [
+          276,
+          270,
+          429,
+          499
+        ],
+        "added": 52,
+        "removed": 0,
+        "edited": 0
+      },
+      {
+        "step": 6,
+        "rgba_sha256": "48c6d77ff78cb384925afcf3f448f04ccf442f18a668f3a9e46443781068592c",
+        "layers": 13,
+        "objects": 2693,
+        "pixels": 62551,
+        "bounds": [
+          272,
+          270,
+          674,
+          499
+        ],
+        "added": 0,
+        "removed": 0,
+        "edited": 333
+      }
+    ],
+    "original_unchanged": 2641,
+    "original_total": 2641,
+    "original_order_kept": true,
+    "indices_changed": 0
+  }
+}

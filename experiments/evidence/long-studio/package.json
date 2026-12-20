@@ -1,0 +1,13 @@
+{
+  "equal_after_unpack": true,
+  "files": 446,
+  "history_present": {
+    "canal-klad": 6,
+    "glass-klad": 6,
+    "train-klad": 6
+  },
+  "sha256": "0dc3639c89c10b08080718d64b61788c4f33de13946251be705427b290d961e8",
+  "size_bytes": 90475358,
+  "unique_rounds": 63,
+  "verified_frames": 72
+}

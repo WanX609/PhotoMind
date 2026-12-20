@@ -1,0 +1,115 @@
+{
+  "cpu": "Intel(R) Core(TM) i9-14900HX",
+  "python": "3.12.14",
+  "threads": "8",
+  "runs": {
+    "dense": [
+      {
+        "read_ms": 14.979,
+        "rgba_hash": "bab2fe4aae38bbb9f01a58c0aa99bb2d843c13936fdf5505d1d91fd1a867b7d3",
+        "linear_hash": "d01d2ac7c063517d86e4f7603d7696e7128163d6d9dd87fdaf5147b4e693b00a",
+        "thumbs_ms": 441.971,
+        "thumbs_hash": "ca1bc51e74690ed40400f92d32c138219e98f2c693bafc08c886865e1f24d6b2",
+        "preview_peak_mib": 315.1,
+        "preview_ms": 104.943,
+        "preview_hash": "b5c7b6ccbff839d8fa4d600b1bd39292d6eeb086672a2c033a32c4eec072e2e6",
+        "psd_ms": 425.581,
+        "ora_ms": 517.219,
+        "peak_mib": 394.1,
+        "layers_hash": "7a3d463cbeb7a9087832add4d72c60857884ee6b79b1543613eca31d02ed261f"
+      },
+      {
+        "read_ms": 14.049,
+        "rgba_hash": "bab2fe4aae38bbb9f01a58c0aa99bb2d843c13936fdf5505d1d91fd1a867b7d3",
+        "linear_hash": "d01d2ac7c063517d86e4f7603d7696e7128163d6d9dd87fdaf5147b4e693b00a",
+        "thumbs_ms": 432.79,
+        "thumbs_hash": "ca1bc51e74690ed40400f92d32c138219e98f2c693bafc08c886865e1f24d6b2",
+        "preview_peak_mib": 315.1,
+        "preview_ms": 99.847,
+        "preview_hash": "b5c7b6ccbff839d8fa4d600b1bd39292d6eeb086672a2c033a32c4eec072e2e6",
+        "psd_ms": 406.275,
+        "ora_ms": 515.25,
+        "peak_mib": 394.2,
+        "layers_hash": "7a3d463cbeb7a9087832add4d72c60857884ee6b79b1543613eca31d02ed261f"
+      },
+      {
+        "read_ms": 14.044,
+        "rgba_hash": "bab2fe4aae38bbb9f01a58c0aa99bb2d843c13936fdf5505d1d91fd1a867b7d3",
+        "linear_hash": "d01d2ac7c063517d86e4f7603d7696e7128163d6d9dd87fdaf5147b4e693b00a",
+        "thumbs_ms": 443.563,
+        "thumbs_hash": "ca1bc51e74690ed40400f92d32c138219e98f2c693bafc08c886865e1f24d6b2",
+        "preview_peak_mib": 315.1,
+        "preview_ms": 112.618,
+        "preview_hash": "b5c7b6ccbff839d8fa4d600b1bd39292d6eeb086672a2c033a32c4eec072e2e6",
+        "psd_ms": 466.969,
+        "ora_ms": 509.689,
+        "peak_mib": 393.9,
+        "layers_hash": "7a3d463cbeb7a9087832add4d72c60857884ee6b79b1543613eca31d02ed261f"
+      }
+    ],
+    "sparse": [
+      {
+        "read_ms": 15.468,
+        "rgba_hash": "edf3cc92c8a38dad03577c5547978c6d9af7b4ebab5622db371f2143688c9a46",
+        "linear_hash": "f48d2b30c27ba5e400c53bef4dc4cb6fe56fb70f286cbccc99fad7c5b67aac6a",
+        "thumbs_ms": 691.941,
+        "thumbs_hash": "7522bcfe85540f0b9fb691ccc56129ae282e7b2b15eff8405c132b3ae4340f10",
+        "preview_peak_mib": 221.5,
+        "preview_ms": 85.855,
+        "preview_hash": "b9d519ab6a3d6005487eea15346a7840523e6644e9f043ce43ced50e1b2f9be5",
+        "psd_ms": 530.616,
+        "ora_ms": 540.044,
+        "peak_mib": 273.4,
+        "layers_hash": "f19f10f96afdda9f5296768e59516e640d90e72f3ffd87b535866f5e47d01a4a"
+      },
+      {
+        "read_ms": 15.329,
+        "rgba_hash": "edf3cc92c8a38dad03577c5547978c6d9af7b4ebab5622db371f2143688c9a46",
+        "linear_hash": "f48d2b30c27ba5e400c53bef4dc4cb6fe56fb70f286cbccc99fad7c5b67aac6a",
+        "thumbs_ms": 711.94,
+        "thumbs_hash": "7522bcfe85540f0b9fb691ccc56129ae282e7b2b15eff8405c132b3ae4340f10",
+        "preview_peak_mib": 221.5,
+        "preview_ms": 91.477,
+        "preview_hash": "b9d519ab6a3d6005487eea15346a7840523e6644e9f043ce43ced50e1b2f9be5",
+        "psd_ms": 541.519,
+        "ora_ms": 550.729,
+        "peak_mib": 272.7,
+        "layers_hash": "f19f10f96afdda9f5296768e59516e640d90e72f3ffd87b535866f5e47d01a4a"
+      },
+      {
+        "read_ms": 15.241,
+        "rgba_hash": "edf3cc92c8a38dad03577c5547978c6d9af7b4ebab5622db371f2143688c9a46",
+        "linear_hash": "f48d2b30c27ba5e400c53bef4dc4cb6fe56fb70f286cbccc99fad7c5b67aac6a",
+        "thumbs_ms": 704.634,
+        "thumbs_hash": "7522bcfe85540f0b9fb691ccc56129ae282e7b2b15eff8405c132b3ae4340f10",
+        "preview_peak_mib": 221.5,
+        "preview_ms": 85.872,
+        "preview_hash": "b9d519ab6a3d6005487eea15346a7840523e6644e9f043ce43ced50e1b2f9be5",
+        "psd_ms": 532.438,
+        "ora_ms": 544.708,
+        "peak_mib": 272.7,
+        "layers_hash": "f19f10f96afdda9f5296768e59516e640d90e72f3ffd87b535866f5e47d01a4a"
+      }
+    ]
+  },
+  "medians": {
+    "dense": {
+      "read_ms": 14.049,
+      "thumbs_ms": 441.971,
+      "preview_peak_mib": 315.1,
+      "preview_ms": 104.943,
+      "psd_ms": 425.581,
+      "ora_ms": 515.25,
+      "peak_mib": 394.1
+    },
+    "sparse": {
+      "read_ms": 15.329,
+      "thumbs_ms": 704.634,
+      "preview_peak_mib": 221.5,
+      "preview_ms": 85.872,
+      "psd_ms": 532.438,
+      "ora_ms": 544.708,
+      "peak_mib": 272.7
+    }
+  }
+}

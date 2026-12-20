@@ -1,0 +1,397 @@
+{
+  "title": "风雪守望",
+  "native": "风雪守望.photomind",
+  "head": "ad35f615521f417b912982f5da83ad24",
+  "size": [
+    1920,
+    1280
+  ],
+  "bytes": 39038976,
+  "native_sha256": "9a9c5358406a842027674e5b23f0c82a0b3455c446e011d1d0f4f75815f157c1",
+  "export": "风雪守望.png",
+  "export_sha256": "296351c8b23e3e370bca573f825776bab57b111280a8e4fb0193829d1f1b1aac",
+  "export_same_rgba": true,
+  "agent_live": "0",
+  "verify_pid": 10620,
+  "layer_count": 27,
+  "history_count": 11,
+  "edits": 10,
+  "process_handoffs": 9,
+  "counts": {
+    "gradient": 2,
+    "stroke": 62955,
+    "polygon": 2960
+  },
+  "operations": 65917,
+  "layers": [
+    {
+      "name": "铅云与雪幕的底色",
+      "count": 3721,
+      "opacity": 1.0,
+      "kinds": {
+        "gradient": 1,
+        "stroke": 3720
+      }
+    },
+    {
+      "name": "冰面 · 天光和深水",
+      "count": 3791,
+      "opacity": 1.0,
+      "kinds": {
+        "gradient": 1,
+        "stroke": 3790
+      }
+    },
+    {
+      "name": "深槽压低了天幕",
+      "count": 1466,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 1466
+      }
+    },
+    {
+      "name": "风暴前缘的青灰厚油",
+      "count": 1186,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 1186
+      }
+    },
+    {
+      "name": "峡谷深处",
+      "count": 4638,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 569,
+        "stroke": 4069
+      }
+    },
+    {
+      "name": "蓝冰的断崖",
+      "count": 1527,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 40,
+        "stroke": 1487
+      }
+    },
+    {
+      "name": "玄武岩与风积雪",
+      "count": 3002,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 358,
+        "stroke": 2644
+      }
+    },
+    {
+      "name": "漫过山脚的流雪",
+      "count": 561,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 561
+      }
+    },
+    {
+      "name": "黑岩的斜断层",
+      "count": 2973,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 291,
+        "stroke": 2682
+      }
+    },
+    {
+      "name": "雪崩消散在湖岸",
+      "count": 751,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 751
+      }
+    },
+    {
+      "name": "冰舌正面",
+      "count": 979,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 1,
+        "stroke": 978
+      }
+    },
+    {
+      "name": "黑石露头",
+      "count": 620,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 620
+      }
+    },
+    {
+      "name": "远处的雪帘",
+      "count": 1200,
+      "opacity": 0.59,
+      "kinds": {
+        "stroke": 1200
+      }
+    },
+    {
+      "name": "礁盘与背风坡的积雪",
+      "count": 4186,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 433,
+        "stroke": 3753
+      }
+    },
+    {
+      "name": "风蚀石塔 · 冰蓝守夜灯",
+      "count": 1986,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 45,
+        "stroke": 1941
+      }
+    },
+    {
+      "name": "碧冰下的碎倒影",
+      "count": 2253,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 2253
+      }
+    },
+    {
+      "name": "雪原止于湖湾",
+      "count": 3524,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 4,
+        "stroke": 3520
+      }
+    },
+    {
+      "name": "湖底冷色",
+      "count": 373,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 373
+      }
+    },
+    {
+      "name": "冰板的剪切与裂隙",
+      "count": 6591,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 5946,
+        "polygon": 645
+      }
+    },
+    {
+      "name": "碎冰搁在近岸",
+      "count": 6825,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 466,
+        "stroke": 6359
+      }
+    },
+    {
+      "name": "冻在风里的芦花",
+      "count": 2790,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 2790
+      }
+    },
+    {
+      "name": "迎风积霜",
+      "count": 2673,
+      "opacity": 1.0,
+      "kinds": {
+        "polygon": 34,
+        "stroke": 2639
+      }
+    },
+    {
+      "name": "风口的霜挂",
+      "count": 1258,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 1184,
+        "polygon": 74
+      }
+    },
+    {
+      "name": "薄亮的雪檐",
+      "count": 290,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 290
+      }
+    },
+    {
+      "name": "雪末留痕",
+      "count": 136,
+      "opacity": 1.0,
+      "kinds": {
+        "stroke": 136
+      }
+    },
+    {
+      "name": "湖面飞霰",
+      "count": 5851,
+      "opacity": 0.82,
+      "kinds": {
+        "stroke": 5851
+      }
+    },
+    {
+      "name": "风口扑面的大雪",
+      "count": 766,
+      "opacity": 0.92,
+      "kinds": {
+        "stroke": 766
+      }
+    }
+  ],
+  "stages": [
+    {
+      "stage": 1,
+      "pid": 20552,
+      "title": "一　冷锋越过湖面",
+      "base": "f820084afe1c4022a451c3cfcbade577",
+      "head": "07583400bc114aa1929c7acdd076c4c5",
+      "layers": 2,
+      "operations": 7512,
+      "rgba_sha256": "27cd6c5a881c839dc9b8a0753a2106a4c7b918f5d6a98ad4f9a8557166c254f6",
+      "bytes_after_save": 4616192,
+      "wall_seconds": 8.05
+    },
+    {
+      "stage": 2,
+      "pid": 15072,
+      "title": "二　冰川断面，岭脊被雪蚀去",
+      "base": "07583400bc114aa1929c7acdd076c4c5",
+      "head": "9511b8a175724308958857e9511df084",
+      "layers": 6,
+      "operations": 17240,
+      "rgba_sha256": "306ef7d7c67b18069ac88443895e4bf4f5e9d8911fccc67fe1e28bf8bf88bff5",
+      "bytes_after_save": 10149888,
+      "wall_seconds": 10.76
+    },
+    {
+      "stage": 3,
+      "pid": 47832,
+      "title": "三　守塔人的长阶与灯室",
+      "base": "9511b8a175724308958857e9511df084",
+      "head": "9ae387112a9a4f52832bc04f999ddcf4",
+      "layers": 8,
+      "operations": 23412,
+      "rgba_sha256": "95a0de58245ecdabeabe00cf102f1fa4fa7622ad087cd50b8b51daf2965ff328",
+      "bytes_after_save": 13586432,
+      "wall_seconds": 10.85
+    },
+    {
+      "stage": 4,
+      "pid": 40364,
+      "title": "四　冰下的暗流与搁浅的浮雪",
+      "base": "9ae387112a9a4f52832bc04f999ddcf4",
+      "head": "f54d4735cd7444c98d55743b23f59d76",
+      "layers": 11,
+      "operations": 35780,
+      "rgba_sha256": "637a276a26ddba06364bca0437a0dfed79c2c5b22be8d1957699b6d80e6b51b8",
+      "bytes_after_save": 20979712,
+      "wall_seconds": 12.64
+    },
+    {
+      "stage": 5,
+      "pid": 49476,
+      "title": "五　风口的背光山壁",
+      "base": "f54d4735cd7444c98d55743b23f59d76",
+      "head": "99dca8c14b894e209908b2e7cd60ce84",
+      "layers": 14,
+      "operations": 40970,
+      "rgba_sha256": "ab7e0007f6c229f1ea31a9f3f5a19d1c40cad3332df475beff95eef57341592e",
+      "bytes_after_save": 24047616,
+      "wall_seconds": 17.85
+    },
+    {
+      "stage": 6,
+      "pid": 15068,
+      "title": "六　近岸的冰壳，折伏的芦苇",
+      "base": "99dca8c14b894e209908b2e7cd60ce84",
+      "head": "105f84d95fc14226b57a82a0cba577ed",
+      "layers": 17,
+      "operations": 53258,
+      "rgba_sha256": "41a702c901ef91cfd1f92afe872a5fe4fa67b5480dfe8767576905259ba44f87",
+      "bytes_after_save": 30654464,
+      "wall_seconds": 19.11
+    },
+    {
+      "stage": 7,
+      "pid": 40448,
+      "title": "七　弯下芦叶，擦亮断冰与塔身",
+      "base": "105f84d95fc14226b57a82a0cba577ed",
+      "head": "167f5fa0b8a143d89632df612137ec4a",
+      "layers": 19,
+      "operations": 55495,
+      "rgba_sha256": "4aae6199a9db0776f26b55a036f8152539a739cf5f769a0406903d2157cb3765",
+      "bytes_after_save": 32378880,
+      "wall_seconds": 19.79
+    },
+    {
+      "stage": 8,
+      "pid": 45500,
+      "title": "八　风剪开两层雪幕",
+      "base": "167f5fa0b8a143d89632df612137ec4a",
+      "head": "ea4b3329657846e3a0d3db7fc3534f0b",
+      "layers": 22,
+      "operations": 63312,
+      "rgba_sha256": "e85e4b18f1bf3e6defdb4bc3dd4ef5e2a22fd2fb934803fd87bbe9892379a735",
+      "bytes_after_save": 37060608,
+      "wall_seconds": 23.06
+    },
+    {
+      "stage": 9,
+      "pid": 25532,
+      "title": "九　收住横雪，压回天光",
+      "base": "ea4b3329657846e3a0d3db7fc3534f0b",
+      "head": "c8c4b318dec348d0a1c449f56beb60d5",
+      "layers": 25,
+      "operations": 65161,
+      "rgba_sha256": "15264ca3698e2ecd5cc202758504fbeafed81e3266919492d797b47b5b864ce9",
+      "bytes_after_save": 38252544,
+      "wall_seconds": 21.23
+    },
+    {
+      "stage": 10,
+      "pid": 4452,
+      "title": "十　从飞雪里留下黑色脊线",
+      "base": "c8c4b318dec348d0a1c449f56beb60d5",
+      "head": "ad35f615521f417b912982f5da83ad24",
+      "layers": 27,
+      "operations": 65917,
+      "rgba_sha256": "f1c7109f4a49845d3ecb553631579e20c8d3324984fc821530926ed290bf52f4",
+      "bytes_after_save": 39038976,
+      "wall_seconds": 20.98
+    }
+  ],
+  "restore": {
+    "restore_pid": 1992,
+    "source": "167f5fa0b8a143d89632df612137ec4a",
+    "source_before": "7e3c76f000cedaf86f083f9f868b58939fb9d4812705a1480875ffd019c40f97",
+    "source_after": "7e3c76f000cedaf86f083f9f868b58939fb9d4812705a1480875ffd019c40f97",
+    "restored_from": "9ae387112a9a4f52832bc04f999ddcf4",
+    "recovery_id": "b8c01779eab14b4a97653d7ffabe7a10",
+    "recovery_file": "三稿复原.photomind",
+    "retained_versions": 9,
+    "read_pid": 20944,
+    "reread_pixels": "95a0de58245ecdabeabe00cf102f1fa4fa7622ad087cd50b8b51daf2965ff328",
+    "original_stage_03": "95a0de58245ecdabeabe00cf102f1fa4fa7622ad087cd50b8b51daf2965ff328",
+    "layers_and_counts_match": true,
+    "undo_version": "167f5fa0b8a143d89632df612137ec4a",
+    "redo_version": "b8c01779eab14b4a97653d7ffabe7a10"
+  },
+  "verify_seconds": 22.73
+}

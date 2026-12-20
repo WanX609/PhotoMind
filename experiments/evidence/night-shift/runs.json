@@ -1,0 +1,46 @@
+{
+  "shift-i": {
+    "active_seconds": 112.5,
+    "cache_read": 308600,
+    "calls": 9,
+    "images": 3,
+    "model": "gpt-6.3-astra",
+    "output": 2167,
+    "tracebacks": 1,
+    "truncated_outputs": 0,
+    "uncached_input": 10511
+  },
+  "shift-k": {
+    "active_seconds": 158.0,
+    "cache_read": 424211,
+    "calls": 12,
+    "images": 4,
+    "model": "gpt-6.3-astra",
+    "output": 2517,
+    "tracebacks": 1,
+    "truncated_outputs": 0,
+    "uncached_input": 14969
+  },
+  "shift-prior": {
+    "active_seconds": 132.4,
+    "cache_read": 363096,
+    "calls": 12,
+    "images": 1,
+    "model": "gpt-6.3-astra",
+    "output": 1940,
+    "tracebacks": 2,
+    "truncated_outputs": 0,
+    "uncached_input": 10168
+  },
+  "shift-retest": {
+    "active_seconds": 78.0,
+    "cache_read": 233973,
+    "calls": 8,
+    "images": 1,
+    "model": "gpt-6.3-astra",
+    "output": 977,
+    "tracebacks": 2,
+    "truncated_outputs": 0,
+    "uncached_input": 6672
+  }
+}

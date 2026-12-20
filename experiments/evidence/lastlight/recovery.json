@@ -1,0 +1,26 @@
+{
+  "count": 46837,
+  "bounds": [
+    0,
+    161,
+    800,
+    277
+  ],
+  "max_delta": 59,
+  "box": [
+    0,
+    149,
+    800,
+    289
+  ],
+  "frame_size": [
+    320,
+    56
+  ],
+  "before": "6298a39810764c5482cd0f60b4b8c1be",
+  "after": "fcb06618d94c4ab8a0ab8cd6a018ab31",
+  "other_layers_verified": 6,
+  "source": "05.impasto",
+  "outside_before": 845,
+  "outside_after": 0
+}

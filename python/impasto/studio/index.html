@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Impasto</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="studio.css">
+  <script src="studio.js" defer></script>
+</head>
+<body>
+  <svg class="toneFilters" width="0" height="0" aria-hidden="true">
+    <defs>
+      <filter id="grayView" color-interpolation-filters="sRGB">
+        <feColorMatrix values=".299 .587 .114 0 0 .299 .587 .114 0 0 .299 .587 .114 0 0 0 0 0 1 0"/>
+      </filter>
+      <filter id="valueView" color-interpolation-filters="sRGB">
+        <feColorMatrix values=".299 .587 .114 0 0 .299 .587 .114 0 0 .299 .587 .114 0 0 0 0 0 1 0"/>
+        <feComponentTransfer>
+          <feFuncR type="discrete" tableValues="0 .25 .25 .5 .5 .75 .75 1"/>
+          <feFuncG type="discrete" tableValues="0 .25 .25 .5 .5 .75 .75 1"/>
+          <feFuncB type="discrete" tableValues="0 .25 .25 .5 .5 .75 .75 1"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <path d="M4 22C7 14 14 5 23 2L20 6 23 5 9 23 3 27Z"/>
+        <path d="M8 29Q21 10 32 8L28 13 31 12 15 30 7 32Z"/>
+        <path d="M18 32Q24 23 32 21L27 27 28 27Z"/>
+      </svg>
+      <strong>Impasto</strong>
+    </div>
+    <span class="cut"></span>
+    <h1 id="title">绘画工作台</h1>
+    <span id="live" class="status" role="status">连接中</span>
+    <div class="grow"></div>
+    <button id="guideButton" aria-haspopup="dialog" title="编辑绘画提示词"><i data-icon="notes"></i><span>提示词</span></button>
+    <button id="compare" title="左右对比上一版 (C)" aria-label="对比上一版" aria-pressed="false"><i data-icon="split"></i><span>对比</span></button>
+    <button id="side" class="square" title="图层和历史 (Tab)" aria-label="切换侧边栏" aria-expanded="true"><i data-icon="panel"></i></button>
+    <button id="fullscreen" class="square" title="全屏 (F)" aria-label="全屏"><i data-icon="expand"></i></button>
+    <span class="cut secondary"></span>
+    <button id="help" class="square secondary" title="快捷键 (?)" aria-label="快捷键"><i data-icon="help"></i></button>
+  </header>
+  <main>
+    <section class="work">
+      <nav aria-label="观察工具">
+        <button class="square" title="平移 (H)" data-tool="pan" aria-label="平移" aria-pressed="true"><i data-icon="hand"></i></button>
+        <button class="square" title="放大 (Z)，按住 Alt 缩小" data-tool="zoom" aria-label="放大" aria-pressed="false"><i data-icon="zoom"></i></button>
+        <button class="square" title="取色 (I)" data-tool="pick" aria-label="取色" aria-pressed="false"><i data-icon="drop"></i></button>
+        <hr>
+        <button id="checker" class="square" title="透明网格 (G)" aria-label="透明网格" aria-pressed="true"><i data-icon="grid"></i></button>
+        <button id="mirror" class="square" title="水平翻转预览 (M)" aria-label="水平翻转预览" aria-pressed="false"><i data-icon="mirror"></i></button>
+        <button id="tone" class="square" title="切换灰度、五档明暗与原色 (V)" aria-label="切换明暗预览" aria-pressed="false"><i data-icon="tone"></i></button>
+        <div class="grow"></div>
+        <button id="fit" class="square" title="适应窗口 (0)" aria-label="适应窗口"><i data-icon="fit"></i></button>
+        <button id="actual" class="square" title="原始大小 (1)" aria-label="原始大小"><span class="small">1:1</span></button>
+      </nav>
+      <div id="stage" data-tool="pan">
+        <div id="paper" hidden>
+          <img id="art" alt="当前画面" draggable="false">
+          <img id="prior" alt="上一版" draggable="false" hidden>
+        </div>
+        <div id="divider" hidden><b id="beforeLabel">上一版</b><button class="square" title="拖动对比，按住 B 查看左侧原稿" aria-label="拖动对比"><i data-icon="split"></i></button><b id="afterLabel">当前</b></div>
+        <div id="loading">正在准备画布…</div>
+        <div id="toast" hidden role="status"></div>
+      </div>
+      <div id="statusbar">
+        <span id="dims" class="numbers"></span>
+        <span class="cut"></span>
+        <span id="position" class="numbers">—</span>
+        <button id="readout" title="复制色值" hidden><span id="swatch"></span><span id="hex"></span></button>
+        <div class="grow"></div>
+        <button id="minus" title="缩小 (-)" aria-label="缩小"><i data-icon="minus"></i></button>
+        <button id="zoom" class="numbers" title="适应窗口 (0)">100%</button>
+        <button id="plus" title="放大 (+)" aria-label="放大"><i data-icon="plus"></i></button>
+      </div>
+      <div id="playbar">
+        <button id="prev" class="square" title="上一步 (←)" aria-label="上一步"><i data-icon="prev"></i></button>
+        <button id="play" class="square" title="播放或暂停 (空格)" aria-label="播放或暂停"><i data-icon="play"></i></button>
+        <button id="next" class="square" title="下一步 (→)" aria-label="下一步"><i data-icon="next"></i></button>
+        <span id="fraction" class="numbers">0 / 0</span>
+        <input type="range" id="timeline" min="0" max="1" value="1" aria-label="历史进度">
+        <button id="speed" class="numbers" title="切换回放速度">1×</button>
+        <button id="follow" title="跟随最新画面 (L)"><i data-icon="live"></i><span>最新</span></button>
+      </div>
+    </section>
+    <aside>
+      <div id="navigator">
+        <div class="section-title"><strong>导航</strong><span class="grow"></span><span id="total"></span></div>
+        <div id="map" title="点击定位"><img id="overview" draggable="false" alt="导航缩略图"><span id="viewport"></span></div>
+      </div>
+      <div id="tabs">
+        <button id="layersTab" aria-pressed="true">图层 <span id="layersCount"></span></button>
+        <button id="historyTab" aria-pressed="false">历史 <span id="historyCount"></span></button>
+        <span class="grow"></span>
+        <button id="reset" aria-label="恢复原画显示" title="恢复图层显示" disabled><i data-icon="reset"></i></button>
+      </div>
+      <div id="layers" class="list"></div>
+      <div id="history" class="list" hidden></div>
+      <div id="inspector"><i data-icon="lock"></i><span id="info">只读预览</span></div>
+    </aside>
+  </main>
+  <dialog id="guideDialog" aria-labelledby="guideTitle">
+    <div class="section-title"><strong id="guideTitle">绘画提示词</strong><span class="grow"></span><button id="guideClose" class="square" aria-label="关闭提示词"><i data-icon="close"></i></button></div>
+    <div class="guideRow">
+      <select id="guideTopic" aria-label="通用提示词、风格与技法"></select>
+      <button id="guideNew"><i data-icon="plus"></i>新建</button>
+    </div>
+    <div id="guideDetails" class="guideRow" hidden>
+      <label>名称<input id="guideName" type="text" placeholder="例如 水墨" maxlength="40" autocomplete="off"></label>
+      <label>查询短名<input id="guideSlug" type="text" placeholder="例如 ink-wash" maxlength="32" spellcheck="false" autocomplete="off"></label>
+    </div>
+    <textarea id="guideText" rows="8" aria-label="提示词内容" placeholder="写下画法或给 Agent 的建议…" spellcheck="false" disabled></textarea>
+    <div class="guideRow">
+      <button id="guideDefault">恢复默认</button>
+      <button id="guideDelete" hidden>删除</button>
+      <span class="grow"></span><span id="guideCount" class="numbers"></span>
+    </div>
+    <label class="guideRow"><input id="guideEnabled" type="checkbox"><span id="guideSharing">随本机绘画参考提供给 Agent</span></label>
+    <p id="guideHint"></p>
+    <div class="guideRow"><span id="guideMessage" role="status"></span><span class="grow"></span><button id="guideCopy">复制</button><button id="guideSave">保存设置</button></div>
+  </dialog>
+  <dialog id="shortcuts">
+    <div class="section-title"><strong>观看快捷键</strong><span class="grow"></span><button id="closeHelp" class="square" aria-label="关闭"><i data-icon="close"></i></button></div>
+    <dl>
+      <dt>拖动画布 / 放大 / 取色</dt><dd>H · Z · I</dd>
+      <dt>适应窗口 / 原始大小</dt><dd>0 · 1</dd>
+      <dt>缩放</dt><dd>滚轮 · + · −</dd>
+      <dt>对比上一版 / 透明网格</dt><dd>C · G</dd>
+      <dt>水平翻转 / 切换明暗</dt><dd>M · V</dd>
+      <dt>对比中暂看左稿</dt><dd>按住 B</dd>
+      <dt>上一版 / 下一版</dt><dd>← · →</dd>
+      <dt>播放或暂停 / 跟随最新</dt><dd>空格 · L</dd>
+      <dt>侧边栏 / 全屏</dt><dd>Tab · F</dd>
+      <dt>只看一层</dt><dd>双击图层</dd>
+    </dl>
+    <p>历史条目右侧的对比按钮可指定左稿。显示调整只在本机生效，取色仍读取原始像素。</p>
+  </dialog>
+</body>
+</html>

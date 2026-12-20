@@ -1,0 +1,182 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Web.WebView2.Core;
+
+namespace PhotoMind;
+
+// Only --self-test loads this embedded scenario. It cannot load arbitrary scripts or paths.
+internal sealed partial class MainForm
+{
+    private void ConfigureTestAgent(ProcessStartInfo start)
+    {
+        if (!ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out ushort port) || port==0)
+            throw new InvalidOperationException("Ordinary self-tests never contact a model.");
+        string home=Path.Combine(workspace,"FixtureHome");
+        Directory.CreateDirectory(home);
+        File.WriteAllText(Path.Combine(home,"config.toml"),$"""
+            model="gpt-5.4"
+            model_provider="fixture"
+            [model_providers.fixture]
+            name="fixture"
+            base_url="http://127.0.0.1:{port}/v1"
+            wire_api="responses"
+            requires_openai_auth=false
+            supports_websockets=false
+            [features]
+            plugins=false
+            remote_plugin=false
+            apps=false
+            [analytics]
+            enabled=false
+            [windows]
+            sandbox="unelevated"
+            """);
+        foreach (var key in start.Environment.Keys.ToArray())
+            if (Regex.IsMatch(key,"OPENAI|CODEX|KEY|TOKEN|SECRET|AUTH|PROXY|AZURE|ANTHROPIC",RegexOptions.IgnoreCase))
+                start.Environment.Remove(key);
+        start.Environment["CODEX_HOME"]=home;
+        start.Environment["NO_PROXY"]="127.0.0.1,localhost";
+    }
+
+    private string Measure()
+    {
+        long bytes=0;
+        var processes=Web.Environment.GetProcessInfos().ToDictionary(i=>i.ProcessId, i=>i.Kind.ToString());
+        var ids=processes.Keys.ToHashSet();
+        var memory=new Dictionary<string,long>();
+        ids.Add(Environment.ProcessId);
+        if (engine.ProcessId is int worker) ids.Add(worker);
+        foreach (int id in ids)
+        {
+            try
+            {
+                using var process=Process.GetProcessById(id);
+                long size=process.PrivateMemorySize64;
+                bytes+=size;
+                string name=processes.GetValueOrDefault(id,id==Environment.ProcessId?"Main":"Engine");
+                memory[name]=memory.GetValueOrDefault(name)+size;
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+        var corner=PointToScreen(Point.Empty);
+        return Wire.Success(new { frame=new { top=corner.Y-Top, left=corner.X-Left, maximized=WindowState==FormWindowState.Maximized },
+            ms=clock.ElapsedMilliseconds,privateMiB=Math.Round(bytes/1048576.0,1),
+            processes=ids.Count,worker=engine.ProcessId,mb=memory.ToDictionary(kv=>kv.Key,kv=>Math.Round(kv.Value/1048576.0,1)),
+            replayReuses,replayTransfers,replayBytes,fullCollections=GC.CollectionCount(2) });
+    }
+
+    private async Task<string> CapturePage(string name)
+    {
+        if (!Regex.IsMatch(name,@"^[a-z0-9-]{1,40}$")) return Wire.Failure("Bad screenshot name");
+        await using var target=File.Create(Path.Combine(profile,name+".png"));
+        await Web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,target);
+        return Wire.Success(true);
+    }
+
+    private string Signal(int doc, string phase)
+    {
+        if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS")!=null &&
+            Regex.IsMatch(phase,@"^pack-[a-z0-9-]{1,30}$"))
+        {
+            File.Copy(Path.Combine(workspace,"catalog",phase+".pmpack"),Path.Combine(workspace,"fixture.pmpack"),true);
+            return Wire.Success(true);
+        }
+        if (phase.StartsWith("plugin-") && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
+        {
+            string path=Path.Combine(workspace,"fixture.pmpack");
+            string sample=File.ReadAllText(Path.Combine(workspace,"catalog","example.sketchbook.pmpack"));
+            string body=phase switch {
+                "plugin-v2"=>sample.Replace("1.0.0","1.0.1"),
+                "plugin-code"=>sample.Replace("\"api\": 1","\"api\": 1, \"script\": \"test\""),
+                "plugin-bad"=>sample.Replace("example.sketchbook","photomind.collaboration"),
+                _=>sample
+            };
+            File.WriteAllText(path,body);
+            return Wire.Success(true);
+        }
+        if (phase=="disconnect" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
+        {
+            File.Move(Path.Combine(workspace,"移走测试.photomind"),Path.Combine(workspace,"重新定位.photomind"));
+            return Wire.Success(true);
+        }
+        if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1" &&
+            Regex.IsMatch(phase,@"^live-[a-z-]{1,30}$"))
+        {
+            if (phase=="live-disabled" && (live!=null || Directory.EnumerateFiles(LiveFolder,"PhotoMind-Live-*").Any()))
+                return Wire.Failure("Discovery marker still present after opt-out");
+            if (phase is "live-cold" or "live-guest") ActivateLaunch("--watch");
+            string target=Path.Combine(profile,$"{phase}-{Environment.ProcessId}.json");
+            File.WriteAllText(target+".tmp",Wire.Json(new {phase,workspace,pid=Environment.ProcessId}));
+            File.Move(target+".tmp",target,true);
+            return Wire.Success(true);
+        }
+        if (phase is not ("ready" or "dirty")) return Wire.Failure("Invalid handshake");
+        // A separate per-process file for each phase avoids replacing a file
+        // while a Windows test client holds an open read handle to it.
+        string file=Path.Combine(profile,$"handoff-{Environment.ProcessId}-{phase}.json");
+        File.WriteAllText(file+".tmp",Wire.Json(new { phase,path=paths[doc],workspace,pid=Environment.ProcessId }));
+        File.Move(file+".tmp",file,true);
+        return Wire.Success(true);
+    }
+
+    private async Task RunChecks()
+    {
+        try
+        {
+            Directory.CreateDirectory(workspace);
+            bool watch=Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1";
+            if (watch && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_COLLABORATION")=="1")
+                await Web.ExecuteScriptAsync("window.__collaboration=true");
+            bool pluginsTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS"),out int stage);
+            if (pluginsTest) await Web.ExecuteScriptAsync($"window.__pluginStage={stage}");
+            bool paintingTest=ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out _);
+            using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
+                pluginsTest?"PhotoMind.plugin-smoke.js":
+                Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1"?"PhotoMind.performance-smoke.js":
+                Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1"?"PhotoMind.workspace-smoke.js":
+                paintingTest?"PhotoMind.creation-smoke.js":watch?"PhotoMind.live-smoke.js":"PhotoMind.smoke.js");
+            using var reader=new StreamReader(stream!);
+            string script=await reader.ReadToEndAsync();
+            if (ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_MODELS_PORT"),out var port))
+                await Web.ExecuteScriptAsync($"window.__modelsPort={port}");
+            if (watch && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PAIR")=="1")
+                await Web.ExecuteScriptAsync("window.__pairOnly=true");
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_VIDEO")=="1")
+                await Web.ExecuteScriptAsync("window.__testVideo=true");
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_CANVAS")=="1")
+                await Web.ExecuteScriptAsync("window.__canvasBench=true");
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_HANDOFF")=="1")
+                await Web.ExecuteScriptAsync("window.__handoff=true");
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PERF")=="1")
+                await Web.ExecuteScriptAsync("window.__perf=true");
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESUME")=="1")
+                await Web.ExecuteScriptAsync("window.__resumeTest=true");
+            int extra=0;
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1" &&
+                int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLAY_THROUGH"),out int seconds) &&
+                seconds is >0 and <=86400)
+            {
+                extra=seconds;
+                await Web.ExecuteScriptAsync($"window.__playThrough={seconds}");
+            }
+            await Web.ExecuteScriptAsync(script);
+            while (clock.Elapsed.TotalSeconds<180L+extra)
+            {
+                string report=await Web.ExecuteScriptAsync("window.__report || null");
+                if (report!="null")
+                {
+                    File.WriteAllText(Path.Combine(profile,"report.json"),report);
+                    using var data=JsonDocument.Parse(report);
+                    if (!data.RootElement.GetProperty("ok").GetBoolean()) Status=1;
+                    Close();
+                    return;
+                }
+                await Task.Delay(120);
+            }
+            Fail("Desktop check timed out.");
+        }
+        catch (Exception e) { Fail(e.ToString()); }
+    }
+}

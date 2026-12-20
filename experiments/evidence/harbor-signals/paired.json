@@ -1,0 +1,30 @@
+{
+  "same_project_bytes": true,
+  "candidate_files": 0,
+  "different_pixels_per_panel": [
+    0,
+    0
+  ],
+  "mcp_request_chars": [
+    622,
+    558
+  ],
+  "mcp_text_chars": [
+    808,
+    93
+  ],
+  "images_before": [
+    [
+      768,
+      480
+    ],
+    [
+      768,
+      480
+    ]
+  ],
+  "image_after": [
+    2316,
+    503
+  ]
+}

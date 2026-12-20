@@ -1,0 +1,135 @@
+{
+  "library_sha256": "446f081757a812a286e048f393a6dedfb66ce533d4eb7897053abde01aebb207",
+  "cases": {
+    "Hard edge": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 23736.51,
+        "sha256": "c69cc18753f9ad0d6c111143c01e80548f77eab4644472c1929cdab3ee43a676"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 23594.55,
+        "sha256": "194138b1f4b0525acfec555fc0314635f8376edebd660abaec06a8c67b669b23"
+      }
+    },
+    "Pressure": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 11802.06,
+        "sha256": "1f72ff3d18d62a3ec2b43b24977bc0063fa5012be2247f324ec1915353be81e5"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 10963.09,
+        "sha256": "ab604830ea9fda931e2ef0694d7407dd864189ad1f79728bd95af0e7edfe2661"
+      }
+    },
+    "Soft edge": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 7427.75,
+        "sha256": "bbc65279aa59b538036e094e33615a78e998bacbf115f67077ca5798a3392b36"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 2248.25,
+        "sha256": "e7162bf5ff57fa443c913904e283784f982d8ca43cb76961b29b88bac7963b91"
+      }
+    },
+    "Scatter": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 31439.71,
+        "sha256": "1bde6711f06816fec7fb1c95d194fbd0b180bf98711106389d44c70098c99ff4"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 36632.77,
+        "sha256": "d7b58c8185b926ddb168b0712a072200d67d9969c4670b23459d5baf1d7a15f2"
+      }
+    },
+    "Low flow": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 17736.23,
+        "sha256": "08e53e2e18f631a28431984a20bf85d67afb590c95996a546c83f4078fce832c"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 17256.27,
+        "sha256": "08cc786e6d5eeefda26646677480fd20953eaeb138e487a95ef1c014fc6eb309"
+      }
+    },
+    "Angle": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 11737.9,
+        "sha256": "b3e488f5b2303bead82b3c4c0278a0cae8ea73eb7dc5727dc9b4821986ce1f24"
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 11997.44,
+        "sha256": "1c5ab9bd5bf9c378dedd924a436a03d94719dad5976157da0e7a0c51decfc53f"
+      }
+    },
+    "Pickup": {
+      "impasto": {
+        "identical_repeat": true,
+        "alpha_area": 82944.0,
+        "sha256": "e1e22a002113e6970ae79e03b67302b6c79a70a1419dce5da4dcfd631f6c678b",
+        "changed_pixels": 21401
+      },
+      "libmypaint": {
+        "identical_repeat": true,
+        "alpha_area": 82944.0,
+        "sha256": "84d0c35ebf092987c06dc84895fce9ce81231a1052bf299ab736774ca3a34b58",
+        "changed_pixels": 21267
+      }
+    }
+  },
+  "differences": {
+    "Hard edge": {
+      "union_pixels": 24629,
+      "mean_channel_delta": 2.223,
+      "p95_channel_delta": 10.0,
+      "max_channel_delta": 255.0
+    },
+    "Pressure": {
+      "union_pixels": 24369,
+      "mean_channel_delta": 4.751,
+      "p95_channel_delta": 13.0,
+      "max_channel_delta": 20.0
+    },
+    "Soft edge": {
+      "union_pixels": 24377,
+      "mean_channel_delta": 28.58,
+      "p95_channel_delta": 82.0,
+      "max_channel_delta": 100.0
+    },
+    "Scatter": {
+      "union_pixels": 62541,
+      "mean_channel_delta": 41.393,
+      "p95_channel_delta": 124.216,
+      "max_channel_delta": 251.0
+    },
+    "Low flow": {
+      "union_pixels": 44284,
+      "mean_channel_delta": 2.802,
+      "p95_channel_delta": 7.0,
+      "max_channel_delta": 16.0
+    },
+    "Angle": {
+      "union_pixels": 13449,
+      "mean_channel_delta": 7.498,
+      "p95_channel_delta": 41.0,
+      "max_channel_delta": 234.0
+    },
+    "Pickup": {
+      "union_pixels": 82944,
+      "mean_channel_delta": 1.263,
+      "p95_channel_delta": 9.0,
+      "max_channel_delta": 40.0
+    }
+  }
+}

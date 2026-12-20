@@ -1,0 +1,98 @@
+"""Extension authors can check API 2 payloads without starting PhotoMind."""
+
+import json
+from pathlib import Path
+
+import pytest
+from impasto import TechniqueBook
+
+from scripts.pack_plugin import build
+
+PLUGINS = Path(__file__).parents[1] / "plugins"
+SOURCE = PLUGINS / "live-count"
+
+
+def write_source(root, **edits):
+    manifest = json.loads((SOURCE / "manifest.json").read_bytes())
+    manifest.update(edits)
+    (root / "manifest.json").write_text(json.dumps(manifest), "utf8")
+    (root / "worker.js").write_text("function render(){return {text:'ok'}}", "utf8")
+    return manifest
+
+
+@pytest.mark.parametrize(
+    "directory, name",
+    [("live-count", "example.live-count"), ("collaboration", "photomind.collaboration")],
+)
+def test_packed_worker_has_source_parity(directory, name):
+    source = PLUGINS / directory
+    current = json.loads((PLUGINS / (name + ".pmpack")).read_bytes())
+    envelope = json.loads(build(source))
+    payload = envelope["package"]
+    assert payload == current["package"]
+    assert payload["manifest"]["id"] == name
+    assert "$schema" not in payload["manifest"]
+    assert payload["worker"] == (source / "worker.js").read_text("utf8")
+    assert ("signature" in current) == name.startswith("photomind.")
+
+
+def test_editor_schema_tracks_examples_and_privileges():
+    schema = pytest.importorskip("jsonschema")
+    model = json.loads((PLUGINS / "manifest.schema.json").read_bytes())
+    schema.Draft202012Validator.check_schema(model)
+    validator = schema.Draft202012Validator(model)
+    for manifest in PLUGINS.glob("*/manifest.json"):
+        validator.validate(json.loads(manifest.read_bytes()))
+    example = json.loads((SOURCE / "manifest.json").read_bytes())
+    assert not validator.is_valid({**example, "permissions": ["live.read", "live.layers"]})
+    assert not validator.is_valid(
+        {**example, "view": "live.workspace", "permissions": ["live.read", "live.stop"]}
+    )
+
+
+def test_tool_only_source_interoperates_with_headless_engine(tmp_path):
+    book = TechniqueBook(tmp_path)
+    book.save("石纹", [{"op": "stroke", "path": "@path", "size": 6, "color": "red"}])
+    manifest = write_source(tmp_path, id="atelier.stone")
+    for key in ("view", "permissions"):
+        manifest.pop(key)
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), "utf8")
+    output = tmp_path / "atelier.stone.pmpack"
+    output.write_bytes(build(tmp_path))
+    assert b"render(" not in output.read_bytes()
+    assert book.inspect_pack(output.name)["techniques"] == ["石纹"]
+    assert book.install_from_pack(output.name, "石纹", as_name="质感")["name"] == "质感"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"api": 2.0},
+        {"version": "2.0"},
+        {"id": "a/b"},
+        {"name": "bad\nname"},
+        {"view": "always"},
+        {"permissions": []},
+        {"permissions": ["live.read", "live.read"]},
+        {"permissions": ["live.read", "live.layers"]},
+        {"view": "live.workspace", "permissions": ["live.read", "project.open"]},
+        {"liveEditor": True},
+        {"canvases": [{"name": "巨幅", "width": 8000, "height": 8000}]},
+        {"commands": [{"name": "test", "text": "x", "execute": True}]},
+    ],
+)
+def test_pack_rejects_invalid_manifest(tmp_path, bad):
+    write_source(tmp_path, **bad)
+    with pytest.raises(ValueError):
+        build(tmp_path)
+
+
+def test_malformed_sources_fail_before_output(tmp_path):
+    write_source(tmp_path)
+    for text in ("", "x" * (96 * 1024 + 1)):
+        (tmp_path / "worker.js").write_text(text, "utf8")
+        with pytest.raises(ValueError, match="worker"):
+            build(tmp_path)
+    (tmp_path / "manifest.json").write_text('{"api":1,"api":2}', "utf8")
+    with pytest.raises(ValueError, match="duplicate"):
+        build(tmp_path)

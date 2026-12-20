@@ -1,0 +1,147 @@
+// Only load the comparison UI after the first explicit request.
+export async function browse(p,{send,historyFrame,mutate,open,releaseFrame},target,compareRun){
+ const base=p.revision
+ const run=compareRun?p.lastAgentChange:null
+ const right=run?.[1]||base
+ let wanted=run?.[0]||target||p.history[p.index-1]?.revision||base
+ const stamp=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+ const format=t=>{const d=new Date(t);return isNaN(d)?'':stamp.format(d)}
+ modal(run?'本轮改稿对比':'工程版本',`
+  <div class="versions">
+   <aside>
+    <div class="versionPages row"><b>全部版本</b><i class="spacer"></i>
+     <button type="button" data-page="-1" title="较新的版本" aria-label="较新的版本">‹</button>
+     <button type="button" data-page="1" title="较早的版本" aria-label="较早的版本">›</button></div>
+    <div class="versionItems"></div>
+   </aside>
+   <section>
+    <div class="versionTitle row"><input maxlength="80" aria-label="版本名称" placeholder="版本名称">
+     <button type="button" data-op="name">命名</button><i class="spacer"></i><small></small></div>
+    <div class="compareStage">
+     <canvas class="after"></canvas><canvas class="before"></canvas><div class="divider"></div>
+     <span class="notice" role="status"></span>
+     <input aria-label="左右拖动比较两个版本" type="range" min="0" max="100" value="50">
+    </div>
+    <div class="compareLegend row"><span class="cut"></span><i class="spacer"></i><span class="cut"></span></div>
+   </section>
+  </div>
+  <div class="actions versionActions"><span role="status"></span><i class="spacer"></i>
+   <button type="button" data-op="fork">${icon('copy',15)}从此版本创建副本</button>
+   <button class="primary" type="button" data-op="restore" title="添加一个恢复版本，保留之后的所有改稿">恢复为新版本</button>
+  </div>`)
+ const root=$('.versions'),q=sel=>dialog.querySelector(sel)
+ const items=q('.versionItems'),stage=q('.compareStage'),slider=q('.compareStage input')
+ const before=q('.before'),after=q('.after'),input=q('.versionTitle input')
+ const name=q('[data-op="name"]'),fork=q('[data-op="fork"]'),restore=q('[data-op="restore"]')
+ const note=q('.versionActions span'),notice=q('.compareStage .notice')
+ let page,selected,busy=false,ready=false,epoch=0,loading=false
+ const alive=()=>dialog.open&&root.isConnected&&p===current&&p.revision===base&&!p.closed
+ const fail=e=>{if(alive())note.textContent=e.message||String(e)}
+ const release=()=>{++epoch;releaseFrame(before);releaseFrame(after)}
+ dialog.addEventListener('close',release,{once:true})
+ const update=()=>{
+  const locked=!!(busy||loading||!selected||p.writer||p.checking)
+  input.disabled=locked
+  name.disabled=locked||input.value.trim()===(selected?.name||'')
+  restore.disabled=locked||wanted===base
+  fork.disabled=!selected||busy||loading
+  if(p.writer||p.checking)note.textContent='已锁定'
+  if(!page)return
+  q('[data-page="-1"]').disabled=busy||loading||!page.offset
+  q('[data-page="1"]').disabled=busy||loading||page.offset+page.items.length>=page.total
+ }
+ function split(){
+  stage.style.setProperty('--split',slider.value+'%')
+ }
+ slider.oninput=split;split()
+ async function render(){
+  const ticket=++epoch,valid=()=>alive()&&ticket===epoch
+  const single=wanted===right
+  before.hidden=true
+  stage.classList.add('pending')
+  notice.textContent='正在载入…'
+  try{
+   if(!ready){
+    if(right===base){
+     const k=Math.min(1,1440/Math.max(p.w,p.h))
+     after.width=Math.max(1,Math.round(p.w*k));after.height=Math.max(1,Math.round(p.h*k))
+     after.getContext('2d').drawImage(p.frame,0,0,after.width,after.height)
+    }else await historyFrame(p,after,right,valid)
+    if(!valid())return
+    ready=true
+   }
+   if(!single)await historyFrame(p,before,wanted,valid)
+   if(!valid())return
+   before.hidden=single
+   slider.disabled=single
+   stage.classList.toggle('single',single)
+   stage.classList.remove('pending')
+   notice.textContent=''
+  }catch(e){
+   if(valid()){notice.textContent='无法显示此版本';fail(e)}
+  }
+ }
+ function choose(record){
+  if(!record||busy||loading)return
+  wanted=record.revision;selected=record
+  note.textContent=''
+  for(const row of items.children)row.setAttribute('aria-pressed',String(row.dataset.key===wanted))
+  input.value=record.name||''
+  input.placeholder=record.title||'版本名称'
+  input.title=record.title
+  q('.versionTitle small').textContent=record.size.join(' × ')+' px'
+  q('.compareLegend span').textContent=run&&wanted===run[0]?'改稿前':record.title
+  q('.compareLegend span:last-child').textContent=run?'改稿后':'当前画面'
+  update();render()
+ }
+ async function load(body){
+  loading=true;update()
+  try{
+   const result=await send('versionPage',p,body)
+   if(!alive())return
+   page=result
+   items.innerHTML=page.items.map(entry=>`<button type="button" data-key="${esc(entry.revision)}"
+     title="${esc(entry.title)}"><b class="cut">${esc(entry.title)}</b><small>
+     ${entry.revision===base?'当前 · ':''}#${entry.count} · ${esc(format(entry.time))}</small></button>`).join('')
+   for(const [i,row] of Array.from(items.children).entries())row.onclick=()=>choose(page.items[i])
+   loading=false
+   choose(page.items.find(r=>r.revision===body.focus)||page.items[0])
+   items.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'})
+  }catch(e){fail(e)}
+  finally{loading=false;update()}
+ }
+ for(const b of q('.versionPages').querySelectorAll('button')){
+  b.onclick=()=>load({offset:Math.max(0,page.offset+(+b.dataset.page)*60)})
+ }
+ input.oninput=update
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();name.click()}}
+ name.onclick=async()=>{
+  if(!alive()||name.disabled)return
+  busy=true;update()
+  const result=await mutate(p,'navigate',{revision:wanted,mode:'name',name:input.value.trim()})
+  busy=false
+  if(!alive())return
+  if(!result){note.textContent='命名失败，请重试';update();return}
+  const entry=result.history.find(h=>h.revision===wanted)
+  selected.name=input.value.trim()
+  if(!selected.name&&!entry){await load({focus:wanted});return}
+  selected.title=entry?.label||selected.name
+  const row=items.querySelector('[aria-pressed="true"]')
+  row.title=row.querySelector('b').textContent=selected.title
+  input.placeholder=selected.title
+  if(!run)q('.compareLegend span').textContent=selected.title
+  update();note.textContent=selected.name?'已命名，随工程保存':'已恢复原操作名称'
+ }
+ fork.onclick=()=>{
+  if(!alive()||fork.disabled)return
+  dialog.close()
+  open('versionCopy',{source:p.id,base,revision:wanted},{title:p.name+' · 版本 '+selected.count})
+ }
+ restore.onclick=async()=>{
+  if(!alive()||restore.disabled)return
+  dialog.close()
+  const result=await mutate(p,'navigate',{mode:'restore',revision:wanted})
+  if(result&&current===p)toast('已恢复为新版本，后续改稿仍在全部版本中')
+ }
+ await load({focus:wanted})
+}

@@ -1,0 +1,168 @@
+{
+  "files": 42,
+  "bytes": 22740039,
+  "sha256": "237a5753fa46db3a523af74c307d227891945fe882e73d1f608c65aee9dabade",
+  "images": {
+    "forest-shared": {
+      "rgba_sha256": "09c554b525a15ce879f307258e315bd250de4bfbed4899681ffe7de33d2c4329",
+      "revisions_after_blank": 2,
+      "objects": 5969,
+      "pixel_mismatch": 0,
+      "imported": 0,
+      "new": [
+        "hemlock",
+        "mossbank"
+      ],
+      "reused": [],
+      "in_final_script": [
+        "hemlock",
+        "mossbank"
+      ]
+    },
+    "forest-solo": {
+      "rgba_sha256": "6b40cf35226e2d5278da44ee89f972f0f07c5cef2fa0b1a783e3db93585bb7af",
+      "revisions_after_blank": 2,
+      "objects": 12668,
+      "pixel_mismatch": 0,
+      "imported": 0,
+      "new": [
+        "fir"
+      ],
+      "reused": [],
+      "in_final_script": [
+        "fir"
+      ]
+    },
+    "valley-shared": {
+      "rgba_sha256": "748ead64622115b936ec5e21d0aeaf61da5b4846cdec821b3e92116868753381",
+      "revisions_after_blank": 2,
+      "objects": 12826,
+      "pixel_mismatch": 0,
+      "imported": 2,
+      "new": [
+        "crag",
+        "falls"
+      ],
+      "reused": [
+        "hemlock",
+        "mossbank"
+      ],
+      "in_final_script": [
+        "crag",
+        "falls",
+        "hemlock",
+        "mossbank"
+      ]
+    },
+    "valley-solo": {
+      "rgba_sha256": "8e43a57d14f4318e8c2482ac283a23b5c22afb02a7b7affd6131e38740c0f56b",
+      "revisions_after_blank": 2,
+      "objects": 2298,
+      "pixel_mismatch": 0,
+      "imported": 0,
+      "new": [
+        "fir"
+      ],
+      "reused": [],
+      "in_final_script": [
+        "fir"
+      ]
+    },
+    "shore-shared": {
+      "rgba_sha256": "3f016e5592d19ea8348064d858a2e5f3adbba05c9b0e3eff5bc209ee39ac3b43",
+      "revisions_after_blank": 2,
+      "objects": 4150,
+      "pixel_mismatch": 0,
+      "imported": 4,
+      "new": [
+        "breaker",
+        "spume"
+      ],
+      "reused": [
+        "crag"
+      ],
+      "in_final_script": [
+        "crag"
+      ]
+    },
+    "shore-solo": {
+      "rgba_sha256": "7e1d50c4250a7ddc790543e48264a57c3f7d017bf7d9210ed66f02cf333468f0",
+      "revisions_after_blank": 2,
+      "objects": 7979,
+      "pixel_mismatch": 0,
+      "imported": 0,
+      "new": [
+        "spray"
+      ],
+      "reused": [],
+      "in_final_script": [
+        "spray"
+      ]
+    },
+    "port-shared": {
+      "rgba_sha256": "5253893fcc6248432f66ad8acfb4235e567d2bcf9e6af692a3853b99aab942b8",
+      "revisions_after_blank": 2,
+      "objects": 2621,
+      "pixel_mismatch": 0,
+      "imported": 6,
+      "new": [
+        "trawler"
+      ],
+      "reused": [
+        "breaker",
+        "spume"
+      ],
+      "in_final_script": [
+        "breaker",
+        "spume",
+        "trawler"
+      ]
+    },
+    "port-solo": {
+      "rgba_sha256": "b098bcf0877ba3039f455e7673751e4243f6b51a0e1505c13bbddcd59300edef",
+      "revisions_after_blank": 2,
+      "objects": 2977,
+      "pixel_mismatch": 0,
+      "imported": 0,
+      "new": [
+        "glints"
+      ],
+      "reused": [],
+      "in_final_script": [
+        "glints"
+      ],
+      "early_snapshot_in_final": true
+    },
+    "free-shared": {
+      "rgba_sha256": "be04442b94ae2e5c27c9f24846331c5f83d52c66fd8354be90245716d0369513",
+      "revisions_after_blank": 1,
+      "objects": 10114,
+      "pixel_mismatch": 0,
+      "imported": 7,
+      "new": [
+        "gondola"
+      ],
+      "reused": [
+        "hemlock"
+      ],
+      "in_final_script": [
+        "gondola",
+        "hemlock"
+      ]
+    },
+    "free-solo": {
+      "rgba_sha256": "a78dba83e104de186fc5d28818d9696a23511281a6443dcf100a6734c5ee0d98",
+      "revisions_after_blank": 2,
+      "objects": 510,
+      "pixel_mismatch": 0,
+      "imported": 0,
+      "new": [
+        "bow"
+      ],
+      "reused": [],
+      "in_final_script": [
+        "bow"
+      ]
+    }
+  }
+}

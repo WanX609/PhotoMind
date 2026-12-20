@@ -1,0 +1,14 @@
+{
+  "previous": 10002,
+  "final": 6002,
+  "independent_marks_unchanged": 2,
+  "lower_layers_checked": 2,
+  "altered_lower_layers": 0,
+  "batch_preserved": true,
+  "reused_member_ids": 0,
+  "batch_changes_rgb": 87787,
+  "batch_changes_rgb_by_16": 70402,
+  "undo_steps": 11,
+  "png_matches_project": true,
+  "file_bytes": 1429504
+}

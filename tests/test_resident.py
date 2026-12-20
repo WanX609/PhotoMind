@@ -1,0 +1,304 @@
+"""Full precision crop checks and cross-request integrity for resident painting clients."""
+
+import io
+import os
+import sqlite3
+import zlib
+from contextlib import closing
+
+import numpy as np
+import pytest
+from impasto import PRESETS, Canvas, ConflictError
+from impasto.bridge import Workspace
+from PIL import Image
+
+
+@pytest.mark.parametrize("brush", list(PRESETS))
+def test_window_replay_is_pixel_exact_and_does_not_poison_snapshots(brush):
+    c = Canvas(340, 230, tile_size=32)
+    c.gradient((0, 60), (230, 80), "#d85321", "#1719da")
+    layer = c.layer("glass", opacity=0.8)
+    with c.selection((56, 70, 200, 153)):
+        c.stroke(
+            [(5, 45, 0.5), (158, 134, 1), (298, 52, 0.6)],
+            "#8fc28a",
+            63,
+            opacity=0.64,
+            seed=99,
+            brush=brush,
+        )
+    c.layer("glow", clip=True, mode="screen")
+    c.fill("#ac4d20")
+    box = (99, 72, 162, 129)
+    actual = c.read(box, linear=True)
+    partial = c.read(box, layer=layer, linear=True)
+    assert c.render_stats()["windows"] >= 2
+    full = c.read(linear=True)
+    c.clear_cache()
+    np.testing.assert_array_equal(full, c.read(linear=True))
+    np.testing.assert_array_equal(actual, full[72:129, 99:162])
+    np.testing.assert_array_equal(partial, c.read(layer=layer, linear=True)[72:129, 99:162])
+    # A public View keeps a stable snapshot that still covers the entire image.
+    c.clear_cache()
+    view = c.view(box)
+    c.fill("red")
+    np.testing.assert_array_equal(view.snapshot.read(linear=True), full)
+
+
+def test_preview_skips_distant_marks_and_keeps_transform():
+    c = Canvas(800, 400)
+    with c.edit():
+        for y in range(320):
+            c.stroke([(400, y), (740, y)], "red", 2)
+        c.stroke([(20, 40), (40, 20)], "green", 6)
+    box = (9, 12, 75, 81)
+    meta, png = Workspace._preview(c, box, 140)
+    stats = c.render_stats()
+    assert stats["operations"] == 1 and not stats["cached_bytes"]
+    v = c.view(box, size=140)
+    assert meta["scale"] == v.scale and meta["frame"]["box"] == v.box
+    np.testing.assert_array_equal(Image.open(io.BytesIO(png)), v.image())
+
+
+@pytest.mark.parametrize("adjustment", [True, False])
+def test_distant_filter_dependencies_are_not_cropped(adjustment):
+    c = Canvas(172, 72, tile_size=32)
+    c.fill("white")
+    c.stroke([(67, 36)], "navy", 32)
+    if adjustment:
+        c.adjustment("soft", "blur", 9)
+    else:
+        c.filter("blur", 9)
+    actual = c.read((85, 28, 96, 44))
+    assert c.render_stats()["windows"] == 0
+    c.clear_cache()
+    np.testing.assert_array_equal(actual, c.read()[28:44, 85:96])
+    assert (actual[..., 0] < 255).any()
+
+
+@pytest.mark.parametrize("tile", [32, 128])
+def test_two_wet_strokes_carry_color_from_outside_the_window(tile):
+    doc = Canvas(520, 240, tile_size=tile)
+    with doc.edit("two dependent brush paths"):
+        doc.stroke([(26, 88)], "orange", 33)
+        doc.stroke([(26, 88), (134, 88)], size=22, brush="smudge", pickup=0.03)
+        doc.stroke([(125, 88), (244, 88)], size=18, brush="smudge", pickup=0.02)
+        for i in range(100):
+            doc.stroke([(340, i), (495, i)], "blue", 14, brush="wet_oil")
+    box = (205, 74, 239, 105)
+    crop = doc.read(box, linear=True)
+    assert crop[..., 3].max() > 0
+    assert doc.render_stats()["operations"] == 3
+    np.testing.assert_array_equal(doc.read(box, linear=True), crop)
+    assert doc.render_stats()["cache_hits"] == 1
+    # Neither a partial layer nor its clipped bounds can affect a full read.
+    full = doc.read(linear=True)
+    assert full[:105, 370:, 3].max() > 0
+    np.testing.assert_array_equal(crop, full[74:105, 205:239])
+    doc.clear_cache()
+    np.testing.assert_array_equal(full, doc.read(linear=True))
+
+
+@pytest.mark.parametrize("parallel", [True, False])
+def test_neighbor_windows_keep_center_precision_across_a_wet_edit(parallel):
+    doc = Canvas(520, 240, tile_size=32, parallel=parallel)
+    first = None
+    targets = []
+    with doc.edit("wet layers with remote pigment pickup"):
+        for i in range(4):
+            layer = doc.layer(f"wash {i}", opacity=0.7, visible=i != 3)
+            if i != 3:
+                targets.append((layer, "window"))
+            ink = doc.stroke([(26, 88)], "orange", 33)
+            if not i:
+                first = ink
+            doc.stroke([(26, 88), (134, 88)], size=22, brush="smudge", pickup=0.03)
+            doc.stroke([(125, 88), (244, 88)], size=18, brush="smudge", pickup=0.02)
+            for y in range(129):
+                doc.stroke([(352, y), (495, y)], "blue", 14, brush="wet_oil")
+    renderer = doc._renderer
+    renderer.budget = 12 * 1024**2
+    region = (206, 74, 233, 105)
+    first_read = doc.read(region, linear=True)
+    assert targets == [key for key in renderer.cache if isinstance(key, tuple)]
+    ops = doc.render_stats()["operations"]
+    other = (199, 59, 246, 124)
+    second = doc.read(other, linear=True)
+    if parallel:
+        assert ops == doc.render_stats()["operations"] == 9
+    cold = doc.fork()
+    cold.clear_cache()
+    expected = cold.read(linear=True)
+    np.testing.assert_array_equal(expected[74:105, 206:233], first_read)
+    np.testing.assert_array_equal(expected[59:124, 199:246], second)
+    doc.update(first, color="blue")
+    changed = doc.read(other, linear=True)
+    assert not np.array_equal(changed, second)
+    np.testing.assert_array_equal(changed, doc.fork().read(linear=True)[59:124, 199:246])
+    assert renderer.cached_bytes <= renderer.budget
+    doc.clear_cache()
+    renderer.budget = 1024**2
+    assert not renderer.cache
+    np.testing.assert_array_equal(doc.read(other, linear=True), changed)
+    assert renderer.cached_bytes <= renderer.budget
+
+
+def test_resident_wet_patch_verifies_all_upstream_edits_and_obeys_budget(tmp_path):
+    path = tmp_path / "wet.photomind"
+    doc = Canvas(450, 220)
+    first = doc.stroke([(27, 64)], "red", 44)
+    doc.stroke([(27, 64), (152, 60)], size=26, brush="smudge", pickup=0.03)
+    doc.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    box = (122, 47, 156, 76)
+    a = ws.open(path.name)
+    first_read = a.read(box, linear=True)
+    b = ws.open(path.name)
+    np.testing.assert_array_equal(first_read, b.read(box, linear=True))
+    assert not b.render_stats()["operations"]
+    doc.update(first, color="blue")
+    doc.save(path)
+    c = ws.open(path.name)
+    actual = c.read(box, linear=True)
+    assert not np.array_equal(first_read, actual)
+    np.testing.assert_array_equal(doc.read(linear=True)[47:76, 122:156], actual)
+    ws._cache.budget = ws._cache.shared = 1024 * 1024
+    d = ws.open(path.name)
+    assert d._renderer.budget < 512 * 1024**2
+    assert d._renderer.cached_bytes <= d._renderer.budget
+    np.testing.assert_array_equal(d.read(box, linear=True), actual)
+
+
+def test_clustered_color_queries_preserve_layers_versions_and_region_cost(tmp_path):
+    doc = Canvas(672, 400, tile_size=32)
+    with doc.edit("distant paint"):
+        for y in range(320):
+            doc.stroke([(403, y), (591, y)], "blue", 6)
+        source = doc.stroke([(21, 42)], "#e52327", 16)
+    early = doc.version
+    glass = doc.layer("glass", opacity=0.6)
+    top = doc.stroke([(21, 42), (38, 56)], "#189ace", 14, brush="wet_oil")
+    points = [(21, 42), (29.6, 52.9), (46.5, 57)]
+    box = (19, 39, 47, 58)
+    path = tmp_path / "sample.photomind"
+    doc.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    empty = Canvas.open(path)
+    early_pixels = empty.sample_many(points, revision=early)
+    assert empty.render_stats()["operations"] == 1
+    assert early_pixels[0].tolist() == [229, 35, 39, 255]
+    doc.clear_cache()
+    palette = doc.palette(box)
+    assert doc.render_stats()["operations"] == 2
+    full = doc.read()
+    assert palette == doc.palette(box)
+    for opts in ({"only": [top]}, {"without": source}, {"layer": glass}, {"revision": early}, {}):
+        expected = doc.snapshot(**opts).sample_many(points)
+        actual = ws.sample(path.name, points, **opts)["rgba"]
+        np.testing.assert_array_equal(expected, actual)
+        np.testing.assert_array_equal(
+            ws.sample(path.name, points[:1], **opts)["rgba"], expected[:1]
+        )
+    np.testing.assert_array_equal(doc.read(), full)
+
+
+def test_dense_wet_layer_reuses_complete_paint_between_distant_regions():
+    doc = Canvas(240, 96, tile_size=32)
+    with doc.edit():
+        for _ in range(130):
+            doc.stroke([(24, 49), (186, 52)], "gold", 6, brush="wet_oil", opacity=0.15)
+        doc.stroke([(216, 20)], "green", 5)
+    patch = doc.read((21, 47, 36, 56), linear=True)
+    assert doc.render_stats()["full"] == 1
+    assert doc.render_stats()["operations"] == 131
+    far = doc.read((208, 10, 223, 31), linear=True)
+    assert far[..., 3].max() > 0
+    assert doc.render_stats()["cache_hits"] == 1
+    doc.clear_cache()
+    full = doc.read(linear=True)
+    np.testing.assert_array_equal(patch, full[47:56, 21:36])
+    np.testing.assert_array_equal(far, full[10:31, 208:223])
+
+
+def test_cold_canvas_preview_skips_hidden_layers_and_matches_serial():
+    doc = Canvas(368, 192, tile_size=32)
+    with doc.edit():
+        for i in range(3):
+            layer = doc.layer(str(i))
+            for y in range(280):
+                doc.stroke([(50, y // 2), (250, 136 - y // 3)], "red", 2, opacity=0.52)
+        doc.configure(layer, visible=False)
+    preview = Workspace._preview(doc, None, 228)[1]
+    assert doc.render_stats()["operations"] == 560
+    doc.clear_cache()
+    doc._renderer.parallel = False
+    assert Workspace._preview(doc, None, 228)[1] == preview
+
+
+def project(path):
+    c = Canvas(160, 92)
+    with c.selection((0, 0, 130, 80)):
+        mark = c.stroke([(11, 23), (80, 37)], "red", 10)
+    c.save(path)
+    return mark, c.version
+
+
+@pytest.mark.parametrize("kind", ["page", "brush", "asset", "block", "layer", "state"])
+def test_cached_content_still_requires_valid_storage(tmp_path, kind):
+    path = tmp_path / "image.impasto"
+    project(path)
+    ws = Workspace(tmp_path, resident=True)
+    ws.preview(path.name)
+    assert ws._cache.objects
+    stamp = path.stat()
+    with closing(sqlite3.connect(path)) as db, db:
+        assert db.execute(
+            "UPDATE objects SET data=zeroblob(length(data)) WHERE kind=?", (kind,)
+        ).rowcount
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    with pytest.raises((ValueError, zlib.error)):
+        ws.preview(path.name)
+
+
+def test_new_cursor_external_edits_rollback_and_file_switch(tmp_path):
+    path = tmp_path / "scene.impasto"
+    mark, base = project(path)
+    ws = Workspace(tmp_path, resident=True)
+    first = ws.open(path.name)
+    before = first.read()
+    second = ws.open(path.name)
+    assert second is not first
+    assert first._node(None).blocks[0].pages[0] is second._node(None).blocks[0].pages[0]
+    np.testing.assert_array_equal(before, second.read())
+    assert second.render_stats()["operations"] == 0
+    # Unsaved changes must never leak out of a preview, even after a failed apply.
+    change = [{"op": "update", "ids": [mark], "color": "blue"}]
+    ws.preview_edit(path.name, base, change)
+    with pytest.raises(ConflictError):
+        ws.apply(path.name, base, change, within=(0, 0, 1, 1))
+    np.testing.assert_array_equal(before, ws.open(path.name).read())
+    outsider = Canvas.open(path)
+    outsider.update(mark, color="green")
+    outsider.save(path)
+    with pytest.raises(ConflictError):
+        ws.apply(path.name, base, change)
+    np.testing.assert_array_equal(outsider.read(), ws.open(path.name).read())
+    ws.navigate(path.name, "undo", outsider.version)
+    np.testing.assert_array_equal(before, ws.open(path.name).read())
+    other = tmp_path / "other.impasto"
+    Canvas(37, 38).save(other)
+    # The file can be replaced while the server is alive.
+    other.replace(path)
+    assert ws.open(path.name).size == (37, 38)
+    assert not ws._cache.layers and not ws._cache.objects
+
+
+def test_residency_budget_and_regular_workspace(tmp_path):
+    path = tmp_path / "test.impasto"
+    project(path)
+    assert Workspace(tmp_path)._cache is None
+    ws = Workspace(tmp_path, resident=True)
+    ws._cache.budget = 8
+    ws.preview(path.name)
+    assert not ws._cache.objects and not ws._cache.layers
+    np.testing.assert_array_equal(ws.open(path.name).read(), Canvas.open(path).read())

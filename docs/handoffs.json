@@ -1,0 +1,156 @@
+{
+  "groups": {
+    "size": [
+      160,
+      120
+    ],
+    "layers": 5,
+    "psd_bytes": 81158,
+    "ora_bytes": 5912,
+    "psd_ms": 7.517,
+    "psd_preview_exact": true,
+    "ora_preview_exact": true,
+    "psd_masks": 1,
+    "ora_baked_masks": 1,
+    "photoshop": {
+      "version": "24.5.0",
+      "root_layers": 3,
+      "groups": 1,
+      "mean_channel_delta": 5.0692,
+      "p99_channel_delta": 45.0,
+      "max_channel_delta": 63
+    }
+  },
+  "headland": {
+    "size": [
+      1800,
+      1200
+    ],
+    "layers": 13,
+    "psd_bytes": 15415988,
+    "ora_bytes": 10319773,
+    "psd_ms": 363.861,
+    "psd_preview_exact": true,
+    "ora_preview_exact": true,
+    "psd_masks": 0,
+    "ora_baked_masks": 0,
+    "photoshop": {
+      "version": "24.5.0",
+      "root_layers": 13,
+      "groups": 0,
+      "mean_channel_delta": 0.4144,
+      "p99_channel_delta": 13.0,
+      "max_channel_delta": 71
+    }
+  },
+  "summer": {
+    "size": [
+      1360,
+      1680
+    ],
+    "layers": 24,
+    "psd_bytes": 12909066,
+    "ora_bytes": 4865663,
+    "psd_ms": 378.941,
+    "psd_preview_exact": true,
+    "ora_preview_exact": true,
+    "psd_masks": 3,
+    "ora_baked_masks": 3,
+    "photoshop": {
+      "version": "24.5.0",
+      "root_layers": 24,
+      "groups": 0,
+      "mean_channel_delta": 1.4795,
+      "p99_channel_delta": 29.0,
+      "max_channel_delta": 61
+    }
+  },
+  "citrus": {
+    "size": [
+      1600,
+      1400
+    ],
+    "layers": 13,
+    "psd_bytes": 16038392,
+    "ora_bytes": 9499824,
+    "psd_ms": 363.31,
+    "psd_preview_exact": true,
+    "ora_preview_exact": true,
+    "psd_masks": 2,
+    "ora_baked_masks": 2,
+    "photoshop": {
+      "version": "24.5.0",
+      "root_layers": 13,
+      "groups": 0,
+      "mean_channel_delta": 0.3341,
+      "p99_channel_delta": 11.0,
+      "max_channel_delta": 60
+    }
+  },
+  "anemones": {
+    "size": [
+      1420,
+      904
+    ],
+    "layers": 12,
+    "psd_bytes": 10539180,
+    "ora_bytes": 7375589,
+    "psd_ms": 262.143,
+    "psd_preview_exact": true,
+    "ora_preview_exact": true,
+    "psd_masks": 0,
+    "ora_baked_masks": 0,
+    "photoshop": {
+      "version": "24.5.0",
+      "root_layers": 12,
+      "groups": 0,
+      "mean_channel_delta": 0.6702,
+      "p99_channel_delta": 14.0,
+      "max_channel_delta": 62
+    }
+  },
+  "koi": {
+    "size": [
+      1600,
+      1920
+    ],
+    "layers": 26,
+    "psd_bytes": 28829052,
+    "ora_bytes": 20632713,
+    "psd_ms": 802.433,
+    "psd_preview_exact": true,
+    "ora_preview_exact": true,
+    "psd_masks": 4,
+    "ora_baked_masks": 4,
+    "photoshop": {
+      "version": "24.5.0",
+      "root_layers": 8,
+      "groups": 3,
+      "mean_channel_delta": 2.6255,
+      "p99_channel_delta": 32.0,
+      "max_channel_delta": 73
+    }
+  },
+  "canopy": {
+    "size": [
+      960,
+      720
+    ],
+    "layers": 3,
+    "psd_bytes": 3691678,
+    "ora_bytes": 1829822,
+    "psd_ms": 50.133,
+    "psd_preview_exact": true,
+    "ora_preview_exact": true,
+    "psd_masks": 0,
+    "ora_baked_masks": 0,
+    "photoshop": {
+      "version": "24.5.0",
+      "root_layers": 3,
+      "groups": 0,
+      "mean_channel_delta": 0.7912,
+      "p99_channel_delta": 21.0,
+      "max_channel_delta": 39
+    }
+  }
+}

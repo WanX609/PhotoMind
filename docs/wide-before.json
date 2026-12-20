@@ -1,0 +1,48 @@
+{
+  "cpu": "Intel(R) Core(TM) i9-14900HX",
+  "logical_cpus": 32,
+  "system": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.14",
+  "rayon_threads": "8",
+  "sqlite": "3.53.1",
+  "numpy": "2.5.5",
+  "impasto": "0.4.0",
+  "rounds": 3,
+  "runs": {
+    "wide-brush": [
+      {
+        "render_ms": 167.065,
+        "dabs": 107,
+        "render_peak_mib": 121.4,
+        "painted_pixels": 1237037,
+        "hash": "199ff08d0ea74af9cad7b7916eb5bd3c135d736f12704606141dd3f3acb0fe7c",
+        "peak_mib": 121.4
+      },
+      {
+        "render_ms": 163.389,
+        "dabs": 107,
+        "render_peak_mib": 120.8,
+        "painted_pixels": 1237037,
+        "hash": "199ff08d0ea74af9cad7b7916eb5bd3c135d736f12704606141dd3f3acb0fe7c",
+        "peak_mib": 120.8
+      },
+      {
+        "render_ms": 157.18,
+        "dabs": 107,
+        "render_peak_mib": 121.0,
+        "painted_pixels": 1237037,
+        "hash": "199ff08d0ea74af9cad7b7916eb5bd3c135d736f12704606141dd3f3acb0fe7c",
+        "peak_mib": 121.0
+      }
+    ]
+  },
+  "medians": {
+    "wide-brush": {
+      "render_ms": 163.389,
+      "dabs": 107,
+      "render_peak_mib": 121.0,
+      "painted_pixels": 1237037,
+      "peak_mib": 121.0
+    }
+  }
+}

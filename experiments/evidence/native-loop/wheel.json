@@ -1,0 +1,92 @@
+{
+  "wheel": "impasto_paint-0.9.0-cp310-abi3-win_amd64.whl",
+  "wheel_sha256": "40499b8f85647d20204548bc3fb6580bb9831db811768d1ddb52a5e4a8012285",
+  "compressed_bytes": 452000,
+  "uncompressed_bytes": 1144056,
+  "native_bytes": 669696,
+  "dist": "0.9.0",
+  "active_python": "3.12.14",
+  "dependencies": [
+    "numpy>=1.26",
+    "pillow>=10"
+  ],
+  "runtime": {
+    "numpy": "2.5.5",
+    "Pillow": "13.0.0"
+  },
+  "source_path_disabled": true,
+  "optional_dependencies_absent": true,
+  "switch_and_undo": true,
+  "station_layers": 12,
+  "station_marks": 7070,
+  "viewer_live_frame_matched": true,
+  "exports": {
+    "lights": {
+      "png": 920152,
+      "ora": 3168391,
+      "psd": 4482272,
+      "webp": 609022,
+      "tiff": 1243456,
+      "jpeg": 330120,
+      "verified": {
+        "layer_count": 12,
+        "ora_merged": {
+          "pixels": 0,
+          "mean": 0.0,
+          "peak": 0
+        },
+        "psd_merged": {
+          "pixels": 0,
+          "mean": 0.0,
+          "peak": 0
+        },
+        "psd_tools_composite": {
+          "pixels": 345066,
+          "mean": 3.3911,
+          "peak": 74
+        },
+        "hidden_layer": "Suitcase",
+        "hidden_changed_px": 5005,
+        "psd_tools_hidden_vs_native": {
+          "pixels": 345859,
+          "mean": 3.3939,
+          "peak": 74
+        }
+      }
+    },
+    "signals": {
+      "png": 15907,
+      "ora": 54309,
+      "psd": 678794,
+      "webp": 10618,
+      "tiff": 15604,
+      "jpeg": 45441,
+      "verified": {
+        "layer_count": 5,
+        "ora_merged": {
+          "pixels": 0,
+          "mean": 0.0,
+          "peak": 0
+        },
+        "psd_merged": {
+          "pixels": 0,
+          "mean": 0.0,
+          "peak": 0
+        },
+        "psd_tools_composite": {
+          "pixels": 1037,
+          "mean": 0.0323,
+          "peak": 47
+        },
+        "hidden_layer": "海鸥 · 近",
+        "hidden_changed_px": 244,
+        "psd_tools_hidden_vs_native": {
+          "pixels": 913,
+          "mean": 0.0265,
+          "peak": 47
+        }
+      }
+    }
+  },
+  "runtime_bytes_no_pyc": 56878781
+}

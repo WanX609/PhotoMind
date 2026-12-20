@@ -1,0 +1,9 @@
+{
+  "api": 2,
+  "id": "photomind.collaboration",
+  "version": "2.0.1",
+  "name": "人机协作",
+  "description": "在编辑器里观看实时图层。绘画结束并同步后，接手原稿或从保存版创建副本。",
+  "view": "live.workspace",
+  "permissions": ["live.read", "live.layers", "live.stop", "project.copy", "project.open"]
+}

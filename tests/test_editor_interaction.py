@@ -1,0 +1,112 @@
+"""Exercise real keyboard, mouse capture and focus in the shared desktop editor UI."""
+
+from pathlib import Path
+
+import pytest
+
+from benchmarks.editor_events import CHROME, bundle
+
+
+@pytest.fixture
+def editor(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    if not Path(CHROME).is_file():
+        pytest.skip("Set CHROME_BIN to run the editor input checks.")
+    source = bundle(tmp_path / "editor.html")
+    with playwright.sync_playwright() as system:
+        browser = system.chromium.launch(executable_path=CHROME, headless=True)
+        win = browser.new_page(viewport={"width": 1280, "height": 800})
+        errors = []
+        win.on("pageerror", lambda exc: errors.append(str(exc)))
+        win.set_default_timeout(5000)
+        win.goto(source)
+        win.evaluate("create('近岸',640,400,'白色')")
+        win.mouse.move(405, 295)
+        yield win
+        browser.close()
+        assert not errors
+
+
+def test_brush_input_and_temporary_tools(editor):
+    win, key = editor, editor.keyboard
+    state = win.evaluate
+    assert state("document.activeElement.id==='viewport' && !$('#cursor').hidden")
+    default = state("brush")
+    state("window.savedRail=$('.rail').firstElementChild")
+    key.press("]")
+    assert state("brush") > default
+    assert state("parseFloat($('#cursor').style.width)/current.zoom") == pytest.approx(
+        state("brush")
+    )
+    key.press("[")
+    assert state("brush") == default and state("savedRail===$('.rail').firstElementChild")
+    key.down("Alt")
+    assert state("$('#cursor').classList.contains('sampling')")
+    win.mouse.click(405, 295)
+    assert state("[fg,tool,current.index]") == ["#ffffff", "pen", 0]
+    key.up("Alt")
+    assert state("!$('#cursor').classList.contains('sampling')")
+    key.press("d")
+    assert state("[fg,bg]") == ["#000000", "#ffffff"]
+    key.press("Control+1")
+    assert state("current.zoom") == 1
+    state("window.savedFooter=$('.status').firstElementChild")
+    key.down("Space")
+    assert state("$('#viewport').style.cursor") == "grab"
+    win.mouse.down()
+    win.mouse.move(480, 330, steps=10)
+    assert state("$('#viewport').style.cursor") == "grabbing"
+    win.mouse.up()
+    key.up("Space")
+    assert state("[current.dx,current.dy,tool,current.index]") == [75, 35, "pen", 0]
+    assert state("savedFooter===$('.status').firstElementChild && !$('#cursor').hidden")
+    key.press("Control+0")
+    assert state("current.fit && !current.dx && !current.dy")
+    win.locator("#cmd").focus()
+    key.type("edx ] [0")
+    key.press("Escape")
+    assert state("[document.activeElement.id,fg,tool,brush,current.cmd]") == [
+        "viewport",
+        "#000000",
+        "pen",
+        default,
+        "edx ] [0",
+    ]
+
+
+def test_cancel_restores_ink_selection_and_movement(editor):
+    win, mouse, key = editor, editor.mouse, editor.keyboard
+    state = win.evaluate
+    image = "()=>$('#art').toDataURL()"
+    blank = state(image)
+    mouse.down()
+    mouse.move(570, 310)
+    assert state(image) != blank
+    key.press("Escape")
+    mouse.up()
+    assert state(image) == blank and state("!gesture && !dirty(current)")
+    mouse.click(465, 305)
+    painted = state(image)
+    assert painted != blank and state("current.index") == 1
+    key.press("m")
+    mouse.down()
+    mouse.move(485, 400)
+    assert state(image) != painted
+    state("$('#viewport').dispatchEvent(new PointerEvent('pointercancel',{pointerId:gesture.id}))")
+    mouse.up()
+    assert state(image) == painted and state("current.index") == 1
+    key.press("r")
+    mouse.down()
+    mouse.move(650, 450)
+    mouse.up()
+    selected = state("current.rect")
+    assert selected and min(selected[2:]) > 0
+    mouse.down()
+    mouse.move(700, 495)
+    key.press("Escape")
+    mouse.up()
+    assert state("current.rect") == selected
+    key.press("Control+z")
+    assert state(image) == blank
+    key.press("Control+Shift+z")
+    assert state(image) == painted

@@ -1,0 +1,576 @@
+// Runs only in a hidden --self-test WebView. Python and MCP use the real installed SDK.
+(async()=>{
+ window.__liveCheck=true
+ const preferences=['liveMode','followDetail','followPosition','followWidth','followZoom','sideWidth'].map(key=>[key,localStorage.getItem('photomind.ui.'+key)])
+ for(const [key] of preferences)localStorage.removeItem('photomind.ui.'+key)
+ const log={ok:false,steps:[],errors:[]}
+ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+ const verify=(ok,msg)=>{if(!ok)throw Error(msg)}
+ const until=async(fn,msg,ms=23000)=>{
+  const end=performance.now()+ms
+  while(!await fn()){
+   if(performance.now()>end)throw Error(msg)
+   await pause(10)
+  }
+ }
+ const state=()=>desktop.send('liveState',null,{pixels:false})
+ const click=(name,root=document)=>{
+  const b=root.querySelector('[data-act="'+name+'"]')
+  verify(b&&!b.disabled&&!b.hidden,'cannot click '+name)
+  b.click()
+ }
+ const signal=async phase=>{
+  log.steps.push(phase)
+  await desktop.send('signal',null,{phase:'live-'+phase})
+ }
+ const capture=async name=>{await pause(160);await desktop.send('capture',null,{name:'live-'+name})}
+ const rgb=()=>Array.from($('#liveImage').getContext('2d').getImageData(160,190,1,1).data).join(',')
+ const shot=()=>current.shot
+ const showList=()=>click('liveMenu',head)
+ async function coEdit(){
+  verify(!desktop.plugins.views.some(p=>p.view==='live.workspace')&&!document.querySelector('.extensionView'),'plugin enabled by default')
+  connection('plugins')
+  for(const op of ['official','install','enable']){
+   const button=()=>$('#pluginPane [data-plugin="'+op+'"]:not([disabled])')
+   await until(button,'plugin '+op);button().click()
+  }
+  await until(()=>desktop.plugins.views.some(p=>p.view==='live.workspace'),'enabled')
+  closeTab(current.id)
+  showList();click('liveNext',pop)
+  await until(()=>$('#liveStage')&&page.classList.contains('extensionView'),'live workspace')
+  await signal('ready')
+  await until(()=>shot()?.status==='saved'&&shot().saved&&shot().count===1,'first saved revision')
+  await until(async()=>{
+   const file=(await desktop.send('recent',null,{})).items.find(row=>row.path===shot().path)
+   return file&&file.fileStamp===shot().fileStamp&&desktop.library.preview(file.path,file.fileStamp)?.size.join('x')==='640x400'
+  },'watch outside library with no exported PNG')
+  const viewer=current,original=shot().id
+  const originalProject=await desktop.open('liveOpen',{session:original},{path:shot().path})
+  await until(()=>current===originalProject&&originalProject.writer,'existing editor was not locked')
+  const initialRevision=originalProject.revision
+  activate(viewer)
+  await signal('older')
+  await until(()=>shot()?.status==='preview'&&shot().saved&&shot().count===3&&shot().layers?.length===2,'awaiting real layer list')
+  const action=cmd=>document.querySelector('[data-view-action="'+cmd+'"]')
+  await until(()=>action('live.stop')&&$('.layer.selected')?.innerText.includes('近景'),'foreground view')
+  verify($('.rail').inert&&$('#colors').inert&&!action('project.open'),'writable before handover')
+  verify($('.layer.selected').innerText.includes('近景'),'wrong active layer')
+  await capture('collaboration')
+  await signal('guest')
+  await until(()=>tabs.some(t=>t.live&&t.target!==original&&t.name.includes('另一幅')),'no background watcher for concurrent request')
+  const guest=tabs.find(t=>t.live&&t.target!==original)
+  verify(current===viewer&&shot().id===original,'second Agent stole live focus')
+  activate(guest)
+  await until(()=>shot()?.name==='另一幅'&&shot().status==='saved','switch to second watcher')
+  verify(shot().id!==original,'mixed streams')
+  activate(viewer)
+  await until(()=>shot()?.id===original&&action('live.stop'),'resume first view')
+  closeTab(guest.id)
+  verify(current===viewer&&shot().id===original,'closing other watcher interrupted first')
+  activate(originalProject)
+  await until(()=>current===originalProject&&originalProject.writer,'locked editor reopened too early')
+  verify(initialRevision===current.revision,'advanced under a writer')
+  let rejected=false
+  try{await desktop.send('edit',current,{kind:'stroke',layer:selected().ref,args:{path:[[6,6]],size:6,color:'red'}})}catch(e){rejected=e.message.includes('Agent')}
+  verify(rejected&&$('.rail').inert,'background edited a reserved file')
+  activate(viewer)
+  await until(()=>current===viewer&&action('live.stop'),'resume after locked editor')
+  click('liveInfo');verify(dialog.querySelector('textarea').value.endsWith('潮汐.photomind'),'copyable path')
+  click('dismiss',dialog)
+  action('project.copy').click()
+  await until(()=>current.native,'opened a draft')
+  verify(!current.path&&current.layers.length===2&&dirty(current),'fork must be detached')
+  closeTab(current.id,true)
+  await until(()=>current===viewer&&action('live.stop'),'return to locked view')
+  action('live.stop').click()
+  click('dismiss',dialog)
+  verify(!shot().stopped,'cancel did not restore viewer')
+  action('live.stop').click()
+  click('liveStopConfirm',dialog)
+  await until(()=>shot()?.stopped&&action('project.open'),'stop acknowledged')
+  verify(shot().status==='saved'&&shot().count===2&&shot().layers[0].count===1,'stale preview or partial edit survived stop')
+  await signal('stopped')
+  const expected=shot().revision
+  action('project.open').click()
+  await until(()=>current===originalProject&&$('[data-act=cancelReload]'),'show background sync')
+  verify($('.rail').inert&&current.revision===initialRevision,'released old canvas before refresh')
+  click('cancelReload')
+  await until(()=>!current.checking&&current.external,'cancel sync')
+  verify(current.revision===initialRevision&&tabs.includes(viewer),'cancel lost editor or viewer')
+  activate(viewer)
+  await until(()=>shot()?.stopped&&action('project.open')&&!viewer.taking,'resume handover')
+  action('project.open').click()
+  await until(()=>current.native&&current.layers&&!tabs.includes(viewer),'take over in editor')
+  verify(current.revision===expected&&current.revision!==initialRevision,'stale revision after handover')
+  verify(current===originalProject&&!current.checking&&!current.writer&&!$('.rail').inert&&current.layers.length===2,'editor remained locked or duplicate')
+  const art=current
+  await desktop.edit(art,selected(),'stroke','用户续画',{path:[[15,30],[190,91]],size:12,color:'red'})
+  verify(dirty(art)&&selected().count===2,'manual stroke')
+  const strokeRev=art.revision
+  await desktop.edit(art,selected(),'move','移动图层',{translate:[10,15]})
+  verify(art.revision!==strokeRev&&selected().count===2,'layer transform after handover')
+  verify(await desktop.saveProject(art),'save after handover')
+  await signal('taken')
+  await until(async()=> (await state()).rows.some(r=>r.name==='第九幅'&&r.connected),'ninth canvas')
+  verify((await state()).rows.some(r=>r.name==='另一幅'&&!r.connected),'evicted preview still locked')
+  await capture('taken')
+  const rest=(await state()).rows
+  const openWatch=async (n,count)=>{
+   const name='other'+n,id=rest.find(r=>r.name===name&&r.connected)?.id
+   verify(id,'no watch '+name)
+   liveUI.handle('follow',id)
+   await until(()=>shot()?.id===id&&shot().count===count&&shot().layers?.length,'watch '+name)
+  }
+  for(let i=0;i<4;i++)await openWatch(i,1)
+  await signal('four-tabs')
+  await until(async()=> (await state()).rows.some(r=>r.name==='other1'&&r.count===2&&r.status==='saved'),'hidden save')
+  verify(shot()?.name==='other3','background saved frame stole focus')
+  await openWatch(0,1)
+  await openWatch(1,2)
+  verify($('#liveImage').getContext('2d').getImageData(1,1,1,1).data.join()==='128,0,128,255','stale parked frame')
+  await signal('caught-up')
+  log.ok=!log.errors.length
+ }
+ async function pairing(){
+  await until(()=>current.live&&current.target===-1,'--watch should arm before the first drawing')
+  showList()
+  click('livePair',pop)
+  await until(()=>current.live&&dialog.open&&$('#copyText')?.value.includes('IMPASTO_LIVE_FILE'),'workspace instructions')
+  const path=(await state()).pair
+  verify(path&&$('#copyText').value.includes(JSON.stringify(path)),'pairing target')
+  await capture('instructions')
+  // Check the copy action and manual fallback without changing the OS clipboard.
+  const execute=document.execCommand
+  try{
+   document.execCommand=()=>false
+   click('liveCopy',dialog)
+   verify(dialog.open&&$('.liveCopy').open&&$('#copyText').selectionEnd===$('#copyText').value.length,'manual copy fallback')
+   document.execCommand=command=>command==='copy'
+   click('liveCopy',dialog)
+   verify(!dialog.open,'successful copy should return to the waiting tab')
+  }finally{document.execCommand=execute}
+  await until(async()=> (await state()).selected===-2,'waiting for paired producer')
+  await signal('paired')
+  await until(()=>shot()?.status==='preview'&&rgb()==='234,113,71,255','unsaved sandbox strokes',75000)
+  log.early=shot()
+  const folderCanvas=$('#liveImage')
+  verify(shot().name==='沙洲'&&shot().source==='Python','sandbox stream name')
+  await signal('orange')
+  const seen=new Set()
+  await until(()=>{
+   seen.add(shot().count)
+   return shot().status==='saved'&&rgb()==='35,94,162,255'
+  },'saved sandbox strokes')
+  log.updates=seen.size
+  log.saved=shot()
+  verify(folderCanvas===$('#liveImage'),'folder frame not reused')
+  verify(seen.size>=4&&shot().count===27,'incremental sandbox frames')
+  await signal('blue')
+  await until(()=>$('#liveMode').textContent==='已保存 · 等待续画','producer still connected')
+  verify(!$('#liveSaved').hidden,'open paired local project')
+  click('liveOpen',$('.liveTop'))
+  await until(()=>current.native&&current.revision===log.saved.revision,'paired editor')
+  verify(!dirty(current),'paired editor dirty')
+  closeTab(tabs.find(t=>t.live).id)
+  await until(async()=>!(await state()).pair,'unpair')
+  await signal('unpaired')
+  verify(!log.errors.length,'runtime errors')
+  log.ok=true
+ }
+ async function checkProject(){
+  const digest=async canvas=>{
+   const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+   const bytes=await crypto.subtle.digest('SHA-256',rgba)
+   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+  }
+  await until(()=>current.live&&current.target===-1,'watch startup')
+  await signal('ready')
+  await until(()=>shot()?.status==='saved','previous saved version',55000)
+  log.prior=shot()
+  await signal('prior')
+  await until(()=>shot()?.status==='saved'&&shot().generation>log.prior.generation,'last save',55000)
+  log.final=shot()
+  verify(log.prior.id===log.final.id,'lost project identity')
+  const preview=$('#liveImage')
+  log.watchSize=[preview.width,preview.height]
+  log.watchHash=await digest(preview)
+  await capture('final')
+  const start=performance.now()
+  click('liveOpen',$('.liveTop'))
+  await until(()=>current.native&&current.layers&&$('#art'),'saved native canvas',55000)
+  log.openMs=Math.round(performance.now()-start)
+  verify(current.revision===log.final.revision&&!dirty(current),'wrong native version')
+  const startSettings=performance.now()
+  click('settings',head)
+  verify($('#prefFollow')?.offsetWidth,'appearance settings')
+  log.settingsMs=+(performance.now()-startSettings).toFixed(1)
+  closeTab(current.id)
+  await until(()=>current.native&&current.frame&&current.layers,'full native frame',55000)
+  log.completeMs=Math.round(performance.now()-start)
+  log.editorSize=[current.frame.width,current.frame.height]
+  log.editorHash=await digest(current.frame)
+  // The driver checks each surface against the native file at its own resolution.
+  if(log.watchSize.join()===log.editorSize.join())
+   verify(log.editorHash===log.watchHash,'live pixels differ from the opened canvas')
+  await capture('editor-final')
+  await signal('delivered')
+  verify(!log.errors.length,'runtime errors')
+  log.ok=true
+ }
+ window.addEventListener('error',e=>log.errors.push(e.message))
+ window.addEventListener('unhandledrejection',e=>log.errors.push(String(e.reason)))
+ try{
+  await until(()=>desktop.enginePath()&&(window.__pairOnly||window.__perf||$('.allProjects')),'startup')
+  if(window.__collaboration){await coEdit();return}
+  if(window.__perf){await checkProject();return}
+  verify((await state()).enabled,'live must be on')
+  if(window.__pairOnly){await pairing();return}
+  const frame=$('.frameButtons')
+  verify(frame?.children.length===3&&frame.offsetHeight&&$('.tab.here')?.offsetWidth,'caption buttons')
+  log.frame=(await desktop.send('measure')).frame
+  verify(log.frame.top<=log.frame.left+2,'native caption should be hidden')
+  const maximize=frame.querySelector('[data-frame=maximize]')
+  for(const restore of [!log.frame.maximized,log.frame.maximized]){
+   maximize.click()
+   await until(()=>maximize.title===(restore?'还原':'最大化'),'toggle window size')
+   const currentFrame=(await desktop.send('measure')).frame
+   verify(currentFrame.maximized===restore&&currentFrame.top<=currentFrame.left+2,'restored window caption')
+  }
+  click('settings',head)
+  verify(frame.offsetHeight&&frame.offsetHeight<=$('.prefBody').offsetTop,'settings caption')
+  click('theme:dark')
+  $('#uiPreset').value='github'
+  $('#uiPreset').dispatchEvent(new Event('change'))
+  const token=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  verify(token('--accent')==='#1F6FEB'&&token('--stage')==='#151515','dark GitHub palette')
+  await capture('appearance')
+  click('section:updates')
+  await until(()=>$('#updatePane')?.textContent.includes('PhotoMind'),'version in settings')
+  log.updatesPage=$('#updatePane').textContent
+  verify(desktop.updates.canRestart(),'clean session blocks updates')
+  const guide=current.guide
+  current.guide+='未保存'
+  verify(!desktop.updates.canRestart(),'unsaved settings lost on restart')
+  current.guide=guide
+  await capture('updates')
+  click('section:appearance')
+  const hex=$('.uiColor input[type=text]')
+  hex.value='34abcd'
+  hex.dispatchEvent(new Event('change'))
+  click('theme:light')
+  verify(token('--accent')==='#198BF5','light palette isolation')
+  await capture('light-settings')
+  click('theme:dark')
+  verify(token('--accent')==='#34ABCD','custom accent persists')
+  $('#uiReset').click()
+  click('theme:light')
+  closeTab(current.id)
+  showList()
+  click('liveHow',pop)
+  verify($('#copyText').value.includes(desktop.enginePath()),'missing installed interpreter path')
+  const oldCopy=document.execCommand
+  try{
+   document.execCommand=command=>command==='copy'
+   click('liveCopy:wait',dialog)
+  }finally{document.execCommand=oldCopy}
+  await until(async()=>current.live&&(await state()).selected===-1,'copy should arm the waiting tab')
+  const watch=current
+  verify(!current.layers&&!dirty(current),'watching must not create a writable project')
+  await capture('waiting')
+  await signal('ready')
+  await until(()=>shot()?.status==='preview'&&shot().layer==='灯火'&&rgb()==='234,113,71,255','unsaved orange paint')
+  log.early=shot()
+  verify(getComputedStyle($('#liveMode'),'::before').backgroundColor==='rgb(25, 139, 245)','blue live indicator')
+  verify(!desktop.updates.canRestart(),'update interrupted live viewing')
+  const liveCanvas=$('#liveImage')
+  const detail=$('#liveStage .followPanel')
+  verify(shot().focus?.length===4&&detail?.offsetWidth>160,'loupe geometry')
+  const right=detail.offsetLeft,originalWidth=detail.offsetWidth
+  detail.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))
+  verify(detail.offsetLeft<right&&read('followPosition'),'move loupe')
+  detail.dispatchEvent(new KeyboardEvent('keydown',{key:'+',bubbles:true}))
+  verify(detail.offsetWidth>originalWidth&&read('followWidth'),'resize loupe')
+  detail.dispatchEvent(new WheelEvent('wheel',{deltaY:-100,bubbles:true}))
+  verify(+read('followZoom')>1,'zoom loupe')
+  detail.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))
+  verify(detail.offsetLeft===right&&detail.offsetWidth===originalWidth&&!read('followZoom'),'reset loupe')
+  await capture('follow')
+  verify(shot().name==='码头'&&shot().source==='Python','SDK stream name')
+  showList();click('liveHow',pop)
+  verify(dialog.querySelector('[data-act="liveCopy"]'),'copy while watching should keep the selected canvas')
+  click('dismiss',dialog)
+  verify(!$('#liveSaved').hidden&&$('#liveMode').classList.contains('on'),'read-only preview and open saved')
+  click('liveOne')
+  click('livePause')
+  verify(current.paused&&current.zoom===1,'freeze at 100%')
+  await signal('first')
+  await until(async()=> (await state()).rows[0]?.count>log.early.count,'second edit')
+  await pause(350)
+  verify(rgb()==='234,113,71,255'&&shot().count===log.early.count,'paused frame changed')
+  click('livePause')
+  await until(()=>rgb()==='35,94,162,255','resume after stroke')
+  verify(current.zoom===1,'zoom reset')
+  verify(liveMode()==='natural','default natural playback')
+  await pause(750)
+  const initial=shot().count,counts=new Set()
+  await signal('second')
+  await until(()=>{
+   if(shot()?.label==='逐笔验证')counts.add(shot().count-initial)
+   return counts.has(8)
+  },'paced batch')
+  log.strokes=[...counts]
+  verify(log.strokes.join()==='1,2,3,4,5,6,7,8','missed an intermediate stroke '+log.strokes)
+  await signal('strokes')
+  const burst=[],startBurst=performance.now()
+  await until(()=>{
+   const n=shot().count-initial-8
+   if(n>0&&burst.at(-1)!==n)burst.push(n)
+   return n===542
+  },'burst did not reach last stroke',30000)
+  log.burst=burst
+  log.burstMs=Math.round(performance.now()-startBurst)
+  verify(burst[0]<=3&&burst.length>=150&&burst.some(x=>x>150&&x<350)&&burst.every((x,i)=>!i||x>burst[i-1]),'bursty strokes '+burst)
+  await signal('burst')
+  await until(()=>shot().status==='preview'&&shot().label==='试一笔'&&rgb()==='30,41,59,255','batch preview')
+  await signal('batch')
+  await until(()=>shot().status==='rollback'&&rgb()==='35,94,162,255','rollback after failed batch')
+  await signal('rollback')
+  await until(()=>shot().status==='saved'&&shot().count===log.early.count+1,'saved frame')
+  verify(liveCanvas===$('#liveImage'),'live canvas not reused')
+  log.after=await desktop.send('measure')
+  verify(!log.after.worker,'watch-only started a desktop engine')
+  const startOpen=performance.now()
+  click('liveOpen',$('.liveTop'))
+  await until(()=>current.native&&current.layers,'open actual saved project')
+  const editor=current
+  log.openMs=Math.round(performance.now()-startOpen)
+  const startSettings=performance.now()
+  click('settings',head)
+  verify($('#prefFollow'),'open appearance from canvas')
+  log.settingsMs=+(performance.now()-startSettings).toFixed(1)
+  closeTab(current.id)
+  verify(current===editor,'return from settings to saved canvas')
+  const grip=$('#sideGrip'),side=$('#side'),art=$('#art'),width=side.offsetWidth
+  const boundary=side.getBoundingClientRect().left
+  verify(document.elementFromPoint(boundary,grip.getBoundingClientRect().top+12)===grip,'unreachable sidebar divider')
+  function adjust(key){grip.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))}
+  adjust('ArrowLeft')
+  verify(side.offsetWidth===width+8&&+read('sideWidth')===width+8,'sidebar width')
+  adjust('Home')
+  verify(side.offsetWidth===228&&$('.layerHead').scrollWidth<=side.offsetWidth,'minimum sidebar width')
+  zoom(1.5)
+  const manual=editor.zoom
+  adjust('End')
+  verify(editor.zoom===manual&&art===$('#art')&&side.offsetWidth<=innerWidth*.42,'sidebar reset zoom or canvas')
+  grip.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))
+  verify(side.offsetWidth===width&&!read('sideWidth'),'reset sidebar')
+  click('fit')
+  verify(!dirty(editor)&&editor.name==='码头'&&editor.revision===watch.shot.revision,'saved editor state')
+  await desktop.play(editor)
+  await until(()=>$('#replay[open]')&&$('#seek').max>0,'open native replay')
+  $('#seek').value=1
+  $('#seek').dispatchEvent(new Event('input'))
+  const switchTo=tab=>{
+   const node=head.querySelector('[data-tab="'+tab.id+'"]')
+   const rect=node.getBoundingClientRect()
+   const hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)
+   verify(node.contains(hit),'tab blocked by replay')
+   hit.click()
+   verify(current===tab,'tab did not switch')
+  }
+  switchTo(watch)
+  verify(!$('#replay')&&!page.inert,'background replay still active')
+  switchTo(editor)
+  await until(()=>$('#replay output')?.dataset.step==='1','restore replay position')
+  verify($('#toggleReplay').title.includes('播放'),'returned replay must be paused')
+  const choose=(selector,value)=>{
+   $(selector).value=value;$(selector).dispatchEvent(new Event('change'))
+  }
+  choose('#rate','30')
+  switchTo(watch);switchTo(editor)
+  verify($('#replay output')?.dataset.step==='1'&&$('#rate').value==='30','restore rendered frame and rate synchronously')
+  switchTo(editor)
+  verify($('#replay[open]'),'clicking own tab must not dismiss player')
+  if(!$('#track').disabled){
+   choose('#track','edits')
+   $('#seek').value=1;$('#seek').dispatchEvent(new Event('input'))
+   choose('#rate','2')
+   switchTo(watch);switchTo(editor)
+   await until(()=>$('#replay output')?.dataset.track==='edits','restore project history mode')
+   verify(+$('#seek').value===1&&$('#rate').value==='2','restore history speed and step')
+   choose('#track','original')
+   await until(()=>$('#replay output')?.dataset.track==='original','restore independent stroke position')
+   verify(+$('#seek').value===1&&$('#rate').value==='30','switching tracks reset the stroke position')
+  }
+  $('#prevMark').click()
+  await until(()=>$('#replay output')?.dataset.step==='0','move after resuming renderer')
+  $('#endReplay').click()
+  await until(()=>!$('#replay')&&!page.inert,'release editor after replay')
+  switchTo(tabs.find(t=>t.main))
+  const rows=()=>$$('.projectScroll .sample')
+  await until(()=>rows().length===4&&rows()[1].querySelector('img'),'four recent projects with previews')
+  verify(rows()[0].textContent.includes('码头')&&rows()[1].textContent.includes('岸线47'),'merge opened and saved projects')
+  const directory=tabs.find(t=>t.kind==='directory')
+  switchTo(directory)
+  await until(()=>rows().length===49,'all projects including older Agent saves')
+  for(const mode of ['list','grid']){
+   click(mode)
+   const region=$('.projectScroll')
+   region.scrollTop=region.scrollHeight
+   verify(region.scrollTop>0&&rows().length===49,'scroll directory '+mode)
+  }
+  const search=$('#projectQuery')
+  search.value='岸线0';search.dispatchEvent(new Event('input'))
+  verify(rows().length===1,'search beyond forty projects')
+  rows()[0].click()
+  await until(()=>current.native&&current.name==='岸线0','open an old project')
+  closeTab(current.id)
+  await until(()=>current===directory,'return to directory')
+  switchTo(tabs.find(t=>t.main))
+  await until(()=>rows().length===4&&rows()[0].textContent.includes('岸线0'),'keep closed project in history')
+  rows()[0].click()
+  await until(()=>current.native&&current.name==='岸线0','reopen project from history')
+  closeTab(current.id)
+  await until(()=>current.main,'close reopened tab')
+  switchTo(editor)
+  await until(()=>editor.writer&&page.classList.contains('externalLock')&&$('.rail').inert,'core writer lock')
+  const held=editor.revision
+  await desktop.edit(editor,selected(),'stroke','写入保护',{path:[[80,94]],color:'teal',size:14})
+  verify(!dirty(editor)&&editor.revision===held,'edited leased original without plugin')
+  await signal('editor-held')
+  await until(()=>!editor.writer&&!editor.checking&&!$('.rail').inert,'release core lock')
+  await desktop.edit(editor,selected(),'stroke','本地修改',{path:[[80,94]],color:'teal',size:14})
+  const revision=editor.revision
+  verify(dirty(editor),'dirty editor')
+  await signal('editor')
+  await until(async()=> (await state()).rows.some(r=>r.source==='MCP'&&r.status==='trial'),'new MCP stream',39000)
+  await until(()=>Number($('.liveButton b').textContent)>=1&&!$('.liveButton b').hidden,'activity count')
+  verify(current===editor&&current.revision===revision,'external activity stole focus')
+  showList()
+  await until(()=>$$('#pop .watchEntry').some(b=>b.innerText.includes('MCP')),'list MCP')
+  await capture('list')
+  const choice=$$('#pop .watchEntry').find(b=>b.innerText.includes('MCP'))
+  verify(choice.innerText.includes('海岬灯塔'),'stream names')
+  choice.click()
+  await until(()=>current.live&&current!==watch&&shot()?.source==='MCP'&&shot().status==='trial','MCP trial canvas')
+  verify(tabs.includes(watch)&&watch.shot?.source==='Python','second Agent overwrote first watcher')
+  verify(shot().size[0]===1800&&current.image.width===1440&&current.image.height===960,'large preview scale')
+  verify(shot().layer==='海鸥'&&!current.paused,'MCP layer')
+  log.trial=shot()
+  click('liveFit')
+  applyTheme()
+  await capture('trial')
+  await signal('trial')
+  await until(()=>shot().status==='saved'&&shot().source==='MCP','MCP save')
+  log.saved=shot()
+  await capture('view')
+  click('toggleTheme',head)
+  await capture('dark')
+  click('toggleTheme',head)
+  await signal('accepted')
+  await until(()=>$('#liveMode').textContent==='已保存 · 等待续画','source closed')
+  verify(current.image&&shot().status==='saved','final frame lost')
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+  verify(current===editor&&dirty(editor)&&editor.revision===revision,'lost local changes')
+  await until(async()=> (await state()).selected===0,'release watch')
+  showList();click('liveToggle',pop)
+  await until(async()=>!(await state()).enabled,'disabled')
+  verify(!(await state()).rows.length,'cleared sessions')
+  await signal('disabled')
+  showList()
+  await until(()=>$('#pop').innerText.includes('开启本机实时预览'),'disabled menu')
+  click('liveToggle',pop)
+  await until(async()=> (await state()).enabled,'restart live feed')
+  await signal('restart')
+  await until(async()=> (await state()).rows.some(r=>r.source==='Python'),'reconnect after opt-out')
+  verify(current===editor&&current.revision===revision,'reconnection stole focus')
+  showList();click('liveNext',pop)
+  await until(async()=> (await state()).selected===-1,'wait for CLI activity')
+  const cliViewer=current
+  connection('appearance')
+  verify($('#prefFollow').checked,'follow default')
+  $('#prefFollow').click()
+  const mode=$('#prefLiveMode')
+  verify(mode?.value==='natural'&&mode.options.length===3,'natural preference')
+  mode.value='follow'
+  mode.dispatchEvent(new Event('change'))
+  verify(liveMode()==='follow'&&$('#liveHint').textContent.includes('紧跟'),'follow preference')
+  mode.value='fast'
+  mode.dispatchEvent(new Event('change'))
+  verify(read('liveMode')==='fast','save fast mode')
+  closeTab(current.id)
+  verify(current===cliViewer&&current.live,'return to live drawing')
+  await signal('cli')
+  await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='234,113,71,255','short CLI process')
+  verify(!$('.followPanel')&&read('followDetail')==='0','disabled loupe should allocate nothing')
+  const stream=shot().id
+  await signal('cli-first')
+  await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='35,94,162,255','CLI reconnect')
+  verify(shot().id===stream&&shot().count===2,'CLI project should resume one stream')
+  log.cli=shot()
+  await until(()=>$('#liveMode').textContent==='已保存 · 等待续画','CLI disconnect')
+  await signal('cli-last')
+  await until(()=>shot()?.source==='Python'&&shot().status==='saved'&&rgb()==='212,80,34,255','previous writer')
+  await signal('overlap')
+  await until(()=>shot()?.source==='CLI'&&shot().status==='saved'&&rgb()==='20,40,60,255','follow a save from an overlapping process',6000)
+  await pause(1100)
+  verify(shot().id===stream&&rgb()==='20,40,60,255','old producer took over the saved painting')
+  log.handover=shot()
+  await signal('handover')
+  await until(()=>shot()?.status==='saved'&&shot().generation>log.handover.generation&&rgb()==='212,80,34,255','newer save after undo')
+  log.undo=shot()
+  verify(shot().count<log.handover.count&&shot().id===stream,'must follow undo even with fewer marks')
+  await signal('undo')
+  await until(async()=> (await state()).rows.some(r=>r.name==='副本'&&r.status==='saved'),'independent copy')
+  verify(shot().id===stream&&shot().name==='航标'&&rgb()==='212,80,34,255','Save As hijacked watch')
+  verify((await state()).rows.some(r=>r.id===stream&&!r.connected),'old path still held after Save As')
+  await signal('copy')
+  await until(()=>$('#liveMode').textContent==='最后画面未送达','missing final frame must not say saved')
+  verify(!$('#liveDetail').textContent.includes('已保存')&&rgb()==='212,80,34,255','misleading stale artwork')
+  click('liveOpen',$('.liveTop'))
+  await until(()=>current.native&&current.name==='航标'&&current.layers,'open after interrupted transfer')
+  log.recovered=current.revision
+  verify(current.revision!==log.undo.revision&&current.frame.getContext('2d').getImageData(30,30,1,1).data[2]===153,'recover disk pixels')
+  closeTab(current.id)
+  await signal('interrupted')
+  // Forward --watch while a dialog blocks tab activation. Let a short CLI
+  // drawing finish before the viewer can request any pixels.
+  verify(current.live,'return to watcher')
+  closeTab(current.id)
+  await until(async()=> (await state()).selected===0,'close before activation')
+  showList();click('liveHow',pop)
+  await signal('cold')
+  await until(async()=>{
+   const s=await state(),r=s.rows.find(row=>row.id===s.selected)
+   return r?.source==='CLI'&&r.status==='saved'&&!r.connected&&!s.behind
+  },'pending --watch missed a short-lived writer')
+  verify(dialog.open&&current===editor&&dirty(editor),'activation discarded local work')
+  click('dismiss',dialog)
+  await until(()=>tabs.some(t=>t.live&&t.name.includes('海岬灯塔')),'background launch missing')
+  verify(current===editor&&dirty(editor),'watch activation stole focus')
+  activate(tabs.find(t=>t.live&&t.name.includes('海岬灯塔')))
+  await until(()=>shot()?.source==='CLI'&&shot().name==='海岬灯塔'&&shot().status==='saved','final frame of short script on large project')
+  verify(shot().count===log.saved.count+1&&current.image.width===1440,'cold CLI final image')
+  log.cold=shot()
+  connection('appearance')
+  verify(!$('#prefFollow').checked,'restore disabled loupe')
+  $('#prefFollow').click()
+  verify($('#prefLiveMode').value==='fast','restore fast mode')
+  $('#prefLiveMode').value='follow'
+  $('#prefLiveMode').dispatchEvent(new Event('change'))
+  await signal('cold-final')
+  verify(!log.errors.length,'runtime errors')
+  log.ok=true
+ }catch(e){
+  log.tabs=tabs.map(t=>[t.id,t.name,t.target,t.writer]);log.failure=String(e);log.stack=e.stack;log.message=$('#toast')?.textContent
+  log.mode=$('#liveMode')?.textContent
+  log.detail=$('#liveDetail')?.textContent
+  try{log.state=await state();await capture('failed')}catch{}
+ }finally{
+  for(const [key,value] of preferences){
+   if(value===null)localStorage.removeItem('photomind.ui.'+key)
+   else save(key,value)
+  }
+  window.__report=log
+ }
+})()

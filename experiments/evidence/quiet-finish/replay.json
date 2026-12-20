@@ -1,0 +1,22 @@
+{
+  "beacon-a": {
+    "rgba_sha256": "9f2ab3b06f61c5af5a35920b8e89fc55989b2202129db2d3ed8855b5420ff4f2",
+    "script_sha256": "1035470d2f382f8d1a6f58798e4c52566c1ae232a61271d4fff8d2c1cc3e93be",
+    "replay_matches": true
+  },
+  "beacon-b": {
+    "rgba_sha256": "4140ce3252b5b50854d76c35abdcc82d1c4f10eb2e7fca383f8934c7b34fdad1",
+    "script_sha256": "eb9b2a7c005493b44a738b1fd9ded193425ffa7544b8e1602fcc8624f522ef6f",
+    "replay_matches": true
+  },
+  "still-a": {
+    "rgba_sha256": "7037726f661323effd2dd63d634e831c735661aea965ba8a89e5e607f5de2076",
+    "script_sha256": "4dbc657779acdda8ec14e6f8a4858ac3ff6046aaa3c941fbf9efe69356e6c344",
+    "replay_matches": true
+  },
+  "still-b": {
+    "rgba_sha256": "639ca25808ae77bcf4a2e3f72af9955a5365b0911d18b98b5496239e677983b4",
+    "script_sha256": "9ff7d2650d54e1ecc7cad14fb11417d5d43b9bd69bab2b28f7d37300bb71bd8c",
+    "replay_matches": true
+  }
+}

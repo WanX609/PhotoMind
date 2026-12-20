@@ -1,0 +1,778 @@
+{
+  "title": "鹿过鸢尾溪",
+  "dimensions": [
+    1920,
+    2520
+  ],
+  "project_file": ".artifacts/studies/iris-arch/鹿过鸢尾溪.photomind",
+  "project_sha256": "c55979cfd37ea43009e8c876530f9f9cd874c9a8e76b70bb8f2feb73b0785db5",
+  "final_png": "experiments/finals/iris-arch/鹿过鸢尾溪.png",
+  "final_png_sha256": "fc57c68dd7de26dfc4d254904e0faef27e752b9af2fbf700f6e7682444df3143",
+  "final_rgba8_sha256": "4f5b80babe6254c26f17950340713c169941ed6daba72feb4aaafb2e224b632d",
+  "box": null,
+  "layers": [
+    {
+      "name": "金雾 · 初阳",
+      "id": "bda69dcfaab64d858082950193b68a55",
+      "count": 345,
+      "kinds": {
+        "shade": 2,
+        "stroke": 90,
+        "polygon": 253
+      }
+    },
+    {
+      "name": "远林 · 漫光",
+      "id": "643546bd6d2c4cc5868c4fa4b3e85c27",
+      "count": 1674,
+      "kinds": {
+        "polygon": 924,
+        "stroke": 748,
+        "shade": 2
+      }
+    },
+    {
+      "name": "榉树 · 逆光的枝叶",
+      "id": "6fc78e122cb8474a94089635fa0133a1",
+      "count": 1993,
+      "kinds": {
+        "polygon": 535,
+        "stroke": 1457,
+        "shade": 1
+      }
+    },
+    {
+      "name": "林隙 · 草甸",
+      "id": "2437580a6b0d4182a36781e2d114195c",
+      "count": 562,
+      "kinds": {
+        "polygon": 4,
+        "shade": 1,
+        "stroke": 557
+      }
+    },
+    {
+      "name": "薄云 · 日轮",
+      "id": "f9b708db07734875b3b2c06ca036cad1",
+      "count": 128,
+      "kinds": {
+        "polygon": 1,
+        "stroke": 127
+      }
+    },
+    {
+      "name": "林间细叶 · 收光",
+      "id": "c74a6da60619438592e6a7f338ea4eb9",
+      "count": 769,
+      "kinds": {
+        "stroke": 377,
+        "polygon": 392
+      }
+    },
+    {
+      "name": "饮溪 · 梅花鹿的背影",
+      "id": "27825c68866b4ce099fcc74ff5bc09b4",
+      "count": 88,
+      "kinds": {
+        "polygon": 40,
+        "stroke": 48
+      }
+    },
+    {
+      "name": "溪流 · 绿松石色的水",
+      "id": "e3f66a352c564444a412e5eb0da849c8",
+      "count": 534,
+      "kinds": {
+        "polygon": 1,
+        "shade": 1,
+        "stroke": 532
+      }
+    },
+    {
+      "name": "草坡 · 藏起溪尾",
+      "id": "e91d598a52a74ec8947b8aae5c972510",
+      "count": 411,
+      "kinds": {
+        "polygon": 253,
+        "stroke": 158
+      }
+    },
+    {
+      "name": "溪岸 · 蕨与莎草",
+      "id": "7ba0c5225d194926b1125df510ea6fb8",
+      "count": 4925,
+      "kinds": {
+        "polygon": 2280,
+        "stroke": 2645
+      }
+    },
+    {
+      "name": "古木 · 两侧的拱肩",
+      "id": "5ad3249f88b14b80bb7935a55164ae6e",
+      "count": 1277,
+      "kinds": {
+        "polygon": 747,
+        "stroke": 530
+      }
+    },
+    {
+      "name": "藤门 · 金线与卷须",
+      "id": "5b63b6118ee34245abce6d1c8f80be93",
+      "count": 3208,
+      "kinds": {
+        "stroke": 2564,
+        "polygon": 644
+      }
+    },
+    {
+      "name": "蔷薇与紫藤 · 穗状花序",
+      "id": "9e690fbc6a094e42b1c13d40e589294f",
+      "count": 3871,
+      "kinds": {
+        "stroke": 2500,
+        "polygon": 1371
+      }
+    },
+    {
+      "name": "林床 · 蕨叶与新笋",
+      "id": "e8ab78bcea0845a08c59487737ad5d07",
+      "count": 4593,
+      "kinds": {
+        "polygon": 1201,
+        "stroke": 3392
+      }
+    },
+    {
+      "name": "鸢尾与百合 · 长叶",
+      "id": "44fa76e34cdf4bebb3d35cde785741b5",
+      "count": 307,
+      "kinds": {
+        "polygon": 86,
+        "stroke": 221
+      }
+    },
+    {
+      "name": "苔面 · 白星繁缕",
+      "id": "853eab8f0bcd472f9337bfae03afb597",
+      "count": 3152,
+      "kinds": {
+        "stroke": 2074,
+        "polygon": 1078
+      }
+    },
+    {
+      "name": "左岸 · 鸢尾的旗瓣与垂瓣",
+      "id": "f94cedb782c3462c82f2ca5aacb2252c",
+      "count": 399,
+      "kinds": {
+        "polygon": 108,
+        "stroke": 291
+      }
+    },
+    {
+      "name": "右岸 · 蜜斑百合",
+      "id": "e96c06b1960c4c4187eb6ac138a89189",
+      "count": 485,
+      "kinds": {
+        "polygon": 132,
+        "stroke": 353
+      }
+    },
+    {
+      "name": "林下 · 赭红伞菌",
+      "id": "2ace97999c3e41dba9861d5510c66b76",
+      "count": 1793,
+      "kinds": {
+        "polygon": 651,
+        "stroke": 1142
+      }
+    },
+    {
+      "name": "溪上 · 轻翅蜻蜓",
+      "id": "9d4abf47bbd1445abf54ea810b4b7ca4",
+      "count": 154,
+      "kinds": {
+        "polygon": 35,
+        "stroke": 119
+      }
+    },
+    {
+      "name": "浮光 · 金边与露珠",
+      "id": "35be6d678f99447d9208bc5f01dcf566",
+      "count": 656,
+      "kinds": {
+        "stroke": 301,
+        "polygon": 355
+      }
+    },
+    {
+      "name": "金线边饰 · 种荚与水花",
+      "id": "199806bda18e428494e02e83fddff853",
+      "count": 442,
+      "kinds": {
+        "stroke": 392,
+        "polygon": 50
+      }
+    },
+    {
+      "name": "罩染 · 日色与纸色",
+      "id": "e792c49e9689480dbd03f93260e68d8a",
+      "count": 1,
+      "kinds": {
+        "shade": 1
+      }
+    },
+    {
+      "name": "纸纹 · 细石版",
+      "id": "91015d320fb44d2682b5291cdc9f2f15",
+      "count": 1,
+      "kinds": {
+        "shade": 1
+      }
+    }
+  ],
+  "layer_count": 24,
+  "operation_types": {
+    "shade": 9,
+    "stroke": 20618,
+    "polygon": 11141
+  },
+  "operation_count": 31768,
+  "history_count": 21,
+  "named_versions": 20,
+  "history": [
+    {
+      "id": "1182553baf1948d3bbef4bf5c39d557b",
+      "parent": null,
+      "label": "New canvas",
+      "time": "2026-12-19T17:37:39.188+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 0
+    },
+    {
+      "id": "904ded42d95542a4ae8db7e93add9cc0",
+      "parent": "1182553baf1948d3bbef4bf5c39d557b",
+      "label": "雾里漫进来的日光",
+      "name": "初阳穿林",
+      "time": "2026-12-19T17:37:39.323+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 2019
+    },
+    {
+      "id": "6d98fdc386bb45b89c1c995d10a884d7",
+      "parent": "904ded42d95542a4ae8db7e93add9cc0",
+      "label": "曲枝与明暗相间的草甸",
+      "name": "远林的晨雾",
+      "time": "2026-12-19T17:37:39.504+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 2555
+    },
+    {
+      "id": "2b164cb6e478478993262054273900b6",
+      "parent": "6d98fdc386bb45b89c1c995d10a884d7",
+      "label": "透光的日轮与回首的小鹿",
+      "name": "林中来客",
+      "time": "2026-12-19T17:39:34.677+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 216
+    },
+    {
+      "id": "5099ec13dc764e06ac47d1d00ccb2112",
+      "parent": "2b164cb6e478478993262054273900b6",
+      "label": "从林隙到脚边的九曲水",
+      "name": "绿溪倒影",
+      "time": "2026-12-19T17:39:34.867+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 534
+    },
+    {
+      "id": "4432ae9c901145d297f6f54fed969948",
+      "parent": "5099ec13dc764e06ac47d1d00ccb2112",
+      "label": "莎草与石滩破开两道水线",
+      "name": "溪畔野花",
+      "time": "2026-12-19T17:41:47.186+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 4925
+    },
+    {
+      "id": "054235d915a04cab80c45def2e5b81c5",
+      "parent": "4432ae9c901145d297f6f54fed969948",
+      "label": "苍苔、木纹与古树拱门",
+      "name": "古木相接",
+      "time": "2026-12-19T17:41:47.268+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 1277
+    },
+    {
+      "id": "e58fff75b84344869b2a50e7d578b824",
+      "parent": "054235d915a04cab80c45def2e5b81c5",
+      "label": "编织藤蔓与常青叶",
+      "name": "交错的藤门",
+      "time": "2026-12-19T17:43:50.873+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 3208
+    },
+    {
+      "id": "d74dc23a8ade40abaadb131038d07123",
+      "parent": "e58fff75b84344869b2a50e7d578b824",
+      "label": "蔷薇、野花与紫藤垂穗",
+      "name": "花穗成拱",
+      "time": "2026-12-19T17:43:51.250+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 3871
+    },
+    {
+      "id": "f8ff3d1bcc3e49a6adc04f028aa4c42a",
+      "parent": "d74dc23a8ade40abaadb131038d07123",
+      "label": "两侧林床的蕨、卷叶和碎花",
+      "name": "古木生蕨",
+      "time": "2026-12-19T17:45:23.303+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 4593
+    },
+    {
+      "id": "ced714916b014fe88f4387a89c3eb152",
+      "parent": "f8ff3d1bcc3e49a6adc04f028aa4c42a",
+      "label": "长叶反卷与花茎",
+      "name": "兰叶起势",
+      "time": "2026-12-19T17:45:23.330+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 307
+    },
+    {
+      "id": "7291c507f81f43ca80f9111c70d722e2",
+      "parent": "ced714916b014fe88f4387a89c3eb152",
+      "label": "画鸢尾的垂瓣、虹斑和髯毛",
+      "name": "紫鸢尾",
+      "time": "2026-12-19T17:47:16.409+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 399
+    },
+    {
+      "id": "af55e7a5aa1c4585a367627e0415907b",
+      "parent": "7291c507f81f43ca80f9111c70d722e2",
+      "label": "画百合的反卷花瓣与六枚雄蕊",
+      "name": "百合与鸢尾",
+      "time": "2026-12-19T17:47:16.449+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 485
+    },
+    {
+      "id": "9ff5635c7f634aba91f806b4c50aebf3",
+      "parent": "af55e7a5aa1c4585a367627e0415907b",
+      "label": "繁缕与苔藓把茎脚拢在一起",
+      "name": "林下的苔",
+      "time": "2026-12-19T17:48:51.182+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 3152
+    },
+    {
+      "id": "a7342a1586904e3493a0bbf01c9f6086",
+      "parent": "9ff5635c7f634aba91f806b4c50aebf3",
+      "label": "细绘伞菌与菌褶",
+      "name": "近岸伞菌",
+      "time": "2026-12-19T17:48:51.294+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 1793
+    },
+    {
+      "id": "ec94c8a5eeb14e4988707601e83dd5ef",
+      "parent": "a7342a1586904e3493a0bbf01c9f6086",
+      "label": "移繁缕到花丛后，在水上点睛",
+      "name": "蜻蜓点水",
+      "time": "2026-12-19T17:50:23.751+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 154
+    },
+    {
+      "id": "af3d84eaaf3e4542a6cfd0138368228f",
+      "parent": "ec94c8a5eeb14e4988707601e83dd5ef",
+      "label": "种荚、花叶与贴金边线",
+      "name": "鎏金的四边",
+      "time": "2026-12-19T17:50:23.786+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 442
+    },
+    {
+      "id": "7a07f7aa47f549268d0fe43498fd16d5",
+      "parent": "af3d84eaaf3e4542a6cfd0138368228f",
+      "label": "枝叶遮光，溪尾渐远",
+      "name": "溪水深处",
+      "time": "2026-12-19T17:51:49.064+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 1180
+    },
+    {
+      "id": "fa4fe5e5caba4a17a1864c4f59e238be",
+      "parent": "7a07f7aa47f549268d0fe43498fd16d5",
+      "label": "花瓣细纹与露珠",
+      "name": "露珠和花脉",
+      "time": "2026-12-19T17:51:49.088+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 342
+    },
+    {
+      "id": "3801e9209b954d09a760ac1e2d26bb40",
+      "parent": "fa4fe5e5caba4a17a1864c4f59e238be",
+      "label": "低透明度暖色罩染与版画颗粒",
+      "name": "金色晨雾",
+      "time": "2026-12-19T17:51:49.089+00:00",
+      "current": false,
+      "restored_from": null,
+      "actions": 2
+    },
+    {
+      "id": "951248d0f0f245de8ae99ced95511f38",
+      "parent": "3801e9209b954d09a760ac1e2d26bb40",
+      "label": "拨开遮住花苞的叶子，把落瓣移出蜻蜓尾端",
+      "name": "鹿过鸢尾溪",
+      "time": "2026-12-19T17:53:08.769+00:00",
+      "current": true,
+      "restored_from": null,
+      "actions": 314
+    }
+  ],
+  "reopen_and_export_match": true,
+  "reviewed_rounds": [
+    {
+      "round": 1,
+      "revision": "6d98fdc386bb45b89c1c995d10a884d7",
+      "title": "远林的晨雾",
+      "local_snapshot": "01.png",
+      "rgba8_sha256": "f34a083f37ed020720c41ee9cacf1dc902dc451c26ce4757c5f7fd7268d69fa7",
+      "local_snapshot_rgba8_sha256": "f34a083f37ed020720c41ee9cacf1dc902dc451c26ce4757c5f7fd7268d69fa7",
+      "match": true
+    },
+    {
+      "round": 2,
+      "revision": "5099ec13dc764e06ac47d1d00ccb2112",
+      "title": "绿溪倒影",
+      "local_snapshot": "02.png",
+      "rgba8_sha256": "47abfd0c674da7a427c3f18aa35e0625c30df21959c2ecceed844372bdc62471",
+      "local_snapshot_rgba8_sha256": "47abfd0c674da7a427c3f18aa35e0625c30df21959c2ecceed844372bdc62471",
+      "match": true
+    },
+    {
+      "round": 3,
+      "revision": "054235d915a04cab80c45def2e5b81c5",
+      "title": "古木相接",
+      "local_snapshot": "03.png",
+      "rgba8_sha256": "3939f5e1b64a8dfdfe1f1bd3abfe2e2af67b35303e98fdd4ee903fc3daa4fe38",
+      "local_snapshot_rgba8_sha256": "3939f5e1b64a8dfdfe1f1bd3abfe2e2af67b35303e98fdd4ee903fc3daa4fe38",
+      "match": true
+    },
+    {
+      "round": 4,
+      "revision": "d74dc23a8ade40abaadb131038d07123",
+      "title": "花穗成拱",
+      "local_snapshot": "04.png",
+      "rgba8_sha256": "78ab0a5610198aadcea6899eb8987bcd6fbeac7c87ffd0c9282e40a9e0f79bd9",
+      "local_snapshot_rgba8_sha256": "78ab0a5610198aadcea6899eb8987bcd6fbeac7c87ffd0c9282e40a9e0f79bd9",
+      "match": true
+    },
+    {
+      "round": 5,
+      "revision": "ced714916b014fe88f4387a89c3eb152",
+      "title": "兰叶起势",
+      "local_snapshot": "05.png",
+      "rgba8_sha256": "29b86d12e95303bed8f5eeba1828be86d4b92719f73fe0229d769e37d6b13528",
+      "local_snapshot_rgba8_sha256": "29b86d12e95303bed8f5eeba1828be86d4b92719f73fe0229d769e37d6b13528",
+      "match": true
+    },
+    {
+      "round": 6,
+      "revision": "af55e7a5aa1c4585a367627e0415907b",
+      "title": "百合与鸢尾",
+      "local_snapshot": "06.png",
+      "rgba8_sha256": "34954cb24310c4a16cc0d39bf4fc5ea6e4b2ba3fedf79a4365c3a0b854b80229",
+      "local_snapshot_rgba8_sha256": "34954cb24310c4a16cc0d39bf4fc5ea6e4b2ba3fedf79a4365c3a0b854b80229",
+      "match": true
+    },
+    {
+      "round": 7,
+      "revision": "a7342a1586904e3493a0bbf01c9f6086",
+      "title": "近岸伞菌",
+      "local_snapshot": "07.png",
+      "rgba8_sha256": "6ce1aee6a72d1c89425c01e9e0e35001d0f3816a56a0dc51f2b8f8950825650b",
+      "local_snapshot_rgba8_sha256": "6ce1aee6a72d1c89425c01e9e0e35001d0f3816a56a0dc51f2b8f8950825650b",
+      "match": true
+    },
+    {
+      "round": 8,
+      "revision": "af3d84eaaf3e4542a6cfd0138368228f",
+      "title": "鎏金的四边",
+      "local_snapshot": "08.png",
+      "rgba8_sha256": "c3b913baa6c7e3ef816b01c0db47aed9489a441ef5b7f1b8ae6943d23b0ca781",
+      "local_snapshot_rgba8_sha256": "c3b913baa6c7e3ef816b01c0db47aed9489a441ef5b7f1b8ae6943d23b0ca781",
+      "match": true
+    },
+    {
+      "round": 9,
+      "revision": "3801e9209b954d09a760ac1e2d26bb40",
+      "title": "金色晨雾",
+      "local_snapshot": "09.png",
+      "rgba8_sha256": "4be6dedb7f39fbeba02058dfff215af8879d8e80c39ed3655b98d036cd28acb3",
+      "local_snapshot_rgba8_sha256": "4be6dedb7f39fbeba02058dfff215af8879d8e80c39ed3655b98d036cd28acb3",
+      "match": true
+    },
+    {
+      "round": 10,
+      "revision": "951248d0f0f245de8ae99ced95511f38",
+      "title": "鹿过鸢尾溪",
+      "local_snapshot": "10.png",
+      "rgba8_sha256": "4f5b80babe6254c26f17950340713c169941ed6daba72feb4aaafb2e224b632d",
+      "local_snapshot_rgba8_sha256": "4f5b80babe6254c26f17950340713c169941ed6daba72feb4aaafb2e224b632d",
+      "match": true
+    }
+  ],
+  "all_rounds_match": true,
+  "spatial_density": {
+    "box": [
+      507,
+      1097,
+      867,
+      1457
+    ],
+    "layers": [
+      {
+        "name": "金雾 · 初阳",
+        "id": "bda69dcfaab64d858082950193b68a55",
+        "count": 9,
+        "kinds": {
+          "shade": 2,
+          "stroke": 5,
+          "polygon": 2
+        }
+      },
+      {
+        "name": "远林 · 漫光",
+        "id": "643546bd6d2c4cc5868c4fa4b3e85c27",
+        "count": 66,
+        "kinds": {
+          "polygon": 56,
+          "shade": 2,
+          "stroke": 8
+        }
+      },
+      {
+        "name": "榉树 · 逆光的枝叶",
+        "id": "6fc78e122cb8474a94089635fa0133a1",
+        "count": 113,
+        "kinds": {
+          "polygon": 61,
+          "stroke": 51,
+          "shade": 1
+        }
+      },
+      {
+        "name": "林隙 · 草甸",
+        "id": "2437580a6b0d4182a36781e2d114195c",
+        "count": 196,
+        "kinds": {
+          "polygon": 4,
+          "shade": 1,
+          "stroke": 191
+        }
+      },
+      {
+        "name": "薄云 · 日轮",
+        "id": "f9b708db07734875b3b2c06ca036cad1",
+        "count": 3,
+        "kinds": {
+          "stroke": 3
+        }
+      },
+      {
+        "name": "溪流 · 绿松石色的水",
+        "id": "e3f66a352c564444a412e5eb0da849c8",
+        "count": 103,
+        "kinds": {
+          "polygon": 1,
+          "shade": 1,
+          "stroke": 101
+        }
+      },
+      {
+        "name": "草坡 · 藏起溪尾",
+        "id": "e91d598a52a74ec8947b8aae5c972510",
+        "count": 84,
+        "kinds": {
+          "polygon": 55,
+          "stroke": 29
+        }
+      },
+      {
+        "name": "溪岸 · 蕨与莎草",
+        "id": "7ba0c5225d194926b1125df510ea6fb8",
+        "count": 1161,
+        "kinds": {
+          "polygon": 571,
+          "stroke": 590
+        }
+      },
+      {
+        "name": "古木 · 两侧的拱肩",
+        "id": "5ad3249f88b14b80bb7935a55164ae6e",
+        "count": 42,
+        "kinds": {
+          "polygon": 25,
+          "stroke": 17
+        }
+      },
+      {
+        "name": "藤门 · 金线与卷须",
+        "id": "5b63b6118ee34245abce6d1c8f80be93",
+        "count": 5,
+        "kinds": {
+          "stroke": 5
+        }
+      },
+      {
+        "name": "林床 · 蕨叶与新笋",
+        "id": "e8ab78bcea0845a08c59487737ad5d07",
+        "count": 254,
+        "kinds": {
+          "polygon": 57,
+          "stroke": 197
+        }
+      },
+      {
+        "name": "鸢尾与百合 · 长叶",
+        "id": "44fa76e34cdf4bebb3d35cde785741b5",
+        "count": 17,
+        "kinds": {
+          "polygon": 4,
+          "stroke": 13
+        }
+      },
+      {
+        "name": "苔面 · 白星繁缕",
+        "id": "853eab8f0bcd472f9337bfae03afb597",
+        "count": 76,
+        "kinds": {
+          "stroke": 45,
+          "polygon": 31
+        }
+      },
+      {
+        "name": "左岸 · 鸢尾的旗瓣与垂瓣",
+        "id": "f94cedb782c3462c82f2ca5aacb2252c",
+        "count": 12,
+        "kinds": {
+          "polygon": 6,
+          "stroke": 6
+        }
+      },
+      {
+        "name": "溪上 · 轻翅蜻蜓",
+        "id": "9d4abf47bbd1445abf54ea810b4b7ca4",
+        "count": 4,
+        "kinds": {
+          "polygon": 1,
+          "stroke": 3
+        }
+      },
+      {
+        "name": "浮光 · 金边与露珠",
+        "id": "35be6d678f99447d9208bc5f01dcf566",
+        "count": 150,
+        "kinds": {
+          "polygon": 84,
+          "stroke": 66
+        }
+      },
+      {
+        "name": "金线边饰 · 种荚与水花",
+        "id": "199806bda18e428494e02e83fddff853",
+        "count": 8,
+        "kinds": {
+          "stroke": 8
+        }
+      },
+      {
+        "name": "罩染 · 日色与纸色",
+        "id": "e792c49e9689480dbd03f93260e68d8a",
+        "count": 1,
+        "kinds": {
+          "shade": 1
+        }
+      },
+      {
+        "name": "纸纹 · 细石版",
+        "id": "91015d320fb44d2682b5291cdc9f2f15",
+        "count": 1,
+        "kinds": {
+          "shade": 1
+        }
+      }
+    ],
+    "layer_count": 19,
+    "operation_types": {
+      "shade": 9,
+      "stroke": 1338,
+      "polygon": 958
+    },
+    "operation_count": 2305
+  },
+  "submission_burst": {
+    "utc_start_microseconds": 1797702230634696,
+    "interval_microseconds": 1000000,
+    "actions": 7079,
+    "actions_with_times": 31768
+  },
+  "custom_export": {
+    "file": "test-688x903.png",
+    "dimensions": [
+      688,
+      903
+    ],
+    "rgba8_sha256": "7d4cbf75afc7ceb0e0e127b159a5957ce897f8a54a48e813e810bc73bfbffce1",
+    "original_canvas_and_version_unchanged": true
+  },
+  "local_recolor": {
+    "stroke_ids": [
+      "31f9f6d142b748dca4282fad0b4213a8",
+      "a42138f34c3945a6a594e1a17c803442"
+    ],
+    "layer": "溪上 · 轻翅蜻蜓",
+    "original": "#c57a37",
+    "test": "#31ced5",
+    "expected_box": [
+      881,
+      1937,
+      931,
+      1982
+    ],
+    "actual_changed_bounds": [
+      893,
+      1949,
+      917,
+      1969
+    ],
+    "changed_pixels": 251,
+    "outside_changed_pixels": 0,
+    "trial_file": "eyes-trial.photomind",
+    "trial_reopened": true
+  },
+  "IMPASTO_LIVE": "0",
+  "elapsed_verification_seconds": 40.74
+}

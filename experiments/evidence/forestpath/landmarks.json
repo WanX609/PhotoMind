@@ -1,0 +1,155 @@
+{
+  "baseline": {
+    "plan": {
+      "window": [
+        594,
+        259
+      ],
+      "door": [
+        588,
+        371
+      ],
+      "trail": [
+        362,
+        640
+      ],
+      "birch": [
+        190,
+        488
+      ],
+      "light": "秋日晨雾，左上方暖阳逆光"
+    },
+    "marks": {
+      "window": {
+        "actual": [
+          594,
+          259
+        ],
+        "distance": 0.0
+      },
+      "door": {
+        "actual": [
+          587.5,
+          372
+        ],
+        "distance": 1.1
+      },
+      "trail": {
+        "actual": [
+          374.6,
+          640
+        ],
+        "distance": 12.6
+      },
+      "birch": {
+        "actual": [
+          190.6,
+          485
+        ],
+        "distance": 3.1
+      }
+    }
+  },
+  "impasto": {
+    "plan": {
+      "window": [
+        596,
+        263
+      ],
+      "door": [
+        594,
+        399
+      ],
+      "trail": [
+        345,
+        640
+      ],
+      "birch": [
+        216,
+        515
+      ],
+      "light": "秋雨初歇，左上方金色逆光穿过青绿雾林"
+    },
+    "marks": {
+      "window": {
+        "actual": [
+          596,
+          263
+        ],
+        "distance": 0.0
+      },
+      "door": {
+        "actual": [
+          594,
+          399
+        ],
+        "distance": 0.0
+      },
+      "trail": {
+        "actual": [
+          354.0,
+          640
+        ],
+        "distance": 9.0
+      },
+      "birch": {
+        "actual": [
+          223.1,
+          505
+        ],
+        "distance": 12.3
+      }
+    }
+  },
+  "klad": {
+    "plan": {
+      "window": [
+        629,
+        273
+      ],
+      "door": [
+        608,
+        405
+      ],
+      "trail": [
+        383,
+        640
+      ],
+      "birch": [
+        182,
+        520
+      ],
+      "light": "雨后林间左上方透入的金色斜阳"
+    },
+    "marks": {
+      "window": {
+        "actual": [
+          629,
+          273
+        ],
+        "distance": 0.0
+      },
+      "door": {
+        "actual": [
+          611,
+          402
+        ],
+        "distance": 4.2
+      },
+      "trail": {
+        "actual": [
+          383,
+          640
+        ],
+        "distance": 0.0
+      },
+      "birch": {
+        "actual": [
+          183,
+          508
+        ],
+        "distance": 12.0
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "files": 21,
+  "bytes": 1204789,
+  "sha256": "439dcb81ee509fe72cdc650dcd0e80d7578d5b35a8d9f0cdbc1466fd8b732cd5",
+  "images": {
+    "zh": {
+      "rgba_sha256": "79a759218e535842fd238a7fb932998a42a2f6936f8a01331f5ff5c554876d6f",
+      "revisions_after_blank": 1,
+      "objects": 586,
+      "pixel_mismatch": 0
+    },
+    "en": {
+      "rgba_sha256": "ae9c6350b28c08f7d3314bad918d26a2e00cfb3cae54fc8e83db44ec03553e8a",
+      "revisions_after_blank": 1,
+      "objects": 765,
+      "pixel_mismatch": 0
+    },
+    "ja": {
+      "rgba_sha256": "dac0424f0870ffdfb204f05b9a4172a365f197aa30a8d297887a08b7bfb4893e",
+      "revisions_after_blank": 1,
+      "objects": 684,
+      "pixel_mismatch": 0
+    },
+    "zh-plan": {
+      "rgba_sha256": "e5bdf6ea4606b492814f4cdb682e6811ad07b651b432e36cdb9fcefce6665363",
+      "revisions_after_blank": 1,
+      "objects": 495,
+      "pixel_mismatch": 0,
+      "plan": "右上近景悬一面铜框乳白大钟，左下是朝右的深蓝蒸汽机车，暖黄头灯照亮斜飞的雪。烟囱喷出卷向左方的白汽，站台边缘留一道锈红色线。"
+    },
+    "en-plan": {
+      "rgba_sha256": "8ef68d56b45a508b1e73f00bae4bf388cbbd4a46c2f4cc1ddbe7ea71300ff660",
+      "revisions_after_blank": 1,
+      "objects": 693,
+      "pixel_mismatch": 0,
+      "plan": "A luminous ivory station clock hangs in the upper right, its dark hands and hour marks clear against the storm. Below, a blue-black engine faces right beside the snowy platform, with vermilion running gear, warm windows and a plume of steam torn sideways by the snow."
+    },
+    "ja-plan": {
+      "rgba_sha256": "befd91b2fd734868c8310d238ba363115eff804e03cfb5901c68750719ea6969",
+      "revisions_after_blank": 1,
+      "objects": 511,
+      "pixel_mismatch": 0,
+      "plan": "左前景に雪をかぶった大きな柱時計を置き、右には客車を従えた黒い蒸気機関車を斜め前から描く。青い吹雪を横切る白い蒸気、暖かい前照灯と窓、赤い車輪と連結棒を描き込む。"
+    }
+  }
+}

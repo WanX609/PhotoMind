@@ -1,0 +1,311 @@
+"""Portable named paint recipes. Only explicit invocation expands a recipe."""
+
+from __future__ import annotations
+
+import hashlib
+import inspect
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from .files import publish
+
+_MAX_BYTES = 128 * 1024
+_NAME = re.compile(r"[\w-]{1,64}")
+_FORMAT = "impasto.technique.1"
+
+
+@lru_cache(maxsize=32)
+def _signature(op):
+    from .canvas import Canvas
+
+    return inspect.signature(getattr(Canvas, op))
+
+
+def _encode(value):
+    data = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+    if len(data) > _MAX_BYTES:
+        raise ValueError("technique exceeds 128 KiB")
+    return data
+
+
+def _walk(value, slot, depth=0):
+    if depth > 24:
+        raise ValueError("technique nesting exceeds 24")
+    if isinstance(value, dict):
+        return {k: _walk(v, slot, depth + 1) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_walk(v, slot, depth + 1) for v in value]
+    if isinstance(value, str) and value.startswith("@"):
+        name = value[1:]
+        if not name.isidentifier() or len(name) > 48:
+            raise ValueError("use @parameter as a complete value")
+        return slot(name)
+    return value
+
+
+def _check(spec):
+    from .bridge import PORTABLE
+
+    if (
+        not isinstance(spec, dict)
+        or set(spec) != {"format", "description", "actions", "defaults"}
+        or spec["format"] != _FORMAT
+    ):
+        raise ValueError("not an Impasto technique")
+    desc, steps = spec["description"], spec["actions"]
+    if not isinstance(desc, str) or len(desc) > 160 or len(desc.splitlines()) > 1:
+        raise ValueError("description must fit on one line (160 characters)")
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 64:
+        raise ValueError("expected 1..64 paint actions")
+    names, aliases = set(), set()
+    for index, step in enumerate(steps):
+        if (
+            not isinstance(step, dict)
+            or not isinstance(step.get("op"), str)
+            or step["op"] not in PORTABLE
+        ):
+            raise ValueError("techniques accept only paint actions and overpaint")
+        if "brush_file" in step or "frame" in step:
+            raise ValueError("a technique cannot depend on a brush file or preview frame")
+        if "as" in step:
+            alias = step["as"]
+            if not isinstance(alias, str) or not alias.isidentifier() or alias in aliases:
+                raise ValueError("expected a unique fixed alias")
+            aliases.add(alias)
+        try:
+            _signature(step["op"]).bind(
+                None, **{k: v for k, v in step.items() if k not in ("op", "as")}
+            )
+        except TypeError as error:
+            raise ValueError(f"actions[{index}] {step['op']}: {error}") from error
+        _walk(step, names.add)
+    if not isinstance(spec["defaults"], dict) or not spec["defaults"].keys() <= names:
+        raise ValueError("defaults must match @parameters")
+    return names
+
+
+class TechniqueBook:
+    """Data-only recipes stored in <workspace>/techniques. No imports or nested recipes."""
+
+    def __init__(self, root="."):
+        from .bridge import Workspace
+
+        self._files = Workspace(root)
+        self._directory = self._files.root / "techniques"
+
+    @property
+    def root(self):
+        return self._files.root
+
+    def _path(self, name):
+        if not isinstance(name, str) or not _NAME.fullmatch(name):
+            raise ValueError("use a technique name of 1..64 letters, digits, _ or -")
+        path = self._files.path(f"techniques/{name}.json", {"json"})
+        if path != self._directory / f"{name}.json":
+            raise ValueError("technique links are not allowed")
+        return path
+
+    @staticmethod
+    def _decode(data):
+        if isinstance(data, str):
+            data = data.encode("utf8")
+        if not isinstance(data, bytes) or len(data) > _MAX_BYTES:
+            raise ValueError("expected a JSON technique up to 128 KiB")
+        spec = json.loads(data)
+        names = _check(spec)
+        return spec, names, hashlib.sha256(_encode(spec)).hexdigest()[:16]
+
+    @staticmethod
+    def _bytes(path):
+        with Path(path).open("rb") as f:
+            return f.read(_MAX_BYTES + 1)
+
+    @classmethod
+    def read_file(cls, path):
+        """Check one explicitly selected file without installing or invoking it."""
+        return cls._decode(cls._bytes(path))[0]
+
+    def _read(self, name):
+        path = self._path(name)
+        if not path.is_file():
+            raise ValueError(f"unknown technique {name!r}")
+        return self._decode(self._bytes(path))
+
+    def dump(self, name, *, revision=None):
+        """Return the portable JSON, excluding filesystem paths and unrelated project data."""
+        spec, _, digest = self._read(name)
+        if revision is not None and revision != digest:
+            raise ValueError(f"technique {name!r} has changed")
+        return _encode(spec)
+
+    def _store(self, name, data, overwrite):
+        path = self._path(name)
+        spec, names, digest = self._decode(data)
+        encoded = _encode(spec)
+        path.parent.mkdir(exist_ok=True)
+        publish(path, lambda out: out.write(encoded), overwrite=overwrite)
+        return self._describe(name, spec, names, digest)
+
+    def pack(self, path, techniques, *, name=None, description=None, version="1.0.0"):
+        """Publish named recipes to workspace-relative artist.name.pmpack, never overwrite."""
+        from .tool_packs import write
+
+        return write(
+            self,
+            self._files.path(path, {"pmpack"}),
+            techniques,
+            name=name,
+            description=description,
+            version=version,
+        )
+
+    def inspect_pack(self, path):
+        """Inspect only the explicitly requested data pack. Never load a desktop view."""
+        from .tool_packs import read
+
+        data = read(self._files.path(path, {"pmpack"}))
+        return {**data["manifest"], "techniques": list(data["techniques"])}
+
+    def install_from_pack(self, path, name, *, as_name=None):
+        """Copy one validated technique into this book under a free name."""
+        from .tool_packs import read
+
+        tools = read(self._files.path(path, {"pmpack"}))["techniques"]
+        if not isinstance(name, str) or name not in tools:
+            raise ValueError("unknown technique in package")
+        return self.install(name if as_name is None else as_name, _encode(tools[name]))
+
+    def install(self, name, data):
+        """Install a shared UTF-8 tool under a chosen name, without replacement."""
+        return self._store(name, data, False)
+
+    @staticmethod
+    def _data(actions, description, defaults):
+        return _encode(
+            {
+                "format": _FORMAT,
+                "actions": actions,
+                "description": description,
+                "defaults": {} if defaults is None else defaults,
+            }
+        )
+
+    def save(self, name, actions, *, description="", defaults=None, overwrite=False):
+        """Publish a JSON recipe. Only trusted SDK callers may opt in to replacement."""
+        return self._store(name, self._data(actions, description, defaults), overwrite)
+
+    @staticmethod
+    def brush_spec(canvas, mark):
+        """Extract a reusable brush without disclosing positions or selections."""
+
+        stroke = canvas.inspect(mark)
+        if stroke["kind"] != "stroke":
+            raise ValueError("select an actual brush stroke")
+        tip = stroke["brush"]
+        if tip.tip or tip.texture:
+            raise ValueError("use Brush.save to keep a bitmap tip or texture")
+        action = {
+            "op": "stroke",
+            "path": "@path",
+            "size": "@size",
+            "color": "@color",
+            "seed": "@seed",
+            **json.loads(tip.settings()),
+        }
+        defaults = {
+            "color": "#" + bytes(stroke["color"]).hex(),
+            "size": stroke["size"],
+            "seed": stroke["seed"],
+        }
+        return {"actions": [action], "defaults": defaults}
+
+    def capture(self, name, canvas, mark, *, description=""):
+        """Save the procedural brush of one mark."""
+        return self.save(name, description=description, **self.brush_spec(canvas, mark))
+
+    @classmethod
+    def prepare(cls, actions, *, defaults=None, description=""):
+        """Show an unsaved tool's controls, without installing or running it."""
+        spec, names, digest = cls._decode(cls._data(actions, description, defaults))
+        return cls._describe("", spec, names, digest, source=True)
+
+    def describe(self, name, *, source=False):
+        """List parameters without expanding large paths or actions by default."""
+        return self._describe(name, *self._read(name), source=source)
+
+    @staticmethod
+    def _describe(name, spec, names, digest, *, source=False):
+        result = {
+            "name": name,
+            "description": spec["description"],
+            "required": sorted(names - spec["defaults"].keys()),
+            "defaults": spec["defaults"] if source else sorted(spec["defaults"]),
+            "revision": digest,
+        }
+        if source:
+            result["actions"] = spec["actions"]
+        return result
+
+    def entries(self):
+        """Stream validated summaries in one scan, without retaining action payloads."""
+        if self._directory.resolve() != self._directory:
+            raise ValueError("technique directory links are not allowed")
+        for path in self._directory.glob("*.json"):
+            try:
+                yield self.describe(path.stem)
+            except (ValueError, TypeError, OSError, RecursionError):
+                continue
+
+    def catalog(self, query="", *, limit=12, offset=0):
+        """Search names and descriptions. Ignore unrelated or invalid files."""
+        if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
+            raise ValueError("use limit 1..100 and offset >= 0")
+        if not isinstance(query, str):
+            raise TypeError("query must be text")
+        words = set(query.casefold().split())
+        ranked = []
+        for item in self.entries():
+            name = item["name"].casefold()
+            desc = item["description"].casefold()
+            score = sum(2 if w in name else int(w in desc) for w in words)
+            if score or not words:
+                ranked.append((-score, name, item))
+        ranked.sort(key=lambda row: row[:2])
+        return [item for _, _, item in ranked[offset : offset + limit]]
+
+    def expand(self, name, params=None, *, revision=None):
+        """Resolve whole values once, with no evaluation or interpolation."""
+        spec, names, digest = self._read(name)
+        if revision is not None and revision != digest:
+            raise ValueError(f"technique {name!r} has changed")
+        return self._resolve(spec, names, params)
+
+    @classmethod
+    def resolve(cls, actions, *, defaults=None, params=None):
+        """Validate and expand a draft with the same restrictions as an installed tool."""
+        spec, names, _ = cls._decode(cls._data(actions, "", defaults))
+        return cls._resolve(spec, names, params)
+
+    @staticmethod
+    def _resolve(spec, names, params):
+        if params is None:
+            params = {}
+        if not isinstance(params, dict) or params.keys() - names:
+            raise ValueError(f"expected parameters {sorted(names)}")
+        values = spec["defaults"] | json.loads(_encode(params))
+        missing = names - values.keys()
+        if missing:
+            raise ValueError(f"missing parameters {sorted(missing)}")
+        return _walk(spec["actions"], values.__getitem__)
+
+    def use(self, canvas, name, params=None, *, revision=None):
+        """Paint in one undo step. Keep ordinary mark IDs, independent of this file."""
+        from .bridge import _execute
+
+        actions = self.expand(name, params, revision=revision)
+        ids = []
+        with canvas._change(name):
+            _execute(canvas, actions, self._files, canvas.version, capture=ids)
+        return ids

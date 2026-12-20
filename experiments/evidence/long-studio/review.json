@@ -1,0 +1,70 @@
+{
+  "title": "六轮画室",
+  "scenes": [
+    {
+      "id": "train",
+      "name": "雪夜车站",
+      "edits": [
+        "调整站钟",
+        "尝试两套车灯和反光",
+        "车灯换回第四稿，保留第五稿的地面反光"
+      ]
+    },
+    {
+      "id": "glass",
+      "name": "午后温室",
+      "edits": [
+        "把红壶换成绿松石色",
+        "加画花和水珠",
+        "只把提手换回第三稿的颜色"
+      ]
+    },
+    {
+      "id": "canal",
+      "name": "水乡黄昏",
+      "edits": [
+        "将船和相关细节横移 42 像素",
+        "加灯光和水纹",
+        "把船和灯移回原位"
+      ]
+    }
+  ],
+  "tracks": {
+    "old": {
+      "label": "Impasto 0.8"
+    },
+    "new": {
+      "label": "Impasto 0.9"
+    },
+    "klad": {
+      "label": "Klad 1.0.4"
+    },
+    "same": {
+      "label": "Impasto 0.9",
+      "base": "old"
+    }
+  },
+  "modes": [
+    {
+      "id": "independent",
+      "name": "独立起稿",
+      "tracks": [
+        "old",
+        "new",
+        "klad"
+      ],
+      "start": 1,
+      "hint": "三套工具从空白起稿，画完第三稿后分别换人。每个题材单独打乱顺序。"
+    },
+    {
+      "id": "matched",
+      "name": "同稿接手",
+      "tracks": [
+        "old",
+        "same"
+      ],
+      "start": 3,
+      "hint": "两人接手完全相同的第三稿，之后各自修改三轮。"
+    }
+  ]
+}

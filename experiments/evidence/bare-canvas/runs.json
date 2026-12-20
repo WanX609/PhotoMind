@@ -1,0 +1,314 @@
+{
+  "a": {
+    "first_uncached": 22360,
+    "manifest_chars": 759,
+    "model": "gpt-6.3-astra",
+    "rounds": [
+      {
+        "cache_read": 116968,
+        "failures": 0,
+        "images": 2,
+        "output": 2384,
+        "reply_chars": 1599,
+        "requests": 4,
+        "seconds": 93.8,
+        "tools": [
+          "info",
+          "preview",
+          "apply",
+          "preview"
+        ],
+        "uncached": 25978
+      },
+      {
+        "cache_read": 275804,
+        "failures": 1,
+        "images": 3,
+        "output": 1295,
+        "reply_chars": 16628,
+        "requests": 13,
+        "seconds": 105.6,
+        "tools": [
+          "find",
+          "find",
+          "find",
+          "find",
+          "apply",
+          "preview",
+          "apply",
+          "preview",
+          "navigate",
+          "apply!",
+          "info",
+          "apply",
+          "preview"
+        ],
+        "uncached": 4940
+      },
+      {
+        "cache_read": 91425,
+        "failures": 0,
+        "images": 1,
+        "output": 426,
+        "reply_chars": 3211,
+        "requests": 3,
+        "seconds": 41.0,
+        "tools": [
+          "find",
+          "apply",
+          "preview"
+        ],
+        "uncached": 1064
+      }
+    ]
+  },
+  "b": {
+    "first_uncached": 320,
+    "manifest_chars": 5111,
+    "model": "gpt-6.3-astra",
+    "rounds": [
+      {
+        "cache_read": 279514,
+        "failures": 0,
+        "images": 4,
+        "output": 2882,
+        "reply_chars": 4188,
+        "requests": 9,
+        "seconds": 134.8,
+        "tools": [
+          "info",
+          "preview",
+          "painting_reference",
+          "painting_reference",
+          "painting_reference",
+          "preview",
+          "preview",
+          "apply",
+          "preview"
+        ],
+        "uncached": 6318
+      },
+      {
+        "cache_read": 235798,
+        "failures": 1,
+        "images": 2,
+        "output": 1105,
+        "reply_chars": 4760,
+        "requests": 9,
+        "seconds": 66.5,
+        "tools": [
+          "find",
+          "painting_reference",
+          "find",
+          "preview",
+          "find",
+          "apply!",
+          "find",
+          "apply",
+          "preview"
+        ],
+        "uncached": 4071
+      },
+      {
+        "cache_read": 96107,
+        "failures": 0,
+        "images": 1,
+        "output": 439,
+        "reply_chars": 1044,
+        "requests": 3,
+        "seconds": 23.3,
+        "tools": [
+          "find",
+          "apply",
+          "preview"
+        ],
+        "uncached": 1116
+      }
+    ]
+  },
+  "c": {
+    "first_uncached": 321,
+    "manifest_chars": 13717,
+    "model": "gpt-6.3-astra",
+    "rounds": [
+      {
+        "cache_read": 210915,
+        "failures": 0,
+        "images": 3,
+        "output": 2614,
+        "reply_chars": 3320,
+        "requests": 7,
+        "seconds": 109.4,
+        "tools": [
+          "info",
+          "preview",
+          "painting_reference",
+          "painting_reference",
+          "preview",
+          "apply",
+          "preview"
+        ],
+        "uncached": 8021
+      },
+      {
+        "cache_read": 213703,
+        "failures": 0,
+        "images": 3,
+        "output": 989,
+        "reply_chars": 3392,
+        "requests": 7,
+        "seconds": 84.4,
+        "tools": [
+          "find",
+          "find",
+          "preview",
+          "preview",
+          "find",
+          "apply",
+          "preview"
+        ],
+        "uncached": 2449
+      },
+      {
+        "cache_read": 96624,
+        "failures": 0,
+        "images": 1,
+        "output": 432,
+        "reply_chars": 1484,
+        "requests": 4,
+        "seconds": 28.5,
+        "tools": [
+          "find",
+          "apply",
+          "history",
+          "preview"
+        ],
+        "uncached": 1362
+      }
+    ]
+  },
+  "d": {
+    "first_uncached": 320,
+    "manifest_chars": 5942,
+    "model": "gpt-6.3-astra",
+    "rounds": [
+      {
+        "cache_read": 365446,
+        "failures": 0,
+        "images": 3,
+        "output": 2871,
+        "reply_chars": 4418,
+        "requests": 7,
+        "seconds": 131.2,
+        "tools": [
+          "look",
+          "read",
+          "edit",
+          "look",
+          "run",
+          "edit",
+          "look"
+        ],
+        "uncached": 16112
+      },
+      {
+        "cache_read": 311984,
+        "failures": 0,
+        "images": 3,
+        "output": 1271,
+        "reply_chars": 89333,
+        "requests": 10,
+        "seconds": null,
+        "tools": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit",
+          "look",
+          "edit",
+          "look",
+          "edit",
+          "look"
+        ],
+        "uncached": 3348
+      },
+      {
+        "cache_read": 123200,
+        "failures": 0,
+        "images": 1,
+        "output": 348,
+        "reply_chars": 155,
+        "requests": 2,
+        "seconds": 19.0,
+        "tools": [
+          "edit",
+          "look"
+        ],
+        "uncached": 983
+      }
+    ]
+  },
+  "e": {
+    "first_uncached": 320,
+    "manifest_chars": 5055,
+    "model": "gpt-6.3-astra",
+    "rounds": [
+      {
+        "cache_read": 198003,
+        "failures": 0,
+        "images": 3,
+        "output": 2624,
+        "reply_chars": 4235,
+        "requests": 8,
+        "seconds": 112.0,
+        "tools": [
+          "info",
+          "preview",
+          "painting_reference",
+          "info",
+          "preview",
+          "info",
+          "apply",
+          "preview"
+        ],
+        "uncached": 5810
+      },
+      {
+        "cache_read": 173276,
+        "failures": 0,
+        "images": 3,
+        "output": 835,
+        "reply_chars": 4915,
+        "requests": 8,
+        "seconds": 48.1,
+        "tools": [
+          "find",
+          "painting_reference",
+          "find",
+          "preview",
+          "preview",
+          "find",
+          "apply",
+          "preview"
+        ],
+        "uncached": 3181
+      },
+      {
+        "cache_read": 91758,
+        "failures": 0,
+        "images": 1,
+        "output": 354,
+        "reply_chars": 1044,
+        "requests": 3,
+        "seconds": 24.0,
+        "tools": [
+          "find",
+          "apply",
+          "preview"
+        ],
+        "uncached": 1039
+      }
+    ]
+  }
+}

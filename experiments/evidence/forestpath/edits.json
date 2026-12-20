@@ -1,0 +1,22 @@
+{
+  "baseline": {
+    "count": 8582,
+    "bounds": [
+      544,
+      201,
+      644,
+      309
+    ],
+    "max_delta": 167
+  },
+  "impasto": {
+    "count": 3470,
+    "bounds": [
+      565,
+      224,
+      627,
+      294
+    ],
+    "max_delta": 186
+  }
+}

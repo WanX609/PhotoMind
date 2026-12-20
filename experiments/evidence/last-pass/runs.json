@@ -1,0 +1,54 @@
+{
+  "last-beacon-a": {
+    "model": "gpt-6.3-astra",
+    "seconds": 54.1,
+    "uncached_input": 7933,
+    "output": 1396,
+    "cache_read": 189659,
+    "images": 2,
+    "calls": 6,
+    "mentions": [
+      "--help"
+    ]
+  },
+  "last-beacon-b": {
+    "model": "gpt-6.3-astra",
+    "seconds": 104.3,
+    "uncached_input": 9895,
+    "output": 1799,
+    "cache_read": 370948,
+    "images": 2,
+    "calls": 12,
+    "mentions": [
+      "--help",
+      "SKILL.md",
+      "paintover"
+    ]
+  },
+  "last-still-a": {
+    "model": "gpt-6.3-astra",
+    "seconds": 46.4,
+    "uncached_input": 6335,
+    "output": 1191,
+    "cache_read": 99684,
+    "images": 2,
+    "calls": 3,
+    "mentions": [
+      "--help"
+    ]
+  },
+  "last-still-b": {
+    "model": "gpt-6.3-astra",
+    "seconds": 95.1,
+    "uncached_input": 9120,
+    "output": 1692,
+    "cache_read": 247920,
+    "images": 2,
+    "calls": 8,
+    "mentions": [
+      "--help",
+      "SKILL.md",
+      "paintover"
+    ]
+  }
+}

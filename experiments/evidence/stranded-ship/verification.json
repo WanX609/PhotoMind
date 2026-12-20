@@ -1,0 +1,112 @@
+{
+  "title": "退潮以后",
+  "project": "退潮以后.photomind",
+  "project_bytes": 40202240,
+  "project_sha256": "4e5a5318dbad2957762b654cb69eeb52b25c201f7ce37a003014b6b4b746f9f8",
+  "png": "退潮以后.png",
+  "png_bytes": 4767912,
+  "png_sha256": "9ff7bc64672a24832c40418d6c59b1f7c305a967485145a4a49e002f4bd800a0",
+  "fresh_png_sha256": "9ff7bc64672a24832c40418d6c59b1f7c305a967485145a4a49e002f4bd800a0",
+  "equal_png_bytes": true,
+  "rgba_sha256": "64cad33d1ae8a58faad8a24d29ca6d5417186964d290931d66d4994ec3625bfe",
+  "fresh_rgba_sha256": "64cad33d1ae8a58faad8a24d29ca6d5417186964d290931d66d4994ec3625bfe",
+  "same_rgba": true,
+  "size": [
+    2400,
+    1500
+  ],
+  "edits": 10,
+  "total_marks": 43609,
+  "layer_count": 19,
+  "layer_marks": {
+    "南风　·　迁来的霞云": 3960,
+    "远陆　·　盐雾": 1025,
+    "峡口　·　百丈崖": 3501,
+    "盐滩　·　平沙": 2107,
+    "海市　·　枣椰与泉": 2768,
+    "旱河　·　曲折的沙洲": 2159,
+    "船骸　·　破舱与背舷": 384,
+    "桅与帆　·　风向西": 4388,
+    "船腹　·　剥落的靛蓝": 3284,
+    "舱骨　·　断处与舷窗": 1694,
+    "艉楼　·　空窗": 851,
+    "舷墙　·　凋落的冠饰": 356,
+    "船艏　·　金翅鱼": 557,
+    "绳网　·　无人值守": 155,
+    "沙埋　·　逆光的低丘": 8804,
+    "弃木　·　旧锚": 625,
+    "砾石　·　旱生草": 4794,
+    "逆光　·　残金与流沙": 2051,
+    "归人　·　空中落下的帆": 146
+  },
+  "revisions": [
+    {
+      "id": "6d40900c6f0a411ba981cf22226d1d3f",
+      "parent": null,
+      "label": "New canvas",
+      "current": false
+    },
+    {
+      "id": "db23ed67b3414114a82d656ede8e9723",
+      "parent": "6d40900c6f0a411ba981cf22226d1d3f",
+      "label": "一　旧海的天光与遥远的台地",
+      "current": false
+    },
+    {
+      "id": "3a778c9554f1493181c11ea46dcc93a6",
+      "parent": "db23ed67b3414114a82d656ede8e9723",
+      "label": "二　落霞的缺口与两岸层岩",
+      "current": false
+    },
+    {
+      "id": "8be6aa0c50a94a08a21ef64003995a2b",
+      "parent": "3a778c9554f1493181c11ea46dcc93a6",
+      "label": "三　最后的水和被风抹掉的河道",
+      "current": false
+    },
+    {
+      "id": "760f0b4f05ac4985849cc82a300283ec",
+      "parent": "8be6aa0c50a94a08a21ef64003995a2b",
+      "label": "四　驳船横断古河，蓝漆下的旧龙骨",
+      "current": false
+    },
+    {
+      "id": "1b7134c3f9184a858a6ebcafced332a1",
+      "parent": "760f0b4f05ac4985849cc82a300283ec",
+      "label": "五　折断的甲板与金色的船首",
+      "current": false
+    },
+    {
+      "id": "58b79c6ddf1648d6892d4f081dbaf699",
+      "parent": "1b7134c3f9184a858a6ebcafced332a1",
+      "label": "六　从前的织物还记得海风",
+      "current": false
+    },
+    {
+      "id": "aa71d234dc27422cba6d7408291b6416",
+      "parent": "58b79c6ddf1648d6892d4f081dbaf699",
+      "label": "七　风积沙吞没下层舱室",
+      "current": false
+    },
+    {
+      "id": "667a24c349a44be193836e9cdb827d96",
+      "parent": "aa71d234dc27422cba6d7408291b6416",
+      "label": "八　步行抵达的乘客",
+      "current": false
+    },
+    {
+      "id": "4f03c3b5b522497ca544e92292722e2e",
+      "parent": "667a24c349a44be193836e9cdb827d96",
+      "label": "九　校风向，松开轮廓，在木纹上留一点夕照",
+      "current": false
+    },
+    {
+      "id": "370f94c57e48432d9a54447de79d3c1c",
+      "parent": "4f03c3b5b522497ca544e92292722e2e",
+      "label": "十　接回主稿，让人和船雕从风沙里显出来",
+      "current": true
+    }
+  ],
+  "parent_is_saved_main": true,
+  "stale_layer_present": false
+}

@@ -1,0 +1,103 @@
+{
+  "box": [
+    275,
+    207,
+    705,
+    469
+  ],
+  "total_changed": 48,
+  "on_flower_layer": 5,
+  "queries": [
+    {
+      "query": {},
+      "count": 563,
+      "layers": {
+        "纸纹": 18,
+        "午后": 56,
+        "前景": 2,
+        "花枝": 205,
+        "玻璃上的折光": 3,
+        "红壶": 15,
+        "窗边": 137,
+        "木桌": 21,
+        "玻璃": 106
+      },
+      "overlap": 48,
+      "other": 515,
+      "cross_layer": 5
+    },
+    {
+      "query": {
+        "layers": [
+          "红壶"
+        ]
+      },
+      "count": 15,
+      "layers": {
+        "红壶": 15
+      },
+      "overlap": 13,
+      "other": 2,
+      "cross_layer": 0
+    },
+    {
+      "query": {
+        "color": "red"
+      },
+      "count": 0,
+      "layers": {},
+      "overlap": 0,
+      "other": 0,
+      "cross_layer": 0
+    },
+    {
+      "query": {
+        "hue": "red"
+      },
+      "count": 15,
+      "layers": {
+        "午后": 1,
+        "花枝": 3,
+        "红壶": 10,
+        "木桌": 1
+      },
+      "overlap": 14,
+      "other": 1,
+      "cross_layer": 3
+    },
+    {
+      "query": {
+        "hue": "red",
+        "visible": true
+      },
+      "count": 15,
+      "layers": {
+        "午后": 1,
+        "花枝": 3,
+        "红壶": 10,
+        "木桌": 1
+      },
+      "overlap": 14,
+      "other": 1,
+      "cross_layer": 3
+    },
+    {
+      "query": {
+        "hue": "#ec4930",
+        "tolerance": 24
+      },
+      "count": 77,
+      "layers": {
+        "纸纹": 5,
+        "午后": 34,
+        "花枝": 11,
+        "红壶": 13,
+        "窗边": 5,
+        "木桌": 9
+      },
+      "overlap": 48,
+      "other": 29,
+      "cross_layer": 5
+    }
+  ]
+}

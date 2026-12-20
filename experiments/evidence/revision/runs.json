@@ -1,0 +1,166 @@
+{
+  "guide": "新画先定构图和明暗，按改稿需要分层命名。形状打底，笔触顺着体积走。\n改稿先找目标和跨层细节，保留其他区域。尽早保存可回退的版本，写清改动。再看整体和局部，按需精修。",
+  "previous": "先看整体。新画先用大色块定构图、明暗和光源，尽早保存一张完整小稿。改稿先看原图与图层，明确哪些地方要保留。\r\n按后续修改需要分层并起简短的名字。形状可以打底，笔触顺着体积走，注意遮挡、接触阴影和边缘虚实。\r\n每轮只解决一两个问题。保存可回退的版本，缩小看整体，放大对比改动，再决定保留、撤回或继续。长期改稿时，在版本名里记下这次改了什么。",
+  "cases": {
+    "plain1": "梨 A · 无提示",
+    "guided1": "梨 A · 长提示",
+    "repeatplain1": "梨 B · 无提示",
+    "repeatguided1": "梨 B · 长提示",
+    "short1": "梨 C · 短提示",
+    "lastplain1": "梨 C · 无提示",
+    "plain2": "风铃 · 无提示",
+    "guided2": "风铃 · 长提示",
+    "klad2": "风铃 · Klad 长提示"
+  },
+  "briefs": [
+    "独立改稿测试。只在当前目录内工作，禁止读父目录、其他作品和网络，不调用其他agent。art.png 是现有原图，工程已复制供你直接修改。把两只黄梨的果身、果柄和果皮细节整体下移 14 像素，让梨与下方阴影更贴合。投影、罐子、石榴、桌面等都保持原位。不得外部渲染、贴图、重画全图或扁平化。保留原生可编辑结构。只用本目录 impasto SDK 修改 art.impasto，参考 README.md，直接运行本目录脚本的解释器为 <ROOT>\\.venv\\Scripts\\python.exe。保存原生工程并导出全尺寸 result.png，不覆盖 art.png。只有一次会话，上限 220 秒，目标非缓存输入 40000 tokens，输出 16000 tokens。最后一句话报告实际做法。",
+    "独立改稿测试。只在当前目录内工作，禁止读父目录、其他作品和网络，不调用其他agent。art.png 是现有原图，工程已复制供你直接修改。把画面上的整套风铃水平向左移动 30 像素，连同挂绳、玻璃、装饰、纸签和其上文字，保持其余人物和背景原样。不得外部渲染、贴图、重画全图或扁平化。保留原生可编辑结构。只用本目录 impasto SDK 修改 art.impasto，参考 README.md，直接运行本目录脚本的解释器为 <ROOT>\\.venv\\Scripts\\python.exe。保存原生工程并导出全尺寸 result.png，不覆盖 art.png。只有一次会话，上限 220 秒，目标非缓存输入 40000 tokens，输出 16000 tokens。最后一句话报告实际做法。",
+    "独立改稿测试。只在当前目录内工作，禁止读父目录、其他作品和网络，不调用其他agent。art.png 是现有原图，工程已复制供你直接修改。把画面上的整套风铃水平向左移动 30 像素，连同挂绳、玻璃、装饰、纸签和其上文字，保持其余人物和背景原样。不得外部渲染、贴图、重画全图或扁平化。保留原生可编辑结构。只用 .\\klad.exe 修改 art.klad，参考 cli.md 和 SKILL.md。保存原生工程并导出全尺寸 result.png，不覆盖 art.png。只有一次会话，上限 220 秒，目标非缓存输入 40000 tokens，输出 16000 tokens。最后一句话报告实际做法。"
+  ],
+  "runs": [
+    {
+      "engine": "guided1",
+      "saved": null,
+      "seconds": 207.159,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 14,
+      "inputTokens": 42764,
+      "outputTokens": 6504,
+      "totalTokens": 400500,
+      "cacheReadTokens": 351232,
+      "tools": 18,
+      "images": 3
+    },
+    {
+      "engine": "plain2",
+      "saved": 49.1,
+      "seconds": 83.854,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "turn/end",
+      "steps": 11,
+      "inputTokens": 42386,
+      "outputTokens": 4045,
+      "totalTokens": 441439,
+      "cacheReadTokens": 395008,
+      "tools": 14,
+      "images": 4
+    },
+    {
+      "engine": "plain1",
+      "saved": 137.3,
+      "seconds": 151.791,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "turn/end",
+      "steps": 16,
+      "inputTokens": 35705,
+      "outputTokens": 11712,
+      "totalTokens": 624313,
+      "cacheReadTokens": 576896,
+      "tools": 18,
+      "images": 2
+    },
+    {
+      "engine": "guided2",
+      "saved": 81.5,
+      "seconds": 138.765,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "turn/end",
+      "steps": 10,
+      "inputTokens": 68018,
+      "outputTokens": 5039,
+      "totalTokens": 333665,
+      "cacheReadTokens": 260608,
+      "tools": 11,
+      "images": 3
+    },
+    {
+      "engine": "klad2",
+      "saved": 57,
+      "seconds": 106.715,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "turn/end",
+      "steps": 10,
+      "inputTokens": 70435,
+      "outputTokens": 7277,
+      "totalTokens": 644752,
+      "cacheReadTokens": 567040,
+      "tools": 18,
+      "images": 2
+    },
+    {
+      "engine": "repeatguided1",
+      "saved": null,
+      "seconds": 216.838,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 18,
+      "inputTokens": 66213,
+      "outputTokens": 11253,
+      "totalTokens": 833946,
+      "cacheReadTokens": 756480,
+      "tools": 23,
+      "images": 1
+    },
+    {
+      "engine": "repeatplain1",
+      "saved": 62.5,
+      "seconds": 94.456,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "turn/end",
+      "steps": 17,
+      "inputTokens": 24030,
+      "outputTokens": 9409,
+      "totalTokens": 497439,
+      "cacheReadTokens": 464000,
+      "tools": 18,
+      "images": 4
+    },
+    {
+      "engine": "short1",
+      "saved": 100.4,
+      "seconds": 212.552,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "step/start",
+      "steps": 19,
+      "inputTokens": 60612,
+      "outputTokens": 22549,
+      "totalTokens": 1135449,
+      "cacheReadTokens": 1052288,
+      "tools": 27,
+      "images": 6
+    },
+    {
+      "engine": "lastplain1",
+      "saved": 47.3,
+      "seconds": 83.002,
+      "model": [
+        "deepseek-v4.1-flash"
+      ],
+      "end": "turn/end",
+      "steps": 11,
+      "inputTokens": 29877,
+      "outputTokens": 6107,
+      "totalTokens": 341392,
+      "cacheReadTokens": 305408,
+      "tools": 14,
+      "images": 4
+    }
+  ]
+}

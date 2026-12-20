@@ -1,0 +1,150 @@
+"""Build a portable PhotoMind extension. No SDK, desktop or network needed for views."""
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+LIMIT = 256 * 1024
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+
+
+def _unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate field in manifest or package")
+    return result
+
+
+def _manifest(source):
+    manifest = json.loads((source / "manifest.json").read_text("utf8"), object_pairs_hook=_unique)
+    if (
+        not isinstance(manifest, dict)
+        or type(manifest.get("api")) is not int
+        or manifest["api"] != 2
+    ):
+        raise ValueError("expected a PhotoMind API 2 manifest")
+    # $schema is an editor hint, never a URL to fetch during installation.
+    manifest.pop("$schema", None)
+    schema = json.loads(
+        (Path(__file__).resolve().parents[1] / "plugins/manifest.schema.json").read_bytes()
+    )
+    required = set(schema["required"])
+    unknown = set(manifest) - schema["properties"].keys()
+    if required - manifest.keys() or unknown:
+        raise ValueError(f"missing fields {required - manifest.keys()}, unknown fields {unknown}")
+    for field in ("id", "version", "name", "description"):
+        spec, value = schema["properties"][field], manifest[field]
+        if (
+            not isinstance(value, str)
+            or not value.strip()
+            or not value.isprintable()
+            or len(value.encode("utf-16-le")) > 2 * spec["maxLength"]
+            or ("pattern" in spec and not re.fullmatch(spec["pattern"], value))
+        ):
+            raise ValueError(f"invalid {field}")
+    if any(int(part) > 2147483647 for part in manifest["version"].split(".")):
+        raise ValueError("version number out of range")
+    if "view" in manifest or "permissions" in manifest:
+        view, grants = manifest.get("view"), manifest.get("permissions")
+        if view not in schema["properties"]["view"]["enum"] or not isinstance(grants, list):
+            raise ValueError("a view needs a supported slot and a permissions list")
+        allowed = {"live.read"}
+        if view == "live.workspace":
+            allowed.add("live.layers")
+            if manifest["id"].startswith("photomind."):
+                allowed.update(("project.copy", "project.open", "live.stop"))
+        if (
+            not all(isinstance(g, str) and g in allowed for g in grants)
+            or "live.read" not in grants
+            or len(set(grants)) != len(grants)
+        ):
+            raise ValueError("unexpected or missing permission for view")
+    for field in ("canvases", "commands"):
+        entries = manifest.get(field, [])
+        if not isinstance(entries, list) or len(entries) > 12:
+            raise ValueError(f"expected a list of up to twelve {field}")
+        for entry in entries:
+            spec = schema["properties"][field]["items"]["properties"]
+            if not isinstance(entry, dict) or entry.keys() != spec.keys():
+                raise ValueError(f"invalid entry in {field}")
+            for key, rule in spec.items():
+                value = entry[key]
+                if "maxLength" in rule:
+                    if (
+                        not isinstance(value, str)
+                        or not value.strip()
+                        or not value.isprintable()
+                        or len(value.encode("utf-16-le")) > 2 * rule["maxLength"]
+                    ):
+                        raise ValueError(f"invalid {field} {key}")
+                elif type(value) is not int or not 1 <= value <= 8192:
+                    raise ValueError(f"invalid {field} {key}")
+            if field == "canvases" and entry["width"] * entry["height"] > 16_000_000:
+                raise ValueError("canvas exceeds 16 megapixels")
+    return manifest
+
+
+def build(source):
+    manifest = _manifest(source)
+    package = {"manifest": manifest}
+    if manifest.get("view"):
+        worker = (source / "worker.js").read_text("utf8")
+        if not worker.strip() or len(worker.encode("utf8")) > 96 * 1024:
+            raise ValueError("provide a worker of up to 96 KiB")
+        package["worker"] = worker
+    tools = sorted((source / "techniques").glob("*.json"))
+    if not tools and not any(manifest.get(k) for k in ("view", "commands", "canvases")):
+        raise ValueError("empty plugin")
+    if tools:
+        if (
+            len(tools) > 12
+            or len({p.stem.casefold() for p in tools}) != len(tools)
+            or any(not re.fullmatch(r"[\w-]{1,64}", p.stem) for p in tools)
+        ):
+            raise ValueError("expected up to 12 uniquely named techniques")
+        from impasto import TechniqueBook
+
+        package["techniques"] = {path.stem: TechniqueBook.read_file(path) for path in tools}
+    raw = encode({"package": package}) + b"\n"
+    if len(raw) > LIMIT:
+        raise ValueError("package exceeds 256 KiB")
+    return raw
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="plugin directory with manifest.json")
+    parser.add_argument("output", type=Path, help="destination .pmpack")
+    parser.add_argument(
+        "--check", action="store_true", help="check source parity, ignoring signature"
+    )
+    args = parser.parse_args()
+    if args.output.suffix != ".pmpack":
+        parser.error("output must be a .pmpack file")
+    try:
+        raw = build(args.source)
+        if args.check:
+            packaged = args.output.read_bytes()
+            if len(packaged) > LIMIT:
+                parser.error("package exceeds 256 KiB")
+            envelope = json.loads(packaged, object_pairs_hook=_unique)
+            if (
+                not isinstance(envelope, dict)
+                or envelope.keys() - {"package", "signature"}
+                or envelope.get("package") != json.loads(raw)["package"]
+            ):
+                parser.error("package differs from source")
+    except (OSError, ValueError, TypeError) as error:
+        parser.error(str(error))
+    if not args.check:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_bytes(raw)
+    print(args.output)
+
+
+if __name__ == "__main__":
+    main()

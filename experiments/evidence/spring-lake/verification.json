@@ -1,0 +1,20 @@
+{
+  "size": [
+    2400,
+    1600
+  ],
+  "marks": 80305,
+  "steps": 80305,
+  "layers": 20,
+  "versions": 20,
+  "revision": "5cb2f8cd3cc0456b92099bbd15233c51",
+  "video": {
+    "codec_name": "h264",
+    "width": 1620,
+    "height": 1080,
+    "duration": "30.000000",
+    "nb_read_frames": "900"
+  },
+  "psd_depth": 16,
+  "png_matches_native": true
+}

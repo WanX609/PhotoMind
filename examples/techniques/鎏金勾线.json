@@ -1,0 +1,1 @@
+{"format":"impasto.technique.1","actions":[{"op":"stroke","path":"@path","color":"@color","size":"@size","brush":"ink","as":"mark1"},{"op":"follow_stroke","source":"$mark1","color":"@highlight","size":3,"offset":-5,"brush":"ink"}],"description":"沿笔触加一道金边。拖动画出曲线，主色和金边可以分别调整。","defaults":{"color":"#246777","size":24,"highlight":"#ffd27a"}}
