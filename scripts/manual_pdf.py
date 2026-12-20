@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = "https://wanx609.github.io/PhotoMind/guide/"
-RELEASE = "https://github.com/WanX609/PhotoMind/releases/download/v0.17.0"
+PROJECT_RELEASE = "https://github.com/WanX609/PhotoMind/releases/download/v0.17.0"
 PAINTINGS = {
     "dusk-bend": ("雾里的晚祷", "Vespers in the Mist"),
     "moss-ruins": ("苔痕之间", "Among Mossy Ruins"),
@@ -47,7 +47,7 @@ def plate(lang):
         uri = "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
         title = zh if lang == "zh" else en
         rows.append(
-            f'<a href="{RELEASE}/{key}.photomind"><img src="{uri}" alt="{title}">{title}</a>'
+            f'<a href="{PROJECT_RELEASE}/{key}.photomind"><img src="{uri}" alt="{title}">{title}</a>'
         )
     return '<div class="plates">' + "".join(rows) + "</div>"
 
@@ -127,7 +127,7 @@ def pdf(browser, folder, target, lang):
         outline=True,
         display_header_footer=True,
         margin={"left": "17mm", "right": "17mm", "top": "18mm", "bottom": "18mm"},
-        header_template=band(f"<b>PhotoMind</b><span>{sub} &nbsp; · &nbsp; 0.17.0</span>"),
+        header_template=band(f"<b>PhotoMind</b><span>{sub} &nbsp; · &nbsp; 0.18.0</span>"),
         footer_template=band(
             '<span>github.com/WanX609/PhotoMind</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span>'
         ),

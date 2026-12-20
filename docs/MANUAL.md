@@ -2,7 +2,7 @@
 
 [首页](../README.md) · [English manual](MANUAL.en.md) · [命令行](CLI.md) · [全部桌面操作](../desktop/README.md) · [SDK](SDK.md)
 
-适用于 Windows 0.17.0、macOS Preview 1 和 Impasto 0.9.0。以下操作名称以 Windows 桌面版为准。Mac 请先读[预览版的操作范围](#mac-预览版)。
+适用于 Windows 0.18.0、[Mac 预览版 2](#mac-预览版) 和 Impasto 引擎 0.9.0。
 
 ## 从一幅现成的画开始
 
@@ -13,11 +13,13 @@
 
 另外两幅可下载的原稿是 [《苔痕之间》](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.photomind) 和 [《春日湖畔》](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind)。三份均已重开、渲染并逐像素对照仓库展示图。
 
+**Windows 界面语言**　「设置 → 外观 → 显示语言」默认跟随系统。简体中文和英语随软件提供。日语、韩语请按 Ctrl+Shift+X，在「插件」中安装并启用 [PhotoMind Languages](https://github.com/WanX609/PhotoMind-Languages/releases/latest)，再选择语言。保存工作、重新打开应用后生效。语言包可单独更新、回退或停用。缺包时会回到英语，图层名和路径保持原样。
+
 ## 安装、升级与移除
 
-- **Windows x64**　[安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/PhotoMind.Studio-win-Setup.exe)按当前用户安装。[便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/PhotoMind.Studio-win-Portable.zip)完整解压到可写目录，运行最外层的 `PhotoMind.exe`，保留 `current` 与 `packages`。桌面包自带 .NET 和绘画用的 Python，需 Edge WebView2 Runtime。首次安装可能需要联网。
-- **校验**　在 [Windows 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0) 选择程序或工程对应的校验表。PowerShell 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\dusk-bend.photomind`。Mac 用 `shasum -a 256 文件名`。校验不一致时不要运行，重新下载正确架构的包。
-- **更新**　在「设置 → 软件更新」选择自动检查后提醒、自动下载后提醒，或仅手动检查。先保存草稿并结束观看、创作和导出，再点「重启更新」。指定过发布文件夹时，升级后仍保留该来源。要接收公开稳定版，选择「切换到 GitHub」或恢复默认。若老版本没有可用源，可将同一版的 `releases.win.json` 和 `PhotoMind.Studio-版本-full.nupkg` 放到同一目录，在旧版指定它。也可将新便携包解压到新目录。[完整步骤](../desktop/README.md#安装和更新)
+- **Windows x64**　[安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind.Studio-win-Setup.exe)按当前用户安装。[便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind.Studio-win-Portable.zip)完整解压到可写目录，运行最外层的 `PhotoMind.exe`，保留 `current` 与 `packages`。桌面包自带 .NET 和绘画用的 Python，需 Edge WebView2 Runtime。首次安装可能需要联网。
+- **校验**　在 [Windows 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0) 查看程序校验表。安装程序未做 Authenticode 签名。原稿和独立命令行包的校验表仍在 [0.17.0 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0)。PowerShell 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\dusk-bend.photomind`。Mac 用 `shasum -a 256 文件名`。校验不一致时不要运行，重新下载正确架构的包。
+- **更新**　在「设置 → 软件更新」选择更新提醒、自动下载或仅手动检查。保存草稿，结束观看、创作和导出，再点「重启更新」。使用本地源时可「切换到 GitHub」，也可将同一版的 `releases.win.json` 和 `PhotoMind.Studio-版本-full.nupkg` 放到同一目录并选为更新源。便携包可解压到新目录。[完整步骤](../desktop/README.md#安装和更新)
 - **独立维护**　桌面升级不会替换外部 Agent 的虚拟环境。插件在各自的管理入口检查更新。移除前，先把工程、导出、个人工具和仍需恢复的副本备份到程序目录之外。安装版由 Windows 的「已安装的应用」卸载。便携版完全退出后移除其程序目录。
 
 ## 文件与画布
@@ -32,7 +34,7 @@
 | 跟随工程 | 工程同级的「导出」子目录。未保存的画布使用作品文件夹下的「导出」 |
 | 固定文件夹 | 所有桌面交付集中到指定目录。需要恢复默认时切回「跟随工程」 |
 
-外部命令显式传路径时使用该路径。自动归档示例为 `文档\PhotoMind\Codex\水面\水面.photomind`。无法识别的客户端归入「其他 Agent」。文件夹重定向、工作区限制、同名自动编号都会改变实际路径，自动化应读取命令返回的 `project`。MCP 只能在获准的工作区内创建文件。
+传入路径优先。自动归档示例为 `文档\PhotoMind\Codex\水面\水面.photomind`。无法识别的客户端归入「其他 Agent」。文件夹重定向、工作区限制、同名自动编号都会改变实际路径，自动化应读取命令返回的 `project`。MCP 只能在获准的工作区内创建文件。
 
 ## 手动编辑与试画
 
@@ -88,9 +90,11 @@ Windows 用 Ctrl+S 保存原工程。新建试稿用 Ctrl+Shift+S。停笔约 1.
 
 ## Mac 预览版
 
-[下载适合的架构](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0-mac.1)。要求 macOS 15 或更新。此版本仅本机签名，未经 Apple 公证，系统可能阻止打开。可查阅 [Apple 的说明](https://support.apple.com/102445)或[自行构建](../macos/README.md)。先在工程副本上试用。
+[下载适合的架构](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0-mac.2)。要求 macOS 15 或更新。此版本仅本机签名，未经 Apple 公证，系统可能阻止打开。可查阅 [Apple 的说明](https://support.apple.com/102445)或[自行构建](../macos/README.md)。先在工程副本上试用。
 
-完整解压，将 `PhotoMind.app` 放入「应用程序」。界面为英文单窗口。用 **New Canvas** 设置尺寸与保存位置，或用 ⌘O 打开工程。右侧选择笔刷、颜色和大小，在画布上拖画。可切换图层、添加图层和切换可见性。每次提交的修改保存到已打开的文件。⌘Z 撤销，⇧⌘Z 重做。用 **Save a Copy** 留下副本。若其他进程已写入新版本，先将未保存修改另存。导出支持 PNG、JPEG、PSD、ORA。
+完整解压，将 `PhotoMind.app` 放入「应用程序」。在「系统设置 → 通用 → 语言与地区 → 应用程序」为 PhotoMind 选择简体中文、英语、日语或韩语，重新打开生效。四种语言均已内置。
+
+预览版采用单窗口。用「新建画布」 设置尺寸与保存位置，或用 ⌘O 打开工程。右侧选择笔刷、颜色和大小，在画布上拖画。可切换图层、添加图层和切换可见性。每次提交的修改保存到已打开的文件。⌘Z 撤销，⇧⌘Z 重做。用「另存副本」保留独立版本。若其他进程已写入新版本，先将未保存修改另存。导出支持 PNG、JPEG、PSD、ORA。
 
 Mac 暂无 Windows 的任务编排、实时跟随、回放控制、插件管理和应用内更新。可以用应用内置的 [CLI](CLI.md) 直接画图，或从独立 Python 环境调用引擎。新预览包需手动下载并在退出后替换应用。
 

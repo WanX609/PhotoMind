@@ -1,11 +1,11 @@
 {
   "PhotoMind.Studio-win-Setup.exe": [
-    "v0.17.0",
-    "adc5eefd5bb01a64d4c7ef7a0e02269b6a4dd1a97820d2b7d24d6719b2916108"
+    "v0.18.0",
+    "387e3aa11082d2c4887213a4e32b8435ab031e275c72a33b99f87d608a695c83"
   ],
   "PhotoMind.Studio-win-Portable.zip": [
-    "v0.17.0",
-    "ebabdc1f43eaf2683a01cdf54210baaf39a423541915df373d88f0ba6ae32e42"
+    "v0.18.0",
+    "dbd8e5b594c263e3ec35536bab1ff99d40d91b563b85634e486b39d4e91c239c"
   ],
   "dusk-bend.photomind": [
     "v0.17.0",
@@ -24,19 +24,23 @@
     "f2fd81db4b2641839fb62b9d30b11ebbfbf527334289e68e4b251afa76e19d5d"
   ],
   "PhotoMind-macOS-arm64.zip": [
-    "v0.17.0-mac.1",
-    "b80b81281dca33e4aff402949104db6a8e476622f8d9d4d0f4afd9809e4517c7"
+    "v0.18.0-mac.2",
+    "f63bcf9e7e174365549a0ff5add67d4003c192d6015eb056dc1388ab6ac5ad50"
   ],
   "impasto_paint-0.9.0-cp310-abi3-macosx_15_0_arm64.whl": [
     "v0.17.0-mac.1",
     "486a8b1bcb93cf5ee4a56c0b2a0923e5f6fbe3465188be122b6b960eb9f2c8d6"
   ],
   "PhotoMind-macOS-x86_64.zip": [
-    "v0.17.0-mac.1",
-    "4a922fb7ef17dcaf80d87d63b8d2784b5b4ab11fc734fdb0acfe83403233b4bf"
+    "v0.18.0-mac.2",
+    "6da2a7e3926b3bd24845e277509ce3a29e44b8e393359cc453a534dcc3c7fc0e"
   ],
   "impasto_paint-0.9.0-cp310-abi3-macosx_15_0_x86_64.whl": [
     "v0.17.0-mac.1",
     "a65744fdec953516953b936358f1275dfba87c33674df47daf6ef86f11e9ff2a"
+  ],
+  "photomind.languages.pmpack": [
+    "v1.0.1",
+    "db0f70272196b1728cdbe02a770a5ab6e240b535f6c16949447ac5b9b0c0b9a6"
   ]
 }

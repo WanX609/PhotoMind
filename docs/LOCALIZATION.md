@@ -49,3 +49,16 @@ python -m pytest -q tests/test_localization.py tests/test_plugin_authoring.py te
 Windows 先按 [构建说明](../desktop/README.md) 编译，再运行 `python desktop/check_language.py`。设置环境变量 `PHOTOMIND_TEST_COMPACT=1` 可重复窄窗口流程。测试使用临时用户资料，检查跨语言重开、安装与停用、损坏恢复、真实落笔、撤销、重做和导出。输出包含语言准备时间、WebView 就绪时是否还在等待、传入脚本的字符数和进程组私有工作集。完整回归还需运行 `python desktop/check_runtime.py --all --video` 和 `python desktop/check_headless.py`。
 
 要验证语言包独立升级，可用 `python desktop/check_language.py --previous 路径/旧版.pmpack`。测试先安装旧签名包，在使用日语时升级、回退并重新升级，再用新包继续切换语言和打开同一工程。各语言界面显示的导出路径必须与实际文件夹一致。
+
+### 0.18.0 实测
+
+Windows x64 便携版搭配 1.0.0 和 1.0.1 两个签名包。13 次启动包含启用、更新、回退、停用、损坏及非法偏好。WebView 就绪时 13 次均已准备好语言，进入首页前未启动绘画进程。下表取四种语言在常规测试阶段各自首次启动时的脚本数据量。数值是序列化后的字符数，不能直接当成进程内存或启动耗时。
+
+| 当前界面 | 字符数 | 实际使用的语言资源 |
+|---|---:|---|
+| 简体中文 | 93 | 源文，不发词表 |
+| English | 68,478 | 内置英文 |
+| 日本語 | 49,130 | 日文，缺词用英文 |
+| 한국어 | 49,668 | 韩文，缺词用英文 |
+
+另用 `python desktop/check_runtime.py --resize` 交替测试 0.17.0、0.18.0，各三轮。200 项工程网格连续拖动窗口的 WebView 帧间隔 P95 分别为 6.5–6.8 毫秒、6.5–6.6 毫秒。两版快速最大化和还原时都出现过超过 300 毫秒的停顿，同次原生窗口调用也耗时较长。此项不代表普通拖动，也不能据此判定操作系统或某个组件是根因。

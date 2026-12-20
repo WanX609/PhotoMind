@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -18,10 +19,10 @@ ASSETS = json.loads((ROOT / "scripts/published.json").read_bytes())
 CHECK = ROOT / "docs/examples/check_cli.py"
 
 
-def get(name):
+def get(name, repo="PhotoMind"):
     tag, digest = ASSETS[name]
     path = Path.cwd() / name
-    url = f"https://github.com/WanX609/PhotoMind/releases/download/{tag}/{name}"
+    url = f"https://github.com/WanX609/{repo}/releases/download/{tag}/{name}"
     print(f"Downloading {name}", flush=True)
     with urllib.request.urlopen(url, timeout=120) as reply, path.open("xb") as out:
         shutil.copyfileobj(reply, out)
@@ -49,11 +50,23 @@ def check():
     os.environ.pop("PYTHONPATH", None)
     os.environ.update(IMPASTO_LIVE="0", PYTHONUTF8="1")
     if sys.platform == "win32":
+        pack = get("photomind.languages.pmpack", "PhotoMind-Languages")
+        run(
+            "pwsh",
+            "-NoProfile",
+            "-File",
+            ROOT / "scripts/sign_plugin.ps1",
+            "-Package",
+            pack,
+            "-Verify",
+        )
         setup = get("PhotoMind.Studio-win-Setup.exe")
         install = root / "Installed"
         run(setup, "--silent", "--installto", install)
         run(sys.executable, "-I", CHECK, install / "current/runtime/python.exe", "-m", "impasto")
         with zipfile.ZipFile(get("PhotoMind.Studio-win-Portable.zip")) as z:
+            if any(name.lower().endswith(".pmpack") for name in z.namelist()):
+                raise ValueError("Windows portable archive bundles optional plugins")
             z.extractall(root / "Portable")
         cli = [root / "Portable/current/runtime/python.exe", "-m", "impasto"]
         wheel_tag = "win_amd64"
@@ -62,7 +75,14 @@ def check():
         run("ditto", "-x", "-k", get(f"PhotoMind-macOS-{arch}.zip"), root)
         app = root / "PhotoMind.app"
         run("codesign", "--verify", "--deep", "--strict", app)
-        cli = [app / "Contents/Resources/bin/photomind"]
+        resources = app / "Contents/Resources"
+        titles = set()
+        for locale in ("en", "zh-Hans", "ja", "ko"):
+            table = resources / f"{locale}.lproj" / "Localizable.strings"
+            titles.add(plistlib.loads(table.read_bytes())["Open Project…"])
+        if len(titles) != 4 or "" in titles:
+            raise ValueError("Missing or duplicate Mac language resources")
+        cli = [resources / "bin/photomind"]
         wheel_tag = f"macosx_15_0_{arch}"
     else:
         raise RuntimeError("No desktop archive for this runner")
@@ -105,7 +125,7 @@ def check():
             if peak and (peak > 1 or known.get(slug) != digest):
                 failures.append(slug)
             elif peak:
-                print(f"Known macOS Preview 1 difference confirmed for {slug}.", flush=True)
+                print(f"Known macOS rounding difference confirmed for {slug}.", flush=True)
     if failures:
         raise ValueError(f"Check rendering difference against gallery for {failures}")
     print("All downloaded artifacts verified", flush=True)

@@ -1,4 +1,20 @@
-# 发行文件核验 · 2026-12-20 UTC
+# PhotoMind 发行文件核验
+
+## 桌面版 0.18.0 · 2026-12-20 UTC
+
+[Windows x64](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0) · [macOS Preview 2](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0-mac.2) · [日语与韩语语言包](https://github.com/WanX609/PhotoMind-Languages/releases/tag/v1.0.1) · [复测记录](https://github.com/WanX609/PhotoMind/actions/workflows/published.yml)
+
+| 检查 | 范围 |
+|---|---|
+| Windows 语言 | 解压正式便携包，在临时资料中启动 13 次。检查中英日韩界面、实际落笔、撤销重做和导出位置。用韩语重开中文工程，检查图层名和笔触。 |
+| 语言包 | 用签名的 1.0.0 升级到 1.0.1，回退，再升级。另测停用、破损、修复和卸载。详见[复现步骤](LOCALIZATION.md#检查)。 |
+| Windows 更新 | 将 GitHub 下载的 0.17.0 便携版分别解压到两个独立目录。使用旧版自带的更新器，分别从本地发行目录和 GitHub 公开源升级。手动模式未主动检查，提醒模式只检查，选择自动下载后在下次启动准备更新。两份都在退出后更新到 0.18.0，保留更新偏好。 |
+| 无头工作 | 升级后读取《雾里的晚祷》26 个图层，检查试画、过期版本保护、撤销重做和 PNG、PSD、ORA 导出。另用干净的便携版检查中断恢复与 2 倍速视频导出。 |
+| macOS | [双架构构建日志](https://github.com/WanX609/PhotoMind/actions/runs/50684951545)记录了 Apple 芯片和 Intel 的四语言窗口启动、读写、冲突保护、导出和 CLI 检查。Mac 版仅做临时签名，未获 Apple 公证。 |
+
+两次升级均由临时测试程序调用便携版自身的更新接口，使用隔离的测试资料。未在现有用户安装上执行升级。GitHub 上发布的程序与旧版原稿、独立 CLI 按[各自的标签和校验值](../scripts/published.json)复测。桌面语言不会写入原稿。后文的逐像素数据来自首次公开的原稿与对应版本。
+
+## 桌面版 0.17.0 · 2026-12-20 UTC
 
 [Windows 0.17.0](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0) · [macOS Preview 1](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0-mac.1) · [发布包复测脚本](../scripts/check_published.py)
 
@@ -24,6 +40,6 @@
 
 ### Windows 更新
 
-在隔离目录复制已有的 0.16.3 便携版，用旧版自带的更新器读取同一发布文件夹里的清单和 0.17.0 完整包。核对手动模式在启动时不检查，恢复检查后能识别新版。准备、重启前恢复待更新状态、退出应用更新均已验证。升级后运行上述 CLI 检查，打开《雾里的晚祷》确认原稿的 26 层和 27 个版本。该试验未修改原有安装。
+在隔离目录复制已有的 0.16.3 便携版，用旧版自带的更新器读取同一发布文件夹里的清单和 0.17.0 完整包。核对手动模式在启动时不检查，恢复检查后能识别新版。准备、重启前恢复待更新状态、退出后应用更新均已验证。升级后运行上述 CLI 检查，打开《雾里的晚祷》确认原稿的 26 层和 27 个版本。该试验未修改原有安装。
 
 另从普通用户访问的 [latest 清单](https://github.com/WanX609/PhotoMind/releases/latest/download/releases.win.json)核对稳定版本、包大小、SHA-1 与 SHA-256。此项与旧版文件夹升级是两条独立测试。未在一台已有旧版安装程序的真实用户电脑上执行完整在线升级。Mac 预览发布使用独立预发布标签。

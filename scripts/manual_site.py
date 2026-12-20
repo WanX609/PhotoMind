@@ -84,7 +84,7 @@ def manual(src, dest):
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{heading} · PhotoMind</title><style>{STYLE}</style></head>
 <body><header><b>PhotoMind</b><a href="zh.html">中文</a><a href="en.html">English</a><a href="cli.html">CLI</a>
-<a href="checks.html">发行核验</a><a href="{GH}">GitHub ↗</a></header>
+<a href="checks.html">{"Release checks (中文)" if lang == "en" else "发行核验"}</a><a href="{GH}">GitHub ↗</a></header>
 <main><nav aria-label="Contents">{renderer.toc}</nav><article>{body}</article></main></body></html>"""
     dest.write_text(page, encoding="utf-8")
 
