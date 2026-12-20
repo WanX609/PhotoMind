@@ -70,8 +70,10 @@ def check():
     wheel = get(next(name for name in ASSETS if name.endswith(wheel_tag + ".whl")))
     run(sys.executable, "-m", "pip", "install", wheel)
     run(sys.executable, "-I", CHECK, "photomind")
-    from PIL import Image, ImageChops
+    import numpy as np
+    from PIL import Image
 
+    failures = []
     for slug, count in [("dusk-bend", 26), ("moss-ruins", 15), ("spring-lake", 20)]:
         project = get(f"{slug}.photomind")
         info = json.loads(subprocess.check_output([*cli, "info", project], timeout=90))
@@ -83,14 +85,23 @@ def check():
         with Image.open(png) as image, Image.open(expected) as ref:
             if image.size != ref.size:
                 raise ValueError("Size mismatch")
-            delta = ImageChops.difference(image.convert("RGBA"), ref.convert("RGBA"))
-            peak = max(pair[1] for pair in delta.getextrema())
+            actual = np.asarray(image.convert("RGBA"))
+            reference = np.asarray(ref.convert("RGBA"))
+            delta = np.abs(actual.astype(np.int16) - reference)
+            peak = int(delta.max())
+            count_changed = int(np.count_nonzero(delta.max(axis=2)))
+            coords = np.argwhere(delta > 0)
+            first = coords[:4].tolist()
             print(
-                f"{slug}: {count} layers, {info['history']} revisions, max channel delta {peak}",
+                f"{slug}: {count} layers, {info['history']} revisions, max channel delta {peak}, "
+                f"{count_changed}/{image.width * image.height} pixels, MAE {delta.mean():.9f}, "
+                f"first [y,x,channel] {first}, RGBA sha256 {hashlib.sha256(actual).hexdigest()}",
                 flush=True,
             )
             if peak > 0:
-                raise ValueError("Check rendering difference against gallery")
+                failures.append(slug)
+    if failures:
+        raise ValueError(f"Check rendering difference against gallery for {failures}")
     print("All downloaded artifacts verified", flush=True)
 
 
