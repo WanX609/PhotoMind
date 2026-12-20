@@ -78,7 +78,6 @@ internal sealed partial class MainForm
                 removedPaths.Add(file);
                 StoreLibrary();
                 recent.Remove(file);
-                covers.Remove(file);
                 StoreRecent();
                 return Wire.Success(true);
             }
@@ -133,7 +132,6 @@ internal sealed partial class MainForm
             bool pinned=pinnedPaths.Remove(file);
             if (pinned) pinnedPaths.Add(dest);
             removedPaths.Remove(dest);
-            if (covers.Remove(file,out var cached)) covers[dest]=cached;
             MoveOutputs(file,dest);
             recent.Remove(file);
             pendingProjects.Add(dest);

@@ -15,7 +15,7 @@
   assert(Math.abs(image.height-image.width*9/16)<1.1&&label.top>=image.bottom&&
    label.bottom<=rect.bottom+1&&label.right<=rect.right+1,'clipped gallery label or thumbnail')
  }
- // Hold the two requests at the bridge, then scroll past 200 real DOM rows.
+ // Hold the two requests at the bridge, then jump across 200 virtual rows.
  // A pending request for a discarded page must never delay the last rows.
  async function checkCoverQueue(){
   const scroll=$('.projectScroll'),send=desktop.send,requests=[],release=[]
@@ -24,7 +24,13 @@
    assert(ready(),'cover queue did not settle')
   }
   const rows=[...scroll.querySelectorAll('.sample')]
-  rows.forEach((row,i)=>{row.title=String(i);row.dataset.cover=''})
+  const markRows=()=>{
+   scroll.querySelectorAll('.sample').forEach(row=>{
+    row.title=row.parentNode.dataset.row
+    row.dataset.cover=''
+   })
+   loadCovers(scroll)
+  }
   desktop.send=(cmd,project,body)=>{
    if(cmd!=='recentCover')return send(cmd,project,body)
    requests.push(+body.path)
@@ -32,11 +38,13 @@
   }
   try{
    scroll.scrollTop=0
-   loadCovers(scroll)
+   markRows()
    await wait(()=>requests.length>=2&&pendingCovers.size>0)
    assert(requests.length===2,'unbounded thumbnail queue')
    scroll.scrollTop=scroll.scrollHeight
-   await wait(()=>pendingCovers.has(rows.at(-1))&&![...pendingCovers].some(t=>+t.title<100))
+   await wait(()=>scroll.querySelector('[data-row="199"]'))
+   markRows()
+   await wait(()=>[...pendingCovers].some(t=>t.title==='199')&&![...pendingCovers].some(t=>+t.title<100))
    release.shift()()
    await wait(()=>requests.length===3)
    assert(requests[2]>100,'offscreen work delayed scrolling')
@@ -48,6 +56,28 @@
   }
   await wait(()=>loadingCovers===0)
   assert(requests.length===3&&!pendingCovers.size,'late directory work')
+  const cache=desktop.library,path='shared.photomind',resolvers=[]
+  desktop.send=(cmd,...args)=>cmd==='recentCover'?new Promise(resolve=>resolvers.push(resolve)):send(cmd,...args)
+  try{
+   const home=cache.cover(path),directory=cache.cover(path.toUpperCase())
+   assert(resolvers.length===1,'two views started duplicate cover work')
+   cache.forgetExport(path)
+   const updated=cache.cover(path)
+   cache.forgetExport('unrelated.photomind')
+   assert(resolvers.length===2,'new revision skipped after invalidation')
+   const jpeg=surface(2,2).toDataURL('image/jpeg').split(',')[1]
+   resolvers[1]({jpeg,size:[2,2]})
+   const fresh=await updated
+   resolvers[0]({jpeg,size:[3,3]})
+   assert(!await home&&!await directory&&fresh.size[0]===2,'stale cover won the race')
+   assert(await cache.cover(path)===fresh&&resolvers.length===2,'second visit decoded PNG')
+   const preview=new Image()
+   preview.src=fresh.thumb;await preview.decode()
+   assert(preview.naturalWidth===2,'compressed thumbnail did not decode')
+  }finally{
+   cache.forgetExport(path)
+   desktop.send=send
+  }
  }
  async function measure(name,mode='drag'){
   await delay(320)
@@ -98,7 +128,8 @@
    }
    renderGallery()
    await delay(200)
-   assert(document.querySelectorAll('.sample img').length===n&&$('.sample img').naturalWidth,'missing covers')
+   const count=$$('.sample img').length
+   assert(count>0&&count<=n&&count<150&&$('.sample img').naturalWidth,'missing or unbounded covers')
    checkCard($('.sample'))
    await measure('grid'+n)
    if(n===14){
@@ -109,6 +140,7 @@
    scroll.scrollTop=scroll.scrollHeight
    await delay(140)
    const last=scroll.querySelector('.projectEntry:last-child .sample')
+   assert(+last.parentElement.dataset.row===n-1,'wrong last row')
    checkCard(last)
    scroll.scrollTop=0
   }

@@ -97,6 +97,7 @@ internal sealed partial class MainForm
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
+        if (ready) SetBrowserIdle(idleView);
         if (WindowState==FormWindowState.Minimized) return;
         bool value=WindowState==FormWindowState.Maximized;
         if (browser?.Parent==this)
@@ -124,6 +125,8 @@ internal sealed partial class MainForm
         }
         switch (message)
         {
+            case "\"browsingIdle\"": SetBrowserIdle(true);break;
+            case "\"browsingActive\"": SetBrowserIdle(false);break;
             case "\"minimize\"": WindowState=FormWindowState.Minimized; break;
             case "\"maximize\"":
                 WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;

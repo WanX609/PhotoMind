@@ -112,12 +112,12 @@ kbd{font:11px "Segoe UI",sans-serif;color:var(--dim);letter-spacing:.2px;margin-
 .directoryBody .shelf{margin:0;min-height:0;display:flex;flex-direction:column;align-self:stretch;padding:0;font-size:16px;flex:1}
 .directoryBody .bar{margin:0 0 14px;flex:none}
 .directoryBody .square{width:34px;height:34px}
-.directoryBody .projectScroll{max-height:none;flex:1}
+.directoryBody .projectScroll{max-height:none;flex:1;overflow-anchor:none}
 .directoryBody .gallery:not(.list){grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:24px 20px}
 /* Reserve the exact photo and label space without laying out offscreen cards. */
-.directoryBody .gallery:not(.list) .projectEntry{font-size:.85em;box-sizing:content-box;align-self:start;width:100%;aspect-ratio:16/9;padding-bottom:calc(1.5em + 8px);content-visibility:auto}
+.directoryBody .gallery:not(.list) .projectEntry{font-size:.85em;box-sizing:content-box;align-self:start;width:100%;aspect-ratio:16/9;padding-bottom:calc(1.5em + 8px);contain:layout paint}
 .directoryBody .gallery:not(.list) .sample{position:absolute;inset:0;font-size:inherit}
-.directoryBody .gallery.list .projectEntry{content-visibility:auto;contain-intrinsic-block-size:calc(66px / 1.59 + 15px)}
+.directoryBody .gallery.list .projectEntry{contain:layout paint}
 @media(max-width:950px){
  .directoryBody .gallery:not(.list) .projectEntry{padding-bottom:calc(2.775em + 10px)}
 }

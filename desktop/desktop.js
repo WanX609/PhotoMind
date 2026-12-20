@@ -120,10 +120,11 @@ globalThis.photoMind=(()=>{
   }
   shelf.pending=desktop.send('recent',null,{stamp:shelf.stamp,mode}).then(data=>{
    if(!data.items&&!data.updates)return
-   if(data.items)shelf.paths.clear()
-   for(const path of data.removed||[])shelf.paths.delete(path.toLowerCase())
+   if(data.items){shelf.paths.clear();library.clearExports()}
+   for(const path of data.removed||[]){shelf.paths.delete(path.toLowerCase());library.forgetExport(path)}
    for(const row of data.items||data.updates){
     const key=row.path.toLowerCase()
+    library.forgetExport(key)
     row.index=shelf.paths.get(key)?.index??shelf.next++
     shelf.paths.set(key,row)
    }
@@ -1655,7 +1656,7 @@ globalThis.photoMind=(()=>{
   }
   run('status')
  }
- const library=createLibrary({send,updateRecent})
+ const library=createLibrary({send,updateRecent,setIdle:value=>port.postMessage(value?'browsingIdle':'browsingActive')})
  const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview:library.remember,handoff})
  const protection=createProtection({send,open,saveProject,hidePanel,port,busy:()=>desktop.inFlight()})
  const output=createExportUI({send,formatExport:exportFile,videoStart,getItems:()=>shelf.items})

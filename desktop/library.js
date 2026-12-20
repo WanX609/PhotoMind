@@ -1,6 +1,20 @@
 'use strict'
 
-globalThis.createLibrary=({send,updateRecent})=>{
+globalThis.createLibrary=({send,updateRecent,setIdle})=>{
+ // A single quiet-period transition per visit/scroll. Never suspend the page:
+ // saves, recovery, update notices and Agent connections must keep working.
+ let idleTimer,quiet=false
+ function activity(){
+  if(quiet){quiet=false;setIdle(false)}
+  clearTimeout(idleTimer)
+  if(!current||current.kind!=='directory'&&!isSession(current))return
+  idleTimer=setTimeout(()=>{
+   if(loadingCovers||pendingCovers.size||desktop.inFlight()||dialog.open){activity();return}
+   quiet=true;setIdle(true)
+  },3500)
+ }
+ for(const event of ['wheel','pointerdown','keydown','resize','scroll'])
+  addEventListener(event,activity,{passive:true,capture:true})
  let chosen=null
  const visible=path=>tabs.find(t=>t.path?.toLowerCase()===path.toLowerCase())
  const action=(name,row=chosen)=>send('library',null,{action:name,path:row.path,
@@ -10,6 +24,49 @@ globalThis.createLibrary=({send,updateRecent})=>{
  const previews=new Map()
  const limit=1536*1024
  const key=path=>path.toLowerCase()
+ // One byte-bounded LRU for exported PNG thumbnails, shared by the home
+ // screen, gallery and opening preview. Object URLs keep the JPEG compressed
+ // across DOM recycling without re-reading the export or crossing IPC again.
+ const exports=new Map(),inProgress=new Map()
+ let exportBytes=0
+ function evict(id){
+  const item=exports.get(id)
+  if(!item)return
+  URL.revokeObjectURL(item.thumb)
+  exportBytes-=item.bytes
+  exports.delete(id)
+ }
+ function forgetExport(path){
+  const id=key(path)
+  inProgress.delete(id)
+  evict(id)
+ }
+ function clearExports(){
+  inProgress.clear()
+  for(const id of exports.keys())evict(id)
+ }
+ async function cover(path){
+  const id=key(path),cached=exports.get(id)
+  if(cached){exports.delete(id);exports.set(id,cached);return cached}
+  if(inProgress.has(id))return inProgress.get(id)
+  const request=desktop.send('recentCover',null,{path}).then(data=>{
+   // A file watcher can invalidate one path while an unrelated cover loads.
+   if(!data?.jpeg||inProgress.get(id)!==request)return null
+   return cacheExport(id,data)
+  }).finally(()=>{if(inProgress.get(id)===request)inProgress.delete(id)})
+  inProgress.set(id,request)
+  return request
+ }
+ function cacheExport(id,data){
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(data.jpeg):Uint8Array.from(atob(data.jpeg),c=>c.charCodeAt(0))
+  while(exports.size&&(exportBytes+bytes.length>4*1024*1024||exports.size>=512))
+   evict(exports.keys().next().value)
+  const thumb=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
+  const item={thumb,bytes:bytes.length,size:data.size}
+  exports.set(id,item)
+  exportBytes+=item.bytes
+  return item
+ }
  try{
   for(const [path,item] of Object.entries(JSON.parse(read('nativeCovers','{}')))){
    if(typeof item?.stamp==='string'&&/^data:image\/(webp|png);base64,[\w+/=]+$/.test(item.thumb)&&
@@ -70,6 +127,7 @@ globalThis.createLibrary=({send,updateRecent})=>{
   }else if(!copy)persist()
  }
  function clearCovers(){
+  clearExports()
   previews.clear()
   persist(true)
  }
@@ -139,5 +197,5 @@ globalThis.createLibrary=({send,updateRecent})=>{
    }
   }
  }
- return {bind,handle,remember,rememberShot,preview,clearCovers}
+ return {bind,handle,remember,rememberShot,preview,clearCovers,activity,cover,forgetExport,clearExports}
 }

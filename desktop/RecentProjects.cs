@@ -5,10 +5,11 @@ namespace PhotoMind;
 
 internal sealed partial class MainForm
 {
-    private const int CoverLimit=40;
+    // Decode one export at a time, outside the catalog transaction.
+    private readonly SemaphoreSlim coverGate=new(1,1);
+    private int coverDecodes;
     private readonly Dictionary<string,long> recent=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,Entry> listedProjects=new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string,(long stamp,string image,int[] size)> covers=new(StringComparer.OrdinalIgnoreCase);
 
     private void LoadRecent()
     {
@@ -124,29 +125,20 @@ internal sealed partial class MainForm
         }
     }
 
-    private object Cover(Entry f)
+    private static string DecodeCover(string source)
     {
-        if (f.cover!=null && (!covers.TryGetValue(f.path,out var prior)||prior.stamp!=f.stamp))
+        try
         {
-            try
-            {
-                using var stream=File.Open(f.cover,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
-                using var image=Image.FromStream(stream,false,false);
-                if ((long)image.Width*image.Height<=32_000_000)
-                {
-                    double scale=Math.Min(1,360d/Math.Max(image.Width,image.Height));
-                    using var thumb=new Bitmap(image,Math.Max(1,(int)(image.Width*scale)),Math.Max(1,(int)(image.Height*scale)));
-                    using var buffer=new MemoryStream();
-                    thumb.Save(buffer,ImageFormat.Jpeg);
-                    if (covers.Count>=CoverLimit && !covers.ContainsKey(f.path)) covers.Remove(covers.Keys.First());
-                    covers[f.path]=(f.stamp,"data:image/jpeg;base64,"+Convert.ToBase64String(buffer.ToArray()),[image.Width,image.Height]);
-                }
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException) { }
+            using var stream=File.Open(source,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+            using var image=Image.FromStream(stream,false,false);
+            if ((long)image.Width*image.Height>32_000_000) return Wire.Success(null!);
+            double scale=Math.Min(1,360d/Math.Max(image.Width,image.Height));
+            using var thumb=new Bitmap(image,Math.Max(1,(int)(image.Width*scale)),Math.Max(1,(int)(image.Height*scale)));
+            using var buffer=new MemoryStream();
+            thumb.Save(buffer,ImageFormat.Jpeg);
+            return Wire.Success(new {jpeg=buffer.ToArray(),size=new[]{image.Width,image.Height}});
         }
-        covers.TryGetValue(f.path,out var cached);
-        bool valid=f.cover!=null && cached.stamp==f.stamp;
-        return new {thumb=valid?cached.image:null,size=valid?cached.size:null};
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException) { return Wire.Success(null!); }
     }
 
     private readonly SemaphoreSlim recentGate=new(1,1);
@@ -214,12 +206,17 @@ internal sealed partial class MainForm
 
     private async Task<string> ReadCover(string path)
     {
-        await recentGate.WaitAsync();
+        await coverGate.WaitAsync();
         try
         {
-            if (!listedProjects.TryGetValue(path,out var file)) return Wire.Success(null!);
-            return await Task.Run(()=>Wire.Success(Cover(file)));
+            // Entries are UI-thread owned. A save, removal or folder
+            // change may supersede the immutable snapshot while decoding.
+            if (!listedProjects.TryGetValue(path,out var file) || file.cover==null) return Wire.Success(null!);
+            coverDecodes++;
+            var result=await Task.Run(()=>DecodeCover(file.cover));
+            return listedProjects.TryGetValue(path,out var latest) && file.cover==latest.cover &&
+                file.stamp==latest.stamp && !removedPaths.Contains(path)?result:Wire.Success(null!);
         }
-        finally { recentGate.Release(); }
+        finally { coverGate.Release(); }
     }
 }

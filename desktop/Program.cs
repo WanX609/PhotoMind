@@ -226,10 +226,27 @@ internal sealed partial class MainForm : Form
         try
         {
             if (IsDisposed || ticket!=idleTicket || !engine.Idle || pendingImage!=null || pendingMovie!=null) return;
-            Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Low;
             await engine.Retire();
         }
         finally { queue.Release(); }
+    }
+
+    // A browsing surface can be inactive without ever having started the
+    // painting process. Keep the renderer running for live IPC and autosave.
+    private bool idleView,lowMemory;
+
+    private void SetBrowserIdle(bool idle)
+    {
+        idleView=idle;
+        bool low=idle || WindowState==FormWindowState.Minimized;
+        if (!ready || lowMemory==low || IsDisposed || Disposing) return;
+        try
+        {
+            Web.MemoryUsageTargetLevel=low?CoreWebView2MemoryUsageTargetLevel.Low:
+                CoreWebView2MemoryUsageTargetLevel.Normal;
+            lowMemory=low;
+        }
+        catch (NotImplementedException) { } // Older WebView2 runtimes.
     }
 
     // Keep at most one replay mapping. Only the matching acknowledgement
@@ -296,7 +313,7 @@ internal sealed partial class MainForm : Form
             if (cmd is "new" or "open" or "liveOpen" or "liveFork" or "recoveryOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion" or "versionCopy")
             {
                 idleTicket++;
-                Web.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;
+                SetBrowserIdle(false);
             }
             if (replayPixels!=null && (cmd!="frame" || doc!=replayOwner.doc ||
                 !data.TryGetProperty("released",out var ack) || ack.ValueKind!=JsonValueKind.Number ||

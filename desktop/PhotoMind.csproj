@@ -23,6 +23,7 @@
     <EmbeddedResource Include="../plugins/catalog.json" LogicalName="PhotoMind.PluginCatalog.json" />
     <EmbeddedResource Include="performance-smoke.js" />
     <EmbeddedResource Include="window-smoke.js" />
+    <EmbeddedResource Include="directory-smoke.js" />
     <EmbeddedResource Include="live-smoke.js" />
     <EmbeddedResource Include="creation-smoke.js" />
     <PackageReference Include="Velopack" Version="1.2.161" />

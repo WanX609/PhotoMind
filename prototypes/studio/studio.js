@@ -254,6 +254,7 @@ function activate(p){
  historyObserver?.disconnect();historyObserver=null
  if(current?.layers && current!==p){desktop?.leaving(current);thumbnail(current)}
  closeMenu();gesture=null;space=altHeld=false;focus=false;current=p
+ desktop?.library.activity()
  if(p.layers)remember(p)
  renderHead()
  document.title=p.name+' · PhotoMind'
@@ -326,45 +327,50 @@ function resetCoverQueue(){
  coverObserver?.disconnect();coverObserver=null
  pendingCovers.clear()
 }
-// Decoding a large export shares the native queue with directory operations.
-// Only warm the next request and discard offscreen work before it crosses IPC.
+function paintCover(target,data){
+ const img=new Image()
+ img.alt='';img.decoding='async'
+ img.src=data.thumb
+ target.firstElementChild.replaceWith(img)
+ target.querySelector('.dimensions').textContent=data.size.join(' × ')
+}
+// Keep at most two outstanding requests. Rows leaving the viewport before
+// dispatch cost no IPC, and a retained row never queues the same image twice.
 function pumpCovers(){
  while(loadingCovers<2&&pendingCovers.size){
   const target=pendingCovers.values().next().value
   pendingCovers.delete(target)
   if(!target.isConnected)continue
   coverObserver.unobserve(target)
+  target.removeAttribute('data-cover')
   loadingCovers++
-  desktop.send('recentCover',null,{path:target.title}).then(data=>{
+  desktop.library.cover(target.title).then(data=>{
    if(!data?.thumb||!target.isConnected)return
-   const img=new Image()
-   img.alt='';img.decoding='async';img.src=data.thumb
-   target.firstElementChild.replaceWith(img)
-   target.querySelector('.dimensions').textContent=data.size.join(' × ')
+   paintCover(target,data)
   }).catch(()=>{}).finally(()=>{loadingCovers--;pumpCovers()})
  }
 }
 function loadCovers(region){
- resetCoverQueue()
- if(!desktop||!region.querySelector('[data-cover]'))return
- coverObserver=new IntersectionObserver((entries,observer)=>{
+ if(!desktop)return
+ coverObserver??=new IntersectionObserver((entries,observer)=>{
   if(observer!==coverObserver)return
   for(const {target,isIntersecting} of entries){
    if(isIntersecting&&target.isConnected)pendingCovers.add(target)
    else pendingCovers.delete(target)
   }
   pumpCovers()
- },{root:region,rootMargin:'120px'})
+ },{root:region,rootMargin:'120px 0px'})
  region.querySelectorAll('[data-cover]').forEach(el=>coverObserver.observe(el))
 }
 // Keep scroll height accurate using the actual CSS row pitch. Mount only
 // visible rows plus a buffer; indices still refer to the full search result.
 function windowGallery(region,rows,card,scroll,asList){
  const grid=region.firstElementChild
- let start=-1,end=-1,columns,pitch
+ let start=-1,end=-1,columns,pitch,height=region.clientHeight,width=region.clientWidth
  function paint(y){
-  const first=Math.max(0,Math.floor(y/pitch)-3)
-  const last=Math.ceil((y+region.clientHeight)/pitch)+3
+  const overscan=Math.ceil(120/pitch)+1
+  const first=Math.max(0,Math.floor(y/pitch)-overscan)
+  const last=Math.ceil((y+height)/pitch)+overscan
   const from=first*columns,to=Math.min(rows.length,last*columns)
   if(start===from&&end===to)return
   start=from;end=to
@@ -372,7 +378,12 @@ function windowGallery(region,rows,card,scroll,asList){
   grid.style.paddingBottom=Math.max(0,Math.ceil(rows.length/columns)-last)*pitch+'px'
   for(const node of Array.from(grid.children)){
    const i=+node.dataset.row
-   if(i<from||i>=to)node.remove()
+   if(i<from||i>=to){
+    const target=node.firstElementChild
+    coverObserver?.unobserve(target)
+    pendingCovers.delete(target)
+    node.remove()
+   }
   }
   const left=grid.firstElementChild?+grid.firstElementChild.dataset.row:to
   const right=grid.lastElementChild?+grid.lastElementChild.dataset.row+1:to
@@ -387,11 +398,10 @@ function windowGallery(region,rows,card,scroll,asList){
   pitch=grid.firstElementChild.getBoundingClientRect().height+parseFloat(style.rowGap)
   if(!pitch)return
   start=-1
-  paint(Math.min(y,Math.max(0,Math.ceil(rows.length/columns)*pitch-region.clientHeight)))
+  paint(Math.min(y,Math.max(0,Math.ceil(rows.length/columns)*pitch-height)))
   region.scrollTop=y
  }
  measure(scroll)
- let width=region.clientWidth,height=region.clientHeight
  galleryResize=new ResizeObserver(()=>{
   if(!region.isConnected||width===region.clientWidth&&height===region.clientHeight)return
   width=region.clientWidth;height=region.clientHeight
@@ -420,7 +430,7 @@ function renderGallery(reset=false){
  const card=(s,i)=>`<div data-row="${i}" class="projectEntry${s.missing?' missing':''}"><button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}" ${s.cover?'data-cover':''}>
  ${s.thumb?`<img loading="lazy" decoding="async" src="${s.thumb}" alt="">`:'<div class="checker blankThumb"></div>'}
  <span class="detail">${directory&&s.pinned?icon('pin',14):''}<span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small class="dimensions">${s.missing?'重新定位…':s.size.join(' × ')}</small></span></button>${desktop&&s.path?'<button class="entryMenu" aria-label="工程选项" title="工程选项">⋯</button>':''}</div>`
- const windowed=directory&&rows.length>250
+ const windowed=directory&&rows.length>0
  const gallery=`<div class="gallery ${asList?'list':''}">${(windowed?rows.slice(0,1):rows).map(card).join('')}</div>`
  const empty=`<div class="emptyProjects">${query?'没有匹配的工程':'还没有工程'}${directory?'':'<button data-act="open">打开工程…</button>'}</div>`
  const missing=directory?rows.filter(s=>s.missing).length:0

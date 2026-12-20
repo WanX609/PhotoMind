@@ -75,12 +75,6 @@ internal sealed partial class MainForm
         if (action is not ("info" or "clear")) return Wire.Failure("无法识别的工作区操作。");
         bool clear=action=="clear";
         var (bytes,count,skipped)=await Task.Run(()=>Previews(clear));
-        if (clear)
-        {
-            await recentGate.WaitAsync();
-            try { covers.Clear(); }
-            finally { recentGate.Release(); }
-        }
         return Wire.Success(new {
             version=Application.ProductVersion.Split('+')[0],os=Environment.OSVersion.Version.ToString(),
             webview=Web.Environment.BrowserVersionString,bytes,count,skipped,

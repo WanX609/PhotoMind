@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Web.WebView2.Core;
@@ -40,9 +41,23 @@ internal sealed partial class MainForm
         start.Environment["NO_PROXY"]="127.0.0.1,localhost";
     }
 
+    // PROCESS_MEMORY_COUNTERS_EX2 lets the benchmark distinguish committed
+    // bytes from private resident pages, without double-counting shared DLLs.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessMemory
+    {
+        public uint Size,Faults;
+        public nuint PeakWorking,Working,PeakPaged,Paged,PeakNonPaged,NonPaged,Pagefile,PeakPagefile,Commit,PrivateResident;
+        public ulong SharedCommit;
+    }
+
+    [DllImport("kernel32.dll",EntryPoint="K32GetProcessMemoryInfo")]
+    private static extern bool ProcessCounters(IntPtr process,out ProcessMemory counters,uint bytes);
+
     private string Measure()
     {
-        long bytes=0;
+        long bytes=0,resident=0,cpu=0;
+        long? unique=0;
         var processes=Web.Environment.GetProcessInfos().ToDictionary(i=>i.ProcessId, i=>i.Kind.ToString());
         var ids=processes.Keys.ToHashSet();
         var memory=new Dictionary<string,long>();
@@ -55,6 +70,11 @@ internal sealed partial class MainForm
                 using var process=Process.GetProcessById(id);
                 long size=process.PrivateMemorySize64;
                 bytes+=size;
+                resident+=process.WorkingSet64;
+                if (ProcessCounters(process.Handle,out var counters,(uint)Marshal.SizeOf<ProcessMemory>()) &&
+                    counters.PrivateResident!=0) unique+=(long)counters.PrivateResident;
+                else unique=null; // Older supported Windows builds lack EX2.
+                cpu+=process.TotalProcessorTime.Ticks;
                 string name=processes.GetValueOrDefault(id,id==Environment.ProcessId?"Main":"Engine");
                 memory[name]=memory.GetValueOrDefault(name)+size;
             }
@@ -63,6 +83,11 @@ internal sealed partial class MainForm
         var corner=PointToScreen(Point.Empty);
         return Wire.Success(new { frame=new { top=corner.Y-Top, left=corner.X-Left, maximized=WindowState==FormWindowState.Maximized },
             ms=clock.ElapsedMilliseconds,privateMiB=Math.Round(bytes/1048576.0,1),
+            workingSetMiB=Math.Round(resident/1048576.0,1),
+            privateWorkingSetMiB=unique.HasValue?Math.Round(unique.Value/1048576.0,1):(double?)null,
+            cpuMs=cpu/TimeSpan.TicksPerMillisecond,
+            coverDecodes,
+            memoryMode=Web.MemoryUsageTargetLevel.ToString(),
             processes=ids.Count,worker=engine.ProcessId,mb=memory.ToDictionary(kv=>kv.Key,kv=>Math.Round(kv.Value/1048576.0,1)),
             replayReuses,replayTransfers,replayBytes,fullCollections=GC.CollectionCount(2) });
     }
@@ -152,7 +177,11 @@ internal sealed partial class MainForm
             bool pluginsTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS"),out int stage);
             if (pluginsTest) await Web.ExecuteScriptAsync($"window.__pluginStage={stage}");
             bool paintingTest=ushort.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_AGENT"),out _);
+            bool gallery=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_DIRECTORY"),out int idle)
+                && idle is >=0 and <=60;
+            if (gallery) await Web.ExecuteScriptAsync($"window.__galleryIdle={idle}");
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(
+                gallery?"PhotoMind.directory-smoke.js":
                 pluginsTest?"PhotoMind.plugin-smoke.js":
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESIZE")=="1"?"PhotoMind.window-smoke.js":
                 Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1"?"PhotoMind.performance-smoke.js":
@@ -194,7 +223,7 @@ internal sealed partial class MainForm
                     Close();
                     return;
                 }
-                await Task.Delay(120);
+                await Task.Delay(gallery?1000:120);
             }
             Fail("Desktop check timed out.");
         }

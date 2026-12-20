@@ -95,7 +95,7 @@ function createOpeningTab(project,path,owner,options,{send,releaseFrame,retry,ma
  if(index>=0)tabs.splice(index,1,tab)
  else tabs.push(tab)
  small(cover)
- if(!visual&&path)send('recentCover',null,{path}).then(data=>small(data?.thumb)).catch(()=>{})
+ if(!visual&&path)desktop.library.cover(path).then(data=>small(data?.thumb)).catch(()=>{})
  if(current===owner||!tabs.includes(owner))activate(tab)
  else renderHead()
  return {tab,load,fail,done}
