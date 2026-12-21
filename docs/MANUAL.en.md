@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [中文手册](MANUAL.md) · [Command examples](examples/) · [Research](../research/ROADMAP.md)
 
-For Windows 0.20.0, Mac Preview 4 and the Impasto 0.9.2 engine. Windows controls are shown in English.
+For Windows 0.20.1, Mac Preview 4 and the Impasto 0.9.2 engine. Windows controls are shown in English.
 
 ## Try a painting
 
@@ -14,10 +14,19 @@ Try [Among Mossy Ruins](https://github.com/WanX609/PhotoMind/releases/download/v
 
 ## Installation and updates
 
-- **Windows x64**　Download the [installer or portable ZIP](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0). The installer is per user. For the ZIP, extract the entire folder to a writable location and launch the outer `PhotoMind.exe`. Keep `current` and `packages` in place. The app bundles .NET and Python, requires Edge WebView2 and has no Authenticode signature.
+- **Windows x64**　Download the [installer or portable ZIP](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.1). The installer is per user. For the ZIP, extract the entire folder to a writable location and launch the outer `PhotoMind.exe`. Keep `current` and `packages` in place. The app bundles .NET and Python, requires Edge WebView2 and has no Authenticode signature.
 - **Verify**　On Windows run `Get-FileHash .\dusk-bend.photomind`. On Mac run `shasum -a 256 filename`. Check SHA-256 against the release, or check the original projects against the checksums on [0.17.0](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0).
-- **Updates**　In **Settings → Software updates**, choose notifications, automatic downloads or manual checks. Save, finish jobs and close live views before restarting. To change a local feed, switch back to GitHub or select a folder with `releases.win.json` and its matching full `.nupkg`. You can also extract a new portable ZIP in a separate folder. Update plugins and Python wheels separately.
+- **Updates**　In **Settings → Software updates**, choose notifications, automatic downloads or manual checks. Save, finish jobs and close live views before restarting. You can also extract a new portable ZIP in a separate folder. Update plugins and Python wheels separately.
+- **If a transfer stalls**　Starting with 0.20.1, you can cancel an online check or a download. Try again if the check takes over 45 seconds or no new data arrives for 60 seconds. Your old version handles the first upgrade. If it gets stuck, download the installer or a fresh portable ZIP from the release page.
 - **Remove**　Back up projects, recovery files and tools elsewhere. Exit the app and use Windows Installed Apps or remove just the extracted portable folder.
+
+### Recover a stalled Windows update from a folder
+
+This example updates an older version to 0.20.1. Keep your projects, installation and cache in place.
+
+1. Download the [index](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/releases.win.json) and [full update package](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-0.20.1-full.nupkg) from the same official release. Verify the [checksums](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/SHA256SUMS.txt). Put both files in one empty folder. Keep their names and leave the package compressed.
+2. If the old version is still waiting for the network, save your work, quit normally and reopen PhotoMind. In **Settings → Software updates**, click **Change folder** or **Choose folder** and select that folder.
+3. Check for updates, confirm the version and download the update. Save your work and choose **Restart to update**. To resume online updates, return to **Software updates**, choose **Restore defaults** or **Switch to GitHub** and check that the location reads **GitHub Releases**.
 
 ### Windows plugins
 

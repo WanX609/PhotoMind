@@ -2,7 +2,7 @@
 
 [中文手册](MANUAL.md) · [English walkthrough](MANUAL.en.md#command-line) · [完整接口与 MCP](INTEGRATION.md) · [SDK](SDK.md)
 
-命令行和 Python 都能独立工作。外部 Agent 可直接用一条命令读取修订号、保留原稿试画、再决定是否采用。使用桌面版无需另行配置 Python。下面命令的 `photomind` 与 `impasto` 调用同一入口。桌面版 0.20.0 内置 Impasto 0.9.2。更改显示语言不改变命令、字段和磁盘路径。
+命令行和 Python 都能独立工作。外部 Agent 可直接用一条命令读取修订号、保留原稿试画、再决定是否采用。使用桌面版无需另行配置 Python。下面命令的 `photomind` 与 `impasto` 调用同一入口。Windows 版 0.20.1 内置 Impasto 0.9.2。更改显示语言不改变命令、字段和磁盘路径。
 
 ## 选择启动方式
 
