@@ -252,7 +252,7 @@ globalThis.photoMindLive=(()=>{
  function layout(p,reuse=false){
   const canvas=$('#liveImage'),stage=$('#liveStage')
   if(!p.image||!canvas||!stage)return
-  if(!reuse||!stage.bounds)stage.bounds=stage.getBoundingClientRect()
+  if(!reuse||!stage.bounds)stage.layoutSize=stage.bounds=stage.getBoundingClientRect()
   const {width,height}=stage.bounds
   const [w,h]=p.shot.size
   if(p.fit){
@@ -300,6 +300,7 @@ globalThis.photoMindLive=(()=>{
    </div>
    <div class="liveMeta cut" id="liveDetail"></div></div>`
   const stage=$('#liveStage')
+  watchStage(stage)
   if(desktop.plugins.views.length){
    import('./live-views.js').then(module=>{
     if(current!==p||!stage.isConnected||!desktop.plugins.views.length)return

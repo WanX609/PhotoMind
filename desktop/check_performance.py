@@ -15,6 +15,13 @@ def main():
         "--edit", action="store_true", help="test a tab switch and six brush edits on the copies"
     )
     parser.add_argument(
+        "--transitions",
+        type=int,
+        default=0,
+        metavar="N",
+        help="exercise the maximize button during uniform playback (even, 2–96)",
+    )
+    parser.add_argument(
         "--play-through",
         type=int,
         metavar="SECONDS",
@@ -24,6 +31,8 @@ def main():
     args = parser.parse_args()
     if not 0 <= args.play_through <= 86400:
         parser.error("play-through test budget must be 0–86400 seconds")
+    if args.transitions not in range(0, 97, 2):
+        parser.error("--transitions must be even and between 2 and 96 or 0 to skip")
     with isolated_run() as root:
         for number, source in enumerate(args.projects):
             if source.suffix.lower() not in (".impasto", ".photomind"):
@@ -35,7 +44,12 @@ def main():
                 if png.is_file():
                     shutil.copyfile(png, dest.with_suffix(".png"))
                     break
-        result = window(SEEK=1, PERF=int(args.edit), PLAY_THROUGH=args.play_through)
+        result = window(
+            SEEK=1,
+            PERF=int(args.edit),
+            PLAY_THROUGH=args.play_through,
+            TRANSITIONS=args.transitions,
+        )
         projects = result.get("projects")
         if not projects or len(projects) != len(args.projects):
             raise RuntimeError(
@@ -43,6 +57,10 @@ def main():
             )
         if args.play_through and any("through" not in project for project in projects):
             raise RuntimeError("This desktop build does not include the full playback check")
+        if args.transitions and any(
+            len(project.get("switches", [])) != args.transitions for project in projects
+        ):
+            raise RuntimeError("This desktop build did not measure every replay window transition")
         print(json.dumps(result, ensure_ascii=False))
 
 

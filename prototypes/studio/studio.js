@@ -14,7 +14,7 @@ let gesture,space=false,altHeld=false,timer,toastTimer,hideBar=false
 const dialog=$('#dialog'), pop=$('#pop'), page=$('#page'),head=$('#head')
 const read=(k,f='')=>{try{return localStorage.getItem('photomind.ui.'+k)??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('photomind.ui.'+k,v)}catch{}}
-let galleryResize,coverObserver,loadingCovers=0
+let galleryResize,coverObserver,galleryTime,loadingCovers=0
 const pendingCovers=new Set()
 list=read('recentView')==='list'
 hideBar=read('hideBar')==='true'
@@ -287,6 +287,7 @@ function activate(p){
  $('#replay')?.leave(current!==p&&tabs.includes(current))
  globalThis.photoMindTracker?.clear()
  if(gesture)$('#viewport')?.cancelGesture()
+ viewportObserver?.disconnect()
  historyObserver?.disconnect();historyObserver=null
  if(current?.layers && current!==p){desktop?.leaving(current);thumbnail(current)}
  closeMenu();gesture=null;space=altHeld=false;focus=false;current=p
@@ -403,15 +404,27 @@ function loadCovers(region){
 function windowGallery(region,rows,card,scroll,asList){
  const grid=region.firstElementChild
  let start=-1,end=-1,columns,pitch,height=region.clientHeight,width=region.clientWidth
+ let padTop=0,padBottom=0,anchor=0,fraction=0,expected=0,atEnd=false,maxScroll=0
+ // The first visible project is stable across column changes. Derive the
+ // anchor from actual scrolling only, not from each rounded resize position.
+ function remember(y){
+  const row=Math.floor(y/pitch)
+  anchor=row*columns
+  fraction=y/pitch-row
+  atEnd=y>0&&y>=maxScroll-1
+ }
  function paint(y){
   const overscan=Math.ceil(120/pitch)+1
   const first=Math.max(0,Math.floor(y/pitch)-overscan)
   const last=Math.ceil((y+height)/pitch)+overscan
   const from=first*columns,to=Math.min(rows.length,last*columns)
+  // A new pitch often changes only the empty space above/below the cards.
+  const top=first*pitch,bottom=Math.max(0,Math.ceil(rows.length/columns)-last)*pitch
+  if(top!==padTop){padTop=top;grid.style.paddingTop=top+'px'}
+  if(bottom!==padBottom){padBottom=bottom;grid.style.paddingBottom=bottom+'px'}
   if(start===from&&end===to)return
+  const added=start<0||from<start||to>end
   start=from;end=to
-  grid.style.paddingTop=first*pitch+'px'
-  grid.style.paddingBottom=Math.max(0,Math.ceil(rows.length/columns)-last)*pitch+'px'
   for(const node of Array.from(grid.children)){
    const i=+node.dataset.row
    if(i<from||i>=to){
@@ -426,25 +439,40 @@ function windowGallery(region,rows,card,scroll,asList){
   const html=(a,b)=>rows.slice(a,b).map((row,i)=>card(row,i+a)).join('')
   if(left>from)grid.insertAdjacentHTML('afterbegin',html(from,left))
   if(right<to)grid.insertAdjacentHTML('beforeend',html(right,to))
-  loadCovers(region)
+  if(added)loadCovers(region)
  }
- function measure(y){
+ function measure(){
+  const initial=!pitch
   const style=getComputedStyle(grid)
   columns=asList?1:style.gridTemplateColumns.split(' ').length
-  pitch=grid.firstElementChild.getBoundingClientRect().height+parseFloat(style.rowGap)
+  const gap=parseFloat(style.rowGap)||0
+  pitch=grid.firstElementChild.getBoundingClientRect().height+gap
   if(!pitch)return
-  start=-1
-  paint(Math.min(y,Math.max(0,Math.ceil(rows.length/columns)*pitch-height)))
-  region.scrollTop=y
+  const inset=getComputedStyle(region)
+  const extent=Math.ceil(rows.length/columns)*pitch-gap+parseFloat(inset.paddingTop)+parseFloat(inset.paddingBottom)
+  maxScroll=Math.max(0,extent-height)
+  if(initial)remember(scroll)
+  const y=(Math.floor(anchor/columns)+fraction)*pitch
+  const before=region.scrollTop
+  expected=atEnd?maxScroll:clamp(y,0,maxScroll)
+  paint(expected)
+  if(Math.abs(expected-before)>.5)region.scrollTop=expected
  }
- measure(scroll)
+ measure()
  galleryResize=new ResizeObserver(()=>{
   if(!region.isConnected||width===region.clientWidth&&height===region.clientHeight)return
   width=region.clientWidth;height=region.clientHeight
-  measure(region.scrollTop)
+  measure()
  })
  galleryResize.observe(region)
- region.onscroll=()=>{if(region.isConnected&&pitch)paint(region.scrollTop)}
+ region.onscroll=()=>{
+  // A resize may clamp scrollTop before the ResizeObserver callback.
+  if(!region.isConnected||!pitch||width!==region.clientWidth||height!==region.clientHeight)return
+  const y=region.scrollTop
+  // Let subpixel trackpad movements accumulate past the rounding tolerance.
+  if(Math.abs(y-expected)>1){remember(y);expected=y}
+  paint(y)
+ }
 }
 function renderGallery(reset=false){
  const shelf=$('.shelf')
@@ -461,11 +489,11 @@ function renderGallery(reset=false){
  latest.sort((a,b)=>(directory&&Number(!!b.pinned)-Number(!!a.pinned))||b.time-a.time)
  const query=directory?current.query.trim().toLowerCase():''
  const rows=directory?latest.filter(s=>!query||[s.title,s.path].some(t=>t?.toLowerCase().includes(query))):latest.filter(s=>!s.missing).slice(0,4)
- const formatTime=new Intl.DateTimeFormat(uiLanguage.locale,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
  const asList=directory&&list
+ if(asList)galleryTime??=new Intl.DateTimeFormat(uiLanguage.locale,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
  const card=(s,i)=>`<div data-row="${i}" class="projectEntry${s.missing?' missing':''}"><button class="sample" data-act="${s.act}" title="${esc(s.path||s.title)}" ${s.cover?'data-cover':''}>
  ${s.thumb?`<img loading="lazy" decoding="async" src="${s.thumb}" alt="">`:'<div class="checker blankThumb"></div>'}
- <span class="detail">${directory&&s.pinned?icon('pin',14):''}<span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${formatTime.format(s.time)}</small>`:''}<small class="dimensions">${s.missing?tr('重新定位…'):s.size.join(' × ')}</small></span></button>${desktop&&s.path?`<button class="entryMenu" aria-label="${tr('工程选项')}" title="${tr('工程选项')}">⋯</button>`:''}</div>`
+ <span class="detail">${directory&&s.pinned?icon('pin',14):''}<span class="cut">${esc(s.title)}</span>${asList&&s.time?`<small class="recentTime">${galleryTime.format(s.time)}</small>`:''}<small class="dimensions">${s.missing?tr('重新定位…'):s.size.join(' × ')}</small></span></button>${desktop&&s.path?`<button class="entryMenu" aria-label="${tr('工程选项')}" title="${tr('工程选项')}">⋯</button>`:''}</div>`
  const windowed=directory&&rows.length>0
  const gallery=`<div class="gallery ${asList?'list':''}">${(windowed?rows.slice(0,1):rows).map(card).join('')}</div>`
  const empty=`<div class="emptyProjects">${query?tr('没有匹配的工程'):tr('还没有工程')}${directory?'':`<button data-act="open">${tr('打开工程…')}</button>`}</div>`
@@ -1017,8 +1045,8 @@ function bindSideGrip(){
  function set(value,commit){
   cancelAnimationFrame(frame);frame=0
   width=value?clamp(Math.round(value),min,+grip.ariaValueMax):0
-  sync();layout(!commit)
-  if(commit)save('sideWidth',width||'')
+  sync()
+  if(commit){layout();save('sideWidth',width||'')}
  }
  function end(commit){
   if(!drag)return
@@ -1111,11 +1139,21 @@ function renderStatus(){
  if($('#docSize').textContent!==size)$('#docSize').textContent=size
  if(bar.lastInfo!==info){$('#docStatus').innerHTML=info;bar.lastInfo=info}
 }
+// Follow the drawing area, including panels mounted by a live extension.
+// ResizeObserver runs after the browser has sized the surrounding controls.
+function watchStage(stage){
+ viewportObserver??=new ResizeObserver(([{target,contentRect}])=>{
+  const size=target.layoutSize
+  if(target.isConnected&&(!size||size.width!==contentRect.width||size.height!==contentRect.height))layout(true)
+ })
+ viewportObserver.disconnect()
+ viewportObserver.observe(stage)
+}
 function layout(resizing=false){
  if(current?.live)return liveUI.layout(current)
  const p=current,v=$('#viewport')
  if(!v)return
- v.bounds=v.getBoundingClientRect()
+ v.layoutSize=v.bounds=v.getBoundingClientRect()
  if(p.fit){
   const margin=innerWidth<740?26:66
   p.zoom=Math.max(.01,Math.min((v.bounds.width-margin)/p.w,(v.bounds.height-margin)/p.h));p.dx=p.dy=0
@@ -1135,7 +1173,8 @@ function positionArt(p,v,resizing=false){
  v.updateCursor()
 }
 function positionSelection(p){
- const box=$('#marquee');box.hidden=!p.rect
+ const box=$('#marquee')
+ if(box.hidden!==!p.rect)box.hidden=!p.rect
  if(p.rect){const [x,y,w,h]=p.rect;place(box,p.left+x*p.zoom,p.top+y*p.zoom,w*p.zoom,h*p.zoom)}
 }
 function place(n,x,y,w,h){
@@ -1194,7 +1233,7 @@ function scrollHistory(p,container,top){
  update()
  return new ResizeObserver(update)
 }
-let historyObserver
+let historyObserver,viewportObserver
 function renderLayers(){
  if(current.native)desktop.views.changed(current)
  historyObserver?.disconnect();historyObserver=null
@@ -1277,6 +1316,7 @@ function renderColors(){
 
 function editable(l){if(l.locked||!l.visible){toast(l.locked?tr('图层已锁定'):tr('请先显示这个图层'));return false}return true}
 function bindViewport(){
+ watchStage($('#viewport'))
  const v=$('#viewport'),p=current,c=$('#cursor')
  let hover
  const drawing=()=>tool==='pen'||tool==='eraser'
@@ -1298,7 +1338,8 @@ function bindViewport(){
   const xy=$('#xy'),text=inside?Math.floor(u)+' , '+Math.floor(w)+' px':''
   if(xy&&xy.textContent!==text)xy.textContent=text
   const sample=t==='pick',size=sample?21:brush*p.zoom
-  c.hidden=!inside||!(sample||t==='pen'||t==='eraser')
+  const hidden=!inside||!(sample||t==='pen'||t==='eraser')
+  if(c.hidden!==hidden)c.hidden=hidden
   const style=t==='hand'?(gesture?'grabbing':'grab'):t==='move'?'move':t==='zoom'?(altHeld?'zoom-out':'zoom-in'):
    !c.hidden&&size>=5?'none':'crosshair'
   if(v.style.cursor!==style)v.style.cursor=style
@@ -2153,15 +2194,13 @@ let tabResize,compact=narrow.matches
 window.onresize=()=>{
  closeMenu()
  $('.ratePicker:popover-open')?.realign()
+ const grip=$('#sideGrip')
  if(compact!==narrow.matches){
   compact=narrow.matches
   showSide=!compact&&read('showSide','true')==='true'
-  if(current?.layers&&!current.panel)page.classList.toggle('hideSide',!showSide)
+  if(grip&&!current.panel)page.classList.toggle('hideSide',!showSide)
  }
- if(current?.layers||current?.live){
-  $('#sideGrip')?.sync()
-  layout(true)
- }
+ grip?.sync()
  // Scrolling a tab into view flushes layout. Do it once after resizing.
  clearTimeout(tabResize)
  tabResize=setTimeout(()=>$('.tab.here')?.scrollIntoView({block:'nearest',inline:'nearest'}),100)

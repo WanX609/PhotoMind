@@ -174,7 +174,7 @@
 #liveName { font-size:13px; font-weight:550; color:var(--text) }
 .liveReadonly { display:inline-flex; gap:6px; align-items:center; white-space:nowrap; margin-right:6px }
 #liveSaved { background:var(--field); color:var(--white) }
-#liveStage { position:relative; overflow:hidden; background:var(--stage); outline:none; touch-action:none }
+#liveStage { position:relative; overflow:hidden; background:var(--stage); outline:none; touch-action:none; contain:layout paint }
 #liveImage { position:absolute; box-shadow:0 3px 18px #0003; cursor:grab }
 #liveStage.panning,#liveStage.panning #liveImage { cursor:grabbing }
 #liveEmpty {

@@ -76,6 +76,43 @@
   await paint()
   return [received,ms(t)]
  }
+ // Take the real caption path, including WebMessageReceived. Only a resize
+ // followed by an animation frame counts. Never time a simulated paint loop.
+ async function switchDuringPlayback(record,count){
+  const button=$('[data-frame="maximize"]'),output=$('#replay output'),play=$('#toggleReplay')
+  if(play.title.startsWith('暂停'))play.click()
+  change('#rate','auto')
+  await seek(0)
+  const original=[innerWidth,innerHeight]
+  record.switches=[]
+  play.click()
+  await wait(()=>+output.dataset.step>0,'start playback')
+  let previous=+output.dataset.step
+  for(let i=0;i<count;i++){
+   await delay(180+(i*43)%151)
+   assert(previous<record.count,'use a longer recording or fewer switches')
+   const box=button.getBoundingClientRect()
+   assert(!button.closest('[inert]')&&button.contains(document.elementFromPoint(
+    box.x+box.width/2,box.y+box.height/2)),'caption blocked by player')
+   const width=innerWidth,height=innerHeight,start=now()
+   const latency=await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(Error('no frame after maximize/restore')),4000)
+    addEventListener('resize',()=>requestAnimationFrame(()=>{
+     clearTimeout(timeout)
+     resolve(ms(start))
+    }),{once:true})
+    button.click()
+   })
+   const step=+output.dataset.step
+   assert(output.isConnected&&step>=previous&&step<=record.count,'replay jumped backwards')
+   assert(width!==innerWidth||height!==innerHeight,'window did not change size')
+   previous=step
+   record.switches.push({latency,step})
+  }
+  if(play.title.startsWith('暂停'))play.click()
+  assert(previous>record.switches[0].step,'replay made no progress while switching')
+  assert(original[0]===innerWidth&&original[1]===innerHeight,'window was not restored')
+ }
  const handover=async(p,record)=>{
   const layer=p.layers.find(l=>l.visible&&l.alpha&&!l.locked&&!l.group&&!l.adjustment&&!l.clip&&l.count)
   if(!layer)return
@@ -160,6 +197,7 @@
    await wait(()=>$('#replay[open]')&&$('#seek').max>0,'timeline')
    record.timeline=ms(start)
    record.count=+$('#seek').max
+   if(window.__testTransitions)await switchDuringPlayback(record,window.__testTransitions)
    if(window.__playThrough)await playThrough(record)
    record.seeks=[]
    for(const f of [0,.1,.6,.9,.3,.55,.551,.552,.553,1])record.seeks.push(await seek(f))

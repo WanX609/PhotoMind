@@ -15,6 +15,40 @@
   assert(Math.abs(image.height-image.width*9/16)<1.1&&label.top>=image.bottom&&
    label.bottom<=rect.bottom+1&&label.right<=rect.right+1,'clipped gallery label or thumbnail')
  }
+ // Drive the same title-bar button as a user. Keep the same artwork in
+ // view even when the number of columns changes part-way down a long shelf.
+ async function checkAnchor(list,edge='middle'){
+  const scroll=$('.projectScroll')
+  const first=()=>Array.from(scroll.querySelectorAll('.projectEntry')).find(node=>
+   node.getBoundingClientRect().bottom>scroll.getBoundingClientRect().top+2)
+  const anchor=edge==='end'?scroll.querySelector('[data-row="4999"]'):first(),id=anchor.dataset.row
+  const top=anchor.getBoundingClientRect().top-scroll.getBoundingClientRect().top
+  const button=$('[data-frame="maximize"]')
+  const initialTitle=button.title
+  const initial=innerWidth,height=innerHeight
+  const elapsed=[]
+  for(const full of [true,false,true,false]){
+   const before=performance.now()
+   button.click()
+   while((innerWidth>initial)!==full||(button.title!==initialTitle)!==full){
+    assert(performance.now()-before<4000,'caption button did not change window state')
+    await new Promise(requestAnimationFrame)
+   }
+   elapsed.push(round(performance.now()-before))
+   await new Promise(requestAnimationFrame)
+   const {frame}=await desktop.send('measure')
+   assert(frame.maximized===full,'title and native state differ')
+   if(full)assert(frame.top===frame.left,'tab strip extends outside work area')
+   else assert(initial===innerWidth&&height===innerHeight,'client area changed on restore')
+   const card=scroll.querySelector('[data-row="'+id+'"]')
+   const area=scroll.getBoundingClientRect(),rect=card?.getBoundingClientRect()
+   assert(rect&&rect.top<area.bottom&&rect.bottom>area.top,'lost project on resize '+id)
+   if(edge==='end')assert(Math.abs(scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop)<2,'lost end of list')
+   if(!full)assert(Math.abs(rect.top-area.top-top)<2,'scroll drift on restore '+id)
+  }
+  log.buttons??={}
+  log.buttons[(list?'list-':'grid-')+edge]=elapsed
+ }
  // Hold the two requests at the bridge, then jump across 200 virtual rows.
  // A pending request for a discarded page must never delay the last rows.
  async function checkCoverQueue(){
@@ -97,12 +131,14 @@
   }
   const gaps=times.slice(1).map((t,i)=>t-times[i]), jumps=events.slice(1).map((t,i)=>t-events[i])
   const {transitions,...measurements}=native
-  const latency=transitions.map(t=>{
-   const change=events.find(e=>performance.timeOrigin+e>=t)
-   return round(performance.timeOrigin+times.find(f=>f>=change)-t)
+  const latency=transitions.map(({started},i)=>{
+   const end=transitions[i+1]?.started??Infinity
+   const change=events.find(e=>performance.timeOrigin+e>=started&&performance.timeOrigin+e<end)
+   const next=times.find(f=>f>=change&&performance.timeOrigin+f<end)
+   return round(performance.timeOrigin+next-started)
   })
   assert(latency.every(Number.isFinite),name+' missing transition')
-  log.scenarios[name]={...measurements,latency,frames:times.length,p95: p95(gaps),max:round(Math.max(0,...gaps)),
+  log.scenarios[name]={...measurements,transitions,latency,frames:times.length,p95: p95(gaps),max:round(Math.max(0,...gaps)),
    over33:gaps.filter(x=>x>33.5).length,events:events.length,eventP95:p95(jumps),widths:sizes.size}
   await delay(260)
   const frameSize=await check('frame')
@@ -197,10 +233,13 @@
     }
     await jump(scroll.scrollHeight)
     assert(scroll.querySelector('[data-row="4999"] .sample')?.title===simulated.at(-1).path,'last entry')
+    await checkAnchor(layout,'end')
     await jump(scroll.scrollHeight/2)
     assert(scroll.querySelector('[data-row="2500"]'),'middle entry')
+    await checkAnchor(layout)
     await jump(0)
     assert(scroll.querySelector('[data-row="0"]'),'first entry')
+    await checkAnchor(layout,'start')
     const query=$('#projectQuery')
     query.value='模拟工程 4999'
     query.dispatchEvent(new Event('input'))

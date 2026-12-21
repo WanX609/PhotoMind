@@ -5,6 +5,10 @@ namespace PhotoMind;
 
 internal sealed partial class MainForm
 {
+    private static int TestTransitions =>
+        int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_TRANSITIONS"),out int n)
+            && n is >=2 and <=96 && n%2==0?n:0;
+
     // Restricted to a disposable --self-test window. Exercise the real HWND and
     // WebView, without taking over the mouse or moving any user windows.
     private async Task<string> ResizeCheck(string mode)
@@ -37,7 +41,7 @@ internal sealed partial class MainForm
         }
         var baseline=await Metrics();
         var times=new List<double>();
-        var transitions=new List<long>();
+        var transitions=new List<WindowTransition>();
         var timer=Stopwatch.StartNew();
         if (mode=="drag")
         {
@@ -66,12 +70,14 @@ internal sealed partial class MainForm
         }
         else
         {
-            for (int i=0;i<6;i++)
+            int count=TestTransitions==0?6:TestTransitions;
+            for (int i=0;i<count;i++)
             {
-                var start=timer.Elapsed.TotalMilliseconds;
-                transitions.Add(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                WindowState=i%2==0?FormWindowState.Maximized:FormWindowState.Normal;
-                times.Add(timer.Elapsed.TotalMilliseconds-start);
+                var target=i%2==0?FormWindowState.Maximized:FormWindowState.Normal;
+                var sample=ChangeWindowState(target);
+                if (WindowState!=target) return Wire.Failure("Window state did not change");
+                transitions.Add(sample);
+                times.Add(sample.nativeMs);
                 await Task.Delay(230);
             }
         }

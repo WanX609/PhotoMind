@@ -1,4 +1,3 @@
-using System.Drawing.Imaging;
 using System.Text.Json;
 
 namespace PhotoMind;
@@ -7,7 +6,7 @@ internal sealed partial class MainForm
 {
     // Decode one export at a time, outside the catalog transaction.
     private readonly SemaphoreSlim coverGate=new(1,1);
-    private int coverDecodes;
+    private int coverDecodes,coverHits;
     private readonly Dictionary<string,long> recent=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,Entry> listedProjects=new(StringComparer.OrdinalIgnoreCase);
 
@@ -74,7 +73,7 @@ internal sealed partial class MainForm
         if (matches && !IsDisposed && !removedPaths.Contains(path) && recent.TryAdd(path,0)) { pendingProjects.Add(path);StoreRecent(); }
     }
 
-    private sealed record Entry(string path,long time,string? cover,long stamp,bool missing=false,
+    private sealed record Entry(string path,long time,string? cover,string? stamp,bool missing=false,
         bool pinned=false,string? fileStamp=null);
     private const FileAttributes Excluded=FileAttributes.ReparsePoint|FileAttributes.System|FileAttributes.Hidden;
 
@@ -106,7 +105,7 @@ internal sealed partial class MainForm
         try
         {
             var file=new FileInfo(path);
-            if (!file.Exists) return known?new(path,used,null,0,true):null;
+            if (!file.Exists) return known?new(path,used,null,null,true):null;
             if (!known && ((file.Attributes&Excluded)!=0 ||
                 fromEvent && !VisibleFolder(root,file.DirectoryName!) ||
                 file.Name.StartsWith("canvas-",StringComparison.OrdinalIgnoreCase) &&
@@ -117,28 +116,12 @@ internal sealed partial class MainForm
             string export=Path.Combine(file.DirectoryName!,"导出",Path.GetFileName(png));
             var image=new FileInfo(File.Exists(export)?export:png);
             bool cover=image.Exists && image.Length<=64*1024*1024 && !image.Attributes.HasFlag(FileAttributes.ReparsePoint);
-            return new(path,time,cover?image.FullName:null,cover?image.LastWriteTimeUtc.Ticks:0,fileStamp:FileStamp(file));
+            return new(path,time,cover?image.FullName:null,cover?FileStamp(image):null,fileStamp:FileStamp(file));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return known?new(path,used,null,0,true):null;
+            return known?new(path,used,null,null,true):null;
         }
-    }
-
-    private static string DecodeCover(string source)
-    {
-        try
-        {
-            using var stream=File.Open(source,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
-            using var image=Image.FromStream(stream,false,false);
-            if ((long)image.Width*image.Height>32_000_000) return Wire.Success(null!);
-            double scale=Math.Min(1,360d/Math.Max(image.Width,image.Height));
-            using var thumb=new Bitmap(image,Math.Max(1,(int)(image.Width*scale)),Math.Max(1,(int)(image.Height*scale)));
-            using var buffer=new MemoryStream();
-            thumb.Save(buffer,ImageFormat.Jpeg);
-            return Wire.Success(new {jpeg=buffer.ToArray(),size=new[]{image.Width,image.Height}});
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException) { return Wire.Success(null!); }
     }
 
     private readonly SemaphoreSlim recentGate=new(1,1);
@@ -212,8 +195,7 @@ internal sealed partial class MainForm
             // Entries are UI-thread owned. A save, removal or folder
             // change may supersede the immutable snapshot while decoding.
             if (!listedProjects.TryGetValue(path,out var file) || file.cover==null) return Wire.Success(null!);
-            coverDecodes++;
-            var result=await Task.Run(()=>DecodeCover(file.cover));
+            var result=await Task.Run(()=>ReadThumbnail(file.cover,file.stamp!));
             return listedProjects.TryGetValue(path,out var latest) && file.cover==latest.cover &&
                 file.stamp==latest.stamp && !removedPaths.Contains(path)?result:Wire.Success(null!);
         }

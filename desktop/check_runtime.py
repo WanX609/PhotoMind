@@ -178,6 +178,12 @@ def main():
     mode.add_argument(
         "--resize", action="store_true", help="exercise native window sizing, maximize and restore"
     )
+    parser.add_argument(
+        "--transitions",
+        type=int,
+        metavar="N",
+        help="maximize/restore transitions per scene with --resize (even, 2–96, default 6)",
+    )
     mode.add_argument("--all", action="store_true", help="include live, Agent and handoff tests")
     parser.add_argument("--compact", action="store_true")
     parser.add_argument("--keep", action="store_true", help="keep disposable test projects")
@@ -191,9 +197,19 @@ def main():
         os.environ["PHOTOMIND_KEEP_TEST_DATA"] = "1"
     if (args.workspace or args.resize) and (args.video or args.canvas or args.perf):
         parser.error("editor tests cannot be combined with --workspace or --resize")
+    if args.transitions is not None and (
+        not args.resize or args.transitions not in range(2, 97, 2)
+    ):
+        parser.error("--transitions requires --resize and an even value from 2 to 96")
     if args.resize:
         with isolated_run():
-            print(json.dumps(window(RESIZE=1), ensure_ascii=False), flush=True)
+            report = window(RESIZE=1, TRANSITIONS=args.transitions or 6)
+            if args.transitions and any(
+                len(report["scenarios"][scene].get("transitions", [])) != args.transitions
+                for scene in ("gridToggle", "canvasToggle")
+            ):
+                raise RuntimeError("This desktop build did not measure every requested transition")
+            print(json.dumps(report, ensure_ascii=False), flush=True)
         return
     # The 4K canvas benchmark exits at the home screen. Never let that
     # shortcut silently skip requested video or full editor checks.

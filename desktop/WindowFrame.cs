@@ -10,7 +10,41 @@ internal sealed partial class MainForm
     // behavior. Let the WebView's tab strip occupy just the old caption area.
     private const int NcCalcSize=0x83, NcHitTest=0x84, HitCaption=2, HitTop=12;
     private const int RedrawClient=0x0300; // WVR_REDRAW
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(IntPtr window);
     private bool maximized;
+    // Collect timings only during a caption command. No polling, global hooks
+    // or WebView round trips. The gap is an interval, not an attribution to DWM.
+    private sealed class WindowTransition
+    {
+        internal readonly long start=Stopwatch.GetTimestamp();
+        public long started { get; }=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        public double nativeMs { get; set; }
+        public double? afterCalcMs { get; set; }
+        public double positionMs { get; set; }
+        public double browserMs { get; set; }
+        internal long calcEnd;
+        internal static double Since(long tick)=>Math.Round(Stopwatch.GetElapsedTime(tick).TotalMilliseconds,2);
+    }
+    private WindowTransition? transition;
+
+    private WindowTransition ChangeWindowState(FormWindowState state,long requested=0)
+    {
+        var sample=transition=new WindowTransition();
+        try { WindowState=state; }
+        finally { FinishTransition(sample,requested); }
+        return sample;
+    }
+
+    private void FinishTransition(WindowTransition sample,long requested=0)
+    {
+        transition=null;
+        sample.nativeMs=WindowTransition.Since(sample.start);
+        double queueMs=requested==0?0:Stopwatch.GetElapsedTime(requested,sample.start).TotalMilliseconds;
+        if (queueMs+sample.nativeMs>=100)
+            RecordDiagnostic(FormattableString.Invariant($"window.{WindowState} queue={queueMs:F1} native={sample.nativeMs:F1} afterCalc={sample.afterCalcMs:F1} position={sample.positionMs:F1} browser={sample.browserMs:F1} ms"));
+    }
+
     private string WindowFile=>Path.Combine(check?workspace:profile,"window.json");
     private sealed record Placement(int left,int top,int width,int height,bool full);
 
@@ -45,6 +79,19 @@ internal sealed partial class MainForm
 
     protected override void WndProc(ref Message m)
     {
+        const int PositionChanged=0x0047, SysCommand=0x0112, Maximize=0xf030, Restore=0xf120;
+        var sample=transition;
+        // Double-clicking the title strip and using the system menu bypass
+        // the WebView caption buttons. Leave those operations with Windows.
+        if (m.Msg==SysCommand && sample==null && (m.WParam.ToInt64()&0xfff0) is Maximize or Restore)
+        {
+            sample=transition=new WindowTransition();
+            try { base.WndProc(ref m); }
+            finally { FinishTransition(sample); }
+            return;
+        }
+        if (sample is {calcEnd:>0,afterCalcMs:null})
+            sample.afterCalcMs=WindowTransition.Since(sample.calcEnd);
         if (m.Msg==NcCalcSize && m.LParam!=IntPtr.Zero)
         {
             // RECT is also the first member of NCCALCSIZE_PARAMS. Windows already
@@ -52,11 +99,22 @@ internal sealed partial class MainForm
             int left=Marshal.ReadInt32(m.LParam), top=Marshal.ReadInt32(m.LParam,4);
             base.WndProc(ref m);
             int edge=Math.Max(0,Marshal.ReadInt32(m.LParam)-left);
-            Marshal.WriteInt32(m.LParam,4,top+(WindowState==FormWindowState.Maximized?edge:Math.Min(edge,4)));
+            // WM_NCCALCSIZE precedes WM_SIZE. WinForms can still report the
+            // previous state here, clipping the tab strip on maximize and
+            // reserving a phantom top border on restore. Query the HWND.
+            Marshal.WriteInt32(m.LParam,4,top+(IsZoomed(m.HWnd)?edge:Math.Min(edge,4)));
             // A maximize/restore reflows the entire browser. Do not preserve
             // obsolete pixels at the previous size. During edge drags retain
             // them until the next coalesced browser update.
             m.Result=m.WParam!=IntPtr.Zero && !sizing ? new IntPtr(RedrawClient) : IntPtr.Zero;
+            if (sample is {calcEnd:0}) sample.calcEnd=Stopwatch.GetTimestamp();
+            return;
+        }
+        if (m.Msg==PositionChanged && sample!=null)
+        {
+            long start=Stopwatch.GetTimestamp();
+            base.WndProc(ref m);
+            sample.positionMs+=WindowTransition.Since(start);
             return;
         }
         base.WndProc(ref m);
@@ -77,8 +135,9 @@ internal sealed partial class MainForm
         resizeTimer.Stop();
         if (WindowState==FormWindowState.Minimized || ClientSize.IsEmpty ||
             browser.IsDisposed || browser.Size==ClientSize) return;
-        lastFrame=Stopwatch.GetTimestamp();
+        var start=lastFrame=Stopwatch.GetTimestamp();
         browser.Bounds=ClientRectangle;
+        if (transition!=null) transition.browserMs+=WindowTransition.Since(start);
     }
 
     protected override void OnResizeBegin(EventArgs e)
@@ -127,9 +186,18 @@ internal sealed partial class MainForm
         {
             case "\"browsingIdle\"": SetBrowserIdle(true);break;
             case "\"browsingActive\"": SetBrowserIdle(false);break;
-            case "\"minimize\"": WindowState=FormWindowState.Minimized; break;
+            case "\"minimize\"":
             case "\"maximize\"":
-                WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;
+                // Return from WebMessageReceived before resizing the WebView
+                // itself. Resolve the target in order, including rapid clicks.
+                long requested=Stopwatch.GetTimestamp();
+                BeginInvoke(()=>
+                {
+                    if (Disposing || IsDisposed) return;
+                    var state=message=="\"minimize\""?FormWindowState.Minimized:
+                        WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;
+                    ChangeWindowState(state,requested);
+                });
                 break;
             case "\"close\"": BeginInvoke(Close); break;
             case "\"quitConfirmed\"":

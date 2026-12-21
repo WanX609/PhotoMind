@@ -21,10 +21,11 @@ globalThis.photoMindTracker=(()=>{
   save('followPosition',position.join(','))
  }
  function placePanel(x,y){
+  const availableWidth=host.clientWidth-gap*2,availableHeight=host.clientHeight-gap*2
   box.style.width=width?width+'px':''
-  box.style.maxWidth=Math.max(0,Math.min(host.clientWidth-gap*2,Math.floor((host.clientHeight-gap*2-34)*1.6)))+'px'
-  const w=Math.max(0,host.clientWidth-box.offsetWidth-gap*2)
-  const h=Math.max(0,host.clientHeight-box.offsetHeight-gap*2)
+  box.style.maxWidth=Math.max(0,Math.min(availableWidth,Math.floor((availableHeight-34)*1.6)))+'px'
+  const w=Math.max(0,availableWidth-box.offsetWidth)
+  const h=Math.max(0,availableHeight-box.offsetHeight)
   if(x!=null)position=[w?clamp((x-gap)/w,0,1):1,h?clamp((y-gap)/h,0,1):0]
   box.style.left=Math.round(gap+w*position[0])+'px'
   box.style.top=Math.round(gap+h*position[1])+'px'

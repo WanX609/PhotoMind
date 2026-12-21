@@ -2,6 +2,9 @@
 
 import json
 import os
+import runpy
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -47,6 +50,59 @@ def test_canvas_benchmark_does_not_skip_requested_video(monkeypatch):
     runner.main()
     assert [flags for _, flags in seen] == [{"CANVAS": 1}, {"VIDEO": 1, "PERF": 1}]
     assert seen[0][0] != seen[1][0]
+
+
+@pytest.mark.parametrize("options", [[], ["--resize", "--compact"]])
+def test_transition_count_requires_resize_and_complete_pairs(monkeypatch, options):
+    monkeypatch.setattr(
+        "sys.argv", ["check_runtime.py", *options, "--transitions", "3" if options else "8"]
+    )
+    with pytest.raises(SystemExit) as error:
+        runner.main()
+    assert error.value.code == 2
+
+
+def test_resize_does_not_accept_partial_measurements(monkeypatch):
+    def window(**flags):
+        assert flags == {"RESIZE": 1, "TRANSITIONS": 8}
+        return {
+            "scenarios": {
+                "gridToggle": {"transitions": [0] * 8},
+                "canvasToggle": {"transitions": [0] * 6},
+            }
+        }
+
+    monkeypatch.setattr(runner, "window", window)
+    monkeypatch.setattr("sys.argv", ["check_runtime.py", "--resize", "--transitions", "8"])
+    with pytest.raises(RuntimeError, match="every requested transition"):
+        runner.main()
+
+
+def test_replay_checks_transition_count_on_each_opened_project(monkeypatch, tmp_path):
+    projects = [tmp_path / name for name in ("a.photomind", "b.photomind")]
+    for project in projects:
+        project.touch()
+    script = Path(runner.__file__).with_name("check_performance.py")
+    monkeypatch.setitem(sys.modules, "check_runtime", runner)
+    monkeypatch.setattr(sys, "argv", [str(script), *map(str, projects), "--transitions", "4"])
+    monkeypatch.setattr(
+        runner,
+        "window",
+        lambda **flags: {"projects": [{"switches": [1] * flags["TRANSITIONS"]}, {"switches": []}]},
+    )
+    with pytest.raises(RuntimeError, match="every replay window transition"):
+        runpy.run_path(str(script), run_name="__main__")
+    assert all(project.is_file() for project in projects)
+
+
+def test_cache_fault_test_never_accepts_a_real_folder(monkeypatch, tmp_path):
+    script = Path(runner.__file__).with_name("check_directory.py")
+    monkeypatch.setitem(sys.modules, "check_runtime", runner)
+    monkeypatch.setattr(sys, "argv", [str(script), str(tmp_path), "--verify-cache"])
+    with pytest.raises(SystemExit) as error:
+        runpy.run_path(str(script), run_name="__main__")
+    assert error.value.code == 2
+    assert not list(tmp_path.iterdir())
 
 
 def test_failure_cleans_own_files_and_restores_inherited_switches(monkeypatch):

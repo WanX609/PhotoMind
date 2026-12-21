@@ -133,6 +133,22 @@
   verify(!dialog.open&&!action('live.stop')&&!$('#layers')&&shot().id===original,'stale plugin could still act')
   await plugin(true)
   await until(()=>action('live.stop')&&$('.layer.selected')?.innerText.includes('近景'),'lost layer inspection after re-enable')
+  // A hot-loaded workspace owns a real inspector even though the underlying
+  // live tab has no writable layers. Its viewport must still follow the HWND.
+  const fitted=$('#liveImage')
+  click('liveFit')
+  for(let n=0;n<2;n++){
+   const width=innerWidth,height=innerHeight
+   $('[data-frame="maximize"]').click()
+   await until(()=>innerWidth!==width||innerHeight!==height,'live window did not resize')
+   await until(()=>{
+    const stage=$('#liveStage').getBoundingClientRect(),art=fitted.getBoundingClientRect()
+    return art.width>0&&Math.abs(art.x+art.width/2-stage.x-stage.width/2)<1&&
+     Math.abs(art.y+art.height/2-stage.y-stage.height/2)<1
+   },'live image moved on resize',3000)
+   verify(+$('#sideGrip').ariaValueMax===Math.max(228,Math.min(520,Math.floor(innerWidth*.42))),'stale inspector width')
+   verify($('.rail').inert&&action('live.stop')&&shot().id===original,'resize changed edit lock or session')
+  }
   verify($$('.viewActions').length===1&&$('#livePause').hidden,'duplicate transport on re-enable')
   await capture('collaboration')
   await signal('guest')

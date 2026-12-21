@@ -86,7 +86,7 @@ internal sealed partial class MainForm
             workingSetMiB=Math.Round(resident/1048576.0,1),
             privateWorkingSetMiB=unique.HasValue?Math.Round(unique.Value/1048576.0,1):(double?)null,
             cpuMs=cpu/TimeSpan.TicksPerMillisecond,
-            coverDecodes,
+            coverDecodes,coverHits,
             memoryMode=Web.MemoryUsageTargetLevel.ToString(),
             processes=ids.Count,worker=engine.ProcessId,mb=memory.ToDictionary(kv=>kv.Key,kv=>Math.Round(kv.Value/1048576.0,1)),
             replayReuses,replayTransfers,replayBytes,fullCollections=GC.CollectionCount(2) });
@@ -128,13 +128,14 @@ internal sealed partial class MainForm
                 Path.Combine(folder,phase=="nested"?"深层旧稿.impasto":"深层新稿.photomind"));
             return Wire.Success(true);
         }
-        if (phase is "watch-cover" or "watch-delete" or "watch-move" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
+        if (phase is "watch-cover" or "watch-replace" or "watch-delete" or "watch-move" &&
+            Environment.GetEnvironmentVariable("PHOTOMIND_TEST_WORKSPACE")=="1")
         {
             string folder=Path.Combine(ProjectsRoot,"历史作品","画师","系列","第一卷");
-            if (phase=="watch-cover")
+            if (phase is "watch-cover" or "watch-replace")
             {
                 string exports=Directory.CreateDirectory(Path.Combine(folder,"导出")).FullName;
-                using var bitmap=new Bitmap(12,9);
+                using var bitmap=new Bitmap(phase=="watch-cover"?12:24,9);
                 bitmap.Save(Path.Combine(exports,"深层新稿.png"),System.Drawing.Imaging.ImageFormat.Png);
             }
             else if (phase=="watch-delete") File.Delete(Path.Combine(folder,"深层新稿.photomind"));
@@ -217,6 +218,8 @@ internal sealed partial class MainForm
             if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESUME")=="1")
                 await Web.ExecuteScriptAsync("window.__resumeTest=true");
             int extra=0;
+            if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1" && TestTransitions>0)
+                await Web.ExecuteScriptAsync($"window.__testTransitions={TestTransitions}");
             if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SEEK")=="1" &&
                 int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLAY_THROUGH"),out int seconds) &&
                 seconds is >0 and <=86400)
