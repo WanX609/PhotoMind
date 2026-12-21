@@ -458,6 +458,7 @@ impl Surface {
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Surface>()?;
+    m.add_class::<brush::demand::WetWindow>()?;
     m.add_class::<preview::ViewTrack>()?;
     m.add_function(wrap_pyfunction!(intersections, m)?)?;
     m.add("ENGINE_VERSION", 1)?;

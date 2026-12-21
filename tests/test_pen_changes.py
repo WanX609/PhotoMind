@@ -5,7 +5,51 @@ import pytest
 from impasto import Canvas, ConflictError, _native
 
 from desktop import changes
-from desktop.engine import Session, Studio
+from desktop.engine import Session, Studio, _decode, _thumbnail
+
+
+def test_wet_stroke_after_preview_only_reopen_reuses_raw_crop_and_updates_thumbnail():
+    doc = Canvas(779, 533, tile_size=64)
+    with doc.edit("Wash"):
+        doc.gradient((21, 51), (759, 398), "#af43c621", "#bad18d")
+        doc.strokes(
+            [
+                [(i % 14 * 53, i // 14 * 29), (i % 14 * 53 + 13, i // 14 * 29 + 4)]
+                for i in range(252)
+            ],
+            "#fe493c",
+            8,
+            brush="wet_oil",
+        )
+        doc.configure(
+            opacity=0.72, mask=np.random.default_rng(7).integers(0, 256, (533, 779), "u1")
+        )
+    initial = Session(doc).display()
+    doc.clear_cache()
+    session = Session(doc)
+    session.mark_thumbnails(initial)
+    screen = initial["image"].copy()
+    layer = doc.active
+    for i in range(2):
+        doc.render_stats(reset=True)
+        result = draw(session, layer, i + 2)
+        stats = doc.render_stats()
+        assert stats["full"] == 0
+        if i:
+            assert stats["appends"] == 1
+        screen.paste(result["image"], result["box"][:2])
+        reference = doc.fork()
+        reference.clear_cache()
+        assert screen.tobytes() == reference.image().tobytes()
+        icon = _decode(result["layers"][0]["thumb"])
+        assert icon.tobytes() == _thumbnail(reference, layer).tobytes()
+    assert layer not in doc._renderer.cache
+    # A stroke that crosses the edge of the first crop must see new neighbours.
+    doc.stroke([(721, 485), (50, 55)], "white", 20, brush="wet_oil")
+    box = (38, 44, 64, 70)
+    patch = doc.read(box, linear=True)
+    doc.clear_cache()
+    np.testing.assert_array_equal(patch, doc.read(linear=True)[44:70, 38:64])
 
 
 def draw(s, layer, i):

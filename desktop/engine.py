@@ -13,6 +13,7 @@ import json
 import os
 import struct
 import sys
+from bisect import bisect_left, bisect_right
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from contextlib import nullcontext
 from itertools import islice
@@ -27,7 +28,7 @@ from impasto.storage import ReadCache, load, read_continuation, working_copy
 from PIL import Image, ImageOps
 
 from . import toolbox
-from .changes import RecentPaint, Standby
+from .changes import STANDBY_BYTES, RecentPaint, Standby
 from .playback import Timeline, Views, branch, playback_info
 from .previews import PreviewStore
 
@@ -161,6 +162,11 @@ def _new(body):
     return doc
 
 
+def _thumbnail_size(doc):
+    scale = min(1, 86 / max(doc.size))
+    return tuple(max(1, round(d * scale)) for d in doc.size)
+
+
 def _thumbnail(doc, layer, raw=None):
     # At 86px, a full RGBA export and Lanczos resize dominated pen latency.
     # Use the native, alpha-weighted linear overview even on smaller canvases.
@@ -169,10 +175,29 @@ def _thumbnail(doc, layer, raw=None):
         if raw is None
         else doc._renderer.draw(doc._state, source=layer, prepared=lambda _: raw)
     )
-    scale = min(1, 86 / max(doc.size))
-    size = tuple(max(1, round(d * scale)) for d in doc.size)
+    size = _thumbnail_size(doc)
     data = surface.overview((0, 0, *doc.size), size, doc._renderer.parallel)
     return Image.frombytes("RGBA", size, data)
+
+
+def _patch_thumbnail(doc, key, box, previous):
+    """The previous icon is for display only. Never feed it into the renderer."""
+    icon = _decode(previous)
+    if icon.size != _thumbnail_size(doc):
+        return _thumbnail(doc, key)
+
+    def cells(n, count, start, end):
+        # Match Surface.overview_region's rounded source boundaries. An
+        # edge bin needs every source pixel in it, including unchanged ones.
+        grid = [(i * n + count // 2) // count for i in range(count + 1)]
+        first, last = bisect_right(grid, start) - 1, bisect_left(grid, end)
+        return first, last, grid[first], grid[last]
+
+    x, r, left, right = cells(doc.width, icon.width, box[0], box[2])
+    y, b, top, bottom = cells(doc.height, icon.height, box[1], box[3])
+    raw = doc._renderer.layer(doc._state.nodes[key], (left, top, right, bottom))
+    icon.paste(_thumbnail(doc, key, raw).crop((x, y, r, b)), (x, y))
+    return icon
 
 
 def _layer_key(node):
@@ -210,6 +235,7 @@ class Session:
         self._buffer_key = object()
         self.recent_paint = RecentPaint()
         self.thumbs = {}
+        self.icons = {}
         self.trial = None
         self.timeline = None
         self.views = None
@@ -228,7 +254,7 @@ class Session:
             return self.view_file, self.initial, self.doc._renderer.size
         return None if closing else (self._buffer_key, self.doc.version)
 
-    def keep_layers(self, *, closing=False):
+    def keep_layers(self, *, closing=False, borrow=0):
         key = self.buffer_key(closing)
         if not key or not self.doc._renderer.cache:
             return None
@@ -237,14 +263,34 @@ class Session:
         paint = self.recent_paint if key[0] is self._buffer_key and self.recent_paint.used else None
         if not self.views and not paint:
             return None
-        return Standby.capture(key, self.doc, self.views.costs if self.views else {}, paint)
+        return Standby.capture(
+            key,
+            self.doc,
+            self.views.costs if self.views else {},
+            paint,
+            borrow=0 if closing else borrow,
+        )
 
-    def mark_thumbnails(self):
+    def mark_thumbnails(self, result=None):
+        self.icons = {}
+        if result:
+            self._remember_icons(result)
         self.thumbs = {
             key: _layer_key(node)
             for key, node in self.doc._state.nodes.items()
             if node.children is None and not node.adjustment
         }
+
+    def _remember_icons(self, result):
+        # Bound encoded UI data, including for projects with thousands of layers.
+        for row in result["layers"]:
+            key = row["id"]
+            if "thumb" in row:
+                self.icons.pop(key, None)
+                if row["count"] >= 128:
+                    self.icons[key] = row["thumb"]
+        while len(self.icons) > 64:
+            self.icons.pop(next(iter(self.icons)))
 
     def release_display(self):
         self.recent_paint = RecentPaint()
@@ -287,6 +333,8 @@ class Session:
                 )
             ):
                 other.thumbs[key] = _layer_key(node)
+                if key in self.icons:
+                    other.icons[key] = self.icons[key]
         return other
 
     def info(self):
@@ -378,6 +426,7 @@ class Session:
                 views.index_history(doc)
                 self.views = views
         keys = {}
+        patches = []
         for layer in result["layers"]:
             if doc._renderer.check:
                 doc._renderer.check()
@@ -387,7 +436,18 @@ class Session:
                 continue
             keys[ref] = _layer_key(node)
             if "thumb" not in layer and (force or keys[ref] != prev.get(ref)):
-                layer["thumb"] = _png(_thumbnail(doc, ref))
+                if (
+                    box
+                    and paint
+                    and not force
+                    and ref in prev
+                    and ref in self.icons
+                    and ref not in doc._renderer.cache
+                    and (box[2] - box[0]) * (box[3] - box[1]) * 4 < doc.width * doc.height
+                ):
+                    patches.append(layer)
+                else:
+                    layer["thumb"] = _png(_thumbnail(doc, ref))
         self.thumbs = keys
         if paint:
             if doc._renderer.check:
@@ -405,6 +465,13 @@ class Session:
                 and box is None
             ):
                 self.views.last_frame(result["image"])
+        # Let the canvas render first, so the thumbnail can share its wet
+        # crop instead of forcing a full paint pass on a cache-only reopen.
+        for row in patches:
+            ref = row["id"]
+            row["thumb"] = _png(_patch_thumbnail(doc, ref, box, self.icons[ref]))
+        self.icons = {k: v for k, v in self.icons.items() if k in keys}
+        self._remember_icons(result)
         return result
 
     def edit(self, body):
@@ -691,7 +758,7 @@ class OpenJob:
                         break
             result = store.read(cache, preview=self.preview, session=session, check=self._check)
             if result:
-                session.mark_thumbnails()
+                session.mark_thumbnails(result)
         else:
             result = None
         if result is None:
@@ -742,7 +809,14 @@ class Studio:
             session.recent_paint = self.standby.paint
         self.standby = None
 
-    def _limit_memory(self):
+    def _spare(self, key, incoming=None):
+        current = self.sessions.get(key) or incoming
+        if not current:
+            return 0
+        renderer = current.doc._renderer
+        return max(0, renderer.budget - renderer.cached_bytes - current.recent_paint.used)
+
+    def _limit_memory(self, incoming=None):
         # One active viewport, plus at most 144 MiB of recently used dormant
         # stroke data. Old tabs retain their document and playback position.
         remaining = 144 * 1024**2
@@ -757,28 +831,27 @@ class Studio:
         if self.standby:
             # Spare tiles may borrow unused space, never displace an active
             # layer or a paused viewport. The existing total cap is unchanged.
-            current = self.sessions.get(self.active)
-            if current:
-                renderer = current.doc._renderer
-                remaining += max(
-                    0, renderer.budget - renderer.cached_bytes - current.recent_paint.used
-                )
-            else:
-                remaining += BUDGET * 1024**2
-            if not self.standby.trim(remaining):
+            spare = self._spare(self.active, incoming)
+            limit = min(remaining + spare, max(STANDBY_BYTES, spare))
+            if not self.standby.trim(limit):
                 self.standby = None
 
-    def _activate(self, key):
+    def _activate(self, key, incoming=None):
         if key != self.active:
             previous = self.sessions.get(self.active)
             if key in self.sessions:
                 self.sessions[key] = self.sessions.pop(key)
                 self._resume_layers(self.sessions[key])
             if previous:
-                self.standby = previous.keep_layers() or self.standby
+                # One shared working set. A small reference canvas can borrow
+                # the free part of the active tile budget. Opening another
+                # large document or closing the canvas gives that space back.
+                self.standby = (
+                    previous.keep_layers(borrow=self._spare(key, incoming)) or self.standby
+                )
                 previous.release_display()
             self.active = key
-            self._limit_memory()
+            self._limit_memory(incoming)
 
     def _open_poll(self, key, has_preview):
         job = self.opening.get(key)
@@ -822,7 +895,7 @@ class Studio:
 
     def _register(self, key, doc, path=None, sample=None, preview=None):
         session = Session(doc, path)
-        self._activate(key)
+        self._activate(key, session if not path and not sample else None)
         # The visible live frame can cover a cold render only for the saved
         # revision we just read. It never enters the document or native cache.
         if path and preview == doc.version:
@@ -969,7 +1042,13 @@ class Studio:
             if self.video and self.video.key == key and self.video.worker.is_alive():
                 raise ValueError("请先取消视频导出，或等待导出完成")
             if s:
-                if self.standby and self.standby.key[0] is s._buffer_key:
+                if self.standby and (
+                    self.standby.key[0] is s._buffer_key
+                    or (
+                        self.standby.key == s.buffer_key(closing=True)
+                        and not self.standby.trim(STANDBY_BYTES)
+                    )
+                ):
                     self.standby = None
                 self.standby = s.keep_layers(closing=True) or self.standby
                 s.doc.clear_cache()

@@ -102,12 +102,16 @@ class Standby(NamedTuple):
     paint: RecentPaint | None
 
     @classmethod
-    def capture(cls, key, doc, costs, paint):
+    def capture(cls, key, doc, costs, paint, *, borrow=0):
         renderer = doc._renderer
         focus = paint.focus(doc) if paint else None
         # Without a costly playback trace (e.g. an imported photo), a pen
         # detour should not pin an entire large raster in the background.
-        budget = STANDBY_BYTES if costs else min(STANDBY_BYTES, PEN_BYTES)
+        budget = (
+            max(STANDBY_BYTES, min(borrow, renderer.budget))
+            if costs
+            else min(STANDBY_BYTES, PEN_BYTES)
+        )
         remain = budget - (paint.used if paint else 0)
         active = focus[0] if focus else None
         region = None

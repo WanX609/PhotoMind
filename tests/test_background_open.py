@@ -24,6 +24,38 @@ def landscape(path):
     return doc
 
 
+def test_reference_tab_shares_only_unused_tile_budget(tmp_path, monkeypatch, request):
+    from desktop import changes
+
+    path = tmp_path / "coast.photomind"
+    landscape(path)
+    app = Studio(tmp_path)
+    request.addfinalizer(app.loader.shutdown)
+    monkeypatch.setattr(changes, "STANDBY_BYTES", 4096)
+    monkeypatch.setattr(engine, "STANDBY_BYTES", 4096)
+    app.request("openStart", 1, path=path)
+    finish(app, 1)
+    original = app.sessions[1]
+    expected = original.doc.read(linear=True)
+    app.request("new", 2, {"width": 128, "height": 96})
+    assert not original.doc._renderer.cache
+    assert 4096 < sum(row.size for row in app.standby.layers) <= app._spare(2)
+    # A detour to a small document needs no wet redraw anywhere on return.
+    app._activate(1)
+    assert not app.standby
+    original.doc.render_stats(reset=True)
+    np.testing.assert_array_equal(original.doc.read(linear=True), expected)
+    assert original.doc.render_stats()["operations"] == 0
+    app._activate(2)
+    assert app.standby
+    reference = app.sessions[2].doc._renderer
+    reference.budget = reference.cached_bytes
+    app._limit_memory()
+    assert not app.standby or sum(row.size for row in app.standby.layers) <= 4096
+    app._activate(1)
+    np.testing.assert_array_equal(original.doc.read(linear=True), expected)
+
+
 def finish(app, uid):
     job = app.opening[uid]
     job.future.exception(timeout=15)

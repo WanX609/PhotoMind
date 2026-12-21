@@ -12,7 +12,7 @@ from struct import calcsize
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
-from ._native import Surface
+from ._native import Surface, WetWindow
 from .model import PAGE_SIZE, Op, State, overlaps, union
 
 
@@ -238,7 +238,23 @@ class Renderer:
         surface.set_clip(self.full)
         return surface
 
-    def _redraw(self, old, blocks):
+    def _append(self, base, marks, window):
+        if window:
+            # A cached crop is safe for a new dab only if every pickup it
+            # can make is already inside the crop. Never promote it to full.
+            marks = [op for op in marks if overlaps(window, op.bbox)]
+            w, h, _ = self.size
+            for op in marks:
+                x, y, r, b = op.bbox
+                visible = (max(0, x), max(0, y), min(w, r), min(h, b))
+                if op.frame or op.kind == "filter" or not self._covers(window, visible):
+                    return None
+        s = base.fork()
+        self._paint(s, marks)
+        self.stats["appends"] += 1
+        return s
+
+    def _redraw(self, old, blocks, *, window=None):
         if old is not None:
             before, base = old
             removed, added = _changed(before, blocks)
@@ -250,10 +266,7 @@ class Renderer:
                 and len(blocks) == len(before) + len(added)
                 and (not before or blocks[len(before) - 1] is before[-1])
             ):
-                s = base.fork()
-                self._paint(s, items(added))
-                self.stats["appends"] += 1
-                return s
+                return self._append(base, items(added), window)
             # A generation can hold 100k marks. Its container identity changes even for
             # one edited point, so trim the unchanged operation prefix and suffix too.
             old_pages, new_pages = _changed(tuple(pages(removed)), tuple(pages(added)))
@@ -270,10 +283,9 @@ class Renderer:
                 and len(new_ops) > len(old_ops)
                 and all(a is b for a, b in zip(old_ops, new_ops))
             ):
-                s = base.fork()
-                self._paint(s, new_ops[len(old_ops) :])
-                self.stats["appends"] += 1
-                return s
+                return self._append(base, new_ops[len(old_ops) :], window)
+            if window:
+                return None
             # Loading a modified page reconstructs even its unchanged marks. A
             # bounded value comparison recovers the exact local damage region.
             compare = (
@@ -469,11 +481,16 @@ class Renderer:
                 ready.close()
 
     def _wet_window(self, blocks, window, *, moved):
-        # A wet stroke can pick up pigment anywhere along its path before
-        # reaching the requested pixels. Walk backwards: only earlier paint
-        # inside the growing dependency rectangle can influence those pixels.
-        # Each stored stroke bound includes the pickup footprint and scatter.
+        # Resolve actual pickup pixels for small windows on dense layers.
+        # Keep the conservative rectangle for large canvases and short lists.
         # Filters and legacy paper transforms require the full source context.
+        surface = Surface(*self.size)
+        w, h, _ = self.size
+        l, t, r, b = window
+        trace = None
+        if w * h <= 16_777_216 and (r - l) * (b - t) * 4 < w * h and sum(map(len, blocks)) >= 128:
+            trace = WetWindow(surface, window)
+        brush = None
         area = window
         needed = []
         selected = total = 0
@@ -487,11 +504,20 @@ class Renderer:
                     total += cost
                     if not overlaps(area, op.bbox):
                         continue
+                    if op.reads_neighbors:
+                        if trace is not None:
+                            if brush is not op.brush:
+                                brush = op.brush
+                                trace.set_brush(brush.settings(), brush.tip, brush.texture)
+                            region = trace.trace(surface, op.data)
+                            if region is None:
+                                continue
+                            area = region
+                        else:
+                            x, y, r, b = union((area, op.bbox))
+                            area = max(0, x), max(0, y), min(w, r), min(h, b)
                     needed.append(op)
                     selected += cost
-                    if op.reads_neighbors:
-                        x, y, r, b = union((area, op.bbox))
-                        area = max(0, x), max(0, y), min(self.size[0], r), min(self.size[1], b)
         # Dense wet underpainting can cover most of the layer even for a tiny
         # detail. If most of the work is already needed, render the real full
         # layer once so further inspections can move without replaying it.
@@ -501,11 +527,12 @@ class Renderer:
             and self._layer_capacity() >= 2
         ):
             return None
-        surface = Surface(*self.size)
         self.stats["windows"] += 1
         if not needed:
             return surface
         surface.set_clip(area)
+        if trace is not None and area != window:
+            trace.apply(surface)
         self._paint(surface, reversed(needed))
         return surface.window_tiles(window)
 
@@ -554,20 +581,19 @@ class Renderer:
             and box[3] >= window[3]
         )
 
+    def _window_capacity(self):
+        available = self.budget - self.cached_bytes
+        return int(available // (self._index_bytes + self._slots * self._tile_bytes))
+
     def _warm_window(self, state, window, roots):
         """Prepare independent wet layers for a small edit or observation."""
-        w, h, tile = self.size
+        w, h, _ = self.size
         l, t, r, b = window
         if not self.parallel or (r - l) * (b - t) * 4 >= w * h:
             return
-        available = self.budget - self.cached_bytes
-        slots = available // (self._index_bytes + self._slots * self._tile_bytes)
+        slots = self._window_capacity()
         if slots <= 0:
             return
-        # A few pixels of movement should not replay thousands of wet paths.
-        # Bound padding by the query itself so an eyedropper stays inexpensive.
-        pad = min(tile, 64, max(r - l, b - t))
-        region = (max(0, l - pad), max(0, t - pad), min(w, r + pad), min(h, b + pad))
         jobs = []
         for key in roots:
             node = state.nodes[key]
@@ -593,7 +619,7 @@ class Renderer:
             return
         if len(jobs) == 1:
             node = jobs[0][0]
-            return {node.id: self.layer(node, region).window_tiles(window)}
+            return {node.id: self.layer(node, window)}
 
         from concurrent.futures import ThreadPoolExecutor
 
@@ -604,7 +630,7 @@ class Renderer:
             worker.check = self.check
             if prior:
                 worker.cache[node.id, "window"] = prior
-            visible = worker.layer(node, region).window_tiles(window)
+            visible = worker.layer(node, window)
             return node.id, visible, worker.cache, worker.stats
 
         # Even a promotion to full paint in every worker fits the unspent
@@ -634,6 +660,11 @@ class Renderer:
                 if len(blocks) != len(previous) or not all(
                     a.pages == b.pages for a, b in zip(blocks, previous, strict=True)
                 ):
+                    if self._covers(box, window):
+                        extended = self._redraw((previous, pixels), blocks, window=box)
+                        if extended is not None:
+                            self._retain(slot, (box, blocks), extended)
+                            return extended.window_tiles(window)
                     prior = None
                 elif self._covers(box, window):
                     self.cache[slot] = prior
@@ -642,13 +673,25 @@ class Renderer:
             if not any(page.reads_neighbors for page in pages(blocks)):
                 self.stats["windows"] += 1
                 return self._paint_region(Surface(*self.size), blocks, window)
-            wet = self._wet_window(blocks, window, moved=prior is not None)
+            # Give sequential layers the same small margin as worker layers.
+            # A few pixels of motion must not force a second wet replay simply
+            # because there were fewer free worker slots than visible layers.
+            w, h, tile = self.size
+            l, t, r, b = window
+            region = window
+            if self.budget and node.count >= 128 and (r - l) * (b - t) * 4 < w * h:
+                # Keep a larger neighbourhood when there is room for concurrent
+                # full layers. Under pressure prioritise the requested detail.
+                margin = 64 if self._window_capacity() >= 2 else 24
+                pad = min(tile, margin, max(r - l, b - t))
+                region = (max(0, l - pad), max(0, t - pad), min(w, r + pad), min(h, b + pad))
+            wet = self._wet_window(blocks, region, moved=prior is not None)
             if wet is not None:
                 if wet.tile_count():
-                    self._retain(slot, (window, blocks), wet)
+                    self._retain(slot, (region, blocks), wet)
                 elif prior:
                     self.cache[slot] = prior
-                return wet
+                return wet if region == window else wet.window_tiles(window)
         s = self._redraw(self.cache.pop(node.id, None), blocks)
         self._retain(node.id, blocks, s)
         return s.window_tiles(window) if window is not None else s

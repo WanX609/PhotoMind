@@ -3,6 +3,8 @@ use crate::color::{blend, decode, lerp, scale, Mode, Pixel, CLEAR};
 use crate::surface::{Rect, Surface};
 use serde::Deserialize;
 
+pub(crate) mod demand;
+
 #[derive(Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum Shape {
@@ -253,10 +255,8 @@ struct Stroke<'a> {
     rgb: Pixel,
     opacity: f32,
     seed: u32,
-    size: f32,
     length: f32,
     carried: Pixel,
-    count: u32,
     fibers: Option<Fibers>,
     // Per-stroke coverage is distinct from the opacity of the entire stroke.
     coverage: Coverage,
@@ -301,208 +301,198 @@ impl Stroke<'_> {
         }
     }
 
-    fn dab(&mut self, s: &mut Surface, p: Point, heading: f32, speed: f32, travel: f32) -> f32 {
+    fn stamp(&mut self, s: &mut Surface, tip: Imprint) {
         let b = self.brush;
-        let pressure = p[2].powf(b.pressure_gamma);
-        let mut diam =
-            self.size * (1. - b.pressure_size * (1. - pressure)) * (1. - b.velocity * speed);
-        if b.taper > 0. && self.length > 0. {
-            let t = travel.min(self.length - travel).max(0.) / (self.length * b.taper);
-            diam *= t.min(1.).sqrt();
-        }
-        let base = self.seed.wrapping_add(self.count.wrapping_mul(37));
-        let spacing = if b.shape == Shape::Fiber {
-            b.spacing * (0.72 + 0.56 * random(base.wrapping_add(173)))
-        } else {
-            b.spacing
-        };
-        let step = (diam * spacing).max(0.35);
-        self.count += 1;
-        if diam < 0.01 || pressure <= 0. || self.opacity == 0. {
-            return step;
-        }
-        let inclination = p[4].hypot(p[5]).min(1.) * b.tilt;
-        let mut angle = b.angle.to_radians() + p[6].to_radians();
-        if b.follow {
-            angle += heading;
-        }
-        if inclination > 0. {
-            angle += p[5].atan2(p[4]) * inclination;
-        }
-        let flow = b.flow
-            * (1. - b.pressure_flow * (1. - pressure))
-            * (1. - b.depletion * travel / self.length.max(1.));
-        for k in 0..b.tips {
-            let id = base.wrapping_add(5 * k);
-            let r = diam * 0.5 * (1. - b.jitter * random(id));
-            let spread = b.scatter * diam;
-            let cx = p[0] + spread * (2. * random(id.wrapping_add(1)) - 1.);
-            let cy = p[1] + spread * (2. * random(id.wrapping_add(2)) - 1.);
-            let (sin, cos) = (angle + b.jitter * (random(id.wrapping_add(3)) - 0.5) * 2.).sin_cos();
-            let half_x = r.max(0.35);
-            let half_y = (half_x * b.aspect * (1. - 0.8 * inclination)).max(0.35);
-            let ex = cos.abs() * half_x + sin.abs() * half_y + 1.;
-            let ey = sin.abs() * half_x + cos.abs() * half_y + 1.;
-            let bounds = (
-                (cx - ex) as usize,
-                (cy - ey) as usize,
-                (cx + ex).ceil() as usize,
-                (cy + ey).ceil() as usize,
-            );
-            let mut pigment = self.rgb;
-            if b.wet > 0. {
-                // Read the whole neighbourhood before writing any tile of this imprint.
-                let mut picked = CLEAR;
-                for j in -1..=1 {
-                    for i in -1..=1 {
-                        let x = cx + half_x * i as f32 * 0.4;
-                        let y = cy + half_y * j as f32 * 0.4;
-                        if x >= 0. && y >= 0. && x < s.w as f32 && y < s.h as f32 {
-                            let q = s.pixel(x as usize, y as usize);
-                            for c in 0..4 {
-                                picked[c] += q[c] / 9.;
-                            }
-                        }
-                    }
-                }
-                if self.count == 1 && k == 0 {
-                    self.carried = picked;
-                }
-                let a = self.carried[3];
-                if b.wet == 1. {
-                    // Smearing a transparent edge must not create opaque paint from a
-                    // vanishingly small residual color.
-                    pigment = self.carried;
-                } else if a > 1e-6 {
-                    let picked = scale(self.carried, 1. / a);
-                    pigment = lerp(self.rgb, picked, b.wet);
-                    // Bias wet mixing toward darker component colors. The difference
-                    // between linear light and squared root-space mixing is w(1-w)(a-b)^2.
-                    if b.pigment > 0. {
-                        for j in 0..3 {
-                            let diff = self.rgb[j].sqrt() - picked[j].max(0.).sqrt();
-                            pigment[j] = (pigment[j]
-                                - b.pigment * b.wet * (1. - b.wet) * diff * diff)
-                                .max(0.);
-                        }
-                    }
-                }
-                self.carried = lerp(self.carried, picked, b.pickup);
-            }
-            if b.variation > 0. {
-                let f = 1. + (random(id.wrapping_add(4)) - 0.5) * b.variation;
-                for c in &mut pigment[0..3] {
-                    *c = (*c * f).min(1.);
-                }
-            }
-            let pixel_edge = (0.5 / half_y).min(1.);
-            let fibers = self.fibers.as_ref();
-            let resolved = fibers.map_or(0., |f| (2. * half_y / f.count).min(1.));
-            let grain = b.grain;
-            let coverage = &mut self.coverage;
-            let alpha = if b.pooling > 0. && b.wet != 1. {
-                self.opacity * (1. - 0.5 * b.pooling)
-            } else {
-                self.opacity
-            };
-            s.visit(bounds, |x, y, row| {
-                let dy = y as f32 + 0.5 - cy;
-                for (j, pix) in row.iter_mut().enumerate() {
-                    let dx = (x + j) as f32 + 0.5 - cx;
-                    let u = (cos * dx + sin * dy) / half_x;
-                    let v = (cos * dy - sin * dx) / half_y;
-                    let d = match b.shape {
-                        Shape::Flat | Shape::Tip => u.abs().max(v.abs()),
-                        _ => (u * u + v * v).sqrt(),
-                    };
-                    if d > 1. + pixel_edge {
-                        continue;
-                    }
-                    // Modulate the fringe inside the recorded footprint, so the
-                    // bounds used by replay and partial redraw remain conservative.
-                    let d = if b.wicking > 0. && d > 0.46 {
-                        let paper = 0.58 * paper_field(x + j, y, 11)
-                            + 0.32 * paper_field(x + j, y, 4)
-                            + 0.10 * paper_noise(x + j, y);
-                        d + (d - 0.46) * b.wicking * (paper * 0.74 - 0.19)
-                    } else {
-                        d
-                    };
-                    let mut ridge = 0.;
-                    let mut strength =
-                        ((1. + pixel_edge - d) / (1. - b.hardness + 2. * pixel_edge)).clamp(0., 1.);
-                    if b.shape == Shape::Tip {
-                        if d >= 1. {
-                            continue;
-                        }
-                        let tx =
-                            (((u + 1.) * 0.5 * b.tip_width as f32) as usize).min(b.tip_width - 1);
-                        let ty =
-                            (((v + 1.) * 0.5 * b.tip_height as f32) as usize).min(b.tip_height - 1);
-                        strength *= self.tip[ty * b.tip_width + tx] as f32 / 255.;
-                    }
-                    if b.shape == Shape::Bristle {
-                        let strand = ((v + 1.) * 0.5 * b.bristles as f32) as i32 as u32;
-                        let load = random(self.seed ^ strand.wrapping_mul(7919));
-                        strength *= (load * 1.6 - 0.28).clamp(0., 1.);
-                    } else if let Some(profile) = fibers {
-                        let at = (v + 1.) * 0.5 * profile.count;
-                        let fine = profile.load(at, 0);
-                        let coarse = profile.load(at * 0.31, 1);
-                        let load = (1.56 * fine + 0.48 * coarse - 0.46).clamp(0.04, 1.);
-                        strength *= 0.56 + resolved * (load - 0.56);
-                        if b.relief > 0. && b.wet < 1. {
-                            // A slope across a continuous bundle catches light from
-                            // upper left. Project it onto the brush normal, keeping
-                            // highlights fixed to canvas space on a turning stroke.
-                            let slope = profile.load(at + 0.28, 0) - profile.load(at - 0.28, 0);
-                            let light = 0.82 * cos - 0.57 * sin;
-                            let amount = b.relief
-                                * resolved
-                                * (half_y / 6.).min(1.)
-                                * (1. - b.depletion * travel / self.length.max(1.));
-                            ridge = (2.5 * slope * light).clamp(-1., 1.) * amount;
-                        }
-                    }
-                    let mut alpha = alpha;
-                    if !self.texture.is_empty() || b.shape == Shape::Fiber {
-                        alpha *= acceptance(b, self.texture, x + j, y);
-                        if alpha <= 0. {
-                            continue;
-                        }
-                    } else if grain > 0. {
-                        strength *= 1. - grain * paper_noise(x + j, y);
-                    }
-                    let mut a = (strength * flow * r.min(0.5) * 2.).clamp(0., 1.);
-                    if a <= 0. {
-                        continue;
-                    }
-                    if alpha < 1. {
-                        let entry = coverage.at(x + j - self.origin.0, y - self.origin.1);
-                        let old = *entry;
-                        *entry = old + (1. - old) * a;
-                        a = (*entry - old) * alpha / (1. - old * alpha).max(1e-7);
-                    }
-                    let mut paint = if let Some(other) = self.secondary {
-                        let side = ((v + 1.) * 0.5).clamp(0., 1.);
-                        lerp(pigment, other, side * (1. - b.wet))
-                    } else {
-                        pigment
-                    };
-                    if ridge != 0. {
-                        for channel in &mut paint[..3] {
-                            *channel = if ridge > 0. {
-                                *channel + (1. - *channel) * 0.37 * ridge * ridge
-                            } else {
-                                *channel * (1. + 0.50 * ridge)
-                            };
-                        }
-                    }
-                    *pix = blend(*pix, scale(paint, a), b.mode, self.lock);
+        let Imprint {
+            bounds,
+            cos,
+            sin,
+            half_y,
+            r,
+            id,
+            flow,
+            travel,
+            ..
+        } = tip;
+        let mut pigment = self.rgb;
+        if b.wet > 0. {
+            // Read the whole neighbourhood before writing any tile of this imprint.
+            let mut picked = CLEAR;
+            tip.samples(s.w, s.h, |x, y| {
+                let q = s.pixel(x, y);
+                for c in 0..4 {
+                    picked[c] += q[c] / 9.;
                 }
             });
+            if tip.first {
+                self.carried = picked;
+            }
+            let a = self.carried[3];
+            if b.wet == 1. {
+                // Smearing a transparent edge must not create opaque paint from a
+                // vanishingly small residual color.
+                pigment = self.carried;
+            } else if a > 1e-6 {
+                let picked = scale(self.carried, 1. / a);
+                pigment = lerp(self.rgb, picked, b.wet);
+                // Bias wet mixing toward darker component colors. The difference
+                // between linear light and squared root-space mixing is w(1-w)(a-b)^2.
+                if b.pigment > 0. {
+                    for j in 0..3 {
+                        let diff = self.rgb[j].sqrt() - picked[j].max(0.).sqrt();
+                        pigment[j] =
+                            (pigment[j] - b.pigment * b.wet * (1. - b.wet) * diff * diff).max(0.);
+                    }
+                }
+            }
+            self.carried = lerp(self.carried, picked, b.pickup);
         }
-        step
+        if b.variation > 0. {
+            let f = 1. + (random(id.wrapping_add(4)) - 0.5) * b.variation;
+            for c in &mut pigment[0..3] {
+                *c = (*c * f).min(1.);
+            }
+        }
+        let pixel_edge = (0.5 / half_y).min(1.);
+        let fibers = self.fibers.as_ref();
+        let resolved = fibers.map_or(0., |f| (2. * half_y / f.count).min(1.));
+        let grain = b.grain;
+        let coverage = &mut self.coverage;
+        let alpha = if b.pooling > 0. && b.wet != 1. {
+            self.opacity * (1. - 0.5 * b.pooling)
+        } else {
+            self.opacity
+        };
+        s.imprint(bounds, |x, y, row| {
+            for (j, pix) in row.iter_mut().enumerate() {
+                let (u, v, d) = tip.distance(x + j, y, &b.shape);
+                if d > 1. + pixel_edge {
+                    continue;
+                }
+                // Modulate the fringe inside the recorded footprint, so the
+                // bounds used by replay and partial redraw remain conservative.
+                let d = if b.wicking > 0. && d > 0.46 {
+                    let paper = 0.58 * paper_field(x + j, y, 11)
+                        + 0.32 * paper_field(x + j, y, 4)
+                        + 0.10 * paper_noise(x + j, y);
+                    d + (d - 0.46) * b.wicking * (paper * 0.74 - 0.19)
+                } else {
+                    d
+                };
+                let mut ridge = 0.;
+                let mut strength =
+                    ((1. + pixel_edge - d) / (1. - b.hardness + 2. * pixel_edge)).clamp(0., 1.);
+                if b.shape == Shape::Tip {
+                    if d >= 1. {
+                        continue;
+                    }
+                    let tx = (((u + 1.) * 0.5 * b.tip_width as f32) as usize).min(b.tip_width - 1);
+                    let ty =
+                        (((v + 1.) * 0.5 * b.tip_height as f32) as usize).min(b.tip_height - 1);
+                    strength *= self.tip[ty * b.tip_width + tx] as f32 / 255.;
+                }
+                if b.shape == Shape::Bristle {
+                    let strand = ((v + 1.) * 0.5 * b.bristles as f32) as i32 as u32;
+                    let load = random(self.seed ^ strand.wrapping_mul(7919));
+                    strength *= (load * 1.6 - 0.28).clamp(0., 1.);
+                } else if let Some(profile) = fibers {
+                    let at = (v + 1.) * 0.5 * profile.count;
+                    let fine = profile.load(at, 0);
+                    let coarse = profile.load(at * 0.31, 1);
+                    let load = (1.56 * fine + 0.48 * coarse - 0.46).clamp(0.04, 1.);
+                    strength *= 0.56 + resolved * (load - 0.56);
+                    if b.relief > 0. && b.wet < 1. {
+                        // A slope across a continuous bundle catches light from
+                        // upper left. Project it onto the brush normal, keeping
+                        // highlights fixed to canvas space on a turning stroke.
+                        let slope = profile.load(at + 0.28, 0) - profile.load(at - 0.28, 0);
+                        let light = 0.82 * cos - 0.57 * sin;
+                        let amount = b.relief
+                            * resolved
+                            * (half_y / 6.).min(1.)
+                            * (1. - b.depletion * travel / self.length.max(1.));
+                        ridge = (2.5 * slope * light).clamp(-1., 1.) * amount;
+                    }
+                }
+                let mut alpha = alpha;
+                if !self.texture.is_empty() || b.shape == Shape::Fiber {
+                    alpha *= acceptance(b, self.texture, x + j, y);
+                    if alpha <= 0. {
+                        continue;
+                    }
+                } else if grain > 0. {
+                    strength *= 1. - grain * paper_noise(x + j, y);
+                }
+                let mut a = (strength * flow * r.min(0.5) * 2.).clamp(0., 1.);
+                if a <= 0. {
+                    continue;
+                }
+                if alpha < 1. {
+                    let entry = coverage.at(x + j - self.origin.0, y - self.origin.1);
+                    let old = *entry;
+                    *entry = old + (1. - old) * a;
+                    a = (*entry - old) * alpha / (1. - old * alpha).max(1e-7);
+                }
+                let mut paint = if let Some(other) = self.secondary {
+                    let side = ((v + 1.) * 0.5).clamp(0., 1.);
+                    lerp(pigment, other, side * (1. - b.wet))
+                } else {
+                    pigment
+                };
+                if ridge != 0. {
+                    for channel in &mut paint[..3] {
+                        *channel = if ridge > 0. {
+                            *channel + (1. - *channel) * 0.37 * ridge * ridge
+                        } else {
+                            *channel * (1. + 0.50 * ridge)
+                        };
+                    }
+                }
+                *pix = blend(*pix, scale(paint, a), b.mode, self.lock);
+            }
+        });
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Imprint {
+    bounds: Rect,
+    cx: f32,
+    cy: f32,
+    half_x: f32,
+    half_y: f32,
+    sin: f32,
+    cos: f32,
+    r: f32,
+    id: u32,
+    flow: f32,
+    travel: f32,
+    first: bool,
+}
+
+impl Imprint {
+    #[inline]
+    fn distance(&self, x: usize, y: usize, shape: &Shape) -> (f32, f32, f32) {
+        let dx = x as f32 + 0.5 - self.cx;
+        let dy = y as f32 + 0.5 - self.cy;
+        let u = (self.cos * dx + self.sin * dy) / self.half_x;
+        let v = (self.cos * dy - self.sin * dx) / self.half_y;
+        let d = match shape {
+            Shape::Flat | Shape::Tip => u.abs().max(v.abs()),
+            _ => (u * u + v * v).sqrt(),
+        };
+        (u, v, d)
+    }
+    fn samples(&self, w: usize, h: usize, mut visit: impl FnMut(usize, usize)) {
+        for j in -1..=1 {
+            for i in -1..=1 {
+                let x = self.cx + self.half_x * i as f32 * 0.4;
+                let y = self.cy + self.half_y * j as f32 * 0.4;
+                if x >= 0. && y >= 0. && x < w as f32 && y < h as f32 {
+                    visit(x as usize, y as usize)
+                }
+            }
+        }
     }
 }
 
@@ -520,6 +510,113 @@ struct Path<'a> {
 }
 
 impl<'a> Path<'a> {
+    // Replay and backwards dependency analysis must agree on spacing, pressure,
+    // scatter, multiple tips, and the exact same floating-point sample locations.
+    fn imprints(&self, b: &Brush, mut emit: impl FnMut(Imprint)) -> usize {
+        let data = self.data;
+        let first = point(data);
+        let n = data.len() / POINT_BYTES;
+        let mut count = 0u32;
+        let mut dab = |p: Point, heading: f32, speed: f32, travel: f32| {
+            let pressure = p[2].powf(b.pressure_gamma);
+            let mut diam =
+                self.size * (1. - b.pressure_size * (1. - pressure)) * (1. - b.velocity * speed);
+            if b.taper > 0. && self.length > 0. {
+                let t = travel.min(self.length - travel).max(0.) / (self.length * b.taper);
+                diam *= t.min(1.).sqrt();
+            }
+            let base = self.seed.wrapping_add(count.wrapping_mul(37));
+            let spacing = if b.shape == Shape::Fiber {
+                b.spacing * (0.72 + 0.56 * random(base.wrapping_add(173)))
+            } else {
+                b.spacing
+            };
+            let step = (diam * spacing).max(0.35);
+            count += 1;
+            if diam < 0.01 || pressure <= 0. || self.opacity == 0. {
+                return step;
+            }
+            let inclination = p[4].hypot(p[5]).min(1.) * b.tilt;
+            let mut angle = b.angle.to_radians() + p[6].to_radians();
+            if b.follow {
+                angle += heading;
+            }
+            if inclination > 0. {
+                angle += p[5].atan2(p[4]) * inclination;
+            }
+            let flow = b.flow
+                * (1. - b.pressure_flow * (1. - pressure))
+                * (1. - b.depletion * travel / self.length.max(1.));
+            for k in 0..b.tips {
+                let id = base.wrapping_add(5 * k);
+                let r = diam * 0.5 * (1. - b.jitter * random(id));
+                let spread = b.scatter * diam;
+                let cx = p[0] + spread * (2. * random(id.wrapping_add(1)) - 1.);
+                let cy = p[1] + spread * (2. * random(id.wrapping_add(2)) - 1.);
+                let (sin, cos) =
+                    (angle + b.jitter * (random(id.wrapping_add(3)) - 0.5) * 2.).sin_cos();
+                let half_x = r.max(0.35);
+                let half_y = (half_x * b.aspect * (1. - 0.8 * inclination)).max(0.35);
+                let ex = cos.abs() * half_x + sin.abs() * half_y + 1.;
+                let ey = sin.abs() * half_x + cos.abs() * half_y + 1.;
+                let bounds = (
+                    (cx - ex) as usize,
+                    (cy - ey) as usize,
+                    (cx + ex).ceil() as usize,
+                    (cy + ey).ceil() as usize,
+                );
+
+                emit(Imprint {
+                    bounds,
+                    cx,
+                    cy,
+                    half_x,
+                    half_y,
+                    sin,
+                    cos,
+                    r,
+                    id,
+                    flow,
+                    travel,
+                    first: count == 1 && k == 0,
+                });
+            }
+            step
+        };
+        let heading = |a: Point, b: Point| (b[1] - a[1]).atan2(b[0] - a[0]);
+        let speed = |a: Point, b: Point| {
+            let rate = distance(a, b) / (b[3] - a[3]).max(0.0001);
+            rate / (800. + rate)
+        };
+        let second = if n > 1 {
+            point(&data[POINT_BYTES..])
+        } else {
+            first
+        };
+        let mut step = dab(first, heading(first, second), speed(first, second), 0.);
+        let mut along = 0.;
+        let mut a = first;
+        for bytes in data.as_chunks::<POINT_BYTES>().0.iter().skip(1) {
+            let end = point(bytes);
+            let d = distance(a, end);
+            if d > 0. {
+                let angle = heading(a, end);
+                let v = speed(a, end);
+                while step <= d {
+                    let u = step / d;
+                    let mut p: Point = std::array::from_fn(|i| a[i] + (end[i] - a[i]) * u);
+                    p[2] = p[2].clamp(0., 1.);
+                    step += dab(p, angle, v, along + step);
+                }
+                step -= d;
+                along += d;
+            }
+            a = end;
+        }
+
+        count as usize
+    }
+
     fn read(buf: &mut &'a [u8], s: &Surface, b: &Brush) -> Result<Self, String> {
         if buf.len() < 16 {
             return Err("short stroke header".into());
@@ -619,20 +716,18 @@ impl Batch<'_> {
             selection,
         } = *self;
         let Path {
-            data,
             area,
             length,
             size,
             opacity,
             rgb,
             seed,
+            ..
         } = *path;
         let (x0, y0, x1, y1) = s.bounds(area);
         if x0 >= x1 || y0 >= y1 || opacity == 0. {
             return 0;
         }
-        let first = point(data);
-        let n = data.len() / POINT_BYTES;
         // A feathered mask is applied after EACH stroke, including wet pickup.
         // For small marks reuse a contiguous row-major buffer. Bound its
         // size for long diagonals by falling back to the sparse copy-on-write path.
@@ -654,10 +749,8 @@ impl Batch<'_> {
             rgb,
             opacity,
             seed,
-            size,
             length,
             carried: CLEAR,
-            count: 0,
             fibers: (b.shape == Shape::Fiber)
                 .then(|| Fibers::new(seed, (size * b.aspect * 0.67).clamp(1., b.bristles as f32))),
             coverage: if opacity < 1.
@@ -671,36 +764,7 @@ impl Batch<'_> {
             },
             origin: (x0, y0),
         };
-        let heading = |a: Point, b: Point| (b[1] - a[1]).atan2(b[0] - a[0]);
-        let speed = |a: Point, b: Point| {
-            let rate = distance(a, b) / (b[3] - a[3]).max(0.0001);
-            rate / (800. + rate)
-        };
-        let second = if n > 1 {
-            point(&data[POINT_BYTES..])
-        } else {
-            first
-        };
-        let mut step = stroke.dab(s, first, heading(first, second), speed(first, second), 0.);
-        let mut along = 0.;
-        let mut a = first;
-        for bytes in data.as_chunks::<POINT_BYTES>().0.iter().skip(1) {
-            let end = point(bytes);
-            let d = distance(a, end);
-            if d > 0. {
-                let angle = heading(a, end);
-                let v = speed(a, end);
-                while step <= d {
-                    let u = step / d;
-                    let mut p: Point = std::array::from_fn(|i| a[i] + (end[i] - a[i]) * u);
-                    p[2] = p[2].clamp(0., 1.);
-                    step += stroke.dab(s, p, angle, v, along + step);
-                }
-                step -= d;
-                along += d;
-            }
-            a = end;
-        }
+        let dabs = path.imprints(b, |tip| stroke.stamp(s, tip));
         stroke.settle(s);
         if let Some(mask) = selection {
             if let Some(prior) = before {
@@ -718,7 +782,7 @@ impl Batch<'_> {
                 });
             }
         }
-        stroke.count as usize
+        dabs
     }
 
     fn setup(&self, s: &Surface) -> Result<Option<Pixel>, String> {

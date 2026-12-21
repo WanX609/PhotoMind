@@ -9,6 +9,66 @@ from impasto import Canvas
 from impasto._native import Surface
 
 
+@pytest.mark.parametrize("parallel", [False, True])
+def test_exact_wet_pickups_across_sparse_windows_and_feathered_selections(parallel):
+    from impasto import Brush
+
+    # Tiny cache forces the window path even for long overlapping strokes.
+    doc = Canvas(513, 289, tile_size=32, parallel=parallel, cache_mb=1)
+    rng = np.random.default_rng(8105)
+    with doc.edit("Mixed wet primitives"):
+        doc.gradient((0, 0), (400, 100), "#ddbbaacd", "#14647865")
+        doc.strokes(rng.uniform((0, 0), doc.size, (110, 2, 2)), "#bf467a", 5)
+        tip = Brush.from_tip(rng.integers(0, 256, (13, 21), "u1"), wet=0.84)
+        for i, brush in enumerate(("wet_oil", "round", tip, "flat")):
+            with doc.selection(rng.integers(0, 256, doc.size[::-1], "u1")):
+                doc.strokes(
+                    rng.uniform((-20, -20), doc.size, (17, 3, 2)),
+                    "#3284c178",
+                    8 + i,
+                    brush=brush,
+                    seed=i,
+                    wet=0.8,
+                    taper=0.19,
+                    pickup=0.37,
+                    scatter=0.32,
+                    jitter=0.21,
+                    tips=2,
+                    follow=True,
+                    pooling=0.13,
+                )
+        # A long incoming path samples pixels well beyond any display window.
+        doc.stroke([(0, 4), (451, 222), (395, 207)], "teal", 35, brush="wet_oil")
+    full = doc.read(linear=True)
+    for x, y, r, b in (
+        (0, 0, 1, 11),
+        (63, 32, 129, 60),
+        (478, 268, 513, 289),
+        (383, 199, 430, 213),
+    ):
+        doc.clear_cache()
+        doc.render_stats(reset=True)
+        patch = doc.read((x, y, r, b), linear=True)
+        np.testing.assert_array_equal(patch, full[y:b, x:r])
+        assert doc.render_stats()["windows"] == 1
+
+
+def test_sequential_wet_layers_keep_the_same_margin_as_parallel_workers():
+    doc = Canvas(512, 320, parallel=False, tile_size=32, cache_mb=2)
+    rng = np.random.default_rng(191)
+    with doc.edit("Dense layered strokes"):
+        for index in range(3):
+            if index:
+                doc.layer(str(index))
+            doc.strokes(rng.uniform((50, 50), (180, 180), (132, 2, 2)), "teal", 5, brush="wet_oil")
+    doc.read((102, 87, 121, 113))
+    doc.render_stats(reset=True)
+    moved = doc.read((110, 87, 129, 113), linear=True)
+    assert doc.render_stats()["operations"] == 0
+    doc.clear_cache()
+    np.testing.assert_array_equal(moved, doc.read(linear=True)[87:113, 110:129])
+
+
 def test_window_shares_whole_tiles_and_keeps_writes_isolated():
     src = Surface(99, 81, 32)
     src.write((0, 0), (99, 81), bytes([201, 80, 11, 255]) * (99 * 81), True, False)

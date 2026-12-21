@@ -36,6 +36,8 @@ pub struct Surface {
     pub cols: usize,
     pub tiles: Vec<Tile>,
     pub clip: Rect,
+    // Temporary work mask for a wet crop only. Never part of a cached tile.
+    pub(crate) pickups: Option<Arc<[u64]>>,
 }
 
 impl Surface {
@@ -48,11 +50,13 @@ impl Surface {
             cols,
             tiles: vec![None; cols * h.div_ceil(side)],
             clip: (0, 0, w, h),
+            pickups: None,
         }
     }
     pub fn can_split_rows(&self) -> bool {
         // Each worker needs a sparse index, never a copy of the pixel buffers.
-        self.clip.1 / self.side < (self.clip.3 - 1) / self.side
+        self.pickups.is_none()
+            && self.clip.1 / self.side < (self.clip.3 - 1) / self.side
             && self.tiles.len() <= 65536
             && rayon::current_num_threads() > 1
     }
@@ -162,6 +166,35 @@ impl Surface {
     /// Yield a bounded set of rows inside a sparse tile. Used by brush dabs.
     pub fn visit(&mut self, rect: Rect, f: impl FnMut(usize, usize, &mut [Pixel])) {
         self.rows::<true>(rect, f);
+    }
+    /// Evaluate brush fibres only in requested pixels and in the sparse
+    /// footprint needed for subsequent pickups. Keep original coordinates.
+    pub(crate) fn imprint(
+        &mut self,
+        rect: Rect,
+        mut paint: impl FnMut(usize, usize, &mut [Pixel]),
+    ) {
+        let Some(bits) = self.pickups.take() else {
+            return self.visit(rect, paint);
+        };
+        let stride = self.w.div_ceil(64);
+        self.visit(rect, |left, y, row| {
+            let right = left + row.len();
+            for i in left / 64..right.div_ceil(64) {
+                let mut word = bits[y * stride + i] & crate::brush::demand::mask(i, left, right);
+                while word != 0 {
+                    let start = word.trailing_zeros();
+                    let length = (word >> start).trailing_ones();
+                    let x = i * 64 + start as usize;
+                    paint(x, y, &mut row[x - left..x - left + length as usize]);
+                    if start + length == 64 {
+                        break;
+                    }
+                    word &= u64::MAX << (start + length);
+                }
+            }
+        });
+        self.pickups = Some(bits);
     }
     // During a stroke every painted tile has become unique. Finishing passes
     // can skip absent or still shared tiles even inside the stroke's bounds.
