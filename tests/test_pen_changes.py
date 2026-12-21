@@ -52,6 +52,40 @@ def test_wet_stroke_after_preview_only_reopen_reuses_raw_crop_and_updates_thumbn
     np.testing.assert_array_equal(patch, doc.read(linear=True)[44:70, 38:64])
 
 
+def test_force_sync_reuses_only_valid_icons_after_adoption():
+    doc = Canvas(218, 134)
+    doc.strokes([[(2, i), (200, i)] for i in range(129)], "#bfe94c", 4)
+    layer = doc.active
+    session = Session(doc)
+    initial = session.display()
+    draft = doc.draft()
+    with draft.edit():
+        draft.layer("returned")
+        draft.fill("red")
+    doc.accept(draft)
+    session.mark_thumbnails({"layers": []})
+    doc.clear_cache()
+    doc.render_stats(reset=True)
+    result = session.display(force=True, paint=False)
+    assert result["layers"][0]["thumb"] == initial["layers"][0]["thumb"]
+    assert doc.render_stats()["operations"] == 1  # only the new layer
+
+    def check():
+        synced = session.display(force=True, paint=False)
+        icon = _decode(synced["layers"][0]["thumb"])
+        expected = _thumbnail(doc, layer)
+        assert icon.size == expected.size and icon.tobytes() == expected.tobytes()
+
+    doc.configure(layer, opacity=0.24)
+    check()
+    doc.configure(layer, mask=np.tile(np.arange(218, dtype=np.uint8), (134, 1)))
+    check()
+    doc.resize(324, 134, mode="canvas", anchor="top-left")
+    check()
+    doc.undo()
+    check()
+
+
 def draw(s, layer, i):
     args = {"size": 11 + i % 7, "path": [(i * 17 % 123, 42), (54, 63 + i % 6)], "seed": i}
     kind = "erase" if i % 3 == 2 else "stroke"

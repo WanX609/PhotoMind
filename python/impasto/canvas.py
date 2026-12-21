@@ -813,6 +813,13 @@ class Canvas(Drawing):
             if replace is None:
                 self._runs.extend(change.runs)
                 self._timing.extend(change.timing)
+        if (
+            replace is None
+            and candidate._history[base].state is self._history[base].state
+            and change.state is candidate._state
+            and self._state is adopted
+        ):
+            self._renderer.reuse(candidate._renderer, change.state, adopted)
         return self.version
 
     def save(self, path=None, *, name=None, agent=None, feedback=None, since=None, size=384):
@@ -872,9 +879,7 @@ class Canvas(Drawing):
         copy._redo = self._redo.copy()
         copy._requests = self._requests.copy()
         copy._version_names = self._version_names.copy()
-        # Renderer copies tiles on first write and never mutates a cache entry in place.
-        copy._renderer.cache = renderer.cache.copy()
-        copy._renderer.composite = renderer.composite
+        copy._renderer.reuse(renderer, self._state, self._state)
         return copy
 
     def fork(self, revision=None):

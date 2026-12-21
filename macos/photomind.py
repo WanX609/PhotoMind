@@ -82,11 +82,11 @@ class Document:
                 from impasto.layered import prepare, summary
 
                 stamp = self.stamp(path)
-                proposal = prepare(c, path, base=req["base"])
+                trial = c.draft()
+                proposal = prepare(trial, path, base=req["base"], compose=True)
                 report = summary(proposal.report)
                 if not report["changed"]:
                     return {"warnings": ["Layers already match this project", *report["warnings"]]}
-                trial = c.draft()
                 proposal.apply(trial)
                 ticket = secrets.token_hex(12)
                 if self.stamp(path) != stamp:

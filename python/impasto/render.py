@@ -131,6 +131,17 @@ class Renderer:
         self.cache.clear()
         self.composite = None
 
+    def reuse(self, other, source, target):
+        """Share copy-on-write tiles for a draft or its exact adopted clone."""
+        if self.size != other.size or self.budget != other.budget:
+            return
+        self.cache = other.cache.copy()
+        self.composite = other.composite
+        if self.composite is not None and self.composite[0] is source:
+            # Accepted revisions own a cloned State. The visual content is
+            # identical but the compositor keys committed frames by identity.
+            self.composite = target, self.composite[1]
+
     @property
     def cached_bytes(self):
         cost = sum(self._surface_bytes(s) for _, s in self.cache.values())
@@ -333,16 +344,18 @@ class Renderer:
             visible = (state.nodes[k] for k in state.roots if state.nodes[k].visible)
             return self.warm_layers(visible, compose=state, resume=resume)
 
-    def warm_layers(self, nodes, *, record=None, compose=None, visit=None, resume=False):
+    def warm_layers(
+        self, nodes, *, record=None, compose=None, visit=None, resume=False, resolve=None
+    ):
         """Prepare cold layers in bounded batches. With a stack, consume them in
         bottom-to-top traversal order, including thumbnails of hidden layers.
-        The caller passes the same traversal as Document.layers().
+        The caller passes the same traversal as Document.layers(). A detached
+        review may resolve a source layer to a different set of blocks before
+        the compositor consumes it. Keep callbacks and cache writes on the owner.
         """
-        if (
-            not self.parallel
-            or (self.cache and not resume)
-            or (self.composite is not None and (compose is not None or not resume or not visit))
-        ):
+        if not self.parallel or (not resume and (self.cache or self.composite is not None)):
+            return
+        if self.composite is not None and not resolve and (compose is not None or not visit):
             return
         capacity = self._layer_capacity()
         if capacity < 2 and record is None and compose is None:
@@ -361,6 +374,12 @@ class Renderer:
         workers = min(4, os.cpu_count() or 1, max(1, capacity), len(layers))
         if workers < 2 and record is None and compose is None:
             return
+
+        if resolve:
+            # A matching layer can become entirely empty, or the reverse.
+            # The order of source surfaces must not depend on the edited pixels.
+            prepared_ids = {n.id for n in layers}
+            self.composite = None
 
         reservations = {}
 
@@ -443,6 +462,14 @@ class Renderer:
                         pending[following.id] = submit(following)
                     held = sum(reserve(k, job) for k, job in pending.items())
                     self.budget = max(0, budget - held)
+                    if resolve:
+                        # Reuse unchanged tiles and append a local patch to
+                        # the worker's surface while it is still resident.
+                        layer = resolve(layer, raw)
+                        next_blocks = tuple(layer.blocks)
+                        if next_blocks != blocks:
+                            raw = self._redraw((blocks, raw), next_blocks)
+                            blocks = next_blocks
                     # Traversal order is unrelated to future edits. Keep the most
                     # expensive paint until the first real access takes over LRU.
                     self.cache[key] = (blocks, raw)
@@ -464,7 +491,7 @@ class Renderer:
             ready = consume(pool)
 
             def take(node):
-                if not node.blocks:
+                if not node.blocks and (not resolve or node.id not in prepared_ids):
                     return Surface(*self.size)
                 for key, raw in ready:
                     if key == node.id:

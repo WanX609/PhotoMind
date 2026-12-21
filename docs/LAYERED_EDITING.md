@@ -89,4 +89,18 @@ Krita 5.2.14 opened and resaved an ORA and two RGB PSDs containing the same nest
 
 Run `python -m pytest tests/test_layered.py tests/test_exports.py tests/test_mcp.py` for portable checks. On Windows with Photoshop and the development dependencies, `python -m benchmarks.linear_delivery SOURCE.photomind NEW_DIRECTORY` also exercises an actual editor opacity edit, reimport, undo, reopening and continued painting on copies. Use an opaque painting with a visible unlocked top layer.
 
+## Measuring review latency
+
+The Windows engine now compares layers in the returned stack order and hands verified tiles directly to the compositor. Accepting a direct draft reuses its rendered frame. An explicit UI refresh can also reuse unchanged layer thumbnails. Neither cache is written into the painting.
+
+| Painting | Review before → after, median of 3 | Full refresh after acceptance, single check |
+| --- | ---: | ---: |
+| Moss Ruins | 26.99 → 7.03 s | 23,479 → 9 ms |
+| Spring Lake | 7.76 → 2.74 s | 15,668 → 9 ms |
+| Vespers in the Mist | 2.00 → 2.12 s | 102 → 7 ms |
+
+The smaller painting did not benefit at review time. Each timed run used a fresh engine process with eight Rayon threads. Review starts after opening the master and ends with the proposed full image in the worker. The separate refresh check forces a complete sync, including all thumbnails, which ordinary acceptance does not require. It ran once per build and painting. Timings exclude WebView transfer, file pickers, disk save and application startup. The accepted frame matched the preview byte for byte. All output hashes matched [the baseline](https://github.com/WanX609/PhotoMind/commit/55259682db3e2297fe3abd7c04b9cd5b76bc6e89).
+
+See the [measurements](layer-review.json). To check an edited copy, run `python -m benchmarks.layer_review ORIGINAL.photomind RETURNED.psd --proof PROOF.png` with a PNG from the same external save. The check runs in memory and leaves both inputs unchanged.
+
 File layout follows the [Photoshop specification](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/) and the [OpenRaster layer stack specification](https://www.openraster.org/baseline/layer-stack-spec.html). The colour component modes use the [W3C compositing equations](https://www.w3.org/TR/compositing-1/#blendingnonseparable).

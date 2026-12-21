@@ -139,6 +139,72 @@ def test_sparse_retouch_handles_erasure_reordering_rename_and_stale_base(tmp_pat
     assert c.sample(80, 46) == (255, 255, 0, 255)
 
 
+@pytest.mark.parametrize("ext", ["psd", "ora"])
+@pytest.mark.parametrize("parallel", [True, False])
+def test_receive_and_compose_in_one_pass_across_reordered_groups(tmp_path, ext, parallel):
+    # Only two full layers fit. Verify that the compositor really consumes
+    # the compared source instead of regenerating the stack after eviction.
+    c = Canvas(128, 128, cache_mb=0.55, parallel=parallel)
+    with c.edit():
+        c.fill("#cfbd84")
+        group = c.group("Fog", opacity=0.6)
+        c.layer("Mist", parent=group)
+        c.fill("#dab04b")
+        c.configure(mask=np.tile(np.arange(128, dtype=np.uint8), (128, 1)))
+        c.layer("Erase me")
+        gone = c.fill("navy")
+        c.layer("Glint")
+        c.layer("Hidden", visible=False)
+        c.fill("blue")
+        c.layer("Ridges")
+        c.fill("#ba4054a2")
+        c.layer("Blank")
+    clean = c.read()
+    edited = c.draft()
+    with edited.edit():
+        edited.activate("Erase me")
+        edited.delete([gone])
+        edited.activate("Glint")
+        edited.fill("#23ef3212")
+        edited.move_layer("Ridges", parent=group, index=0)
+        edited.activate("Ridges")
+        edited.write(Image.new("RGBA", (5, 7), "red"), (3, 4))
+        edited.layer("More", parent=group)
+        edited.stroke([(1, 12), (65, 23)], "purple", 14)
+        edited.layer("Empty after hidden", visible=False)
+    file = tmp_path / f"reordered.{ext}"
+    edited.export(file)
+    draft = c.draft()
+    draft.render_stats(reset=True)
+    progress = []
+    proposal = prepare(draft, file, compose=True, progress=lambda d, n: progress.append(d / n))
+    assert progress == sorted(progress)
+    proposal.apply(draft)
+    assert "Ridges" in proposal.report["patched"]
+    stats = draft.render_stats()
+    warm = draft.read()
+    if parallel:
+        assert draft.render_stats()["operations"] == stats["operations"]
+        assert draft.render_stats()["composite_hits"] == stats["composite_hits"] + 1
+        parent = c.draft()
+        parent.accept(draft)
+        np.testing.assert_array_equal(parent.read(), warm)
+        assert parent.render_stats()["operations"] == 0
+        assert parent.render_stats()["composite_hits"] == 1
+        parent.configure("Mist", visible=False)
+        assert not np.array_equal(parent.read(), warm)
+        np.testing.assert_array_equal(draft.read(), warm)
+    assert draft.render_stats()["cached_bytes"] <= draft._renderer.budget
+    draft.clear_cache()
+    np.testing.assert_array_equal(warm, draft.read())
+    serial = c.draft()
+    prepare(serial, file).apply(serial)
+    np.testing.assert_array_equal(warm, serial.read())
+    np.testing.assert_array_equal(c.read(), clean)
+    assert draft.undo() == c.version
+    np.testing.assert_array_equal(draft.read(), clean)
+
+
 def test_removed_or_replaced_tags_remain_in_undo_history(tmp_path):
     c = Canvas(41, 27)
     first = c.fill("red")

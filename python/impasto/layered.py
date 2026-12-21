@@ -292,7 +292,9 @@ class LayerRevision:
         return dict(self.report, revision=doc.version, preview=False)
 
 
-def prepare(doc, path, *, base=None, blend="project", limit=MAX_PIXELS, progress=None):
+def prepare(
+    doc, path, *, base=None, blend="project", limit=MAX_PIXELS, progress=None, compose=False
+):
     """Reconcile a returned stack without touching the current version."""
     from .document import ConflictError
 
@@ -320,29 +322,16 @@ def prepare(doc, path, *, base=None, blend="project", limit=MAX_PIXELS, progress
         state.ppi = before.ppi
     matches = _matches(before, sheet)
     outcome = {name: [] for name in OUTCOMES}
-    # Reuse the rendering pipeline's bounded, ordered layer workers. Each
-    # surface is inspected immediately, before the LRU can evict it.
-    inputs = {
-        old: state.nodes[key]
-        for key, old in matches.items()
-        if before.nodes[old].children is None and not before.nodes[old].adjustment
-    }
-    comparisons = {}
-
-    def compare(node, raw):
-        comparisons[node.id] = _compare(doc, node, inputs[node.id], sheet, raw)
-        if progress:
-            progress(len(comparisons), len(inputs) + len(state.nodes))
-
-    doc._renderer.warm_layers((before.nodes[k] for k in inputs), visit=compare, resume=True)
 
     def canonical(key):
         return matches.get(key, key)
 
+    # Reconcile the tree first. A returned stack may be reordered or contain
+    # new groups. Rendering a source in the old order would pair the wrong tiles.
     result = {}
-    for index, (key, node) in enumerate(state.nodes.items()):
-        if progress:
-            progress(len(inputs) + index, len(inputs) + len(state.nodes))
+    matched = {}
+    inputs = {}
+    for key, node in state.nodes.items():
         if node.children is not None:
             node.children = list(map(canonical, node.children))
         node.id = canonical(key)
@@ -351,6 +340,7 @@ def prepare(doc, path, *, base=None, blend="project", limit=MAX_PIXELS, progress
             outcome["added"].append(node.name)
             continue
         old = before.nodes[node.id]
+        matched[node.id] = old
         # A Photoshop Save As sets the alpha bit on a fully locked layer,
         # even if the author never enabled a separate transparency lock.
         if sheet.format == "ORA" or (old.locked and node.locked):
@@ -358,23 +348,58 @@ def prepare(doc, path, *, base=None, blend="project", limit=MAX_PIXELS, progress
         if abs(node.opacity - old.opacity) <= 0.5 / 255 and sheet.format == "PSD":
             node.opacity = old.opacity
         if node.children is None and not old.adjustment:
-            same, patch = (
-                comparisons.pop(old.id)
-                if old.id in comparisons
-                else _compare(doc, old, node, sheet)
-            )
-            if same:
-                node.blocks = old.blocks.copy()
-                if sheet.format == "ORA":
-                    node.mask = old.mask
-                outcome["preserved"].append(node.name)
-            elif patch:
-                node.blocks = [*old.blocks, Block((Page([patch]),))]
-                outcome["patched"].append(node.name)
-            else:
-                outcome["replaced"].append(node.name)
+            inputs[node.id] = old
         elif old.adjustment:
             outcome["replaced"].append(node.name)
+    state.nodes = result
+    state.roots = list(map(canonical, state.roots))
+    state.active = canonical(state.active)
+    if before.active in result and result[before.active].children is None:
+        state.active = before.active
+
+    compared = {}
+
+    def compare(source, raw=None):
+        node = result[source.id]
+        old = inputs.get(source.id)
+        if old is None:
+            return node
+        same, patch = _compare(doc, old, node, sheet, raw)
+        if same:
+            node.blocks = old.blocks.copy()
+            if sheet.format == "ORA":
+                node.mask = old.mask
+            compared[node.id] = "preserved"
+        elif patch:
+            node.blocks = [*old.blocks, Block((Page([patch]),))]
+            compared[node.id] = "patched"
+        else:
+            compared[node.id] = "replaced"
+        if progress:
+            progress(len(compared), len(inputs) + len(matched))
+        return node
+
+    if compose:
+        # Feed each verified source directly to the normal compositor, before
+        # it can fall out of the tile budget. Blank originals need no rendering.
+        sources = []
+        for row in state.layer_rows(brief=True):
+            key = row["id"]
+            old = inputs.get(key)
+            sources.append(old if old and old.blocks else result[key])
+        doc._renderer.warm_layers(sources, resolve=compare, compose=state, resume=True)
+    else:
+        doc._renderer.warm_layers(inputs.values(), visit=compare, resume=True)
+
+    for key, old in inputs.items():
+        if key not in compared:
+            compare(old)
+    for index, (key, old) in enumerate(matched.items()):
+        node = result[key]
+        if key in compared:
+            outcome[compared[key]].append(node.name)
+        if progress:
+            progress(len(inputs) + index, len(inputs) + len(matched))
         if any(
             getattr(node, k) != getattr(old, k)
             for k in (
@@ -390,11 +415,6 @@ def prepare(doc, path, *, base=None, blend="project", limit=MAX_PIXELS, progress
             )
         ):
             outcome["metadata"].append(node.name)
-    state.nodes = result
-    state.roots = list(map(canonical, state.roots))
-    state.active = canonical(state.active)
-    if before.active in result and result[before.active].children is None:
-        state.active = before.active
     outcome["removed"] = [n.name for k, n in before.nodes.items() if k not in result]
     if before.tags:
         wanted = {ref for ids in before.tags.values() for ref in ids}

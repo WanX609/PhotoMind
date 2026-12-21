@@ -1,0 +1,89 @@
+{
+  "baseline": "55259682db3e2297fe3abd7c04b9cd5b76bc6e89",
+  "worker": "desktop.engine.Studio",
+  "rayon_threads": 8,
+  "iterations": 3,
+  "series": {
+    "moss-ruins": {
+      "size": [2400, 1600],
+      "counts": {
+        "preserved": 14,
+        "patched": 1,
+        "replaced": 0,
+        "added": 2,
+        "removed": 0,
+        "metadata": 1
+      },
+      "rgba_sha256": "6279b7c8b82ad4c1b551ff264cd2ecb5ab36da2494229536456500b8ad1fe778",
+      "rgb_mae": 0.243359,
+      "rgb_max": 1,
+      "alpha_max": 0,
+      "before": {
+        "review_s": [26.993, 28.321, 25.259],
+        "adopt_ms": [63.82, 49.38, 43.22],
+        "forced_refresh_ms": 23478.74,
+        "replayed_operations": 96256
+      },
+      "after": {
+        "review_s": [7.027, 6.96, 7.219],
+        "adopt_ms": [59.21, 40.48, 34.05],
+        "forced_refresh_ms": 9.44,
+        "replayed_operations": 0
+      }
+    },
+    "spring-lake": {
+      "size": [2400, 1600],
+      "counts": {
+        "preserved": 19,
+        "patched": 1,
+        "replaced": 0,
+        "added": 2,
+        "removed": 0,
+        "metadata": 1
+      },
+      "rgba_sha256": "48acb08e207ef00a81c1e49e7993b3e2393ee362a6053430248dc07ce062eedb",
+      "rgb_mae": 0.250198,
+      "rgb_max": 1,
+      "alpha_max": 0,
+      "before": {
+        "review_s": [7.76, 7.908, 7.085],
+        "adopt_ms": [41.65, 47.08, 24.42],
+        "forced_refresh_ms": 15667.78,
+        "replayed_operations": 83294
+      },
+      "after": {
+        "review_s": [2.665, 3.017, 2.737],
+        "adopt_ms": [24.09, 31.68, 24.33],
+        "forced_refresh_ms": 9.09,
+        "replayed_operations": 0
+      }
+    },
+    "dusk-bend": {
+      "size": [1800, 1200],
+      "counts": {
+        "preserved": 25,
+        "patched": 1,
+        "replaced": 0,
+        "added": 2,
+        "removed": 0,
+        "metadata": 1
+      },
+      "rgba_sha256": "14b3dda5083459c586f9a787842becbd3f58704870eee8bb9272a51483b3744c",
+      "rgb_mae": 0.250425,
+      "rgb_max": 1,
+      "alpha_max": 0,
+      "before": {
+        "review_s": [1.943, 2.409, 2.002],
+        "adopt_ms": [28.16, 33.35, 15.97],
+        "forced_refresh_ms": 102,
+        "replayed_operations": 0
+      },
+      "after": {
+        "review_s": [2.118, 2.818, 2.012],
+        "adopt_ms": [14.98, 41.41, 14.79],
+        "forced_refresh_ms": 6.5,
+        "replayed_operations": 0
+      }
+    }
+  }
+}

@@ -216,8 +216,8 @@ def _patch_thumbnail(doc, key, box, previous):
     return icon
 
 
-def _layer_key(node):
-    return (tuple(id(b) for b in node.blocks), id(node.mask), node.opacity)
+def _layer_key(node, size):
+    return (size, tuple(id(b) for b in node.blocks), id(node.mask), node.opacity)
 
 
 def _bounds(doc, layer, count):
@@ -288,14 +288,21 @@ class Session:
         )
 
     def mark_thumbnails(self, result=None):
-        self.icons = {}
-        if result:
-            self._remember_icons(result)
+        previous = self.thumbs
         self.thumbs = {
-            key: _layer_key(node)
+            key: _layer_key(node, self.doc.size)
             for key, node in self.doc._state.nodes.items()
             if node.children is None and not node.adjustment
         }
+        # A receipt contains only changed icons. Retain verified originals
+        # for a future full UI sync, even after the raw tiles are evicted.
+        self.icons = {
+            k: icon
+            for k, icon in self.icons.items()
+            if k in self.thumbs and previous.get(k) == self.thumbs[k]
+        }
+        if result:
+            self._remember_icons(result)
 
     def _remember_icons(self, result):
         # Bound encoded UI data, including for projects with thousands of layers.
@@ -348,7 +355,7 @@ class Session:
                     a.pages == b.pages for a, b in zip(previous.blocks, node.blocks, strict=True)
                 )
             ):
-                other.thumbs[key] = _layer_key(node)
+                other.thumbs[key] = _layer_key(node, doc.size)
                 if key in self.icons:
                     other.icons[key] = self.icons[key]
         return other
@@ -452,7 +459,10 @@ class Session:
             node = doc._state.nodes[ref]
             if node.children is not None or node.adjustment:
                 continue
-            keys[ref] = _layer_key(node)
+            keys[ref] = _layer_key(node, doc.size)
+            if force and keys[ref] == prev.get(ref) and ref in self.icons:
+                layer["thumb"] = self.icons[ref]
+                continue
             if "thumb" not in layer and (force or keys[ref] != prev.get(ref)):
                 if (
                     box
@@ -663,8 +673,6 @@ class Session:
                 self.trial = self.receipt = None
                 raise ConflictError("打开时工程有更新，请重新打开最新版本。")
         self.doc.accept(draft)
-        # Both states share immutable blocks. Reuse the exact rendered paint tiles.
-        self.doc._renderer.cache = draft._renderer.cache.copy()
         if self.receipt:
             result = self.metadata(parent=body["base"])
             for row in result["layers"]:
@@ -852,6 +860,7 @@ class LayerReview:
                 blend=blend,
                 limit=PIXELS,
                 progress=self._progress,
+                compose=True,
             )
             result = {"report": summary(proposal.report), "file": self.source.name}
             thumbs = {}

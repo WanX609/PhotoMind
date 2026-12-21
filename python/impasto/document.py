@@ -885,7 +885,9 @@ class Document:
         """Receive a PSD or ORA in one revision. Use blend='file' for its layer math."""
         from .layered import prepare
 
-        proposal = prepare(self, path, base=base, blend=blend)
+        proposal = prepare(
+            self, path, base=base, blend=blend, compose=self._live_trial and not preview
+        )
         return proposal.report if preview else proposal.apply(self)
 
     def autosave(self, path=None):
