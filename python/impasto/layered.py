@@ -292,7 +292,7 @@ class LayerRevision:
         return dict(self.report, revision=doc.version, preview=False)
 
 
-def prepare(doc, path, *, base=None, blend="project", limit=MAX_PIXELS):
+def prepare(doc, path, *, base=None, blend="project", limit=MAX_PIXELS, progress=None):
     """Reconcile a returned stack without touching the current version."""
     from .document import ConflictError
 
@@ -331,6 +331,8 @@ def prepare(doc, path, *, base=None, blend="project", limit=MAX_PIXELS):
 
     def compare(node, raw):
         comparisons[node.id] = _compare(doc, node, inputs[node.id], sheet, raw)
+        if progress:
+            progress(len(comparisons), len(inputs) + len(state.nodes))
 
     doc._renderer.warm_layers((before.nodes[k] for k in inputs), visit=compare, resume=True)
 
@@ -338,7 +340,9 @@ def prepare(doc, path, *, base=None, blend="project", limit=MAX_PIXELS):
         return matches.get(key, key)
 
     result = {}
-    for key, node in state.nodes.items():
+    for index, (key, node) in enumerate(state.nodes.items()):
+        if progress:
+            progress(len(inputs) + index, len(inputs) + len(state.nodes))
         if node.children is not None:
             node.children = list(map(canonical, node.children))
         node.id = canonical(key)

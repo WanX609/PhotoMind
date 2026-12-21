@@ -76,6 +76,8 @@ def test_translation_queue_keeps_drafts_and_excludes_english_plurals(tmp_path):
 def test_mac_new_keys_fall_back_to_the_english_swiftui_label(tmp_path, monkeypatch):
     monkeypatch.setattr("macos.package.ROOT", tmp_path)
     (tmp_path / "macos").mkdir()
+    (tmp_path / "desktop").mkdir()
+    (tmp_path / "desktop/layer-notices.json").write_text("{}", "utf8")
     (tmp_path / "plugins").mkdir()
     keys = {"Open": "打开", "New label {0}": "新增标签 {0}"}
     (tmp_path / "macos/strings.json").write_text(json.dumps(keys), "utf8")
@@ -154,6 +156,7 @@ def test_data_only_pack_rejects_unexpected_payload(tmp_path):
 def test_mac_resources_are_a_small_complete_subset(tmp_path):
     localizations(tmp_path)
     keys = read(ROOT / "macos/strings.json")
+    keys.update(read(ROOT / "desktop/layer-notices.json"))
     english = read(STUDIO / "locales/en.json")
     assert set(keys.values()) <= english.keys()
     swift = (ROOT / "macos/PhotoMind.swift").read_text("utf8")

@@ -262,7 +262,7 @@ globalThis.photoMind=(()=>{
    data.index=p.index+1
    data.history=p.history
   }
-  Object.assign(p,{w,h,ppi:data.ppi||72,layers,sel:selected.id,path:data.path,index:data.index,history:data.history,
+  Object.assign(p,{w,h,ppi:data.ppi||72,blendSpace:data.blendSpace,depth:data.depth,layers,sel:selected.id,path:data.path,index:data.index,history:data.history,
    revision:data.revision,saved:data.saved,fileStamp:data.fileStamp,initial:data.initial,versionCount:data.versionCount})
   protection.check(p)
  }
@@ -343,6 +343,10 @@ globalThis.photoMind=(()=>{
    thumbnail(p);renderHead()
    if(p.path){library.remember(p);updateRecent().catch(printError)}
    if(data.cached)send('warm',p).catch(printError)
+   if(data.interchange?.warnings?.length){
+    p.importInfo=data.interchange
+    if(p===current&&!dialog.open)showImportInfo(p)
+   }
    if(p.cmd&&options.submit)creation.offer(p)
    else if(p.cmd)toast(tr('指令已保留，可在画布下方发送。'))
    return p
@@ -413,7 +417,7 @@ globalThis.photoMind=(()=>{
   p.queue=work
   return work
  }
- function mutate(p,cmd,body,stroke=null){
+ function mutate(p,cmd,body,stroke=null,preview=null){
   if(p.checking){toast(tr('正在同步工程'));return}
   if(p.running||p.preparing||p.writer){toast(tr('请先停止本轮创作。'));return}
   if(p.panel){toast(tr('请先采用或取消当前试画'));return}
@@ -426,7 +430,7 @@ globalThis.photoMind=(()=>{
     if(!request)return
     const result=await send(cmd,p,request)
     received=true
-    await display(p,result,null,choice)
+    await display(p,result,preview,choice)
     region=result.box
     return result
    }catch(e){
@@ -681,7 +685,7 @@ globalThis.photoMind=(()=>{
     output.remember(format,{longEdge})
     if(!bundle||current!==p||dialog.open||quick){output.complete(data.receipt,p);return}
     modal(tr('Photoshop 文件已导出'),`<p class="deliveryPath">${esc(data.folder)}</p>
-     <p>${tr('16 位 PSD · {0} 个图层及组',data.count)}<br>${tr('PNG · 核对原画颜色')}<br>${tr('原生工程 · 保留笔迹和历史')}</p>
+     <p>${p.depth===8?tr('8 位 PSD · {0} 个图层及组',data.count):tr('16 位 PSD · {0} 个图层及组',data.count)}<br>${tr('PNG · 核对原画颜色')}<br>${tr('原生工程 · 保留笔迹和历史')}</p>
      <div class="row">${output.actions(data.receipt)}</div>
      ${host.photoshop?'<div class="actions">'+ok('openPSD',tr('在 Photoshop 中打开'))+'</div>':''}`)
     output.bind(dialog,data.receipt,p)
@@ -689,11 +693,12 @@ globalThis.photoMind=(()=>{
   })
  }
  function showExport(p){
-  const details=[tr('透明背景'),tr('16 位 · 线性 sRGB'),tr('分层工程'),tr('白色背景'),tr('透明背景'),tr('合成图像')]
+  const psd=p.depth===8?tr('8 位 · sRGB'):p.blendSpace==='srgb'?tr('16 位 · sRGB'):tr('16 位 · 线性 sRGB')
+  const details=[tr('透明背景'),psd,tr('分层工程'),tr('白色背景'),tr('透明背景'),tr('合成图像')]
   modal(tr('导出「{0}」',p.name),`${output.panel(p)}<p>${p.w} × ${p.h} px · sRGB</p>
    <button class="menuitem" data-act="deliver:bundle">${icon('folder')}${tr('交付 Photoshop')}<i class="spacer"></i><small>${tr('PSD、PNG 和原生工程')}</small></button>
    <button class="menuitem" data-act="videoOptions">${icon('play')}${tr('绘画过程视频…')}<i class="spacer"></i><small>${tr('MP4 · 延时回放')}</small></button>
-   <button class="menuitem" data-act="deliver:psd8" title="${tr('用于不支持嵌入色彩配置的应用。重新混合半透明图层时颜色可能不同。')}">${icon('layers')}${tr('PSD 兼容版')}<i class="spacer"></i><small>${tr('8 位 · sRGB')}</small></button><hr><div class="exportFormats">`+
+   ${p.depth===8?'':`<button class="menuitem" data-act="deliver:psd8" title="${tr('用于不支持嵌入色彩配置的应用。重新混合半透明图层时颜色可能不同。')}">${icon('layers')}${tr('PSD 兼容版')}<i class="spacer"></i><small>${tr('8 位 · sRGB')}</small></button>`}<hr><div class="exportFormats">`+
    names.map((n,i)=>`<button class="menuitem" data-act="deliver:${formats[i]}">${icon(i===1||i===2?'layers':'image')}${n}<i class="spacer"></i><small>${details[i]}</small></button>`).join('')+'</div>')
   output.destination(p)
  }
@@ -1230,8 +1235,12 @@ globalThis.photoMind=(()=>{
   pad.forEach((button,i)=>button.onclick=()=>{anchor=i;sync()})
   sync();w.select()
  }
+ function showImportInfo(p){
+  modal(tr('导入说明'),`<p>${esc(p.name)}</p><ul class="mergeList">${p.importInfo.warnings.map(w=>`<li>${esc(tr(w))}</li>`).join('')}</ul>`)
+ }
  function menuItems(){
   return item('save','save',tr('保存工程'),keymap.hint('save'))+item('saveAs','copy',tr('另存为…'),keymap.hint('saveAs'))+
+   item('receiveLayers','layers',tr('接收外部改稿…'),'PSD / ORA')+(current.importInfo?item('importInfo','file',tr('导入说明')):'')+
    item('handoff','link',tr('交给 Agent'))+'<hr>'+sizeItems()+'<hr>'
  }
  const layerTitle=l=>`<span style="padding-left:${Math.min(l.depth,4)*10}px">${l.group?icon('folder',14):l.clip?'↳ ':''}${esc(l.name)}</span>`
@@ -1481,7 +1490,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  }
  function handle(a,arg,el,p,l){
-  if((p.writer||p.checking)&&['handoff','agentStart','submit','resize','sizeMenu','applySize','save','mirror','gray','paintPanel','toolShelf','cut','adopt'].includes(a)){toast(tr('已锁定'));return true}
+  if((p.writer||p.checking)&&['handoff','agentStart','submit','resize','sizeMenu','applySize','save','mirror','gray','paintPanel','toolShelf','cut','adopt','receiveLayers'].includes(a)){toast(tr('已锁定'));return true}
   if(a==='refreshDirectory'){refreshDirectory(el);return true}
   if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
   if(workspace.handle(a,arg)||output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
@@ -1506,6 +1515,14 @@ globalThis.photoMind=(()=>{
    return true
   }
   if(!p.native)return false
+  if(a==='importInfo'&&p.importInfo){showImportInfo(p);return true}
+  if(a==='receiveLayers'){
+   if(!idle(p)||p.panel||p.running||p.preparing||p.accepting){toast(tr('请先结束当前操作'));return true}
+   import('./versions.js').then(({receive})=>{
+    if(p===current&&!p.closed&&idle(p)&&!dialog.open)return receive(p,{send,mutate,releaseFrame})
+   }).catch(printError)
+   return true
+  }
   if(a==='versions'||a==='compareAgent'){
    if(!idle(p)||p.panel||p.running||p.preparing){toast(tr('请先结束当前操作'));return true}
    import('./versions.js').then(({browse})=>{
@@ -1607,7 +1624,10 @@ globalThis.photoMind=(()=>{
   document.documentElement.classList.add('desktop')
   frameButtons()
 
-  Object.assign(blend,{soft_light:tr('柔光'),add:tr('线性减淡')})
+  Object.assign(blend,{soft_light:tr('柔光'),add:tr('线性减淡'),hard_light:tr('强光'),
+   color_dodge:tr('颜色减淡'),color_burn:tr('颜色加深'),linear_burn:tr('线性加深'),
+   exclusion:tr('排除'),subtract:tr('减去'),divide:tr('划分'),hue:tr('色相'),
+   saturation:tr('饱和度'),color:tr('颜色'),luminosity:tr('明度'),erase:tr('擦除')})
   try{
    host=await send('hello')
    plugins.use(host.plugins,host.bindings)

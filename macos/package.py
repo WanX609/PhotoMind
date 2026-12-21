@@ -26,6 +26,7 @@ def run(*args):
 def localizations(resources):
     """Compile only the SwiftUI vocabulary. No runtime plugin host on the Mac."""
     keys = json.loads((ROOT / "macos/strings.json").read_bytes())
+    keys.update(json.loads((ROOT / "desktop/layer-notices.json").read_bytes()))
     pack = json.loads((ROOT / "plugins/photomind.languages.pmpack").read_bytes())
     dictionaries = pack["package"]["translations"]
     for code in ("en", "zh-Hans", "ja", "ko"):

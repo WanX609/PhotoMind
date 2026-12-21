@@ -402,7 +402,12 @@ dialog:has(.versions){width:min(1120px,94vw);padding:18px 22px}
 .compareStage .divider:after{content:"‹  ›";position:absolute;left:0;top:50%;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--outline);border-radius:30px;text-align:center;width:29px;line-height:29px;font-size:18px;box-shadow:0 2px 6px var(--shadow)}
 .compareStage:is(.pending,.single) :is(.divider,input){display:none}
 .compareStage .notice:not(:empty){position:absolute;left:10px;bottom:10px;padding:4px 8px;background:var(--surface);border-radius:5px;font-size:12px}
-.versions .compareLegend{display:flex;font-size:12px;gap:8px}
+.checkingLayers progress{width:100%;accent-color:var(--accent);height:6px}
+dialog:has(.layerReview){width:min(810px,90vw)}
+.layerReview .compareStage{height:clamp(120px,40vh,480px)}
+.layerReview .mergeList{max-height:20vh;overflow:auto;overflow-wrap:anywhere;user-select:text}
+.layerReview .mergeList li{margin-block:4px}
+.versions .compareLegend,.layerReview .compareLegend{display:flex;font-size:12px;gap:8px}
 @media(max-height:590px){
  dialog:has(.versions){padding:14px 17px;max-height:96dvh}
  dialog:has(.versions) .bar{margin-bottom:10px;font-size:15px}

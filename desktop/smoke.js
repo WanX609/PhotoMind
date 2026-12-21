@@ -454,6 +454,37 @@
   for (const fmt of ['psd','psd8','png','ora','webp','tiff','jpg']) {
    act('export');act('deliver:'+fmt);await p.queue;await p.exportTask
   }
+  step('review a returned PSD without replacing the master')
+  {
+   const sourceCount=p.layers.length
+   act('add');await p.queue
+   const local=p.revision
+   assert(p.layers.length===sourceCount+1&&dirty(p),'local edit before reviewing the artist file')
+   for(const apply of [false,true]){
+    act('menu');act('receiveLayers')
+    await wait(()=>dialog.open&&$('[data-receive]'),'PSD review')
+    const divider=$('.layerReview input')
+    divider.value='27';divider.dispatchEvent(new Event('input'))
+    assert($('.layerReview .compareStage').style.getPropertyValue('--split')==='27%','PSD comparison')
+    assert(p.revision===local&&$('.layerReview li'),'no changes before adoption')
+    if(apply){
+     await capture('return-layers')
+     $('[data-receive]').click();await p.queue
+     assert(p.revision!==local&&p.layers.length===sourceCount&&p.path===log.path,'adopt reviewed pixels')
+    }else{
+     dialog.close();await delay(120)
+     assert(p.revision===local&&p.layers.length===sourceCount+1,'discard PSD review')
+    }
+   }
+   act('undo');await p.queue
+   assert(p.revision===local&&p.layers.length===sourceCount+1,'undo full PSD receipt')
+   act('undo');await p.queue
+   assert(p.revision===revision&&!dirty(p),'return to saved master')
+   // Saving an undone edit persists the two future revisions without
+   // moving the playhead. The Photoshop bundle must retain them too.
+   act('save');await p.queue
+   assert(p.revision===revision&&!dirty(p),'save the review branch at its original head')
+  }
   if(window.__testVideo){
    localStorage.removeItem('photomind.ui.lastVideo')
    step('video export')

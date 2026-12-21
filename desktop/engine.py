@@ -16,6 +16,7 @@ import sys
 from bisect import bisect_left, bisect_right
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from contextlib import nullcontext
+from functools import cache
 from itertools import islice
 from pathlib import Path
 from threading import Event, get_ident
@@ -76,7 +77,16 @@ def _label(key):
     return _LABELS.get(key, key)
 
 
+@cache
+def _layer_notices():
+    # Loaded only for a file warning or error, never for ordinary paint. The
+    # CLI and SDK retain their stable English diagnostic text.
+    return json.loads(Path(__file__).with_name("layer-notices.json").read_bytes())
+
+
 def _from_image(image, label=None):
+    from impasto.profiles import display_rgba
+
     _dimensions(*image.size)
     dpi = image.info.get("dpi")
     ppi = 72
@@ -90,7 +100,7 @@ def _from_image(image, label=None):
     doc = Canvas(*image.size, cache_mb=BUDGET, ppi=ppi)
     with doc.edit(_label("打开图像")):
         doc.configure(name=label if label is not None else _label("原图"))
-        doc.write(np.asarray(image.convert("RGBA")))
+        doc.write(np.asarray(display_rgba(image)))
     return doc
 
 
@@ -140,6 +150,12 @@ def _from_path(path, *, resident=None):
         doc = Canvas.open(path, cache_mb=BUDGET, _resident=resident)
         _dimensions(*doc.size)
         return doc
+    if path.suffix.lower() in (".psd", ".ora"):
+        from impasto.layered import read
+
+        sheet = read(path, limit=PIXELS)
+        _dimensions(*sheet.state.size)
+        return sheet.document(Canvas, cache_mb=BUDGET)
     if path.name.lower().endswith((".photomind.json", ".impasto-ui.json")):
         return _from_draft(path)
     with Image.open(path, formats=("PNG", "JPEG", "WEBP", "GIF", "AVIF", "BMP", "TIFF")) as image:
@@ -236,7 +252,7 @@ class Session:
         self.recent_paint = RecentPaint()
         self.thumbs = {}
         self.icons = {}
-        self.trial = None
+        self.trial = self.receipt = None
         self.timeline = None
         self.views = None
         self.view_file = None
@@ -370,6 +386,8 @@ class Session:
         return {
             "size": doc.size,
             "ppi": doc.ppi,
+            "blendSpace": doc.composite_space,
+            "depth": doc._state.channel_depth,
             "layers": layers,
             "active": doc.active,
             **history,
@@ -544,7 +562,7 @@ class Session:
                 doc.write(np.asarray(image))
             else:
                 raise ValueError("不支持这项编辑")
-        self.trial = None
+        self.trial = self.receipt = None
         result = self.display(box, paint=paint, parent=body["base"])
         if pen:
             self.recent_paint.remember(doc, layer, box, prior)
@@ -602,11 +620,11 @@ class Session:
                 box = self.recent_paint.move(doc, full, len(ids) - 1, end)
         else:
             raise ConflictError("所选历史已不在当前分支")
-        self.trial = None
+        self.trial = self.receipt = None
         return self.display(box)
 
     def preview(self, body, book):
-        self.trial = None
+        self.trial = self.receipt = None
         if len({"action", "recipe", "spec", "options"} & body.keys()) != 1:
             raise ValueError("请选择一个试画工具")
         draft = self.doc.draft()
@@ -639,11 +657,24 @@ class Session:
         draft = self.trial
         if draft is None or body["ticket"] != draft.version:
             raise ConflictError("试画已过期，请重新预览")
+        if self.receipt:
+            source, stamp, thumbnails = self.receipt
+            if _fingerprint(source) != stamp or _fingerprint(self.path) != self.stamp:
+                self.trial = self.receipt = None
+                raise ConflictError("打开时工程有更新，请重新打开最新版本。")
         self.doc.accept(draft)
-        self.trial = None
         # Both states share immutable blocks. Reuse the exact rendered paint tiles.
         self.doc._renderer.cache = draft._renderer.cache.copy()
-        return self.display(paint=False, parent=body["base"]) | {
+        if self.receipt:
+            result = self.metadata(parent=body["base"])
+            for row in result["layers"]:
+                if row["id"] in thumbnails:
+                    row["thumb"] = thumbnails[row["id"]]
+            self.mark_thumbnails(result)
+        else:
+            result = self.display(paint=False, parent=body["base"])
+        self.trial = self.receipt = None
+        return result | {
             "select": self.doc.active,
             "accepted": draft.version,
         }
@@ -781,6 +812,77 @@ class OpenJob:
         return session, result | {"name": path.stem}
 
 
+class LayerReview:
+    """One detached trial on the existing loader. Never give a file path to the page."""
+
+    def __init__(self, studio, key, session, path, blend):
+        self.key = key
+        self.source = path
+        self.stamp = _fingerprint(path)
+        self.base = session.doc.version
+        self.stop = Event()
+        self.percent = 0
+        self.future = studio.loader.submit(
+            self._run, session.doc.draft(), session.thumbs.copy(), blend
+        )
+
+    def cancel(self):
+        self.stop.set()
+        self.future.cancel()
+
+    def _check(self):
+        if self.stop.is_set():
+            raise CancelledError()
+
+    def _progress(self, done, total):
+        self._check()
+        self.percent = 10 + 70 * done // total
+
+    def _run(self, draft, previous, blend):
+        from impasto.layered import prepare, summary
+
+        draft._owner = get_ident()
+        draft._renderer.check = self._check
+        try:
+            self._check()
+            proposal = prepare(
+                draft,
+                self.source,
+                base=self.base,
+                blend=blend,
+                limit=PIXELS,
+                progress=self._progress,
+            )
+            result = {"report": summary(proposal.report), "file": self.source.name}
+            thumbs = {}
+            if proposal.report["changed"]:
+                self.percent = 80
+                proposal.apply(draft)
+                preview = Session(draft)
+                preview.thumbs = previous
+                data = preview.display()
+                thumbs = {row["id"]: row["thumb"] for row in data["layers"] if "thumb" in row}
+                result.update(ticket=draft.version, image=data["image"])
+            self._check()
+            return draft, thumbs, result
+        finally:
+            draft._renderer.check = None
+
+    def finish(self, session):
+        draft, thumbs, result = self.future.result()
+        if (
+            session.doc.version != self.base
+            or session.trial
+            or _fingerprint(self.source) != self.stamp
+        ):
+            raise ConflictError("试画已过期，请重新预览")
+        if "ticket" in result:
+            draft._owner = get_ident()
+            session.trial = draft
+            session.receipt = self.source, self.stamp, thumbs
+        return result
+
+
 class Studio:
     """One process per app window. Document identifiers carry no filesystem authority."""
 
@@ -794,6 +896,7 @@ class Studio:
         self.video = None
         self.exporting = None
         self.opening = {}
+        self.receiving = None
         self.loader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="PhotoMind open")
         # Retain one verified document between quick closes and reopens.
         # Its rendered tiles are always detached when the load finishes.
@@ -872,8 +975,10 @@ class Studio:
                 raise ConflictError("本地有新的修改，已保留当前工程。")
         elif job.intent != "project":
             session.path = session.stamp = session.saved = None
-            result.update(name=job.title, path=None, saved=None)
-            if job.intent == "liveFork":
+            result.update(name=job.title, path=None, fileStamp=None, saved=None)
+            if job.intent == "import":
+                result["interchange"] = session.doc.import_report
+            elif job.intent == "liveFork":
                 self._accept_recovery(key, session, "recoverAgent", job.path, job.title)
             else:
                 session.awaiting_recovery = (job.intent, job.path, job.title)
@@ -936,12 +1041,24 @@ class Studio:
         if self.standby and cmd not in ("status", "frame", "timeline", "endReplay"):
             self._limit_memory()
         if self.recovery:
-            if cmd in ("edit", "adopt", "navigate", "paste", "copyRegion", "versionCopy"):
-                self.recovery.changed(key, self.sessions[key], (body or {}).get("title"))
+            if cmd in ("edit", "adopt", "navigate", "paste", "copyRegion", "versionCopy") or (
+                cmd in ("open", "openPoll") and "interchange" in result
+            ):
+                self.recovery.changed(
+                    key, self.sessions[key], result.get("name") or (body or {}).get("title")
+                )
             elif cmd in ("close", "save", "agentSave"):
                 self.recovery.release(
                     key, preserve=cmd == "close" and bool((body or {}).get("failedOpen"))
                 )
+        if cmd in ("receivePoll", "open", "openPoll"):
+            name = "report" if cmd == "receivePoll" else "interchange"
+            if (report := result.get(name)) and report.get("warnings"):
+                notice = _layer_notices()
+                result[name] = {
+                    **report,
+                    "warnings": [notice.get(w, w) for w in report["warnings"]],
+                }
         return result
 
     def _request(self, cmd, key, body=None, path=None):
@@ -949,12 +1066,15 @@ class Studio:
         s = self.sessions.get(key)
         if cmd == "openStart":
             path = Path(path).resolve()
-            if key in self.opening or s or not is_project(path):
+            intent = body.get("intent", "project")
+            valid = (
+                path.suffix.lower() in (".psd", ".ora") if intent == "import" else is_project(path)
+            )
+            if key in self.opening or s or not valid:
                 raise ValueError("请使用新标签打开原生工程")
             if len(self.opening) >= 12:
                 raise ValueError("请等待当前工程加载完成后再试。")
-            intent = body.get("intent", "project")
-            if intent not in ("project", "liveFork", "recover", "recoverAgent"):
+            if intent not in ("project", "liveFork", "recover", "recoverAgent", "import"):
                 raise ValueError("无法识别打开方式")
             title = (body.get("title") or path.stem)[:150]
             self._activate(key)
@@ -1039,6 +1159,9 @@ class Studio:
         if cmd == "close":
             if job := self.opening.pop(key, None):
                 job.cancel()
+            if self.receiving and self.receiving.key == key:
+                self.receiving.cancel()
+                self.receiving = None
             if self.video and self.video.key == key and self.video.worker.is_alive():
                 raise ValueError("请先取消视频导出，或等待导出完成")
             if s:
@@ -1081,9 +1204,11 @@ class Studio:
             path = Path(path).resolve()
             doc = _from_path(path)
             native = path if is_project(path) else None
-            return self._register(key, doc, native, preview=body.get("preview")) | {
-                "name": path.stem
-            }
+            result = self._register(key, doc, native, preview=body.get("preview"))
+            if not native and getattr(doc, "import_report", None):
+                self.sessions[key].saved = result["saved"] = None
+                result["interchange"] = doc.import_report
+            return result | {"name": path.stem}
         if cmd == "paste":
             result = self._register(key, _from_image(_decode(body["image"])))
             self.sessions[key].saved = result["saved"] = None
@@ -1140,8 +1265,20 @@ class Studio:
             return s.display(force=True)
         if cmd == "discard":
             if s.trial and s.trial.version == body.get("ticket"):
-                s.trial = None
+                s.trial = s.receipt = None
             return {}
+        if cmd in ("receivePoll", "receiveCancel"):
+            job = self.receiving
+            if not job or job.key != key:
+                raise ValueError("打开已取消")
+            if cmd == "receiveCancel":
+                self.receiving = None
+                job.cancel()
+                return {}
+            if not job.future.done():
+                return {"working": True, "percent": job.percent}
+            self.receiving = None
+            return job.finish(s)
         if cmd == "endReplay":
             s.timeline = None
             if s.views:
@@ -1150,6 +1287,15 @@ class Studio:
         if body.get("base") != s.doc.version:
             raise ConflictError("当前工程已变化，操作已停止")
         self._activate(key)
+        if cmd == "receiveStart":
+            if self.receiving or s.trial:
+                raise ValueError("请先采用或取消试画")
+            if self._fresh(s)["changed"]:
+                raise ConflictError("打开时工程有更新，请重新打开最新版本。")
+            self.receiving = LayerReview(
+                self, key, s, Path(path).resolve(), body.get("blend", "project")
+            )
+            return {"working": True}
         if cmd in ("agentInfo", "agentDraft", "agentFinish"):
             if not s.path or s.trial or self._fresh(s)["changed"]:
                 raise ConflictError("请先保存并同步工程，已保留现有修改")
@@ -1362,7 +1508,7 @@ def run():
                     ),
                 }
             except Exception as exc:  # noqa: BLE001 - report one rejected request without terminating other projects
-                message = str(exc)
+                message = _layer_notices().get(str(exc), str(exc))
                 if isinstance(exc, ConflictError) and message.startswith(
                     ("file changed", "target exists", "another writer")
                 ):
@@ -1379,6 +1525,8 @@ def run():
     finally:
         for job in app.opening.values():
             job.cancel()
+        if app.receiving:
+            app.receiving.cancel()
         app.loader.shutdown(wait=False, cancel_futures=True)
         if app.video:
             app.video.stop.set()

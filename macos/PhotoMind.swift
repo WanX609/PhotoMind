@@ -39,6 +39,15 @@ private struct Answer: Decodable {
     let path, error, exported: String?
     let image: Data?
     let unsaved: Bool?
+    let warnings: [String]?
+    let ticket: String?
+    let review: LayerReview?
+}
+
+private struct LayerReview: Decodable {
+    let counts: [String: Int]
+    let removed, replaced: [String]?
+    let warnings: [String]
 }
 
 // Lazily launch one local engine per window. All I/O stays off the main actor.
@@ -108,6 +117,16 @@ private final class Studio: ObservableObject {
             case .success(let reply):
                 error = reply.error.map(localizedError)
                 pending = reply.unsaved ?? pending
+                if let notes = reply.warnings, !notes.isEmpty {
+                    error = notes.map { localized($0) }.joined(separator: "\n")
+                }
+                if let report = reply.review, let ticket = reply.ticket, let image = reply.image {
+                    let apply = review(report, image)
+                    // Wait until the current reply has released the busy flag.
+                    DispatchQueue.main.async { [self] in
+                        request(apply ? "receive" : "discardReview", ["ticket":ticket])
+                    }
+                }
                 if let document = reply.document, let path = reply.path,
                    let bytes = reply.image, let image = NSImage(data: bytes) {
                     let url = URL(fileURLWithPath: path)
@@ -137,13 +156,51 @@ private final class Studio: ObservableObject {
 
     func open(_ url: URL) {
         if pending { error = localized("Save a copy of the current edit first."); return }
+        if ["psd","ora"].contains(url.pathExtension.lowercased()) {
+            let save = NSSavePanel()
+            save.title = localized("Save a Copy…")
+            save.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + ".photomind"
+            if let type = UTType(filenameExtension:"photomind") { save.allowedContentTypes = [type] }
+            if save.runModal() == .OK, let dest = save.url {
+                request("import", ["source":url.path, "path":dest.path])
+            }
+            return
+        }
         request("open", ["path":url.path])
     }
 
-    func choose() {
+    func choose(receive: Bool = false) {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = ["photomind", "impasto"].compactMap { UTType(filenameExtension:$0) }
-        if panel.runModal() == .OK, let url = panel.url { open(url) }
+        let extensions = receive ? ["psd","ora"] : ["photomind","impasto","psd","ora"]
+        panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension:$0) }
+        if panel.runModal() == .OK, let url = panel.url {
+            if receive { request("review", ["path":url.path]) }
+            else { open(url) }
+        }
+    }
+
+    private func review(_ report: LayerReview, _ bytes: Data) -> Bool {
+        guard let image = NSImage(data:bytes) else { return false }
+        let preview = NSImageView(frame: NSRect(x:0, y:0, width:440, height:260))
+        preview.image = image
+        preview.imageScaling = .scaleProportionallyUpOrDown
+        let alert = NSAlert()
+        alert.accessoryView = preview
+        alert.messageText = localized("Review returned layers")
+        let labels = [("patched","Retouched"), ("added","Added"), ("metadata","Properties changed"),
+                      ("replaced","Replaced"), ("removed","Removed")]
+        var details: [String] = []
+        for (key, label) in labels where (report.counts[key] ?? 0) > 0 {
+            let names = key == "removed" ? report.removed : (key == "replaced" ? report.replaced : nil)
+            let list = names.map { "   " + $0.joined(separator:" · ") } ?? ""
+            details.append(localized(label) + " · " + String(report.counts[key] ?? 0) + list)
+        }
+        details.append(contentsOf:report.warnings.map { localized($0) })
+        details.append(localized("Apply as one undoable revision."))
+        alert.informativeText = details.joined(separator:"\n")
+        alert.addButton(withTitle: localized("Apply changes"))
+        alert.addButton(withTitle: localized("Cancel"))
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     func destination(_ ext: String, create: [Int]? = nil) {
@@ -299,6 +356,7 @@ private struct Workspace: View {
                     label: { Label("Reload from Disk",systemImage:"arrow.clockwise") }.disabled(!studio.ready)
                 Button("Save a Copy…") { studio.destination("photomind") }
                     .keyboardShortcut("s",modifiers:[.command,.shift]).disabled(studio.busy)
+                Button("Receive changes…") { studio.choose(receive:true) }.disabled(!studio.ready)
                 Menu("Export") {
                     ForEach(["png","psd","ora","jpg"],id:\.self) { ext in
                         Button(ext.uppercased() + "…") { studio.destination(ext) }

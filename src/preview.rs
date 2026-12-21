@@ -3,7 +3,7 @@
 //! this stream. The same XOR run goes forwards and backwards, even for wet paint.
 use crate::{
     check,
-    color::{blend, rgba, scale, unpack},
+    color::{blend, blend_srgb, rgba, scale, unpack},
     surface::Surface,
 };
 use pyo3::{prelude::*, types::PyBytes};
@@ -284,8 +284,10 @@ impl ViewTrack {
     }
 
     /// Project a bounded sequence of layer changes onto an unchanged stack.
-    /// Use the exact same linear blends as Surface::over. The viewer receives
+    /// Use the same working space as Surface::over. The viewer receives
     /// absolute display pixels, never XORs against a canvas's premultiplied bytes.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature=(steps, budget, below, layer, above, srgb=false))]
     fn forward<'py>(
         &mut self,
         py: Python<'py>,
@@ -294,7 +296,9 @@ impl ViewTrack {
         below: &Surface,
         layer: (String, f32, pyo3::pybacked::PyBackedBytes),
         above: Vec<Overlay<'_>>,
+        srgb: bool,
     ) -> PyResult<(usize, Bound<'py, PyBytes>)> {
+        let composite = if srgb { blend_srgb } else { blend };
         let (start, limit) = steps;
         let (w, h) = self.size;
         let (mode, opacity, mask) = layer;
@@ -349,9 +353,9 @@ impl ViewTrack {
                                 mask[i] as f32 / 255.0
                             };
                             let mut p =
-                                blend(below.pixel(x, y), scale(ink, a * opacity), mode, false);
+                                composite(below.pixel(x, y), scale(ink, a * opacity), mode, false);
                             for &(surface, m) in &overlay {
-                                p = blend(p, surface.pixel(x, y), m, false);
+                                p = composite(p, surface.pixel(x, y), m, false);
                             }
                             emit(u32::from_le_bytes(rgba(p)));
                         }

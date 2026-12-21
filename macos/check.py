@@ -62,6 +62,40 @@ def check(engine, sample):
             assert command("info", str(path))["revision"] == line["document"]["revision"]
             # A concurrent Agent saves before the desktop commits another gesture.
             from impasto import Canvas
+            from PIL import ImageChops
+
+            for ext in ("psd", "ora"):
+                external = path.with_suffix("." + ext)
+                dest = path.with_name(f"import-{ext}.photomind")
+                before = external.read_bytes()
+                result = request("import", source=str(external), path=str(dest))
+                # RGB16 linear quantization can round a channel by one display
+                # level. Check actual pixels in every channel, not PNG bytes.
+                difference = ImageChops.difference(
+                    Canvas.open(path).image(), Canvas.open(dest).image()
+                )
+                assert max(hi for _, hi in difference.getextrema()) <= (1 if ext == "psd" else 0)
+                assert difference.getchannel("A").getbbox() is None
+                assert result["image"]
+                assert len(result["document"]["layers"]) == 2
+                assert external.read_bytes() == before
+                request("import", source=str(external), path=str(dest), allow_error=True)
+            base = request("open", path=str(path))["document"]["revision"]
+            assert request("review", path=str(external), base=base)["warnings"]
+            edited = Canvas.open(path)
+            edited.layer("Painter")
+            edited.stroke([(15, 99), (122, 101)], "#ca3c26", 12)
+            artist = path.with_name("returned.psd")
+            edited.export(artist)
+            proposal = request("review", path=str(artist), base=base)
+            assert proposal["review"]["added"] == ["Painter"]
+            request("discardReview")
+            request("receive", ticket=proposal["ticket"], base=base, allow_error=True)
+            assert command("info", str(path))["revision"] == base
+            proposal = request("review", path=str(artist), base=base)
+            accepted = request("receive", ticket=proposal["ticket"], base=base)
+            assert accepted["image"] == proposal["image"] != line["image"]
+            assert request("undo", base=accepted["document"]["revision"])["image"] == line["image"]
 
             other = Canvas.open(path)
             other.adjustment("Light", "brightness", 1.08)
@@ -80,7 +114,9 @@ def check(engine, sample):
             assert child.wait(timeout=10) == 0
         assert command("info", str(path))["revision"] == other.version
         assert command("info", str(sample))["layers"]
-        print("Native document, undo/redo, stale edit, four exports and CLI passed")
+        print(
+            "Native document, PSD/ORA import, review and adoption, undo/redo, stale edit, four exports and CLI passed"
+        )
 
 
 if __name__ == "__main__":

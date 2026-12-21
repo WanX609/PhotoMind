@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import os
+import secrets
 import sys
 from pathlib import Path
 
@@ -15,6 +16,18 @@ class Document:
         self.canvas = None
         self.path = None
         self.unsaved = False
+        self.review = None
+
+    @staticmethod
+    def stamp(path):
+        stat = path.stat()
+        return stat.st_mtime_ns, stat.st_size, stat.st_ino
+
+    @staticmethod
+    def preview(c):
+        data = io.BytesIO()
+        c.image(max_side=2048).save(data, format="PNG", compress_level=1)
+        return base64.b64encode(data.getvalue()).decode("ascii")
 
     def dispatch(self, req):
         from impasto import Canvas, ConflictError
@@ -23,7 +36,12 @@ class Document:
         cmd = req["cmd"]
         path = Path(req["path"]).resolve() if "path" in req else None
         c = self.canvas
-        if cmd in ("open", "new", "copy"):
+        warnings = []
+        # One window, one review. Any other command invalidates that proposal.
+        review, self.review = self.review, None
+        if cmd == "discardReview":
+            return {}
+        if cmd in ("open", "new", "copy", "import"):
             if not path or not is_project(path):
                 raise ValueError("Choose a .photomind or .impasto project.")
             if cmd != "copy" and self.unsaved:
@@ -38,6 +56,13 @@ class Document:
                     if not (1 <= w <= 16384 and 1 <= h <= 16384 and w * h <= 64_000_000):
                         raise ValueError("Maximum 16,384 px per side and 64 megapixels.")
                     c = Canvas(w, h, cache_mb=256)
+                elif cmd == "import":
+                    source = Path(req["source"]).resolve()
+                    stamp = self.stamp(source)
+                    c = Canvas.from_layered(source, cache_mb=256)
+                    if self.stamp(source) != stamp:
+                        raise ConflictError("Displayed revision changed. Reload the project.")
+                    warnings = c.import_report["warnings"]
                 c.save(path)
             self.canvas, self.path, self.unsaved = c, path, False
         elif c is None:
@@ -53,7 +78,28 @@ class Document:
                 raise ConflictError("Save a copy before making more changes.")
             if req["base"] != c.version:
                 raise ConflictError("Displayed revision changed. Reload the project.")
-            if cmd in ("undo", "redo"):
+            if cmd == "review":
+                from impasto.layered import prepare, summary
+
+                stamp = self.stamp(path)
+                proposal = prepare(c, path, base=req["base"])
+                report = summary(proposal.report)
+                if not report["changed"]:
+                    return {"warnings": ["Layers already match this project", *report["warnings"]]}
+                trial = c.draft()
+                proposal.apply(trial)
+                ticket = secrets.token_hex(12)
+                if self.stamp(path) != stamp:
+                    raise ConflictError("Displayed revision changed. Reload the project.")
+                answer = {"ticket": ticket, "review": report, "image": self.preview(trial)}
+                self.review = ticket, path, stamp, trial
+                return answer
+            if cmd == "receive":
+                if not review or review[0] != req["ticket"] or self.stamp(review[1]) != review[2]:
+                    raise ConflictError("Displayed revision changed. Reload the project.")
+                c.accept(review[3])
+                c._renderer.cache = review[3]._renderer.cache.copy()
+            elif cmd in ("undo", "redo"):
                 getattr(c, cmd)()
             elif cmd == "layer":
                 c.layer(req["name"])
@@ -80,7 +126,7 @@ class Document:
             except Exception as exc:  # noqa: BLE001 - preserve the unsaved revision on every failure
                 return self.state() | {"error": f"{exc} Save a copy to keep this edit."}
             self.unsaved = False
-        return self.state()
+        return self.state() | ({"warnings": warnings} if warnings else {})
 
     def state(self):
         info = self.canvas.summary()
@@ -88,13 +134,11 @@ class Document:
         for row in info["layers"]:
             if "adjustment" in row:
                 row["adjustment"] = row["adjustment"][0]
-        data = io.BytesIO()
-        self.canvas.image(max_side=2048).save(data, format="PNG", compress_level=1)
         return {
             "document": info,
             "path": str(self.path),
             "unsaved": self.unsaved,
-            "image": base64.b64encode(data.getvalue()).decode("ascii"),
+            "image": self.preview(self.canvas),
         }
 
 

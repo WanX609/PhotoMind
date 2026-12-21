@@ -1,4 +1,97 @@
 // Only load the comparison UI after the first explicit request.
+const comparison=()=>`<div class="compareStage">
+ <canvas class="after"></canvas><canvas class="before"></canvas><div class="divider"></div>
+ <span class="notice" role="status"></span>
+ <input aria-label="${tr('左右拖动比较两个版本')}" type="range" min="0" max="100" value="50">
+</div>`
+function divider(stage){
+ const slider=stage.querySelector('input')
+ slider.oninput=()=>stage.style.setProperty('--split',slider.value+'%')
+ slider.oninput()
+ return slider
+}
+
+// The only path to disk is the host's native file picker. A cancelled review
+// owns no document changes. Adoption reuses the exact pixels reviewed here.
+export async function receive(p,{send,mutate,releaseFrame}){
+ const title=tr('接收外部改稿'),base=p.revision
+ let data=await send('receiveStart',p)
+ if(!data)return
+ const active=()=>p===current&&!p.closed&&base===p.revision
+ const release=review=>{
+  if(review?.image&&review.image!==p.frame)releaseFrame(review.image)
+  if(p.closed)return
+  if(review?.ticket)send('discard',p,{ticket:review.ticket}).catch(()=>{})
+  else if(review?.working)send('receiveCancel',p).catch(()=>{})
+ }
+ if(!active()||dialog.open){release(data);return}
+ modal(title,`<div class="checkingLayers"><p role="status">${tr('正在核对图层…')}</p><progress max="100"></progress></div>
+   <div class="actions"><button data-act="dismiss">${tr('取消')}</button></div>`)
+ const meter=dialog.querySelector('progress')
+ const loading=()=>meter.isConnected&&dialog.open&&active()
+ let pending=true
+ onModalEnd(()=>{if(pending)release(data)})
+ try{
+  while(loading()&&data.working){
+   if(data.percent)meter.value=data.percent
+   await new Promise(resolve=>setTimeout(resolve,90))
+   if(!loading())break
+   data=await send('receivePoll',p,{},null,()=>loading()?null:false)
+  }
+ }catch(error){
+  if(!loading())return
+  dialog.close()
+  throw error
+ }
+ pending=false
+ if(!loading()){
+  release(data)
+  if(meter.isConnected&&dialog.open)dialog.close()
+  return
+ }
+ const {report,file,ticket,image}=data
+ const counts=report.counts
+ const warnings=report.warnings.map(w=>`<li>${esc(tr(w))}</li>`).join('')
+ if(!ticket){
+  if(warnings)modal(title,`<p>${tr('图层与当前工程一致')}</p><ul class="mergeList">${warnings}</ul>`)
+  else{dialog.close();toast(tr('图层与当前工程一致'))}
+  return
+ }
+ const labels={patched:tr('局部修改'),added:tr('新增'),metadata:tr('属性变化'),replaced:tr('替换'),removed:tr('移除')}
+ const changes=Object.entries(labels).filter(([key])=>counts[key]).map(([key,name])=>
+   `<li><strong>${name} · ${counts[key]}</strong>　${report[key].map(esc).join(' · ')}${counts[key]>report[key].length?'…':''}</li>`).join('')
+ const risky=counts.removed||counts.replaced
+ modal(title,`<div class="layerReview">
+   ${comparison()}
+   <div class="compareLegend row"><span class="cut">${tr('当前画面')}</span><i class="spacer"></i><span class="cut">${esc(file)}</span></div>
+   <ul class="mergeList">${changes}${warnings}</ul>
+   <p>${risky?tr('被替换或移除的图层仍保留在上一版本。'):tr('改稿将作为一个新版本，可一步撤销。')}</p>
+  </div>`,`<button class="primary" type="button" data-receive>${tr('采用改稿')}</button>`)
+ const stage=dialog.querySelector('.compareStage'),before=stage.querySelector('.before')
+ const ratio=Math.min(1,1600/Math.max(p.w,p.h))
+ before.width=Math.max(1,Math.round(p.w*ratio));before.height=Math.max(1,Math.round(p.h*ratio))
+ before.getContext('2d').drawImage(p.frame,0,0,before.width,before.height)
+ stage.querySelector('.after').replaceWith(image)
+ divider(stage)
+ let accepting=false
+ onModalEnd(()=>{
+  releaseFrame(before)
+  if(!accepting)release(data)
+ })
+ dialog.querySelector('[data-receive]').onclick=async()=>{
+  if(accepting||!dialog.open)return
+  if(!active()||p.pending||p.running||p.preparing||p.writer||p.checking||p.panel){
+   dialog.close();toast(tr('试画已过期，请重新预览'));return
+  }
+  accepting=true
+  dialog.close()
+  const result=await mutate(p,'adopt',{ticket,base},null,image)
+  if(!result){release(data);return}
+  p.rect=null
+  if(p===current)toast(tr('已采用'))
+ }
+}
+
 export async function browse(p,{send,historyFrame,mutate,open,releaseFrame},target,compareRun){
  const base=p.revision
  const run=compareRun?p.lastAgentChange:null
@@ -17,11 +110,7 @@ export async function browse(p,{send,historyFrame,mutate,open,releaseFrame},targ
    <section>
     <div class="versionTitle row"><input maxlength="80" aria-label="${tr('版本名称')}" placeholder="${tr('版本名称')}">
      <button type="button" data-op="name">${tr('命名')}</button><i class="spacer"></i><small></small></div>
-    <div class="compareStage">
-     <canvas class="after"></canvas><canvas class="before"></canvas><div class="divider"></div>
-     <span class="notice" role="status"></span>
-     <input aria-label="${tr('左右拖动比较两个版本')}" type="range" min="0" max="100" value="50">
-    </div>
+    ${comparison()}
     <div class="compareLegend row"><span class="cut"></span><i class="spacer"></i><span class="cut"></span></div>
    </section>
   </div>
@@ -30,7 +119,7 @@ export async function browse(p,{send,historyFrame,mutate,open,releaseFrame},targ
    <button class="primary" type="button" data-op="restore" title="${tr('添加一个恢复版本，保留之后的所有改稿')}">${tr('恢复为新版本')}</button>
   </div>`)
  const root=$('.versions'),q=sel=>dialog.querySelector(sel)
- const items=q('.versionItems'),stage=q('.compareStage'),slider=q('.compareStage input')
+ const items=q('.versionItems'),stage=q('.compareStage'),slider=divider(stage)
  const before=q('.before'),after=q('.after'),input=q('.versionTitle input')
  const name=q('[data-op="name"]'),fork=q('[data-op="fork"]'),restore=q('[data-op="restore"]')
  const note=q('.versionActions span'),notice=q('.compareStage .notice')
@@ -49,10 +138,6 @@ export async function browse(p,{send,historyFrame,mutate,open,releaseFrame},targ
   q('[data-page="-1"]').disabled=busy||loading||!page.offset
   q('[data-page="1"]').disabled=busy||loading||page.offset+page.items.length>=page.total
  }
- function split(){
-  stage.style.setProperty('--split',slider.value+'%')
- }
- slider.oninput=split;split()
  async function render(){
   const ticket=++epoch,valid=()=>alive()&&ticket===epoch
   const single=wanted===right

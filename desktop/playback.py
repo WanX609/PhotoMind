@@ -475,7 +475,9 @@ class Views:
         if not node.visible or node.clip or node.children is not None or any(n.clip for n in rest):
             return None
         active = [n for n in rest if n.visible and (n.count or n.children)]
-        if len(active) > 8:
+        # A pass-through group cannot be flattened into a fixed overlay. Its
+        # child layers have to see the changing backdrop at every step.
+        if len(active) > 8 or any(n.mode == "pass_through" for n in active):
             return None
         if not rest and viewport._matches(view, key):
             below = viewport.backdrop
@@ -490,6 +492,7 @@ class Views:
             below,
             (node.mode, node.opacity, node.mask or b""),
             above,
+            srgb=state.composite_space == "srgb",
         )
         if not count:
             return None

@@ -121,3 +121,17 @@ Headless jobs can set `IMPASTO_LIVE=0` to disable live connections. On Windows, 
 - **Publishing.** Use PNG, JPEG, WebP or TIFF and choose output dimensions separately. ORA provides another layered exchange format. For video install FFmpeg. Original duration uses the time from the first to the last stroke and spreads steps evenly. Choose 0.25×–64×, a specific duration or one frame per step. Older projects may lack timing. Quick export recalls the last successful settings. Batch export is available in the catalog.
 - **Missing strokes.** Check the selected layer, visibility, lock, selection, replay status and focus. For stale live images confirm the working directory, the exact path and whether live connections are disabled. For missing exports check the destination setting and disk permissions.
 - **Help.** Open [an issue](https://github.com/WanX609/PhotoMind/issues) with your OS, exact version, a minimal case and the expected behavior. Remove private paths, images, credentials and prompts from diagnostics before sharing.
+
+## Receive changes from another editor
+
+Available in source builds. Older downloads may only support export.
+
+**Starting with an artist's file** · Open an RGB 8/16-bit PSD or ORA directly and save a new `.photomind` project. The layers are editable. A PSD or ORA has no PhotoMind stroke history.
+
+**Continuing a PhotoMind painting** · Keep the native master and send a separate layered export to the artist. Ask them to keep the canvas size, distinct layer names and embedded profile and return the complete layer stack in a new file.
+
+1. Open the original `.photomind` project. Choose **Receive changes…** in the top-left application menu on Windows or in the toolbar on Mac.
+2. Select the returned file. Check the preview and the list of replaced or removed layers. **Missing layers will be removed in the new revision.** If you received a flattened proof, cancel and open it separately.
+3. Choose **Apply changes**. Unchanged layers can keep their original strokes. Local retouching and erasing cover just the affected pixels. You can undo the entire update in one step. Save on Windows, then ask the agent to reopen the master at its latest revision.
+
+Text and smart objects use rendered pixels. For unsupported adjustments or effects, work on a copy and merge only the necessary layers in the original editor. Compare with a proof PNG. See [commands, compatibility and measured results](LAYERED_EDITING.md).

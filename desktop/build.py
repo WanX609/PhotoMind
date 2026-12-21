@@ -185,6 +185,7 @@ def engine(*, fresh):
     for name in [
         "__init__.py",
         "engine.py",
+        "layer-notices.json",
         "changes.py",
         "exports.py",
         "recovery.py",

@@ -97,6 +97,7 @@ def check_exports(project):
     bundle = project.with_suffix("") / project.name
     native = Canvas.open(bundle)
     assert native.version == doc.version and native.history() == doc.history()
+    assert any(row["label"] == "Receive PSD" and not row["current"] for row in native.history())
     np.testing.assert_array_equal(native.read(), expected)
     with Image.open(bundle.with_suffix(".png")) as image:
         compare(image)

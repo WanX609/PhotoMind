@@ -1,6 +1,8 @@
 # 交付成图与可编辑文件
 
-PSD 默认使用 16 位线性 sRGB。在 Photoshop 中保留嵌入的 `PhotoMind Linear sRGB`，可以直接显隐、调不透明度、另存和继续编辑。无需全局修改 Photoshop 的混合设置。文件会比常规 8 位大。要交给只支持传统 PSD 的应用，在桌面选「PSD 兼容版」，或使用 `--psd-depth 8`、`psd_depth=8`。旧 `--proof` 和 `proof=True` 仍可传入，改为使用相同的 16 位线性输出，取消静态对色层。
+新建原生工程默认导出 16 位线性 sRGB 的 PSD。在 Photoshop 中保留嵌入的 `PhotoMind Linear sRGB`，可以直接显隐、调不透明度、另存和继续编辑。无需全局修改 Photoshop 的混合设置。文件会比常规 8 位大。要交给只支持传统 PSD 的应用，在桌面选「PSD 兼容版」，或使用 `--psd-depth 8`、`psd_depth=8`。旧 `--proof` 和 `proof=True` 仍可传入，取消静态对色层。
+
+从 PSD 或 ORA 新建的工程会记住导入时的合成空间和位深。希望画师改完后仍能逐笔修改原稿，请保留原生工程，用[接收外部改稿](MANUAL.md#接回外部改稿)核对并采用返回文件。详见[实测范围和 Agent 用法](LAYERED_EDITING.md)。
 
 浮点画面直接量化为 16 位通道，保留原生图层、独立蒙版和透明度。文件使用 [Adobe PSD 规范的 Lr16 结构](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/)，通过 [ICC.1 的单位色调曲线](https://archive.color.org/specification/ICC.1-2022-05.pdf)表达线性光。忽略 ICC 的阅读器会显示过暗。预览工具先压到 8 位再转色也可能损失暗部精度。出版时建议保留原 PSD，将合成副本转换至目标配置。
 
@@ -81,7 +83,7 @@ else:
 | WebP | 8 位无损 RGBA | 需要启用 WebP 的 Pillow，单边至多 16,383 像素 |
 | TIFF / TIF | 8 位 RGBA，Deflate | 单幅合成 |
 | PSD | 默认 16 位线性 sRGB，可选 8 位 sRGB、透明度、栅格图层、嵌套组、名称、显隐、层序、不透明度、常规剪贴、图层蒙版和合成预览 | 边长不超过 30,000，总文件小于 2 GiB，至多 8,000 个含分组标记的记录，层名最多 255 个 UTF-16 码元 |
-| OpenRaster / ORA | 图层 PNG、层序、组、名称、显隐、不透明度、合成图与缩略图 | 普通层的蒙版烘焙入透明度并列入 `baked_masks`。不传递锁定状态。剪贴及组蒙版需要显式合并 |
+| OpenRaster / ORA | 图层 PNG、层序、组、名称、显隐、不透明度、编辑锁、合成图与缩略图 | 普通层的蒙版烘焙入透明度并列入 `baked_masks`。接收方可能忽略编辑锁。剪贴及组蒙版需要显式合并 |
 
 以上交换格式均不保留可独立操作的原生笔触、生成批次、笔刷参数、标签和历史。图层内部的笔刷与滤镜按该修订栅格化。PSD 依据 [Adobe 格式说明](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/) 独立写入，ORA 依据 [OpenRaster 文件布局](https://www.openraster.org/baseline/file-layout-spec.html) 和[图层栈](https://www.openraster.org/baseline/layer-stack-spec.html)组织文件。
 
@@ -89,7 +91,7 @@ else:
 
 图层级擦除依赖下方颜色，不能单独把擦除层转换成一层透明像素。默认 `policy="strict"` 返回 `ready=False` 并阻止导出。捕获 `ExportError` 可读 `error.report`。先核对 `merged_layers` 中的原因和每个受影响 ID。明确接受后可用同一修订与 `policy="merge"` 重试，合并范围是当前隔离组内从底层到相关效果及其剪贴链。上方无关层与其他组继续独立。全部内容都被迫合并时 `flattened` 为真。绘画层内部的一笔橡皮不触发整层合并。
 
-普通、正片叠底、滤色、叠加、变暗、变亮、线性减淡、差值、柔光分别映射到目标格式的对应混合模式。独立编辑器可能使用不同的混合色彩空间、透明度精度和剪贴规则。Impasto 使用线性 sRGB，不能承诺外部重合成逐点相同。合成预览从白底消色时极低透明度处仍有量化误差。没有 PSD 导入和无损往返承诺。
+支持的混合模式直接映射到目标格式，导出前可以预检。独立编辑器可能使用不同的混合色彩空间、透明度精度和剪贴规则。引擎支持线性或编码 sRGB 合成。极低透明度处仍有量化误差，使用其他编辑器重合成时应对照核色 PNG。
 
 ## 早期 8 位兼容版实测
 

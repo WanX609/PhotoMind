@@ -14,6 +14,12 @@ Keep a **.photomind master** and exchange a separate PSD or OpenRaster file. A p
 | Deliver to Photoshop | Keep the embedded profile. A native linear project defaults to 16-bit linear RGB |
 | Work with Krita or GIMP | Use ORA for ordinary paint layers. Check the receiving editor’s blending and opacity. Use PSD if you need editable pixel masks |
 
+## Desktop
+
+Use **Open** to start a new project from an artist's file. Save it as a new native document. On Mac, choose the destination when prompted.
+
+To keep your original strokes, open the native master first. Choose **Receive changes…** in the Windows application menu or Mac toolbar, then pick the returned PSD or ORA. Check the preview, particularly replaced or missing layers. On Windows drag the divider to compare before and after. Cancel to leave the master alone. **Apply changes** accepts one reviewed revision. Save on Windows. Mac saves the revision on acceptance. If either file changes during review, reopen the current version and review it again.
+
 ## Commands
 
 ```sh

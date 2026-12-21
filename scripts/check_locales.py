@@ -53,6 +53,7 @@ def messages():
         yield manifest["name"]
         yield manifest["description"]
     yield from read(ROOT / "macos/strings.json").values()
+    yield from read(DESKTOP / "layer-notices.json").values()
 
 
 def host_messages():

@@ -47,6 +47,8 @@ c.save("retouched.photomind")
 
 Or pass an agent this [CLI walkthrough](docs/MANUAL.en.md#command-line). It includes a crop, a trial edit, a stale-revision check, and a layered PSD handoff. No API key is needed to run the drawing engine. Bring your own model if you want an agent to make the artistic decisions.
 
+**In the source build** you can [bring a layered PSD or ORA back](docs/LAYERED_EDITING.md). Keep the native master, review what changed in the other editor, then have the agent continue on the original layers.
+
 ## Compare workflows
 
 We asked the same vision model to paint one barn and mountain range three times in each tool. Each run started from scratch and ended with a local revision. Here is the first round in full.

@@ -14,7 +14,9 @@ internal sealed partial class MainForm
 
     private const string Images = "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.avif";
     private const string Drafts = "*.photomind.json;*.impasto-ui.json";
-    private static string Filters => UiText.T("所有支持的文件")+"|*.photomind;*.impasto;" + Images + ";" + Drafts + "|" + ReadNative +
+    private const string Layered = "*.psd;*.ora";
+    private static string LayerFilter => UiText.T("分层文件")+" (PSD, OpenRaster)|" + Layered;
+    private static string Filters => UiText.T("所有支持的文件")+"|*.photomind;*.impasto;" + Layered + ";" + Images + ";" + Drafts + "|" + ReadNative + "|" + LayerFilter +
         "|"+UiText.T("图像")+"|" + Images + "|"+UiText.T("分层草稿")+"|" + Drafts;
     private static string[] Deliveries => [UiText.T("PNG 图像")+"|*.png", UiText.T("Photoshop 分层文档")+"|*.psd",
         UiText.T("OpenRaster 分层文档")+"|*.ora", UiText.T("JPEG 图像（白底）")+"|*.jpg", UiText.T("WebP 图像")+"|*.webp", UiText.T("TIFF 图像")+"|*.tiff",
@@ -40,13 +42,16 @@ internal sealed partial class MainForm
         return null;
     }
 
-    private string? PickOpen()
+    private string? PickOpen(int? receipt=null)
     {
-        if (check) return Path.Combine(workspace, "舟与海.photomind");
+        bool layered=receipt.HasValue;
+        if (check) return receipt is int id?Path.Combine(DialogFolder(id,true),"舟与海.psd"):Path.Combine(workspace,"舟与海.photomind");
+        string folder=receipt is int doc?ExportFolder(doc):ProjectsRoot;
         using var dialog = new OpenFileDialog
         {
-            Title=UiText.T("打开工程或图像"),Filter=Filters,CheckFileExists=true,RestoreDirectory=true,
-            InitialDirectory=Directory.Exists(ProjectsRoot)?ProjectsRoot:null
+            Title=layered?UiText.T("接收外部改稿"):UiText.T("打开工程或图像"),
+            Filter=layered?LayerFilter:Filters,CheckFileExists=true,RestoreDirectory=true,
+            InitialDirectory=Directory.Exists(folder)?folder:ProjectsRoot
         };
         return dialog.ShowDialog(this)==DialogResult.OK?dialog.FileName:null;
     }
@@ -182,11 +187,11 @@ internal sealed partial class MainForm
             plugins=Contributions(),bindings=Bindings(),watch=startupWatch,test=check,workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
         });
         // Write conflicts are a document invariant even with no extensions installed.
-        if (cmd is ("edit" or "navigate" or "adopt" or "agentStart" or "save" or "agentSave") &&
+        if (cmd is ("edit" or "navigate" or "adopt" or "receiveStart" or "agentStart" or "save" or "agentSave") &&
             paths.TryGetValue(doc,out var original) && live?.Writing(original)==true)
             return Wire.Failure(UiText.T("Agent 正在使用此工程，请等本轮结束或另存副本。"));
         if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
-            "reload" or "preview" or "adopt" or "agentSave" or "openClient"))
+            "reload" or "preview" or "adopt" or "receiveStart" or "agentSave" or "openClient"))
             return Wire.Failure(UiText.T("正在创作，请先停止本轮。"));
         if (cmd is "agentSave" or "agentInfo" or "agentStart" or "agentSteer" or "agentStop"
             or "agentState" or "agentFinish" or "agentRecovery")
@@ -198,6 +203,14 @@ internal sealed partial class MainForm
             var path = PickTool(cmd=="exportTool", cmd=="exportTool" ? body.Field("name") : "");
             if (path==null) return Wire.Success(null!);
             return await engine.Request(cmd,doc,body,path);
+        }
+        if (cmd=="receiveStart")
+        {
+            string? source=PickOpen(doc);
+            if (source==null) return Wire.Success(null!);
+            if (Path.GetExtension(source).ToLowerInvariant() is not (".psd" or ".ora"))
+                return Wire.Failure(UiText.T("请选择 PSD 或 ORA 文件。"));
+            return await engine.Request(cmd,doc,body,source);
         }
         if (cmd is "open" or "liveOpen" or "liveFork" or "recentOpen" or "initial" or "drop")
         {
@@ -222,7 +235,12 @@ internal sealed partial class MainForm
                 if (Flag(body,"backgroundOpen")) return await BeginOpen(doc,selected,"liveFork",title);
                 return await engine.Request("recoverAgent",doc,JsonSerializer.SerializeToElement(new {title}),selected);
             }
-            if (IsProject(selected) && Flag(body,"backgroundOpen")) return await BeginOpen(doc,selected);
+            if (Flag(body,"backgroundOpen"))
+            {
+                if (IsProject(selected)) return await BeginOpen(doc,selected);
+                if (Path.GetExtension(selected).ToLowerInvariant() is ".psd" or ".ora")
+                    return await BeginOpen(doc,selected,"import");
+            }
             string response=await engine.Request("open",doc,body,selected);
             if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
             return response;
@@ -283,7 +301,7 @@ internal sealed partial class MainForm
             "recoveryState" or "warm" or "sync" or "preflight" or "status" or "reload" or "reloadPoll" or "reloadCancel" or "edit" or "navigate" or
             "toolCatalog" or "toolTargets" or "inspectTool" or "prepareTool" or
             "readRecipe" or "extractBrush" or "saveRecipe" or "preview" or "discard" or
-            "adopt" or "timeline" or "frame" or "historyFrame" or "endReplay")
+            "adopt" or "receivePoll" or "receiveCancel" or "timeline" or "frame" or "historyFrame" or "endReplay")
             return await engine.Request(cmd,doc,body);
         return Wire.Failure(UiText.T("未识别的本地操作"));
     }

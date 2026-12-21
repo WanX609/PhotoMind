@@ -8,10 +8,11 @@ from desktop import playback
 from desktop.engine import Session, Studio
 
 
-def scene(width=341, height=259, **props):
+def scene(width=341, height=259, *, space="linear", **props):
     doc = Canvas(width, height)
     rng = np.random.default_rng(74)
     with doc.edit("首层"):
+        doc._state.composite_space = space
         doc.fill("#dcb46d")
         doc.strokes(
             rng.integers([-20, -20], [width + 20, height + 20], (540, 2, 2)),
@@ -204,7 +205,8 @@ def test_rapid_seek_uses_native_order_and_never_repaints_completed_layers(tmp_pa
     )
 
 
-def test_read_ahead_reconstructs_exact_viewport_without_crossing_layers_or_final(tmp_path):
+@pytest.mark.parametrize("space", ["linear", "srgb"])
+def test_read_ahead_reconstructs_exact_viewport_without_crossing_layers_or_final(tmp_path, space):
     import io
     import json
     import struct
@@ -212,7 +214,7 @@ def test_read_ahead_reconstructs_exact_viewport_without_crossing_layers_or_final
     from desktop.engine import write_reply
 
     mask = np.tile(np.arange(159, dtype="u1"), (111, 1))
-    doc = scene(159, 111, mask=mask, opacity=0.77, mode="multiply")
+    doc = scene(159, 111, mask=mask, opacity=0.77, mode="multiply", space=space)
     path = tmp_path / "pond.photomind"
     doc.save(path)
     app = Studio(tmp_path)
