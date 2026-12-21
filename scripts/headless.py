@@ -30,6 +30,9 @@ def smoke(root):
     rev = json.loads(call("new", project, "160", "120"))["revision"]
     marks = [{"op": "stroke", "path": [[20, 30], [80, 50]], "size": 8, "color": "#237eb1"}]
     edited = json.loads(call("apply", project, "--base", rev, "--json", json.dumps(marks)))
+    summary = json.loads(call("info", project, "--brief"))
+    if summary["revision"] != edited["revision"] or len(summary["layers"]) != 1:
+        raise RuntimeError("Project summary does not match the first stroke")
     result = json.loads(call("export", project, "--format", "png", "--revision", edited["revision"]))
     if rev == edited["revision"] or not (root.parent / result["output"]).read_bytes().startswith(
         b"\x89PNG\r\n\x1a\n"
@@ -58,7 +61,10 @@ def build(wheel, dest):
             "python.exe" if WINDOWS else "bin/python3.12"
         ), "--target", site, "--only-binary", ":all:", "--no-config", wheel,
             "numpy==2.3.5", "pillow==12.1.1"], check=True)
-        shutil.copy(ROOT / "LICENSE", root)
+        if not any((site / "impasto/_licenses").glob("*/LICENSE*")):
+            raise RuntimeError("Build the release wheel with scripts/native_notices.py first")
+        for name in ("LICENSE", "LICENSING.md"):
+            shutil.copy(ROOT / name, root)
         if not WINDOWS:
             launcher = root / "impasto"
             launcher.write_text(
@@ -71,7 +77,8 @@ def build(wheel, dest):
         moved = work / "clean install"
         shutil.unpack_archive(archive, moved)
         smoke(moved)
-        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        with archive.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
         archive.with_name(archive.name + ".sha256").write_bytes(
             f"{digest}  {archive.name}\n".encode()
         )

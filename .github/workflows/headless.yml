@@ -1,18 +1,30 @@
 name: Portable Headless
 on:
   pull_request:
-    paths: ['scripts/headless.*', '.github/workflows/headless.yml']
+    paths: ['scripts/headless.*', 'scripts/native_notices.py', '.github/workflows/headless.yml']
   push:
     branches: [main]
     paths: ['scripts/headless.version']
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      build_only:
+        description: 'Stage and test the four archives without publishing'
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
   bundle:
-    if: github.event_name != 'release' || !github.event.release.prerelease
+    # A release prepared as a draft may already carry all four verified packages.
+    if: >-
+      github.event_name != 'release' ||
+      (!github.event.release.prerelease &&
+       !(contains(github.event.release.assets.*.name, 'photomind-windows-x86_64.zip') &&
+         contains(github.event.release.assets.*.name, 'photomind-linux-x86_64.tar.gz') &&
+         contains(github.event.release.assets.*.name, 'photomind-macos-arm64.tar.gz') &&
+         contains(github.event.release.assets.*.name, 'photomind-macos-x86_64.tar.gz')))
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +41,8 @@ jobs:
       - shell: bash
         run: |
           python -m pip install uv==0.13.15 maturin==1.16.0
+          cargo fetch --locked
+          python scripts/native_notices.py python/impasto/_licenses
           maturin build --release --locked -i python -o wheels
           python scripts/headless.py wheels/*.whl portable
       - uses: actions/upload-artifact@v4
@@ -38,7 +52,10 @@ jobs:
           if-no-files-found: error
   publish:
     needs: bundle
-    if: github.event_name == 'release' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    if: >-
+      github.event_name == 'release' ||
+      (github.ref == 'refs/heads/main' &&
+       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.build_only)))
     runs-on: ubuntu-latest
     permissions:
       contents: write

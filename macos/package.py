@@ -9,6 +9,7 @@ import sys
 import sysconfig
 from importlib.metadata import distribution
 from pathlib import Path
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist"
@@ -45,7 +46,11 @@ def main():
     sys.path.insert(0, str(ROOT))
     from desktop import build
 
-    version = sys.argv[1]
+    version = (
+        sys.argv[1]
+        if len(sys.argv) > 1
+        else ElementTree.parse(ROOT / "desktop/PhotoMind.csproj").findtext("PropertyGroup/Version")
+    )
     if not version.replace(".", "").isdigit() or len(version.split(".")) != 3:
         raise SystemExit("Supply a three-part version")
     arch = platform.machine()

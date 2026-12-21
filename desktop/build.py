@@ -47,26 +47,9 @@ def copy(source, dest):
 
 
 def native_notices():
-    """Include the license texts matching the exact locked native dependencies."""
-    metadata = json.loads(
-        subprocess.check_output(
-            ["cargo", "metadata", "--format-version", "1", "--locked", "--offline"], cwd=ROOT
-        )
+    subprocess.run(
+        [sys.executable, ROOT / "scripts/native_notices.py", OUT / "licenses"], check=True
     )
-    for crate in metadata["packages"]:
-        if crate["id"] in metadata["workspace_members"]:
-            continue
-        folder = Path(crate["manifest_path"]).parent
-        notices = [
-            path
-            for path in folder.iterdir()
-            if path.is_file()
-            and path.name.upper().startswith(("LICENSE", "LICENCE", "NOTICE", "COPYING"))
-        ]
-        if not notices:
-            raise RuntimeError(f"Missing native dependency license for {crate['name']}")
-        for path in notices:
-            copy(path, OUT / "licenses" / f"{crate['name']}-{crate['version']}" / path.name)
 
 
 def package_python():

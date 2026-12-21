@@ -30,11 +30,12 @@ jobs:
         run: |
           python -m pip install maturin==1.10.2 pyinstaller==6.17.0 numpy==2.3.5 Pillow==12.0.0
           cargo fetch --locked
+          python scripts/native_notices.py python/impasto/_licenses
           maturin build --locked --release -i python -o dist/wheels
           python -m pip install --no-deps dist/wheels/*.whl
       - name: Assemble the app
         run: |
-          python macos/package.py 0.18.0
+          python macos/package.py
           python -m pip freeze > dist/dependencies.txt
           shasum -a 256 dist/*.zip dist/wheels/*.whl
       - name: Test an unpacked copy from a path with spaces
