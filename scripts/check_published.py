@@ -73,7 +73,18 @@ def check():
             if any(name.lower().endswith(".pmpack") for name in z.namelist()):
                 raise ValueError("Windows portable archive bundles optional plugins")
             z.extractall(root / "Portable")
-        cli = [root / "Portable/current/runtime/python.exe", "-m", "impasto"]
+        app = root / "Portable/current"
+        # Exercise the release's updater dependency offline, on the disposable runner.
+        run(
+            "dotnet",
+            "run",
+            "--project",
+            ROOT / "tests/windows/UpdateChecks.csproj",
+            "--artifacts-path",
+            root / "UpdateChecks",
+            f"-p:PhotoMindApp={app}",
+        )
+        cli = [app / "runtime/python.exe", "-m", "impasto"]
         wheel_tag = "win_amd64"
     elif sys.platform == "darwin":
         arch = platform.machine()
