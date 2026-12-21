@@ -75,7 +75,7 @@ i9-14900HX，32 个逻辑处理器，Windows 11，Python 3.12.14，NumPy 2.5.5�
 - [工程测试](../tests/test_storage.py)让子进程在首次写入和增量事务中强制退出，测试重开、过期写入、并发创建、模拟写入失败和资源损坏。模拟故障不等同于真实断电或填满物理磁盘。强制结束首次保存可能在目录留下临时文件，不会发布空工程。
 - Windows 本机运行 4 个 Rust 单元测试与 109 个 Python 测试，并通过格式检查、Clippy 和 Ruff。用独立环境安装 Windows x64 abi3 wheel，以 Python 隔离模式、NumPy 2.3.5 和 Pillow 13.0.0 重开四个样图工程。尚未验证其他平台、所有 Python 小版本、GPU、真实断电和 Photoshop 往返。
 
-按 [README](../README.zh-CN.md) 安装开发环境后，在项目根目录运行以下命令。安装好开发依赖并缓存 Rust 包后可给检查脚本加 `-Offline`。
+按[安装说明](START.md#安装和打开) 安装开发环境后，在项目根目录运行以下命令。安装好开发依赖并缓存 Rust 包后可给检查脚本加 `-Offline`。
 
 ```powershell
 & .\scripts\check.ps1
