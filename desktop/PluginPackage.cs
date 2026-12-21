@@ -151,13 +151,26 @@ internal sealed record PluginPackage(Pack Manifest, string? Worker, Dictionary<s
         // The drawing engine remains the sole authority on supported paint calls.
         // Only a selected recipe is ever sent to its existing prepareTool validator.
         foreach (var spec in content.techniques?.Values.AsEnumerable()??[])
-            if (spec.ValueKind!=JsonValueKind.Object || spec.Field("format")!="impasto.technique.1" ||
-                spec.EnumerateObject().Count()!=4 || !spec.TryGetProperty("description",out var desc) ||
+            if (spec.ValueKind!=JsonValueKind.Object || !ValidToolFields(spec) ||
+                !spec.TryGetProperty("description",out var desc) ||
                 desc.ValueKind!=JsonValueKind.String || desc.GetString()!.Length>160 ||
                 !spec.TryGetProperty("defaults",out var defaults) || defaults.ValueKind!=JsonValueKind.Object ||
                 !spec.TryGetProperty("actions",out var actions) || actions.ValueKind!=JsonValueKind.Array ||
                 actions.GetArrayLength() is <1 or >64 || Encoding.UTF8.GetByteCount(spec.GetRawText())>128*1024)
                 throw new InvalidDataException(UiText.T("绘画工具格式无效。"));
         return new(pack,content.worker,content.techniques,language);
+    }
+
+    private static bool ValidToolFields(JsonElement spec)
+    {
+        int extra=0;
+        foreach (var field in spec.EnumerateObject())
+        {
+            if (field.Name is "format" or "description" or "defaults" or "actions") continue;
+            if (field.Name is not ("controls" or "example") || field.Value.ValueKind!=JsonValueKind.Object)
+                return false;
+            extra++;
+        }
+        return spec.Field("format")==(extra==0 ? "impasto.technique.1" : "impasto.technique.2");
     }
 }

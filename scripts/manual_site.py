@@ -15,7 +15,7 @@ from markdown.extensions.toc import slugify_unicode
 
 ROOT = Path(__file__).resolve().parents[1]
 GH = "https://github.com/WanX609/PhotoMind"
-EXAMPLES = ("light.json", "retouch.json", "check_cli.py")
+EXAMPLES = ("light.json", "retouch.json", "tidelight.json", "check_cli.py")
 PAGES = {
     "MANUAL.md": "zh.html",
     "MANUAL.en.md": "en.html",

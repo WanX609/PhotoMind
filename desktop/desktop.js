@@ -1346,8 +1346,7 @@ globalThis.photoMind=(()=>{
  }
  function isPen(r){
   const keys=r?.penControls
-  return !!keys&&r.required.every(k=>k===keys.path)&&Number.isFinite(r.defaults[keys.size])&&
-   /^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(r.defaults[keys.color])
+  return !!keys&&r.required.every(k=>Object.values(keys).includes(k))
  }
  function brushPicker(el,p){
   const selected=p.pen&&tool==='pen'?null:tip
@@ -1409,7 +1408,9 @@ globalThis.photoMind=(()=>{
    throw Error(tr('请选择色板中的颜色和 1 到 500 像素的笔径。'))
   const raw=r.actions.length===1?r.actions[0].opacity:1
   const opacity=String(raw).startsWith('@')?defaults[raw.slice(1)]:raw
-  const pen={name:r.name,id:r.id,spec:{actions:r.actions,defaults},controls,color:color.slice(0,7),tail:color.slice(7),
+  const size=r.controls?.[controls.size]
+  const range={min:Math.max(1,size?.minimum??1),max:Math.min(500,size?.maximum??500),decimal:size?.type==='number'}
+  const pen={name:r.name,id:r.id,spec:photoMindTools.specFor(r,defaults),controls,range,color:color.slice(0,7),tail:color.slice(7),
     plugin:r.plugin,version:r.version,width,amount:clamp(Math.round(100*(Number.isFinite(opacity)?opacity:1)),1,100)}
   selectPen(p,pen)
  }
@@ -1429,7 +1430,8 @@ globalThis.photoMind=(()=>{
      ${isPen(r)&&(!r.spec||r.plugin)?`<button class="primary usePen" data-act="takeBrush">${tr('用作画笔')}</button>`:''}
    ${path?`<button class="tracePath" data-act="tracePath">${icon('pen',15)}${tr('在画布上重画路径')}</button>`:''}
    <div class="recipeFields">${photoMindTools.form(p,r)}</div>
-   ${r.actions?`<details><summary>${tr('查看 {0} 个动作',r.actions.length)}</summary><pre>${esc(JSON.stringify(r.actions,null,2))}</pre></details>`:''}`
+   ${r.actions?`<details class="recipeSource"><summary>${tr('查看 {0} 个动作',r.actions.length)}</summary><pre></pre></details>`:''}`
+  photoMindTools.showSource($('#techBody .recipeSource'),r.actions)
   $('#techBody').scrollTop=0;refreshButtons(p)
  }
  async function trial(p){

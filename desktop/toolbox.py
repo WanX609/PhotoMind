@@ -64,10 +64,15 @@ def book_for(workspace, session, scope=None):
 
 def library(workspace, session, cmd, body, path):
     scope = body.get("scope")
+    if cmd == "toolCatalog" and "pack" in body:
+        # Only an explicit click may inspect an uninstalled, data-only pack.
+        book = book_for(workspace, session, scope)
+        return {"tools": book.inspect_pack(body["pack"], details=True)["tools"]}
     if cmd == "toolCatalog":
         project = session.path.parent if session and session.path else None
         scopes = ["project", "workspace"] if project and project != workspace else ["workspace"]
         records = []
+        packs = []
         ignored = []
         agent = None
         if project:
@@ -84,10 +89,12 @@ def library(workspace, session, cmd, body, path):
                     {"scope": origin, "name": item["name"], "description": item["description"]}
                     for item in sorted(book.entries(), key=lambda x: x["name"].casefold())
                 )
+                packs.extend({"scope": origin, "pack": p} for p in book.pack_files())
             except (OSError, ValueError):
                 ignored.append(origin)
         return {
             "saved": records,
+            "packs": packs,
             "ignored": ignored,
             "workspace": str(workspace),
             "agent": str(agent) if agent else None,
@@ -97,12 +104,14 @@ def library(workspace, session, cmd, body, path):
             "observe": OBSERVATIONS,
             "brushes": sorted(preset_names()),
         }
-    if cmd == "prepareTool":
-        tool = TechniqueBook.prepare(
-            body["actions"], defaults=body.get("defaults"), description=body.get("description", "")
-        )
-        tool["penControls"] = pen_controls(tool["actions"])
-        return tool
+    if cmd in {"prepareTool", "saveRecipe"}:
+        fields = {
+            k: body[k]
+            for k in ("actions", "defaults", "description", "controls", "example")
+            if k in body
+        }
+        if cmd == "prepareTool":
+            return TechniqueBook.prepare(**fields)
     if cmd == "importTool":
         source = Path(path)
         if source.suffix.lower() != ".json":
@@ -112,23 +121,16 @@ def library(workspace, session, cmd, body, path):
         agent_folder(workspace, session).mkdir(exist_ok=True, parents=True)
     book = book_for(workspace, session, scope)
     if cmd == "readRecipe":
-        tool = book.describe(body["name"], source=True)
-        tool["penControls"] = pen_controls(tool["actions"])
-        return tool
+        return book.interface(body["name"], pack=body.get("pack"), source=True)
     if cmd == "exportTool":
         target = Path(path)
         if target.suffix.lower() != ".json":
             raise ValueError("工具扩展名应为 .json")
-        data = book.dump(body["name"], revision=body["revision"])
+        data = book.dump(body["name"], revision=body["revision"], pack=body.get("pack"))
         publish(target, lambda out: out.write(data), overwrite=False)
         return {"name": target.name}
     if cmd == "saveRecipe":
-        return book.save(
-            body["name"],
-            body["actions"],
-            description=body.get("description", ""),
-            defaults=body.get("defaults"),
-        )
+        return book.save(body["name"], **fields)
     raise ValueError("无法识别的工具操作")
 
 
@@ -188,7 +190,7 @@ def inspect_tool(doc, body):
 def draw_pen(doc, layer, args):
     """Replay a selected tool's frozen data, even if its file has since moved."""
     spec, params = args["spec"], args["params"]
-    steps = TechniqueBook.resolve(spec["actions"], defaults=spec["defaults"], params=params)
+    steps = TechniqueBook.resolve(**spec, params=params)
     if not pen_controls(spec["actions"]):
         raise ValueError("此工具需要在工具库中试画")
     for step in steps:
@@ -224,16 +226,28 @@ def paint_tool(draft, body, book):
     with draft.selection(clip) if clip else nullcontext():
         if "recipe" in body:
             recipe = body["recipe"]
+            if recipe.get("op", "use") != "use" or not recipe.get("revision"):
+                raise ValueError("请检查工具格式")
             return len(
-                book.use(draft, recipe["name"], recipe.get("params"), revision=recipe["revision"])
+                book.use(
+                    draft,
+                    recipe["name"],
+                    recipe.get("params"),
+                    revision=recipe["revision"],
+                    pack=recipe.get("pack"),
+                )
             )
         if "spec" in body:
             spec = body["spec"]
-            if not isinstance(spec, dict) or spec.keys() - {"actions", "defaults", "description"}:
+            if not isinstance(spec, dict) or spec.keys() - {
+                "actions",
+                "defaults",
+                "description",
+                "controls",
+                "example",
+            }:
                 raise ValueError("请检查工具格式")
-            actions = book.resolve(
-                spec.get("actions"), defaults=spec.get("defaults"), params=body.get("params")
-            )
+            actions = book.resolve(**spec, params=body.get("params"))
         else:
             actions = [step]
         ids = []

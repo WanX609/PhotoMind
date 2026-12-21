@@ -143,7 +143,9 @@ class Kit:
         """Invoke the decorated function by name."""
         return self._tools[name](*args, **kwargs)
 
-    def publish(self, name, book, *, as_name=None, fixed=None, description=None):
+    def publish(
+        self, name, book, *, as_name=None, fixed=None, description=None, controls=None, example=None
+    ):
         """Run a trusted tool once, exporting only its parameterized painting calls.
 
         The first argument receives a recorder. Remaining named arguments become
@@ -173,4 +175,6 @@ class Kit:
             recorder.actions,
             defaults=defaults,
             description=description,
+            controls=controls,
+            example=example,
         )

@@ -1,0 +1,21 @@
+{
+  "format": "impasto.technique.2",
+  "description": "A loaded blue-green stroke with broken flecks of warm light along its crest.",
+  "actions": [
+    {"op": "impasto", "path": "@arc", "size": "@width", "color": "@water", "secondary": "@sky", "relief": "@relief", "ridges": 3, "seed": 7},
+    {"op": "broken_stroke", "path": "@arc", "color": "@glint", "size": 3, "length": 15, "spread": 3, "brush": "@tip", "opacity": 0.78, "seed": 13}
+  ],
+  "defaults": {
+    "water": "#256163", "sky": "#7AB1BA", "glint": "#F0DBB5",
+    "width": 26, "relief": 0.6, "tip": "filbert"
+  },
+  "controls": {
+    "water": {"type": "string", "format": "color", "title": "Water"},
+    "sky": {"type": "string", "format": "color", "title": "Sky"},
+    "glint": {"type": "string", "format": "color", "title": "Glint"},
+    "width": {"type": "integer", "minimum": 6, "maximum": 120},
+    "relief": {"type": "number", "minimum": 0, "maximum": 1},
+    "tip": {"type": "string", "enum": ["filbert", "ink", "dry_knife"]}
+  },
+  "example": {"arc": [[18,112],[64,83],[118,75],[166,81],[214,102],[283,112],[314,102]]}
+}

@@ -2,9 +2,60 @@
 
 ## 让人也能用到 Agent 写的工具
 
-桌面版按 **Ctrl K** 打开[工具库](../desktop/README.md#工具库)。可直接导入[鎏金勾线.json](../examples/techniques/鎏金勾线.json)。手动安装、SDK、CLI 和 MCP 共用 `impasto.technique.1` 这一种文件格式。个人和工程目录可以有同名工具，预览和导出都会核对所选来源及版本。
+在 Windows 按 **Ctrl K** 打开[工具库](../desktop/README.md#工具库)。导入[潮光笔](examples/tidelight.json)后先试画，调节笔径和肌理，点「采用」留下笔迹。原生工程保留每一道笔迹，整次试画可以一步撤销。经典的[鎏金勾线](../examples/techniques/鎏金勾线.json)也可以继续使用。
 
 在桌面里发起 Codex 创作时，工作目录按工程身份和路径隔离。Agent 在这个目录用 `TechniqueBook(".")` 保存的画法，会显示在当前工程工具库的「本工程的 Agent」下。可试画、导出，或另存到个人工具。反过来，用户也可以把某一项个人工具另存到「本工程的 Agent」，再让 Agent 用 `TechniqueBook(".").catalog()` 发现并复用。只收录经过校验的技法文件，脚本不会加入工具库。
+
+### 同一支笔，两个使用者
+
+Windows 0.20.0 与 Impasto 0.9.2 起，桌面、Python、CLI 和 MCP 共用同一份参数定义。打开工具库的「插件」还可按文件名选取工作区里的纯数据包。选中后才读取内容。个人、工程、Agent 工作区和不同包中可以有同名工具。
+
+1. 让 Agent 在空目录执行下列命令。将下载的 `tidelight.json` 放在这里。CLI 返回 `use`，其中的 `revision` 固定这支笔的版本。改动工具后旧调用会报错，此时重新查阅参数。
+
+    ```sh
+    photomind technique tide --input tidelight.json
+    photomind reference tool:tide
+    photomind technique tide --pack artist.tide.pmpack
+    photomind reference tool:tide:artist.tide.pmpack
+    ```
+
+2. 在同一目录保存的工程中打开工具库。点选 `tide`，换一个颜色，展开「查看调用参数」可复制当前调用。它省略保持默认的参数。接收方需要在自己的工作区有相应文件。使用安装的桌面插件时，先用「交给 Agent」或「存为工具」保存一份画法。
+3. 要交给当前工程的 Agent，点「交给 Agent」，核对名称和位置，再点「保存工具」。这会保留调好的参数和作者提供的试笔范例。原画、当前描画路径和电脑上的插件代码不会一起发送。对方可以查 `tool:名字` 后先试画。外部会话使用其他目录时，可导出 JSON 或传递数据包。
+
+### 组合后独立使用
+
+在上述空目录运行以下示例。新笔的宽度固定为 16，亮色改名为 `light`，其余参数沿用原定义。每个 `use` 都要指定工具版本。可以同时组合多支笔和普通绘画动作。参数同名时会共用一个输入，默认值或约束冲突时须改名或显式指定。
+
+```python
+from impasto import Canvas, TechniqueBook
+
+book = TechniqueBook(".")
+call = book.interface("tide", pack="artist.tide.pmpack")["use"]
+book.compose("foam", [dict(call, params={"width": 16, "glint": "@light"})],
+             defaults={"light": "#D9EAF0"}, example=call["params"])
+stroke = book.interface("foam")["use"]
+paper = Canvas(340, 180)
+draft = paper.draft()
+marks = book.use(draft, "foam", stroke["params"], revision=stroke["revision"])
+draft.image().save("preview.png")
+paper.accept(draft)
+paper.save("tide.photomind")
+```
+
+只需复制 `techniques/foam.json` 就可以接手。组合在保存时展开，后续落笔无需原包。已保存的工程也不依赖该工具。可运行 `python docs/examples/check_cli.py --tools` 验证跨进程交接、非法输入拒绝和撤销。
+
+### 给工具声明参数
+
+`book.save`、`book.compose` 和 `kit.publish` 都可接受 `controls` 与 `example`。键名是动作中 `@参数名` 去掉 `@` 的部分。`defaults` 给出省略时的值。`example` 是一组可试画的参数，需要覆盖全部必填项，最多 8 KiB。查 `tool:名字` 只看接口和调用，`technique:名字` 另含动作源码，包内工具在主题末尾加 `:包文件名.pmpack`。
+
+| 声明 | 桌面呈现与引擎检查 |
+|---|---|
+| `title` | 最长 64 个字符的标签。可仅给路径等复杂输入命名 |
+| `type: number` 或 `integer` | 数值框。可指定 `minimum`、`maximum`，同时指定两个不同边界时还有滑杆 |
+| `type: string` | 文本框。可指定 `enum` 字符串列表或 `format: color`，对应下拉菜单或十六进制色板 |
+| `type: boolean` | 是或否。传入 JSON 布尔值 |
+
+最多 64 个控件。只有声明约束的参数才按这些规则检查，实际落笔仍检查画笔和路径。新声明用 `impasto.technique.2`。不传这两个字段时仍写 `impasto.technique.1`，旧工具无需迁移。两种格式都不含脚本。
 
 ## Agent 选笔与试画
 
@@ -57,7 +108,7 @@ kit.publish("gilded", book, as_name="鎏金勾线")
 
 - `kit.publish` 会在**发布者的 Python 进程中实际调用一次函数**。只发布自己信任的代码。函数可以组合其他 Kit 画法。以命名参数传给画笔的值成为可调字段，说明取文档字符串第一行。需在 Python 中参与计算、循环或条件判断的参数应先绑定，例如 `fixed={"count": 4}`。发布后这些计算结果会固定下来。
 - 文件里只有参数与绘画动作。加载者不会运行 Python。在工具库中，试画使用独立草稿，采用后成为一次可撤销的修改。画法涉及读取工程、修改已有笔迹、创建图层或其他任意逻辑时，继续使用本地可信的 Python Kit。不能把这些动作放入共享文件。
-- 要出现「用作画笔」，首步需将路径、主色和笔径分别绑定到三个参数。主色默认值为 `#RRGGBB` 或 `#RRGGBBAA`，笔径为 1 到 500 像素，除路径外都给出默认值。支持 `stroke`、`impasto`、`relief_stroke` 和 `broken_stroke` 共用一条路径，也可用 `follow_stroke` 跟随本次生成的笔触。不要指定图层，落笔跟随桌面的当前图层和选区。选为画笔时会记住当时的设置，更新文件后需重新选择。复合笔刷的不透明度按比例作用到各笔。
+- 要出现「用作画笔」，首步需将路径、主色和笔径分别绑定到三个参数。选择时使用 `#RRGGBB` 或 `#RRGGBBAA` 主色，笔径为 1 到 500 像素。除路径、主色和笔径外，其他参数都要给出默认值。支持 `stroke`、`impasto`、`relief_stroke` 和 `broken_stroke` 共用一条路径，也可用 `follow_stroke` 跟随本次生成的笔触。不要指定图层，落笔跟随桌面的当前图层和选区。选为画笔时会记住当时的设置，更新文件后需重新选择。复合笔刷的不透明度按比例作用到各笔。
 - 静态 JSON 格式适合分发绘画插件，使用现有的 `create`、`painting_reference`、`preview`、`apply` 即可。不会为每支笔新增一个 MCP 工具，也不需要额外的常驻服务。
 
 ## 共享技法库
@@ -121,9 +172,9 @@ book.use(c, "fog", {"path": [[20, 80], [240, 70]]},
          pack="atelier.fog.pmpack", revision=fog["revision"])
 ```
 
-无头 SDK 仅读取明确指定的 API 2 纯数据包，不扫描桌面安装目录，不运行插件脚本。画法可以与色板、画布预设、文本模板组合，也可以只交付预设。开发版的 `photomind reference packs` 第一页提供一个可直接传给 MCP `create` 的例子。命令行可将例子中的 `project` 用作文件名，其余内容保存为 JSON，执行 `photomind new artist.study.pmpack --input study.json`。同名文件不会被覆盖。
+无头 SDK 仅读取明确指定的 API 2 纯数据包，不扫描桌面安装目录，不运行插件脚本。画法可以与色板、画布预设、文本模板组合，也可以只交付预设。`photomind reference packs` 第一页提供一个可直接传给 MCP `create` 的例子。命令行可将例子中的 `project` 用作文件名，其余内容保存为 JSON，执行 `photomind new artist.study.pmpack --input study.json`。同名文件不会被覆盖。
 
-下面用开发版 SDK 打包一份跨 Agent 可用的画室预设。
+下面用 SDK 打包一份跨 Agent 可用的画室预设。
 
 ```python
 from impasto import TechniqueBook, reference

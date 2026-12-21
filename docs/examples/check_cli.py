@@ -9,6 +9,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CLI = sys.argv[1:] or ["photomind"]
+TOOLS = CLI[0] == "--tools"
+if TOOLS:
+    CLI = CLI[1:] or ["photomind"]
 
 
 def command(cwd, *args, error=False):
@@ -24,6 +27,40 @@ def command(cwd, *args, error=False):
         raise RuntimeError((args, done.returncode, done.stdout[:500], done.stderr[-500:]))
     if not error:
         return json.loads(done.stdout)
+
+
+def check_tools(folder):
+    """Each invocation starts a fresh process. Only the workspace is shared."""
+    work = "tide.photomind"
+    pack = "artist.tide.pmpack"
+    command(folder, "technique", "tide", "--input", HERE / "tidelight.json")
+    command(folder, "technique", "tide", "--pack", pack)
+    topic = "tool:tide:" + pack
+    card = command(folder, "reference", topic)[topic]
+    call = card["use"]
+    assert "actions" not in card and call["pack"] == pack and call["revision"]
+    arc = call["params"]["arc"]
+    variant = {
+        "compose": [dict(call, params={"glint": "@light", "width": 16})],
+        "defaults": {"light": "#D9EAF0"},
+        "example": {"arc": arc},
+    }
+    command(folder, "technique", "foam", "--json", json.dumps(variant))
+    # No files from the original tool or pack are available in this folder.
+    independent = folder / "second"
+    (independent / "techniques").mkdir(parents=True)
+    (folder / "techniques/foam.json").rename(independent / "techniques/foam.json")
+    meta = command(independent, "reference", "tool:foam")["tool:foam"]
+    assert meta["controls"]["light"]["format"] == "color"
+    rev = command(independent, "new", work, "340", "180")["revision"]
+    args = ("apply", work, "--base", rev, "--json")
+    bad = dict(meta["use"], params={"arc": arc, "relief": 2})
+    command(independent, *args, json.dumps([bad]), error=True)
+    changed = command(independent, *args, json.dumps([meta["use"]]))["revision"]
+    assert changed != rev
+    command(independent, "undo", work, "--base", changed)
+    assert command(independent, "info", work)["revision"] == rev
+    print("Tool OK: import, pack, inspect, compose, reuse in another workspace, bounds and undo")
 
 
 def check(folder):
@@ -72,4 +109,7 @@ def check(folder):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="PhotoMind 画布 ") as temp:
-        check(Path(temp))
+        if TOOLS:
+            check_tools(Path(temp))
+        else:
+            check(Path(temp))

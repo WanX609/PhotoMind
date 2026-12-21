@@ -11,7 +11,7 @@ from pathlib import Path
 # Use the contract from this checkout even when no SDK is installed.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 try:
-    from impasto._pack_manifest import LIMIT, validate_data
+    from impasto._pack_manifest import LIMIT, require_tool_host, validate_data
     from impasto._pack_manifest import unique as _unique
 finally:
     sys.path.pop(0)
@@ -128,6 +128,7 @@ def build(source):
         from impasto import TechniqueBook
 
         package["techniques"] = {path.stem: TechniqueBook.read_file(path) for path in tools}
+        require_tool_host(manifest, package["techniques"])
     raw = encode({"package": package}) + b"\n"
     if len(raw) > LIMIT:
         raise ValueError("package exceeds 256 KiB")

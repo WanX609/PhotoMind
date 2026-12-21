@@ -99,6 +99,7 @@ LOCAL_PATHS = {
     "relief_stroke": "path",
 }
 REFERENCE_IMAGES = {"png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp"}
+REFERENCE_FIELDS = ("parent", "layer", "ids", "above", "below", "inside", "source")
 
 
 def file_edit(actions):
@@ -116,7 +117,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": list(preset_names()),
-        "help": "Topics: canvas, method, brush, brush_groups, brushes:line, path, trials, revisions, interchange, reference_palette, match_colors, techniques:word, pens:word, guide:oil. full=true for signatures.",
+        "help": "Topics: canvas, method, brush, brush_groups, brushes:line, path, trials, revisions, interchange, reference_palette, match_colors, techniques:word, pens:word, tool:name, packs, authoring, guide:oil. full=true for signatures.",
     }
 
 
@@ -241,6 +242,7 @@ def reference(*topics, root=None):
                     }
                 if info["tools"]:
                     first = info["tools"][0]
+                    info["inspect"] = f"tool:{first['name']}:{path}"
                     info["use"] = {
                         "op": "use",
                         "pack": path,
@@ -271,7 +273,7 @@ def reference(*topics, root=None):
                 if not query and not offset:
                     details[name]["use"] = {"op": "use", "name": "mist", "params": {"ink": "white"}}
                     details[name]["help"] = (
-                        "techniques:word to search, pens:word for try_brushes, technique:mist for source. packs lists local files. Optional revision pins a recipe."
+                        "techniques:word to search, pens:word for try_brushes, tool:mist for inputs and pinned use, technique:mist for source. packs lists local files. See authoring to save controls or combine tools."
                     )
                     details[name]["pack"] = {
                         "project": "artist.fog.pmpack",
@@ -301,10 +303,17 @@ def reference(*topics, root=None):
                     }
                     details[name]["use"]["params"]["path"] = [[10, 20], [80, 20]]
                 continue
-            if name.startswith("technique:"):
-                details[name] = TechniqueBook(root or ".").describe(
-                    name.partition(":")[2], source=True
-                )
+            if name == "authoring":
+                from ._tool_inputs import authoring
+
+                details[name] = authoring()
+                continue
+            if name.startswith(("technique:", "tool:")):
+                topic, _, target = name.partition(":")
+                key, sep, pack = target.partition(":")
+                book = TechniqueBook(root or ".")
+                show = book.interface if topic == "tool" else book.describe
+                details[name] = show(key, pack=pack if sep else None, source=topic == "technique")
                 continue
             if name == "match":
                 details[name] = {
@@ -526,7 +535,7 @@ def _matched_ids(doc, selector):
 
 
 def _resolve(fields, names, doc):
-    for field in ("parent", "layer", "ids", "above", "below", "inside", "source"):
+    for field in REFERENCE_FIELDS:
         if field not in fields:
             continue
         value = fields[field]
@@ -831,10 +840,15 @@ class Workspace:
                 return self.techniques.install(name, json.dumps(spec, ensure_ascii=False))
             if (
                 not isinstance(spec, dict)
-                or "actions" not in spec
-                or spec.keys() - {"actions", "description", "defaults"}
+                or len({"actions", "compose"} & spec.keys()) != 1
+                or spec.keys()
+                - {"actions", "compose", "description", "defaults", "controls", "example"}
             ):
-                raise ValueError("expected technique actions, optional description and defaults")
+                raise ValueError("expected technique actions or compose; see authoring")
+            if "compose" in spec:
+                return self.techniques.compose(
+                    name, spec["compose"], **{k: v for k, v in spec.items() if k != "compose"}
+                )
             return self.techniques.save(name, **spec)
         if (
             isinstance(project, str)

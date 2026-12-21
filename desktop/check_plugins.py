@@ -115,7 +115,20 @@ def fixtures(root):
         view="live.workspace",
     )
     book = TechniqueBook(catalog)
-    book.install("试金石", (ROOT / "examples/techniques/鎏金勾线.json").read_bytes())
+    source = json.loads((ROOT / "examples/techniques/鎏金勾线.json").read_bytes())
+    source.pop("format")
+    source["actions"][0]["brush"] = "@tip"
+    source["defaults"]["tip"] = "ink"
+    book.save(
+        "试金石",
+        **source,
+        example={"path": [[22, 99], [180, 45]]},
+        controls={
+            "size": {"type": "integer", "title": "Width", "minimum": 3, "maximum": 56},
+            "tip": {"type": "string", "enum": ["ink", "filbert"]},
+            "highlight": {"type": "string", "format": "color", "title": "Edge <i>"},
+        },
+    )
     book.pack("atelier.stroke.pmpack", "试金石", name="金边笔触", swatches=["#246777", "#ffd27a"])
     tool = (catalog / "atelier.stroke.pmpack").read_bytes()
     write("tool", tool)

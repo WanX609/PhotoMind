@@ -32,6 +32,9 @@ def exercise(stage):
     assert os.environ.get("OPENBLAS_NUM_THREADS") == threads
 
     assert "impasto.tool_packs" not in sys.modules and "impasto._pack_manifest" not in sys.modules
+    assert (
+        "impasto._tool_inputs" not in sys.modules and "impasto._tool_composition" not in sys.modules
+    )
 
     def destinations(folder):
         locations = {"projects": str(root / "作品集"), "exports": str(root / folder)}
@@ -95,7 +98,14 @@ def exercise(stage):
         from impasto import TechniqueBook
 
         book = TechniqueBook(root)
-        book.save("纸上", actions=[{"op": "stroke", "path": "@path", "size": 4, "color": "red"}])
+        book.save(
+            "纸上",
+            actions=[{"op": "stroke", "path": "@path", "size": "@width", "color": "red"}],
+            defaults={"width": 4},
+            controls={"width": {"type": "integer", "minimum": 1, "maximum": 12}},
+            example={"path": [[3, 5], [20, 40]]},
+        )
+        assert "impasto._tool_composition" not in sys.modules
         book.pack(
             "studio.ink.pmpack",
             "纸上",
@@ -122,6 +132,11 @@ def exercise(stage):
         scratch = doc.draft()
         book.use(scratch, "画稿", {"path": [[3, 5], [20, 40]]})
         assert dry.image().tobytes() == scratch.image().tobytes()
+        card = book.interface("纸上", pack="studio.ink.pmpack")
+        book.compose("合笔", [card["use"]], defaults={"width": 4})
+        copy = doc.draft()
+        book.use(copy, "合笔")
+        assert dry.image().tobytes() == copy.image().tobytes()
         assert scratch.version != chosen and Canvas.open(project).version == chosen
         return
     assert stage == "fork" and len(doc.layers()) == 3

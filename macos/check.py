@@ -133,6 +133,17 @@ if __name__ == "__main__":
     app = Path(sys.argv[1]).resolve() / "Contents"
     example = Path("gallery/koi.impasto").resolve()
     check([app / "Resources/bin/photomind"], example)
+    subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "docs/examples/check_cli.py",
+            "--tools",
+            app / "Resources/bin/photomind",
+        ],
+        check=True,
+        timeout=180,
+    )
     for lang in ("en", "zh-Hans", "ja", "ko"):
         table = app / "Resources" / f"{lang}.lproj" / "Localizable.strings"
         label = plistlib.loads(table.read_bytes())["Open Project…"]

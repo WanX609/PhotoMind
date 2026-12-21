@@ -137,7 +137,12 @@ class Fixture(BaseHTTPRequestHandler):
                     "c.layer('Light');d=c.draft();d.stroke([(90,150),(280,170)],'gold',14);"
                     "c.accept(d);"
                     "from impasto import TechniqueBook;"
-                    "TechniqueBook('.').save('SeaLight',[dict(op='stroke',path='@path',color='gold',size=14)])"
+                    "b=TechniqueBook('.');"
+                    "b.save('SeaLight',[dict(op='stroke',path='@track',color='@ink',size='@width')],"
+                    "defaults=dict(ink='#ffcc33',width=14),"
+                    "controls=dict(width=dict(type='integer',minimum=1,maximum=40,title='Size')),"
+                    "example=dict(track=[[90,150],[280,170]]));"
+                    "b.pack('artist.light.pmpack','SeaLight')"
                 )
             elif stage == 6:
                 edit = "c.layer('Foam');c.stroke([(178,190),(209,205)],'white',8)"
@@ -145,8 +150,11 @@ class Fixture(BaseHTTPRequestHandler):
                 self.server.resumed = "继续修改第二版" in transcript and "请画一片海" in transcript
                 edit = (
                     "from impasto import TechniqueBook;"
-                    "assert [x['name'] for x in TechniqueBook('.').catalog()]==['SeaLight'];"
-                    "c.layer('Cloud');c.stroke([(120,40),(205,44)],'white',24)"
+                    "b=TechniqueBook('.');"
+                    "assert {x['name'] for x in b.catalog()}=={'SeaLight','CloudLight'};"
+                    "card=b.interface('CloudLight');"
+                    "assert card['defaults']['width']==24 and card['controls']['width']['maximum']==40;"
+                    "c.layer('Cloud');b.use(c,'CloudLight',dict(track=[[120,40],[205,44]],ink='white'),revision=card['revision'])"
                 )
             python = str(APP / "runtime" / "python.exe").replace("'", "''")
             script = (

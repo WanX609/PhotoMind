@@ -222,8 +222,13 @@
   setFG(baseColor)
   event('contextmenu',260,115,{button:2})
   assert(pop.matches(':popover-open')&&document.activeElement.matches('.brushSearch input'),'canvas brush search')
+  let dismissed
+  const onDismiss=()=>{dismissed=new Error('brush menu closed before Escape').stack}
+  pop.addEventListener('beforetoggle',onDismiss,{once:true})
   await capture('brushes-in-place')
-  key('Escape')
+  pop.removeEventListener('beforetoggle',onDismiss)
+  assert(pop.matches(':popover-open'),dismissed||'brush menu disappeared')
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))
   assert(!pop.matches(':popover-open')&&document.activeElement===v,'return from brush menu')
   event('pointerdown',100,125,{button:1})
   for(let i=0;i<12;i++)event('pointermove',101,126)

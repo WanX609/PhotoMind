@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from .techniques import TechniqueBook
     from .viewer import Viewer
 
-__version__ = "0.9.1"
+__version__ = "0.9.2"
 _EXPORTS = {
     "Brush": "brush",
     "Canvas": "canvas",

@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>PhotoMind.ico</ApplicationIcon>
-    <Version>0.19.0</Version>
+    <Version>0.20.0</Version>
     <AssemblyVersion>0.11.0.0</AssemblyVersion>
     <Description>PhotoMind drawing studio</Description>
     <Company>PhotoMind</Company>

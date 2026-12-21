@@ -36,7 +36,9 @@ globalThis.photoMindTools=(()=>{
   p0:tr('起点'),p1:tr('控制点 1'),p2:tr('控制点 2'),p3:tr('终点'),mode:tr('混合模式'),x:tr('横坐标'),y:tr('纵坐标')
  }
  const markKinds=[['',tr('笔触和多边形')],['stroke',tr('笔触')],['polygon',tr('多边形')],['gradient',tr('渐变')],['shade',tr('多色渐变')]]
- const oneSource=r=>r?.op==='follow_stroke'||r?.required.includes('source')
+ const fieldOf=(r,key)=>Object.hasOwn(r.bindings||{},key)?r.bindings[key]:key
+ const slot=(r,field)=>r.op?(Object.hasOwn(r.defaults,field)?field:null):Object.keys(r.bindings||{}).find(k=>r.bindings[k]===field)
+ const oneSource=r=>r&&slot(r,'source')!=null
  const isGradient=kind=>kind==='gradient'||kind==='shade'
  const filters={saturation:tr('饱和度'),brightness:tr('亮度'),contrast:tr('对比度'),sharpness:tr('锐度'),blur:tr('模糊')}
  const tips=desktopTips
@@ -104,27 +106,33 @@ globalThis.photoMindTools=(()=>{
  function option(value,label,picked){
   return `<option value="${esc(value)}" ${String(value)===String(picked)?'selected':''}>${esc(label)}</option>`
  }
- function pathField(r){
-  if(r.op)return Object.hasOwn(r.defaults,'path')?'path':null
-  const val=r.actions?.find(step=>typeof step.path==='string'&&step.path.startsWith('@'))?.path
-  return val?.slice(1)
- }
- function control(p,key,value,required,meta,isPath){
-  const name=(Object.hasOwn(meta?.captions||{},key)&&meta.captions[key])||(Object.hasOwn(fields,key)?fields[key]:key)
+ const pathField=r=>slot(r,'path')
+ function control(p,key,value,required,r,isPath){
+  const field=fieldOf(r,key),meta=r.meta
+  const rule=Object.hasOwn(r.controls||{},key)?r.controls[key]:{}
+  const name=rule.title||(Object.hasOwn(meta?.captions||{},key)&&meta.captions[key])||
+   (Object.hasOwn(fields,field)?fields[field]:Object.hasOwn(fields,key)?fields[key]:key)
   const data=`${isPath?'data-path ':''}data-key="${esc(key)}" data-required="${!!required}" aria-label="${esc(name)}"`
-  const list=(Object.hasOwn(meta?.options||{},key)&&meta.options[key])|| (key==='brush'&&meta?.brushes.includes(value)?meta.brushes.map(b=>[b,tips[b]||b]):
-   key==='kind'&&Object.hasOwn(filters,value)?Object.entries(filters):
-   key==='layer'&&p?.layers?.some(l=>l.ref===value)?p.layers.map(l=>[l.ref,l.name]):
-   key==='revision'&&p?.history?p.history.slice(0,p.index).map((v,i)=>[v.revision,`${i+1} · ${v.label}`]).reverse():null)
+  const list=rule.enum?.map(v=>[v,v])||(Object.hasOwn(meta?.options||{},key)&&meta.options[key])||
+   (field==='brush'&&meta?.brushes.includes(value)?meta.brushes.map(b=>[b,tips[b]||b]):
+    field==='kind'&&Object.hasOwn(filters,value)?Object.entries(filters):
+    field==='layer'&&p?.layers?.some(l=>l.ref===value)?p.layers.map(l=>[l.ref,l.name]):
+    field==='revision'&&p?.history?p.history.slice(0,p.index).map((v,i)=>[v.revision,`${i+1} · ${v.label}`]).reverse():null)
   const caption=`<span>${esc(name)}${required?' *':''}</span>`
   if(list?.length)return `<label>${caption}<select ${data} data-type="string">${list.map(([k,v])=>option(k,v,value)).join('')}</select></label>`
-  if(typeof value==='boolean')return `<label>${caption}<select ${data} data-type="json">${option(true,tr('是'),value)}${option(false,tr('否'),value)}</select></label>`
+  if(rule.type==='boolean'||typeof value==='boolean')return `<label>${caption}<select ${data} data-type="json">${option(true,tr('是'),value)}${option(false,tr('否'),value)}</select></label>`
   const raw=value==null?'':typeof value==='string'?value:JSON.stringify(value)
-  const number=typeof value==='number',type=number?'number':typeof value==='string'?'string':'json'
+  const number=rule.type==='number'||rule.type==='integer'||typeof value==='number'
+  const type=number?'number':typeof value==='string'||rule.type==='string'?'string':'json'
   const swatch=/^#[a-f\d]{6}([a-f\d]{2})?$/i.test(raw)
-  const place=isPath?tr('绘制路径或输入坐标'):key==='ids'?tr('笔迹编号数组'):required?tr('必填'):tr('默认值')
+  const place=isPath?tr('绘制路径或输入坐标'):field==='ids'?tr('笔迹编号数组'):required?tr('必填'):tr('默认值')
   const attr=`${data} data-type="${type}" value="${esc(raw)}" placeholder="${place}"`
-  const basic=`<input ${attr} type="${number?'number':'text'}" ${number?'step="any"':''}>`
+  const {minimum:min,maximum:max}=rule
+  const bounds=number?`step="${rule.type==='integer'?'1':'any'}"${min!=null?' min="'+min+'"':''}${max!=null?' max="'+max+'"':''}`:''
+  const basic=`<input ${attr} type="${number?'number':'text'}" ${bounds}>`
+  if(number&&min!=null&&max>min){
+   return `<label>${caption}<span class="toolValue toolRange"><input type="range" data-range aria-label="${esc(name)}" ${bounds} value="${esc(raw)}">${basic}</span></label>`
+  }
   if(Array.isArray(value)&&value.length&&value.length<=8){
    const numeric=value.every(Number.isFinite)
    const shades=value.every(c=>typeof c==='string'&&/^#[a-f\d]{6}$/i.test(c))
@@ -133,9 +141,9 @@ globalThis.photoMindTools=(()=>{
     return `<div class="toolTuple wide"><span>${esc(name)}</span><div>${inputs}<input type="hidden" ${attr}></div></div>`
    }
   }
-  if(isPath||['paths','source','ids','offsets','brushes'].includes(key)){
+  if(isPath||['paths','source','ids','offsets','brushes'].includes(field)){
    const n=Array.isArray(value)?value.length:0
-   const summary=isPath&&n?tr('{0} 个路径点',n):key==='paths'&&n?tr('{0} 条路径',n):key==='ids'||key==='source'?tr('查看笔迹编号'):name
+   const summary=isPath&&n?tr('{0} 个路径点',n):field==='paths'&&n?tr('{0} 条路径',n):field==='ids'||field==='source'?tr('查看笔迹编号'):name
    return `<details class="toolArray wide"><summary>${esc(summary)}</summary>${basic}</details>`
   }
   return `<label class="${Array.isArray(value)?'wide':''}">${caption}<span class="toolValue">
@@ -145,15 +153,25 @@ globalThis.photoMindTools=(()=>{
  function form(p,r){
   const keys=[...r.required,...Object.keys(r.defaults)],path=pathField(r)
   return keys.map(key=>{
+   const field=fieldOf(r,key),rule=Object.hasOwn(r.controls||{},key)?r.controls[key]:{}
    let value=Object.hasOwn(r.defaults,key)?r.defaults[key]:undefined
-   if(['box','focus'].includes(key)&&p?.rect)value=projectBox(p)
+   if(Object.hasOwn(r.example||{},key))value=r.example[key]
+   if(['box','focus'].includes(field)&&p?.rect)value=projectBox(p)
    if(key===path&&value===undefined)value=defaults('stroke',p).path
-   if(key==='source'&&value===undefined&&p)value=defaults('follow_stroke',p).source
+   if(field==='source'&&value===undefined&&p)value=defaults('follow_stroke',p).source
+   if(value===undefined){
+    if(rule.enum)value=rule.enum[0]
+    else if(rule.format==='color'||field==='color')value=fg
+    else if(field==='size')value=clamp(brush,rule.minimum??1,rule.maximum??500)
+    else if(field==='brush')value=tip
+   }
    if(Object.hasOwn(r.values||{},key))value=r.values[key]
-   return control(p,key,value,r.required.includes(key),r.meta,key===path)
+   return control(p,key,value,r.required.includes(key),r,key===path)
   }).join('')
  }
  function syncSwatch(el){
+  if(el.hasAttribute('data-range'))el.nextElementSibling.value=el.value
+  else if(el.previousElementSibling?.hasAttribute('data-range')&&el.value!=='')el.previousElementSibling.value=el.value
   if(el.hasAttribute('data-path')&&el.closest('.toolArray')){
    try{
     const points=JSON.parse(el.value)
@@ -170,9 +188,10 @@ globalThis.photoMindTools=(()=>{
    el.previousElementSibling.value=el.value.slice(0,7)
   }
  }
- function values(node){
+ function values(node,report=true){
   const params=Object.create(null)
-  for(const el of node.querySelectorAll('[data-part]'))if(!el.reportValidity())throw Error(tr('请检查「{0}」',el.getAttribute('aria-label')))
+  const valid=el=>report?el.reportValidity():el.validity.valid
+  for(const el of node.querySelectorAll('[data-part]'))if(!valid(el))throw Error(tr('请检查「{0}」',el.getAttribute('aria-label')))
   for(const el of node.querySelectorAll('[data-key]')){
    const key=el.dataset.key,text=el.value.trim(),title=el.getAttribute('aria-label')
    if(!text){
@@ -181,7 +200,7 @@ globalThis.photoMindTools=(()=>{
    }
    if(el.dataset.type==='string')params[key]=text
    else if(el.dataset.type==='number'){
-    if(!el.reportValidity()||!Number.isFinite(+text))throw Error(tr('请检查「{0}」',title))
+    if(!valid(el)||!Number.isFinite(+text))throw Error(tr('请检查「{0}」',title))
     params[key]=+text
    }else{
     try{params[key]=JSON.parse(text)}catch{
@@ -192,11 +211,29 @@ globalThis.photoMindTools=(()=>{
   }
   return params
  }
+ function specFor(r,defaults=r.defaults){
+  return {actions:r.actions,defaults,...(r.controls?{controls:r.controls}:{}),...(r.example?{example:r.example}:{})}
+ }
+ function showSource(node,source){
+  if(!node)return
+  node.ontoggle=()=>{
+   if(!node.open)return
+   node.querySelector('pre').textContent=JSON.stringify(source,null,2)
+   node.ontoggle=null
+  }
+ }
+ function invocation(r,params){
+  if(r.op)return {op:r.op,...params}
+  // A pinned call can omit unchanged defaults, including large saved paths.
+  const changes=Object.entries(params).filter(([k,v])=>!Object.hasOwn(r.defaults,k)||
+   (typeof v==='object'?JSON.stringify(v)!==JSON.stringify(r.defaults[k]):v!==r.defaults[k]))
+  return {...r.use,params:Object.fromEntries(changes)}
+ }
  function request(p,r,params){
   const layer=selected()
   const target=r.portable===false?{}:{layer:layer?.ref,selection:projectBox(p)}
-  const entry=r.op?{action:{op:r.op,...params}}:r.spec?{spec:r.spec,params}:
-   {scope:r.scope,recipe:{name:r.name,params,revision:r.revision}}
+  const entry=r.op?{action:invocation(r,params)}:r.spec?{spec:r.spec,params}:
+   {scope:r.scope,recipe:invocation(r,params)}
   return {...target,...entry,label:r.name}
  }
 
@@ -210,12 +247,17 @@ globalThis.photoMindTools=(()=>{
    observe,portable:meta.portable.includes(op),meta}
  }
  function saved(row){
-  return {...row,portable:true,group:sourceName(row.scope),id:row.scope+':'+row.name,icon:'box'}
+  const origin=row.pack?row.pack+' · '+sourceName(row.scope):sourceName(row.scope)
+  return {...row,portable:true,group:origin,id:row.scope+':'+(row.pack?row.pack+':':'')+row.name,icon:'box'}
  }
  function draftSpec(r,params){
   if(!r.op){
-   const entries=Object.entries(params).filter(([k])=>![pathField(r),'source','box','focus'].includes(k))
-   return {actions:r.actions,defaults:{...r.defaults,...Object.fromEntries(entries)}}
+   const entries=Object.entries(params).filter(([k])=>!['path','source','box','focus'].includes(fieldOf(r,k)))
+   const spec=specFor(r,{...r.defaults,...Object.fromEntries(entries)})
+   // Keep the author's sample gesture. Never record a new drawing path or
+   // silently restore an old optional example over the artist's chosen values.
+   if(spec.example)spec.example=Object.fromEntries(Object.entries(spec.example).filter(([k])=>!Object.hasOwn(spec.defaults,k)))
+   return spec
   }
   const step={op:r.op},defaults=Object.create(null)
   for(const [key,value] of Object.entries(params)){
@@ -235,9 +277,6 @@ globalThis.photoMindTools=(()=>{
   probe:tr('逐笔对照移除前后的像素颜色。'),find:tr('框选范围内的笔迹可以带到其他工具继续修改。'),
   palette:tr('提取画面中常见的颜色，点击色块即可取色。'),restore_region:tr('从选定的历史版本恢复当前图层的局部。')
  }
- function previewSource(r){
-  return r.op?{op:r.op,...r.defaults,...r.values}:{actions:r.actions,defaults:r.defaults}
- }
  const star=on=>`<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="${on?'currentColor':'none'}" aria-hidden="true"><path d="m12 2 3.08 6.22 6.92 1-5 4.86L18.18 21 12 17.73 5.82 21 7 14.08 2 9.22l6.92-1Z"/></svg>`
  function open(p,{initial='',filter='all',editor=null}={}){
   if(p?.live||p?.kind==='settings'||gesture||p?.pending||p?.calculating||$('#replay'))return
@@ -248,10 +287,10 @@ globalThis.photoMindTools=(()=>{
   // Only explicitly checked IDs travel between pages of the same search.
   const checkedMarks=new Set()
   let stars
-  try{stars=new Set(JSON.parse(read('toolStars','[]')))}catch{stars=new Set()}
+  try{stars=new Set(JSON.parse(read('toolStars','[]')).filter(s=>typeof s==='string'))}catch{stars=new Set()}
   modal(tr('工具库'),`<div id="toolShelf">
    <aside><div class="toolSearch">${icon('zoom',15)}<input type="search" id="toolSearch" aria-label="${tr('搜索工具')}" placeholder="${tr('搜索工具')}" autofocus></div>
-    <div id="toolFilters">${button('all',tr('全部'))}${button('saved',tr('已保存'))}${desktop.plugins.hasTools?button('packs',tr('插件')):''}${button('stars',tr('收藏'))}</div>
+    <div id="toolFilters">${button('all',tr('全部'))}${button('saved',tr('已保存'))}${button('packs',tr('插件'))}${button('stars',tr('收藏'))}</div>
     <div id="toolList" aria-label="${tr('工具列表')}"></div></aside>
    <section id="toolDetail"><main><p>${tr('正在读取工具…')}</p></main></section>
    </div>`)
@@ -273,7 +312,7 @@ globalThis.photoMindTools=(()=>{
    for(const node of $$('#toolFilters button'))node.classList.toggle('active',node.dataset.tool===filter)
    const words=search.value.trim().toLowerCase().split(/\s+/)
    shown=items.filter(r=>{
-    if(filter==='saved'&&!r.scope||filter==='packs'&&!r.plugin||filter==='stars'&&!stars.has(r.id))return false
+    if(filter==='saved'&&(!r.scope||r.pack)||filter==='packs'&&!r.plugin&&!r.pack||filter==='stars'&&!stars.has(r.id))return false
     const text=[r.name,r.op||'',r.group,r.description||''].join(' ').toLowerCase()
     return words.every(w=>text.includes(w))
    })
@@ -284,20 +323,44 @@ globalThis.photoMindTools=(()=>{
     blocks.get(group).push(`<button type="button" data-choice="${i}" data-op="${esc(r.op||'')}" aria-pressed="${chosen?.id===r.id}">
      ${icon(r.icon,16)}<span>${esc(r.name)}</span>${stars.has(r.id)?star(true):''}</button>`)
    }
+   // Local files are inert until the user chooses one, even while searching.
+   if(filter==='packs'||filter==='all'&&search.value)catalog?.packs.forEach(({scope,pack,opened},i)=>{
+    if(opened||!words.every(w=>pack.toLowerCase().includes(w)))return
+    const group=sourceName(scope)
+    if(!blocks.has(group))blocks.set(group,[])
+    blocks.get(group).push(`<button type="button" data-package="${i}" title="${esc(pack)}">${icon('folder',16)}<span>${esc(pack)}</span></button>`)
+   })
    list.innerHTML=[...blocks].sort(([a],[b])=>Number(b===tr('收藏'))-Number(a===tr('收藏')))
-    .map(([g,rows])=>`<h4>${esc(g)}</h4>${rows.join('')}`).join('')||`<p>${search.value?tr('没有匹配的工具'):filter==='saved'?tr('还没有保存的工具'):tr('点击星标收藏常用工具')}</p>`
+    .map(([g,rows])=>`<h4>${esc(g)}</h4>${rows.join('')}`).join('')||`<p>${search.value||filter==='packs'?tr('没有匹配的工具'):filter==='saved'?tr('还没有保存的工具'):tr('点击星标收藏常用工具')}</p>`
+  }
+  async function browsePackage(file){
+   const {pack,scope}=file,turn=++serial
+   const {tools}=await send('toolCatalog',{pack,scope})
+   if(!alive()||turn!==serial)return
+   if(!tools.length){toast(tr('没有匹配的工具'));return}
+   const rows=tools.map(tool=>saved({...tool,scope,pack}))
+   items=items.filter(r=>r.scope!==scope||r.pack!==pack).concat(rows)
+   file.opened=true
+   groupList()
+   await show(rows[0])
   }
   async function reload(select){
    const turn=++loadNo
    const {saved:records,ignored,...data}=await send('toolCatalog')
    if(!alive()||turn!==loadNo)return
    catalog=data
+   $('#toolFilters [data-tool=packs]').hidden=!desktop.plugins.hasTools&&!catalog.packs.length
    if(ignored.length)toast(tr('目录无法读取 · {0}',ignored.map(sourceName).join(', ')))
    const ops=new Set([...catalog.actions,...catalog.observe])
    const order=[...Object.keys(labels).filter(k=>ops.has(k)),...[...ops].filter(k=>!Object.hasOwn(labels,k))]
    const packs=desktop.plugins.tools().map(r=>({...r,portable:true,group:tr('插件 ·')+' '+r.label,
     id:'pack:'+r.plugin+':'+r.name,icon:'box'}))
    items=[...records.map(saved),...order.map(k=>builtin(k,catalog,project)),...packs]
+   const files=new Map(catalog.packs.map(file=>[file.scope+':'+file.pack,file]))
+   for(const id of stars){
+    const split=id.lastIndexOf(':'),file=files.get(id.slice(0,split))
+    if(file)items.push(saved({...file,name:id.slice(split+1)}))
+   }
    groupList()
    await show(shown.find(r=>r.id===select)||shown.find(r=>stars.has(r.id))||shown[0])
   }
@@ -311,14 +374,15 @@ globalThis.photoMindTools=(()=>{
    const needsSource=oneSource(r)
    const compatible=picked.length&&(r.op==='recolor'?pickedGradient:!pickedGradient)
    if(requiresIds&&compatible)r.values={...r.values,ids:picked}
-   if(needsSource&&compatible)r.values={...r.values,source:picked[0]}
+   if(needsSource&&compatible)r.values={...r.values,[slot(r,'source')]:picked[0]}
    const target=project&&r.portable&&r.op!=='overpaint'&&!r.actions?.some(a=>a.op==='overpaint'||a.layer)?selected():null
    const info=target?(tr('目标图层 ·')+' '+target.name+(project.rect?tr('（选区）'):'')):r.scope?sourceName(r.scope):''
    const path=pathField(r)
-   const source=previewSource(r)
+   const handoff=catalog.agent&&canEdit&&!r.op&&r.scope!=='agent'
    const action=r.observe?'inspect':'try'
    return `<main>
     <div class="toolTitle">${icon(r.icon,22)}<h2>${esc(r.name)}</h2><i class="spacer"></i>
+     ${handoff?button('handoff',tr('交给 Agent'),'link'):''}
      <button type="button" class="square" data-tool="pin" aria-label="${tr('收藏工具')}" title="${tr('收藏工具')}" aria-pressed="${stars.has(r.id)}">${star(stars.has(r.id))}</button>
     </div>
     ${desc?`<p class="toolDesc">${esc(desc)}</p>`:''}
@@ -329,7 +393,8 @@ globalThis.photoMindTools=(()=>{
     ${!r.portable&&!isProject?`<p>${tr('请先打开工程。')}</p>`:''}
     ${path?`<p class="pathHelp">${tr('试画后可以直接在画布上重画路径。')}</p>`:''}
     <div id="toolOutput"></div>
-    <details class="toolCode"><summary>${r.op?tr('查看调用参数'):tr('查看 {0} 个动作',r.actions.length)}</summary><pre>${esc(JSON.stringify(source,null,2))}</pre></details>
+    ${r.op||r.use?`<details class="toolCode" id="toolCall"><summary>${tr('查看调用参数')}</summary><pre></pre>${r.use?button('copyCall',tr('复制指令'),'copy'):''}</details>`:''}
+    ${!r.op?`<details class="toolCode" id="toolDefinition"><summary>${tr('查看 {0} 个动作',r.actions.length)}</summary><pre></pre></details>`:''}
     </main>
     <footer><span id="toolError" role="status"></span><div class="row">
      ${r.scope?button('export',tr('导出'),'export'):''}
@@ -376,18 +441,27 @@ globalThis.photoMindTools=(()=>{
     body.innerHTML=`<main><p>${tr('正在读取工具…')}</p></main>`
     const data=await desktop.plugins.command({op:'tool',id:r.plugin,version:r.version,name:r.name})
     if(!alive()||turn!==serial)return
-    const {actions,defaults,description}=data
-    const prepared=await send('prepareTool',{actions,defaults,description})
+    const prepared=await send('prepareTool',{...specFor(data),description:data.description})
     if(!alive()||turn!==serial)return
-    entry={...entry,...prepared,name:r.name,spec:{actions,defaults}}
+    entry={...entry,...prepared,name:r.name,spec:specFor(prepared)}
    }else if(r.scope){
     body.innerHTML=`<main><p>${tr('正在读取工具…')}</p></main>`
-    const full=await send('readRecipe',{name:r.name,scope:r.scope})
+    const full=await send('readRecipe',{name:r.name,scope:r.scope,pack:r.pack})
     if(!alive()||turn!==serial)return
     entry={...entry,...full}
    }
    chosen=entry
    body.innerHTML=templateForm(entry)
+   const call=$('#toolCall')
+   if(call)call.ontoggle=()=>{if(call.open)renderCall()}
+   if(!entry.op)showSource($('#toolDefinition'),specFor(entry))
+  }
+  function renderCall(){
+   const code=$('#toolCall[open] pre')
+   if(!code)return
+   try{
+    code.textContent=JSON.stringify(invocation(chosen,values(body.querySelector('.toolFields'),false)),null,2)
+   }catch{code.textContent=''}
   }
   function specEditor(entry,init){
    serial++;chosen=entry;edited=true
@@ -423,10 +497,10 @@ globalThis.photoMindTools=(()=>{
   function sourceFields(){
    const raw=$('#toolJson').value.trim()
    const spec=JSON.parse(raw)
-   if(!spec||!Array.isArray(spec.actions)||Object.keys(spec).some(k=>!['actions','defaults'].includes(k)))
+   if(!spec||!Array.isArray(spec.actions)||Object.keys(spec).some(k=>!['actions','defaults','controls','example'].includes(k)))
     throw Error(tr('工具需要 actions 和 defaults。'))
    const name=$('#toolName').value.trim()
-   return {name,scope:$('#toolScope').value,actions:spec.actions,defaults:spec.defaults||{},description:$('#toolDesc').value.trim()}
+   return {name,scope:$('#toolScope').value,...spec,description:$('#toolDesc').value.trim()}
   }
   async function runTool(entry,params){
    if(!alive())return
@@ -508,8 +582,7 @@ globalThis.photoMindTools=(()=>{
     const data=sourceFields(),turn=++serial
     const prepared=await send('prepareTool',data)
     if(!alive()||turn!==serial)return
-    const {actions,defaults}=prepared
-    await runTool({...prepared,name:data.name||tr('未命名工具'),draftName:data.name,scope:data.scope,meta:catalog,spec:{actions,defaults}}, {})
+    await runTool({...prepared,name:data.name||tr('未命名工具'),draftName:data.name,scope:data.scope,meta:catalog,spec:specFor(prepared)}, {})
     return
    }
    if(op==='new'){
@@ -517,7 +590,7 @@ globalThis.photoMindTools=(()=>{
    }
    if(op==='import'){
     const data=await send('importTool')
-    if(data&&alive())specEditor(r,{...data,title:tr('导入工具'),spec:{actions:data.actions,defaults:data.defaults}})
+    if(data&&alive())specEditor(r,{...data,title:tr('导入工具'),spec:specFor(data)})
     return
    }
    if(op==='back'){await show(r||shown[0]);return}
@@ -542,12 +615,24 @@ globalThis.photoMindTools=(()=>{
     groupList()
     if(filter==='stars'&&!stars.has(r.id))await show(shown[0])
    }
-   if(op==='derive'){
+   if(op==='copyCall'){
+    const code=$('#toolCall pre')
+    if(!code?.textContent)return
+    const selection=getSelection()
+    selection.selectAllChildren(code)
+    const copied=document.execCommand('copy')
+    if(copied)selection.removeAllRanges()
+    $('#toolError').textContent=copied?tr('已复制'):tr('请按 Ctrl C')
+    return
+   }
+   if(op==='derive'||op==='handoff'){
     const spec=draftSpec(r,values(body.querySelector('.toolFields')))
-    specEditor(r,{name:r.name+(r.scope?tr('-副本'):''),title:tr('存为工具'),description:r.description,spec})
+    const share=op==='handoff'
+    specEditor(r,{name:r.name+(r.scope&&!r.pack&&!share?tr('-副本'):''),title:share?tr('交给 Agent'):tr('存为工具'),
+     scope:share?'agent':null,description:r.description,spec})
    }
    if(op==='export'){
-    const out=await send('exportTool',{scope:r.scope,name:r.name,revision:r.revision})
+    const out=await send('exportTool',{scope:r.scope,pack:r.pack,name:r.name,revision:r.revision})
     if(out&&alive()&&r===chosen)$('#toolError').textContent=tr('已导出 · {0}',out.name)
    }
    if(r.op==='resize'&&project&&['paperSize','imageSize'].includes(op)){
@@ -584,6 +669,10 @@ globalThis.photoMindTools=(()=>{
   function click(e){
    const target=e.target.closest('button')
    if(!target||!alive())return
+   if(target.dataset.package!==undefined){
+    returnTo=null
+    busy(target,()=>browsePackage(catalog.packs[+target.dataset.package]));return
+   }
    if(target.dataset.choice!==undefined){
     returnTo=null
     show(shown[+target.dataset.choice]).catch(warn)
@@ -628,10 +717,7 @@ globalThis.photoMindTools=(()=>{
      $('#markActions').remove()
      body.querySelector('[data-tool=inspect]').hidden=false
     }
-    const code=body.querySelector('.toolCode pre')
-    if(code&&chosen.op){
-     try{code.textContent=JSON.stringify({op:chosen.op,...values(body.querySelector('.toolFields'))},null,2)}catch{}
-    }
+    renderCall()
    }
   }
   shell.onclick=click
@@ -644,5 +730,5 @@ globalThis.photoMindTools=(()=>{
    if(editor&&alive())specEditor(chosen,{...editor,title:tr('保存工具')})
   }).catch(warn)
  }
- return {open,form,values,request,syncSwatch,draftSpec,pathField}
+ return {open,form,values,request,syncSwatch,draftSpec,pathField,specFor,showSource}
 })()

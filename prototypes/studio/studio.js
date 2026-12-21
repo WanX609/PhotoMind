@@ -1142,6 +1142,7 @@ function refresh(){renderOptions();renderLayers();paint();renderStatus();layout(
 function selected(){return current.layers.find(l=>l.id===current.sel)}
 function renderOptions(){
  const p=current
+ if(tool==='pen'&&p.pen?.range)brush=clamp(brush,p.pen.range.min,p.pen.range.max)
  $('.options').innerHTML=`${['pen','eraser'].includes(tool)?`<button class="toolset" data-act="tip" title="${tr('选择画笔')}">${icon(tool,18)}${toolList[tool][0]}${icon('down',12)}</button>`:`<div class="toolset">${icon(tool,18)}${toolList[tool][0]}</div>`}<div class="line"></div>`+
  (['pen','eraser'].includes(tool)?`<button class="brushSize" data-act="tip"><i class="brushDot"></i><span class="tipName">${esc(p.pen&&tool==='pen'?p.pen.name:brushNames[tip])}</span>${icon('down',12)}</button>
  <label><span class="optionLabel">${tr('大小')}</span><button class="brushSize" data-act="size" title="${tr('画笔大小')}"><span id="brushLabel">${brush} px</span>${icon('down',12)}</button></label><div class="line"></div>
@@ -1155,7 +1156,8 @@ function renderOptions(){
 }
 function setBrushSize(value){
  if(!Number.isFinite(value))return
- brush=clamp(Math.round(value),1,500)
+ const range=tool==='pen'&&current.pen?.range
+ brush=range?clamp(range.decimal?value:Math.round(value),range.min,range.max):clamp(Math.round(value),1,500)
  const label=$('#brushLabel')
  if(label)label.textContent=brush+' px'
  $('#viewport')?.updateCursor()
@@ -2082,7 +2084,12 @@ function run(action,el){
   case 'scale':zoom(+arg/100);break
   case 'in':case 'out':zoom(p.zoom*(a==='in'?1.25:.8));break
   case 'fit':p.fit=true;layout();break
-  case 'size':menu(el,`<div class="sectionTitle">${tr('画笔大小')}</div><div class="row" style="padding:8px"><input type="range" id="sizeSlider" min="1" max="500" value="${brush}"><input id="sizeInput" type="number" min="1" max="500" style="width:64px" value="${brush}"></div>`);break
+  case 'size':{
+   const range=tool==='pen'&&p.pen?.range
+   const limits=`min="${range?.min??1}" max="${range?.max??500}" step="${range?.decimal?'any':1}" value="${brush}"`
+   menu(el,`<div class="sectionTitle">${tr('画笔大小')}</div><div class="row" style="padding:8px"><input type="range" id="sizeSlider" ${limits}><input id="sizeInput" type="number" ${limits} style="width:64px"></div>`)
+   break
+  }
   case 'tip':brushMenu(el);break
   case 'brush':p.pen=null;tip=brushes[+arg];renderOptions();break
   case 'color':case 'props':topPane=a;renderColors();break
@@ -2136,12 +2143,13 @@ document.addEventListener('input',e=>{
  if(n.id==='alpha'){alpha=+n.value;$('#alphaVal').textContent=alpha+'%'}
  if(n.id==='sizeSlider'||n.id==='sizeInput'){
   if(!n.value)return
-  setBrushSize(+n.value)
+  setBrushSize(n.id==='sizeSlider'?Math.round(+n.value*100)/100:+n.value)
   $(n.id==='sizeInput'?'#sizeSlider':'#sizeInput').value=brush
  }
 })
 document.addEventListener('change',e=>{
  const n=e.target,l=current.layers&&selected()
+ if(n.id==='sizeInput')n.value=brush
  if(current.native&&desktop.property(n,current,l))return
  if(n.id==='prefBar'){hideBar=!n.checked;save('hideBar',hideBar)}
  if(n.id==='prefSide'){showSide=n.checked;save('showSide',showSide)}

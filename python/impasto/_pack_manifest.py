@@ -10,6 +10,16 @@ REQUIRED = {"api", "id", "version", "name", "description"}
 DATA_FIELDS = REQUIRED | {"canvases", "commands", "swatches", "minHost"}
 
 
+def require_tool_host(manifest, techniques):
+    """Set the minimum desktop reader for newly published parameterized tools."""
+    from .techniques import _INPUT_FORMAT
+
+    if any(tool.get("format") == _INPUT_FORMAT for tool in techniques.values()):
+        version = manifest.get("minHost", "0.0.0")
+        if tuple(map(int, version.split("."))) < (0, 20, 0):
+            manifest["minHost"] = "0.20.0"
+
+
 def unique(pairs):
     result = dict(pairs)
     if len(result) != len(pairs):

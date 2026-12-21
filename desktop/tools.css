@@ -41,6 +41,9 @@
 #toolDetail .toolFields :is(input,select) {padding:6px 10px;height:36px;font-variant-numeric:tabular-nums;font-size:13px;border-color:var(--menu-edge)}
 #toolDetail .toolFields input {background:var(--surface);border-radius:8px}
 .toolValue [data-key] {flex:1;min-width:0}
+#toolDetail .toolRange [data-range],#techBody .toolRange [data-range] {flex:1;min-width:0;padding:0;height:20px;accent-color:var(--accent);background:none;border:none}
+.toolValue.toolRange [data-key] {flex:0 1 76px}
+.toolTitle [data-tool=handoff],#toolCall button {font-size:13px;color:var(--soft);gap:6px}
 #toolDetail .toolValue [data-swatch],#techBody .toolValue [data-swatch] {
  height:32px;width:32px;flex:none;padding:0;cursor:pointer;border:0;border-radius:7px;background:none;overflow:hidden
 }

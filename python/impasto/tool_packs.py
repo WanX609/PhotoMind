@@ -6,7 +6,7 @@ import json
 import re
 
 from ._pack_manifest import LIMIT as _LIMIT
-from ._pack_manifest import text, unique, validate_data
+from ._pack_manifest import require_tool_host, text, unique, validate_data
 from .files import publish
 from .techniques import TechniqueBook, _encode
 
@@ -76,6 +76,7 @@ def write(
         if value is not None:
             manifest[key] = value
     _check(manifest, tools)
+    require_tool_host(manifest, tools)
     body = {"manifest": manifest}
     if tools:
         body["techniques"] = tools

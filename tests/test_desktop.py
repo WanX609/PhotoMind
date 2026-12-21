@@ -530,6 +530,85 @@ def test_tool_controls_target_only_structurally_eligible_layers(desk):
     call(desk, "discard", ticket=trial["ticket"])
 
 
+def test_desktop_and_agent_share_controls_preview_and_pinned_data_pack(desk, tmp_path):
+    from impasto import TechniqueBook, reference
+
+    call(desk, "save", dest=tmp_path / "test.photomind")
+    pack = "artist.line.pmpack"
+    folder = tmp_path / "Agent" / call(desk, "agentInfo")["key"]
+    fields = {
+        "actions": [{"op": "stroke", "path": "@track", "size": "@width", "color": "@ink"}],
+        "defaults": {"width": 8, "ink": "#aa6020"},
+        "controls": {"width": {"type": "number", "minimum": 1, "maximum": 24}},
+        "example": {"track": [[20, 10], [130, 50]]},
+    }
+    call(desk, "saveRecipe", name="line", scope="agent", **fields)
+    book = TechniqueBook(folder)
+    book.pack(pack, ["line"])
+    (folder / "techniques/line.json").unlink()
+    call(
+        desk,
+        "saveRecipe",
+        name="line",
+        scope="workspace",
+        actions=[{"op": "fill", "color": "blue"}],
+    )
+    catalog = call(desk, "toolCatalog")
+    assert catalog["packs"] == [{"scope": "agent", "pack": pack}]
+    tools = call(desk, "toolCatalog", **catalog["packs"][0])["tools"]
+    row = call(desk, "readRecipe", scope="agent", pack=pack, name="line")
+    topic = "tool:line:" + pack
+    card = reference(topic, root=folder)[topic]
+    assert card["revision"] == tools[0]["revision"] == row["revision"]
+    for key in ("required", "controls", "defaults", "bindings", "use", "penControls"):
+        assert card[key] == row[key]
+    master = desk.sessions["a"].doc
+    base = master.version
+    target = master.draft()
+    book.use(target, "line", card["use"]["params"], pack=pack, revision=card["revision"])
+    for request in (
+        {"recipe": card["use"], "scope": "agent"},
+        {"spec": fields, "params": fields["example"]},
+    ):
+        trial = call(desk, "preview", **request)
+        np.testing.assert_array_equal(rgba(trial["image"]), target.read())
+        assert master.version == base
+        call(desk, "discard", ticket=trial["ticket"])
+    bad = fields["example"] | {"width": 25}
+    for request in (
+        {"recipe": card["use"] | {"params": bad}, "scope": "agent"},
+        {"spec": fields, "params": bad},
+    ):
+        with pytest.raises(ValueError, match="width"):
+            call(desk, "preview", **request)
+    with pytest.raises(ValueError, match="width"):
+        call(
+            desk,
+            "edit",
+            layer=master.active,
+            kind="toolStroke",
+            label="test",
+            args={"params": bad, "spec": fields, "opacity": 1},
+        )
+    assert master.version == base
+    trial = call(desk, "preview", scope="agent", recipe=row["use"])
+    exported = tmp_path / "line.json"
+    call(
+        desk,
+        "exportTool",
+        scope="agent",
+        name="line",
+        pack=pack,
+        revision=row["revision"],
+        dest=exported,
+    )
+    assert exported.read_bytes() == book.dump("line", pack=pack)
+    (folder / pack).unlink()
+    call(desk, "adopt", ticket=trial["ticket"])
+    np.testing.assert_array_equal(master.read(), target.read())
+    assert master.undo() == base
+
+
 def test_agent_tools_can_be_shared_selectively_without_crossing_project_boundaries(desk, tmp_path):
     from impasto import TechniqueBook
 

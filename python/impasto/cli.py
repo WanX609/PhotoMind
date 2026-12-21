@@ -342,7 +342,7 @@ def parser():
     return root
 
 
-def _read_actions(args):
+def _read_actions(args, *, technique=False):
     filename, raw = args.pop("input"), args.pop("json")
     if raw is None:
         if filename == "-" or filename is None:
@@ -351,6 +351,12 @@ def _read_actions(args):
             raw = sys.stdin.buffer.read()
         else:
             raw = Path(filename).read_bytes()
+    if technique:
+        # A tool can also be defined by composition or by capturing a mark.
+        # Use the same validation as MCP and the SDK, before any field is lost.
+        from ._pack_manifest import unique
+
+        return json.loads(raw, object_pairs_hook=unique)
     data = json.loads(raw)
     if isinstance(data, list):
         return {"actions": data}
@@ -395,7 +401,9 @@ def invoke(command, args):
                 return ws.techniques.install_from_pack(args["from_pack"], args["name"])
         if args.get("pack_version") is not None:
             raise ValueError("--pack-version requires --pack")
-        return ws.create(f"techniques/{args['name']}.json", actions=_read_actions(args))
+        return ws.create(
+            f"techniques/{args['name']}.json", actions=_read_actions(args, technique=True)
+        )
     if command == "view":
         from .viewer import Viewer
 
