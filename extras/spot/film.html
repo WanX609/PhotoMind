@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<style>
+video {object-fit:cover}
+@keyframes lake {0% {scale:1.35;translate:0 145px} 55% {scale:1.16;translate:-110px -48px} 100% {scale:1;translate:0 0}}
+@keyframes moss {from {scale:1.31;translate:105px 40px} to {scale:1;translate:0 0}}
+@keyframes sea {from {scale:1.18;translate:-100px -60px} to {scale:1;translate:0 0}}
+</style>
+</head>
+<body>
+<section>
+  <iframe id="shutter" src="shutter.html#t=0,0.9" at="19.55"></iframe>
+  <iframe id="shutter2" src="shutter.html#t=0,0.9" at="25.05"></iframe>
+</section>
+<section>
+  <iframe id="prompt" src="prompt.html#t=0,5"></iframe>
+  <iframe id="painting" src="painting.html#t=0,3.15" at="5"></iframe>
+  <iframe id="layers" src="layers.html#t=0,8.8" at="11.2"></iframe>
+  <iframe id="gallery" src="gallery.html#t=0,5.5" at="30.5"></iframe>
+</section>
+<section>
+  <video id="lake" src="assets/lake.mp4#t=0,30" at="4" speed="4" volume="0" style="animation:lake 7.5s ease-in-out both"></video>
+  <video id="moss" src="assets/moss.mp4#t=4,224" at="20" speed="40" volume="0" style="animation:moss 5.5s ease-out both"></video>
+  <video id="sea" src="assets/sea.mp4#t=1,193" at="25.5" speed="32" volume="0" style="animation:sea 6s ease-out both"></video>
+</section>
+<section><audio id="music" src="assets/score.wav"></audio></section>
+<section><audio id="foley" src="assets/foley.wav"></audio></section>
+</body></html>

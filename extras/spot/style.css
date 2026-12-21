@@ -1,0 +1,7 @@
+* {box-sizing:border-box}
+body {margin:0;overflow:hidden;color:#202121;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+.paper {background:radial-gradient(ellipse at 26% 12%,#fff 8%,#f8f8f6 48%,#e5e7e5 115%)}
+.full {position:absolute;inset:0}
+.center {display:flex;align-items:center;justify-content:center}
+.send {background:#202121;width:80px;height:80px;border-radius:50%;display:grid;place-items:center}
+.send svg {width:50%;fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.4}

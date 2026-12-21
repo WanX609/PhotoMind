@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+#aperture {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2200px #f7f7f5,0 30px 90px 2200px #17271e22;overflow:hidden}
+#veil {background:white}
+#ui {flex-direction:column;gap:58px}
+#model {font-size:48px;letter-spacing:-1.7px;font-weight:600;gap:17px}
+#box {padding:0 30px 0 48px;width:1120px;height:140px;border-radius:80px;background:white;border:1px solid #1112;
+ box-shadow:0 35px 90px -24px #28353232,0 3px 8px #12191708;display:flex;align-items:center;font-size:44px}
+#send {margin-left:auto}
+#words {margin-left:38px}
+#cursor {height:51px;background:#202121;width:3px;margin-left:6px}
+#plus {width:37px;height:37px;background:linear-gradient(#222 0 0) center/100% 3px no-repeat,linear-gradient(#222 0 0) center/3px 100% no-repeat}
+#pulse {position:absolute;left:1410px;top:562px;border:2px solid #202121;width:80px;height:80px;border-radius:100%}
+</style>
+<div id="aperture"><div id="veil" class="full"></div></div>
+<div id="paper" class="full paper"></div>
+<div class="full center" id="ui">
+  <div id="model" class="center">ChatGPT <svg width="28" height="18"><path d="M3 3L14 14L25 3" fill="none" stroke="#858785" stroke-width="4" stroke-linecap="round"/></svg></div>
+  <div id="box"><div id="plus"></div><span id="words"></span><span id="cursor"></span><div id="send" class="send"></div></div>
+  <div id="pulse"></div>
+</div>
+<script src="motion.js"></script>
+<script>
+sendIcon('send')
+const keys=[.51,.64,.73,.88,1.04,1.16,1.29,1.42,1.79,1.91,2.06,2.17,2.28,2.44,2.58,2.74]
+window.film={frame(t){
+  const hit=ease(t,3.25,3.43), release=out(t,3.43,3.88), zoom=ease(t,3.55,4.05)
+  const k=keys.filter(x=>t>=x).length
+  el('words').textContent='画一幅春日湖景，湖上有一艘小船。'.slice(0,k)
+  el('cursor').style.opacity=t>2.85?0:1
+  el('send').style.opacity=.26+.74*out(t,.51,.85)
+  el('send').style.transform='scale('+(1-.18*hit+.18*release)+')'
+  el('pulse').style.transform='scale('+(1+1.5*release)+')'
+  el('pulse').style.opacity=hit*(1-release)
+  const z=.98+.06*out(t,0,.8)+.12*Math.min(t,4)/4+.055*zoom
+  const dy=40*(1-out(t,0,.75))-45-61*zoom
+  el('ui').style.transform='translateY('+dy+'px) scale('+z+')'
+  el('model').style.opacity=1-zoom
+  el('ui').style.opacity=1-ease(t,3.92,4.17)
+  el('paper').style.opacity=1-ease(t,3.65,4)
+  el('veil').style.opacity=1-ease(t,4,4.17)
+  const r=ease(t,4.03,4.95)
+  const hole=el('aperture').style
+  hole.width=(1120*z+(1990-1120*z)*r)+'px'
+  hole.height=(140*z+(1150-140*z)*r)+'px'
+  hole.top=(540+(dy+61*z)*(1-r))+'px'
+  hole.borderRadius=(70*z*(1-r))+'px'
+}}
+</script>

@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+#stage {overflow:hidden}
+.plane {position:absolute;left:0;top:-100px;width:1920px;height:1280px;transform-origin:center}
+.plane img {width:100%;position:absolute;inset:0}
+#label {font-size:70px;font-weight:600;letter-spacing:-3px;height:150px;top:30px}
+#label b {font:600 90px "Segoe UI";margin-right:20px;letter-spacing:-6px}
+#edit {position:absolute;top:846px;left:630px;width:660px;height:114px;gap:26px;
+ border-radius:65px;font-size:41px;background:white;box-shadow:0 15px 55px #17261e45;padding:0 21px 0 42px}
+#send {margin-left:auto;width:72px;height:72px}
+#select {position:absolute;left:937px;top:430px;width:585px;height:421px;border:3px solid white;
+ box-shadow:0 0 0 1px #0004, inset 0 0 0 1px #0004}
+#select i {width:16px;height:16px;position:absolute;background:white;box-shadow:0 1px 7px #0005}
+</style>
+<div class="full paper" id="stage">
+ <div class="plane"><img src="assets/shore.png"></div>
+ <div class="plane"><img id="boat" src="assets/boat.png"><div id="select"></div></div>
+ <div class="plane"><img src="assets/garden.png"></div>
+ <div class="plane"><img src="assets/light.png"></div>
+ <div class="full center" id="label"><b>20</b>个图层，独立可改。</div>
+ <div id="edit" class="center"><span id="line"></span><div class="send" id="send"></div></div>
+</div>
+<script src="motion.js"></script>
+<script>
+sendIcon('send')
+for (const x of [-9,574]) for(const y of [-9,410])
+ el('select').insertAdjacentHTML('beforeend','<i style="left:'+x+'px;top:'+y+'px"></i>')
+const planes=[...document.querySelectorAll('.plane')]
+window.film={ready:imagesReady(),frame(t){
+  const fan=ease(t,.38,1.85)-ease(t,3.28,4.55)
+  const slide=ease(t,6.25,7.54)
+  const dolly=ease(t,4,5.3)-ease(t,7.64,8.82)
+  el('stage').style.opacity=ease(t,0,.28)
+  planes.forEach((p,i)=>{
+    const drift=32*(ease(t,1.05,3.88)-.5)
+    const dx=[475+drift,42,-551-drift,-551-drift][i],dy=[-6,60-drift*.5,126,126][i]
+    const z=1-.538*fan+.15*dolly
+    p.style.transform='translate('+(dx*fan-32*dolly)+'px,'+(dy*fan-82*dolly)+'px) perspective(2400px) rotateY('+(-32*fan)+'deg) rotateX('+(7*fan)+'deg) scale('+z+')'
+    p.style.backgroundColor=i===1||i===2?'rgba(255,255,255,'+(.69*fan)+')':'transparent'
+    p.style.boxShadow=i===3?'none':'0 42px 86px -18px rgba(20,34,28,'+(.35*fan)+')'
+    p.style.opacity=i===3?1-fan:1
+  })
+  el('label').style.opacity=ease(t,1,1.65)-ease(t,3.2,3.7)
+  el('label').style.transform='translateY('+(65*(1-fan))+'px)'
+  const prompt=out(t,4.28,4.95)-ease(t,6.05,6.52)
+  el('edit').style.transform='translateY('+(56*(1-prompt))+'px) scale('+(.9+.1*prompt)+')'
+  el('edit').style.opacity=prompt
+  el('line').textContent='只把小船往左移一点。'.slice(0,Math.floor(10*ramp(t,4.5,5.48)))
+  el('send').style.transform='scale('+(1-.22*ease(t,5.7,5.8)+.22*out(t,5.8,6.02))+')'
+  el('select').style.opacity=ease(t,5.83,6.1)-ease(t,7.5,7.84)
+  el('boat').style.transform=el('select').style.transform='translateX('+(-258*slide)+'px)'
+}}
+</script>

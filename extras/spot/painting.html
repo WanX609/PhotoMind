@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+#status {position:absolute;left:50%;bottom:85px;gap:18px;background:#fffffff2;border-radius:62px;padding:16px 38px 16px 18px;
+box-shadow:0 14px 50px #0b1d2130;font-size:33px;white-space:nowrap}
+#status img {width:64px}
+b {font:600 39px "Segoe UI";letter-spacing:-1.8px}
+#meter {display:flex;align-items:center;gap:5px;margin-left:4px;transform:skewX(-24deg)}
+i {background:#222;width:5px;height:36px}
+</style>
+<div class="center" id="status"><img src="assets/mark.png"><b>PhotoMind</b>正在绘制<div id="meter"><i></i><i></i><i></i></div></div>
+<script src="motion.js"></script>
+<script>
+window.film={ready:imagesReady(),frame(t){
+ const p=out(t,0,.63)-ease(t,2.48,3.12)
+ el('status').style.transform='translate(-50%,'+(54*(1-p))+'px) scale('+(.94+.06*p)+')'
+ el('status').style.opacity=p
+ document.querySelectorAll('i').forEach((node,i)=>node.style.transform='scaleY('+(.6+.38*Math.sin(10*t-i*1.6))+')')
+}}
+</script>

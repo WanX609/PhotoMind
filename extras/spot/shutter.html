@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8">
+<style>
+body{margin:0;overflow:hidden}
+div{position:absolute;top:-10%;height:120%;width:48%;background:linear-gradient(160deg,#a0b5aa,#728f89)}
+div:nth-child(2){background:linear-gradient(160deg,#84958b,#576964)}
+div:nth-child(3){background:linear-gradient(160deg,#596662,#303c3c)}
+</style>
+<div></div><div></div><div></div>
+<script src="motion.js"></script>
+<script>
+window.film={frame(t){
+ document.querySelectorAll('div').forEach((v,i)=>{
+  const x=1.35+.46*i-3.02*(.64*t/.9+.36*ease(t,0,.9))
+  v.style.transform='translateX('+x*1920+'px) skewX(-24deg)'
+ })
+}}
+</script>

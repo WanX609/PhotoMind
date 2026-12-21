@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+#stage {overflow:hidden}
+.panel {position:absolute;inset:0;background-size:cover;background-position:center}
+#title {gap:34px;font-size:142px;letter-spacing:-9px;font-weight:650;top:364px;height:180px}
+#title img {width:142px}
+#tag {font-size:43px;letter-spacing:4px;top:579px;height:80px}
+#repo {font-size:34px;font-weight:500;top:922px;height:56px;color:#49524e}
+</style>
+<div id="stage" class="full paper">
+ <div class="full center" id="title"><img src="assets/mark.png">PhotoMind</div>
+ <div class="full center" id="tag">为 AI Agent 打造的绘画工作室</div>
+ <div class="full center" id="repo">github.com/WanX609/PhotoMind</div>
+ <div class="panel" style="background-image:url(assets/sea.png)"></div>
+ <div class="panel" style="background-image:url(assets/moss.png)"></div>
+ <div class="panel" style="background-image:url(assets/lake.png)"></div>
+</div>
+<script src="motion.js"></script>
+<script>
+const panels=[...document.querySelectorAll('.panel')]
+window.film={ready:Promise.all([imagesReady(),...['lake','moss','sea'].map(n=>{
+ const im=new Image();im.src='assets/'+n+'.png';return im.decode()
+})]),frame(t){
+ el('stage').style.opacity=ease(t,0,.38)
+ const f=ease(t,.42,1.56)
+ panels.forEach((p,i)=>{
+   const cut=ease(t,2.02+.09*(2-i),2.97+.09*(2-i))
+   const x=[385,0,-917][i]*f
+   const l=([1274,635,0][i]*f-x)
+   const r=(i===0?1920:[0,1266,627][i]*f)-x
+   const d=150*f, y=cut*1100
+   p.style.transform='translate('+(x+y*.28)+'px,'+(-y)+'px)'
+   p.style.clipPath='polygon('+(l+d-170*(i===2?1:0))+'px 0,'+(r+d)+'px 0,'+(r-d+(i===0?170:0))+'px 100%,'+(l-d)+'px 100%)'
+ })
+ for (const [id,start] of [['title',2.65],['tag',2.92],['repo',3.23]]){
+   const a=out(t,start,start+.95)
+   el(id).style.opacity=a
+   el(id).style.transform='translateY('+(55*(1-a))+'px) scale('+(1+.014*ramp(t,3,5.5))+')'
+ }
+}}
+</script>
