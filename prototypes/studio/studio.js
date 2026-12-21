@@ -802,6 +802,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
  <output></output><button id="skipGap" hidden></button>
  <button id="rate" popovertarget="ratePicker" aria-haspopup="dialog"></button>
  <div id="ratePicker" role="dialog" aria-label="${tr('播放速度')}" popover></div>
+ ${btn('zoomMenu','zoom',tr('缩放比例'),'square',15)}
  <i class="line"></i><button id="endReplay" title="${tr('退出回放  Esc')}">${icon('close',16)}${tr('退出')}</button></div>`
  // Keep the displayed surface itself. Repeated GPU canvas-to-canvas copies
  // followed by resizing the source can turn a paused frame transparent.
@@ -809,6 +810,37 @@ function replay(preferEdits=false,original=replays[current.sample]){
  const canvas=parked?.canvas||document.createElement('canvas')
  canvas.className='checker'
  player.querySelector('.screen').append(canvas)
+ const screen=canvas.parentElement
+ // Zoom the presented frame only. Seeking or changing sampling never
+ // rerenders marks or writes back to the editor's view or project.
+ let magnification=resume?.magnification||0,screenWidth=0,screenHeight=0,panX=0,panY=0,drag,lastWidth,lastHeight
+ function sizeFrame(){
+  const w=lastWidth=canvas.extent?.[0]||p.w,h=lastHeight=canvas.extent?.[1]||p.h
+  const k=magnification||Math.min(screenWidth/w,screenHeight/h)
+  const dx=Math.max(0,(w*k-screenWidth)/2),dy=Math.max(0,(h*k-screenHeight)/2)
+  panX=clamp(panX,-dx,dx);panY=clamp(panY,-dy,dy)
+  canvas.style.width=magnification?w*k+'px':''
+  canvas.style.translate=panX||panY?panX+'px '+panY+'px':''
+  canvas.style.cursor=dx||dy?'grab':''
+  sampleView(canvas,w,h,k)
+ }
+ const frameObserver=new ResizeObserver(([{contentRect:r}])=>{
+  screenWidth=r.width;screenHeight=r.height;sizeFrame()
+ })
+ frameObserver.observe(screen)
+ player.magnify=value=>{
+  magnification=value;panX=panY=0;sizeFrame()
+ }
+ player.sample=sizeFrame
+ screen.onpointerdown=e=>{
+  if(!magnification||e.target!==canvas||e.button!==0)return
+  screen.setPointerCapture(e.pointerId);drag=[e.clientX-panX,e.clientY-panY]
+ }
+ screen.onpointermove=e=>{
+  if(!drag||!screen.hasPointerCapture(e.pointerId))return
+  panX=e.clientX-drag[0];panY=e.clientY-drag[1];sizeFrame()
+ }
+ screen.onlostpointercapture=()=>{drag=null}
  document.body.append(player)
  const stage=$('.workspace'),toggle=$('#toggleReplay'),seek=$('#seek'),track=$('#track'),rate=$('#rate')
  const picker=$('#ratePicker'),skip=$('#skipGap'),describeRate=bindRatePicker(rate,picker)
@@ -955,7 +987,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
   displayed={step:i,track:track.value,label:counter.value}
   counter.dataset.step=i;counter.dataset.track=track.value
   canvas.style.setProperty('--aspect',canvas.width/canvas.height)
-  const screen=canvas.parentElement
+  if((canvas.extent?.[0]||p.w)!==lastWidth||(canvas.extent?.[1]||p.h)!==lastHeight)sizeFrame()
   if(i&&track.value==='original'){
    const size=original.native?canvas.extent:[p.w,p.h]
    const mark=original.native?canvas.mark:canvas.mark?.map((v,k)=>v*size[k%2]/(k%2?canvas.height:canvas.width))
@@ -994,7 +1026,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
  }
  $('#endReplay').onclick=()=>player.close()
  player.onkeydown=e=>{
-  if(e.target===rate||e.target===skip)return
+  if(e.target===rate||e.target===skip||e.target.closest('[data-act="zoomMenu"]'))return
   if(e.key===' '&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat)toggle.click()}
   if(['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.tagName!=='SELECT'){
    e.preventDefault();step(e.key==='ArrowRight'?1:-1)
@@ -1005,7 +1037,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
  player.leave=remember=>{
   if(remember&&player.open){
    positions[activeTrack]=position()
-   const state=p.replayPosition={version:p.native?p.revision:p.history[p.index],track:activeTrack,positions,used:performance.now()}
+   const state=p.replayPosition={version:p.native?p.revision:p.history[p.index],track:activeTrack,positions,magnification,used:performance.now()}
    if(p.native&&(!original||original.native))state.source=original
    if(p.native&&displayed?.track===activeTrack&&displayed.step===+seek.value&&canvas.width*canvas.height<=2e6)
     state.preview={canvas,label:displayed.label}
@@ -1015,6 +1047,7 @@ function replay(preferEdits=false,original=replays[current.sample]){
    }
   }
   player.onclose=null
+  frameObserver.disconnect()
   player.close()
   globalThis.photoMindTracker?.clear(canvas.parentElement)
   pause();token++;resize.disconnect();cancelAnimationFrame(layoutFrame);player.remove();showMark?.dispose?.()
@@ -1168,7 +1201,9 @@ function updateZoom(p,v,resizing=false){
 function positionArt(p,v,resizing=false){
  if(p.native&&!resizing)desktop.views.changed(p)
  p.left=(v.bounds.width-p.w*p.zoom)/2+p.dx;p.top=(v.bounds.height-p.h*p.zoom)/2+p.dy
- place($('#art'),p.left,p.top,p.zoom*p.w,p.zoom*p.h)
+ const canvas=$('#art')
+ place(canvas,p.left,p.top,p.zoom*p.w,p.zoom*p.h)
+ sampleView(canvas,p.w,p.h,p.zoom)
  positionSelection(p)
  v.updateCursor()
 }
@@ -1180,9 +1215,30 @@ function positionSelection(p){
 function place(n,x,y,w,h){
  Object.assign(n.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})
 }
+// A display preference shared by editor, live view, replay and the loupe.
+// Do not put it in a document, exported image, or undo/redo state.
+const samplingModes=['auto','pixel','smooth']
+let sampling=read('sampling','auto')
+if(!samplingModes.includes(sampling))sampling='auto'
+function crispPixels(w,h,k){
+ return k>1&&sampling!=='smooth'&&(sampling==='pixel'||k>=8||k>=2&&Math.max(w,h)<=256)
+}
+function sampleView(canvas,w,h,k){
+ const mode=crispPixels(w,h,k)?'pixelated':''
+ if(canvas.style.imageRendering!==mode)canvas.style.imageRendering=mode
+}
+function zoomMenu(el){
+ const kind=el.closest('#replay')?'replay':current.live?'live':''
+ const scale=kind?kind+'Scale':'scale',fit=kind?kind+'Fit':'fit'
+ const labels=[tr('自动'),tr('像素清晰'),tr('平滑')]
+ menu(el,item(fit,'fit',tr('适应窗口'))+
+  [25,50,75,100,150,200,400,800,1600].map(n=>item(scale+':'+n,'zoom',n+'%')).join('')+
+  '<hr><div class="sectionTitle">'+tr('放大显示')+'</div>'+
+  samplingModes.map((mode,i)=>item('sampling:'+mode,['sliders','grid','image'][i],labels[i],mode===sampling?icon('check',14):'')).join(''))
+}
 function zoom(f,x=0,y=0){
  const p=current,old=p.zoom
- p.fit=false;p.zoom=clamp(f,.01,18);p.dx=x-(x-p.dx)*p.zoom/old;p.dy=y-(y-p.dy)*p.zoom/old
+ p.fit=false;p.zoom=clamp(f,.01,Math.max(32,old));p.dx=x-(x-p.dx)*p.zoom/old;p.dy=y-(y-p.dy)*p.zoom/old
  // Zoom changes the artwork, never its viewport. Resize and panel changes
  // already refresh these bounds in layout().
  updateZoom(p,$('#viewport'))
@@ -2011,7 +2067,16 @@ function run(action,el){
   case 'redo':jump(p.index+1);break
   case 'play':replay(arg==='edits');break
   case 'jump':jump(+arg);break
-  case 'zoomMenu':menu(el,[25,50,75,100,150,200].map(n=>item('scale:'+n,'zoom',n+'%')).join('')+item('fit','fit',tr('适应窗口')));break
+  case 'zoomMenu':zoomMenu(el);break
+  case 'replayScale':case 'replayFit':$('#replay[open]')?.magnify(+arg/100||0);break
+  case 'sampling':
+   if(!samplingModes.includes(arg))break
+   sampling=arg;save('sampling',arg)
+   if(p.live)liveUI.layout(p)
+   else if(p.layers)sampleView($('#art'),p.w,p.h,p.zoom)
+   $('#replay[open]')?.sample()
+   globalThis.photoMindTracker?.repaint()
+   break
   case 'scale':zoom(+arg/100);break
   case 'in':case 'out':zoom(p.zoom*(a==='in'?1.25:.8));break
   case 'fit':p.fit=true;layout();break

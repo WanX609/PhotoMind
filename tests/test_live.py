@@ -204,11 +204,56 @@ def test_new_watch_reuses_waiting_tab_without_empty_frame(tmp_path, monkeypatch,
     path = tmp_path / "新画.photomind"
     args = vars(parser().parse_args(["new", str(path), "80", "60", "--watch", str(exe)]))
     result = invoke(args.pop("command"), args)
-    assert result["watch"] == "ready" and not frames
+    assert result["watch"] == "ready" and result["watchTarget"] == "unconfirmed" and not frames
     doc = Canvas.open(result["project"])
     assert doc.version == result["revision"]
     doc.fill("red")
     assert frames
+
+
+def test_registered_new_project_does_not_launch_or_send_the_blank(tmp_path, monkeypatch, frames):
+    monkeypatch.delenv("IMPASTO_LIVE_FILE", raising=False)
+    monkeypatch.setenv("IMPASTO_LIVE_DIR", str(tmp_path))
+    marker = tmp_path / (live._PREFIX + "c" * 32)
+    marker.touch()  # existing viewer with a selected canvas, no waiting bit
+    exe = tmp_path / "PhotoMind.exe"
+    exe.touch()
+    path = tmp_path / "画布.photomind"
+    registered = []
+
+    def reserve(name, project):
+        assert path.exists()
+        registered.append((name, project))
+        return True
+
+    def create():
+        Canvas(32, 32).save(path)
+        return {"project": str(path)}
+
+    monkeypatch.setattr(live, "_register_target", reserve)
+    result = live.start_project(create, exe)
+    assert result["watch"] == "ready" and result["watchTarget"] == "registered"
+    assert registered == [(marker.name, str(path))] and not frames
+
+
+@pytest.mark.parametrize("reply", [b"W", b"", b"\x01"])
+def test_target_control_packet_is_distinct_from_paint(monkeypatch, reply):
+    packets, closed = [], []
+    path = r"C:\art\入夜.photomind"
+    monkeypatch.setattr(live, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(live, "_connect", lambda name: 7)
+
+    def send(fd, data):
+        packets.append(data)
+        return len(data)
+
+    pipe = SimpleNamespace(write=send, read=lambda fd, size: reply, close=closed.append)
+    monkeypatch.setattr(live, "os", pipe)
+    assert live._register_target("pipe", path) == (reply == b"W")
+    assert len(packets) == 1 and closed == [7]
+    packet = packets[0]
+    assert struct.unpack("<i", packet[:4])[0] == -len(packet[4:])
+    assert json.loads(packet[4:]) == path
 
 
 def test_start_checks_save_first_and_keeps_project_on_launch_failure(tmp_path, monkeypatch):

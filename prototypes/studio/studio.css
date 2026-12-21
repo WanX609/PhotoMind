@@ -353,7 +353,8 @@ button.primary:hover:not(:disabled){opacity:.87}
 #replay[open]{display:flex;flex-direction:column;container-type:size}
 #page[inert]::after{content:"";position:absolute;inset:0;background:#0003;z-index:3}
 #replay[open]{z-index:5}
-.screen{container-type:size;flex:1;min-height:0;display:grid;place-items:center;grid-template:100% / 100%;padding:32px}
+.screen{container-type:size;flex:1;min-height:0;display:grid;place-items:center;grid-template:100% / 100%;padding:32px;overflow:clip}
+.screen>canvas{touch-action:none}
 .screen canvas{width:min(100cqw,calc(100cqh * var(--aspect,1)));height:auto;box-shadow:0 2px 15px #0003}
 .transport{display:flex;align-items:center;gap:9px;margin:0 auto 17px;padding:6px 9px;width:min(830px,96%);background:var(--surface);color:var(--text);border:1px solid var(--outline);border-radius:10px;box-shadow:0 3px 12px #0002;white-space:nowrap}
 .transport select{width:auto;flex:none;border:0;font-size:13px;padding:5px;background:var(--surface);cursor:pointer}

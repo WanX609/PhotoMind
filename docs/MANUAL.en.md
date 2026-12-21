@@ -70,6 +70,10 @@ For a handoff, include the selected project path, current revision, intended edi
 
 ## Live and replay
 
+On Windows, an explicit watch request switches from a finished live view on the first mark of the new work. The previous tab stays open. Pin it with the button next to the canvas name to stay there. When the view is pinned or paused, another tab is active, or another agent is drawing, click the **New painting** notice to switch.
+
+**Pixel art.** Click the zoom percentage in the editor, the arrow beside it in Live painting, or the magnifier in replay. Under **Magnification**, choose Auto, Sharp pixels or Smooth. Auto shows sharp pixels at 200% for canvases up to 256 × 256 and at 800% for larger ones. Select 1600% to inspect individual cells. Drag a zoomed replay to pan. This preference leaves the document and exports unchanged.
+
 Open **Live painting** to join an existing local session or await the next one. **Natural painting** spreads bursts over time, so the displayed image can trail the latest save. **Original speed** shortens the delay. **Quick preview** shows the latest composite. The floating stroke detail view can be disabled in settings. Ending a session may skip queued frames to show the finished work.
 
 A live view is read-only. Install and enable [Collaboration](https://github.com/WanX609/PhotoMind-Collaboration) to see layers, request a stop or create a separate editable copy. Wait for a confirmed stop and synchronization before taking over the original. For unsupported clients or conflicting edits, keep both copies. [Custom Shortcuts](https://github.com/WanX609/PhotoMind-Shortcuts) is a separate extension. Plugin installation and updates are optional.
@@ -91,7 +95,6 @@ Run `python -m pip install ./filename.whl` with the real filename. This installs
 In a new folder, save [light.json](examples/light.json) and [retouch.json](examples/retouch.json). Here is a shell example with POSIX syntax. See the [PowerShell equivalent](CLI.md). Check each command's exit code. On a conflict, inspect the current revision and redo the proposed edit against it, or keep a separate file.
 
 ```sh
-export IMPASTO_LIVE=0
 photomind new study.photomind 480 300
 head_id() { photomind info study.photomind | python -c 'import sys,json; print(json.load(sys.stdin)["revision"])'; }
 base=$(head_id)
@@ -113,7 +116,9 @@ photomind export study.photomind study.png
 
 Use `photomind reference` to discover methods, `find` to narrow a region, `diff --help` to inspect the effect of individual operations and `--help` on each subcommand for its flags. The [executable example](examples/check_cli.py) tests the whole workflow including a rejected stale edit and undo/redo.
 
-Headless jobs can set `IMPASTO_LIVE=0` to disable live connections. On Windows, unset that variable before requesting `photomind new "Rain" 1800 2400 --watch "D:\PhotoMind\PhotoMind.exe"` with the actual launcher path. Wait for a ready viewer. Open the returned `project` to continue. A failed viewer handshake may still leave a saved project. Check it before creating anything else. `photomind view study.photomind` starts a local read-only viewer for saved changes. Stop with Ctrl+C.
+Ordinary drawing works without opening a window. Keep discovery enabled so a Windows user can join through **Live painting** while the agent is still drawing. If no canvas appears, check the desktop's local reception setting, Windows account and the producer's environment. Reserve `IMPASTO_LIVE=0` for explicit offline work, batch jobs or benchmarks. The SDK reads it on startup. Restore the default before starting the next ordinary session.
+
+To watch from the first mark on Windows, run `photomind new "Rain" 1800 2400 --watch "D:\PhotoMind\PhotoMind.exe"` with the actual launcher path. Wait for a ready viewer. Open the returned `project` to continue. A failed viewer handshake may still leave a saved project. Check it before creating anything else. `photomind view study.photomind` starts a local read-only viewer for saved changes. Stop with Ctrl+C.
 
 ## Delivery and troubleshooting
 

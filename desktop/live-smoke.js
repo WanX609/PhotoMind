@@ -1,7 +1,7 @@
 // Runs only in a hidden --self-test WebView. Python and MCP use the real installed SDK.
 (async()=>{
  window.__liveCheck=true
- const preferences=['liveMode','followDetail','followPosition','followWidth','followZoom','sideWidth'].map(key=>[key,localStorage.getItem('photomind.ui.'+key)])
+ const preferences=['liveMode','followDetail','followPosition','followWidth','followZoom','sideWidth','sampling'].map(key=>[key,localStorage.getItem('photomind.ui.'+key)])
  for(const [key] of preferences)localStorage.removeItem('photomind.ui.'+key)
  const log={ok:false,steps:[],errors:[]}
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -38,6 +38,110 @@
   view.setPointerCapture=()=>{}
   try{send('pointerdown',0);send('pointermove',30);send('pointerup',60)}
   finally{view.setPointerCapture=grab}
+ }
+ async function discovery(){
+  showList()
+  verify(pop.textContent.includes('暂未检测到可观看的画布'),'empty list claims no one is painting')
+  click('liveHow',pop)
+  verify(dialog.textContent.includes('IMPASTO_LIVE=0')&&$('#copyText').value.includes('IMPASTO_LIVE=0'),'missing offline help')
+  click('dismiss',dialog)
+  const prior=current
+  await signal('ready')
+  await until(async()=> (await state()).rows.some(r=>r.name==='中途加入'&&r.saved),'default SDK not discovered')
+  verify(current===prior,'ordinary SDK took focus')
+  showList()
+  await until(()=>pop.querySelector('.watchEntry')?.textContent.includes('中途加入'),'canvas not in list')
+  verify((await state()).rows.length===1,'offline canvas advertised')
+  pop.querySelector('.watchEntry').click()
+  await until(()=>shot()?.name==='中途加入'&&rgb()==='234,113,71,255','join saved drawing')
+  await signal('joined')
+  await until(()=>shot()?.status==='preview'&&rgb()==='35,94,162,255','next unsaved mark')
+  await signal('later')
+  await until(()=>shot()?.status==='saved'&&rgb()==='35,94,162,255','saved mark')
+  verify(!log.errors.length,'runtime errors')
+  log.ok=true
+ }
+ async function pixelViews(){
+  log.dpr=devicePixelRatio;log.samples={}
+  photoMindTracker.toggle(false)
+  showList();click('liveNext',pop)
+  await until(async()=>current.live&&(await state()).selected===-1,'waiting for pixel art')
+  await signal('ready')
+  await until(()=>shot()?.name==='像素鲸'&&shot().status==='saved','saved whale')
+  async function inspect(label,root,selector,at16){
+   const choose=act=>{click('zoomMenu',root);click(act,pop)}
+   const check=async(mode,crisp)=>{
+    const name='pixels-'+label+'-'+mode
+    await capture(name)
+    const canvas=$(selector),r=canvas.getBoundingClientRect()
+    verify(crisp===(getComputedStyle(canvas).imageRendering==='pixelated'),name+' display mode')
+    verify(mode==='fit'||r.width===512,name+' width '+r.width)
+    log.samples[name]=[r.left,r.top,r.right,r.bottom].map(x=>Math.round(x*devicePixelRatio))
+   }
+   await check('fit',true)
+   choose(at16)
+   choose('sampling:smooth');await check('smooth',false)
+   choose('sampling:pixel');await check('16',true)
+   choose('sampling:auto')
+  }
+  await inspect('live',$('.liveBottom'),'#liveImage','liveScale:1600')
+  click('liveOpen',$('.liveTop'))
+  await until(()=>current.native&&current.layers,'edit 32px document')
+  const version=current.revision
+  await inspect('editor',$('.status'),'#art','scale:1600')
+  await desktop.play(current)
+  await until(()=>$('#replay output')?.dataset.step===$('#seek')?.max&&+$('#seek')?.max>0,'last recorded mark')
+  await inspect('replay',$('#replay'),'#replay .screen>canvas','replayScale:1600')
+  $('#endReplay').click()
+  await until(()=>!$('#replay'),'exit pixel replay')
+  verify(current.revision===version&&!dirty(current)&&!log.errors.length,'view changed document')
+  log.ok=true
+ }
+ async function targets(){
+  showList();click('liveNext',pop)
+  await until(async()=>current.live&&(await state()).selected===-1,'standby')
+  await signal('ready')
+  await until(async()=>{const s=await state();return s.rows.some(r=>r.name==='else'&&!r.connected)},'unrelated save')
+  verify((await state()).selected===-1&&!shot(),'wrong drawing claimed a reserved tab')
+  await signal('reserved')
+  const color=()=>$('#liveImage').getContext('2d').getImageData(1,1,1,1).data[0]
+  const drawing=(name,value)=>shot()?.name===name&&$('#liveName')?.textContent===name&&
+   document.title.includes(name)&&color()===value
+  const finished=async(name,value)=>drawing(name,value)&&shot().status==='saved'&&
+    (await state()).rows.some(r=>r.name===name&&!r.connected)
+  await until(()=>finished('第一幅',16),'first writer exit')
+  const first=current
+  await signal('finished')
+  await until(async()=> (await state()).pendingTargets===1,'second target registration')
+  verify(current===first&&drawing('第一幅',16),'blank creation displaced finished drawing')
+  await signal('registered')
+  await until(()=>drawing('第二幅',50)&&shot().status==='preview'&&$('.followLocation')?.textContent.includes('20,'),'unsaved second mark and loupe')
+  const second=current
+  verify(second!==first&&tabs.includes(first),'old tab was replaced')
+  await signal('preview')
+  await until(()=>finished('第二幅',50),'second writer exit')
+  await signal('reopen')
+  await until(()=>finished('第二幅',66),'first revision')
+  await signal('again')
+  await until(()=>finished('第二幅',82),'second revision')
+  verify(current===second&&tabs.filter(t=>t.live).length===2,'reopened duplicated watcher')
+  head.querySelector('[data-tab="'+first.id+'"]').click()
+  await until(()=>drawing('第一幅',16),'restore first drawing')
+  click('livePin')
+  await signal('pinned')
+  const notice=name=>$('.newWatch')?.textContent.includes(name)
+  await until(()=>notice('第三幅'),'missing pinned notice')
+  verify(current===first&&drawing('第一幅',16),'overrode pin')
+  $('.newWatch').click()
+  await until(()=>drawing('第三幅',99)&&shot().status==='saved','switch from notice')
+  await signal('other')
+  await until(()=>notice('第四幅'),'parallel request not announced')
+  verify(drawing('第三幅',99),'parallel writer stole focus')
+  $('.newWatch').click()
+  await until(()=>drawing('第四幅',116),'parallel switch')
+  await signal('parallel')
+  verify(!$('.newWatch')&&!log.errors.length,'stale incoming notice or error')
+  log.ok=true
  }
  async function updateChoices(){
   const fake={installed:true,version:'0.16.3',automatic:true,mode:'notify',source:'local',offerPublisher:true}
@@ -250,7 +354,10 @@
   await until(()=>art.writer&&$('.rail').inert,'Agent could not reclaim saved file')
   verify(art.revision===moved&&!dirty(art),'unexpected mutation during second handover')
   liveUI.handle('follow',art.writer)
-  await until(()=>shot()?.status==='saved'&&action('live.stop')&&$('.layer.selected')?.innerText.includes('续画'),'missing returned artwork')
+  // A parked frame can show its active layer before the plugin receives
+  // permission to request the complete inventory on the next heartbeat.
+  await until(()=>shot()?.status==='saved'&&action('live.stop')&&shot().layers?.length===3&&
+   $$('.layer').length===3&&$('.layer.selected')?.innerText.includes('续画'),'missing returned layers')
   const before=shot().revision
   verify(shot().layers.length===3&&before!==moved,'missing Agent changes')
   action('live.stop').click()
@@ -357,6 +464,9 @@
  try{
   await until(()=>desktop.enginePath()&&(window.__pairOnly||window.__perf||$('.allProjects')),'startup')
   if(window.__collaboration){await coEdit();return}
+  if(window.__scene==='discovery'){await discovery();return}
+  if(window.__scene==='pixels'){await pixelViews();return}
+  if(window.__scene==='targets'){await targets();return}
   if(window.__perf){await checkProject();return}
   verify((await state()).enabled,'live must be on')
   if(window.__pairOnly){await pairing();return}

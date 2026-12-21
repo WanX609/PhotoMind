@@ -21,13 +21,174 @@ from mcp.client.stdio import stdio_client
 STARTED = time.time_ns()
 
 
-async def check(process, fixture, collaboration):
+def before_viewer(root):
+    # Make the first mark before the desktop even exists. Never point at the
+    # user's real viewer, including when the parent shell has a paired session.
+    os.environ.pop("IMPASTO_LIVE_FILE", None)
+    os.environ.pop("IMPASTO_LIVE", None)
+    os.environ["IMPASTO_LIVE_DIR"] = str(root / "live")
+    from impasto import Canvas
+
+    doc = Canvas(320, 256)
+    doc.fill("#fafafa")
+    doc.save(root / "中途加入.photomind")
+    return doc
+
+
+async def check_pixels(process, root):
+    import numpy as np
+    from impasto import Canvas
+    from PIL import Image
+
+    source = Path(__file__).resolve().parents[1] / "experiments/finals/quiet-whale/whale.png"
+    with Image.open(source) as file:
+        original = file.convert("RGB")
+    doc = Canvas(*original.size)
+    doc.fill("white")
+    doc.write(original)
+    path = root / "像素鲸.photomind"
+    doc.save(path)
+    digest = hashlib.sha256(path.read_bytes()).digest()
+    result = await asyncio.to_thread(process.wait, 65)
+    data = json.loads((CHECK / "report.json").read_bytes())
+    assert result == 0 and data["ok"], data
+    assert hashlib.sha256(path.read_bytes()).digest() == digest
+    assert Canvas.open(path).image().convert("RGB").tobytes() == original.tobytes()
+    # Measure actual WebView output, not only the backing store or CSS values.
+    assert len(data["samples"]) == 9
+    for name, (x, y, right, bottom) in data["samples"].items():
+        with Image.open(CHECK / ("live-" + name + ".png")) as screenshot:
+            screen = np.asarray(screenshot.convert("RGB"))
+
+        # Chromium snaps the composited layer and its parent separately. At
+        # fractional DPI find the actual white paper edge within a device pixel
+        # of the CSS prediction. Keep every border pixel in the comparison.
+        def edge(strip, predicted, last=False):
+            white = np.all(strip[predicted - 1 : predicted + 2] == 255, axis=1)
+            return predicted - 1 + int(np.flatnonzero(white)[-1 if last else 0])
+
+        row, column = screen[(y + bottom) // 2], screen[:, (x + right) // 2]
+        pixels = screen[
+            edge(column, y) : edge(column, bottom - 1, True) + 1,
+            edge(row, x) : edge(row, right - 1, True) + 1,
+        ]
+        gray = int(np.count_nonzero(~(np.all(pixels == 0, axis=2) | np.all(pixels == 255, axis=2))))
+        print(name, pixels.shape, "interpolated:", gray)
+        if name.endswith("-smooth"):
+            assert gray, name
+        else:
+            assert not gray, name
+            if name.endswith("-16"):
+                assert pixels.shape[1] == round(512 * data["dpr"])
+                expected = original.resize(pixels.shape[1::-1], Image.Resampling.NEAREST)
+                assert np.array_equal(pixels, np.asarray(expected)), name
+
+
+async def check_targets(process, root, phase):
+    from impasto import live
+
+    # Refuse to launch a non-test instance if an active viewer isn't reused.
+    launcher = root / "PhotoMind.exe"
+    launcher.touch()
+    interpreter = str(APP / "runtime/python.exe")
+    writer = """
+from impasto import Canvas
+import sys
+path, color, x, hold = sys.argv[1:]
+c = Canvas.open(path)
+with c.edit('改稿'):
+    c.fill(color)
+    c.stroke([(int(x), 12), (int(x)+1, 12)], 'white', 2)
+    if hold == 'preview':
+        sys.stdin.readline()
+c.save()
+if hold == 'saved':
+    sys.stdin.readline()
+"""
+
+    async def new(title):
+        project = root / (title + ".photomind")
+        cmd = [
+            interpreter,
+            "-m",
+            "impasto",
+            "new",
+            str(project),
+            "32",
+            "32",
+            "--watch",
+            str(launcher),
+        ]
+        response = json.loads(await asyncio.to_thread(subprocess.check_output, cmd, timeout=15))
+        assert response["watch"] == "ready" and response["watchTarget"] == "registered", response
+        return response["project"]
+
+    async def paint(path, color, x, hold="", wait=""):
+        agent = await asyncio.create_subprocess_exec(
+            interpreter, "-c", writer, str(path), color, str(x), hold, stdin=asyncio.subprocess.PIPE
+        )
+        try:
+            if wait:
+                await phase(wait)
+        finally:
+            agent.stdin.close()
+            assert await asyncio.wait_for(agent.wait(), 15) == 0
+
+    assert live.watch(timeout=4)
+    a = await new("第一幅")
+    # A new, unrelated writer cannot claim a reserved waiting tab.
+    await asyncio.to_thread(
+        subprocess.check_call,
+        [
+            interpreter,
+            "-c",
+            "from impasto import Canvas; c=Canvas(24,24); c.fill('orange'); c.save('else.photomind')",
+        ],
+        cwd=root,
+        timeout=15,
+    )
+    await phase("reserved")
+    await paint(a, "#102030", 5)
+    await phase("finished")
+    second = await new("第二幅")
+    await phase("registered")
+    await paint(second, "#324050", 20, "preview", "preview")
+    await phase("reopen")
+    await paint(second, "#426080", 24)
+    await phase("again")
+    await paint(second, "#527090", 28)
+    await phase("pinned")
+    third = await new("第三幅")
+    # Keep this writer alive across the fourth request.
+    running = asyncio.create_task(paint(third, "#638090", 10, "saved", "parallel"))
+    try:
+        await phase("other")
+        await paint(await new("第四幅"), "#749090", 12)
+        await running
+    finally:
+        if not running.done():
+            running.cancel()
+            await asyncio.gather(running, return_exceptions=True)
+    result = await asyncio.to_thread(process.wait, 40)
+    data = json.loads((CHECK / "report.json").read_bytes())
+    assert result == 0 and data["ok"], data
+    print(
+        "OK. Targeted waiting, sequential edits, first unsaved mark, pins and concurrent writers."
+    )
+
+
+async def check(process, fixture, collaboration, scene, drawing):
     async def phase(name):
         clock = time.monotonic()
         signal = CHECK / f"live-{name}-{process.pid}.json"
         while time.monotonic() - clock < 60 and process.poll() is None:
             if signal.exists() and signal.stat().st_mtime_ns >= STARTED:
-                item = json.loads(signal.read_bytes())
+                try:
+                    item = json.loads(signal.read_bytes())
+                except PermissionError:
+                    # A scanner can briefly hold even an atomically renamed file.
+                    await asyncio.sleep(0.025)
+                    continue
                 root = Path(item["workspace"]).resolve(strict=True)
                 assert root.parent == (CHECK / "runs").resolve() and item["pid"] == process.pid
                 assert item["phase"] == "live-" + name
@@ -40,10 +201,43 @@ async def check(process, fixture, collaboration):
         raise AssertionError("Desktop did not reach " + name)
 
     root = await phase("ready")
+    if drawing is not None:
+        # This separate installed producer must save, but never advertise.
+        await asyncio.to_thread(
+            subprocess.run,
+            [
+                str(APP / "runtime/python.exe"),
+                "-c",
+                "from impasto import Canvas; c=Canvas(32,32); c.fill('red'); c.save('offline.photomind')",
+            ],
+            cwd=root,
+            env={**os.environ, "IMPASTO_LIVE": "0"},
+            check=True,
+            timeout=15,
+        )
+        assert (root / "offline.photomind").exists()
+        drawing.stroke([(60, 190), (260, 190)], "#ea7147", 50)
+        drawing.save()
+        await phase("joined")
+        with drawing.edit("继续绘画"):
+            drawing.stroke([(60, 190), (260, 190)], "#235ea2", 32)
+            await phase("later")
+        drawing.save()
+        result = await asyncio.to_thread(process.wait, 40)
+        data = json.loads((CHECK / "report.json").read_bytes())
+        assert result == 0 and data["ok"], data
+        print("OK. Default mid-drawing join, subsequent unsaved marks and explicit offline mode.")
+        return
     rendezvous = root / "live"
     os.environ.pop("IMPASTO_LIVE_FILE", None)
     env = {"IMPASTO_LIVE": "1", "IMPASTO_LIVE_DIR": str(rendezvous)}
     os.environ.update(env)
+    if scene == "pixels":
+        await check_pixels(process, root)
+        return
+    if scene == "targets":
+        await check_targets(process, root, phase)
+        return
     from impasto import Canvas, ConflictError, live
 
     assert live.watch(timeout=4), "viewer never became ready"
@@ -435,19 +629,25 @@ async def check(process, fixture, collaboration):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", type=Path)
-    parser.add_argument("--collaboration", action="store_true")
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--project", type=Path)
+    scenario.add_argument("--collaboration", action="store_true")
+    scenario.add_argument("--discovery", dest="scene", action="store_const", const="discovery")
+    scenario.add_argument("--pixels", dest="scene", action="store_const", const="pixels")
+    scenario.add_argument("--targets", dest="scene", action="store_const", const="targets")
     options = parser.parse_args()
     fixture = options.project
-    with isolated_run(plugins=options.collaboration):
+    with isolated_run(plugins=options.collaboration) as root:
+        drawing = before_viewer(root) if options.scene == "discovery" else None
         app = start(
             *(["--watch"] if fixture else []),
             LIVE=1,
             PERF=int(bool(fixture)),
             COLLABORATION=int(options.collaboration),
+            SCENE=options.scene or "",
         )
         try:
-            asyncio.run(check(app, fixture, options.collaboration))
+            asyncio.run(check(app, fixture, options.collaboration, options.scene, drawing))
         finally:
             if app.poll() is None:
                 app.terminate()

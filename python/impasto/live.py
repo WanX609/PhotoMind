@@ -90,8 +90,14 @@ def start_project(create, app):
         result = create()
     finally:
         _preparing.reset(token)
+    # The viewer might already have an active tab. Bind the intent to this
+    # project without starting a second process or replacing the previous art
+    # with a blank frame. An older viewer can only acknowledge readiness.
+    path = os.path.abspath(result["project"])
+    marker = _marker()
+    registered = _register_target(marker, path)
     try:
-        ready = watch(timeout=0) or watch(exe)
+        ready = registered or watch(timeout=0) or watch(exe)
     except OSError as exc:
         return {**result, "watch": "failed", "message": str(exc)}
     if not ready:
@@ -100,7 +106,44 @@ def start_project(create, app):
             "watch": "unavailable",
             "message": "工程已保存。请允许桌面启动并用 PhotoMind.exe --watch 打开观看页，无需重新建稿。",
         }
-    return {**result, "watch": "ready"}
+    if not registered:
+        registered = _register_target(_marker(ready=True), path)
+    return {
+        **result,
+        "watch": "ready",
+        "watchTarget": "registered" if registered else "unconfirmed",
+    }
+
+
+def _register_target(marker, path):
+    """Ask a *local* viewer to match a future first mark. No project I/O."""
+    if not marker or sys.platform != "win32":
+        return False
+    raw = json.dumps(path, ensure_ascii=False).encode("utf-8")
+    if len(raw) > 32768:
+        return False
+    # Negative lengths are reserved for control requests. A legacy host
+    # closes that connection before parsing a frame. No regular SDK paint
+    # needs to perform this handshake or wait for a viewer.
+    packet = struct.pack("<i", -len(raw)) + raw
+    accepted = threading.Event()
+
+    def exchange():
+        try:
+            fd = _connect(marker)
+            try:
+                if os.write(fd, packet) == len(packet) and os.read(fd, 1) == b"W":
+                    accepted.set()
+            finally:
+                os.close(fd)
+        except OSError:
+            pass
+
+    # Even a stale discovery file or an unresponsive pipe cannot block the CLI.
+    task = threading.Thread(target=exchange, daemon=True, name="PhotoMind watch")
+    task.start()
+    task.join(0.4)
+    return accepted.is_set()
 
 
 def watch(app=None, *, timeout=8.0):

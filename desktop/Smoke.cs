@@ -183,6 +183,8 @@ internal sealed partial class MainForm
             bool watch=Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LIVE")=="1";
             if (watch && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_COLLABORATION")=="1")
                 await Web.ExecuteScriptAsync("window.__collaboration=true");
+            if (watch && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SCENE") is "discovery" or "pixels" or "targets")
+                await Web.ExecuteScriptAsync("window.__scene="+Wire.Json(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SCENE")));
             bool pluginsTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS"),out int stage);
             if (pluginsTest) await Web.ExecuteScriptAsync($"window.__pluginStage={stage}");
             bool languageTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LANGUAGE"),out int language);

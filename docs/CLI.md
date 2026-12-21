@@ -23,7 +23,6 @@
 把 [light.json](examples/light.json) 和 [retouch.json](examples/retouch.json) 存进新的空文件夹。下面的 PowerShell 示例使用虚拟环境中的 CLI。命令行参数里的路径可以有空格，传递 JSON 用 UTF-8 文件可免去 shell 转义。
 
 ```powershell
-$env:IMPASTO_LIVE = '0'
 $doc = photomind new study.photomind 480 300 | ConvertFrom-Json
 $paint = photomind apply study.photomind --base $doc.revision --input light.json | ConvertFrom-Json
 photomind preview study.photomind crop.png --box 160 90 320 210 --size 480
@@ -72,7 +71,7 @@ photomind export study.photomind study.png
 
 ## 窗口和无头模式
 
-- 批处理或服务器建议设置 `IMPASTO_LIVE=0`。这不要求登录模型、不启动桌面、不加载桌面插件。关闭该开关后，有兼容的本机观看端时可以附加会话。
+- 普通绘画保持默认。CLI 不会主动打开窗口，Windows 用户可在创作中途从「实时绘画」选择画布。明确离线、批处理和性能测试才在相应进程中设置 `IMPASTO_LIVE=0`。
 - Windows 要从第一笔看，先移除当前终端里设置的 `IMPASTO_LIVE=0`。用 `photomind new "雨后" 1800 2400 --watch "D:\PhotoMind\PhotoMind.exe"`，把路径换成实际启动器。收到 `watch=ready` 后沿用返回的 `project`，不要再次新建。观看失败也先检查回执和已有文件。[完整接力流程](INTEGRATION.md#实时开画)
 - 如需只读浏览，`photomind view study.photomind` 会启动本机查看器。按 Ctrl+C 关闭。使用 `--no-browser` 仅启动服务。不要把本机服务直接暴露到公网。
 - 无需为每位 Agent 写一个新工具。长时间循环可在 Python 进程里复用 `Canvas.open(path)`，按意图划分 `with c.edit("…")`，保存后把路径、修订号、最后改动、待确认问题交给下一位。

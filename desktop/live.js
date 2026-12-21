@@ -32,7 +32,10 @@ globalThis.photoMindLive=(()=>{
 
  function button(){
   const n=activeCount()
-  return `<button data-act="liveMenu" class="liveButton" title="${tr('观看本机其他会话的绘画')}" aria-label="${tr('实时绘画')}" aria-haspopup="true">
+  const fresh=tabs.findLast(t=>t.live&&t.unseen&&t!==current)
+  const label=fresh&&tr('新画 · {0}',state.rows.find(r=>r.id===fresh.target)?.name||fresh.name)
+  const jump=fresh?`<button class="newWatch" data-act="follow:${fresh.target}" title="${esc(label)}" aria-label="${esc(label)}">${icon('radio',16)}<span class="cut">${esc(label)}</span></button>`:''
+  return jump+`<button data-act="liveMenu" class="liveButton" title="${tr('观看本机其他会话的绘画')}" aria-label="${tr('实时绘画')}" aria-haspopup="true">
    ${icon('radio',17)}<span>${tr('实时绘画')}</span><b ${n?'':'hidden'}>${n}</b></button>`
  }
  function rowDetail(r){
@@ -42,7 +45,7 @@ globalThis.photoMindLive=(()=>{
  }
  function listMarkup(){
   const rows=state.rows.filter(r=>r.connected||r.saved||r.id===state.selected||r.id===paired)
-  const intro=state.error||(!state.enabled?tr('本机实时预览已关闭。'):!rows.length?tr('还没有其他会话在画画。可以先等待，再去另一个会话发出指令。'):'')
+  const intro=state.error||(!state.enabled?tr('本机实时预览已关闭。'):!rows.length?tr('暂未检测到可观看的画布'):'')
   const entries=rows.map(r=>`<button class="watchEntry" data-act="${r.connected||r.id===state.selected||r.id===paired?'follow':'liveOpen'}:${r.id}" title="${esc(r.path||title(r))}">
     ${icon(r.connected?'radio':'file',16)}
     <span class="watchTitle"><span class="cut">${esc(title(r))}</span><small>${esc(rowDetail(r))}</small></span>
@@ -77,7 +80,7 @@ globalThis.photoMindLive=(()=>{
    (state.selected===0||state.selected===-1&&current!==liveTab)
   const folder=path?.slice(0,path.lastIndexOf('\\'))
   const intro=path?agentText(`请在「${folder}」用 PhotoMind 画画。在本次 Python 绘画脚本开头加入以下内容以共享预览`,`Draw with PhotoMind in ${folder}. Start your Python script with the following lines to share a preview:`):
-   agentText('请用本机的 PhotoMind 绘画。可调用已连接的 Impasto MCP，或用以下 PowerShell 命令运行脚本。','Use the local PhotoMind installation via Impasto MCP or run a script with the PowerShell command below.')
+   agentText('请用本机的 PhotoMind 绘画，保留默认实时连接，勿设置 IMPASTO_LIVE=0。可调用已连接的 Impasto MCP，或用以下 PowerShell 命令运行脚本。','Keep live discovery enabled (do not set IMPASTO_LIVE=0). Use the local PhotoMind installation via Impasto MCP or run a script with the PowerShell command below.')
   const command=`& ${quote(desktop.enginePath())} -I -B -X utf8 .\\draw.py`
   const prompt=[intro,path&&`import os\nos.environ["IMPASTO_LIVE_FILE"] = ${JSON.stringify(path)}`,
     path&&liveMode()!=='natural'&&`os.environ["IMPASTO_LIVE_MODE"] = "${liveMode()}"`,
@@ -91,7 +94,7 @@ globalThis.photoMindLive=(()=>{
     <details class="liveCopy"><summary>${tr('查看将复制的说明')}</summary>
       <textarea class="field liveInstructions" id="copyText" aria-label="${tr('给其他 Agent 的说明')}" readonly>${esc(prompt)}</textarea>
     </details>
-    <p>${path?tr('这个文件夹里只保留最新的临时预览，能读取它的人也能看到画面。关闭观看标签后，预览自动删除，工程会保留。'):tr('本机同一账户可自动发现。若 Codex 等会话在独立沙箱中，请选它能读写的工作文件夹连接。')}</p>`,
+    <p>${path?tr('这个文件夹里只保留最新的临时预览，能读取它的人也能看到画面。关闭观看标签后，预览自动删除，工程会保留。'):tr('同一 Windows 账户下可自动发现。若未找到画布，请检查绘画进程是否设置了 IMPASTO_LIVE=0。取消后重新运行脚本。独立沙箱可通过工作文件夹连接。')}</p>`,
     (!path&&state.enabled?`<button data-act="livePair">${tr('通过工作文件夹连接')}</button>`:'')+(wait?ok('liveCopy:wait',tr('复制并等待绘画')):ok('liveCopy',tr('复制说明'))))
   $('.actions [data-act=dismiss]').textContent=tr('关闭')
  }
@@ -126,11 +129,23 @@ globalThis.photoMindLive=(()=>{
   state=info
   if(current?.native)syncLock(current)
   header()
+  let added=false
   for(const id of data.incoming||[]){
-   if(!tabs.some(t=>t.live&&t.target===id)&&state.rows.some(r=>r.id===id)){
-    addWatch(id);renderHead()
+   if(tabs.some(t=>t.live&&t.target===id)||!state.rows.some(r=>r.id===id))continue
+   const previous=selectedRow()
+   // Only advance a finished, unpinned viewer. Preserve manual navigation,
+   // paused previews, active writers, and dialogs even across a slow IPC reply.
+   if(id===data.suggested&&current===liveTab&&current?.target===previous?.id&&
+     previous&&(!previous.connected||previous.stopped)&&!current.paused&&!current.holdWatch&&
+     !data.behind&&!data.more&&(!document.hidden||window.__liveCheck)&&
+     !dialog.open&&!pop.matches(':popover-open')&&!$('#liveStage')?.classList.contains('panning')&&
+     !state.rows.some(r=>r.id!==id&&r.connected&&!r.stopped)){
+    follow(id)
+    return
    }
+   addWatch(id).unseen=true;added=true
   }
+  if(added)renderHead()
   for(const tab of tabs){
    if(!tab.live||tab.target===-1)continue
    const source=state.rows.find(r=>r.id===tab.target)
@@ -263,22 +278,25 @@ globalThis.photoMindLive=(()=>{
   p.dx=clamp(p.dx,-(width+x)*.5+32,(width+x)*.5-32)
   p.dy=clamp(p.dy,-(height+y)*.5+32,(height+y)*.5-32)
   place(canvas,(width-x)/2+p.dx,(height-y)/2+p.dy,x,y)
+  sampleView(canvas,w,h,p.zoom)
   textAt('#liveScale',Math.round(p.zoom*100)+'%')
  }
  function scale(p,k,x=0,y=0){
   if(!p.image)return
   const old=p.zoom
-  p.fit=false;p.zoom=clamp(k,.01,Math.max(12,old))
+  p.fit=false;p.zoom=clamp(k,.01,Math.max(32,old))
   p.dx=x-(x-p.dx)*p.zoom/old;p.dy=y-(y-p.dy)*p.zoom/old
   layout(p,true)
  }
  function mount(p){
+  p.unseen=false
   const select=p!==liveTab||p.target!==state.selected||p.resume
   liveTab=p;state.selected=p.target
   disposeViews()
   page.className='livePage'
   page.innerHTML=`<div class="liveTop bar">
     <button data-act="liveMenu" title="${tr('切换观看的画布')}"><strong class="cut" id="liveName"></strong>${icon('down',13)}</button>
+    <button class="square" id="livePin" data-act="livePin" hidden>${icon('pin',15)}</button>
     <i class="line"></i><button class="cut" data-act="liveInfo" id="liveInfo" title="${tr('查看会话与保存位置')}"></button><i class="spacer"></i>
     <span class="liveReadonly">${icon('eye',15)}${tr('只读')}</span>
     <button id="liveSaved" data-act="liveOpen">${icon('folder',15)}<span>${tr('打开保存版')}</span></button>
@@ -292,6 +310,7 @@ globalThis.photoMindLive=(()=>{
    <div class="bar liveBottom"><div class="row liveZoom">
     ${btn('liveOut','minus',keymap.title('out',tr('缩小')),'square',15)}
     <button id="liveScale" data-act="liveOne" title="${esc(keymap.title('scale:100',tr('原始大小')))}">100%</button>
+    ${btn('zoomMenu','down',tr('缩放比例'),'square',13)}
     ${btn('liveIn','plus',keymap.title('in',tr('放大')),'square',15)}${btn('liveFit','fit',keymap.title('fit',tr('适应窗口')),'square',15)}
    </div>
    <div class="row liveTransport">
@@ -345,6 +364,13 @@ globalThis.photoMindLive=(()=>{
   const behind=state.behind&&!p.paused
   const saved=offline&&shown?.status==='saved'&&!behind
   textAt('#liveName',r?title(r):tr('实时绘画'))
+  const pin=$('#livePin')
+  pin.hidden=!r||folder
+  if(pin.getAttribute('aria-pressed')!==String(!!p.holdWatch)){
+   pin.setAttribute('aria-pressed',String(!!p.holdWatch))
+   pin.title=p.holdWatch?tr('取消固定'):tr('固定当前画布')
+   pin.setAttribute('aria-label',pin.title)
+  }
   textAt('#liveInfo',folder&&waiting?tr('等待连接'):r?[client(r),r.size.join(' × ')+' px',savedAt(r)&&tr('保存于 {0}',savedAt(r))].filter(Boolean).join(' · '):tr('本机'))
   $('#liveInfo').disabled=!r
   const existing=r?.saved&&tabs.find(q=>q.path===r.path)
@@ -435,9 +461,11 @@ globalThis.photoMindLive=(()=>{
     break
    }
    case 'livePause':if(views?.transport!==false)pause(p);break
+   case 'livePin':p.holdWatch=!p.holdWatch;status(p);break
    case 'liveIn':scale(p,p.zoom*1.25);break
    case 'liveOut':scale(p,p.zoom/1.25);break
    case 'liveOne':scale(p,1);break
+   case 'liveScale':scale(p,+arg/100);break
    case 'liveFit':p.fit=true;layout(p);break
    default:return false
   }

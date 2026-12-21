@@ -46,6 +46,10 @@ internal sealed partial class LiveFeed : IDisposable
     private readonly List<ImageFrame> parked=[];
     private readonly HashSet<int> watched=[];
     private readonly HashSet<int> incoming=[];
+    // Only an explicit new --watch can suggest activating a tab. Use the
+    // same local path comparison as saved frames. Never open a requested file.
+    private readonly Dictionary<string,long> targets=new(StringComparer.OrdinalIgnoreCase);
+    private int suggested;
     private long armUntil;
 
     private void Park(ImageFrame? frame)
@@ -177,11 +181,35 @@ internal sealed partial class LiveFeed : IDisposable
             throw new InvalidDataException("Invalid live frame");
         // Stream names are data, never commands. Only an explicit Open click can
         // load a saved local PhotoMind project. Reject UNC paths, devices and ADS.
-        var p=n.path;
-        if (p.Length>3 && char.IsAsciiLetter(p[0]) && p[1]==':' && p[2]=='\\' &&
-            !p.AsSpan(2).Contains(':') && MainForm.IsProject(p))
-            return n with {path=Path.GetFullPath(p)};
+        if (ProjectPath(n.path) is string path) return n with {path=path};
         return n with {path="",saved=false};
+    }
+
+    private static string? ProjectPath(string? p) =>
+        p is {Length:>3 and <8192} && char.IsAsciiLetter(p[0]) && p[1]==':' && p[2]=='\\' &&
+        !p.AsSpan(2).Contains(':') && MainForm.IsProject(p) ? Path.GetFullPath(p) : null;
+
+    private void ExpireTargets(long now)
+    {
+        if (targets.Count==0) return;
+        foreach(var entry in targets)
+            if (entry.Value<=now) targets.Remove(entry.Key);
+    }
+
+    private bool RegisterTarget(byte[] header)
+    {
+        if (ProjectPath(JsonSerializer.Deserialize<string>(header)) is not string path) return false;
+        lock(gate)
+        {
+            if (selected==0 || selected==-1 && !armed) return false;
+            long now=Environment.TickCount64;
+            ExpireTargets(now);
+            if (targets.Count>=24 && !targets.ContainsKey(path)) return false;
+            targets[path]=now+600000;
+            armUntil=0;
+            if (selected!=-1) Ready(false);
+            return true;
+        }
     }
 
     private Row? Update(Notice news,long client)
@@ -221,6 +249,7 @@ internal sealed partial class LiveFeed : IDisposable
                 int remove=rows.FindLastIndex(x=>x.Id>0 && x.Id!=selected && x.Client==0);
                 if (remove<0) remove=rows.FindLastIndex(x=>x.Id>0 && x.Id!=selected);
                 if (remove<0) return null;
+                incoming.Remove(rows[remove].Id);
                 rows.RemoveAt(remove);
             }
             row=new Row(++nextId,client,news);
@@ -238,14 +267,19 @@ internal sealed partial class LiveFeed : IDisposable
             row.Failed=false;
         }
         rows.Insert(0,row);
-        if (armUntil>Environment.TickCount64 && newWriter && row.Id!=selected)
+        long now=Environment.TickCount64;
+        ExpireTargets(now);
+        bool requested=news.count>0 && targets.Count!=0 && targets.Remove(news.path);
+        if (selected!=-1 && row.Id!=selected && (requested || armUntil>now && newWriter))
         {
             armUntil=0;
             Ready(false);
+            suggested=requested && targets.Count==0 && incoming.Count==0 && selected>0 &&
+                !rows.Any(r=>r!=row && r.Client!=0 && !r.Note.stopped) ? row.Id : 0;
             incoming.Add(row.Id);
             Notify();
         }
-        if (selected==-1)
+        if (selected==-1 && (requested || targets.Count==0))
         {
             Ready(false);
             firstMark=true;
@@ -288,6 +322,13 @@ internal sealed partial class LiveFeed : IDisposable
                 {
                     await pipe.ReadExactlyAsync(prefix.AsMemory(0,4),cancel);
                     int length=ReadInt(prefix);
+                    if (length is <0 and >=-32768)
+                    {
+                        var request=new byte[-length];
+                        await pipe.ReadExactlyAsync(request,cancel);
+                        await pipe.WriteAsync(new byte[]{RegisterTarget(request)?(byte)'W':(byte)0},cancel);
+                        return;
+                    }
                     if (length is <=0 or >32768) return;
                     var header=new byte[length];
                     await pipe.ReadExactlyAsync(header,cancel);
@@ -311,8 +352,9 @@ internal sealed partial class LiveFeed : IDisposable
                         bool capture=visible
                             ? (!skipPreviews || news.status is not ("preview" or "trial")) &&
                               (!ReferenceEquals(last?.Note,row!.Note) || details && last?.Layers==null)
-                            : row!=null && !row.Captured && news.status=="saved" &&
-                              (watched.Contains(row.Id)||incoming.Contains(row.Id));
+                            : row!=null && !row.Captured && (news.status=="saved" &&
+                              (watched.Contains(row.Id)||incoming.Contains(row.Id)) ||
+                              incoming.Contains(row.Id) && !parked.Any(f=>f.Row==row));
                         send=!revoke && capture && row!=null && !row.Failed && row.Note.seq==news.seq;
                     }
                     byte response=pace switch {
@@ -434,6 +476,7 @@ internal sealed partial class LiveFeed : IDisposable
                         else if (openId==-1) standby=true;
                     }
                 incoming.RemoveWhere(watched.Contains);
+                if (!incoming.Contains(suggested)) suggested=0;
                 parked.RemoveAll(f=>!watched.Contains(f.Row.Id)&&!incoming.Contains(f.Row.Id));
             }
             if (request.TryGetProperty("unpair",out var unpair) && unpair.GetBoolean()) Unpair();
@@ -453,6 +496,7 @@ internal sealed partial class LiveFeed : IDisposable
                     opening=null;
                     firstMark=false;
                     selected=id;
+                    if (id==0 && !standby) { targets.Clear();armUntil=0; }
                 }
                 if (id==0 && !updateTabs) Unpair();
             }
@@ -483,7 +527,8 @@ internal sealed partial class LiveFeed : IDisposable
                 && frame.Note is {saved:true,status:"saved",fileStamp.Length:>0,path.Length:>0}
                 ? (frame.Note.path,frame.Note.fileStamp) : null;
             return Wire.Success(new {
-                enabled=true,error,selected,pair=shared?.Name,incoming=incoming.ToArray(),rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
+                enabled=true,error,selected,pair=shared?.Name,incoming=incoming.ToArray(),suggested,
+                pendingTargets=targets.Count,rows=rows.Select(r=>Info(r,r.Note)).ToArray(),
                 more,behind=more || selected>0 && rows.Any(r=>r.Id==selected && !ReferenceEquals(last?.Note,r.Note)),
                 shot=frame==null?null:Info(frame.Row,frame.Note,inspectAllowed?frame.Layers:null),version=frame?.Serial,
                 image=frame?.Size

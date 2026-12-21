@@ -168,6 +168,7 @@ globalThis.photoMindTracker=(()=>{
   }
   const s=detail.width/span,ox=detail.width/2-x*s,oy=detail.height/2-y*s
   c.clearRect(0,0,detail.width,detail.height)
+  c.imageSmoothingEnabled=!crispPixels(w,h,s)
   c.drawImage(src,ox,oy,w*s,h*s)
   const marked=px!=null
   marker.hidden=!marked
@@ -194,5 +195,5 @@ globalThis.photoMindTracker=(()=>{
   if(remaining<=0)draw()
   else timer=setTimeout(draw,remaining)
  }
- return {show,clear,toggle}
+ return {show,clear,toggle,repaint:paint}
 })()
