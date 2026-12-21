@@ -12,6 +12,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|午夜频道|[创作记录](reports/MIDNIGHT_TV.md)|[32×32 成稿](finals/midnight-tv/tv.png)|[16 倍预览](evidence/midnight-tv/preview.png)|
 |天花板是海|[创作记录](reports/QUIET_WHALE.md)|[32×32 成稿](finals/quiet-whale/whale.png)|[16 倍预览](evidence/quiet-whale/preview.png)|
 |月亮值夜班|[创作记录](reports/MOONKIT.md)|[32×32 成稿](finals/moonkit/moonkit.png)|[16 倍预览](evidence/moonkit/preview.png)|
 |末地极光群岛|[创作记录](reports/AURORA_ISLES.md)|[成稿](finals/aurora-isles/末地极光群岛.png)|[过程与核验](evidence/aurora-isles/)|
