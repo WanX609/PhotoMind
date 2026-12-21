@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 from impasto import Canvas, ConflictError, _native
 
-from desktop.engine import Session
+from desktop import changes
+from desktop.engine import Session, Studio
 
 
 def draw(s, layer, i):
@@ -77,6 +78,82 @@ def test_discarded_or_unrelated_buffers_fall_back_to_document():
     assert s.navigate({"revision": head, "partial": True})["box"] is None
     s.edit({"kind": "gray", "label": "去色", "base": head, "layer": doc.active})
     assert s.navigate({"revision": first, "partial": True})["box"] is None
+
+
+def test_small_retention_budget_preserves_local_undo_not_full_layer(tmp_path, monkeypatch):
+    doc = Canvas(448, 320, tile_size=32)
+    base = doc.active
+    with doc.edit("Paper and wet glaze"):
+        doc.fill("#a43621")
+        glaze = doc.layer("Glaze", mode="screen", opacity=0.52)
+        doc.fill("#da861a84")
+        doc.stroke([(37, 43), (404, 268)], "#1425cb", 8, brush="wet_oil")
+    studio = Studio(tmp_path)
+    original = studio._register(1, doc)["image"]
+    s = studio.sessions[1]
+    assert not s.views  # Small drawings need no playback trace.
+    initial = doc.version
+    edited = original.copy()
+    result = draw(s, base, 1)
+    edited.paste(result["image"], result["box"][:2])
+    head = doc.version
+    cache = doc._renderer
+    full_layer = cache._surface_bytes(cache.cache[base][1])
+    cap = full_layer + full_layer // 2
+    monkeypatch.setattr(changes, "PEN_BYTES", cap)
+    for revision, expected in ((initial, original), (head, edited)):
+        studio.request("new", 2, {"width": 120, "height": 84})
+        saved = studio.standby
+        assert saved.paint and sum(row.size for row in saved.layers) + saved.paint.used <= cap
+        assert any(row.key == glaze and row.window for row in saved.layers)
+        cache.reset_stats()
+        patch = studio.request(
+            "navigate", 1, {"base": doc.version, "revision": revision, "partial": True}
+        )
+        assert patch["box"] and not cache.stats["full"]
+        assert glaze not in cache.cache and (glaze, "window") in cache.cache
+        assert expected.crop(patch["box"]).tobytes() == patch["image"].tobytes()
+        studio.request("close", 2)
+    reference = doc.fork()
+    reference.clear_cache()
+    # Request a disjoint region and then full-precision pixels. Neither can
+    # mistake the retained corner for a complete layer or reuse stale pixels.
+    far = (374, 240, 417, 282)
+    np.testing.assert_array_equal(doc.read(far), reference.read(far))
+    np.testing.assert_array_equal(doc.read(linear=True), reference.read(linear=True))
+    studio.request("new", 2, {"width": 120, "height": 84})
+    saved = studio.standby
+    assert not saved.trim(0)
+    assert not saved.layers and not saved.paint.used
+
+
+def test_unsaved_redo_is_private_to_the_tab_that_made_the_stroke(tmp_path):
+    doc = Canvas(170, 110)
+    doc.fill("#aa3366")
+    path = tmp_path / "paper.photomind"
+    doc.save(path)
+    studio = Studio(tmp_path)
+    studio._register(1, doc, path)
+    s = studio.sessions[1]
+    s.view_file = tmp_path / "paper.pmview"
+    duplicate = Session(Canvas.open(path), path)
+    duplicate.view_file = s.view_file
+    initial = doc.version
+    draw(s, doc.active, 1)
+    head = doc.version
+    s.navigate({"revision": initial, "partial": True})
+    studio.request("new", 2, {"width": 120, "height": 84})
+    studio._resume_layers(duplicate)
+    assert studio.standby and not duplicate.recent_paint.steps
+    assert not duplicate.doc._renderer.cache
+    result = studio.request("navigate", 1, {"base": initial, "revision": head, "partial": True})
+    assert result["box"] and doc.version == head
+    studio.request("navigate", 1, {"base": head, "revision": initial, "partial": True})
+    studio.request("close", 2)
+    studio.request("new", 2, {"width": 120, "height": 84})
+    assert studio.standby.paint
+    studio.request("close", 1)
+    assert studio.standby is None
 
 
 def test_replacing_tiles_requires_matching_grid_and_is_copy_on_write():

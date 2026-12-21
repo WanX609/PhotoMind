@@ -12,7 +12,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("projects", type=Path, nargs="+")
     parser.add_argument(
-        "--edit", action="store_true", help="test a tab switch and six brush edits on the copies"
+        "--edit",
+        action="store_true",
+        help="edit both canvases, switch tabs, undo and redo on copies",
     )
     parser.add_argument(
         "--transitions",
@@ -61,6 +63,10 @@ def main():
             len(project.get("switches", [])) != args.transitions for project in projects
         ):
             raise RuntimeError("This desktop build did not measure every replay window transition")
+        if args.edit and any(not project.get("handover") for project in projects):
+            raise RuntimeError(
+                "An edit check was skipped. Use a project with a writable paint layer."
+            )
         print(json.dumps(result, ensure_ascii=False))
 
 

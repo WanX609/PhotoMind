@@ -27,7 +27,7 @@ from impasto.storage import ReadCache, load, read_continuation, working_copy
 from PIL import Image, ImageOps
 
 from . import toolbox
-from .changes import RecentPaint
+from .changes import RecentPaint, Standby
 from .playback import Timeline, Views, branch, playback_info
 from .previews import PreviewStore
 
@@ -219,29 +219,25 @@ class Session:
         # A different tab may reuse these exact, native surfaces only after a
         # complete byte-for-byte match and a successful document load. No layer
         # or pixel from a .pmview file ever becomes editable.
-        if self.view_file and self.path and self.initial == self.doc.version == self.saved:
+        if (
+            self.view_file
+            and self.path
+            and self.initial == self.doc.version == self.saved
+            and (closing or not self.doc._redo)
+        ):
             return self.view_file, self.initial, self.doc._renderer.size
         return None if closing else (self._buffer_key, self.doc.version)
 
     def keep_layers(self, *, closing=False):
         key = self.buffer_key(closing)
-        renderer = self.doc._renderer
-        if not key or not self.views or not renderer.cache:
+        if not key or not self.doc._renderer.cache:
             return None
-        # A short detour should not require re-painting dense wet underpainting.
-        # Never retain a partial window, a stale version, or the page graph.
-        remain = 128 * 1024**2
-        saved = []
-        for layer in sorted(renderer.cache, key=lambda k: self.views.costs.get(k, 0), reverse=True):
-            node = self.doc._state.nodes.get(layer)
-            blocks, surface = renderer.cache[layer]
-            if node is None or blocks != tuple(node.blocks):
-                continue
-            size = renderer._surface_bytes(surface)
-            if size <= remain:
-                saved.append((layer, size, surface))
-                remain -= size
-        return (key, saved) if saved else None
+        # Local undo and partial tiles may only follow this very tab. On
+        # close/reopen keep the original policy of complete layers only.
+        paint = self.recent_paint if key[0] is self._buffer_key and self.recent_paint.used else None
+        if not self.views and not paint:
+            return None
+        return Standby.capture(key, self.doc, self.views.costs if self.views else {}, paint)
 
     def mark_thumbnails(self):
         self.thumbs = {
@@ -739,13 +735,11 @@ class Studio:
         self.standby = None
 
     def _resume_layers(self, session):
-        if not self.standby or self.standby[0] != session.buffer_key():
+        if not self.standby or self.standby.key != session.buffer_key():
             return
-        renderer = session.doc._renderer
-        for layer, _, raw in reversed(self.standby[1]):
-            node = session.doc._state.nodes.get(layer)
-            if node is not None and layer not in renderer.cache:
-                renderer._retain(layer, tuple(node.blocks), raw)
+        self.standby.restore(session.doc)
+        if self.standby.paint:
+            session.recent_paint = self.standby.paint
         self.standby = None
 
     def _limit_memory(self):
@@ -771,11 +765,7 @@ class Studio:
                 )
             else:
                 remaining += BUDGET * 1024**2
-            saved = self.standby[1]
-            used = sum(item[1] for item in saved)
-            while used > remaining:
-                used -= saved.pop()[1]
-            if not saved:
+            if not self.standby.trim(remaining):
                 self.standby = None
 
     def _activate(self, key):
@@ -979,7 +969,7 @@ class Studio:
             if self.video and self.video.key == key and self.video.worker.is_alive():
                 raise ValueError("请先取消视频导出，或等待导出完成")
             if s:
-                if self.standby and self.standby[0] == s.buffer_key() and not s.buffer_key(True):
+                if self.standby and self.standby.key[0] is s._buffer_key:
                     self.standby = None
                 self.standby = s.keep_layers(closing=True) or self.standby
                 s.doc.clear_cache()

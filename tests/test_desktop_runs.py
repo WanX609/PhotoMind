@@ -117,6 +117,18 @@ def test_replay_checks_transition_count_on_each_opened_project(monkeypatch, tmp_
     assert all(project.is_file() for project in projects)
 
 
+def test_edit_run_rejects_a_project_that_skipped_drawing(monkeypatch, tmp_path):
+    project = tmp_path / "locked.photomind"
+    project.touch()
+    script = Path(runner.__file__).with_name("check_performance.py")
+    monkeypatch.setitem(sys.modules, "check_runtime", runner)
+    monkeypatch.setattr(sys, "argv", [str(script), str(project), "--edit"])
+    monkeypatch.setattr(runner, "window", lambda **flags: {"projects": [{}]})
+    with pytest.raises(RuntimeError, match="writable paint layer"):
+        runpy.run_path(str(script), run_name="__main__")
+    assert project.is_file()
+
+
 def test_cache_fault_test_never_accepts_a_real_folder(monkeypatch, tmp_path):
     script = Path(runner.__file__).with_name("check_directory.py")
     monkeypatch.setitem(sys.modules, "check_runtime", runner)

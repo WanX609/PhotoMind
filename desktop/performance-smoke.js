@@ -117,10 +117,21 @@
   const layer=p.layers.find(l=>l.visible&&l.alpha&&!l.locked&&!l.group&&!l.adjustment&&!l.clip&&l.count)
   if(!layer)return
   const initial=p.index,count=layer.count,origin=p.revision,steps=[]
+  const originalPixels=await identity(p.frame)
   const other=await desktop.open('new',{width:400,height:240},{title:'Temporary'})
+  const otherStart=other.index,otherVersion=other.revision
   clickTab(p.id)
   assert(current===p&&!dirty(p),'lost opened document after warm switch')
   for(let i=0;i<6;i++){
+   if(i===3){
+    // Clicking a tab alone may only change the view. A real stroke on the
+    // second canvas also transfers ownership in the desktop worker.
+    clickTab(other.id)
+    await desktop.edit(other,other.layers.find(l=>!l.locked),'stroke','Test',{
+     path:[[30,50],[86,70]],color:'#ad5525',size:20,brush:'wet_oil',seed:21})
+    assert(current===other&&other.revision!==otherVersion,'second canvas was not edited')
+    clickTab(p.id)
+   }
    const x=Math.round(p.w*.075)+i*7,t=now()
    const l=p.layers.find(n=>n.ref===layer.ref)
    const reply=await desktop.edit(p,l,'stroke','补笔',{
@@ -135,16 +146,28 @@
   for(let i=5;i>0;i--)times.push(await seek(1-i/(+$('#seek').max)))
   $('#endReplay').click()
   await wait(()=>!$('#replay'),'end edited replay')
+  const edited=await identity(p.frame),head=p.revision
+  clickTab(other.id)
+  await desktop.jump(other,otherStart)
+  assert(current===other&&other.revision===otherVersion,'undo affected the wrong canvas')
+  clickTab(p.id)
+  const resume=now()
+  await desktop.jump(p,null,-1)
+  const resumeUndo=ms(resume)
+  assert(p.index===initial+5&&p.revision!==head,'undo after switching canvases')
+  await desktop.jump(p,null,1)
+  assert(p.revision===head&&await identity(p.frame)===edited,'redo changed canvas pixels')
   const back=now()
   await desktop.jump(p,initial)
   assert(p.revision===origin&&!dirty(p),'replay or undo changed original')
-  record.handover={layer:p.layers.findIndex(n=>n.ref===layer.ref),count,steps,times,undo:ms(back)}
+  record.handover={layer:p.layers.findIndex(n=>n.ref===layer.ref),count,steps,times,resumeUndo,undo:ms(back)}
+  assert(await identity(p.frame)===originalPixels,'restoring the original changed canvas pixels')
   closeTab(other.id)
  }
  // Resizing for a thumbnail can use different interpolation paths after a
  // tab switch. Compare every RGBA byte and keep readback outside timed spans.
- const identity=async()=>{
-  const c=$('#replay canvas'),w=c.width,h=c.height
+ const identity=async(c=$('#replay canvas'))=>{
+  const w=c.width,h=c.height
   const rgba=c.getContext('2d').getImageData(0,0,w,h).data
   const hash=await crypto.subtle.digest('SHA-256',rgba)
   return w+'x'+h+':'+new Uint8Array(hash).join('.')
