@@ -51,6 +51,71 @@ def test_overview_reduction_and_inputs():
         s.differences(s, (0, 0, 78, 66), (0, 0, 1, 1), 0, False, False)
 
 
+@pytest.mark.parametrize("tile", [16, 128])
+def test_display_reduction_matches_resizing_an_export_across_tiles_and_alpha(tile):
+    c = Canvas(525, 347, tile_size=tile)
+    art = np.random.default_rng(112).integers(0, 256, (261, 339, 4), dtype="u1")
+    c.write(art, (31, 54))
+    snap = c.snapshot()
+    region = (6, 11, 518, 331)
+    proof = Image.fromarray(snap.read(region))
+    for size in [
+        (1, 1),
+        (4, 5),
+        (128, 80),
+        (157, 129),
+        (471, 81),
+        (512, 113),
+        (8, 320),
+        proof.size,
+    ]:
+        expected = proof.resize(size, Image.Resampling.LANCZOS)
+        assert snap._scaled(region, size).tobytes() == expected.tobytes()
+        # Cover both orders independently of which one this Pillow chooses.
+        for parallel in (False, True):
+            for order, middle in [("xy", (size[0], proof.height)), ("yx", (proof.width, size[1]))]:
+                reduced = proof.convert("RGBa").resize(middle, Image.Resampling.LANCZOS)
+                final = reduced.resize(size, Image.Resampling.LANCZOS).convert("RGBA")
+                actual = snap._surface.overview(region, size, parallel, lanczos_order=order)
+                assert actual == (proof if size == proof.size else final).tobytes()
+    with pytest.raises(ValueError, match="order"):
+        snap._surface.overview(region, (1, 2), True, lanczos_order="xx")
+
+
+def test_large_still_previews_agree_without_round_trip_through_linear_box_grid(monkeypatch):
+    from impasto import Snapshot
+
+    c = Canvas(3072, 1536)
+    stripes = np.empty((1536, 3072, 4), dtype="u1")
+    stripes[:, 0::2] = [245, 228, 35, 255]
+    stripes[:, 1::2] = [34, 80, 151, 255]
+    c.write(stripes)
+    proof = Image.fromarray(stripes).resize((384, 192), Image.Resampling.LANCZOS)
+
+    def no_full_read(*args, **kwargs):
+        raise AssertionError("a thumbnail cannot read the entire painting into Python")
+
+    monkeypatch.setattr(Snapshot, "read", no_full_read)
+    sheet = c.look(size=384)
+    for preview in (
+        c.image(max_side=384),
+        c.view(size=384).image(),
+        sheet.crop(sheet.info["impasto"]["panels"][0]["frame"]),
+    ):
+        assert preview.tobytes() == proof.tobytes()
+
+
+def test_sparse_preview_keeps_filter_support_at_crop_and_tile_edges():
+    c = Canvas(909, 641, tile_size=64)
+    c.write(Image.new("RGBA", (2, 2), "#ff22229b"), (127, 383))
+    c.write(Image.new("RGBA", (5, 5), "#6255ee"), (885, 508))
+    snapshot = c.snapshot()
+    for area in [(0, 0, 909, 641), (128, 128, 887, 553), (12, 10, 308, 386), (211, 41, 711, 620)]:
+        for size in [(42, 227), (1, 1), (2, 3), (145, 107)]:
+            proof = Image.fromarray(snapshot.read(area)).resize(size, Image.Resampling.LANCZOS)
+            assert snapshot._scaled(area, size).tobytes() == proof.tobytes()
+
+
 @pytest.mark.parametrize("tile", [16, 64, 256])
 def test_overview_odd_offsets_and_dirty_regions_stay_on_the_full_sampling_grid(tile):
     c = Canvas(311, 259, tile_size=tile)

@@ -235,6 +235,28 @@ async def session_round_trip(folder: Path):
         )
         ref_path = folder / "ref.png"
         Image.new("RGB", (120, 80), "#827187").save(ref_path)
+        palette = {
+            "reference_palette": ref_path.name,
+            "paint": [{"op": "fill", "color": "#777777"}],
+        }
+        palette_project = "palette.photomind"
+        keyed = await call("create", project=palette_project, width=78, height=61, actions=palette)
+        assert keyed["reference_palette"]["amount"] == 1
+        guided = Canvas.open(folder / palette_project)
+        assert guided.sample(12, 8) != (119, 119, 119, 255)
+        assert len(guided.history()) == 2
+        check, _ = await call(
+            "preview", project=palette_project, revision=keyed["revision"], actions=palette
+        )
+        assert check["reference_palette"]["preview"] and check["trial"]
+        await call(
+            "apply",
+            project=palette_project,
+            base=keyed["revision"],
+            actions=dict(palette, reference_palette="../ref.png"),
+            failure=True,
+        )
+        assert Canvas.open(folder / palette_project).version == keyed["revision"]
         measured = await call(
             "apply",
             project=grade,

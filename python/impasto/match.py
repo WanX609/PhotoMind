@@ -17,18 +17,34 @@ _GRID = 144
 _KINDS = frozenset(("stroke", "polygon", "gradient", "shade"))
 
 
-def _read(reference, size, grid):
+def _grid(size):
+    scale = min(1, _GRID / max(size))
+    return tuple(max(1, round(s * scale)) for s in size)
+
+
+def _strength(amount):
+    if type(amount) not in (int, float) or not 0 <= amount <= 1:
+        raise ValueError("amount must be in 0..1")
+
+
+def _read(reference, size=None, grid=None):
     def read(image):
         if image.width * image.height > 64_000_000:
             raise ValueError("Reference exceeds 64 million pixels.")
         image.load()
         if image.getexif().get(274, 1) != 1:
             image = ImageOps.exif_transpose(image)
-        w, h = size
-        if abs(image.width * h - image.height * w) > max(image.width * h, image.height * w) * 0.01:
-            raise ValueError("Crop the reference to the canvas aspect ratio first.")
+        if size is not None:
+            w, h = size
+            if (
+                abs(image.width * h - image.height * w)
+                > max(image.width * h, image.height * w) * 0.01
+            ):
+                raise ValueError("Crop the reference to the canvas aspect ratio first.")
         return _sample(
-            image.size, grid, lambda box: display_rgba(image.crop(box) if box else image)
+            image.size,
+            grid or _grid(image.size),
+            lambda box: display_rgba(image.crop(box) if box else image),
         )
 
     if isinstance(reference, Image.Image):
@@ -43,9 +59,8 @@ def _read(reference, size, grid):
 
 
 def _sample(size, grid, read):
-    # Use the same display-sRGB, premultiplied reduction on both inputs.
-    # Large native overviews normally average in linear light, which would
-    # falsely measure a cast between a painting and its own PNG.
+    # Keep the scoring filter identical on both inputs, including the
+    # intermediate reductions and rounding on very large files.
     w, h = size
     if w * h <= 4_194_304:
         view = read(None)
@@ -147,10 +162,73 @@ def _mapping(rgb, reference, weight, amount):
             + color[3:]
         )
 
-    return map_colors(adjust)
+    return adjust
 
 
-def _marks(doc, selected):
+def _paintable(op):
+    return op.kind in _KINDS and not (op.brush and op.brush.mode == "erase")
+
+
+def _palette_shifts(samples):
+    """A smooth local mean in sRGB. Discard positions before fitting any colors."""
+    rgb, alpha = samples[:, :3] * 255, samples[:, 3]
+    if not alpha.any():
+        raise ValueError("Reference palette needs visible pixels.")
+    # Bin once. Blur the mass and first moments in three separable passes.
+    # This bounds both the setup work and the table, even on a large photo.
+    codes = ((rgb + 4) // 8).astype(np.int32) @ np.array([33**2, 33, 1], dtype=np.int32)
+    sums = np.stack(
+        [np.bincount(codes, weights=alpha * v, minlength=33**3) for v in (*rgb.T, 1)],
+        axis=-1,
+    ).reshape(33, 33, 33, 4)
+    axis = np.arange(33) * 8
+    kernel = np.exp(-0.5 * ((axis[:, None] - axis[None, :]) / 10) ** 2)
+    for _ in range(3):
+        sums = np.moveaxis(np.einsum("ij,jabc->iabc", kernel, sums), 0, 2)
+    mass = sums[..., 3:]
+    grid = np.stack(np.meshgrid(axis, axis, axis, indexing="ij"), axis=-1)
+    # Fade to identity outside the palette. A rare accent should not be
+    # pulled across the color space toward a large patch of sky.
+    shifts = (sums[..., :3] - mass * grid) / np.maximum(mass, 0.002 * alpha.sum())
+    # Preserve half the original luma difference to keep paint texture.
+    shifts -= 0.5 * (shifts @ [0.2126, 0.7152, 0.0722])[..., None]
+    return memoryview(np.ascontiguousarray(shifts, dtype=np.float32).reshape(-1))
+
+
+def reference_palette(reference, amount):
+    """Fit once, then interpolate bounded pigment shifts without reading the canvas."""
+    _strength(amount)
+    if not amount:
+        return None
+    table = _palette_shifts(_read(reference))
+
+    @lru_cache(maxsize=16384)
+    def adjust(color):
+        if color[3:] == (0,):
+            return color
+        r, g, b = color[:3]
+        # Tetrahedral interpolation. Sort the fractional coordinates to
+        # choose the four vertices enclosing this pigment in the 33^3 LUT.
+        i = ((r >> 3) * 33**2 + (g >> 3) * 33 + (b >> 3)) * 3
+        (a, u), (d, v), (e, w) = sorted(
+            [(r & 7, 3 * 33**2), (g & 7, 3 * 33), (b & 7, 3)], reverse=True
+        )
+        new = []
+        for j, value in enumerate(color[:3], start=i):
+            shift = (
+                (8 - a) * table[j]
+                + (a - d) * table[j + u]
+                + (d - e) * table[j + u + v]
+                + e * table[j + u + v + w]
+            ) / 8
+            step = max(-12, min(12, 0.75 * shift))
+            new.append(max(0, min(255, round(value + amount * step))))
+        return tuple(new) + color[3:]
+
+    return adjust
+
+
+def _editable_layers(doc, selected):
     skipped = set()
     for row in doc._state.layer_rows(brief=True):
         key = row["id"]
@@ -166,10 +244,32 @@ def _marks(doc, selected):
             continue
         if selected is not None and selected != key:
             continue
-        for block in node.blocks:
-            for op in block:
-                if op.kind in _KINDS and not (op.brush and op.brush.mode == "erase"):
-                    yield op.id
+        if node.blocks:
+            yield key
+
+
+def _apply_palette(trial, selected, transform):
+    # Unlike a sparse edit by ID, every eligible block is already in hand.
+    # Do not materialize a second index for the entire painting.
+    eligible = 0
+    changed = False
+
+    def change(op):
+        nonlocal eligible
+        if not _paintable(op):
+            return op
+        eligible += 1
+        return transform(op)
+
+    with trial.edit("Match colors"):
+        for key in _editable_layers(trial, selected):
+            node = trial._node(key, write=True, paint=True)
+            for i, block in enumerate(node.blocks):
+                new = block.map_marks(change, check=trial._renderer.check)
+                if new is not block:
+                    node.blocks[i] = new
+                    changed = True
+    return eligible, changed
 
 
 def propose(doc, reference, *, layer=None, amount=1, base=None):
@@ -179,13 +279,11 @@ def propose(doc, reference, *, layer=None, amount=1, base=None):
     doc._idle()
     if base is not None and doc.version != base:
         raise ConflictError("stale base revision")
-    if type(amount) not in (int, float) or not 0 <= amount <= 1:
-        raise ValueError("amount must be in 0..1")
+    _strength(amount)
     selected = doc.layer_id(layer) if layer is not None else None
     if selected is not None:
         doc._node(selected, paint=True, write=amount > 0)
-    scale = min(1, _GRID / max(doc.size))
-    grid = tuple(max(1, round(s * scale)) for s in doc.size)
+    grid = _grid(doc.size)
     target = _read(reference, doc.size, grid)
     current = _painting(doc, grid)
     weight = np.minimum(target[:, 3], current[:, 3])
@@ -196,9 +294,6 @@ def propose(doc, reference, *, layer=None, amount=1, base=None):
     report = {"base": doc.version, "grid": grid, "before": before, "marks": 0, "changed": False}
     if not amount or not before["mean_de76"]:
         return None, report
-    ids = list(_marks(doc, selected))
-    if not ids:
-        return None, dict(report, reason="no_editable_paint")
     fit = weight
     if selected is not None:
         # Estimate a layer's correction from its footprint. Continue to
@@ -206,11 +301,15 @@ def propose(doc, reference, *, layer=None, amount=1, base=None):
         fit = weight * _painting(doc, grid, selected)[:, 3]
         if not fit.any():
             return None, dict(report, reason="no_improvement")
-    transform = _mapping(current[:, :3], target[:, :3], fit, amount)
+    transform = map_colors(_mapping(current[:, :3], target[:, :3], fit, amount))
     trial = doc.draft()
     trial._renderer.check = doc._renderer.check
     try:
-        trial._modify(ids, transform, "Match colors")
+        count, changed = _apply_palette(trial, selected, transform)
+        if not count:
+            return None, dict(report, reason="no_editable_paint")
+        if not changed:
+            return None, dict(report, candidate=before, reason="no_improvement")
         rendered = _painting(trial, grid)
     finally:
         trial._renderer.check = None
@@ -218,4 +317,4 @@ def propose(doc, reference, *, layer=None, amount=1, base=None):
     report["candidate"] = after
     if after["mean_de76"] >= before["mean_de76"]:
         return None, dict(report, reason="no_improvement")
-    return trial, dict(report, changed=True, marks=len(ids))
+    return trial, dict(report, changed=True, marks=count)

@@ -248,6 +248,21 @@ class Block:
             pages[i] = Page(keep) if keep else None
         return replace(self, pages=tuple(p for p in pages if p), modified=self.id is not None)
 
+    def map_marks(self, transform, *, check=None):
+        """Map in storage order, sharing immutable pages with no replacements."""
+        pages = []
+        for page in self.pages:
+            if check is not None:
+                check()
+            marks = tuple(map(transform, page.ops))
+            if not all(a is b for a, b in zip(marks, page.ops, strict=True)):
+                page = Page(marks)
+            pages.append(page)
+        pages = tuple(pages)
+        if self.pages == pages:
+            return self
+        return replace(self, pages=pages, modified=self.id is not None)
+
 
 class Recording:
     """Seal full pages once. A live read can only need a fresh copy of the tail."""
@@ -532,7 +547,7 @@ def validate_points(a):
         raise ValueError("stroke is too long")
 
 
-def stroke_array(paths, brush, sizes, colors, seed, lock, selection) -> list[Op]:
+def stroke_array(paths, brush, sizes, colors, seed, lock, selection, *, tint=None) -> list[Op]:
     """Vectorized validation and packing of equal-length N x P x (2..7) paths."""
     a = np.asarray(paths, dtype="<f4")
     if a.ndim != 3 or a.shape[2] not in (2, 3, 4, 6, 7) or not 1 <= a.shape[1] <= 1_000_000:
@@ -553,11 +568,12 @@ def stroke_array(paths, brush, sizes, colors, seed, lock, selection) -> list[Op]
     if isinstance(colors, str) or (
         len(colors) in (3, 4) and isinstance(colors[0], (int, np.integer))
     ):
-        colors = [color(colors)] * n
+        ink = color(colors)
+        colors = [tint(ink) if tint else ink] * n
     else:
         if len(colors) != n:
             raise ValueError("expected one color per stroke")
-        colors = [color(c) for c in colors]
+        colors = [tint(color(c)) for c in colors] if tint else [color(c) for c in colors]
     pad = sizes.astype("f8")[:, None] * (1 + brush.scatter) + 5
     low = np.floor(points[:, :, :2].min(axis=1) - pad)
     high = np.ceil(points[:, :, :2].max(axis=1) + pad)

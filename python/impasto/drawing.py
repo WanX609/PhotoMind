@@ -20,7 +20,7 @@ from .geometry import path as sample_path
 from .mesh import Mesh
 from .model import Op, point, rect, stroke_array, stroke_op, uid
 from .model import color as rgba
-from .tones import tint_transform
+from .tones import map_stops, map_tip, tint_transform
 
 
 class _Inspection(dict):
@@ -227,6 +227,39 @@ def _push_mask(mask, size, center, delta, radius):
 
 
 class Drawing(Document):
+    _paint_transform = None
+
+    @contextmanager
+    def _pigments(self, transform):
+        previous = self._paint_transform
+        self._paint_transform = transform
+        try:
+            yield
+        finally:
+            self._paint_transform = previous
+
+    @contextmanager
+    def reference_palette(self, reference, *, amount=1):
+        """Gently guide new pigments toward similar colors in an allowed reference.
+
+        The image can have any framing. Only the distribution of colors matters.
+        The scope adds no history. Combine it with edit or batch as usual for undo.
+        Outside the scope, new paint again uses the exact colors you supply.
+        """
+        from .match import reference_palette
+
+        self._check_owner()
+        with self._pigments(reference_palette(reference, amount)):
+            yield self
+
+    def _inks(self, target, brush):
+        # Choose pigments before packing paths or generating impasto ridges.
+        # Copies, edits to existing marks and restored history stay literal.
+        tint = self._paint_transform
+        if tint is None or target.mode == "erase" or brush.mode == "erase":
+            return brush, None
+        return map_tip(brush, tint), tint
+
     def stroke(
         self,
         path,
@@ -249,10 +282,12 @@ class Drawing(Document):
         columns. A single point stamps a tip.
         """
         target = self._target(layer)
+        tip, tint = self._inks(target, _brush(brush, settings))
+        ink = rgba(color)
         op = stroke_op(
             _coordinates(path),
-            brush=_brush(brush, settings),
-            color_value=rgba(color),
+            brush=tip,
+            color_value=tint(ink) if tint else ink,
             size=size,
             seed=seed,
             pressure=pressure,
@@ -269,8 +304,9 @@ class Drawing(Document):
     ) -> list[str]:
         """Batch equally long paths from a NumPy array. Use a batch context for ragged paths."""
         target = self._target(layer)
+        tip, tint = self._inks(target, _brush(brush, settings))
         ops = stroke_array(
-            paths, _brush(brush, settings), sizes, colors, seed, target.alpha_lock, self._selection
+            paths, tip, sizes, colors, seed, target.alpha_lock, self._selection, tint=tint
         )
         return self._add(target.id, ops, "Draw strokes")
 
@@ -283,6 +319,12 @@ class Drawing(Document):
 
     def _shape(self, kind, box, args, layer, data=b""):
         node = self._target(layer)
+        if (
+            self._paint_transform is not None
+            and node.mode != "erase"
+            and kind in ("polygon", "shade", "gradient")
+        ):
+            args = map_stops(kind, args, self._paint_transform)
         op = Op(uid(), kind, box, args, data, lock=node.alpha_lock, selection=self._selection)
         return self._add(node.id, [op], kind.title())[0]
 
@@ -554,7 +596,10 @@ class Drawing(Document):
             raise ValueError("ridges must be 0..12, relief 0..1")
         target = self._target(layer)
         body = Brush.preset("loaded_oil", secondary=secondary, **settings)
+        body, tint = self._inks(target, body)
         base = rgba(color)
+        if tint:
+            base = tint(base)
         lock, mask = target.alpha_lock, self._selection
         ops = stroke_array(spine[None], body, size, base, seed, lock, mask)
         if not ridges or not relief:
@@ -648,6 +693,8 @@ class Drawing(Document):
 
         spine, _ = _rail(path)
         colors = rgba(color), rgba(color if secondary is None else secondary)
+        if self._paint_transform is not None and self._target(layer).mode != "erase":
+            colors = tuple(map(self._paint_transform, colors))
         pixels, origin = render_relief(
             spine, float(size), colors, float(height), light, ridges, float(opacity), seed
         )

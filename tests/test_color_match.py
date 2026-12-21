@@ -173,6 +173,50 @@ def test_layer_match_uses_the_selected_footprint():
     assert c.sample(32, 30)[:3] == (136, 136, 136)
 
 
+def test_match_shares_unchanged_pages_and_never_builds_a_mark_index(monkeypatch):
+    from impasto.model import PAGE_SIZE
+
+    c = Canvas(96, 64)
+    with c.batch("Sky"):
+        for _ in range(PAGE_SIZE):
+            c.stroke([(2, 2)], "#79797900", 1)
+        c.fill("#797979")
+    original = c._node().blocks[0]
+
+    def no_index(*args):
+        pytest.fail("do not rebuild a mark index to walk the entire layer")
+
+    monkeypatch.setattr(Canvas, "_locations", no_index)
+    result = c.match_colors(Image.new("RGB", c.size, "#848484"))
+    assert result["changed"]
+    block = c._node().blocks[0]
+    assert block.id == original.id and block.modified
+    assert block.pages[0] is original.pages[0]
+    assert block.pages[1] is not original.pages[1]
+    assert c.sample(34, 30)[:3] == (132, 132, 132)
+
+
+def test_rounding_to_identity_skips_render_and_keeps_redo(monkeypatch):
+    from impasto import match
+
+    doc = Canvas(84, 52)
+    doc.fill("#606060")
+    doc.fill("#998877")
+    redo = doc.version
+    base = doc.undo()
+    rendering = match._painting
+
+    def original_only(canvas, grid):
+        assert canvas is doc
+        return rendering(canvas, grid)
+
+    monkeypatch.setattr(match, "_painting", original_only)
+    result = doc.match_colors(Image.new("RGB", doc.size, "white"), amount=0.001)
+    assert not result["changed"] and result["reason"] == "no_improvement"
+    assert result["candidate"] == result["before"]
+    assert doc.version == base and doc.redo() == redo
+
+
 @pytest.mark.parametrize("amount", [True, 1.01, -0.1, float("nan"), "0.9"])
 def test_invalid_inputs_fail_without_commit(amount):
     c = Canvas(44, 30)

@@ -1,0 +1,457 @@
+{
+  "study": "study-teton-2026",
+  "benchmark": "benchmarks.reference_palette",
+  "scope": "Separate engineering test with programmatic color sampling allowed. Same archived drawing instructions. No new model calls. The original visual-only study remains unchanged.",
+  "host": {
+    "os": "Windows 11 build 26200",
+    "cpu": "Intel Core i9-14900HX",
+    "rayon_threads": 8,
+    "python": "3.12.14",
+    "pillow": "13.0.0",
+    "numpy": "2.5.5"
+  },
+  "scoring": "research/three-studios/metrics.py on exported 1200 x 800 PNG files. deltaE = mean CIE76, lower is closer. close = original study threshold.",
+  "replay": "Two orders, full strength. Timings cover palette setup and drawing operations only. Rendering, file I/O after painting and external scoring excluded. Each rebuilt file uses new IDs. The original pixels and replay without a palette matched, each pair had identical final alpha, stroke geometry, layer layout, mark counts and history boundaries. Saved projects were reopened and undo/redo checked.",
+  "trials": [
+    {
+      "order": [
+        "plain",
+        "guided"
+      ],
+      "paintings": [
+        {
+          "file": "03-pm",
+          "layers": 12,
+          "marks": 62719,
+          "edits": 18,
+          "plain": {
+            "setup_s": 0,
+            "paint_s": 2.204,
+            "bytes": 23126016,
+            "ssim": 0.54682,
+            "deltaE": 7.9056,
+            "texture": 0.626,
+            "close": false
+          },
+          "guided": {
+            "setup_s": 0.0866,
+            "paint_s": 2.6361,
+            "bytes": 23138304,
+            "ssim": 0.55143,
+            "deltaE": 7.6757,
+            "texture": 0.6186,
+            "close": false
+          }
+        },
+        {
+          "file": "04-pm",
+          "layers": 14,
+          "marks": 53972,
+          "edits": 18,
+          "plain": {
+            "setup_s": 0,
+            "paint_s": 2.3716,
+            "bytes": 24477696,
+            "ssim": 0.56305,
+            "deltaE": 7.8611,
+            "texture": 0.6508,
+            "close": false
+          },
+          "guided": {
+            "setup_s": 0.0438,
+            "paint_s": 2.7212,
+            "bytes": 24465408,
+            "ssim": 0.56579,
+            "deltaE": 7.5103,
+            "texture": 0.6427,
+            "close": false
+          }
+        },
+        {
+          "file": "08-pm",
+          "layers": 12,
+          "marks": 82199,
+          "edits": 19,
+          "plain": {
+            "setup_s": 0,
+            "paint_s": 3.8367,
+            "bytes": 38805504,
+            "ssim": 0.53493,
+            "deltaE": 8.3436,
+            "texture": 0.605,
+            "close": false
+          },
+          "guided": {
+            "setup_s": 0.0455,
+            "paint_s": 3.793,
+            "bytes": 38875136,
+            "ssim": 0.53951,
+            "deltaE": 8.0358,
+            "texture": 0.5974,
+            "close": false
+          }
+        }
+      ]
+    },
+    {
+      "order": [
+        "guided",
+        "plain"
+      ],
+      "paintings": [
+        {
+          "file": "03-pm",
+          "layers": 12,
+          "marks": 62719,
+          "edits": 18,
+          "guided": {
+            "setup_s": 0.0526,
+            "paint_s": 2.6119,
+            "bytes": 23150592,
+            "ssim": 0.55143,
+            "deltaE": 7.6757,
+            "texture": 0.6186,
+            "close": false
+          },
+          "plain": {
+            "setup_s": 0,
+            "paint_s": 2.0406,
+            "bytes": 23142400,
+            "ssim": 0.54682,
+            "deltaE": 7.9056,
+            "texture": 0.626,
+            "close": false
+          }
+        },
+        {
+          "file": "04-pm",
+          "layers": 14,
+          "marks": 53972,
+          "edits": 18,
+          "guided": {
+            "setup_s": 0.0567,
+            "paint_s": 2.583,
+            "bytes": 24461312,
+            "ssim": 0.56579,
+            "deltaE": 7.5103,
+            "texture": 0.6427,
+            "close": false
+          },
+          "plain": {
+            "setup_s": 0,
+            "paint_s": 2.4174,
+            "bytes": 24485888,
+            "ssim": 0.56305,
+            "deltaE": 7.8611,
+            "texture": 0.6508,
+            "close": false
+          }
+        },
+        {
+          "file": "08-pm",
+          "layers": 12,
+          "marks": 82199,
+          "edits": 19,
+          "guided": {
+            "setup_s": 0.0659,
+            "paint_s": 3.8556,
+            "bytes": 38825984,
+            "ssim": 0.53951,
+            "deltaE": 8.0358,
+            "texture": 0.5974,
+            "close": false
+          },
+          "plain": {
+            "setup_s": 0,
+            "paint_s": 3.5748,
+            "bytes": 38866944,
+            "ssim": 0.53493,
+            "deltaE": 8.3436,
+            "texture": 0.605,
+            "close": false
+          }
+        }
+      ]
+    }
+  ],
+  "finishing_recheck": {
+    "benchmark": "benchmarks.color_match",
+    "scope": "Optional separate finishing edit on the original project, never on top of the guided run.",
+    "paintings": [
+      {
+        "file": "03-pm",
+        "layers": 12,
+        "marks": 62719,
+        "match_s": 1.795,
+        "original_bytes": 25722880,
+        "saved_bytes": 34476032,
+        "estimate": [
+          8.5485,
+          8.018
+        ],
+        "before": {
+          "ssim": 0.54682,
+          "deltaE": 7.9056,
+          "texture": 0.626,
+          "close": false
+        },
+        "after": {
+          "ssim": 0.5467,
+          "deltaE": 7.371,
+          "texture": 0.6264,
+          "close": false
+        },
+        "unchanged_alpha": true,
+        "same_mark_ids_and_bounds": true,
+        "reopen_and_undo": true
+      },
+      {
+        "file": "04-pm",
+        "layers": 14,
+        "marks": 53972,
+        "match_s": 2.093,
+        "original_bytes": 29757440,
+        "saved_bytes": 34066432,
+        "estimate": [
+          8.5465,
+          7.8413
+        ],
+        "before": {
+          "ssim": 0.56305,
+          "deltaE": 7.8611,
+          "texture": 0.6508,
+          "close": false
+        },
+        "after": {
+          "ssim": 0.56289,
+          "deltaE": 7.1389,
+          "texture": 0.6509,
+          "close": false
+        },
+        "unchanged_alpha": true,
+        "same_mark_ids_and_bounds": true,
+        "reopen_and_undo": true
+      },
+      {
+        "file": "08-pm",
+        "layers": 12,
+        "marks": 82199,
+        "match_s": 2.896,
+        "original_bytes": 46931968,
+        "saved_bytes": 54001664,
+        "estimate": [
+          8.9562,
+          8.331
+        ],
+        "before": {
+          "ssim": 0.53493,
+          "deltaE": 8.3436,
+          "texture": 0.605,
+          "close": false
+        },
+        "after": {
+          "ssim": 0.53584,
+          "deltaE": 7.6952,
+          "texture": 0.6054,
+          "close": false
+        },
+        "unchanged_alpha": true,
+        "same_mark_ids_and_bounds": true,
+        "reopen_and_undo": true
+      }
+    ]
+  },
+  "static_previews": {
+    "benchmark": "benchmarks.observe --proof --repeat 7",
+    "baseline": "3eb64280d77fae73ebf08577f6cd6dbdece61bed",
+    "scope": "Median warmed snapshot.image(max_side=side), 16:9 input. Compare all RGBA bytes to a direct Lanczos resize of the full sRGB render. Mean CIE76 only for opaque inputs.",
+    "cases": [
+      {
+        "scene": "texture",
+        "width": 1920,
+        "side": 384,
+        "before_ms": 16.518,
+        "after_ms": 4.9,
+        "before_byte_diff": 81372,
+        "after_byte_diff": 0,
+        "before_de76": 0.4191,
+        "after_de76": 0
+      },
+      {
+        "scene": "texture",
+        "width": 1920,
+        "side": 1024,
+        "before_ms": 32.58,
+        "after_ms": 10.497,
+        "before_byte_diff": 0,
+        "after_byte_diff": 0,
+        "before_de76": 0,
+        "after_de76": 0
+      },
+      {
+        "scene": "photo",
+        "width": 1920,
+        "side": 384,
+        "before_ms": 16.079,
+        "after_ms": 4.857,
+        "before_byte_diff": 113030,
+        "after_byte_diff": 0,
+        "before_de76": 0.4623,
+        "after_de76": 0
+      },
+      {
+        "scene": "photo",
+        "width": 1920,
+        "side": 1024,
+        "before_ms": 34.976,
+        "after_ms": 9.41,
+        "before_byte_diff": 0,
+        "after_byte_diff": 0,
+        "before_de76": 0,
+        "after_de76": 0
+      },
+      {
+        "scene": "sparse",
+        "width": 1920,
+        "side": 384,
+        "before_ms": 15.288,
+        "after_ms": 0.352,
+        "before_byte_diff": 43,
+        "after_byte_diff": 0
+      },
+      {
+        "scene": "sparse",
+        "width": 1920,
+        "side": 1024,
+        "before_ms": 33.965,
+        "after_ms": 1.739,
+        "before_byte_diff": 0,
+        "after_byte_diff": 0
+      },
+      {
+        "scene": "texture",
+        "width": 3072,
+        "side": 384,
+        "before_ms": 3.183,
+        "after_ms": 11.492,
+        "before_byte_diff": 248832,
+        "after_byte_diff": 0,
+        "before_de76": 12.9414,
+        "after_de76": 0
+      },
+      {
+        "scene": "texture",
+        "width": 3072,
+        "side": 1024,
+        "before_ms": 5.819,
+        "after_ms": 27.4,
+        "before_byte_diff": 1769472,
+        "after_byte_diff": 0,
+        "before_de76": 14.196,
+        "after_de76": 0
+      },
+      {
+        "scene": "photo",
+        "width": 3072,
+        "side": 384,
+        "before_ms": 3.123,
+        "after_ms": 10.718,
+        "before_byte_diff": 171033,
+        "after_byte_diff": 0,
+        "before_de76": 1.745,
+        "after_de76": 0
+      },
+      {
+        "scene": "photo",
+        "width": 3072,
+        "side": 1024,
+        "before_ms": 6.638,
+        "after_ms": 18.588,
+        "before_byte_diff": 1150595,
+        "after_byte_diff": 0,
+        "before_de76": 1.2584,
+        "after_de76": 0
+      },
+      {
+        "scene": "sparse",
+        "width": 3072,
+        "side": 384,
+        "before_ms": 0.171,
+        "after_ms": 0.285,
+        "before_byte_diff": 36,
+        "after_byte_diff": 0
+      },
+      {
+        "scene": "sparse",
+        "width": 3072,
+        "side": 1024,
+        "before_ms": 2.373,
+        "after_ms": 1.588,
+        "before_byte_diff": 157,
+        "after_byte_diff": 0
+      },
+      {
+        "scene": "texture",
+        "width": 4096,
+        "side": 384,
+        "before_ms": 10.315,
+        "after_ms": 19.122,
+        "before_byte_diff": 248832,
+        "after_byte_diff": 0,
+        "before_de76": 12.7012,
+        "after_de76": 0
+      },
+      {
+        "scene": "texture",
+        "width": 4096,
+        "side": 1024,
+        "before_ms": 12.223,
+        "after_ms": 28.113,
+        "before_byte_diff": 1769472,
+        "after_byte_diff": 0,
+        "before_de76": 12.6038,
+        "after_de76": 0
+      },
+      {
+        "scene": "photo",
+        "width": 4096,
+        "side": 384,
+        "before_ms": 8.018,
+        "after_ms": 16.551,
+        "before_byte_diff": 170892,
+        "after_byte_diff": 0,
+        "before_de76": 1.7416,
+        "after_de76": 0
+      },
+      {
+        "scene": "photo",
+        "width": 4096,
+        "side": 1024,
+        "before_ms": 8.946,
+        "after_ms": 28.048,
+        "before_byte_diff": 1149967,
+        "after_byte_diff": 0,
+        "before_de76": 1.2463,
+        "after_de76": 0
+      },
+      {
+        "scene": "sparse",
+        "width": 4096,
+        "side": 384,
+        "before_ms": 0.181,
+        "after_ms": 0.276,
+        "before_byte_diff": 31,
+        "after_byte_diff": 0
+      },
+      {
+        "scene": "sparse",
+        "width": 4096,
+        "side": 1024,
+        "before_ms": 2.178,
+        "after_ms": 1.818,
+        "before_byte_diff": 93,
+        "after_byte_diff": 0
+      }
+    ]
+  }
+}

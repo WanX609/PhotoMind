@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from PIL import __version__ as pillow_version
 
 from .document import ConflictError, mask_bytes
 from .drawing import Drawing, _box, _brush, _coordinates
@@ -20,6 +21,10 @@ from .paint_tools import brush_sheet, parallel_path
 from .render import pixels
 from .search import find_marks
 from .tones import swatches
+
+# Pillow 13 chooses the pass order for a smaller intermediate on tall
+# reductions. Rounding after each pass makes this visible at soft edges.
+_ADAPTIVE_LANCZOS = int(pillow_version.split(".")[0]) >= 13
 
 
 def _mask_bounds(mask):
@@ -81,8 +86,13 @@ class Snapshot:
         """Render an integer crop. For small previews of large areas skip the full RGBA copy."""
         x, y, r, b = box
         w, h = r - x, b - y
-        if w * h > 4_194_304 and size[0] * size[1] < w * h // 4 and size[0] <= w and size[1] <= h:
-            data = self._surface.overview(box, size, self.parallel)
+        if w * h >= 65536 and size[0] <= w and size[1] <= h and size != (w, h):
+            # Match a Lanczos resize of the exported sRGB image. The live
+            # player's linear box grid is for sparse, per-stroke updates.
+            vertical = _ADAPTIVE_LANCZOS and h - size[1] > 2 * (w - size[0])
+            data = self._surface.overview(
+                box, size, self.parallel, lanczos_order="yx" if vertical else "xy"
+            )
             return Image.frombytes("RGBA", size, data)
         im = Image.fromarray(self.read(box))
         if im.size == size:
@@ -101,14 +111,9 @@ class Snapshot:
                 raise ValueError("max_side must be positive")
             box = _box(box, self.size)
             x, y, right, bottom = box
-            if (right - x) * (bottom - y) > 4_194_304 and max(right - x, bottom - y) > int(
-                max_side
-            ):
+            if max(right - x, bottom - y) > int(max_side):
                 return self._scaled(box, _view_size(box, int(max_side)))
-        im = Image.fromarray(self.read(box))
-        if max_side is not None:
-            im.thumbnail((int(max_side), int(max_side)), Image.Resampling.LANCZOS)
-        return im
+        return Image.fromarray(self.read(box))
 
     def diff(self, other, box=None):
         """Absolute displayed RGBA differences in int-safe byte arithmetic."""
@@ -389,7 +394,9 @@ class Canvas(Drawing):
             if layer is None
             else (self.selection(mask) if mask is not None else nullcontext())
         )
-        with self._change("Overpaint"), clipping:
+        # These colors are sampled from the painting and already include
+        # any active palette. Never adjust them a second time.
+        with self._change("Overpaint"), clipping, self._pigments(None):
             if layer is None:
                 names = {node.name for node in self._state.nodes.values()}
                 name = "Overpaint"

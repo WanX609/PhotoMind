@@ -93,6 +93,9 @@ pub fn unpack_raster(bytes: &[u8], stride: usize) -> Pixel {
 
 #[inline]
 pub fn rgba(p: Pixel) -> [u8; 4] {
+    if p[3] == 1.0 {
+        return [encode(p[0]), encode(p[1]), encode(p[2]), 255];
+    }
     let a = (p[3] * 255. + 0.5) as u8;
     if a == 0 {
         return [0; 4];

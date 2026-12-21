@@ -98,12 +98,14 @@ LOCAL_PATHS = {
     "impasto": "path",
     "relief_stroke": "path",
 }
+REFERENCE_IMAGES = {"png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp"}
 
 
 def file_edit(actions):
     """File actions use paths. Named trial choices with the same keys use lists."""
     return isinstance(actions, dict) and any(
-        isinstance(actions.get(key), str) for key in ("from_layers", "match_colors")
+        isinstance(actions.get(key), str)
+        for key in ("from_layers", "match_colors", "reference_palette")
     )
 
 
@@ -114,7 +116,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": list(preset_names()),
-        "help": "Topics: canvas, method, brush, brush_groups, brushes:line, path, trials, revisions, interchange, match_colors, techniques:word, pens:word, guide:oil. full=true for signatures.",
+        "help": "Topics: canvas, method, brush, brush_groups, brushes:line, path, trials, revisions, interchange, reference_palette, match_colors, techniques:word, pens:word, guide:oil. full=true for signatures.",
     }
 
 
@@ -167,6 +169,17 @@ def reference(*topics, root=None):
         for name in topics:
             if not isinstance(name, str) or name.startswith("_"):
                 raise ValueError("expected a public method or brush name")
+            if name == "reference_palette":
+                details[name] = {
+                    "actions": {
+                        "reference_palette": "reference.jpg",
+                        "paint": [
+                            {"op": "stroke", "path": [[10, 20], [390, 50]], "color": "#589ae1"}
+                        ],
+                    },
+                    "use": "Only if color sampling is allowed. Guide new paint toward nearby reference colors in the same edit. Any framing. Optional amount 0..1. Omit for exact colors.",
+                }
+                continue
             if name == "match_colors":
                 details[name] = {
                     "actions": {"match_colors": "reference.jpg", "amount": 0.8},
@@ -533,6 +546,19 @@ def _compact(result):
 
 
 def _execute(doc, actions, files, base, *, batch=False, capture=None):
+    if isinstance(actions, dict) and "reference_palette" in actions:
+        if actions.keys() - {"reference_palette", "paint", "amount"}:
+            raise ValueError("reference_palette accepts paint and optional amount")
+        path = files.path(actions["reference_palette"], REFERENCE_IMAGES)
+        amount = actions.get("amount", 1)
+        with doc.reference_palette(path, amount=amount):
+            result = _run_actions(doc, actions.get("paint"), files, base, batch, capture)
+        result["reference_palette"] = {"amount": amount}
+        return result
+    return _run_actions(doc, actions, files, base, batch, capture)
+
+
+def _run_actions(doc, actions, files, base, batch, capture):
     if not isinstance(actions, list) or not actions:
         raise ValueError("actions must be a nonempty list")
     refs, results = {}, []
@@ -678,7 +704,16 @@ class Workspace:
         # Validate and render before publishing. A bad crop must not commit an edit.
         meta, png = Workspace._preview(doc, box, None)
         result = {"revision": doc.version, "frame": meta["frame"], "png": png}
-        for field in ("refs", "batch", "changes", "size", "ppi", "interchange", "color_match"):
+        for field in (
+            "refs",
+            "batch",
+            "changes",
+            "size",
+            "ppi",
+            "interchange",
+            "color_match",
+            "reference_palette",
+        ):
             if receipt.get(field):
                 result[field] = receipt[field]
         if path is not None:
@@ -1150,7 +1185,7 @@ class Workspace:
             changes=delta,
             replayed=receipt.get("batch", {}).get("replayed", False),
         )
-        for field in ("interchange", "color_match"):
+        for field in ("interchange", "color_match", "reference_palette"):
             if field in receipt:
                 metadata[field] = dict(receipt[field], preview=True)
                 keep = doc.version != base
@@ -1210,9 +1245,10 @@ class Workspace:
             within = _box(within, doc.size)
         # A resize can explicitly request a preview of newly exposed pixels.
         # _save_crop always checks the final dimensions before touching disk.
+        steps = actions.get("paint") if isinstance(actions, dict) else actions
         if box is not None and not (
-            isinstance(actions, list)
-            and any(isinstance(a, dict) and a.get("op") == "resize" for a in actions)
+            isinstance(steps, list)
+            and any(isinstance(a, dict) and a.get("op") == "resize" for a in steps)
         ):
             box = _box(box, doc.size)
         result = self._apply(doc, base, actions, label, batch)
@@ -1264,9 +1300,7 @@ class Workspace:
         if isinstance(actions, dict) and "match_colors" in actions:
             if batch is not None or actions.keys() - {"match_colors", "layer", "amount"}:
                 raise ValueError("match_colors accepts optional amount and layer, without a batch")
-            path = self.path(
-                actions["match_colors"], {"png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp"}
-            )
+            path = self.path(actions["match_colors"], REFERENCE_IMAGES)
             result = {
                 "color_match": doc.match_colors(
                     path, base=base, amount=actions.get("amount", 1), layer=actions.get("layer")

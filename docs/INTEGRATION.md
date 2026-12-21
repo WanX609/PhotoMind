@@ -70,7 +70,11 @@ Python 用 `c.save("art.photomind", feedback="changes", since=v).save("pair.png"
 
 MCP 的 `create`、`preview`、`apply` 都可以用 `actions={"from_layers":"edited.psd"}`。用 `preview` 检查当前版本，再把返回的 `trial` 交给 `apply`，即可接收刚看到的改稿。图层限制、色彩选择和示例见[分层交换说明](LAYERED_EDITING.md)。
 
-有同构图的照片或核色图时，查询 `photomind reference match_colors`。在 `preview` 传 `actions={"match_colors":"reference.jpg","amount":0.8}`，可选 `layer` 限定调整哪一层。返回 `trial` 时才有可采用的结果。用原 `base` 和 `actions={"accept":"试画编号"}` 调用 `apply`。纯命令行或换会话时，用 [stage-edit 保留候选](COLOR_MATCH.md#save-a-candidate-for-another-session)，也适用于 `from_layers`。
+## 参考配色
+
+只允许目测、需要精确色号或追求主观色调时，照常画即可。允许取色时，查询 `photomind reference reference_palette`。把原本的动作列表放入 `paint`，例如 `actions={"reference_palette":"reference.jpg","amount":0.8,"paint":[{"op":"stroke","path":[[10,20],[390,50]],"color":"#589ae1"}]}`。同一批命令就能[微调新颜料](COLOR_MATCH.md#guide-new-paint)，可用不同构图的参考图。MCP 沿用 `create`、`preview`、`apply`。Python 用 `with doc.reference_palette("reference.jpg", amount=0.8):` 包住要参考配色的绘画操作。工作区内的图片只需在这一步可读。
+
+完稿后仍想校色，并且有同构图的照片或核色图时，查询 `photomind reference match_colors`。在 `preview` 传 `actions={"match_colors":"reference.jpg","amount":0.8}`，可选 `layer` 限定调整哪一层。返回 `trial` 时才有可采用的结果。用原 `base` 和 `actions={"accept":"试画编号"}` 调用 `apply`。纯命令行或换会话时，用 [stage-edit 保留候选](COLOR_MATCH.md#save-a-candidate-for-another-session)，也适用于 `from_layers`。
 
 ## 边改边看
 

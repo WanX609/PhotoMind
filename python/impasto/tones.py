@@ -38,27 +38,40 @@ def tint_transform(target, amount):
     return map_colors(tint)
 
 
+def map_tip(tip, tint):
+    if tip.secondary is not None:
+        secondary = tint(tip.secondary)
+        if secondary != tip.secondary:
+            return tip.with_settings(secondary=secondary)
+    return tip
+
+
+def map_stops(kind, args, tint):
+    if kind == "polygon":
+        return args[0], tint(args[1])
+    if kind == "gradient":
+        return (*args[:2], tint(args[2]), tint(args[3]), args[4])
+    if kind == "shade":
+        stops = tuple((pos, tint(c)) for pos, c in args[2])
+        return (*args[:2], stops, *args[3:])
+    raise TypeError("tint requires strokes, polygons or gradients")
+
+
 def map_colors(tint):
     """Transform the editable palette, including secondary paint and gradient stops."""
 
     def change(op):
-        if op.kind == "polygon":
-            return replace(op, args=(op.args[0], tint(op.args[1])))
         if op.kind == "stroke":
             count, size, r, g, b, a, seed = HEADER.unpack_from(op.data)
-            header = HEADER.pack(count, size, *tint((r, g, b, a)), seed)
-            tip = op.brush
-            if tip.secondary is not None:
-                tip = tip.with_settings(secondary=tint(tip.secondary))
+            source = (r, g, b, a)
+            primary = tint(source)
+            tip = map_tip(op.brush, tint)
+            if primary == source and tip is op.brush:
+                return op
+            header = HEADER.pack(count, size, *primary, seed)
             return replace(op, brush=tip, data=header + op.data[HEADER.size :])
-        if op.kind == "gradient":
-            args = (*op.args[:2], tint(op.args[2]), tint(op.args[3]), op.args[4])
-        elif op.kind == "shade":
-            stops = tuple((pos, tint(c)) for pos, c in op.args[2])
-            args = (*op.args[:2], stops, *op.args[3:])
-        else:
-            raise TypeError("tint requires strokes, polygons or gradients")
-        return replace(op, args=args)
+        args = map_stops(op.kind, op.args, tint)
+        return op if args == op.args else replace(op, args=args)
 
     return change
 

@@ -138,6 +138,10 @@ Text and smart objects use rendered pixels. For unsupported adjustments or effec
 
 ## Match paint colors to a reference
 
+**While painting** in a source build, you can ask an agent to use a photo's palette for new paint, such as distant hills, while keeping your foreground untouched. The [`reference_palette` option](COLOR_MATCH.md#guide-new-paint) works within the same edit in Python, CLI and MCP. The reference can have a different composition. Normal undo, save and replay still work. Leave it off for exact swatches, deliberate shifts or visual-only references. Use it only when sampling is allowed.
+
+**After painting**, use the following option if the work has a color cast and the reference has the same framing.
+
 In a source build, open a native painting and choose **Match colors to a reference…** in the Windows application menu or the Mac toolbar. Pick a photo or color proof with the same framing. Check the preview, especially skin tones and intentional shadows. Windows lets you drag the divider. **Apply changes** keeps the edit as a single undoable revision. Save the project on Windows. Mac saves on acceptance.
 
 PhotoMind recolors editable paint and leaves imported pixels and locked layers alone. Lock any layer you want to protect. If you only have a PSD, add native paint first. A lower error score means colors are closer on average. Keep the version that suits the painting. [What changes and how to measure it](COLOR_MATCH.md)

@@ -1,5 +1,6 @@
 mod brush;
 mod color;
+mod display;
 mod observe;
 mod preview;
 mod region;
@@ -200,20 +201,34 @@ impl Surface {
         )?;
         Ok(py.allow_threads(|| self.compare(other, area, within, tolerance, details, parallel)))
     }
+    #[pyo3(signature=(area, size, parallel, *, lanczos_order=None))]
     fn overview<'py>(
         &self,
         py: Python<'py>,
         area: Rect,
         size: (usize, usize),
         parallel: bool,
+        lanczos_order: Option<&str>,
     ) -> PyResult<Bound<'py, PyBytes>> {
         check(valid(self, area), "invalid overview bounds")?;
         check(
             size.0 > 0 && size.1 > 0 && size.0 <= area.2 - area.0 && size.1 <= area.3 - area.1,
             "overview must reduce the source",
         )?;
+        let vertical_first = match lanczos_order {
+            None => None,
+            Some("xy") => Some(false),
+            Some("yx") => Some(true),
+            _ => return Err(PyValueError::new_err("expected Lanczos order xy or yx")),
+        };
         PyBytes::new_with(py, size.0 * size.1 * 4, |out| {
-            py.allow_threads(|| self.overview_into(area, size, parallel, out));
+            py.allow_threads(|| {
+                if let Some(order) = vertical_first {
+                    self.display_into(area, size, parallel, order, out);
+                } else {
+                    self.overview_into(area, size, parallel, out);
+                }
+            });
             Ok(())
         })
     }
