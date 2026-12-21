@@ -1,10 +1,12 @@
-"""Produce linked, printable manuals from the same sources GitHub displays."""
+"""Build the guide site and optionally bundle the same Markdown for offline use."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import re
+import zipfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -13,6 +15,7 @@ from markdown.extensions.toc import slugify_unicode
 
 ROOT = Path(__file__).resolve().parents[1]
 GH = "https://github.com/WanX609/PhotoMind"
+EXAMPLES = ("light.json", "retouch.json", "check_cli.py")
 PAGES = {
     "MANUAL.md": "zh.html",
     "MANUAL.en.md": "en.html",
@@ -48,6 +51,25 @@ blockquote{margin:1.25em 0;padding:.25em 1.35em;background:#e8efeb;border-left:3
 """
 
 
+def guide_link(src, value, *, offline=False):
+    url = urlsplit(value)
+    if url.scheme or not url.path:
+        return value
+    target = (src.parent / unquote(url.path)).resolve()
+    name = target.relative_to(ROOT).as_posix()
+    if not target.exists():
+        raise ValueError(f"Missing {name} referenced by {src}")
+    if target.parent == ROOT / "docs" and target.name in PAGES:
+        link = target.name if offline else PAGES[target.name]
+    elif target.parent == ROOT / "docs/examples" and target.name in EXAMPLES:
+        link = target.name
+    else:
+        link = GH + ("/tree/main/" if target.is_dir() else "/blob/main/") + name
+    return (
+        link + ("?" + url.query if url.query else "") + ("#" + url.fragment if url.fragment else "")
+    )
+
+
 def manual(src, dest):
     renderer = markdown.Markdown(
         extensions=["tables", "fenced_code", "toc", "sane_lists"],
@@ -57,25 +79,7 @@ def manual(src, dest):
     heading = re.search("<h1[^>]*>(.+?)</h1>", body)[1]
 
     def replace(match):
-        url = urlsplit(html.unescape(match[1]))
-        if url.scheme or not url.path:
-            return match[0]
-        target = (src.parent / unquote(url.path)).resolve()
-        name = target.relative_to(ROOT).as_posix()
-        if not target.exists():
-            raise ValueError(f"Missing {name} referenced by {src}")
-        if name.startswith("docs/") and target.name in PAGES:
-            link = PAGES[target.name]
-        elif name in (
-            "docs/examples/light.json",
-            "docs/examples/retouch.json",
-            "docs/examples/check_cli.py",
-        ):
-            link = target.name
-        else:
-            link = GH + ("/tree/main/" if target.is_dir() else "/blob/main/") + name
-        if url.fragment:
-            link += "#" + url.fragment
+        link = guide_link(src, html.unescape(match[1]))
         return 'href="' + html.escape(link, quote=True) + '"'
 
     body = re.sub(r'href="([^"]+)"', replace, body)
@@ -93,7 +97,7 @@ def build(folder):
     folder.mkdir(exist_ok=True, parents=True)
     for src, dest in PAGES.items():
         manual(ROOT / "docs" / src, folder / dest)
-    for name in ("light.json", "retouch.json", "check_cli.py"):
+    for name in EXAMPLES:
         (folder / name).write_bytes((ROOT / "docs/examples" / name).read_bytes())
     for file in folder.glob("*.html"):
         for link in re.findall(r'href="([^"]+)"', file.read_text(encoding="utf-8")):
@@ -108,7 +112,37 @@ def build(folder):
                 raise ValueError(f"Broken local link in {file.name}: {link}")
 
 
+def bundle(folder):
+    # Only package the allowlisted guide files, even in a shared release folder.
+    path = folder / "PhotoMind-Manuals.zip"
+    files = {name: (folder / name).read_bytes() for name in (*PAGES.values(), *EXAMPLES)}
+    for name in PAGES:
+        src = ROOT / "docs" / name
+        files[name] = re.sub(
+            r"(?<=\]\()[^)\s]+(?=\))",
+            lambda match, src=src: guide_link(src, match[0], offline=True),
+            src.read_text(encoding="utf-8"),
+        ).encode("utf-8")
+    files["README.txt"] = (
+        "中文手册请打开 MANUAL.md 或 zh.html。命令行示例需要安装 PhotoMind 引擎。\n"
+        "Open MANUAL.en.md or en.html for English. CLI examples require the PhotoMind engine.\n"
+    ).encode()
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    (folder / "MANUALS-SHA256SUMS.txt").write_text(
+        f"{digest}  {path.name}\n", encoding="utf-8", newline="\n"
+    )
+
+
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
     args.add_argument("dest", type=Path)
-    build(args.parse_args().dest)
+    args.add_argument(
+        "--bundle", action="store_true", help="also write the release ZIP and checksum"
+    )
+    options = args.parse_args()
+    build(options.dest)
+    if options.bundle:
+        bundle(options.dest)

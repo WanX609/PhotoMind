@@ -9,7 +9,7 @@
 | Windows x64 | [Installer](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind.Studio-win-Setup.exe) · [Portable ZIP](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind.Studio-win-Portable.zip) · [Checksums and updates](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0) |
 | macOS 15 and newer | [Apple silicon](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0-mac.2/PhotoMind-macOS-arm64.zip) · [Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0-mac.2/PhotoMind-macOS-x86_64.zip) · [Preview notes](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0-mac.2) |
 | CLI and Python | [Install a wheel or use the bundled CLI](docs/MANUAL.en.md#command-line) · [Codex, Claude Code and DeepSeek Harness integrations](https://github.com/WanX609/PhotoMind-Integrations) |
-| Offline reading | [English PDF](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind-Manual-en.pdf) · [Both manuals and CLI examples](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind-Manuals.zip) |
+| Offline reading | [English and Chinese Markdown manuals with CLI examples (ZIP)](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind-Manuals.zip) |
 
 **Display language**　Windows includes English and Simplified Chinese. Choose **Settings → Appearance → Display language**. For 日本語 and 한국어, install and enable [PhotoMind Languages](https://github.com/WanX609/PhotoMind-Languages/releases/latest) in Plugins. Reopen PhotoMind to apply. macOS includes all four languages.
 
