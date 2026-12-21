@@ -47,7 +47,8 @@ c.save("retouched.photomind")
 
 | Among Mossy Ruins | The Fading Tide |
 |:---:|:---:|
-| [![Light falling on stone steps in a ruined temple](assets/moss-ruins.jpg)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.photomind) | ![A red sail in the evening light](assets/ebb-light.jpg) |
+| [![Light falling on stone steps in a ruined temple](assets/moss-ruins.jpg)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.mp4) | [![A red sail in the evening light](assets/ebb-light.jpg)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/ebb-light.mp4) |
+| [30s film with music (MP4)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.mp4) · [Editable project](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.photomind) | [30s film with music (MP4)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/ebb-light.mp4) |
 
 [User manual](docs/MANUAL.en.md) · [CLI examples](docs/examples/) · [Painting studies](experiments/README.md) · [Tool comparison](https://wanx609.github.io/PhotoMind/) · [Research plan](research/ROADMAP.md)
 

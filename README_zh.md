@@ -47,7 +47,8 @@ c.save("retouched.photomind")
 
 | 苔痕之间 | 潮声渐远 |
 |:---:|:---:|
-| [![天光照在遗迹的石阶上](assets/moss-ruins.jpg)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.photomind) | ![暮色中驶向远方的红帆](assets/ebb-light.jpg) |
+| [![天光照在遗迹的石阶上](assets/moss-ruins.jpg)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.mp4) | [![暮色中驶向远方的红帆](assets/ebb-light.jpg)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/ebb-light.mp4) |
+| [30 秒配乐版（MP4）](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.mp4) · [可编辑工程](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.photomind) | [30 秒配乐版（MP4）](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/ebb-light.mp4) |
 
 [使用手册](docs/MANUAL.md) · [命令行示例](docs/CLI.md) · [绘画实验](experiments/README.md) · [三款工具实测](https://wanx609.github.io/PhotoMind/) · [研究计划](research/ROADMAP.md)
 
