@@ -331,6 +331,19 @@ class Layer:
         return sum(map(len, self.blocks))
 
 
+_LAYER_DEFAULTS = {
+    "parent": None,
+    "group": False,
+    "visible": True,
+    "locked": False,
+    "mode": "normal",
+    "opacity": 1.0,
+    "clip": False,
+    "mask": False,
+    "alpha_lock": False,
+}
+
+
 @dataclass(slots=True)
 class State:
     roots: list[str]
@@ -339,6 +352,50 @@ class State:
     tags: dict[str, tuple[str, ...]] = field(default_factory=dict)
     size: tuple[int, int] | None = None
     ppi: int = 72
+
+    def layer_rows(self, *, brief=False, masked=()):
+        # Iterative so inspecting the tree cannot keep tile caches in a closure cycle.
+        result = []
+        pending = [(None, k) for k in reversed(self.roots)]
+        while pending:
+            parent, k = pending.pop()
+            n = self.nodes[k]
+            row = {
+                "id": k,
+                "parent": parent,
+                "name": n.name,
+                "group": n.children is not None,
+                **({"adjustment": n.adjustment} if n.adjustment else {}),
+                "visible": n.visible,
+                "locked": n.locked,
+                "mode": n.mode,
+                "opacity": n.opacity,
+                "clip": n.clip,
+                "mask": n.mask is not None or k in masked,
+                "alpha_lock": n.alpha_lock,
+            }
+            if brief:
+                row = {
+                    k: v
+                    for k, v in row.items()
+                    if k not in _LAYER_DEFAULTS or v != _LAYER_DEFAULTS[k]
+                }
+            else:
+                row["count"] = n.count
+            result.append(row)
+            if n.children:
+                pending.extend((k, child) for child in reversed(n.children))
+        return result
+
+    def brief(self, revision, *, masked=()):
+        return {
+            "size": self.size,
+            "ppi": self.ppi,
+            "revision": revision,
+            "active": self.active,
+            "layers": self.layer_rows(brief=True, masked=masked),
+            "tags": list(self.tags),
+        }
 
     def clone(self):
         return State(

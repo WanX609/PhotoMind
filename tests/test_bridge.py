@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import subprocess
 import sys
 from hashlib import sha256
@@ -6,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from impasto import Brush, Canvas, ConflictError
+from impasto import Brush, Canvas, ConflictError, storage
 from impasto.bridge import Workspace, reference
 from impasto.exporting import publish
 from PIL import Image
@@ -17,6 +18,91 @@ def ws(tmp_path):
     files = Workspace(tmp_path)
     files.create("a.impasto", 100, 64)
     return files
+
+
+def test_brief_info_only_reads_current_headers_and_retains_editing_flags(tmp_path, monkeypatch):
+    doc = Canvas(40, 48)
+    base = doc.active
+    group = doc.group("前景", opacity=0.5)
+    leaf = doc.layer("草", parent=group, mode="multiply")
+    key = doc.stroke([(2, 4), (30, 20)], "green", 4)
+    doc.tag("subject", key)
+    doc.configure(leaf, mask=np.ones((48, 40), dtype="u1"), locked=True, alpha_lock=True)
+    doc.configure(group, visible=False)
+    doc.adjustment("光照", "brightness", 0.8)
+    doc.resize(64, 56, mode="canvas", ppi=240)
+    doc.activate(base)
+    name = "test.photomind"
+    doc.save(tmp_path / name)
+    workspace = Workspace(tmp_path, resident=True)
+    full = workspace.info(name)
+    brief = doc.summary(brief=True)
+    assert [r["id"] for r in brief["layers"]] == [r["id"] for r in full["layers"]]
+    assert brief["layers"][0] == {"id": base, "name": "Paint"}
+    assert brief["layers"][1] == {
+        "id": group,
+        "name": "前景",
+        "group": True,
+        "opacity": 0.5,
+        "visible": False,
+    }
+    assert brief["layers"][2] == {
+        "id": leaf,
+        "name": "草",
+        "parent": group,
+        "mode": "multiply",
+        "locked": True,
+        "alpha_lock": True,
+        "mask": True,
+    }
+    assert brief["layers"][3]["adjustment"] == ("brightness", 0.8)
+    assert brief["tags"] == ["subject"] and "tag_ids" not in brief
+    assert (
+        workspace.info(name, brief=True, recent=2)["recent"]
+        == workspace.info(name, recent=2)["recent"]
+    )
+    assert workspace.info(name, brief=True, brushes=True)["brushes"] == doc.brush_usage()
+    with monkeypatch.context() as m:
+        read = storage._packed
+        kinds = []
+
+        def trace(db, key, kind):
+            kinds.append(kind)
+            return read(db, key, kind)
+
+        m.setattr(storage, "_packed", trace)
+        assert workspace.info(name, brief=True) == brief
+        assert kinds == ["state"] + ["layer"] * 4
+        assert workspace.info(name, brief=True, tags=True)["tags"] == {"subject": (key,)}
+    assert workspace.info(name) == full
+    doc.undo()
+    doc.save(tmp_path / name)
+    assert workspace.info(name, brief=True) == doc.summary(brief=True)
+    with pytest.raises(ConflictError):
+        workspace.apply(name, brief["revision"], [{"op": "fill", "color": "red"}])
+
+
+@pytest.mark.parametrize("damage", ["layer", "revision", "brush"])
+def test_brief_info_checks_its_dependencies_and_never_authorizes_a_damaged_edit(tmp_path, damage):
+    name = "guard.photomind"
+    doc = Canvas(24, 18)
+    doc.stroke([(5, 9)], "red")
+    doc.save(tmp_path / name)
+    with sqlite3.connect(tmp_path / name) as db:
+        if damage == "revision":
+            db.execute("UPDATE revisions SET digest='bad' WHERE id=?", (doc.version,))
+        else:
+            db.execute("DELETE FROM objects WHERE kind=?", (damage,))
+    workspace = Workspace(tmp_path, resident=True)
+    if damage == "brush":
+        assert workspace.info(name, brief=True)["revision"] == doc.version
+    else:
+        with pytest.raises(ValueError):
+            workspace.info(name, brief=True)
+    before = (tmp_path / name).read_bytes()
+    with pytest.raises(ValueError):
+        workspace.apply(name, doc.version, [{"op": "fill", "color": "blue"}])
+    assert before == (tmp_path / name).read_bytes()
 
 
 def test_reference_actions_aliases_and_history(ws):
@@ -265,6 +351,9 @@ def test_cli_uses_utf8_json_and_conflict_exit_codes(tmp_path):
     saved = cli("apply", f, "--base", base, data=req)
     assert cli("apply", f, "--base", base, data=req, code=3)["error"] == "ConflictError"
     assert cli("info", f)["layers"][-1]["name"] == "水面"
+    outline = cli("info", f, "--brief")
+    assert outline["revision"] == saved["revision"]
+    assert outline["layers"][-1] == {"id": saved["active"], "name": "水面"}
     img = tmp_path / "crop.png"
     meta = cli("preview", f, str(img), "--box", "10", "15", "60", "55", "--size", "100")
     assert meta["frame"]["size"] == [100, 80]

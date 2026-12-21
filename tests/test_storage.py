@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import subprocess
 import sys
@@ -5,6 +6,76 @@ import sys
 import numpy as np
 import pytest
 from impasto import Brush, Canvas, ConflictError, storage
+from impasto.brush import preset_names
+
+
+def test_v1_brush_defaults_and_portable_encoding():
+    # A v1 reader must restore the exact settings even from an empty override.
+    assert json.loads(Brush().pack())["settings"] == {
+        "shape": "round",
+        "mode": "normal",
+        "flow": 1,
+        "opacity": 1,
+        "hardness": 1,
+        "spacing": 0.12,
+        "aspect": 1,
+        "angle": 0,
+        "follow": False,
+        "pressure_size": 1,
+        "pressure_flow": 0,
+        "pressure_gamma": 1,
+        "velocity": 0,
+        "tilt": 0,
+        "taper": 0,
+        "scatter": 0,
+        "jitter": 0,
+        "grain": 0,
+        "bristles": 32,
+        "tips": 1,
+        "wet": 0,
+        "pickup": 0.3,
+        "depletion": 0,
+        "variation": 0,
+        "tip_width": 0,
+        "tip_height": 0,
+    }
+    assert json.loads(Brush()._pack_project())["settings"] == {}
+    for name in preset_names():
+        brush = Brush.preset(name, opacity=0.12345678912345678, angle=-0.0)
+        assert Brush.unpack(brush._pack_project()).pack() == brush.pack()
+
+
+def test_old_and_new_brush_records_share_masks_but_keep_exact_variants(tmp_path, monkeypatch):
+    path = tmp_path / "mixed.photomind"
+    doc = Canvas(48, 36)
+    tip = np.arange(256, dtype="u1").reshape(16, 16)
+    ink = Brush.from_tip(tip, secondary="#334455").with_texture(255 - tip)
+    with monkeypatch.context() as legacy:
+        legacy.setattr(Brush, "_pack_project", Brush.pack)
+        a = doc.stroke([(2, 5), (22, 20)], "coral", 6, brush=ink)
+        doc.save(path)
+    b = doc.stroke([(20, 30)], "cyan", 9, brush=ink, opacity=0.4567890123456789)
+    doc.save(path)
+    with sqlite3.connect(path) as db:
+        records = [
+            storage._read_blob(db, key, "brush")
+            for (key,) in db.execute("SELECT digest FROM objects WHERE kind='brush'")
+        ]
+    assert ink.pack() in records
+    assert doc.inspect(b)["brush"]._pack_project() in records
+    loaded = Canvas.open(path)
+    first, second = [loaded.inspect(key)["brush"] for key in (a, b)]
+    assert first.tip is second.tip and first.texture is second.texture
+    assert first.tip != first.texture
+    assert first == ink and second.pack() == doc.inspect(b)["brush"].pack()
+    np.testing.assert_array_equal(doc.read(linear=True), loaded.read(linear=True))
+    other = tmp_path / "copy.photomind"
+    loaded.save(other)
+    copy = Canvas.open(other)
+    assert copy.undo() == doc.undo()
+    np.testing.assert_array_equal(doc.read(), copy.read())
+    assert copy.redo() == doc.redo()
+    assert copy.inspect(a) == doc.inspect(a) and copy.inspect(b) == doc.inspect(b)
 
 
 def test_real_reopen_at_undo_and_restore(tmp_path):

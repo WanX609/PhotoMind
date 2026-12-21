@@ -43,6 +43,14 @@ photomind export study.photomind study.png
 
 **自动验证**　在仓库根目录用 `python docs/examples/check_cli.py`。需要将 CLI 放在 PATH 中。也可以在脚本名后传入完整命令，例如 `python docs/examples/check_cli.py python -m impasto`。脚本在临时目录完成上述流程，另外核验旧修订被拒绝、撤销重做和 ORA 导出。只清理这次测试自己新建的目录。
 
+## 接力时先看简报
+
+当前源码支持 `photomind info study.photomind --brief`。已发布的 0.18.0 继续用 `photomind info study.photomind`。可用 `photomind info --help` 确认。
+
+简报返回当前修订号、尺寸、印刷分辨率、活动图层、标签名和从底到顶的图层。普通图层只列 ID 和名称。分组、父级、隐藏、锁定、蒙版、剪贴及混合等非默认设置会保留。已从 `apply` 拿到修订号时可直接复用，避免为了取同一个编号重复查询。
+
+查笔触数量时去掉 `--brief`。需要标签成员时加 `--tags`。请求 `--recent` 或 `--brushes` 时会读完整工程。简报仅检查读到的目录数据，写入前仍会校验工程和 `--base`。
+
 ## 常用命令索引
 
 | 意图 | 命令 | 关键点 |

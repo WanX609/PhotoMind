@@ -757,11 +757,15 @@ class Workspace:
         doc.save(path)
         return {**doc.summary(), **receipt}
 
-    def info(self, project, *, tags=False, recent=0, brushes=False):
-        doc = self.open(project)
-        result = doc.summary()
+    def info(self, project, *, tags=False, recent=0, brushes=False, brief=False):
         if type(recent) is not int or not 0 <= recent <= 32:
             raise ValueError("recent must be in 0..32")
+        if brief and not (recent or brushes):
+            from . import storage
+
+            return storage.brief(self.path(project), tags=tags)
+        doc = self.open(project)
+        result = doc.summary(brief=brief)
         if brushes:
             result["brushes"] = doc.brush_usage()
         if recent:
@@ -771,7 +775,7 @@ class Workspace:
             ]
         if tags:
             result["tags"] = doc.tags()
-        elif result["tags"]:
+        elif not brief and result["tags"]:
             result["tag_ids"] = {k: _compact(list(v)) for k, v in doc.tags().items()}
         return result
 

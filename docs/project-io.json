@@ -1,0 +1,1252 @@
+{
+  "benchmark": "photomind-project-io",
+  "date": "2026-12-21",
+  "baseline": "589cc37858f91d52bc51e6c612a0285a96ad830a",
+  "rayon_threads": 8,
+  "python": "3.12.14",
+  "os": "Windows",
+  "projects": [
+    {
+      "name": "03-pm",
+      "rounds": [
+        {
+          "before": {
+            "open_ms": 1125.57,
+            "open_rss": 153919488,
+            "save_ms": 1273.29,
+            "saved_bytes": 25722880,
+            "reopen_ms": 1161.97,
+            "render_ms": 670.16,
+            "cli_ms": 1360.87,
+            "utf8_bytes": 2729,
+            "tokens": 933
+          },
+          "after": {
+            "open_ms": 1097.04,
+            "open_rss": 118112256,
+            "save_ms": 1186.32,
+            "saved_bytes": 23109632,
+            "reopen_ms": 998.97,
+            "render_ms": 740.08,
+            "cli_ms": 222.17,
+            "utf8_bytes": 940,
+            "tokens": 395
+          }
+        },
+        {
+          "after": {
+            "open_ms": 1092.24,
+            "open_rss": 117673984,
+            "save_ms": 1188.03,
+            "saved_bytes": 23109632,
+            "reopen_ms": 992.13,
+            "render_ms": 725.75,
+            "cli_ms": 216.45,
+            "utf8_bytes": 940,
+            "tokens": 395
+          },
+          "before": {
+            "open_ms": 1140.57,
+            "open_rss": 153939968,
+            "save_ms": 1266.07,
+            "saved_bytes": 25722880,
+            "reopen_ms": 1124.89,
+            "render_ms": 728.6,
+            "cli_ms": 1380.74,
+            "utf8_bytes": 2729,
+            "tokens": 933
+          }
+        },
+        {
+          "before": {
+            "open_ms": 1136.59,
+            "open_rss": 154038272,
+            "save_ms": 1253.76,
+            "saved_bytes": 25722880,
+            "reopen_ms": 1123.78,
+            "render_ms": 723.82,
+            "cli_ms": 1367.47,
+            "utf8_bytes": 2729,
+            "tokens": 933
+          },
+          "after": {
+            "open_ms": 1109.68,
+            "open_rss": 117567488,
+            "save_ms": 1190.61,
+            "saved_bytes": 23109632,
+            "reopen_ms": 1027.23,
+            "render_ms": 740.74,
+            "cli_ms": 225.49,
+            "utf8_bytes": 940,
+            "tokens": 395
+          }
+        }
+      ],
+      "source_sha256": "6451073d1397400ccb27cb1b497dae85bf30c3da1117441bd538d56c36d9d97a",
+      "rgba": "80203e51059ebdbbfb4059409f9c858511bf3e0590938b2be9954d834d7861e2",
+      "marks": 62719,
+      "revisions": 19
+    },
+    {
+      "name": "04-pm",
+      "rounds": [
+        {
+          "before": {
+            "open_ms": 1203.78,
+            "open_rss": 142225408,
+            "save_ms": 1363.3,
+            "saved_bytes": 29757440,
+            "reopen_ms": 1184.39,
+            "render_ms": 773.54,
+            "cli_ms": 1386.69,
+            "utf8_bytes": 3236,
+            "tokens": 1086
+          },
+          "after": {
+            "open_ms": 1157.84,
+            "open_rss": 97173504,
+            "save_ms": 1227.45,
+            "saved_bytes": 24457216,
+            "reopen_ms": 1001.92,
+            "render_ms": 745.46,
+            "cli_ms": 222.4,
+            "utf8_bytes": 1154,
+            "tokens": 460
+          }
+        },
+        {
+          "after": {
+            "open_ms": 1143.42,
+            "open_rss": 97173504,
+            "save_ms": 1238.62,
+            "saved_bytes": 24457216,
+            "reopen_ms": 993.03,
+            "render_ms": 773.7,
+            "cli_ms": 239.25,
+            "utf8_bytes": 1154,
+            "tokens": 460
+          },
+          "before": {
+            "open_ms": 1177.29,
+            "open_rss": 142090240,
+            "save_ms": 1360.25,
+            "saved_bytes": 29757440,
+            "reopen_ms": 1152.01,
+            "render_ms": 740.0,
+            "cli_ms": 1395.05,
+            "utf8_bytes": 3236,
+            "tokens": 1086
+          }
+        },
+        {
+          "before": {
+            "open_ms": 1171.14,
+            "open_rss": 142209024,
+            "save_ms": 1361.1,
+            "saved_bytes": 29757440,
+            "reopen_ms": 1165.96,
+            "render_ms": 764.94,
+            "cli_ms": 1434.58,
+            "utf8_bytes": 3236,
+            "tokens": 1086
+          },
+          "after": {
+            "open_ms": 1135.75,
+            "open_rss": 97161216,
+            "save_ms": 1229.65,
+            "saved_bytes": 24457216,
+            "reopen_ms": 989.05,
+            "render_ms": 757.78,
+            "cli_ms": 223.77,
+            "utf8_bytes": 1154,
+            "tokens": 460
+          }
+        }
+      ],
+      "source_sha256": "a17fe414e577cfee7534faea45ed866eff835c3113412312b444f021365dc6cd",
+      "rgba": "289fcaa79cdd5ebe2c5d76a4078edb0f31ecefd9918708978676ab669e2fc3a1",
+      "marks": 53972,
+      "revisions": 19
+    },
+    {
+      "name": "08-pm",
+      "rounds": [
+        {
+          "before": {
+            "open_ms": 2507.8,
+            "open_rss": 198299648,
+            "save_ms": 2894.15,
+            "saved_bytes": 46931968,
+            "reopen_ms": 2523.22,
+            "render_ms": 1420.03,
+            "cli_ms": 2804.16,
+            "utf8_bytes": 2801,
+            "tokens": 939
+          },
+          "after": {
+            "open_ms": 2434.99,
+            "open_rss": 147324928,
+            "save_ms": 2661.76,
+            "saved_bytes": 38879232,
+            "reopen_ms": 2208.27,
+            "render_ms": 1451.73,
+            "cli_ms": 223.1,
+            "utf8_bytes": 1010,
+            "tokens": 402
+          }
+        },
+        {
+          "after": {
+            "open_ms": 2445.27,
+            "open_rss": 147337216,
+            "save_ms": 2629.58,
+            "saved_bytes": 38879232,
+            "reopen_ms": 2152.15,
+            "render_ms": 1422.79,
+            "cli_ms": 224.08,
+            "utf8_bytes": 1010,
+            "tokens": 402
+          },
+          "before": {
+            "open_ms": 2506.16,
+            "open_rss": 198447104,
+            "save_ms": 2887.03,
+            "saved_bytes": 46931968,
+            "reopen_ms": 2574.36,
+            "render_ms": 1294.34,
+            "cli_ms": 2804.21,
+            "utf8_bytes": 2801,
+            "tokens": 939
+          }
+        },
+        {
+          "before": {
+            "open_ms": 2482.2,
+            "open_rss": 198471680,
+            "save_ms": 2880.49,
+            "saved_bytes": 46931968,
+            "reopen_ms": 2529.2,
+            "render_ms": 1425.39,
+            "cli_ms": 2816.04,
+            "utf8_bytes": 2801,
+            "tokens": 939
+          },
+          "after": {
+            "open_ms": 2433.92,
+            "open_rss": 147345408,
+            "save_ms": 2705.2,
+            "saved_bytes": 38879232,
+            "reopen_ms": 2115.75,
+            "render_ms": 1440.07,
+            "cli_ms": 228.76,
+            "utf8_bytes": 1010,
+            "tokens": 402
+          }
+        }
+      ],
+      "source_sha256": "49c0f1f2dabdf20a7fae83d41d241c89311000ac33d5f11eddf60304593ffb3e",
+      "rgba": "4faa4294a1d98ae5334abf14b291857d1410995fc3b6a07fd0b790560e0156aa",
+      "marks": 82199,
+      "revisions": 20
+    },
+    {
+      "name": "dusk-bend",
+      "rounds": [
+        {
+          "before": {
+            "open_ms": 1329.46,
+            "open_rss": 126701568,
+            "save_ms": 1511.01,
+            "saved_bytes": 25292800,
+            "reopen_ms": 1325.19,
+            "render_ms": 2457.92,
+            "cli_ms": 1556.59,
+            "utf8_bytes": 6551,
+            "tokens": 2363
+          },
+          "after": {
+            "open_ms": 1300.89,
+            "open_rss": 100380672,
+            "save_ms": 1348.55,
+            "saved_bytes": 20779008,
+            "reopen_ms": 1074.96,
+            "render_ms": 2322.94,
+            "cli_ms": 221.37,
+            "utf8_bytes": 2091,
+            "tokens": 888
+          }
+        },
+        {
+          "after": {
+            "open_ms": 1306.54,
+            "open_rss": 100528128,
+            "save_ms": 1342.52,
+            "saved_bytes": 20779008,
+            "reopen_ms": 1088.16,
+            "render_ms": 2184.85,
+            "cli_ms": 221.0,
+            "utf8_bytes": 2091,
+            "tokens": 888
+          },
+          "before": {
+            "open_ms": 1319.53,
+            "open_rss": 127193088,
+            "save_ms": 1548.01,
+            "saved_bytes": 25292800,
+            "reopen_ms": 1308.63,
+            "render_ms": 2452.49,
+            "cli_ms": 1564.08,
+            "utf8_bytes": 6551,
+            "tokens": 2363
+          }
+        },
+        {
+          "before": {
+            "open_ms": 1313.59,
+            "open_rss": 126865408,
+            "save_ms": 1596.62,
+            "saved_bytes": 25292800,
+            "reopen_ms": 1548.81,
+            "render_ms": 2758.24,
+            "cli_ms": 1608.24,
+            "utf8_bytes": 6551,
+            "tokens": 2363
+          },
+          "after": {
+            "open_ms": 1312.64,
+            "open_rss": 100134912,
+            "save_ms": 1395.68,
+            "saved_bytes": 20779008,
+            "reopen_ms": 1175.08,
+            "render_ms": 2338.74,
+            "cli_ms": 227.12,
+            "utf8_bytes": 2091,
+            "tokens": 888
+          }
+        }
+      ],
+      "source_sha256": "9bba3d92156b72a94ed729c6bc7f97b0517aa35b7ec99897bcaa31effe22cadf",
+      "rgba": "156f9a326658330b76b7a654b734bee93cc7ed8601a2634e0ba914e03f48b5bb",
+      "marks": 47577,
+      "revisions": 27
+    },
+    {
+      "name": "moss-ruins",
+      "rounds": [
+        {
+          "before": {
+            "open_ms": 1445.91,
+            "open_rss": 189243392,
+            "save_ms": 1905.39,
+            "saved_bytes": 45973504,
+            "reopen_ms": 1516.88,
+            "render_ms": 4482.98,
+            "cli_ms": 1700.71,
+            "utf8_bytes": 3302,
+            "tokens": 1144
+          },
+          "after": {
+            "open_ms": 1401.96,
+            "open_rss": 91181056,
+            "save_ms": 1830.34,
+            "saved_bytes": 38625280,
+            "reopen_ms": 1257.1,
+            "render_ms": 4513.07,
+            "cli_ms": 210.01,
+            "utf8_bytes": 1081,
+            "tokens": 478
+          }
+        },
+        {
+          "after": {
+            "open_ms": 1406.48,
+            "open_rss": 91287552,
+            "save_ms": 1790.32,
+            "saved_bytes": 38625280,
+            "reopen_ms": 1273.97,
+            "render_ms": 4302.84,
+            "cli_ms": 221.23,
+            "utf8_bytes": 1081,
+            "tokens": 478
+          },
+          "before": {
+            "open_ms": 1440.67,
+            "open_rss": 189030400,
+            "save_ms": 1908.06,
+            "saved_bytes": 45973504,
+            "reopen_ms": 1495.31,
+            "render_ms": 4263.71,
+            "cli_ms": 1661.17,
+            "utf8_bytes": 3302,
+            "tokens": 1144
+          }
+        },
+        {
+          "before": {
+            "open_ms": 1432.14,
+            "open_rss": 189104128,
+            "save_ms": 1898.81,
+            "saved_bytes": 45973504,
+            "reopen_ms": 1427.53,
+            "render_ms": 4402.28,
+            "cli_ms": 1683.42,
+            "utf8_bytes": 3302,
+            "tokens": 1144
+          },
+          "after": {
+            "open_ms": 1378.96,
+            "open_rss": 91332608,
+            "save_ms": 1802.56,
+            "saved_bytes": 38625280,
+            "reopen_ms": 1341.45,
+            "render_ms": 4454.77,
+            "cli_ms": 229.25,
+            "utf8_bytes": 1081,
+            "tokens": 478
+          }
+        }
+      ],
+      "source_sha256": "5c9599898ced06e38f95eb33a055d725f3f87e1daae770750196bb9a9a6b81f8",
+      "rgba": "3e8e9cd2620f7dceb4d7f467e40ddb0f32a273cd807c74d39b7f222a95fc962d",
+      "marks": 48126,
+      "revisions": 9
+    },
+    {
+      "name": "spring-lake",
+      "rounds": [
+        {
+          "before": {
+            "open_ms": 1816.86,
+            "open_rss": 160063488,
+            "save_ms": 2102.02,
+            "saved_bytes": 34275328,
+            "reopen_ms": 1919.94,
+            "render_ms": 4918.08,
+            "cli_ms": 2135.71,
+            "utf8_bytes": 4362,
+            "tokens": 1515
+          },
+          "after": {
+            "open_ms": 1756.39,
+            "open_rss": 125378560,
+            "save_ms": 1917.45,
+            "saved_bytes": 32096256,
+            "reopen_ms": 1573.46,
+            "render_ms": 4784.74,
+            "cli_ms": 217.93,
+            "utf8_bytes": 1410,
+            "tokens": 628
+          }
+        },
+        {
+          "after": {
+            "open_ms": 1806.07,
+            "open_rss": 124637184,
+            "save_ms": 1910.56,
+            "saved_bytes": 32096256,
+            "reopen_ms": 1955.27,
+            "render_ms": 5622.95,
+            "cli_ms": 224.07,
+            "utf8_bytes": 1410,
+            "tokens": 628
+          },
+          "before": {
+            "open_ms": 1815.07,
+            "open_rss": 159977472,
+            "save_ms": 2061.3,
+            "saved_bytes": 34275328,
+            "reopen_ms": 1813.43,
+            "render_ms": 5258.19,
+            "cli_ms": 2068.12,
+            "utf8_bytes": 4362,
+            "tokens": 1515
+          }
+        },
+        {
+          "before": {
+            "open_ms": 1803.61,
+            "open_rss": 160284672,
+            "save_ms": 2068.42,
+            "saved_bytes": 34275328,
+            "reopen_ms": 1802.13,
+            "render_ms": 5065.0,
+            "cli_ms": 2064.72,
+            "utf8_bytes": 4362,
+            "tokens": 1515
+          },
+          "after": {
+            "open_ms": 1788.98,
+            "open_rss": 124833792,
+            "save_ms": 1912.25,
+            "saved_bytes": 32096256,
+            "reopen_ms": 1641.43,
+            "render_ms": 4940.29,
+            "cli_ms": 212.83,
+            "utf8_bytes": 1410,
+            "tokens": 628
+          }
+        }
+      ],
+      "source_sha256": "e479ccfdda0131b10eab6c55cc07e6c965a5b707779119a9e5f6eec8f58a7d74",
+      "rgba": "529a6f45ca69803d669b949fce2a55687a50850612ab3ae49464111bf39175fc",
+      "marks": 80305,
+      "revisions": 20
+    }
+  ],
+  "encoding": "o200k_base",
+  "tiktoken": "0.14.0",
+  "baseline_cli": "info",
+  "candidate_cli": "info --brief",
+  "units": {
+    "time": "ms",
+    "memory": "bytes",
+    "storage": "bytes",
+    "tokens": "o200k_base estimated for trimmed stdout"
+  },
+  "replay": [
+    {
+      "name": "03-pm",
+      "label": "before",
+      "round": 0,
+      "stages": [
+        {
+          "time_ms": 1837.68,
+          "peak_rss": 143532032,
+          "end_rss": 62087168,
+          "checked_frames": 4,
+          "project_bytes": 7843840
+        },
+        {
+          "time_ms": 2539.84,
+          "peak_rss": 193236992,
+          "end_rss": 173109248,
+          "checked_frames": 5,
+          "project_bytes": 14864384
+        },
+        {
+          "time_ms": 3770.22,
+          "peak_rss": 256581632,
+          "end_rss": 250404864,
+          "checked_frames": 5,
+          "project_bytes": 23900160
+        },
+        {
+          "time_ms": 2739.89,
+          "peak_rss": 281088000,
+          "end_rss": 275169280,
+          "checked_frames": 5,
+          "project_bytes": 25726976
+        }
+      ]
+    },
+    {
+      "name": "03-pm",
+      "label": "after",
+      "round": 0,
+      "stages": [
+        {
+          "time_ms": 1801.73,
+          "peak_rss": 144117760,
+          "end_rss": 62083072,
+          "checked_frames": 4,
+          "project_bytes": 6926336
+        },
+        {
+          "time_ms": 2465.27,
+          "peak_rss": 178294784,
+          "end_rss": 155844608,
+          "checked_frames": 5,
+          "project_bytes": 13012992
+        },
+        {
+          "time_ms": 3621.26,
+          "peak_rss": 230567936,
+          "end_rss": 217214976,
+          "checked_frames": 5,
+          "project_bytes": 21368832
+        },
+        {
+          "time_ms": 2668.17,
+          "peak_rss": 245522432,
+          "end_rss": 238292992,
+          "checked_frames": 5,
+          "project_bytes": 23126016
+        }
+      ]
+    },
+    {
+      "name": "04-pm",
+      "label": "after",
+      "round": 0,
+      "stages": [
+        {
+          "time_ms": 1114.76,
+          "peak_rss": 139386880,
+          "end_rss": 119132160,
+          "checked_frames": 5,
+          "project_bytes": 2920448
+        },
+        {
+          "time_ms": 1817.93,
+          "peak_rss": 165863424,
+          "end_rss": 151879680,
+          "checked_frames": 5,
+          "project_bytes": 7446528
+        },
+        {
+          "time_ms": 4150.51,
+          "peak_rss": 213266432,
+          "end_rss": 199299072,
+          "checked_frames": 6,
+          "project_bytes": 19542016
+        },
+        {
+          "time_ms": 3529.7,
+          "peak_rss": 238342144,
+          "end_rss": 231993344,
+          "checked_frames": 5,
+          "project_bytes": 24481792
+        }
+      ]
+    },
+    {
+      "name": "04-pm",
+      "label": "before",
+      "round": 0,
+      "stages": [
+        {
+          "time_ms": 1131.77,
+          "peak_rss": 138366976,
+          "end_rss": 118505472,
+          "checked_frames": 5,
+          "project_bytes": 3375104
+        },
+        {
+          "time_ms": 1896.14,
+          "peak_rss": 169451520,
+          "end_rss": 155492352,
+          "checked_frames": 5,
+          "project_bytes": 9162752
+        },
+        {
+          "time_ms": 4285.89,
+          "peak_rss": 225275904,
+          "end_rss": 210964480,
+          "checked_frames": 6,
+          "project_bytes": 22999040
+        },
+        {
+          "time_ms": 3804.27,
+          "peak_rss": 272093184,
+          "end_rss": 265633792,
+          "checked_frames": 5,
+          "project_bytes": 29761536
+        }
+      ]
+    },
+    {
+      "name": "08-pm",
+      "label": "before",
+      "round": 0,
+      "stages": [
+        {
+          "time_ms": 1851.22,
+          "peak_rss": 144961536,
+          "end_rss": 60059648,
+          "checked_frames": 5,
+          "project_bytes": 5390336
+        },
+        {
+          "time_ms": 2310.14,
+          "peak_rss": 183185408,
+          "end_rss": 84094976,
+          "checked_frames": 4,
+          "project_bytes": 11231232
+        },
+        {
+          "time_ms": 5055.73,
+          "peak_rss": 229900288,
+          "end_rss": 217145344,
+          "checked_frames": 5,
+          "project_bytes": 26918912
+        },
+        {
+          "time_ms": 7321.12,
+          "peak_rss": 312721408,
+          "end_rss": 180170752,
+          "checked_frames": 5,
+          "project_bytes": 46960640
+        }
+      ]
+    },
+    {
+      "name": "08-pm",
+      "label": "after",
+      "round": 0,
+      "stages": [
+        {
+          "time_ms": 1809.59,
+          "peak_rss": 145539072,
+          "end_rss": 60436480,
+          "checked_frames": 5,
+          "project_bytes": 4620288
+        },
+        {
+          "time_ms": 2199.14,
+          "peak_rss": 177754112,
+          "end_rss": 77770752,
+          "checked_frames": 4,
+          "project_bytes": 9523200
+        },
+        {
+          "time_ms": 4865.09,
+          "peak_rss": 217088000,
+          "end_rss": 204238848,
+          "checked_frames": 5,
+          "project_bytes": 22593536
+        },
+        {
+          "time_ms": 6869.59,
+          "peak_rss": 279945216,
+          "end_rss": 147439616,
+          "checked_frames": 5,
+          "project_bytes": 38830080
+        }
+      ]
+    },
+    {
+      "name": "03-pm",
+      "label": "after",
+      "round": 1,
+      "stages": [
+        {
+          "time_ms": 1796.53,
+          "peak_rss": 143470592,
+          "end_rss": 61825024,
+          "checked_frames": 4,
+          "project_bytes": 6955008
+        },
+        {
+          "time_ms": 2473.71,
+          "peak_rss": 177893376,
+          "end_rss": 157073408,
+          "checked_frames": 5,
+          "project_bytes": 13012992
+        },
+        {
+          "time_ms": 3662.36,
+          "peak_rss": 230948864,
+          "end_rss": 217104384,
+          "checked_frames": 5,
+          "project_bytes": 21372928
+        },
+        {
+          "time_ms": 2634.79,
+          "peak_rss": 245780480,
+          "end_rss": 238546944,
+          "checked_frames": 5,
+          "project_bytes": 23146496
+        }
+      ]
+    },
+    {
+      "name": "03-pm",
+      "label": "before",
+      "round": 1,
+      "stages": [
+        {
+          "time_ms": 1834.64,
+          "peak_rss": 143671296,
+          "end_rss": 61964288,
+          "checked_frames": 4,
+          "project_bytes": 7843840
+        },
+        {
+          "time_ms": 2546.8,
+          "peak_rss": 193376256,
+          "end_rss": 173625344,
+          "checked_frames": 5,
+          "project_bytes": 14856192
+        },
+        {
+          "time_ms": 3842.35,
+          "peak_rss": 257282048,
+          "end_rss": 250580992,
+          "checked_frames": 5,
+          "project_bytes": 23949312
+        },
+        {
+          "time_ms": 2722.09,
+          "peak_rss": 281341952,
+          "end_rss": 276475904,
+          "checked_frames": 5,
+          "project_bytes": 25735168
+        }
+      ]
+    },
+    {
+      "name": "04-pm",
+      "label": "before",
+      "round": 1,
+      "stages": [
+        {
+          "time_ms": 1127.56,
+          "peak_rss": 138969088,
+          "end_rss": 119889920,
+          "checked_frames": 5,
+          "project_bytes": 3371008
+        },
+        {
+          "time_ms": 1906.74,
+          "peak_rss": 170221568,
+          "end_rss": 156078080,
+          "checked_frames": 5,
+          "project_bytes": 9154560
+        },
+        {
+          "time_ms": 4397.09,
+          "peak_rss": 225341440,
+          "end_rss": 218324992,
+          "checked_frames": 6,
+          "project_bytes": 23019520
+        },
+        {
+          "time_ms": 3783.44,
+          "peak_rss": 271478784,
+          "end_rss": 266612736,
+          "checked_frames": 5,
+          "project_bytes": 29777920
+        }
+      ]
+    },
+    {
+      "name": "04-pm",
+      "label": "after",
+      "round": 1,
+      "stages": [
+        {
+          "time_ms": 1110.08,
+          "peak_rss": 138948608,
+          "end_rss": 120172544,
+          "checked_frames": 5,
+          "project_bytes": 2924544
+        },
+        {
+          "time_ms": 1852.37,
+          "peak_rss": 165781504,
+          "end_rss": 153059328,
+          "checked_frames": 5,
+          "project_bytes": 7442432
+        },
+        {
+          "time_ms": 4188.78,
+          "peak_rss": 212873216,
+          "end_rss": 199368704,
+          "checked_frames": 6,
+          "project_bytes": 19554304
+        },
+        {
+          "time_ms": 3581.9,
+          "peak_rss": 237285376,
+          "end_rss": 230400000,
+          "checked_frames": 5,
+          "project_bytes": 24457216
+        }
+      ]
+    },
+    {
+      "name": "08-pm",
+      "label": "after",
+      "round": 1,
+      "stages": [
+        {
+          "time_ms": 1814.9,
+          "peak_rss": 145719296,
+          "end_rss": 60231680,
+          "checked_frames": 5,
+          "project_bytes": 4612096
+        },
+        {
+          "time_ms": 2223.44,
+          "peak_rss": 177872896,
+          "end_rss": 77615104,
+          "checked_frames": 4,
+          "project_bytes": 9551872
+        },
+        {
+          "time_ms": 4832.54,
+          "peak_rss": 216539136,
+          "end_rss": 204066816,
+          "checked_frames": 5,
+          "project_bytes": 22573056
+        },
+        {
+          "time_ms": 6880.4,
+          "peak_rss": 281411584,
+          "end_rss": 149676032,
+          "checked_frames": 5,
+          "project_bytes": 38899712
+        }
+      ]
+    },
+    {
+      "name": "08-pm",
+      "label": "before",
+      "round": 1,
+      "stages": [
+        {
+          "time_ms": 1852.76,
+          "peak_rss": 145760256,
+          "end_rss": 60006400,
+          "checked_frames": 5,
+          "project_bytes": 5390336
+        },
+        {
+          "time_ms": 2311.86,
+          "peak_rss": 183791616,
+          "end_rss": 84217856,
+          "checked_frames": 4,
+          "project_bytes": 11239424
+        },
+        {
+          "time_ms": 5102.46,
+          "peak_rss": 229572608,
+          "end_rss": 215977984,
+          "checked_frames": 5,
+          "project_bytes": 26906624
+        },
+        {
+          "time_ms": 7369.84,
+          "peak_rss": 313229312,
+          "end_rss": 180899840,
+          "checked_frames": 5,
+          "project_bytes": 46948352
+        }
+      ]
+    },
+    {
+      "name": "03-pm",
+      "label": "before",
+      "round": 2,
+      "stages": [
+        {
+          "time_ms": 1824.19,
+          "peak_rss": 143601664,
+          "end_rss": 62472192,
+          "checked_frames": 4,
+          "project_bytes": 7843840
+        },
+        {
+          "time_ms": 2562.14,
+          "peak_rss": 194179072,
+          "end_rss": 174989312,
+          "checked_frames": 5,
+          "project_bytes": 14884864
+        },
+        {
+          "time_ms": 3774.35,
+          "peak_rss": 256368640,
+          "end_rss": 250982400,
+          "checked_frames": 5,
+          "project_bytes": 23941120
+        },
+        {
+          "time_ms": 2758.12,
+          "peak_rss": 282869760,
+          "end_rss": 275927040,
+          "checked_frames": 5,
+          "project_bytes": 25722880
+        }
+      ]
+    },
+    {
+      "name": "03-pm",
+      "label": "after",
+      "round": 2,
+      "stages": [
+        {
+          "time_ms": 1842.82,
+          "peak_rss": 143896576,
+          "end_rss": 62414848,
+          "checked_frames": 4,
+          "project_bytes": 6946816
+        },
+        {
+          "time_ms": 2491.29,
+          "peak_rss": 178442240,
+          "end_rss": 157429760,
+          "checked_frames": 5,
+          "project_bytes": 13029376
+        },
+        {
+          "time_ms": 3692.21,
+          "peak_rss": 231145472,
+          "end_rss": 223629312,
+          "checked_frames": 5,
+          "project_bytes": 21368832
+        },
+        {
+          "time_ms": 2653.53,
+          "peak_rss": 244359168,
+          "end_rss": 237666304,
+          "checked_frames": 5,
+          "project_bytes": 23138304
+        }
+      ]
+    },
+    {
+      "name": "04-pm",
+      "label": "after",
+      "round": 2,
+      "stages": [
+        {
+          "time_ms": 1105.14,
+          "peak_rss": 138301440,
+          "end_rss": 119476224,
+          "checked_frames": 5,
+          "project_bytes": 2932736
+        },
+        {
+          "time_ms": 1878.39,
+          "peak_rss": 165564416,
+          "end_rss": 151666688,
+          "checked_frames": 5,
+          "project_bytes": 7434240
+        },
+        {
+          "time_ms": 4147.64,
+          "peak_rss": 213008384,
+          "end_rss": 199290880,
+          "checked_frames": 6,
+          "project_bytes": 19542016
+        },
+        {
+          "time_ms": 3643.19,
+          "peak_rss": 238141440,
+          "end_rss": 231952384,
+          "checked_frames": 5,
+          "project_bytes": 24477696
+        }
+      ]
+    },
+    {
+      "name": "04-pm",
+      "label": "before",
+      "round": 2,
+      "stages": [
+        {
+          "time_ms": 1132.97,
+          "peak_rss": 138604544,
+          "end_rss": 118599680,
+          "checked_frames": 5,
+          "project_bytes": 3362816
+        },
+        {
+          "time_ms": 1943.29,
+          "peak_rss": 170115072,
+          "end_rss": 156340224,
+          "checked_frames": 5,
+          "project_bytes": 9158656
+        },
+        {
+          "time_ms": 4416.66,
+          "peak_rss": 224673792,
+          "end_rss": 210915328,
+          "checked_frames": 6,
+          "project_bytes": 22990848
+        },
+        {
+          "time_ms": 3869.8,
+          "peak_rss": 271011840,
+          "end_rss": 265625600,
+          "checked_frames": 5,
+          "project_bytes": 29786112
+        }
+      ]
+    },
+    {
+      "name": "08-pm",
+      "label": "before",
+      "round": 2,
+      "stages": [
+        {
+          "time_ms": 1891.91,
+          "peak_rss": 145309696,
+          "end_rss": 59723776,
+          "checked_frames": 5,
+          "project_bytes": 5386240
+        },
+        {
+          "time_ms": 2296.9,
+          "peak_rss": 183779328,
+          "end_rss": 84385792,
+          "checked_frames": 4,
+          "project_bytes": 11227136
+        },
+        {
+          "time_ms": 5219.68,
+          "peak_rss": 229715968,
+          "end_rss": 216522752,
+          "checked_frames": 5,
+          "project_bytes": 26865664
+        },
+        {
+          "time_ms": 7284.37,
+          "peak_rss": 312012800,
+          "end_rss": 179671040,
+          "checked_frames": 5,
+          "project_bytes": 46940160
+        }
+      ]
+    },
+    {
+      "name": "08-pm",
+      "label": "after",
+      "round": 2,
+      "stages": [
+        {
+          "time_ms": 1856.45,
+          "peak_rss": 145973248,
+          "end_rss": 61571072,
+          "checked_frames": 5,
+          "project_bytes": 4620288
+        },
+        {
+          "time_ms": 2179.78,
+          "peak_rss": 177553408,
+          "end_rss": 78704640,
+          "checked_frames": 4,
+          "project_bytes": 9527296
+        },
+        {
+          "time_ms": 4835.15,
+          "peak_rss": 216293376,
+          "end_rss": 203329536,
+          "checked_frames": 5,
+          "project_bytes": 22585344
+        },
+        {
+          "time_ms": 6850.06,
+          "peak_rss": 278700032,
+          "end_rss": 147636224,
+          "checked_frames": 5,
+          "project_bytes": 38907904
+        }
+      ]
+    }
+  ],
+  "older_readers": {
+    "0.16.3": [
+      {
+        "name": "03-pm",
+        "compared": 62946,
+        "revisions": 19,
+        "frames": [
+          "556675c68a99458b5c81a416731821ba25d1e753d1082811760dda7fddb2b680",
+          "80203e51059ebdbbfb4059409f9c858511bf3e0590938b2be9954d834d7861e2"
+        ]
+      },
+      {
+        "name": "04-pm",
+        "compared": 54121,
+        "revisions": 19,
+        "frames": [
+          "dd7a90dcb4357b2120889d16815aa083dd4b3e6f5b7cadeeed800c08f802090e",
+          "289fcaa79cdd5ebe2c5d76a4078edb0f31ecefd9918708978676ab669e2fc3a1"
+        ]
+      },
+      {
+        "name": "08-pm",
+        "compared": 82372,
+        "revisions": 20,
+        "frames": [
+          "1dd6c3bef2378bdf368c0c7a24032c7cc0bdc30338cf6b613b54f800f90eba55",
+          "4faa4294a1d98ae5334abf14b291857d1410995fc3b6a07fd0b790560e0156aa"
+        ]
+      },
+      {
+        "name": "dusk-bend",
+        "compared": 47630,
+        "revisions": 27,
+        "frames": [
+          "1546fa542d39d9a66288926a43791de0e4395d7344b8b9e7f403546b52b3d03a",
+          "156f9a326658330b76b7a654b734bee93cc7ed8601a2634e0ba914e03f48b5bb"
+        ]
+      },
+      {
+        "name": "moss-ruins",
+        "compared": 48126,
+        "revisions": 9,
+        "frames": [
+          "482b525d6e9715152be944ae4f248a68181dd417ad2650de38638dcabc78e820",
+          "3e8e9cd2620f7dceb4d7f467e40ddb0f32a273cd807c74d39b7f222a95fc962d"
+        ]
+      },
+      {
+        "name": "spring-lake",
+        "compared": 80305,
+        "revisions": 20,
+        "frames": [
+          "6b821ae19af01e37dc6990c7ef81cfd6ab4f88c633bec13b1e9e4de18bbd3619",
+          "529a6f45ca69803d669b949fce2a55687a50850612ab3ae49464111bf39175fc"
+        ]
+      }
+    ],
+    "0.18.0": [
+      {
+        "name": "03-pm",
+        "compared": 62946,
+        "revisions": 19,
+        "frames": [
+          "556675c68a99458b5c81a416731821ba25d1e753d1082811760dda7fddb2b680",
+          "80203e51059ebdbbfb4059409f9c858511bf3e0590938b2be9954d834d7861e2"
+        ]
+      },
+      {
+        "name": "04-pm",
+        "compared": 54121,
+        "revisions": 19,
+        "frames": [
+          "dd7a90dcb4357b2120889d16815aa083dd4b3e6f5b7cadeeed800c08f802090e",
+          "289fcaa79cdd5ebe2c5d76a4078edb0f31ecefd9918708978676ab669e2fc3a1"
+        ]
+      },
+      {
+        "name": "08-pm",
+        "compared": 82372,
+        "revisions": 20,
+        "frames": [
+          "1dd6c3bef2378bdf368c0c7a24032c7cc0bdc30338cf6b613b54f800f90eba55",
+          "4faa4294a1d98ae5334abf14b291857d1410995fc3b6a07fd0b790560e0156aa"
+        ]
+      },
+      {
+        "name": "dusk-bend",
+        "compared": 47630,
+        "revisions": 27,
+        "frames": [
+          "1546fa542d39d9a66288926a43791de0e4395d7344b8b9e7f403546b52b3d03a",
+          "156f9a326658330b76b7a654b734bee93cc7ed8601a2634e0ba914e03f48b5bb"
+        ]
+      },
+      {
+        "name": "moss-ruins",
+        "compared": 48126,
+        "revisions": 9,
+        "frames": [
+          "482b525d6e9715152be944ae4f248a68181dd417ad2650de38638dcabc78e820",
+          "3e8e9cd2620f7dceb4d7f467e40ddb0f32a273cd807c74d39b7f222a95fc962d"
+        ]
+      },
+      {
+        "name": "spring-lake",
+        "compared": 80305,
+        "revisions": 20,
+        "frames": [
+          "6b821ae19af01e37dc6990c7ef81cfd6ab4f88c633bec13b1e9e4de18bbd3619",
+          "529a6f45ca69803d669b949fce2a55687a50850612ab3ae49464111bf39175fc"
+        ]
+      }
+    ]
+  }
+}

@@ -1,5 +1,7 @@
 # PhotoMind 同机测速
 
+2026-12-21 新增[工程体积、绘画内存和 Agent 接手成本](PROJECT_IO.md)与[桌面窗口和工程目录](WINDOW_PERFORMANCE.md)两组专项测试。
+
 2026-12-19 · Windows x64，32 个逻辑处理器，CPython 3.12.14，`RAYON_NUM_THREADS=8`。除特别标注外，时间为毫秒，数字是各项独立采样的中位数。前几轮的[原始样本与像素校验值](performance.json)单独归档。
 
 ## 独立插件和无头模式

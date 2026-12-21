@@ -1179,7 +1179,10 @@ class Canvas(Drawing):
         )
         return {**result, "output": str(path)} if automatic else result
 
-    def summary(self):
+    def summary(self, *, brief=False):
+        """A brief summary keeps layer IDs and overrides, omitting counts and default flags."""
+        if brief:
+            return self._state.brief(self.version)
         return {
             "size": self.size,
             "ppi": self.ppi,

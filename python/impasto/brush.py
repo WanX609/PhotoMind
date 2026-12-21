@@ -39,28 +39,28 @@ class Brush:
 
     shape: str = "round"
     mode: str = "normal"
-    flow: float = 1
-    opacity: float = 1
-    hardness: float = 1
+    flow: float = 1.0
+    opacity: float = 1.0
+    hardness: float = 1.0
     spacing: float = 0.12
-    aspect: float = 1
-    angle: float = 0
+    aspect: float = 1.0
+    angle: float = 0.0
     follow: bool = False
-    pressure_size: float = 1
-    pressure_flow: float = 0
-    pressure_gamma: float = 1
-    velocity: float = 0
-    tilt: float = 0
-    taper: float = 0
-    scatter: float = 0
-    jitter: float = 0
-    grain: float = 0
+    pressure_size: float = 1.0
+    pressure_flow: float = 0.0
+    pressure_gamma: float = 1.0
+    velocity: float = 0.0
+    tilt: float = 0.0
+    taper: float = 0.0
+    scatter: float = 0.0
+    jitter: float = 0.0
+    grain: float = 0.0
     bristles: int = 32
     tips: int = 1
-    wet: float = 0
+    wet: float = 0.0
     pickup: float = 0.3
-    depletion: float = 0
-    variation: float = 0
+    depletion: float = 0.0
+    variation: float = 0.0
     secondary: tuple[int, int, int] | str | None = None
     tip_width: int = 0
     tip_height: int = 0
@@ -68,10 +68,10 @@ class Brush:
     texture_width: int = 0
     texture_height: int = 0
     texture: bytes = field(default=b"", repr=False)
-    pigment: float = 0
-    pooling: float = 0
-    relief: float = 0
-    wicking: float = 0
+    pigment: float = 0.0
+    pooling: float = 0.0
+    relief: float = 0.0
+    wicking: float = 0.0
 
     _ranges: ClassVar[dict] = {
         "spacing": (0.01, 8),
@@ -182,12 +182,28 @@ class Brush:
         return _settings(_values(self))
 
     def pack(self) -> bytes:
+        # Standalone files and request fingerprints retain their original bytes.
+        return self._encode(_settings_map(_values(self)))
+
+    def _pack_project(self) -> bytes:
+        # All v1 readers fill omitted settings from the Brush constructor.
+        # Keep signed zero too: request IDs depend on exact portable brush bytes.
+        return self._encode(
+            {
+                key: value
+                for key, value, default in zip(_SCALARS, _values(self), _DEFAULTS, strict=True)
+                if value != default
+                or (value is not default and value == 0 and math.copysign(1, value) < 0)
+            }
+        )
+
+    def _encode(self, settings) -> bytes:
         return json.dumps(
             {
                 "version": 3
                 if self.relief or self.wicking
                 else (2 if self.texture or self.secondary is not None else 1),
-                "settings": _settings_map(_values(self)),
+                "settings": settings,
                 "tip": base64.b64encode(self.tip).decode("ascii"),
                 **(
                     {"texture": base64.b64encode(self.texture).decode("ascii")}
@@ -201,14 +217,20 @@ class Brush:
 
     @classmethod
     def unpack(cls, data: bytes) -> Brush:
-        obj = json.loads(data)
+        return cls._from_record(json.loads(data))
+
+    @classmethod
+    def _from_record(cls, obj, masks=None) -> Brush:
         if obj["version"] not in (1, 2, 3):
             raise ValueError("unsupported brush version")
-        return cls(
-            **obj["settings"],
-            tip=base64.b64decode(obj["tip"], validate=True),
-            texture=base64.b64decode(obj.get("texture", ""), validate=True),
-        )
+        tip = base64.b64decode(obj["tip"], validate=True)
+        texture = base64.b64decode(obj.get("texture", ""), validate=True)
+        if masks is not None:
+            if tip:
+                tip = masks.setdefault(tip, tip)
+            if texture:
+                texture = masks.setdefault(texture, texture)
+        return cls(**obj["settings"], tip=tip, texture=texture)
 
     def save(self, path):
         Path(path).write_bytes(self.pack())
@@ -228,6 +250,19 @@ _LIMITS = tuple(
     for key in _SCALARS
     if key not in ("shape", "mode", "follow", "secondary")
 )
+# These defaults are part of the v1 file format. Change presets independently.
+_DEFAULTS = _values(Brush())
+
+
+class _BrushReader:
+    """Share immutable samples and common float values during a single project read."""
+
+    def __init__(self):
+        self.masks = {}
+        self.decode = json.JSONDecoder(parse_float=lru_cache(maxsize=128)(float)).decode
+
+    def __call__(self, data):
+        return Brush._from_record(self.decode(data.decode("utf-8")), self.masks)
 
 
 def _settings_map(values):

@@ -89,6 +89,9 @@ def parser():
         "info", "show revision, layer IDs, counts and tag IDs (use --tags for full lists)"
     )
     info.add_argument(
+        "--brief", action="store_true", help="revision and layer outline without loading strokes"
+    )
+    info.add_argument(
         "--brushes", action="store_true", help="top six brush settings in this revision"
     )
     info.add_argument("--tags", action="store_true", help="include all referenced operation IDs")

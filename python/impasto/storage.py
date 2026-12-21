@@ -12,13 +12,13 @@ import sqlite3
 import struct
 import sys
 import zlib
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import fields
 from hashlib import sha256
 from pathlib import Path
 
 from ._native import ENGINE_VERSION, Surface
-from .brush import MODES, Brush
+from .brush import MODES, Brush, _BrushReader
 from .document import ConflictError, check_ppi
 from .model import HEADER, POINT, STAMP, Block, Layer, Op, Page, Revision, State, uid
 
@@ -126,7 +126,7 @@ class _Writer:
         raw = bytearray()
         entries = []
         for op in page.ops:
-            brush = self.ref("brush", op.brush, Brush.pack)
+            brush = self.ref("brush", op.brush, Brush._pack_project)
             asset = self.asset(op.data) if op.kind == "raster" else None
             n = 0 if asset else len(op.data)
             entries.append(
@@ -215,6 +215,7 @@ class _Reader:
         self.size = self.original = size
         self.extents = set()
         self.frames = {}
+        self.brush = _BrushReader()
         self.cache = {}
         self.check = resident.check if resident else None
         self.prior = resident.objects if resident else {}
@@ -284,7 +285,7 @@ class _Reader:
 
     def _dependencies(self, page):
         for kind, key in page.resources:
-            self.get(kind, key, Brush.unpack if kind == "brush" else bytes)
+            self.get(kind, key, self.brush if kind == "brush" else bytes)
 
     def asset(self, key, expected):
         if key is None:
@@ -319,7 +320,7 @@ class _Reader:
                     self.extents.add(frame[2:])
                 frame = self.frames.setdefault(frame, frame)
             if bkey != previous:
-                brush = self.get("brush", bkey, Brush.unpack) if bkey else None
+                brush = self.get("brush", bkey, self.brush) if bkey else None
                 previous = bkey
             args = _freeze(args)
             if not isinstance(n, int) or n < 0 or start + n > len(data):
@@ -367,9 +368,14 @@ class _Reader:
         )
 
     def layer(self, data):
+        layer, blocks, mask = self.layer_header(data)
+        layer.blocks = [self.get("block", key, self.block) for key in blocks]
+        layer.mask = self.mask(mask)
+        return layer
+
+    @staticmethod
+    def layer_header(data):
         node = json.loads(data)
-        node["blocks"] = [self.get("block", key, self.block) for key in node["blocks"]]
-        node["mask"] = self.mask(node["mask"])
         if node["mode"] not in MODES or not 0 <= node["opacity"] <= 1:
             raise ValueError("invalid layer metadata")
         if node.get("adjustment") is not None:
@@ -385,7 +391,9 @@ class _Reader:
             ):
                 raise ValueError("invalid adjustment layer")
             node["adjustment"] = (kind, amount)
-        return Layer(**node)
+        blocks = node.pop("blocks")
+        mask = node.pop("mask")
+        return Layer(**node), blocks, mask
 
     def state(self, key):
         roots, layers, active, tags, *extent = json.loads(_read_blob(self.db, key, "state"))
@@ -422,6 +430,20 @@ class _Reader:
         ):
             raise ValueError("incomplete layer graph")
         return State(roots, nodes, active, {k: tuple(v) for k, v in tags.items()}, self.size, ppi)
+
+
+class _OutlineReader(_Reader):
+    """Read only the current layer tree. Never publish partial layers to a document or cache."""
+
+    def __init__(self, db, size):
+        super().__init__(db, size)
+        self.masked = set()
+
+    def layer(self, data):
+        layer, _, mask = self.layer_header(data)
+        if mask is not None:
+            self.masked.add(layer.id)
+        return layer
 
 
 def _metadata(db):
@@ -642,14 +664,48 @@ def read_continuation(doc, source: Path, target: Path, **options):
     return candidate
 
 
-def load(cls, path, *, reuse=None, resident=None, **kwargs):
-    path = path.resolve(strict=True)
+@contextmanager
+def _snapshot(path):
     # Opening read/write permits SQLite recovery of a hot rollback journal after a crash.
     with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
         token, m = _metadata(db)
+        yield db, token, m
+
+
+def _revision(key, data, digest):
+    if _hash("revision", data) != digest:
+        raise ValueError("history checksum mismatch")
+    record = json.loads(data)
+    if len(record) != 8 or record[0] != key:
+        raise ValueError("broken history link")
+    return record
+
+
+def brief(path, *, tags=False):
+    """Read a verified outline in one transaction. Editing still requires a full load."""
+    with _snapshot(path.resolve(strict=True)) as (db, _, m):
+        head = m["head"]
+        row = db.execute("SELECT record,digest FROM revisions WHERE id=?", (head,)).fetchone()
+        if row is None:
+            raise ValueError("incomplete history")
+        root = _revision(head, *row)[4]
+        size = m["width"], m["height"]
+        reader = _OutlineReader(db, tuple(m.get("original_size", size)))
+        state = reader.state(root)
+        if state.size != size:
+            raise ValueError("inconsistent canvas size")
+        result = state.brief(head, masked=reader.masked)
+        if tags:
+            result["tags"] = state.tags
+        return result
+
+
+def load(cls, path, *, reuse=None, resident=None, **kwargs):
+    path = path.resolve(strict=True)
+    with _snapshot(path) as (db, token, m):
         doc = cls(m["width"], m["height"], tile_size=m["tile"], **kwargs)
         if resident is not None:
             resident.bind((path, m["doc"], doc._renderer.size))
@@ -666,10 +722,10 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
         for key, data, digest in db.execute(
             "SELECT id,record,digest FROM revisions ORDER BY rowid"
         ):
-            if _hash("revision", data) != digest:
-                raise ValueError("history checksum mismatch")
-            ident, parent, label, stamp, root, origin, request, request_hash = json.loads(data)
-            if key != ident or (parent is not None and parent not in doc._history):
+            _, parent, label, stamp, root, origin, request, request_hash = _revision(
+                key, data, digest
+            )
+            if parent is not None and parent not in doc._history:
                 raise ValueError("broken history link")
             state = reader.state(root)
             runs = ()

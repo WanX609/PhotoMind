@@ -83,6 +83,9 @@ async def session_round_trip(folder: Path):
         )
         initial = init["revision"]
         assert (await call("info", project=project))["revision"] == initial
+        outline = await call("info", project=project, brief=True)
+        assert outline["revision"] == initial
+        assert outline["layers"] == [{"id": init["active"], "name": "Paint"}]
         meta, preview = await call("preview", project=project, box=[20, 10, 100, 50], size=40)
         assert preview.size == (40, 20) and preview.getpixel((10, 5)) == (0, 0, 128, 255)
         frame = meta["frame"]

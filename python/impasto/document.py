@@ -607,33 +607,7 @@ class Document:
 
     def layers(self):
         """Compact bottom-to-top tree, including hidden nodes and persistent IDs."""
-        # A recursive closure would keep the entire canvas and its tile cache
-        # in a reference cycle after an agent has finished inspecting the tree.
-        result = []
-        pending = [(None, k) for k in reversed(self._state.roots)]
-        while pending:
-            parent, k = pending.pop()
-            n = self._node(k)
-            result.append(
-                {
-                    "id": k,
-                    "parent": parent,
-                    "name": n.name,
-                    "group": n.children is not None,
-                    **({"adjustment": n.adjustment} if n.adjustment else {}),
-                    "visible": n.visible,
-                    "locked": n.locked,
-                    "mode": n.mode,
-                    "opacity": n.opacity,
-                    "clip": n.clip,
-                    "mask": n.mask is not None,
-                    "alpha_lock": n.alpha_lock,
-                    "count": n.count,
-                }
-            )
-            if n.children:
-                pending.extend((k, child) for child in reversed(n.children))
-        return result
+        return self._state.layer_rows()
 
     def _check_refs(self, removed):
         refs = [key for key, ids in self._state.tags.items() if removed.intersection(ids)]

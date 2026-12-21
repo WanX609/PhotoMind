@@ -144,10 +144,14 @@ def build(root, *, full=False):
 
     @expose(annotations=read)
     def info(
-        project: str, tags: bool = False, recent: int = 0, brushes: bool = False
+        project: str,
+        tags: bool = False,
+        recent: int = 0,
+        brushes: bool = False,
+        brief: bool = False,
     ) -> dict[str, Any]:
-        """Revision, size, layers. tags for IDs, recent for 0..32 revisions, brushes for top six used here."""
-        return files.info(project, tags=tags, recent=recent, brushes=brushes)
+        """brief: fast revision + layer outline. tags: IDs. recent: 0..32 revisions. brushes: top six."""
+        return files.info(project, tags=tags, recent=recent, brushes=brushes, brief=brief)
 
     @expose(annotations=read, structured_output=False)
     def preview(
