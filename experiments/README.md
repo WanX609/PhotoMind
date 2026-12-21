@@ -12,6 +12,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|月亮值夜班|[创作记录](reports/MOONKIT.md)|[32×32 成稿](finals/moonkit/moonkit.png)|[16 倍预览](evidence/moonkit/preview.png)|
 |末地极光群岛|[创作记录](reports/AURORA_ISLES.md)|[成稿](finals/aurora-isles/末地极光群岛.png)|[过程与核验](evidence/aurora-isles/)|
 |雾中旧海港|[创作记录](reports/FOG_QUAY.md)|[成稿](finals/fog-quay/雾中旧海港.png)|[过程与核验](evidence/fog-quay/)|
 |烬海断环|[创作记录](reports/ASH_RING.md)|[成稿](finals/ash-ring/烬海断环.png)|[过程与核验](evidence/ash-ring/)|
