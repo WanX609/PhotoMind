@@ -1,6 +1,6 @@
 # PhotoMind user manual
 
-[Home](../README.en.md) · [中文手册](MANUAL.md) · [Command examples](examples/) · [Research](../research/ROADMAP.md)
+[Home](../README.md) · [中文手册](MANUAL.md) · [Command examples](examples/) · [Research](../research/ROADMAP.md)
 
 For Windows 0.19.0, Mac Preview 3 and the Impasto 0.9.1 engine. Windows controls are shown in English.
 

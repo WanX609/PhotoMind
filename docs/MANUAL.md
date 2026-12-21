@@ -1,6 +1,6 @@
 # PhotoMind 使用手册
 
-[首页](../README.md) · [English manual](MANUAL.en.md) · [命令行](CLI.md) · [全部桌面操作](../desktop/README.md) · [SDK](SDK.md)
+[首页](../README.zh-CN.md) · [English manual](MANUAL.en.md) · [命令行](CLI.md) · [全部桌面操作](../desktop/README.md) · [SDK](SDK.md)
 
 适用于 Windows 0.19.0、[Mac 预览版 3](#mac-预览版) 和 Impasto 引擎 0.9.1。
 

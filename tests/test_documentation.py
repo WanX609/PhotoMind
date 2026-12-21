@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize(
-    "relative", ["README.md", "docs/START.md", "docs/SDK.md", "docs/EXPORT.md"]
+    "relative", ["README.md", "README.zh-CN.md", "docs/START.md", "docs/SDK.md", "docs/EXPORT.md"]
 )
 def test_python_fences(relative, tmp_path, monkeypatch):
     blocks = re.findall(r"```python\n(.*?)```", (ROOT / relative).read_text("utf-8"), re.DOTALL)
@@ -29,7 +29,7 @@ def test_python_fences(relative, tmp_path, monkeypatch):
         script = tmp_path / f"example-{i}.py"
         script.write_text(block, encoding="utf-8")
         runpy.run_path(str(script))
-    if relative == "README.md":
+    if relative.startswith("README."):
         edited = Canvas.open("retouched.photomind")
         original = Canvas.open("gallery/summer.impasto")
         assert edited.version != original.version
