@@ -35,6 +35,12 @@ def tint_transform(target, amount):
             + source[3:]
         )
 
+    return map_colors(tint)
+
+
+def map_colors(tint):
+    """Transform the editable palette, including secondary paint and gradient stops."""
+
     def change(op):
         if op.kind == "polygon":
             return replace(op, args=(op.args[0], tint(op.args[1])))

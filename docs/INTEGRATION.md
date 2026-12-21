@@ -70,6 +70,8 @@ Python 用 `c.save("art.photomind", feedback="changes", since=v).save("pair.png"
 
 MCP 的 `create`、`preview`、`apply` 都可以用 `actions={"from_layers":"edited.psd"}`。用 `preview` 检查当前版本，再把返回的 `trial` 交给 `apply`，即可接收刚看到的改稿。图层限制、色彩选择和示例见[分层交换说明](LAYERED_EDITING.md)。
 
+有同构图的照片或核色图时，查询 `photomind reference match_colors`。在 `preview` 传 `actions={"match_colors":"reference.jpg","amount":0.8}`，可选 `layer` 限定调整哪一层。返回 `trial` 时才有可采用的结果。用原 `base` 和 `actions={"accept":"试画编号"}` 调用 `apply`。纯命令行或换会话时，用 [stage-edit 保留候选](COLOR_MATCH.md#save-a-candidate-for-another-session)，也适用于 `from_layers`。
+
 ## 边改边看
 
 无界面批处理可在启动进程前设置 `IMPASTO_LIVE=0`。CLI、Python 与 MCP 仍能建稿、试画、比较版本和交付，无需桌面程序或协作插件。只在需要给人观看时打开实时连接。

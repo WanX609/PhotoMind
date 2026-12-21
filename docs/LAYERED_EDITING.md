@@ -20,6 +20,8 @@ Use **Open** to start a new project from an artist's file. Save it as a new nati
 
 To keep your original strokes, open the native master first. Choose **Receive changes…** in the Windows application menu or Mac toolbar, then pick the returned PSD or ORA. Check the preview, particularly replaced or missing layers. On Windows drag the divider to compare before and after. Cancel to leave the master alone. **Apply changes** accepts one reviewed revision. Save on Windows. Mac saves the revision on acceptance. If either file changes during review, reopen the current version and review it again.
 
+For a file that already looks different immediately after export, check its embedded profile and the editor’s blend settings first. If the painting itself has a color cast relative to a photo, try [matching the editable paint to a reference](COLOR_MATCH.md) in a separate revision.
+
 ## Commands
 
 ```sh

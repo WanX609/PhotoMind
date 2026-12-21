@@ -820,10 +820,10 @@ class OpenJob:
         return session, result | {"name": path.stem}
 
 
-class LayerReview:
+class FileReview:
     """One detached trial on the existing loader. Never give a file path to the page."""
 
-    def __init__(self, studio, key, session, path, blend):
+    def __init__(self, studio, key, session, path, blend, reference):
         self.key = key
         self.source = path
         self.stamp = _fingerprint(path)
@@ -831,7 +831,7 @@ class LayerReview:
         self.stop = Event()
         self.percent = 0
         self.future = studio.loader.submit(
-            self._run, session.doc.draft(), session.thumbs.copy(), blend
+            self._run, session.doc.draft(), session.thumbs.copy(), blend, reference
         )
 
     def cancel(self):
@@ -846,27 +846,37 @@ class LayerReview:
         self._check()
         self.percent = 10 + 70 * done // total
 
-    def _run(self, draft, previous, blend):
+    def _layers(self, draft, blend):
         from impasto.layered import prepare, summary
 
+        proposal = prepare(
+            draft,
+            self.source,
+            base=self.base,
+            blend=blend,
+            limit=PIXELS,
+            progress=self._progress,
+            compose=True,
+        )
+        if proposal.report["changed"]:
+            proposal.apply(draft)
+        return summary(proposal.report)
+
+    def _run(self, draft, previous, blend, reference):
         draft._owner = get_ident()
         draft._renderer.check = self._check
         try:
             self._check()
-            proposal = prepare(
-                draft,
-                self.source,
-                base=self.base,
-                blend=blend,
-                limit=PIXELS,
-                progress=self._progress,
-                compose=True,
+            report = (
+                draft.match_colors(self.source, base=self.base)
+                if reference
+                else self._layers(draft, blend)
             )
-            result = {"report": summary(proposal.report), "file": self.source.name}
+            result = {"report": report, "file": self.source.name}
             thumbs = {}
-            if proposal.report["changed"]:
+            if report["changed"]:
                 self.percent = 80
-                proposal.apply(draft)
+                self._check()
                 preview = Session(draft)
                 preview.thumbs = previous
                 data = preview.display()
@@ -1301,8 +1311,13 @@ class Studio:
                 raise ValueError("请先采用或取消试画")
             if self._fresh(s)["changed"]:
                 raise ConflictError("打开时工程有更新，请重新打开最新版本。")
-            self.receiving = LayerReview(
-                self, key, s, Path(path).resolve(), body.get("blend", "project")
+            self.receiving = FileReview(
+                self,
+                key,
+                s,
+                Path(path).resolve(),
+                body.get("blend", "project"),
+                body.get("reference") is True,
             )
             return {"working": True}
         if cmd in ("agentInfo", "agentDraft", "agentFinish"):

@@ -13,9 +13,9 @@ function divider(stage){
 
 // The only path to disk is the host's native file picker. A cancelled review
 // owns no document changes. Adoption reuses the exact pixels reviewed here.
-export async function receive(p,{send,mutate,releaseFrame}){
- const title=tr('接收外部改稿'),base=p.revision
- let data=await send('receiveStart',p)
+export async function receive(p,{send,mutate,releaseFrame},reference=false){
+ const title=reference?tr('参考图校色'):tr('接收外部改稿'),base=p.revision
+ let data=await send('receiveStart',p,{reference})
  if(!data)return
  const active=()=>p===current&&!p.closed&&base===p.revision
  const release=review=>{
@@ -25,7 +25,7 @@ export async function receive(p,{send,mutate,releaseFrame}){
   else if(review?.working)send('receiveCancel',p).catch(()=>{})
  }
  if(!active()||dialog.open){release(data);return}
- modal(title,`<div class="checkingLayers"><p role="status">${tr('正在核对图层…')}</p><progress max="100"></progress></div>
+ modal(title,`<div class="checkingLayers"><p role="status">${reference?tr('正在比较颜色…'):tr('正在核对图层…')}</p><progress max="100"></progress></div>
    <div class="actions"><button data-act="dismiss">${tr('取消')}</button></div>`)
  const meter=dialog.querySelector('progress')
  const loading=()=>meter.isConnected&&dialog.open&&active()
@@ -50,20 +50,27 @@ export async function receive(p,{send,mutate,releaseFrame}){
   return
  }
  const {report,file,ticket,image}=data
- const counts=report.counts
- const warnings=report.warnings.map(w=>`<li>${esc(tr(w))}</li>`).join('')
+ const counts=report.counts??{}
+ const warnings=(report.warnings??[]).map(w=>`<li>${esc(tr(w))}</li>`).join('')
  if(!ticket){
+  if(reference){
+   dialog.close()
+   toast(report.reason==='no_editable_paint'?tr('没有可校色的原生笔迹，已保留原稿。'):tr('色差没有减小，已保留原稿。'))
+   return
+  }
   if(warnings)modal(title,`<p>${tr('图层与当前工程一致')}</p><ul class="mergeList">${warnings}</ul>`)
   else{dialog.close();toast(tr('图层与当前工程一致'))}
   return
  }
  const labels={patched:tr('局部修改'),added:tr('新增'),metadata:tr('属性变化'),replaced:tr('替换'),removed:tr('移除')}
- const changes=Object.entries(labels).filter(([key])=>counts[key]).map(([key,name])=>
+ const changes=reference
+  ?`<li><strong>${tr('平均色差')} · ΔE76　${report.before.mean_de76.toFixed(2)} → ${report.candidate.mean_de76.toFixed(2)}</strong></li><li>${tr('仅调整可编辑的原生笔迹，保留外部图层。')}</li>`
+  :Object.entries(labels).filter(([key])=>counts[key]).map(([key,name])=>
    `<li><strong>${name} · ${counts[key]}</strong>　${report[key].map(esc).join(' · ')}${counts[key]>report[key].length?'…':''}</li>`).join('')
  const risky=counts.removed||counts.replaced
  modal(title,`<div class="layerReview">
    ${comparison()}
-   <div class="compareLegend row"><span class="cut">${tr('当前画面')}</span><i class="spacer"></i><span class="cut">${esc(file)}</span></div>
+   <div class="compareLegend row"><span class="cut">${tr('当前画面')}</span><i class="spacer"></i><span class="cut">${reference?tr('校色预览'):esc(file)}</span></div>
    <ul class="mergeList">${changes}${warnings}</ul>
    <p>${risky?tr('被替换或移除的图层仍保留在上一版本。'):tr('改稿将作为一个新版本，可一步撤销。')}</p>
   </div>`,`<button class="primary" type="button" data-receive>${tr('采用改稿')}</button>`)

@@ -822,12 +822,7 @@ class Canvas(Drawing):
             self._renderer.reuse(candidate._renderer, change.state, adopted)
         return self.version
 
-    def save(self, path=None, *, name=None, agent=None, feedback=None, since=None, size=384):
-        """Save a native project. Omit path to reuse its file or allocate a named project.
-        With no path or feedback, return the chosen Path. Explicit paths still return None.
-        Optional preview, changes or look returns a detached PIL image.
-        A look compares with the parent by default, or shows the first canvas on its own."""
-        self._idle()
+    def _feedback(self, feedback, since=None, size=384):
         if feedback not in (None, "preview", "changes", "look") or (
             since is not None and feedback not in ("changes", "look")
         ):
@@ -841,6 +836,15 @@ class Canvas(Drawing):
             result = self.look(
                 size=size, since=since if since is not None else self._history[self.version].parent
             )
+        return result
+
+    def save(self, path=None, *, name=None, agent=None, feedback=None, since=None, size=384):
+        """Save a native project. Omit path to reuse its file or allocate a named project.
+        With no path or feedback, return the chosen Path. Explicit paths still return None.
+        Optional preview, changes or look returns a detached PIL image.
+        A look compares with the parent by default, or shows the first canvas on its own."""
+        self._idle()
+        result = self._feedback(feedback, since, size)
         if path is None:
             if self._live_path in self._file_versions:
                 super().save(self._live_path)
@@ -1009,6 +1013,22 @@ class Canvas(Drawing):
             state, layer, point=(x, y), committed=committed
         )
         return tuple(single.sample(0, 0))
+
+    def match_colors(self, reference, *, base=None, amount=1, layer=None, preview=False):
+        """Align editable paint to a reference with the same composition.
+
+        Preview measures the actual candidate without editing. Set amount=0
+        for a measurement only. Optional layer restricts the marks to change.
+        A change is accepted only when the rendered mean colour error falls.
+        """
+        from .match import propose
+
+        if type(preview) is not bool:
+            raise ValueError("preview must be a boolean")
+        draft, report = propose(self, reference, base=base, amount=amount, layer=layer)
+        if draft is not None and not preview:
+            self.accept(draft)
+        return dict(report, revision=self.version, preview=preview)
 
     def palette(self, box=None, *, count=6, layer=None, revision=None):
         """Up to count common RGB hex colors from visible pixels, ignoring transparent areas.

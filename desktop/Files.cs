@@ -12,7 +12,8 @@ internal sealed partial class MainForm
     internal static bool IsProject(string path) =>
         Path.GetExtension(path).ToLowerInvariant() is ".photomind" or ".impasto";
 
-    private const string Images = "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.avif";
+    private const string References = "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff";
+    private const string Images = References+";*.gif;*.avif";
     private const string Drafts = "*.photomind.json;*.impasto-ui.json";
     private const string Layered = "*.psd;*.ora";
     private static string LayerFilter => UiText.T("分层文件")+" (PSD, OpenRaster)|" + Layered;
@@ -42,15 +43,18 @@ internal sealed partial class MainForm
         return null;
     }
 
-    private string? PickOpen(int? receipt=null)
+    private string? PickOpen(int? receipt=null,bool reference=false)
     {
-        bool layered=receipt.HasValue;
-        if (check) return receipt is int id?Path.Combine(DialogFolder(id,true),"舟与海.psd"):Path.Combine(workspace,"舟与海.photomind");
+        if (check) return receipt is int id?Path.Combine(DialogFolder(id,true),reference?"舟与海.png":"舟与海.psd"):Path.Combine(workspace,"舟与海.photomind");
         string folder=receipt is int doc?ExportFolder(doc):ProjectsRoot;
+        var (title,filter) = (reference,receipt.HasValue) switch {
+            (true,_) => (UiText.T("参考图校色"),UiText.T("图像")+"|"+References),
+            (_,true) => (UiText.T("接收外部改稿"),LayerFilter),
+            _ => (UiText.T("打开工程或图像"),Filters)
+        };
         using var dialog = new OpenFileDialog
         {
-            Title=layered?UiText.T("接收外部改稿"):UiText.T("打开工程或图像"),
-            Filter=layered?LayerFilter:Filters,CheckFileExists=true,RestoreDirectory=true,
+            Title=title,Filter=filter,CheckFileExists=true,RestoreDirectory=true,
             InitialDirectory=Directory.Exists(folder)?folder:ProjectsRoot
         };
         return dialog.ShowDialog(this)==DialogResult.OK?dialog.FileName:null;
@@ -206,9 +210,10 @@ internal sealed partial class MainForm
         }
         if (cmd=="receiveStart")
         {
-            string? source=PickOpen(doc);
+            bool reference=Flag(body,"reference");
+            string? source=PickOpen(doc,reference);
             if (source==null) return Wire.Success(null!);
-            if (Path.GetExtension(source).ToLowerInvariant() is not (".psd" or ".ora"))
+            if (!reference && Path.GetExtension(source).ToLowerInvariant() is not (".psd" or ".ora"))
                 return Wire.Failure(UiText.T("请选择 PSD 或 ORA 文件。"));
             return await engine.Request(cmd,doc,body,source);
         }

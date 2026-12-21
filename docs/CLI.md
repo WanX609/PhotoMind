@@ -64,6 +64,7 @@ photomind export study.photomind study.png
 | 看画面 | `preview`、`look`、`focus`、`review`、`sample` | 优先缩略图与问题区域。`--box` 用左、上、右、下四个画布像素坐标 |
 | 查影响 | `find`、`probe`、`diff`、`preview-selection` | 空间相交只说明候选笔迹。用移除某笔后的差异判断可见影响 |
 | 比较方案 | `try-brushes`、`preview-edit`、`stage-edit`、`accept` | 临时预览与可跨进程保留的候选都可用，采用时核对版本 |
+| 接收改稿 | `import-layers`、`stage-edit` | 源码版可打开或接回 [PSD、ORA](LAYERED_EDITING.md)，也可以用已有预览和候选流程[参考图校色](COLOR_MATCH.md) |
 | 写入 | `apply`、`name-version`、`undo`、`redo`、`restore` | 一组相关动作一次提交。撤销与重做也要传入当时版本的 `--base` |
 | 交付 | `preflight`、`export` | [分层 PSD、ORA、色彩兼容与视频](EXPORT.md)。`--bundle` 打包交付。视频需要 FFmpeg |
 | 观看或接入客户端 | `view`、`mcp` | `view` 只读查看已保存修改。安装 MCP 可选依赖后用 `photomind mcp --root 工作区`。客户端只授权专用工作区 |

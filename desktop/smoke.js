@@ -454,6 +454,22 @@
   for (const fmt of ['psd','psd8','png','ora','webp','tiff','jpg']) {
    act('export');act('deliver:'+fmt);await p.queue;await p.exportTask
   }
+  step('review a reference against a changed native painting')
+  {
+   await desktop.edit(p,selected(),'add','校色试画',{name:'校色试画'})
+   await desktop.edit(p,selected(),'stroke','落笔',{path:[[40,190],[595,190]],size:330,color:'#985761'})
+   const painted=p.revision
+   act('menu');act('matchColors')
+   await wait(()=>dialog.open&&$('[data-receive]'),'reference review')
+   assert(p.revision===painted&&$('.layerReview strong').textContent.includes('ΔE76'),'reference preview is non-destructive')
+   await capture('match-colors')
+   $('[data-receive]').click();await p.queue
+   assert(p.revision!==painted&&p.path===log.path,'adopt the reviewed color match')
+   act('undo');await p.queue
+   assert(p.revision===painted,'one undo restores all original colors')
+   act('undo');await p.queue;act('undo');await p.queue
+   assert(p.revision===revision&&!dirty(p),'return to saved painting')
+  }
   step('review a returned PSD without replacing the master')
   {
    const sourceCount=p.layers.length

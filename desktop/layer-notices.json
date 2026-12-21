@@ -1,4 +1,8 @@
 {
+  "Reference exceeds 64 million pixels.": "参考图不能超过 6400 万像素。",
+  "Crop the reference to the canvas aspect ratio first.": "请先将参考图裁成与画布相同的宽高比。",
+  "Reference and painting have no overlapping visible pixels.": "参考图与画面的可见区域没有重叠。",
+  "Choose a PNG, JPEG, WebP, TIFF or BMP reference.": "请选择 PNG、JPEG、WebP、TIFF 或 BMP 参考图。",
   "16-bit OpenRaster PNG layers are converted to 8-bit sRGB": "16 位 OpenRaster 图层已转换为 8 位 sRGB。",
   "Embedded PNG profiles converted to sRGB": "已按 PNG 内嵌配置转换到 sRGB。",
   "Non-square resolution converted to a single PPI value": "横纵分辨率已统一为一个 PPI 值。",

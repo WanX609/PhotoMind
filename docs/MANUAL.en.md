@@ -135,3 +135,9 @@ Available in source builds. Older downloads may only support export.
 3. Choose **Apply changes**. Unchanged layers can keep their original strokes. Local retouching and erasing cover just the affected pixels. You can undo the entire update in one step. Save on Windows, then ask the agent to reopen the master at its latest revision.
 
 Text and smart objects use rendered pixels. For unsupported adjustments or effects, work on a copy and merge only the necessary layers in the original editor. Compare with a proof PNG. See [commands, compatibility and measured results](LAYERED_EDITING.md).
+
+## Match paint colors to a reference
+
+In a source build, open a native painting and choose **Match colors to a reference…** in the Windows application menu or the Mac toolbar. Pick a photo or color proof with the same framing. Check the preview, especially skin tones and intentional shadows. Windows lets you drag the divider. **Apply changes** keeps the edit as a single undoable revision. Save the project on Windows. Mac saves on acceptance.
+
+PhotoMind recolors editable paint and leaves imported pixels and locked layers alone. Lock any layer you want to protect. If you only have a PSD, add native paint first. A lower error score means colors are closer on average. Keep the version that suits the painting. [What changes and how to measure it](COLOR_MATCH.md)

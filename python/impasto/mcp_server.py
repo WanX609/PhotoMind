@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
-from .bridge import Workspace, compact_reference, reference
+from .bridge import Workspace, compact_reference, file_edit, reference
 
 CORE = frozenset(
     ("painting_reference", "create", "info", "preview", "find", "apply", "navigate", "export")
@@ -431,12 +431,12 @@ def build(root, *, full=False):
         project: str,
         candidate: str,
         base: str,
-        actions: list[dict[str, Any]] | dict[str, list[dict[str, Any]]],
+        actions: list[dict[str, Any]] | dict[str, Any],
         label: str = "Trial",
         box: list[int] | None = None,
         size: int = 384,
     ):
-        """Stage actions or 2..4 named action lists in one new project. Box only crops view."""
+        """Stage actions, a file edit or 2..4 named action lists in a new project. Box only crops view."""
         metadata, png = files.stage_edit(
             project, candidate, base, actions, label=label, box=box, size=size
         )
@@ -465,7 +465,7 @@ def build(root, *, full=False):
         box: list[int] | None = None,
     ) -> dict[str, Any]:
         """Atomic [{"op":"stroke","path":[[5,2]],"color":"red","size":8}]. update ids by ID or {"find":{"hue":"red"},"expect":1}. as → $name. within guards pixels."""
-        if isinstance(actions, dict) and set(actions) != {"accept"}:
+        if isinstance(actions, dict) and set(actions) != {"accept"} and not file_edit(actions):
             if any(x is not None for x in (within, batch, feedback, box)):
                 raise ValueError("stage/accept does not take within, batch, feedback or box")
             if set(actions) in ({"accept", "choice"}, {"accept", "choice", "replace"}):

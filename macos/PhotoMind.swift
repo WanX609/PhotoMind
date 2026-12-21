@@ -41,13 +41,15 @@ private struct Answer: Decodable {
     let unsaved: Bool?
     let warnings: [String]?
     let ticket: String?
-    let review: LayerReview?
+    let review: FileReview?
 }
 
-private struct LayerReview: Decodable {
-    let counts: [String: Int]
+private struct FileReview: Decodable {
+    struct ErrorSample: Decodable { let mean_de76: Double }
+    let before, candidate: ErrorSample?
+    let counts: [String: Int]?
     let removed, replaced: [String]?
-    let warnings: [String]
+    let warnings: [String]?
 }
 
 // Lazily launch one local engine per window. All I/O stays off the main actor.
@@ -169,33 +171,46 @@ private final class Studio: ObservableObject {
         request("open", ["path":url.path])
     }
 
-    func choose(receive: Bool = false) {
+    enum FileAction { case open, receive, match }
+    func choose(_ action: FileAction = .open) {
         let panel = NSOpenPanel()
-        let extensions = receive ? ["psd","ora"] : ["photomind","impasto","psd","ora"]
+        let extensions: [String]
+        switch action {
+        case .open: extensions = ["photomind","impasto","psd","ora"]
+        case .receive: extensions = ["psd","ora"]
+        case .match:
+            panel.title = localized("Match colors")
+            extensions = ["png","jpg","jpeg","tif","tiff","bmp","webp"]
+        }
         panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension:$0) }
         if panel.runModal() == .OK, let url = panel.url {
-            if receive { request("review", ["path":url.path]) }
-            else { open(url) }
+            if action == .open { open(url) }
+            else { request("review", ["path":url.path, "reference":action == .match]) }
         }
     }
 
-    private func review(_ report: LayerReview, _ bytes: Data) -> Bool {
+    private func review(_ report: FileReview, _ bytes: Data) -> Bool {
         guard let image = NSImage(data:bytes) else { return false }
         let preview = NSImageView(frame: NSRect(x:0, y:0, width:440, height:260))
         preview.image = image
         preview.imageScaling = .scaleProportionallyUpOrDown
         let alert = NSAlert()
         alert.accessoryView = preview
-        alert.messageText = localized("Review returned layers")
+        alert.messageText = localized(report.before == nil ? "Review returned layers" : "Match colors")
         let labels = [("patched","Retouched"), ("added","Added"), ("metadata","Properties changed"),
                       ("replaced","Replaced"), ("removed","Removed")]
         var details: [String] = []
-        for (key, label) in labels where (report.counts[key] ?? 0) > 0 {
+        if let before = report.before, let after = report.candidate {
+            details.append(localized("Mean color error") + String(format:" · ΔE76  %.2f → %.2f", before.mean_de76, after.mean_de76))
+            details.append(localized("Only editable native paint changes. Imported layers stay intact."))
+        }
+        let counts = report.counts ?? [:]
+        for (key, label) in labels where (counts[key] ?? 0) > 0 {
             let names = key == "removed" ? report.removed : (key == "replaced" ? report.replaced : nil)
             let list = names.map { "   " + $0.joined(separator:" · ") } ?? ""
-            details.append(localized(label) + " · " + String(report.counts[key] ?? 0) + list)
+            details.append(localized(label) + " · " + String(counts[key] ?? 0) + list)
         }
-        details.append(contentsOf:report.warnings.map { localized($0) })
+        details.append(contentsOf:(report.warnings ?? []).map { localized($0) })
         details.append(localized("Apply as one undoable revision."))
         alert.informativeText = details.joined(separator:"\n")
         alert.addButton(withTitle: localized("Apply changes"))
@@ -356,7 +371,8 @@ private struct Workspace: View {
                     label: { Label("Reload from Disk",systemImage:"arrow.clockwise") }.disabled(!studio.ready)
                 Button("Save a Copy…") { studio.destination("photomind") }
                     .keyboardShortcut("s",modifiers:[.command,.shift]).disabled(studio.busy)
-                Button("Receive changes…") { studio.choose(receive:true) }.disabled(!studio.ready)
+                Button("Receive changes…") { studio.choose(.receive) }.disabled(!studio.ready)
+                Button("Match colors to a reference…") { studio.choose(.match) }.disabled(!studio.ready)
                 Menu("Export") {
                     ForEach(["png","psd","ora","jpg"],id:\.self) { ext in
                         Button(ext.uppercased() + "…") { studio.destination(ext) }

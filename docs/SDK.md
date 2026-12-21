@@ -91,6 +91,8 @@ c.save("art.photomind")
 
 对已确认的笔、形状和渐变可用 `c.tint(ids, "#209c93", amount=.9)`。按每个源色的灰度，在黑、目标色、白之间插值，保留原透明度、几何、笔刷和渐变位置。目标色须不透明，amount 从 0 到 1。灰度使用 sRGB 字节的 0.299、0.587、0.114 权重。湿笔拾取、后续叠色或剪贴会影响合成后的亮度。要统一成一个确切颜色可用 update，重配渐变用 recolor。
 
+同构图参考图可用 `c.match_colors("reference.jpg", base=c.version, preview=True)` 预估校色结果。返回 `before` 和试算成功时的 `candidate`，含平均色差 `mean_de76` 和画面减参考图的 `bias_lab`。传 `amount=0` 只测量，默认 1，可选 `layer` 指定一个绘画层。去掉 `preview=True` 后，仅当合成画面的采样误差下降才写入一个版本。跨会话要保留看到的候选，见[参考图校色](COLOR_MATCH.md)。
+
 `c.palette(box, count=6)` 返回最多 6 个常见十六进制 RGB，支持 layer 和 revision。每轴最多取 384 个样点，每通道 16 档，按不透明度总量排序，每档取接近均值的实际样点。少量细节可能被跳过。精确取色可用 sample 或 sample_many。
 
 `ridged_oil` 的 relief 参数在纤维笔尖横截面上按载色斜率模拟左上受光，和单独计算高度的 relief_stroke 不同。仍然是一条可以 update 的路径，不提供真实体积或跨笔高程。`watercolor` 用 wicking（圆笔）调节纸面吸收在边缘造成的不规则起伏，pooling 决定收笔后的边缘积色。没有模拟水流或干燥时间。两个新参数范围都是 0 到 1，默认零，沿用旧笔刷时省略，使用这两个参数的预设文件版本为 3，需 0.9 或更新的读取器。

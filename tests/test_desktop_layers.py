@@ -6,6 +6,7 @@ from threading import Event
 import numpy as np
 import pytest
 from impasto import Canvas, ConflictError
+from PIL import Image
 
 from desktop.engine import Studio
 from desktop.recovery import Recovery
@@ -78,10 +79,41 @@ def setup(tmp_path):
     return app, base, external, path, mark
 
 
-def review(app, base, source):
-    assert app.request("receiveStart", 1, {"base": base}, source)["working"]
+def review(app, base, source, **options):
+    assert app.request("receiveStart", 1, {"base": base, **options}, source)["working"]
     assert not wait([app.receiving.future], timeout=8).not_done
     return app.request("receivePoll", 1, {"base": base})
+
+
+def test_reference_review_protects_original_marks_and_rechecks_file(tmp_path):
+    app, base, _, path, mark = setup(tmp_path)
+    ref = tmp_path / "ref.png"
+    doc = app.sessions[1].doc
+    original = doc.read()
+    before = path.read_bytes()
+    try:
+        Image.new("RGB", doc.size, "#444863").save(ref)
+        result = review(app, base, ref, reference=True)
+        assert "ticket" in result and doc.version == base
+        assert result["report"]["marks"] == 2
+        Image.new("RGB", doc.size, "#414f5f").save(ref, compress_level=0)
+        with pytest.raises(ConflictError):
+            app.request("adopt", 1, {"ticket": result["ticket"], "base": base})
+        assert doc.version == base
+        trial = review(app, base, ref, reference=True)
+        report = trial["report"]
+        assert report["candidate"]["mean_de76"] < report["before"]["mean_de76"]
+        app.request("adopt", 1, {"ticket": trial["ticket"], "base": base})
+        assert doc.version != base and doc.inspect(mark)
+        assert path.read_bytes() == before
+        np.testing.assert_array_equal(doc.read(), np.asarray(trial["image"]))
+        doc.undo()
+        np.testing.assert_array_equal(doc.read(), original)
+        doc.export(ref, overwrite=True)
+        assert "ticket" not in review(app, base, ref, reference=True)
+        assert app.sessions[1].trial is None
+    finally:
+        app.loader.shutdown()
 
 
 def test_external_trial_once_then_native_undo_redo_and_resave(tmp_path, monkeypatch):

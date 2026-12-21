@@ -1241,6 +1241,7 @@ globalThis.photoMind=(()=>{
  function menuItems(){
   return item('save','save',tr('保存工程'),keymap.hint('save'))+item('saveAs','copy',tr('另存为…'),keymap.hint('saveAs'))+
    item('receiveLayers','layers',tr('接收外部改稿…'),'PSD / ORA')+(current.importInfo?item('importInfo','file',tr('导入说明')):'')+
+   item('matchColors','sliders',tr('参考图校色…'))+
    item('handoff','link',tr('交给 Agent'))+'<hr>'+sizeItems()+'<hr>'
  }
  const layerTitle=l=>`<span style="padding-left:${Math.min(l.depth,4)*10}px">${l.group?icon('folder',14):l.clip?'↳ ':''}${esc(l.name)}</span>`
@@ -1490,7 +1491,7 @@ globalThis.photoMind=(()=>{
   }catch(e){printError(e)}
  }
  function handle(a,arg,el,p,l){
-  if((p.writer||p.checking)&&['handoff','agentStart','submit','resize','sizeMenu','applySize','save','mirror','gray','paintPanel','toolShelf','cut','adopt','receiveLayers'].includes(a)){toast(tr('已锁定'));return true}
+  if((p.writer||p.checking)&&['handoff','agentStart','submit','resize','sizeMenu','applySize','save','mirror','gray','paintPanel','toolShelf','cut','adopt','receiveLayers','matchColors'].includes(a)){toast(tr('已锁定'));return true}
   if(a==='refreshDirectory'){refreshDirectory(el);return true}
   if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
   if(workspace.handle(a,arg)||output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
@@ -1516,10 +1517,10 @@ globalThis.photoMind=(()=>{
   }
   if(!p.native)return false
   if(a==='importInfo'&&p.importInfo){showImportInfo(p);return true}
-  if(a==='receiveLayers'){
+  if(a==='receiveLayers'||a==='matchColors'){
    if(!idle(p)||p.panel||p.running||p.preparing||p.accepting){toast(tr('请先结束当前操作'));return true}
    import('./versions.js').then(({receive})=>{
-    if(p===current&&!p.closed&&idle(p)&&!dialog.open)return receive(p,{send,mutate,releaseFrame})
+    if(p===current&&!p.closed&&idle(p)&&!dialog.open)return receive(p,{send,mutate,releaseFrame},a==='matchColors')
    }).catch(printError)
    return true
   }

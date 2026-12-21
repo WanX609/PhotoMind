@@ -147,11 +147,9 @@ class Profile:
 
             return ImageCms.applyTransform(image, self.transform)
         if self.linear:
-            values = np.asarray(image, dtype="f4") / 255
-            encoded = np.where(
-                values <= 0.0031308, 12.92 * values, 1.055 * values ** (1 / 2.4) - 0.055
-            )
-            return Image.fromarray(np.rint(encoded * 255).astype("u1"))
+            # 8-bit RGB inputs need only 256 entries. Avoid several full-size
+            # float arrays when loading a large linear reference or ORA layer.
+            return image.point(_encoded_lut(8)[::257].tolist() * 3)
         return image
 
     def raster(self, rgba):
@@ -184,8 +182,17 @@ def display_rgba(image):
     if image.mode == "LA":
         mode = "L"
     profile = Profile(embedded, mode=mode)
-    alpha = image.convert("RGBA").getchannel("A") if image.mode not in ("CMYK", "LAB") else None
-    result = profile.to_srgb(image.convert(mode)).convert("RGBA")
+    if mode == "RGB" and not profile.linear and profile.transform is None:
+        result = image.convert("RGBA")
+        result.info.pop("icc_profile", None)
+        return result
+    alpha = None
+    if image.mode in ("RGBA", "LA", "PA"):
+        alpha = image.getchannel("A")
+    elif "transparency" in image.info or image.mode in ("P", "RGBa", "La"):
+        alpha = image.convert("RGBA").getchannel("A")
+    rgb = image if image.mode == mode else image.convert(mode)
+    result = profile.to_srgb(rgb).convert("RGBA")
     # The returned bytes are display sRGB. Never carry the source tag
     # through paste/save and accidentally transform them a second time.
     result.info.pop("icc_profile", None)

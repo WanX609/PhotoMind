@@ -79,15 +79,29 @@ class Document:
             if req["base"] != c.version:
                 raise ConflictError("Displayed revision changed. Reload the project.")
             if cmd == "review":
-                from impasto.layered import prepare, summary
-
                 stamp = self.stamp(path)
-                trial = c.draft()
-                proposal = prepare(trial, path, base=req["base"], compose=True)
-                report = summary(proposal.report)
-                if not report["changed"]:
-                    return {"warnings": ["Layers already match this project", *report["warnings"]]}
-                proposal.apply(trial)
+                if req.get("reference") is True:
+                    from impasto.match import propose
+
+                    trial, report = propose(c, path, base=req["base"])
+                    if trial is None:
+                        reason = (
+                            "No editable native paint. The project is unchanged."
+                            if report.get("reason") == "no_editable_paint"
+                            else "Color error did not fall. The project is unchanged."
+                        )
+                        return {"warnings": [reason]}
+                else:
+                    from impasto.layered import prepare, summary
+
+                    trial = c.draft()
+                    proposal = prepare(trial, path, base=req["base"], compose=True)
+                    report = summary(proposal.report)
+                    if not report["changed"]:
+                        return {
+                            "warnings": ["Layers already match this project", *report["warnings"]]
+                        }
+                    proposal.apply(trial)
                 ticket = secrets.token_hex(12)
                 if self.stamp(path) != stamp:
                     raise ConflictError("Displayed revision changed. Reload the project.")

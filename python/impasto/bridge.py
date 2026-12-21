@@ -100,6 +100,13 @@ LOCAL_PATHS = {
 }
 
 
+def file_edit(actions):
+    """File actions use paths. Named trial choices with the same keys use lists."""
+    return isinstance(actions, dict) and any(
+        isinstance(actions.get(key), str) for key in ("from_layers", "match_colors")
+    )
+
+
 def compact_reference():
     """Only names until the caller requests a method or preset."""
     guide = painting_guide()
@@ -107,7 +114,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": list(preset_names()),
-        "help": "Topics: canvas, method, brush, brush_groups, brushes:line, path, trials, revisions, techniques:word, pens:word, guide:oil. full=true for signatures.",
+        "help": "Topics: canvas, method, brush, brush_groups, brushes:line, path, trials, revisions, interchange, match_colors, techniques:word, pens:word, guide:oil. full=true for signatures.",
     }
 
 
@@ -160,6 +167,13 @@ def reference(*topics, root=None):
         for name in topics:
             if not isinstance(name, str) or name.startswith("_"):
                 raise ValueError("expected a public method or brush name")
+            if name == "match_colors":
+                details[name] = {
+                    "actions": {"match_colors": "reference.jpg", "amount": 0.8},
+                    "preview": "Same framing. Use amount=0 to measure, 0..1 to try a global palette change. Lower mean_de76 is closer. bias_lab is painting minus reference.",
+                    "apply": "Pass the reviewed trial ID to apply. Optional layer restricts edits. Hidden, locked and raster layers stay intact.",
+                }
+                continue
             if name == "interchange":
                 details[name] = {
                     "actions": {"from_layers": "edited.psd"},
@@ -664,10 +678,11 @@ class Workspace:
         # Validate and render before publishing. A bad crop must not commit an edit.
         meta, png = Workspace._preview(doc, box, None)
         result = {"revision": doc.version, "frame": meta["frame"], "png": png}
-        for field in ("refs", "batch", "changes", "size", "ppi", "interchange"):
+        for field in ("refs", "batch", "changes", "size", "ppi", "interchange", "color_match"):
             if receipt.get(field):
                 result[field] = receipt[field]
-        doc.save(path)
+        if path is not None:
+            doc.save(path)
         return result
 
     def import_layers(self, source, project, *, base=None, preview=False, blend="project"):
@@ -1048,6 +1063,18 @@ class Workspace:
         doc = self.open(project)
         _require_head(doc, base)
         path = self.path(candidate)
+        if file_edit(actions):
+            if path.exists():
+                raise FileExistsError(path)
+            trial = doc.draft()
+            receipt = self._apply(trial, base, actions, label, None)
+            if trial.version == base:
+                raise ValueError("no changes to stage, use preview-edit to inspect the result")
+            _, sheet = trial.review_changes(base, box=box, max_side=size)
+            data = io.BytesIO()
+            sheet.save(data, "PNG", compress_level=3)
+            trial.save(path)
+            return {**receipt, "revision": base, "candidate": str(candidate)}, data.getvalue()
         meta, png = self._trials(doc, base, actions, label, box, size, path)
         meta["candidate"] = str(candidate)
         return meta, png
@@ -1091,7 +1118,7 @@ class Workspace:
             if batch is not None or not isinstance(actions["try"], list) or not actions["try"]:
                 raise ValueError("try requires a nonempty action list without batch")
             actions = actions["try"]
-        elif isinstance(actions, dict) and "from_layers" in actions:
+        elif file_edit(actions):
             keep = True
         elif isinstance(actions, dict):
             if (
@@ -1123,9 +1150,10 @@ class Workspace:
             changes=delta,
             replayed=receipt.get("batch", {}).get("replayed", False),
         )
-        if "interchange" in receipt:
-            metadata["interchange"] = receipt["interchange"]
-            keep = doc.version != base
+        for field in ("interchange", "color_match"):
+            if field in receipt:
+                metadata[field] = dict(receipt[field], preview=True)
+                keep = doc.version != base
         if keep:
             # No file, no timer, no retained pixel cache. The exact proposed
             # revision, including expanded techniques and assigned IDs, is reused.
@@ -1190,8 +1218,6 @@ class Workspace:
         result = self._apply(doc, base, actions, label, batch)
         if result.get("batch", {}).get("replayed"):
             return result
-        if "interchange" in result and doc.version == base and box is None and feedback is None:
-            return result
         try:
             return self._publish_edit(doc, path, base, result, within, feedback, box)
         except Exception:
@@ -1214,10 +1240,14 @@ class Workspace:
             if delta["outside"]:
                 raise ConflictError(f"{delta['outside']} pixels changed outside the requested box")
             result["changes"] = delta
+        unchanged = doc.version == base and ("interchange" in result or "color_match" in result)
         if box is not None:
-            return self._save_crop(doc, path, box, result)
-        image = doc.save(
-            path, feedback=feedback, since=base if feedback in ("changes", "look") else None
+            return self._save_crop(doc, None if unchanged else path, box, result)
+        since = base if feedback in ("changes", "look") else None
+        image = (
+            doc._feedback(feedback, since)
+            if unchanged
+            else doc.save(path, feedback=feedback, since=since)
         )
         if image is not None:
             if feedback == "look":
@@ -1231,7 +1261,18 @@ class Workspace:
         _revision(base)
         if not isinstance(label, str) or not label:
             raise ValueError("label must be a nonempty string")
-        if isinstance(actions, dict) and "from_layers" in actions:
+        if isinstance(actions, dict) and "match_colors" in actions:
+            if batch is not None or actions.keys() - {"match_colors", "layer", "amount"}:
+                raise ValueError("match_colors accepts optional amount and layer, without a batch")
+            path = self.path(
+                actions["match_colors"], {"png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp"}
+            )
+            result = {
+                "color_match": doc.match_colors(
+                    path, base=base, amount=actions.get("amount", 1), layer=actions.get("layer")
+                )
+            }
+        elif isinstance(actions, dict) and "from_layers" in actions:
             from .layered import summary
 
             if batch is not None or actions.keys() - {"from_layers", "blend"}:

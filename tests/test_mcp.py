@@ -225,6 +225,47 @@ async def session_round_trip(folder: Path):
             actions={"accept": preview["trial"]},
         )
         assert accepted["revision"] != created["revision"]
+        grade = "grade.photomind"
+        made = await call(
+            "create",
+            project=grade,
+            width=120,
+            height=80,
+            actions=[{"op": "fill", "color": "#7d6a62"}],
+        )
+        ref_path = folder / "ref.png"
+        Image.new("RGB", (120, 80), "#827187").save(ref_path)
+        measured = await call(
+            "apply",
+            project=grade,
+            base=made["revision"],
+            actions={"match_colors": ref_path.name, "amount": 0},
+        )
+        assert measured["revision"] == made["revision"]
+        candidate = "grade-copy.photomind"
+        staged, _ = await call(
+            "stage_edit",
+            project=grade,
+            base=made["revision"],
+            candidate=candidate,
+            actions={"match_colors": ref_path.name},
+        )
+        assert staged["color_match"]["changed"]
+        assert Canvas.open(folder / grade).version == made["revision"]
+        meta, image = await call(
+            "preview",
+            project=grade,
+            revision=made["revision"],
+            actions={"match_colors": ref_path.name},
+        )
+        assert meta["color_match"]["changed"]
+        ref_path.unlink()
+        updated = await call(
+            "apply", project=grade, base=made["revision"], actions={"accept": meta["trial"]}
+        )
+        assert updated["revision"] != made["revision"]
+        assert Canvas.open(folder / grade).sample(40, 30) == image.getpixel((40, 30))
+        assert Canvas.open(folder / candidate).sample(40, 30) == image.getpixel((40, 30))
         assert set(tools) == used
     doc = Canvas.open(folder / project)
     assert doc.tags()["灯"] == (mark,) and doc.version == rev

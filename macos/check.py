@@ -82,6 +82,16 @@ def check(engine, sample):
                 request("import", source=str(external), path=str(dest), allow_error=True)
             base = request("open", path=str(path))["document"]["revision"]
             assert request("review", path=str(external), base=base)["warnings"]
+            from PIL import Image
+
+            reference = path.with_name("reference.png")
+            Image.new("RGB", (160, 120), "#568cad").save(reference)
+            match = request("review", path=str(reference), base=base, reference=True)
+            grade = match["review"]
+            assert grade["candidate"]["mean_de76"] < grade["before"]["mean_de76"]
+            corrected = request("receive", ticket=match["ticket"], base=base)
+            assert corrected["image"] == match["image"] != line["image"]
+            assert request("undo", base=corrected["document"]["revision"])["image"] == line["image"]
             edited = Canvas.open(path)
             edited.layer("Painter")
             edited.stroke([(15, 99), (122, 101)], "#ca3c26", 12)
@@ -115,7 +125,7 @@ def check(engine, sample):
         assert command("info", str(path))["revision"] == other.version
         assert command("info", str(sample))["layers"]
         print(
-            "Native document, PSD/ORA import, review and adoption, undo/redo, stale edit, four exports and CLI passed"
+            "Native document, PSD/ORA import, color match, review and adoption, undo/redo, stale edit, four exports and CLI passed"
         )
 
 
