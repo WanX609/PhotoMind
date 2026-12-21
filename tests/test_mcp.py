@@ -198,6 +198,33 @@ async def session_round_trip(folder: Path):
         await call("export", project=project, output="final.psd", failure=True)
         await call("export", project=project, output="unsafe.py", failure=True)
         await call("export", project=project, output="final.png")
+        handoff = {"from_layers": "final.psd"}
+        created = await call("create", project="conversion.photomind", actions=handoff)
+        assert created["interchange"]["format"] == "PSD"
+        await call(
+            "create",
+            project="outside.photomind",
+            actions={"from_layers": "../file.psd"},
+            failure=True,
+        )
+        external = Canvas.open(folder / "final.psd")
+        external.layer("returned")
+        external.fill("purple")
+        external.export(folder / "edited.ora", policy="merge")
+        preview, _ = await call(
+            "preview",
+            project="conversion.photomind",
+            revision=created["revision"],
+            actions={"from_layers": "edited.ora"},
+        )
+        assert "returned" in preview["interchange"]["added"]
+        accepted = await call(
+            "apply",
+            project="conversion.photomind",
+            base=created["revision"],
+            actions={"accept": preview["trial"]},
+        )
+        assert accepted["revision"] != created["revision"]
         assert set(tools) == used
     doc = Canvas.open(folder / project)
     assert doc.tags()["灯"] == (mark,) and doc.version == rev

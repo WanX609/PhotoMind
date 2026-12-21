@@ -120,6 +120,26 @@ def check(c, folder, depth):
         "reopened_vs_edited": compare(pics["reopened"], pics["edited"]),
     }
     assert metrics["changed_on_hide"] > 0
+    # The saved file is the input here, not the original PhotoMind PSD or
+    # its merged compatibility preview. Continue on a detached project.
+    incoming = Canvas.open(folder / "revised.psd")
+    metrics["import_vs_photoshop"] = compare(incoming.read()[..., :3], pics["reopened"])
+    assert len(incoming.layers()) == len(layout(saved))
+    project = c.draft()
+    started = perf_counter()
+    received = project.receive_layers(folder / "revised.psd", base=project.version)
+    metrics["receive_ms"] = round((perf_counter() - started) * 1000)
+    metrics["preserved"] = len(received["preserved"])
+    metrics["receive_vs_photoshop"] = compare(project.read()[..., :3], pics["reopened"])
+    assert project.undo() == c.version
+    project.redo()
+    with project.edit("Agent continuation"):
+        project.layer("Retouch")
+        project.stroke([(10, 12), (30, 18)], "#efb76f", 6)
+    project.save(folder / "continued.photomind")
+    again = Canvas.open(folder / "continued.photomind")
+    np.testing.assert_array_equal(again.read(), project.read())
+    again.export(folder / "continued.psd", overwrite=False)
     return metrics
 
 

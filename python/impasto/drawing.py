@@ -447,6 +447,10 @@ class Drawing(Document):
         w, h = pixels.size
         if not (1 <= w <= 32768 and 1 <= h <= 32768 and w * h <= 134217728):
             raise ValueError("invalid paste size")
+        if pixels.info.get("icc_profile"):
+            from .profiles import display_rgba
+
+            pixels = display_rgba(pixels)
         return self._shape(
             "raster",
             (x, y, x + w, y + h),

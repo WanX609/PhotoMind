@@ -62,6 +62,14 @@ Python 用 `c.save("art.photomind", feedback="changes", since=v).save("pair.png"
 
 新工程默认用 `.photomind`。已有 `.impasto` 继续读写，应用不批量迁移文件。`doc.export()` 默认生成 PNG，可用 `doc.export(format="psd")`、`doc.export(format="mp4")` 或 `doc.deliver()`。CLI 示例为 `impasto export 湖边.photomind --format mp4`。MCP 的 `export` 省略 `output` 时同样按 `format` 选择。默认存入工程同级的「导出」，重名加编号，回执中的 `output` 是实际位置。显式提供文件路径时沿用原规则。
 
+## 在 Photoshop、Krita 和 Agent 之间交接
+
+主分支支持分层 PSD 与 OpenRaster。首次拿到外部作品，用 `impasto import-layers artist.psd work.photomind` 建立独立工程。继续画、改笔和保存都用这个原生工程，再用 `impasto export work.photomind return.psd` 输出分层副本。想让 Krita 或 GIMP 继续画，也可以把输出扩展名换成 `.ora`。
+
+已有原生工程时，优先将外部改稿接回原工程。先运行 `impasto info work.photomind --brief` 取当前版本，再用 `impasto import-layers edited.psd work.photomind --base REV --preview` 检查保留、局部覆盖、替换、增删的图层。确认后去掉 `--preview`。接收会以文件中的完整图层树为准，接收前的版本可撤销。外部文件与当前画布尺寸不同时，改用新工程打开。跨软件交稿请保留原文件和嵌入的颜色配置。
+
+MCP 的 `create`、`preview`、`apply` 都可以用 `actions={"from_layers":"edited.psd"}`。用 `preview` 检查当前版本，再把返回的 `trial` 交给 `apply`，即可接收刚看到的改稿。图层限制、色彩选择和示例见[分层交换说明](LAYERED_EDITING.md)。
+
 ## 边改边看
 
 无界面批处理可在启动进程前设置 `IMPASTO_LIVE=0`。CLI、Python 与 MCP 仍能建稿、试画、比较版本和交付，无需桌面程序或协作插件。只在需要给人观看时打开实时连接。

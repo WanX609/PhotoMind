@@ -17,7 +17,7 @@ from PIL import Image
 
 from . import live
 from ._native import Surface
-from .brush import MODES
+from .brush import LAYER_MODES
 from .model import STAMP, Layer, Recording, Revision, State, uid
 from .render import Renderer, items
 
@@ -150,6 +150,11 @@ class Document:
     @property
     def ppi(self):
         return self._state.ppi
+
+    @property
+    def composite_space(self):
+        """Layer blend space. Brush math always uses linear light."""
+        return self._state.composite_space
 
     def _size_at(self, revision):
         return self.size if revision is None else self._history[revision].state.size
@@ -535,7 +540,9 @@ class Document:
             if k == "mask":
                 props[k] = mask_bytes(v, self.size)
             elif k == "mode":
-                if v not in MODES:
+                if v not in LAYER_MODES and not (
+                    v == "pass_through" and self._node(layer).children is not None
+                ):
                     raise ValueError(f"unknown mode {v!r}")
             elif k == "opacity":
                 if not 0 <= float(v) <= 1:
@@ -854,12 +861,32 @@ class Document:
 
     @classmethod
     def open(cls, path, *, parallel=True, cache_mb=512, _resident=None):
+        """Open a native project, or import PSD/ORA without a save target."""
         from .storage import load
 
+        if Path(path).suffix.lower() in (".psd", ".ora"):
+            # Older projects could have a misleading export extension.
+            with Path(path).open("rb") as stream:
+                if stream.read(16) != b"SQLite format 3\0":
+                    return cls.from_layered(path, parallel=parallel, cache_mb=cache_mb)
         doc = load(cls, Path(path), parallel=parallel, cache_mb=cache_mb, resident=_resident)
         doc._live_path = next(iter(doc._file_versions))
         doc._live_saved = doc.version
         return doc
+
+    @classmethod
+    def from_layered(cls, path, *, parallel=True, cache_mb=512):
+        """Import PSD or OpenRaster as a new document. See doc.import_report."""
+        from .layered import read
+
+        return read(path).document(cls, parallel=parallel, cache_mb=cache_mb)
+
+    def receive_layers(self, path, *, base=None, preview=False, blend="project"):
+        """Receive a PSD or ORA in one revision. Use blend='file' for its layer math."""
+        from .layered import prepare
+
+        proposal = prepare(self, path, base=base, blend=blend)
+        return proposal.report if preview else proposal.apply(self)
 
     def autosave(self, path=None):
         """Enable saving at commit/undo/redo boundaries, or disable with None."""

@@ -18,7 +18,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from ._native import ENGINE_VERSION, Surface
-from .brush import MODES, Brush, _BrushReader
+from .brush import LAYER_MODES, Brush, _BrushReader
 from .document import ConflictError, check_ppi
 from .model import HEADER, POINT, STAMP, Block, Layer, Op, Page, Revision, State, uid
 
@@ -128,11 +128,16 @@ class _Writer:
         for op in page.ops:
             brush = self.ref("brush", op.brush, Brush._pack_project)
             asset = self.asset(op.data) if op.kind == "raster" else None
+            kind = op.kind
+            if kind == "raster":
+                w, h = op.args[1]
+                if len(op.data) == w * h * 8:
+                    kind = "raster16"
             n = 0 if asset else len(op.data)
             entries.append(
                 [
                     op.id,
-                    op.kind,
+                    kind,
                     op.bbox,
                     op.args,
                     op.lock,
@@ -165,7 +170,9 @@ class _Writer:
             node["blocks"] = [self.ref("block", block, self.encode_block) for block in n.blocks]
             layers.append(self.put("layer", _json(node)))
         record = [state.roots, layers, state.active, state.tags]
-        if state.size != original or state.ppi != 72:
+        if state.composite_space != "linear" or state.channel_depth != 16:
+            record.append([*state.size, state.ppi, state.composite_space, state.channel_depth])
+        elif state.size != original or state.ppi != 72:
             record.append([*state.size, state.ppi])
         return self.put("state", _json(record))
 
@@ -325,9 +332,10 @@ class _Reader:
             args = _freeze(args)
             if not isinstance(n, int) or n < 0 or start + n > len(data):
                 raise ValueError("invalid page length")
-            if kind == "raster":
+            if kind in ("raster", "raster16"):
                 w, h = args[1]
-                payload = self.asset(asset, w * h * 4)
+                payload = self.asset(asset, w * h * (8 if kind == "raster16" else 4))
+                kind = "raster"
                 if payload is None or n:
                     raise ValueError("missing raster")
             elif kind == "stroke":
@@ -376,7 +384,8 @@ class _Reader:
     @staticmethod
     def layer_header(data):
         node = json.loads(data)
-        if node["mode"] not in MODES or not 0 <= node["opacity"] <= 1:
+        group_mode = node["mode"] == "pass_through" and node["children"] is not None
+        if (node["mode"] not in LAYER_MODES and not group_mode) or not 0 <= node["opacity"] <= 1:
             raise ValueError("invalid layer metadata")
         if node.get("adjustment") is not None:
             kind, amount = node["adjustment"]
@@ -399,8 +408,17 @@ class _Reader:
         roots, layers, active, tags, *extent = json.loads(_read_blob(self.db, key, "state"))
         if len(extent) > 1:
             raise ValueError("invalid canvas record")
+        space, depth = "linear", 16
         if extent:
-            width, height, ppi = extent[0]
+            width, height, ppi, *colour = extent[0]
+            if colour:
+                space, depth = colour
+                if (
+                    space not in ("linear", "srgb")
+                    or type(depth) is not int
+                    or depth not in (8, 16)
+                ):
+                    raise ValueError("invalid document colour settings")
             self.size = width, height
         else:
             self.size, ppi = self.original, 72
@@ -429,7 +447,16 @@ class _Reader:
             or nodes[active].adjustment is not None
         ):
             raise ValueError("incomplete layer graph")
-        return State(roots, nodes, active, {k: tuple(v) for k, v in tags.items()}, self.size, ppi)
+        return State(
+            roots,
+            nodes,
+            active,
+            {k: tuple(v) for k, v in tags.items()},
+            self.size,
+            ppi,
+            space,
+            depth,
+        )
 
 
 class _OutlineReader(_Reader):

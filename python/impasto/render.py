@@ -338,7 +338,11 @@ class Renderer:
         bottom-to-top traversal order, including thumbnails of hidden layers.
         The caller passes the same traversal as Document.layers().
         """
-        if not self.parallel or (self.cache and not resume) or self.composite is not None:
+        if (
+            not self.parallel
+            or (self.cache and not resume)
+            or (self.composite is not None and (compose is not None or not resume or not visit))
+        ):
             return
         capacity = self._layer_capacity()
         if capacity < 2 and record is None and compose is None:
@@ -567,6 +571,7 @@ class Renderer:
         count = len(base.roots)
         return (
             len(state.roots) > count
+            and state.composite_space == base.composite_space
             and state.roots[:count] == base.roots
             and not state.nodes[state.roots[count]].clip
             and all(state.nodes.get(k) == n for k, n in base.nodes.items())
@@ -740,6 +745,8 @@ class Renderer:
             if cold is not None:
                 return cold
 
+        srgb = state.composite_space == "srgb"
+
         def render_layer(node):
             if self.check:
                 self.check()
@@ -763,9 +770,11 @@ class Renderer:
                 raw.mask(mask, node.opacity)
             return raw
 
-        def stack(ids, base_image=None):
+        def stack(ids, base_image=None, *, nested=False):
             if base_image is None:
                 combined = Surface(*self.size) if point is None else Surface.blank_pixel()
+            elif nested:
+                combined = base_image.fork()
             elif point is not None:
                 combined = base_image.one(*point)
             elif window is not None:
@@ -778,6 +787,18 @@ class Renderer:
                 i += 1
                 if node.clip or not node.visible:
                     # An orphaned clip, including one whose base is hidden, contributes nothing.
+                    continue
+                clipped = i < len(ids) and state.nodes[ids[i]].clip
+                if node.mode == "pass_through" and not clipped:
+                    if node.opacity:
+                        old = combined
+                        combined = stack(node.children, old, nested=True)
+                        if node.mask is not None or node.opacity < 1:
+                            mask = node.mask or b""
+                            if point is not None and mask:
+                                p = point[1] * self.size[0] + point[0]
+                                mask = mask[p : p + 1]
+                            combined.restrict(old, mask, parallel, srgb, node.opacity)
                     continue
                 if node.adjustment:
                     if not node.opacity:
@@ -792,17 +813,19 @@ class Renderer:
                         else:
                             lut = bytes(round(i * node.opacity) for i in range(256))
                             mask = node.mask.translate(lut)
-                        combined.restrict(old, mask, self.parallel)
+                        combined.restrict(old, mask, self.parallel, srgb)
                     continue
                 base = render_layer(node)
-                if i < len(ids) and state.nodes[ids[i]].clip:
+                if clipped:
                     base = base.fork()
                     while i < len(ids) and state.nodes[ids[i]].clip:
                         overlay = state.nodes[ids[i]]
                         if overlay.visible:
-                            base.composite(render_layer(overlay), 1, overlay.mode, parallel, True)
+                            mode = "normal" if overlay.mode == "pass_through" else overlay.mode
+                            base.composite(render_layer(overlay), 1, mode, parallel, True, srgb)
                         i += 1
-                combined.composite(base, 1, node.mode, parallel)
+                mode = "normal" if node.mode == "pass_through" else node.mode
+                combined.composite(base, 1, mode, parallel, False, srgb)
             return combined
 
         try:
@@ -829,6 +852,7 @@ class StackRenderer(Renderer):
         old = self.lower
         return (
             old is not None
+            and old.composite_space == state.composite_space
             and old.roots == state.roots[:-1]
             and len(old.nodes) == len(state.nodes) - 1
             and all(
@@ -859,7 +883,9 @@ class StackRenderer(Renderer):
         if not self._matches(state, top.id):
             nodes = state.nodes.copy()
             del nodes[top.id]
-            lower = State(state.roots[:-1], nodes, state.roots[-2])
+            lower = State(
+                state.roots[:-1], nodes, state.roots[-2], composite_space=state.composite_space
+            )
             # A newly added top layer can promote the preceding composition.
             # Only recurse on an exact backdrop match, so this is one level deep.
             if self._matches(lower, lower.active):
@@ -882,5 +908,11 @@ class StackRenderer(Renderer):
             return base
         result = base.fork()
         # Isolated rendering applies layer opacity, alpha mask and wet brushes.
-        result.composite(self.draw(state, source=top.id), 1, top.mode, self.parallel)
+        result.composite(
+            self.draw(state, source=top.id),
+            1,
+            top.mode,
+            self.parallel,
+            srgb=state.composite_space == "srgb",
+        )
         return result

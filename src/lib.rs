@@ -245,7 +245,9 @@ impl Surface {
     ) -> PyResult<()> {
         let (w, h) = size;
         check(
-            (1..=32768).contains(&w) && (1..=32768).contains(&h) && w * h * 4 == data.len(),
+            (1..=32768).contains(&w)
+                && (1..=32768).contains(&h)
+                && [w * h * 4, w * h * 8].contains(&data.len()),
             "invalid raster data",
         )?;
         check(inverse.iter().all(|v| v.is_finite()), "invalid transform")?;
@@ -329,7 +331,8 @@ impl Surface {
         })
         .map_err(PyValueError::new_err)
     }
-    #[pyo3(signature=(source,opacity,mode,parallel,clip=false))]
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature=(source,opacity,mode,parallel,clip=false,srgb=false))]
     fn composite(
         &mut self,
         py: Python<'_>,
@@ -338,11 +341,12 @@ impl Surface {
         mode: &str,
         parallel: bool,
         clip: bool,
+        srgb: bool,
     ) -> PyResult<()> {
         check(compatible(self, source), "different surface dimensions")?;
         check((0.0..=1.).contains(&opacity), "invalid opacity")?;
         let mode = blend_mode(mode)?;
-        py.allow_threads(|| self.over(source, opacity, mode, clip, parallel));
+        py.allow_threads(|| self.over(source, opacity, mode, clip, parallel, srgb));
         Ok(())
     }
     fn mask(&mut self, py: Python<'_>, mask: &[u8], opacity: f32) -> PyResult<()> {
@@ -364,7 +368,7 @@ impl Surface {
     ) -> PyResult<()> {
         let (w, h) = size;
         check(
-            w <= 32768 && h <= 32768 && w * h * 4 == data.len(),
+            w <= 32768 && h <= 32768 && [w * h * 4, w * h * 8].contains(&data.len()),
             "invalid raster buffer",
         )?;
         py.allow_threads(|| self.paste(pos, w, h, data, replace, lock));
@@ -439,18 +443,23 @@ impl Surface {
         Ok(())
     }
     /// Interpolate an edit against its pre-edit state through an 8-bit selection.
+    #[pyo3(signature=(before,mask,parallel,srgb=false,amount=1.0))]
     fn restrict(
         &mut self,
         py: Python<'_>,
         before: &Surface,
         mask: &[u8],
         parallel: bool,
+        srgb: bool,
+        amount: f32,
     ) -> PyResult<()> {
         check(
-            compatible(self, before) && mask.len() == self.w * self.h,
+            compatible(self, before)
+                && (0.0..=1.).contains(&amount)
+                && (mask.len() == self.w * self.h || (mask.is_empty() && amount < 1.)),
             "invalid selection",
         )?;
-        py.allow_threads(|| self.mix_selection(before, mask, parallel));
+        py.allow_threads(|| self.mix_selection(before, mask, parallel, srgb, amount));
         Ok(())
     }
 }

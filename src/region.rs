@@ -1,5 +1,5 @@
 //! Region operations share the tiled, linear framebuffer with brush strokes.
-use crate::color::{blend, lerp, rgba, scale, unpack, Mode, Pixel, CLEAR};
+use crate::color::{blend, lerp, rgba, scale, unpack_raster, Mode, Pixel, CLEAR};
 use crate::surface::{Rect, Surface};
 
 impl Surface {
@@ -62,7 +62,8 @@ impl Surface {
         lock: bool,
     ) {
         let (w, h) = size;
-        let src = |x: usize, y: usize| unpack(&data[4 * (y * w + x)..]);
+        let stride = if data.len() == 4 * w * h { 4 } else { 8 };
+        let src = |x: usize, y: usize| unpack_raster(&data[stride * (y * w + x)..], stride);
         let sample = |u: f64, v: f64| -> Pixel {
             let x = (u - 0.5).clamp(0., (w - 1) as f64);
             let y = (v - 0.5).clamp(0., (h - 1) as f64);

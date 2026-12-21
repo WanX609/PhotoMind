@@ -135,7 +135,7 @@ def build(root, *, full=False):
         ppi: int | None = None,
         agent: str | None = None,
     ) -> dict[str, Any]:
-        """Title auto-files under the workspace and returns project. Or specify .photomind, .impasto or techniques/name.json. No overwrite."""
+        """Title auto-files or use .photomind, .impasto or techniques/name.json. PSD/ORA: actions={"from_layers":"art.psd"}, see interchange. No overwrite."""
         return with_crop(
             files.create(
                 project, width, height, actions, box=box, preset=preset, ppi=ppi, agent=agent

@@ -4,27 +4,33 @@ use std::sync::OnceLock;
 pub type Pixel = [f32; 4];
 pub const CLEAR: Pixel = [0.; 4];
 
+fn linear(c: f32) -> f32 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
 pub fn decode(byte: u8) -> f32 {
     static LUT: OnceLock<[f32; 256]> = OnceLock::new();
-    LUT.get_or_init(|| {
-        std::array::from_fn(|i| {
-            let c = i as f32 / 255.;
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        })
-    })[byte as usize]
+    LUT.get_or_init(|| std::array::from_fn(|i| linear(i as f32 / 255.)))[byte as usize]
+}
+
+fn srgb(c: f32) -> f32 {
+    if c <= 0.0031308 {
+        c * 12.92
+    } else if c >= 1.0 {
+        // The f32 power expression gives 0.99999994 for white. At exactly
+        // half opacity that changes an encoded 128 to 127.
+        1.0
+    } else {
+        1.055 * c.powf(1. / 2.4) - 0.055
+    }
 }
 
 fn encode_exact(c: f32) -> u8 {
-    let value = if c <= 0.0031308 {
-        c * 12.92
-    } else {
-        1.055 * c.powf(1. / 2.4) - 0.055
-    };
-    (value * 255. + 0.5) as u8
+    (srgb(c) * 255. + 0.5) as u8
 }
 
 // Each bin covers 2^13 consecutive floats. Only reuse a byte if both ends
@@ -74,6 +80,17 @@ pub fn unpack(bytes: &[u8]) -> Pixel {
     ]
 }
 
+/// Interchange rasters use either straight sRGB8 or straight linear RGBA16LE.
+#[inline]
+pub fn unpack_raster(bytes: &[u8], stride: usize) -> Pixel {
+    if stride == 4 {
+        return unpack(bytes);
+    }
+    let read = |i: usize| u16::from_le_bytes([bytes[i], bytes[i + 1]]) as f32 / 65535.;
+    let a = read(6);
+    [read(0) * a, read(2) * a, read(4) * a, a]
+}
+
 #[inline]
 pub fn rgba(p: Pixel) -> [u8; 4] {
     let a = (p[3] * 255. + 0.5) as u8;
@@ -110,6 +127,17 @@ pub enum Mode {
     Add,
     Difference,
     SoftLight,
+    HardLight,
+    ColorDodge,
+    ColorBurn,
+    LinearBurn,
+    Exclusion,
+    Subtract,
+    Divide,
+    Hue,
+    Saturation,
+    Color,
+    Luminosity,
     Erase,
 }
 impl Mode {
@@ -129,6 +157,22 @@ impl Mode {
             Self::Lighten => b.max(s),
             Self::Add => (b + s).min(1.),
             Self::Difference => (b - s).abs(),
+            Self::HardLight => {
+                if s < 0.5 {
+                    2. * s * b
+                } else {
+                    1. - 2. * (1. - s) * (1. - b)
+                }
+            }
+            Self::ColorDodge if b == 0. => 0.,
+            Self::ColorDodge => (b / (1. - s)).min(1.),
+            Self::ColorBurn if b == 1. => 1.,
+            Self::ColorBurn => 1. - ((1. - b) / s).min(1.),
+            Self::LinearBurn => (b + s - 1.).max(0.),
+            Self::Exclusion => b + s - 2. * b * s,
+            Self::Subtract => (b - s).max(0.),
+            Self::Divide if s == 0. => 1.,
+            Self::Divide => (b / s).min(1.),
             Self::SoftLight if s <= 0.5 => b - (1. - 2. * s) * b * (1. - b),
             Self::SoftLight => {
                 let d = if b <= 0.25 {
@@ -141,6 +185,38 @@ impl Mode {
             _ => s,
         }
     }
+}
+
+// W3C Compositing and Blending Level 1 §10. Non-separable modes use
+// unassociated colour in the document's blend space. Scale the channel
+// range around its luminance so clipping never shifts that luminance.
+fn nonseparable(mode: Mode, b: Pixel, s: Pixel) -> [f32; 3] {
+    let components =
+        |c: Pixel| -> [f32; 3] { std::array::from_fn(|i| (c[i] / c[3]).clamp(0., 1.)) };
+    let lum = |c: [f32; 3]| 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    let span = |c: [f32; 3]| c[0].max(c[1]).max(c[2]) - c[0].min(c[1]).min(c[2]);
+    let (back, source) = (components(b), components(s));
+    let (hue, saturation, light) = match mode {
+        Mode::Hue => (source, span(back), lum(back)),
+        Mode::Saturation => (back, span(source), lum(back)),
+        Mode::Color => (source, span(source), lum(back)),
+        _ => (back, span(back), lum(source)),
+    };
+    let range = span(hue);
+    if range <= f32::EPSILON {
+        return [light; 3];
+    }
+    let center = lum(hue);
+    let mut k = saturation / range;
+    for c in hue {
+        if c < center {
+            k = k.min(light / (center - c));
+        }
+        if c > center {
+            k = k.min((1. - light) / (c - center));
+        }
+    }
+    hue.map(|c| (light + k * (c - center)).clamp(0., 1.))
 }
 
 /// Source-atop for locked paint layers, source-over otherwise.
@@ -164,6 +240,14 @@ pub fn blend(b: Pixel, s: Pixel, mode: Mode, lock: bool) -> Pixel {
         for i in 0..3 {
             out[i] += s[i] * b[3];
         }
+    } else if matches!(
+        mode,
+        Mode::Hue | Mode::Saturation | Mode::Color | Mode::Luminosity
+    ) {
+        let mixed = nonseparable(mode, b, s);
+        for i in 0..3 {
+            out[i] += mixed[i] * s[3] * b[3] + if lock { 0. } else { s[i] * (1. - b[3]) };
+        }
     } else {
         for i in 0..3 {
             let col = mode.channel((b[i] / b[3]).clamp(0., 1.), (s[i] / s[3]).clamp(0., 1.));
@@ -172,6 +256,43 @@ pub fn blend(b: Pixel, s: Pixel, mode: Mode, lock: bool) -> Pixel {
     }
     out[3] = if lock { b[3] } else { out[3] + s[3] };
     out
+}
+
+#[inline]
+fn convert(mut p: Pixel, transfer: fn(f32) -> f32) -> Pixel {
+    let a = p[3];
+    if a <= 0. {
+        return CLEAR;
+    }
+    for c in &mut p[..3] {
+        *c = transfer((*c / a).clamp(0., 1.)) * a;
+    }
+    p
+}
+
+#[inline]
+pub fn lerp_srgb(a: Pixel, b: Pixel, t: f32) -> Pixel {
+    if t == 0. {
+        return a;
+    }
+    convert(lerp(convert(a, srgb), convert(b, srgb), t), linear)
+}
+
+// Only the layer boundary is encoded. Wet pigment, pixel storage, masks and
+// all native projects keep their existing linear-light interpretation.
+#[inline]
+pub fn blend_srgb(b: Pixel, s: Pixel, mode: Mode, lock: bool) -> Pixel {
+    if b[3] <= 0.
+        || s[3] <= 0.
+        || mode == Mode::Erase
+        || (s[3] == 1. && mode == Mode::Normal && !lock)
+    {
+        return blend(b, s, mode, lock);
+    }
+    convert(
+        blend(convert(b, srgb), convert(s, srgb), mode, lock),
+        linear,
+    )
 }
 
 #[cfg(test)]
@@ -204,6 +325,20 @@ mod tests {
             let src = [i, 255 - i, i, 47];
             assert_eq!(rgba(unpack(&src)), src);
         }
+    }
+    #[test]
+    fn encoded_composition_and_interchange_precision() {
+        let b = [0., 0., 0., 1.];
+        let s = [0.5, 0., 0., 0.5];
+        assert_eq!(
+            rgba(blend_srgb(b, s, Mode::Normal, false)),
+            [128, 0, 0, 255]
+        );
+        assert_eq!(rgba(blend(b, s, Mode::Normal, false)), [188, 0, 0, 255]);
+        assert_eq!(
+            unpack_raster(&[1, 0, 2, 0, 3, 0, 255, 255], 8),
+            [1. / 65535., 2. / 65535., 3. / 65535., 1.]
+        );
     }
     #[test]
     fn opacity_and_alpha_lock() {

@@ -1,4 +1,4 @@
-use crate::color::{blend, lerp, rgba, scale, unpack, Mode, Pixel, CLEAR};
+use crate::color::{blend, blend_srgb, lerp, rgba, scale, unpack_raster, Mode, Pixel, CLEAR};
 use pyo3::prelude::*;
 use rayon::prelude::*;
 use std::sync::Arc;
@@ -231,7 +231,14 @@ impl Surface {
             }
         }
     }
-    pub fn mix_selection(&mut self, before: &Self, mask: &[u8], parallel: bool) {
+    pub fn mix_selection(
+        &mut self,
+        before: &Self,
+        mask: &[u8],
+        parallel: bool,
+        srgb: bool,
+        amount: f32,
+    ) {
         let (t, w, h, cols) = (self.side, self.w, self.h, self.cols);
         let restrict_tile = |(i, tile): (usize, &mut Tile)| {
             let old = &before.tiles[i];
@@ -249,13 +256,18 @@ impl Surface {
             for y in 0..t.min(h - y0) {
                 for x in 0..t.min(w - x0) {
                     let j = y * t + x;
-                    let alpha = mask[(y0 + y) * w + x0 + x];
-                    if alpha != 255 {
-                        dst[j] = lerp(
-                            old.as_ref().map_or(CLEAR, |a| a[j]),
-                            dst[j],
-                            alpha as f32 / 255.,
-                        );
+                    let alpha = if mask.is_empty() {
+                        amount
+                    } else {
+                        (mask[(y0 + y) * w + x0 + x] as f32 / 255.) * amount
+                    };
+                    if alpha != 1. {
+                        let base = old.as_ref().map_or(CLEAR, |a| a[j]);
+                        dst[j] = if srgb {
+                            crate::color::lerp_srgb(base, dst[j], alpha)
+                        } else {
+                            lerp(base, dst[j], alpha)
+                        };
                     }
                 }
             }
@@ -316,7 +328,15 @@ impl Surface {
         }
     }
     /// Composite an isolated layer, using the base sibling as the clipping destination.
-    pub fn over(&mut self, source: &Self, opacity: f32, mode: Mode, clip: bool, parallel: bool) {
+    pub fn over(
+        &mut self,
+        source: &Self,
+        opacity: f32,
+        mode: Mode,
+        clip: bool,
+        parallel: bool,
+        srgb: bool,
+    ) {
         let t = self.side;
         let merge = |(i, target): (usize, &mut Tile)| {
             let Some(src) = &source.tiles[i] else { return };
@@ -331,12 +351,13 @@ impl Surface {
             for (j, p) in dst.iter_mut().enumerate() {
                 // A clipped stack is isolated. Source-atop retains the base's fractional
                 // edge coverage. Erasing can only cut into this group, never the backdrop.
-                *p = blend(
-                    *p,
-                    scale(src[j], opacity),
-                    mode,
-                    clip && mode != Mode::Erase,
-                );
+                let lock = clip && mode != Mode::Erase;
+                let source = scale(src[j], opacity);
+                *p = if srgb {
+                    blend_srgb(*p, source, mode, lock)
+                } else {
+                    blend(*p, source, mode, lock)
+                };
             }
         };
         if parallel && self.tiles.len() > 8 {
@@ -370,7 +391,7 @@ impl Surface {
         }
     }
 
-    /// The paste buffer is straight RGBA8, never retained by a snapshot.
+    /// The straight RGBA8 or linear RGBA16 buffer is never retained by a snapshot.
     pub fn paste(
         &mut self,
         pos: (i32, i32),
@@ -381,15 +402,17 @@ impl Surface {
         lock: bool,
     ) {
         let (ox, oy) = pos;
+        let stride = if data.len() == w * h * 4 { 4 } else { 8 };
         let x1 = (ox as i64 + w as i64).max(0) as usize;
         let y1 = (oy as i64 + h as i64).max(0) as usize;
         self.visit(
             (ox.max(0) as usize, oy.max(0) as usize, x1, y1),
             |x, y, row| {
-                let offset =
-                    ((y as i64 - oy as i64) as usize * w + (x as i64 - ox as i64) as usize) * 4;
+                let offset = ((y as i64 - oy as i64) as usize * w
+                    + (x as i64 - ox as i64) as usize)
+                    * stride;
                 for (i, p) in row.iter_mut().enumerate() {
-                    let q = unpack(&data[offset + 4 * i..]);
+                    let q = unpack_raster(&data[offset + stride * i..], stride);
                     *p = if replace && !lock {
                         q
                     } else {

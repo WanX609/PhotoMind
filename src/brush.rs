@@ -768,7 +768,7 @@ impl Batch<'_> {
         stroke.settle(s);
         if let Some(mask) = selection {
             if let Some(prior) = before {
-                s.mix_selection(&prior, mask, false);
+                s.mix_selection(&prior, mask, false, false, 1.);
             } else {
                 let width = s.w;
                 s.finish_rows(area, |x, y, row| {

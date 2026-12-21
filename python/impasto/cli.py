@@ -85,6 +85,19 @@ def parser():
         "--preset", help="instead of width height, e.g. 4k or a4. See reference canvas"
     )
     payload(create)
+    layers = menus.add_parser(
+        "import-layers", help="open layered PSD/ORA, or receive external edits at --base"
+    )
+    layers.add_argument("source", help="RGB PSD or OpenRaster file")
+    layers.add_argument("project", help="new .photomind path, or original project with --base")
+    layers.add_argument("--base", help="required revision to update an existing project")
+    layers.add_argument("--preview", action="store_true", help="report changes without writing")
+    layers.add_argument(
+        "--blend",
+        choices=("project", "file"),
+        default="project",
+        help="when receiving edits, preserve project blending or match the external editor",
+    )
     info = command(
         "info", "show revision, layer IDs, counts and tag IDs (use --tags for full lists)"
     )
@@ -363,6 +376,8 @@ def invoke(command, args):
     ws = Workspace(source="CLI")
     if command == "reference":
         return reference(*args["topics"])
+    if command == "import-layers":
+        return ws.import_layers(**args)
     if command == "technique":
         if args.get("swatches") and not args.get("pack"):
             raise ValueError("--swatches requires --pack")

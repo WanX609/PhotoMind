@@ -28,6 +28,22 @@ MODES = (
     "erase",
 )
 
+# Layer compositing does not expand the set of wet/dry brush recipes.
+LAYER_MODES = (
+    *MODES,
+    "hard_light",
+    "color_dodge",
+    "color_burn",
+    "linear_burn",
+    "exclusion",
+    "subtract",
+    "divide",
+    "hue",
+    "saturation",
+    "color",
+    "luminosity",
+)
+
 
 @dataclass(frozen=True, slots=True)
 class Brush:

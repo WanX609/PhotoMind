@@ -352,6 +352,8 @@ class State:
     tags: dict[str, tuple[str, ...]] = field(default_factory=dict)
     size: tuple[int, int] | None = None
     ppi: int = 72
+    composite_space: str = "linear"
+    channel_depth: int = 16
 
     def layer_rows(self, *, brief=False, masked=()):
         # Iterative so inspecting the tree cannot keep tile caches in a closure cycle.
@@ -391,6 +393,11 @@ class State:
         return {
             "size": self.size,
             "ppi": self.ppi,
+            **(
+                {"composite_space": self.composite_space, "channel_depth": self.channel_depth}
+                if self.composite_space != "linear" or self.channel_depth != 16
+                else {}
+            ),
             "revision": revision,
             "active": self.active,
             "layers": self.layer_rows(brief=True, masked=masked),
@@ -405,6 +412,8 @@ class State:
             self.tags.copy(),
             self.size,
             self.ppi,
+            self.composite_space,
+            self.channel_depth,
         )
 
     def share_pages(self, original):

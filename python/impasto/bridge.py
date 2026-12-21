@@ -160,6 +160,14 @@ def reference(*topics, root=None):
         for name in topics:
             if not isinstance(name, str) or name.startswith("_"):
                 raise ValueError("expected a public method or brush name")
+            if name == "interchange":
+                details[name] = {
+                    "actions": {"from_layers": "edited.psd"},
+                    "create": "PSD or ORA to a new project. Omit width and height.",
+                    "preview": "At the current revision inspect a returned stack, then apply the trial ID.",
+                    "apply": "One undoable revision. Keep project blending by default, or add blend='file'.",
+                }
+                continue
             if name == "canvas":
                 details[name] = {
                     "presets": dict(CANVAS_PRESETS),
@@ -656,11 +664,30 @@ class Workspace:
         # Validate and render before publishing. A bad crop must not commit an edit.
         meta, png = Workspace._preview(doc, box, None)
         result = {"revision": doc.version, "frame": meta["frame"], "png": png}
-        for field in ("refs", "batch", "changes", "size", "ppi"):
+        for field in ("refs", "batch", "changes", "size", "ppi", "interchange"):
             if receipt.get(field):
                 result[field] = receipt[field]
         doc.save(path)
         return result
+
+    def import_layers(self, source, project, *, base=None, preview=False, blend="project"):
+        """Always use the same workspace, native file guards and live events as normal edits."""
+        from .layered import read, summary
+
+        path = self.path(project)
+        if base is not None:
+            if preview:
+                doc = self._open(path)
+                result = doc.receive_layers(
+                    self.path(source, {"psd", "ora"}), base=base, preview=True, blend=blend
+                )
+                return {"revision": base, "interchange": summary(result)}
+            return self.apply(project, base, {"from_layers": source, "blend": blend})
+        if path.exists():
+            raise FileExistsError("Use --base with the current revision to receive edits")
+        if preview:
+            return dict(read(self.path(source, {"psd", "ora"})).report(), preview=True)
+        return self.create(project, actions={"from_layers": source})
 
     def create(
         self,
@@ -743,6 +770,20 @@ class Workspace:
                 result = self.create(assigned, width, height, actions, box=box, ppi=ppi)
                 return {**result, "project": assigned}
         path = self.path(project)
+        if isinstance(actions, dict) and "from_layers" in actions:
+            if actions.keys() != {"from_layers"} or any(
+                v is not None for v in (width, height, ppi)
+            ):
+                raise ValueError("from_layers supplies canvas dimensions, PPI and layers")
+            if path.exists():
+                raise FileExistsError(path)
+            doc = Canvas.from_layered(self.path(actions["from_layers"], {"psd", "ora"}))
+            doc._live_source = self._source
+            receipt = {"interchange": doc.import_report}
+            if box is not None:
+                return self._save_crop(doc, path, box, receipt)
+            doc.save(path)
+            return {**doc.summary(brief=True), **receipt}
         if type(width) is not int or type(height) is not int:
             raise ValueError("width and height must be integer pixels")
         doc = Canvas(width, height, ppi=72 if ppi is None else ppi)
@@ -1050,6 +1091,8 @@ class Workspace:
             if batch is not None or not isinstance(actions["try"], list) or not actions["try"]:
                 raise ValueError("try requires a nonempty action list without batch")
             actions = actions["try"]
+        elif isinstance(actions, dict) and "from_layers" in actions:
+            keep = True
         elif isinstance(actions, dict):
             if (
                 set(actions) != {"choices"}
@@ -1080,6 +1123,9 @@ class Workspace:
             changes=delta,
             replayed=receipt.get("batch", {}).get("replayed", False),
         )
+        if "interchange" in receipt:
+            metadata["interchange"] = receipt["interchange"]
+            keep = doc.version != base
         if keep:
             # No file, no timer, no retained pixel cache. The exact proposed
             # revision, including expanded techniques and assigned IDs, is reused.
@@ -1144,6 +1190,8 @@ class Workspace:
         result = self._apply(doc, base, actions, label, batch)
         if result.get("batch", {}).get("replayed"):
             return result
+        if "interchange" in result and doc.version == base and box is None and feedback is None:
+            return result
         try:
             return self._publish_edit(doc, path, base, result, within, feedback, box)
         except Exception:
@@ -1183,7 +1231,18 @@ class Workspace:
         _revision(base)
         if not isinstance(label, str) or not label:
             raise ValueError("label must be a nonempty string")
-        if batch is None:
+        if isinstance(actions, dict) and "from_layers" in actions:
+            from .layered import summary
+
+            if batch is not None or actions.keys() - {"from_layers", "blend"}:
+                raise ValueError("from_layers accepts optional blend and no batch")
+            source = self.path(actions["from_layers"], {"psd", "ora"})
+            result = {
+                "interchange": summary(
+                    doc.receive_layers(source, base=base, blend=actions.get("blend", "project"))
+                )
+            }
+        elif batch is None:
             with doc.edit(label, base=base):
                 result = _execute(doc, actions, self, base)
         else:

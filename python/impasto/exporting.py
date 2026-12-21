@@ -20,6 +20,13 @@ _ORA_OP = {
     "lighten": "lighten",
     "difference": "difference",
     "soft_light": "soft-light",
+    "hard_light": "hard-light",
+    "color_dodge": "color-dodge",
+    "color_burn": "color-burn",
+    "color": "color",
+    "luminosity": "luminosity",
+    "hue": "hue",
+    "saturation": "saturation",
     "add": "plus",
 }
 
@@ -54,11 +61,12 @@ class Plan:
         self.policy = policy
         if psd_depth is not None and (type(psd_depth) is not int or psd_depth not in (8, 16)):
             raise ValueError("psd_depth must be 8 or 16")
-        self.linear = fmt == "PSD" and psd_depth != 8
         self._surface = None
         self.merged = {}
         self.revision = doc.version if revision is None else revision
         self.source = doc._history[self.revision].state
+        self.depth = (psd_depth or self.source.channel_depth) if fmt == "PSD" else 8
+        self.linear = self.depth == 16 and self.source.composite_space == "linear"
         self.ppi = self.source.ppi
         self.tree = self.source.clone()
         self._image = None
@@ -73,7 +81,7 @@ class Plan:
             "ppi": self.ppi,
             "revision": self.revision,
             "layer": layer,
-            "depth": 16 if self.linear else 8,
+            "depth": self.depth,
             "color": "PhotoMind Linear sRGB"
             if self.linear
             else "sRGB RGB"
@@ -106,6 +114,8 @@ class Plan:
             self.report["warnings"].append(
                 "Keep the embedded linear sRGB profile when editing. External blending, layer opacity and clipping can vary."
                 if self.linear
+                else "Check blend modes, layer opacity and clipping in the destination editor."
+                if self.source.composite_space == "srgb"
                 else "Linear sRGB compositing can differ from external editor blending. "
                 "Compare the saved preview and the recomposed layers."
             )
@@ -127,7 +137,7 @@ class Plan:
             if fmt == "PSD":
                 self.report["preserved"] += ["supported blend modes", "layer masks", "clipping"]
             else:
-                self.report["omitted"].append("layer locks")
+                self.report["omitted"].append("alpha locks")
         if psd_depth is not None and fmt != "PSD":
             self.issue("psd_depth is only available for PSD")
         if proof and not self.linear:
@@ -162,6 +172,8 @@ class Plan:
                 reason = "a live adjustment depends on the layers below"
             elif n.mode == "erase":
                 reason = "an erase layer depends on the layers below"
+            elif self.fmt == "ORA" and n.mode not in _ORA_OP and n.mode != "pass_through":
+                reason = f"{n.mode} cannot be represented in baseline OpenRaster"
             elif n.clip and (idx == 0 or self.fmt == "ORA"):
                 reason = "clipping needs its base and a compatible clipping stack"
             elif self.fmt == "ORA" and n.mask is not None and n.children is not None:
@@ -217,7 +229,12 @@ class Plan:
 
     def paint_surface(self, node):
         if node.id in self.merged:
-            part = State(self.merged[node.id], self.source.nodes, self.source.active)
+            part = State(
+                self.merged[node.id],
+                self.source.nodes,
+                self.source.active,
+                composite_space=self.source.composite_space,
+            )
             surface = self.renderer.draw(part)
         else:
             surface = self.renderer.layer(node)
@@ -228,6 +245,13 @@ class Plan:
 
     def cropped_paint(self, node):
         """Read allocated tiles only, then trim to visible bytes in canvas coordinates."""
+        from .profiles import original_raster
+
+        if self.fmt != "ORA" or node.mask is None:
+            original = original_raster(node, 8, False)
+            if original is not None:
+                values, at = original
+                return Image.fromarray(values), at
         surface = self.paint_surface(node)
         area = surface.tile_bounds()
         if area is None:
@@ -290,8 +314,20 @@ def write_ora(plan, file):
     import zipfile
     from xml.etree import ElementTree as ET
 
+    from .layered import external_id
+    from .ora import PM
+
     w, h = plan.size
-    root = ET.Element("image", w=str(w), h=str(h), version="0.0.3", name="PhotoMind")
+    root = ET.Element(
+        "image",
+        w=str(w),
+        h=str(h),
+        version="0.0.3",
+        name="PhotoMind",
+        xres=str(plan.ppi),
+        yres=str(plan.ppi),
+    )
+    root.set(PM + "composite", plan.source.composite_space)
     with zipfile.ZipFile(file, "w", compression=zipfile.ZIP_STORED) as archive:
         archive.writestr("mimetype", "image/openraster")
 
@@ -305,11 +341,17 @@ def write_ora(plan, file):
                     opacity=str(n.opacity),
                     visibility="visible" if n.visible else "hidden",
                 )
-                item.set("composite-op", "svg:" + _ORA_OP[n.mode])
+                item.set(PM + "id", str(external_id(key)))
+                through = n.mode == "pass_through"
+                item.set("composite-op", "svg:" + ("src-over" if through else _ORA_OP[n.mode]))
+                if n.locked:
+                    item.set("edit-locked", "true")
                 if n.children is not None:
-                    item.set("isolation", "isolate")
+                    item.set("isolation", "auto" if through else "isolate")
                     stack(item, n.children)
                 else:
+                    if key == plan.source.active:
+                        item.set("selected", "true")
                     im, (x, y) = plan.cropped_paint(n)
                     if im is None:
                         im = Image.new("RGBA", (1, 1))

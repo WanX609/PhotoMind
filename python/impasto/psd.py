@@ -1,4 +1,4 @@
-"""8-bit sRGB and 16-bit linear RGB PSD writer. Binary layout follows Adobe's Photoshop File Formats Specification.
+"""8/16-bit sRGB and 16-bit linear RGB PSD writer. See Adobe's Photoshop File Formats Specification.
 
 Only final pixels and layer metadata cross the interchange boundary. The core renderer
 provides the composite, so the saved preview never depends on another editor's blend math.
@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from .layered import external_id
 from .model import Layer
 from .render import pixels
 
@@ -28,6 +29,17 @@ _MODES = {
     "add": b"lddg",
     "difference": b"diff",
     "soft_light": b"sLit",
+    "hard_light": b"hLit",
+    "color_dodge": b"div ",
+    "color_burn": b"idiv",
+    "linear_burn": b"lbrn",
+    "exclusion": b"smud",
+    "subtract": b"fsub",
+    "divide": b"fdiv",
+    "hue": b"hue ",
+    "saturation": b"sat ",
+    "color": b"colr",
+    "luminosity": b"lum ",
 }
 _LIMIT = 2**31 - 1
 
@@ -84,13 +96,17 @@ def linear_planes(plan, surface, area, *, matte=False):
         rgba = pixels(surface, (x, t, r, end), linear=True, parallel=plan.renderer.parallel)
         work = np.empty(rgba.shape[:2], dtype="f4")
         for i in range(4):
-            if matte and i < 3:
-                np.subtract(rgba[..., i], 1, out=work)
-                work *= rgba[..., 3]
-                work += 1
-            else:
-                np.copyto(work, rgba[..., i])
+            np.copyto(work, rgba[..., i])
             np.clip(work, 0, 1, out=work)
+            if i < 3:
+                if not plan.linear:
+                    work[:] = np.where(
+                        work <= 0.0031308, 12.92 * work, 1.055 * work ** (1 / 2.4) - 0.055
+                    )
+                if matte:
+                    work -= 1
+                    work *= rgba[..., 3]
+                    work += 1
             work *= 65535
             np.rint(work, out=work)
             data[i, t - y : end - y] = work
@@ -98,6 +114,13 @@ def linear_planes(plan, surface, area, *, matte=False):
 
 
 def linear_paint(plan, node):
+    from .profiles import original_raster
+
+    original = original_raster(node, 16, plan.linear)
+    if original is not None:
+        values, (left, top) = original
+        h, w = values.shape[:2]
+        return np.moveaxis(values, 2, 0).astype(">u2"), (top, left, top + h, left + w)
     surface = plan.paint_surface(node)
     area = surface.tile_bounds()
     if area is None:
@@ -117,7 +140,7 @@ def record(plan, node, divider, index, channels):
     w, h = plan.size
     area = (0, 0, 0, 0)
     planes = None
-    if not divider and plan.linear:
+    if not divider and plan.depth == 16:
         planes, area = linear_paint(plan, node)
     elif not divider:
         planes, (left, top) = plan.cropped_paint(node)
@@ -131,11 +154,11 @@ def record(plan, node, divider, index, channels):
         start = channels.tell()
         if channel == -2:
             data = node.mask
-            if plan.linear:
+            if plan.depth == 16:
                 data = (np.frombuffer(data, dtype="u1").astype("u2") * 257).astype(">u2").tobytes()
         elif planes is None:
             data = b""
-        elif plan.linear:
+        elif plan.depth == 16:
             data = planes[channel].tobytes()
         else:
             data = planes.getchannel("RGBA"[channel]).tobytes()
@@ -152,7 +175,7 @@ def record(plan, node, divider, index, channels):
         else:
             channels.write(pack("H", 0))
         header += pack("hI", channel, channels.tell() - start)
-    blend = _MODES[node.mode]
+    blend = b"norm" if node.mode == "pass_through" else _MODES[node.mode]
     flags = int(node.alpha_lock) | (0 if node.visible else 2) | (24 if divider else 8)
     header += b"8BIM" + blend + pack("4B", round(255 * node.opacity), node.clip, flags, 0)
     mask = b""
@@ -165,7 +188,8 @@ def record(plan, node, divider, index, channels):
         lock = (0x80000000 if node.locked else 0) | int(node.alpha_lock)
         extra += tag(b"lspf", pack("I", lock))
     if divider:
-        extra += tag(b"lsct", pack("I", divider) + b"8BIM" + blend)
+        group_mode = b"pass" if node.mode == "pass_through" else blend
+        extra += tag(b"lsct", pack("I", divider) + b"8BIM" + group_mode)
     return header + sized(extra)
 
 
@@ -204,12 +228,13 @@ def resources(plan):
     resolution = pack("IHHIHH", plan.ppi << 16, 1, 1, plan.ppi << 16, 1, 1)
     items = b"8BIM" + pack("H2x", 1005) + sized(resolution)
     try:
-        from PIL import ImageCms
+        from .profiles import srgb_profile
+
+        profile = srgb_profile()
     except ImportError:
         if plan.linear:
             raise ValueError("16-bit PSD requires Pillow with ImageCms") from None
         return items
-    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
     if plan.linear:
         profile = linear_profile(profile)
     return items + b"8BIM" + pack("H2x", 1039) + pack("I", len(profile)) + pad(profile, 2)
@@ -217,7 +242,7 @@ def resources(plan):
 
 def write_psd(plan, file):
     width, height = plan.size
-    depth = 16 if plan.linear else 8
+    depth = plan.depth
     file.write(pack("4sH6xHIIHH", b"8BPS", 1, 4, height, width, depth, 3))
     file.write(sized(b""))
     file.write(sized(resources(plan)))
@@ -225,18 +250,23 @@ def write_psd(plan, file):
     # Channel lengths precede all channel data. Spool next to the output so a large
     # project does not require a second in-memory copy of every layer.
     with tempfile.TemporaryFile(dir=Path(file.name).parent) as channels:
+        used = set()
         for index, (node, divider) in enumerate(layer_order(plan), 1):
-            records.append(record(plan, node, divider, index, channels))
+            number = external_id(node.id)
+            if divider == 3 or number in used:
+                number = 0x40000000 + index
+            used.add(number)
+            records.append(record(plan, node, divider, number, channels))
             if channels.tell() > _LIMIT:
                 raise ValueError("PSD exceeds 2 GiB. Keep the original project or use OpenRaster.")
         length = 2 + sum(map(len, records)) + channels.tell()
-        padded = length + (-length % (4 if plan.linear else 2))
-        size = padded + (20 if plan.linear else 8)
+        padded = length + (-length % (4 if depth == 16 else 2))
+        size = padded + (20 if depth == 16 else 8)
         if file.tell() + 4 + size + 2 + width * height * (depth // 2) > _LIMIT:
             raise ValueError("PSD exceeds 2 GiB. Keep the original project or use OpenRaster.")
         # Negative count declares transparency for the merged image.
         file.write(pack("I", size))
-        if plan.linear:
+        if depth == 16:
             # 16-bit layers belong in the Lr16 tagged block after an empty
             # legacy layer info and global mask, including all channel streams.
             file.write(bytes(8) + b"8BIMLr16")
@@ -245,10 +275,10 @@ def write_psd(plan, file):
         channels.seek(0)
         shutil.copyfileobj(channels, file, length=1024**2)
         file.write(bytes(padded - length))
-    if not plan.linear:
+    if depth == 8:
         file.write(sized(b""))  # global mask
     file.write(pack("H", 0))  # raw composite channels
-    if plan.linear:
+    if depth == 16:
         surface = plan.composite_surface()
         file.write(linear_planes(plan, surface, (0, 0, width, height), matte=True))
         return
