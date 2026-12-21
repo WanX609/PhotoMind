@@ -4,9 +4,9 @@
 
 **让 AI Agent 分层画画，想挪两笔高光时，就只改那两笔，不用重画整张图。**
 
-[![《春日湖畔》绘画过程，从铺出湖面到添上小船、阳伞和岸边的花](assets/spring-lake.gif)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind)
+[![《春日湖畔》绘画过程，从铺出湖面到添上小船、阳伞和岸边的花](assets/spring-lake.gif)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.mp4)
 
-《春日湖畔》 · [下载可编辑工程（20 层）](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind) · [查看原尺寸 PNG](experiments/finals/spring-lake/春日湖畔.png)
+《春日湖畔》 · [30 秒配乐版（MP4）](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.mp4) · [下载可编辑工程（20 层）](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind) · [查看原尺寸 PNG](experiments/finals/spring-lake/春日湖畔.png)
 
 ## 快速开始
 
