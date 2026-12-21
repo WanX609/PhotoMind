@@ -2,6 +2,8 @@ name: Verify public downloads
 on:
   workflow_dispatch:
   push:
+    # Tags precede the public assets. Verify the branch that pins their hashes.
+    branches: ["**"]
     paths:
       - "scripts/published.json"
       - "scripts/preview-render-hashes.json"

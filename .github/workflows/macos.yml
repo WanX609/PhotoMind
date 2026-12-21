@@ -2,8 +2,11 @@ name: macOS distribution
 on:
   workflow_dispatch:
   push:
+    # Tag pushes bypass path filters. Release builds use workflow_dispatch.
+    branches: ["**"]
     paths:
       - "macos/**"
+      - "!macos/**/*.md"
       - "plugins/photomind.languages.pmpack"
       - ".github/workflows/macos.yml"
 permissions:

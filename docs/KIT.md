@@ -2,7 +2,7 @@
 
 ## 让人也能用到 Agent 写的工具
 
-在 Windows 按 **Ctrl K** 打开[工具库](../desktop/README.md#工具库)。导入[潮光笔](examples/tidelight.json)后先试画，调节笔径和肌理，点「采用」留下笔迹。原生工程保留每一道笔迹，整次试画可以一步撤销。经典的[鎏金勾线](../examples/techniques/鎏金勾线.json)也可以继续使用。
+在 Windows 按 **Ctrl K** 打开[工具库](../desktop/README.md#工具库)。导入[水光画笔](examples/tidelight.json)后先试画，调节笔径和肌理，点「采用」留下笔迹。原生工程保留每一道笔迹，整次试画可以一步撤销。经典的[鎏金勾线](../examples/techniques/鎏金勾线.json)也可以继续使用。
 
 在桌面里发起 Codex 创作时，工作目录按工程身份和路径隔离。Agent 在这个目录用 `TechniqueBook(".")` 保存的画法，会显示在当前工程工具库的「本工程的 Agent」下。可试画、导出，或另存到个人工具。反过来，用户也可以把某一项个人工具另存到「本工程的 Agent」，再让 Agent 用 `TechniqueBook(".").catalog()` 发现并复用。只收录经过校验的技法文件，脚本不会加入工具库。
 

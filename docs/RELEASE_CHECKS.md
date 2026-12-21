@@ -4,7 +4,19 @@
 
 [Windows 与独立引擎](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0) · [Mac 预览版 4](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4) · [发布源码](https://github.com/WanX609/PhotoMind/commit/f00b63ebadd7c69810c4a40b266d4d71d4724e5c) · [四平台无头测试](https://github.com/WanX609/PhotoMind/actions/runs/50852387206)
 
-正式版 19 份附件，Mac 预览版 5 份。标签均指向 `f00b63e`，逐项核对过 GitHub 记录的文件大小及 SHA-256。可选的[水光画笔](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/artist.tide.pmpack)由正式版 CLI 根据手册示例生成，1,146 字节。没有打进程序。两种架构的 [Mac 构建与自测](https://github.com/WanX609/PhotoMind/actions/runs/50852319736)均通过。
+正式版 19 份附件，Mac 预览版 5 份。标签均指向 `f00b63e`。公开后重新下载全部 24 份附件，文件大小和 SHA-256 与发布前逐一吻合。可选的[水光画笔](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/artist.tide.pmpack)由正式版 CLI 根据手册示例生成，1,146 字节，单独提供下载。两种架构的 [Mac 构建与自测](https://github.com/WanX609/PhotoMind/actions/runs/50852319736)均通过。
+
+**[公开下载复测](https://github.com/WanX609/PhotoMind/actions/runs/50859082999)** 覆盖 Windows x64、Mac Apple 芯片和 Intel。分别运行随附的命令行工具与独立 Python 包，检查示例画笔、原稿图层与绘制结果。下表统计与随项目提供的参考成稿相比有差异的像素数。两款 Mac 的单通道最大差值都为 1（8 位）。沿用已有校验值。
+
+| 原稿 | 总像素数 | Windows x64 | Mac Apple 芯片 | Mac Intel |
+|---|---:|---:|---:|---:|
+| 雾里的晚祷 | 2,160,000 | 0 | 0 | 0 |
+| 苔痕之间 | 3,840,000 | 0 | 2 | 3 |
+| 春日湖畔 | 3,840,000 | 0 | 10 | 8 |
+
+**Windows 公开更新**　在隔离的 0.19.0 便携版副本中调用实际更新接口。保留旧版安装包缓存时从 GitHub 下载差分包（1,721,386 字节），无缓存时下载完整包（168,701,942 字节）。两条路径升级后，2,502 个应用文件均与新便携版逐一匹配，测试原稿、个人文件及更新偏好保留。
+
+**中断与重试**　两次完整下载曾长时间停在开头。中断测试进程后，在原副本重试成功。另测下载中途取消，更新接口退出忙碌状态并保留重试入口。随后联网复查等待超过三分钟，手动结束了测试进程。这个副本改用只含 `releases.win.json` 和完整包的本地文件夹，离线升级成功，程序文件与新便携版一致。重开后能切回 GitHub。
 
 | 发布前检查 | 范围与结果 |
 |---|---|
