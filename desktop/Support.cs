@@ -78,6 +78,17 @@ internal sealed partial class MainForm
     private async Task<string> SupportCommand(JsonElement body)
     {
         string action=body.Field("action");
+        if (action=="windowTiming")
+        {
+            // Only numeric durations from the current page. The UI reports
+            // slow switches on its next frame, independently of native timing.
+            int ack=body.GetProperty("ackMs").GetInt32();
+            int resized=body.GetProperty("resizedMs").GetInt32();
+            int frame=body.GetProperty("frameMs").GetInt32();
+            if (frame is >=100 and <=60000 && ack>=0 && ack<=frame && resized>=0 && resized<=frame)
+                RecordDiagnostic($"window.view ack={ack} resize={resized} frame={frame} ms");
+            return Wire.Success(true);
+        }
         if (action=="logs")
         {
             Directory.CreateDirectory(LogFolder);

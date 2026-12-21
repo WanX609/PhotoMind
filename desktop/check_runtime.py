@@ -171,6 +171,22 @@ def window(**flags):
     return result
 
 
+def slow_transitions(report):
+    """Keep correct but slow transitions visible even on older packages."""
+    slow = []
+    for name, timings in report.get("buttons", {}).items():
+        details = report.get("captionTimings", {}).get(name, ())
+        for i, latency in enumerate(timings):
+            view = details[i].get("frameMs", 0) if i < len(details) else 0
+            if max(latency, view) >= 100:
+                slow.append({"scene": name, "index": i, "ms": max(latency, view)})
+    for name, scene in report["scenarios"].items():
+        for i, latency in enumerate(scene.get("latency", ())):
+            if latency >= 100:
+                slow.append({"scene": name, "index": i, "ms": latency})
+    return slow
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -209,6 +225,9 @@ def main():
                 for scene in ("gridToggle", "canvasToggle")
             ):
                 raise RuntimeError("This desktop build did not measure every requested transition")
+            report["slowTransitions"] = slow_transitions(report)
+            if report["slowTransitions"]:
+                print("Window transitions >= 100 ms:", report["slowTransitions"], file=sys.stderr)
             print(json.dumps(report, ensure_ascii=False), flush=True)
         return
     # The 4K canvas benchmark exits at the home screen. Never let that

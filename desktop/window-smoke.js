@@ -26,18 +26,25 @@
   const button=$('[data-frame="maximize"]')
   const initialTitle=button.title
   const initial=innerWidth,height=innerHeight
-  const elapsed=[]
+  const elapsed=[],samples=[]
   for(const full of [true,false,true,false]){
+   window.__captionSample=null
    const before=performance.now()
    button.click()
+   const clickMs=round(performance.now()-before)
    while((innerWidth>initial)!==full||(button.title!==initialTitle)!==full){
     assert(performance.now()-before<4000,'caption button did not change window state')
     await new Promise(requestAnimationFrame)
    }
-   elapsed.push(round(performance.now()-before))
+   const latencyMs=round(performance.now()-before)
+   elapsed.push(latencyMs)
    await new Promise(requestAnimationFrame)
    const {frame}=await desktop.send('measure')
    assert(frame.maximized===full,'title and native state differ')
+   const view=window.__captionSample
+   assert(frame.caption?.window&&view&&view.frameMs>=Math.max(view.ackMs,view.resizedMs),'missing caption sample')
+   samples.push({started:Math.round(performance.timeOrigin+before),latencyMs,clickMs,
+    ...view,...frame.caption})
    if(full)assert(frame.top===frame.left,'tab strip extends outside work area')
    else assert(initial===innerWidth&&height===innerHeight,'client area changed on restore')
    const card=scroll.querySelector('[data-row="'+id+'"]')
@@ -47,7 +54,10 @@
    if(!full)assert(Math.abs(rect.top-area.top-top)<2,'scroll drift on restore '+id)
   }
   log.buttons??={}
-  log.buttons[(list?'list-':'grid-')+edge]=elapsed
+  log.captionTimings??={}
+  const key=(list?'list-':'grid-')+edge
+  log.buttons[key]=elapsed
+  log.captionTimings[key]=samples
  }
  // Hold the two requests at the bridge, then jump across 200 virtual rows.
  // A pending request for a discarded page must never delay the last rows.

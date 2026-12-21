@@ -41,6 +41,7 @@ internal sealed partial class MainForm
         transition=null;
         sample.nativeMs=WindowTransition.Since(sample.start);
         double queueMs=requested==0?0:Stopwatch.GetElapsedTime(requested,sample.start).TotalMilliseconds;
+        if (check && requested!=0) measuredCaption=new { queueMs=Math.Round(queueMs,2), window=sample };
         if (queueMs+sample.nativeMs>=100)
             RecordDiagnostic(FormattableString.Invariant($"window.{WindowState} queue={queueMs:F1} native={sample.nativeMs:F1} afterCalc={sample.afterCalcMs:F1} position={sample.positionMs:F1} browser={sample.browserMs:F1} ms"));
     }

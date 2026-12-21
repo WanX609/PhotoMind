@@ -78,6 +78,28 @@ def test_resize_does_not_accept_partial_measurements(monkeypatch):
         runner.main()
 
 
+def test_slow_button_and_native_resize_are_reported_even_if_the_window_fits():
+    report = {
+        "buttons": {"grid-end": [3317, 8.3], "list-start": [15, 9]},
+        "scenarios": {"canvasToggle": {"latency": [12, 409.6]}, "home": {}},
+    }
+    # The earlier build captured button timings without per-frame details.
+    slow = runner.slow_transitions(report)
+    assert slow == [
+        {"scene": "grid-end", "index": 0, "ms": 3317},
+        {"scene": "canvasToggle", "index": 1, "ms": 409.6},
+    ]
+    report["captionTimings"] = {
+        "grid-end": [{"frameMs": 3316}, {"frameMs": 9}],
+        "list-start": [{"frameMs": 16}, {"frameMs": 100}],
+    }
+    assert runner.slow_transitions(report) == [
+        slow[0],
+        {"scene": "list-start", "index": 1, "ms": 100},
+        slow[1],
+    ]
+
+
 def test_replay_checks_transition_count_on_each_opened_project(monkeypatch, tmp_path):
     projects = [tmp_path / name for name in ("a.photomind", "b.photomind")]
     for project in projects:

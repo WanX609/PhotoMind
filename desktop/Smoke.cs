@@ -54,6 +54,10 @@ internal sealed partial class MainForm
     [DllImport("kernel32.dll",EntryPoint="K32GetProcessMemoryInfo")]
     private static extern bool ProcessCounters(IntPtr process,out ProcessMemory counters,uint bytes);
 
+    // Self-test only. Read through the existing post-frame query, so timing
+    // the real caption button neither adds an IPC hop nor needs a log file.
+    private object? measuredCaption;
+
     private string Measure()
     {
         long bytes=0,resident=0,cpu=0;
@@ -81,7 +85,7 @@ internal sealed partial class MainForm
             catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
         }
         var corner=PointToScreen(Point.Empty);
-        return Wire.Success(new { frame=new { top=corner.Y-Top, left=corner.X-Left, maximized=WindowState==FormWindowState.Maximized },
+        return Wire.Success(new { frame=new { top=corner.Y-Top, left=corner.X-Left, maximized=WindowState==FormWindowState.Maximized, caption=measuredCaption },
             ms=clock.ElapsedMilliseconds,privateMiB=Math.Round(bytes/1048576.0,1),
             workingSetMiB=Math.Round(resident/1048576.0,1),
             privateWorkingSetMiB=unique.HasValue?Math.Round(unique.Value/1048576.0,1):(double?)null,

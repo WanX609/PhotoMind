@@ -45,6 +45,35 @@ globalThis.photoMind=(()=>{
    }
   }).catch(printError)
  }
+ // A native window command can finish before the WebView has shown the
+ // new size. Observe one button click through both notifications. No idle
+ // sampling, extra round trip or allocation during normal edge drags.
+ let pendingCaption
+ function observeCaption(){
+  if(pendingCaption){pendingCaption.cancel();return} // overlapping commands are ambiguous
+  const start=performance.now()
+  let resizedMs,ackMs
+  const cleanup=()=>{
+   removeEventListener('resize',resized)
+   clearTimeout(expiry)
+   pendingCaption=null
+  }
+  function complete(){
+   if(resizedMs===undefined||ackMs===undefined)return
+   cleanup()
+   requestAnimationFrame(()=>{
+    const frameMs=Math.round(performance.now()-start)
+    const sample={ackMs,resizedMs,frameMs}
+    if(host.test)window.__captionSample=sample
+    if(frameMs>=100&&frameMs<=60000&&!document.hidden)
+     send('support',null,{action:'windowTiming',...sample}).catch(()=>{})
+   })
+  }
+  function resized(){resizedMs=Math.round(performance.now()-start);complete()}
+  const expiry=setTimeout(cleanup,60000)
+  pendingCaption={cancel:cleanup,ack(){ackMs=Math.round(performance.now()-start);complete()}}
+  addEventListener('resize',resized,{once:true})
+ }
  function frameButtons(){
   const bar=document.createElement('div')
   bar.className='frameButtons'
@@ -52,7 +81,10 @@ globalThis.photoMind=(()=>{
    const button=document.createElement('button')
    button.title=label;button.setAttribute('aria-label',label)
    button.dataset.frame=cmd;button.innerHTML=glyph
-   button.onclick=()=>port.postMessage(cmd)
+   button.onclick=()=>{
+    if(cmd==='maximize')observeCaption()
+    port.postMessage(cmd)
+   }
    bar.append(button)
   }
   document.body.append(bar)
@@ -64,7 +96,7 @@ globalThis.photoMind=(()=>{
   b.innerHTML=maximized?'&#xE923;':'&#xE922;'
  }
  port.addEventListener('message',e=>{
-  if('maximized' in e.data)frameState(e.data.maximized)
+  if('maximized' in e.data){frameState(e.data.maximized);pendingCaption?.ack()}
   else if('updateProgress' in e.data)updates.progress(e.data.updateProgress)
   else if(e.data.directoryChanged)refreshRecents()
   else if(e.data.liveChanged)liveUI.changed()
