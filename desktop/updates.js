@@ -22,11 +22,13 @@ function createUpdateUI(send){
    latest?tr('可更新至 {0} · 完整包 {1} MiB',latest,Math.ceil(size/1048576)):
    !source?tr('请选择可信的更新文件夹'):checkedFeed?tr('已是最新版本'):''
   const button=(cmd,text,kind='chip')=>'<button class="'+kind+'" data-update="'+cmd+'"'+(action?' disabled':'')+'>'+text+'</button>'
+  const checking=['check','startup','scheduled'].includes(action)
+  const canCancel=percent!==null||(checking&&installed&&/^https:\/\//i.test(source))
   const text=cancelling?tr('正在取消…'):percent!==null?tr('正在下载 ·')+' '+percent+'%':
-   ['check','startup','scheduled'].includes(action)?tr('正在检查…'):info
+   checking?tr('正在检查…'):info
   let html='<div class="prefrow visual"><div>PhotoMind '+esc(version)+'<small role="status" id="updateProgress">'+
    esc(text)+'</small></div>'+
-   (percent!==null?'<button class="chip" data-update="cancel" '+(cancelling?'disabled':'')+`>${tr('取消下载')}</button>`:
+   (canCancel?'<button class="chip" data-update="cancel" '+(cancelling?'disabled':'')+`>${percent===null?tr('取消'):tr('取消下载')}</button>`:
     installed&&(source||prepared)?'<div class="row">'+
      (latest&&!prepared?button('check',tr('重新检查')):'')+button(operation,label,latest?'primary':'chip')+'</div>':'')+'</div>'
   if(installed){

@@ -20,9 +20,10 @@ internal sealed class StudioUpdates
     private UpdateManager? manager;
     private UpdateInfo? available;
     private VelopackAsset? ready;
-    private CancellationTokenSource? download;
-    private bool busy,checkedFeed;
-    internal bool Busy => busy;
+    private UpdateDownloader? web;
+    private CancellationTokenSource? active;
+    private bool downloading,checkedFeed;
+    internal bool Busy => active!=null;
     internal bool HasOffer => available!=null;
     internal static bool HasFeed(string folder)
     {
@@ -75,20 +76,21 @@ internal sealed class StudioUpdates
                 ??Application.ProductVersion.Split('+')[0],
             installed=Installed,source=Source,custom=preferences.Folder!=null||preferences.UsePublisher,
             official=Official,offerPublisher=publisher==GitHub && portableFeed!=null && !Official,automatic=preferences.Automatic,
-            mode=!preferences.Automatic?"manual":preferences.Download?"download":"notify",downloading=download!=null,
-            busy,checkedFeed,latest=target?.Version.ToString(),size=target?.Size,prepared=ready!=null
+            mode=!preferences.Automatic?"manual":preferences.Download?"download":"notify",downloading,
+            busy=Busy,checkedFeed,latest=target?.Version.ToString(),size=target?.Size,prepared=ready!=null
         });
     }
 
     private void Configure(Preferences next)
     {
         bool moved=preferences.Folder!=next.Folder || preferences.UsePublisher!=next.UsePublisher;
-        if (!Installed || busy || ready!=null && moved) throw new InvalidOperationException();
+        if (!Installed || Busy || ready!=null && moved) throw new InvalidOperationException();
         File.WriteAllText(preferenceFile+".tmp",Wire.Json(next));
         File.Move(preferenceFile+".tmp",preferenceFile,true);
         if (moved)
         {
             manager=null;
+            web=null;
             available=null;
             checkedFeed=false;
         }
@@ -108,7 +110,18 @@ internal sealed class StudioUpdates
         _=>throw new ArgumentException(UiText.T("未知的更新方式。"))
     });
 
-    internal void Cancel()=>download?.Cancel();
+    internal void Cancel()=>active?.Cancel();
+
+    private UpdateManager CreateManager()
+    {
+        var source=Source;
+        if (source==null || Path.IsPathFullyQualified(source))
+            return new UpdateManager(source??Path.GetDirectoryName(preferenceFile)!);
+        web=new UpdateDownloader(TimeSpan.FromSeconds(45),TimeSpan.FromSeconds(60));
+        return Official
+            ?new UpdateManager(new GithubSource(GitHub.TrimEnd('/'),accessToken:null,prerelease:false,downloader:web))
+            :new UpdateManager(new SimpleWebSource(source,web));
+    }
 
     private static bool ValidPackage(VelopackAsset item) =>
         item.PackageId==Product && item.Version>VelopackLocator.Current.CurrentlyInstalledVersion &&
@@ -119,29 +132,26 @@ internal sealed class StudioUpdates
     private async Task DownloadAsync(Action<int> progress,CancellationToken token)
     {
         var target=available??throw new InvalidOperationException();
-        using var request=CancellationTokenSource.CreateLinkedTokenSource(token);
-        download=request;
-        try
-        {
-            progress(0);
-            await Task.Run(()=>manager!.DownloadUpdatesAsync(target,progress,request.Token),request.Token);
-            ready=target.TargetFullRelease;
-            available=null;
-        }
-        finally { download=null; }
+        token.ThrowIfCancellationRequested();
+        downloading=true;
+        progress(0);
+        await Task.Run(()=>manager!.DownloadUpdatesAsync(target,progress,token),token);
+        ready=target.TargetFullRelease;
+        available=null;
     }
 
-    internal async Task RunAsync(string action,Action<int> progress,CancellationToken token)
+    internal async Task RunAsync(string action,Action<int> progress,CancellationToken lifetime)
     {
-        if (busy || !Installed || ready!=null) return;
-        busy=true;
+        if (Busy || !Installed || ready!=null) return;
+        using var request=CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        active=request;
+        var token=request.Token;
         try
         {
             // Folder feeds may live on a slow or disconnected network share.
-            manager??=await Task.Run(()=>Official
-                ?new UpdateManager(new GithubSource(GitHub.TrimEnd('/'),accessToken:null,prerelease:false))
-                :new UpdateManager(Source??Path.GetDirectoryName(preferenceFile)!),token);
+            manager??=await Task.Run(CreateManager,token);
             var pending=await Task.Run(()=>manager.UpdatePendingRestart,token);
+            token.ThrowIfCancellationRequested();
             if (pending!=null && ValidPackage(pending)) { ready=pending;return; }
             bool background=action is "startup" or "scheduled";
             if (Source==null || background && (!preferences.Automatic || available!=null || action=="startup" && checkedFeed)) return;
@@ -150,12 +160,14 @@ internal sealed class StudioUpdates
                 await DownloadAsync(progress,token);
                 return;
             }
+            // Keep a validated offer retryable if a refresh is cancelled or fails.
             checkedFeed=false;
-            available=null;
             var result=await Task.Run(async ()=>{
+                if (web!=null) return await web.CheckAsync(manager,token);
                 if (Path.IsPathFullyQualified(Source) && !HasFeed(Source)) throw new InvalidDataException();
                 return await manager.CheckForUpdatesAsync();
             },token);
+            token.ThrowIfCancellationRequested();
             static bool VerifiedAsset(VelopackAsset asset)=>ValidPackage(asset) && asset.Size>0 &&
                 asset.SHA256 is { Length:64 } digest && digest.All(char.IsAsciiHexDigit);
             if (result!=null && (!VerifiedAsset(result.TargetFullRelease) ||
@@ -165,12 +177,13 @@ internal sealed class StudioUpdates
             checkedFeed=true;
             if (background && preferences.Download && available!=null) await DownloadAsync(progress,token);
         }
-        finally { busy=false; }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally { downloading=false;active=null; }
     }
 
     internal void Restart(string[] args)
     {
-        if (manager==null || ready==null || busy) throw new InvalidOperationException();
+        if (manager==null || ready==null || Busy) throw new InvalidOperationException();
         manager.WaitExitThenApplyUpdates(ready,silent:false,restart:true,restartArgs:args);
     }
 }
@@ -227,7 +240,7 @@ internal sealed partial class MainForm
             }
             return service.Status();
         }
-        catch (OperationCanceledException) { return service.Status(); }
+        catch (OperationCanceledException) when (appLifetime.IsCancellationRequested) { return service.Status(); }
         catch (Exception)
         {
             return Wire.Failure(action switch {

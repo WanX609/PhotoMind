@@ -12,6 +12,7 @@
 - **便携版**　完整解压 [PhotoMind.Studio-win-Portable.zip](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Portable.zip)，运行最外层的 `PhotoMind.exe`。保留整个目录，系统需有 Edge WebView2 Runtime。请勿覆盖运行中的程序。
 - **设置 → 软件更新**　公开发行版默认从 GitHub 检查稳定版本。可选「自动检查，提醒我下载」「自动下载，提醒我重启」或「仅手动检查」。保留旧版关闭自动检查的选择。检查在启动后和长时间运行时进行。新版本可用时齿轮上有圆点。下载可取消，失败可重新检查。只有主动选择「重启更新」才会替换程序。请先保存修改和工程约定、处理未发送的指令、退出观看并等待创作和导出结束。
 - **从旧版更新**　已经连接发布文件夹的便携版可直接检查该目录，升级后可在设置中切换到 GitHub。旧包若没有可用更新源，可以把同一发行版的 `releases.win.json` 和 `PhotoMind.Studio-版本-full.nupkg` 放进同一目录，在旧版设置中选择该目录后更新。也可以用新版安装程序或将新版便携包单独解压。自定义文件夹会保留，切回公开更新源需选择「恢复默认」或「切换到 GitHub」。
+- **网络中断**　从 Windows 0.20.1 开始，可在检查版本时点「取消」，也可在传输中点「取消下载」。联网检查共用 45 秒，包括 GitHub 版本列表和各版清单。下载连续 60 秒没收到新数据才按停滞处理，进度条暂时不动也能继续。网络恢复后可重试。旧版升级到 0.20.1 时仍由旧版负责下载。
 - **核对下载**　当前安装程序未做 Windows 代码签名。请通过本仓库的发布页下载，可用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 对照同一发布页中的 `SHA256SUMS.txt`。
 - 仓库里的开发版用于调试。已发布的更新只替换安装版或便携版，外部 Agent 独立安装的 SDK 和自建环境保持原样。
 
@@ -241,6 +242,7 @@ dotnet tool install vpk --version 1.2.161 --tool-path .tools\vpk --configfile de
 
 ```powershell
 .\scripts\check.ps1 -Offline
+dotnet run --project tests/windows/UpdateChecks.csproj --artifacts-path .artifacts/update-checks
 $py = ".\.venv\Scripts\python.exe"
 & $py desktop\check_runtime.py --all --video --canvas --perf
 & $py desktop\check_runtime.py --workspace --compact
@@ -249,6 +251,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 | 入口 | 覆盖范围 |
 | --- | --- |
+| `tests/windows/UpdateChecks.csproj` | 用已构建桌面版的 Velopack 和本机回环连接测试检查、取消、超时、重试与慢速传输。可添加 `-p:PhotoMindApp=完整路径` 指向包含 `Velopack.dll` 的发布目录。不会联网检查 GitHub 或安装程序。 |
 | `check_headless.py` | 从便携包中只解压引擎，五个独立进程接力验证试稿、中断恢复、共享画法、重开、导出目录和旧稿分支。设置 `PHOTOMIND_TEST_VIDEO=1` 可加测 MP4 预检和 2× 导出，需 FFmpeg。 |
 | `check_headless_work.py 工程1 工程2` | 打开真实工程副本，分别计时导入、打开、首次渲染、局部试笔、撤销、重做、重开和像素复核。默认关闭实时观看，加 `--automatic` 验证默认行为。见[《苔痕之间》校验记录](../experiments/evidence/moss-ruins/headless-roundtrip.json)。 |
 | `check_directory.py 工程根目录 --idle 30` | 只读扫描真实目录。主会话、目录首次打开和滚动往返后各采样 30 秒，分别记录私有提交、私有工作集、页面帧间隔、封面解码和命中次数。加 `--reopen` 在同一临时配置下重启一次，分开记录首次和再次浏览。 |

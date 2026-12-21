@@ -146,12 +146,13 @@
  async function updateChoices(){
   const fake={installed:true,version:'0.16.3',automatic:true,mode:'notify',source:'local',offerPublisher:true}
   const clicks=cmd=>$('#updatePane [data-update="'+cmd+'"]:not(:disabled)')
-  let fail=true,cancel,checks=0
+  let fail=true,cancel,checks=0,holdCheck=false
   const ui=createUpdateUI(async (cmd,doc,body)=>{
    verify(cmd==='updates','unrelated update command')
    switch(body.action){
     case 'startup':case 'check':
      checks++
+     if(holdCheck){await new Promise(resolve=>{cancel=resolve});break}
      Object.assign(fake,{checkedFeed:true,latest:'0.17.0',size:2048})
      break
     case 'mode':fake.mode=body.mode;fake.automatic=body.mode!=='manual';break
@@ -186,6 +187,13 @@
   clicks('cancel').click()
   await until(()=>clicks('download'),'cancel lost available update')
   verify(checks===2&&!$('#updatePane [role=alert]'),'reopening duplicated check')
+  holdCheck=true
+  clicks('check').click()
+  await until(()=>checks===3&&clicks('cancel'),'cancellable feed check')
+  ui.open()
+  clicks('cancel').click()
+  await until(()=>clicks('check')&&clicks('download'),'check cancellation lost existing offer')
+  verify(checks===3&&!$('#updatePane [role=alert]'),'cancelled check restarted')
   desktop.updates.open()
  }
  async function coEdit(){
