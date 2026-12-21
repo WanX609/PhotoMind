@@ -372,6 +372,11 @@
 .extensionView .viewActions button:first-child {max-width:none}
 .extensionView .viewActions .primary {background:var(--accent);color:white}
 .viewStat {padding-left:10px;margin-left:6px;border-left:1px solid var(--line);font-size:12px;max-width:148px}
+.status .viewStat {min-width:0;flex-shrink:10;unicode-bidi:isolate}
+.viewStat:empty {display:none}
+#pluginPane .packFailure {color:var(--ink);user-select:text}
+#pluginPane .packSection {justify-content:space-between;align-items:baseline}
+#packMessage button {color:var(--ink);text-decoration:underline;margin-left:8px}
 #pluginPane .verified {color:var(--soft);font-size:12px}
 #pluginPane .packGrants {color:var(--ink)}
 .extensionView [data-view-action="live.stop"]::before {content:"";width:9px;height:9px;border-radius:1px;background:currentColor}

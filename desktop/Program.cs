@@ -139,7 +139,9 @@ internal sealed partial class MainForm : Form
         FormClosed+=(_,_)=>{ StopProjectWatch();watchRetry.Dispose(); };
         LoadRecent();
         LoadLibrary();
+        var pluginStart=check?Stopwatch.GetTimestamp():0;
         LoadPlugins();
+        if (check) pluginLoadMs=Stopwatch.GetElapsedTime(pluginStart).TotalMilliseconds;
         FindRecovery();
     }
 
@@ -156,8 +158,10 @@ internal sealed partial class MainForm : Form
                 if (check) languageLoadMs=Stopwatch.GetElapsedTime(started).TotalMilliseconds;
                 return snapshot;
             });
+            if (check) webStartMs=clock.ElapsedMilliseconds;
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile,"WebView2"));
             await browser.EnsureCoreWebView2Async(env);
+            if (check) webReadyMs=clock.ElapsedMilliseconds;
             Web.SetVirtualHostNameToFolderMapping(Host,root,CoreWebView2HostResourceAccessKind.Deny);
             var settings = Web.Settings;
             settings.AreDefaultContextMenusEnabled = false;

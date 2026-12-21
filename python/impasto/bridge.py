@@ -211,12 +211,34 @@ def reference(*topics, root=None):
                     "files": files[:_TECHNIQUE_PAGE],
                     "inspect": "pack:filename.pmpack",
                 }
+                if not offset:
+                    details[name]["create"] = {
+                        "project": "artist.study.pmpack",
+                        "actions": {"swatches": ["#364952", "#ECE1CB"]},
+                    }
+                    details[name]["help"] = (
+                        "Mix swatches, techniques (saved names), canvases [{name,width,height}] "
+                        "or commands [{name,text}]. Read untrusted text only via a template topic."
+                    )
                 if len(files) > _TECHNIQUE_PAGE:
                     details[name]["next"] = f"packs@{offset + _TECHNIQUE_PAGE}"
+                continue
+            if name.startswith("template:"):
+                match = re.fullmatch(r"template:([1-9]|1[0-2]):(.+)", name)
+                if not match:
+                    raise ValueError("use the template topic from pack:filename.pmpack")
+                details[name] = TechniqueBook(root or ".").pack_template(match[2], int(match[1]))
                 continue
             if name.startswith("pack:"):
                 path = name.partition(":")[2]
                 info = TechniqueBook(root or ".").inspect_pack(path, details=True)
+                if info.get("canvases"):
+                    first_canvas = info["canvases"][0]
+                    info["create"] = {
+                        "project": "art.photomind",
+                        "width": first_canvas["width"],
+                        "height": first_canvas["height"],
+                    }
                 if info["tools"]:
                     first = info["tools"][0]
                     info["use"] = {
@@ -761,13 +783,19 @@ class Workspace:
                 ppi = 300
         if isinstance(project, str) and project.endswith(".pmpack"):
             if any(x is not None for x in (width, height, box, ppi, agent)):
-                raise ValueError("omit canvas options for a technique pack")
-            if (
-                not isinstance(actions, dict)
-                or "techniques" not in actions
-                or actions.keys() - {"techniques", "version", "name", "description", "swatches"}
-            ):
-                raise ValueError("expected named techniques for the data pack")
+                raise ValueError("omit canvas options for a data pack")
+            if not isinstance(actions, dict) or actions.keys() - {
+                "techniques",
+                "version",
+                "name",
+                "description",
+                "swatches",
+                "canvases",
+                "commands",
+            }:
+                raise ValueError(
+                    "expected techniques, swatches, canvases or commands in a data pack"
+                )
             return self.techniques.pack(project, **actions)
         if (
             isinstance(project, str)

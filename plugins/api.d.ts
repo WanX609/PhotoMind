@@ -1,7 +1,21 @@
 // PhotoMind view API 2 • authoring only, no imports or dependencies at runtime.
 // A synchronous function called with a fresh snapshot. Intermediate ticks may
-// coalesce. The worker is destroyed when the watch tab leaves the foreground.
+// coalesce. The worker is destroyed when its tab leaves the foreground.
 export type Render = (state: Snapshot) => Status | Workspace
+
+// editor.status with document.read. No file, layer names, pixels or actions.
+export type EditorRender = (state: {
+  locale: string
+  document: {
+    width: number
+    height: number
+    ppi: number
+    layers: number
+    version: number // 1-based position in the history
+    versions: number
+    dirty: boolean
+  }
+}) => Status
 
 // settings.shortcuts (desktop 0.16+), separate from the live render callback.
 export interface ShortcutCommand {
@@ -55,7 +69,7 @@ export interface Layer {
   visible: boolean
 }
 
-export interface Status { text: string } // live.status, up to 60 characters
+export interface Status { text: string } // live.status or editor.status, up to 60 characters
 
 export interface Workspace {
   layout: 'editor'

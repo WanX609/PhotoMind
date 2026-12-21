@@ -3,30 +3,27 @@
 import argparse
 import json
 import re
+import shutil
+import sys
 from pathlib import Path
 
-LIMIT = 256 * 1024
+# Checkouts can build data and view packages with the standard library alone.
+# Use the contract from this checkout even when no SDK is installed.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
+try:
+    from impasto._pack_manifest import LIMIT, validate_data
+    from impasto._pack_manifest import unique as _unique
+finally:
+    sys.path.pop(0)
 
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
 
 
-def _unique(pairs):
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("duplicate field in manifest or package")
-    return result
-
-
 def _manifest(source):
     manifest = json.loads((source / "manifest.json").read_text("utf8"), object_pairs_hook=_unique)
-    if (
-        not isinstance(manifest, dict)
-        or type(manifest.get("api")) is not int
-        or manifest["api"] != 2
-    ):
-        raise ValueError("expected a PhotoMind API 2 manifest")
+    validate_data(manifest, desktop=True)
     # $schema is an editor hint, never a URL to fetch during installation.
     manifest.pop("$schema", None)
     schema = json.loads(
@@ -36,18 +33,6 @@ def _manifest(source):
     unknown = set(manifest) - schema["properties"].keys()
     if required - manifest.keys() or unknown:
         raise ValueError(f"missing fields {required - manifest.keys()}, unknown fields {unknown}")
-    for field in ("id", "version", "name", "description"):
-        spec, value = schema["properties"][field], manifest[field]
-        if (
-            not isinstance(value, str)
-            or not value.strip()
-            or not value.isprintable()
-            or len(value.encode("utf-16-le")) > 2 * spec["maxLength"]
-            or ("pattern" in spec and not re.fullmatch(spec["pattern"], value))
-        ):
-            raise ValueError(f"invalid {field}")
-    if any(int(part) > 2147483647 for part in manifest["version"].split(".")):
-        raise ValueError("version number out of range")
     if "languages" in manifest:
         tags = manifest["languages"]
         rule = schema["properties"]["languages"]
@@ -59,7 +44,7 @@ def _manifest(source):
                 isinstance(t, str) and re.fullmatch(rule["items"]["pattern"], t) for t in tags
             )
             or len(set(tags)) != len(tags)
-            or manifest.keys() - required - {"languages"}
+            or manifest.keys() - required - {"languages", "minHost"}
         ):
             raise ValueError(
                 "language packs must be data-only publisher packages with unique locales"
@@ -68,7 +53,10 @@ def _manifest(source):
         view, grants = manifest.get("view"), manifest.get("permissions")
         if view not in schema["properties"]["view"]["enum"] or not isinstance(grants, list):
             raise ValueError("a view needs a supported slot and a permissions list")
-        required = "shortcuts.configure" if view == "settings.shortcuts" else "live.read"
+        required = {
+            "settings.shortcuts": "shortcuts.configure",
+            "editor.status": "document.read",
+        }.get(view, "live.read")
         allowed = {required}
         if view == "live.workspace":
             allowed.add("live.layers")
@@ -80,39 +68,6 @@ def _manifest(source):
             or len(set(grants)) != len(grants)
         ):
             raise ValueError("unexpected or missing permission for view")
-    if "swatches" in manifest:
-        colors = manifest["swatches"]
-        rule = schema["properties"]["swatches"]
-        if (
-            not isinstance(colors, list)
-            or not rule["minItems"] <= len(colors) <= rule["maxItems"]
-            or not all(
-                isinstance(c, str) and re.fullmatch(rule["items"]["pattern"], c) for c in colors
-            )
-        ):
-            raise ValueError("expected 1..24 #RRGGBB swatches")
-    for field in ("canvases", "commands"):
-        entries = manifest.get(field, [])
-        if not isinstance(entries, list) or len(entries) > 12:
-            raise ValueError(f"expected a list of up to twelve {field}")
-        for entry in entries:
-            spec = schema["properties"][field]["items"]["properties"]
-            if not isinstance(entry, dict) or entry.keys() != spec.keys():
-                raise ValueError(f"invalid entry in {field}")
-            for key, rule in spec.items():
-                value = entry[key]
-                if "maxLength" in rule:
-                    if (
-                        not isinstance(value, str)
-                        or not value.strip()
-                        or not value.isprintable()
-                        or len(value.encode("utf-16-le")) > 2 * rule["maxLength"]
-                    ):
-                        raise ValueError(f"invalid {field} {key}")
-                elif type(value) is not int or not 1 <= value <= 8192:
-                    raise ValueError(f"invalid {field} {key}")
-            if field == "canvases" and entry["width"] * entry["height"] > 16_000_000:
-                raise ValueError("canvas exceeds 16 megapixels")
     return manifest
 
 
@@ -179,30 +134,110 @@ def build(source):
     return raw
 
 
+def init_source(source, key, template):
+    """Create a self-contained starter without touching an existing directory."""
+    sdk = Path(__file__).resolve().parents[1] / "plugins"
+    manifest = {
+        "api": 2,
+        "id": key,
+        "version": "1.0.0",
+        "name": key[:44],
+        "description": "My PhotoMind plugin",
+    }
+    validate_data(manifest)
+    manifest = {"$schema": "./manifest.schema.json", **manifest}
+    if template == "data":
+        manifest.update(
+            swatches=["#183D48", "#C7D1C9", "#F3C693"],
+            canvases=[{"name": "Landscape", "width": 1800, "height": 1200}],
+        )
+    else:
+        sample = sdk / {"live.status": "live-count", "editor.status": "print-size"}[template]
+        info = _manifest(sample)
+        manifest.update(view=info["view"], permissions=info["permissions"])
+        worker = (
+            (sample / "worker.js").read_text("utf8").replace("import('../api')", "import('./api')")
+        )
+    source.mkdir(parents=True, exist_ok=False)
+    for name in ("manifest.schema.json", "api.d.ts"):
+        shutil.copyfile(sdk / name, source / name)
+    shutil.copyfile(sdk / "LICENSE", source / "PhotoMind-SDK-LICENSE")
+    if template != "data":
+        (source / "worker.js").write_text(worker, encoding="utf8", newline="\n")
+    (source / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf8", newline="\n"
+    )
+
+
+def inspect_source(raw):
+    """Machine-readable build report. No code execution, template text or paths."""
+    package = json.loads(raw)["package"]
+    manifest = package["manifest"]
+    return {
+        "id": manifest["id"],
+        "version": manifest["version"],
+        "api": manifest["api"],
+        "bytes": len(raw),
+        "minHost": manifest.get("minHost"),
+        "view": manifest.get("view"),
+        "permissions": manifest.get("permissions", []),
+        "languages": manifest.get("languages", []),
+        "techniques": list(package.get("techniques", {})),
+        "swatches": len(manifest.get("swatches", [])),
+        "canvases": len(manifest.get("canvases", [])),
+        "commands": len(manifest.get("commands", [])),
+        "headless": not (manifest.get("view") or manifest["id"].startswith("photomind.")),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="plugin directory with manifest.json")
-    parser.add_argument("output", type=Path, help="destination .pmpack")
+    parser.add_argument("output", type=Path, nargs="?", help="destination .pmpack")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--init", metavar="ID", help="create a new source folder, e.g. --init atelier.ink"
+    )
     parser.add_argument(
+        "--template", choices=["data", "live.status", "editor.status"], help="starter for --init"
+    )
+    mode.add_argument(
+        "--inspect", action="store_true", help="validate and print JSON, no output file"
+    )
+    mode.add_argument(
         "--check", action="store_true", help="check source parity, ignoring signature"
     )
     args = parser.parse_args()
-    if args.output.suffix != ".pmpack":
+    if args.template and args.init is None:
+        parser.error("--template requires --init")
+    if args.init is not None or args.inspect:
+        if args.output:
+            parser.error("omit the output file for --init or --inspect")
+    elif not args.output or args.output.suffix != ".pmpack":
         parser.error("output must be a .pmpack file")
     try:
+        if args.init is not None:
+            init_source(args.source, args.init, args.template or "data")
+            print(args.source)
+            return
         raw = build(args.source)
+        if args.inspect:
+            print(json.dumps(inspect_source(raw), sort_keys=True))
+            return
         if args.check:
-            packaged = args.output.read_bytes()
+            with args.output.open("rb") as stream:
+                packaged = stream.read(LIMIT + 1)
             if len(packaged) > LIMIT:
                 parser.error("package exceeds 256 KiB")
             envelope = json.loads(packaged, object_pairs_hook=_unique)
             if (
                 not isinstance(envelope, dict)
                 or envelope.keys() - {"package", "signature"}
-                or envelope.get("package") != json.loads(raw)["package"]
+                or json.dumps(envelope.get("package"), sort_keys=True, allow_nan=False)
+                != json.dumps(json.loads(raw)["package"], sort_keys=True, allow_nan=False)
             ):
                 parser.error("package differs from source")
-    except (OSError, ValueError, TypeError) as error:
+    except (OSError, ValueError, TypeError, RecursionError) as error:
         parser.error(str(error))
     if not args.check:
         args.output.parent.mkdir(parents=True, exist_ok=True)

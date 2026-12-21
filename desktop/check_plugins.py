@@ -65,6 +65,29 @@ def fixtures(root):
         view="live.workspace",
     )
     status("unknown", "1.1.0", counter["worker"], api=3)
+    status("future", "2.0.0", counter["worker"], minHost="9999.0.0")
+    status("prior", "1.0.0", counter["worker"], id="example.return")
+    status("inactive", "2.0.0", counter["worker"], id="example.return", minHost="9999.0.0")
+    status("supported", "2.0.1", counter["worker"], id="example.return")
+    status("bad-version", "2.0.0", counter["worker"], minHost="0.20")
+    status("reused", "1.0.0", "function render(){return {text:'replacement'}}")
+    status("swap", "2.0.0", counter["worker"], view="editor.status")
+    write("print", (ROOT / "plugins/example.print-size.pmpack").read_bytes())
+    status(
+        "audit",
+        "1.0.0",
+        """function render(state){
+          if (Object.keys(state).sort().join() !== 'document,locale' ||
+              Object.keys(state.document).sort().join() !== 'dirty,height,layers,ppi,version,versions,width')
+            throw Error('unexpected field')
+          const d=state.document
+          return {text:d.width+'x'+d.height+' #'+d.version}
+        }""",
+        minHost="0.15.0",
+        id="example.audit",
+        view="editor.status",
+        permissions=["document.read"],
+    )
     status("forbidden", "1.1.0", counter["worker"], permissions=["live.read", "live.stop"])
     status(
         "higher",
@@ -136,11 +159,37 @@ def upgrade_test(previous, candidate):
         print("Signed upgrade and rollback, unchanged host:", before["version"], after["version"])
 
 
+def check_candidate(path):
+    """Use the production installer and renderer inside a disposable profile."""
+    if path.suffix.lower() != ".pmpack":
+        raise ValueError("select a .pmpack file")
+    with path.open("rb") as stream:
+        data = stream.read(256 * 1024 + 1)
+    if len(data) > 256 * 1024:
+        raise ValueError("package exceeds 256 KiB")
+    with isolated_run() as root:
+        (root / "fixture.pmpack").write_bytes(data)
+        result = window(LIVE=1, PLUGINS=10)
+        if json.loads((root / "plugins/installed.json").read_bytes()) or list(
+            (root / "plugins").glob("*.pmpack")
+        ):
+            raise RuntimeError("plugin was not removed")
+        print(json.dumps(result, sort_keys=True))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous", type=Path, help="verify an earlier signed view without hints")
     parser.add_argument("--package", type=Path, help="also exercise an independently staged feed")
+    parser.add_argument(
+        "--candidate", type=Path, help="test one trusted .pmpack in a disposable desktop profile"
+    )
     args = parser.parse_args()
+    if args.candidate:
+        if args.previous or args.package:
+            parser.error("use --candidate separately from catalog tests")
+        check_candidate(args.candidate)
+        return
     candidate = args.package or ROOT / "plugins/photomind.collaboration.pmpack"
     if args.previous:
         upgrade_test(args.previous, candidate)
@@ -166,6 +215,8 @@ def main():
         assert current.read_bytes() == original
         signed.unlink()
         run(2)
+        damaged = next(p for p in (root / "plugins").glob("*.pmpack") if p != current)
+        damaged.write_bytes(b"damaged")
         current.write_bytes(b"damaged")
         signed.write_bytes(original)
         run(3)
@@ -192,6 +243,27 @@ def main():
         run(9)
         assert not keys.exists()
         assert [f.read_bytes() for f in root.glob("keybindings.*.bak")] == [damaged]
+
+        # Simulate a portable host downgrade. Installations were valid for the
+        # newer host, so the older one must keep both revisions recoverable.
+        def revision(label):
+            path = root / f"catalog/pack-{label}.pmpack"
+            data = path.read_bytes()
+            digest = hashlib.sha256(data).hexdigest().upper()
+            (index.parent / (digest + ".pmpack")).write_bytes(data)
+            return {
+                "pack": json.loads(data)["package"]["manifest"],
+                "source": str(root / "fixture.pmpack"),
+                "digest": digest,
+            }
+
+        saved = json.loads(index.read_bytes())
+        downgrade = {**revision("future"), "enabled": True, "previous": revision("counter")}
+        inactive = {**revision("inactive"), "enabled": True, "previous": revision("prior")}
+        index.write_text(json.dumps([*saved, downgrade, inactive]), encoding="utf8")
+        run(11)
+        assert json.loads(index.read_bytes()) == saved
+        assert not list(index.parent.glob("*.pmpack"))
 
 
 if __name__ == "__main__":

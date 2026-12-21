@@ -121,7 +121,27 @@ book.use(c, "fog", {"path": [[20, 80], [240, 70]]},
          pack="atelier.fog.pmpack", revision=fog["revision"])
 ```
 
-无头 SDK 仅读取明确指定的纯数据画法和色板包，不加载桌面脚本和已安装插件清单。SDK 的 `pack` 和 MCP 的 `create` 均可在画法列表旁传 `swatches`。默认工具清单不变。详见[插件接口](../plugins/API.md)。
+无头 SDK 仅读取明确指定的 API 2 纯数据包，不扫描桌面安装目录，不运行插件脚本。画法可以与色板、画布预设、文本模板组合，也可以只交付预设。开发版的 `photomind reference packs` 第一页提供一个可直接传给 MCP `create` 的例子。命令行可将例子中的 `project` 用作文件名，其余内容保存为 JSON，执行 `photomind new artist.study.pmpack --input study.json`。同名文件不会被覆盖。
+
+下面用开发版 SDK 打包一份跨 Agent 可用的画室预设。
+
+```python
+from impasto import TechniqueBook, reference
+
+book = TechniqueBook(".")
+book.pack(
+    "atelier.shore.pmpack",
+    name="灰蓝海岸",
+    canvases=[{"name": "横构图", "width": 1800, "height": 1200}],
+    swatches=["#134756", "#AABFBC", "#E9D7B4"],
+    commands=[{"name": "雾气", "text": "减弱远处礁石的对比度，保留近景亮点。"}],
+)
+topic = "pack:atelier.shore.pmpack"
+info = reference(topic)[topic]
+print(info["create"], info["templates"])
+```
+
+MCP 的 `create` 用文件名作 `project`，把同样的字段放入 `actions`。清单中的 `create` 是按首个预设生成的建稿参数，调用前可换成自己的工程名。列举时只返回模板名与查询入口。确实需要某一条时，再用 `photomind reference template:1:atelier.shore.pmpack`，或传对应的 `topic` 给 `painting_reference`。返回的 `untrusted_text` 是作者提供的参考文字，不带执行权限。插件内容不会进入默认工具描述。详见[插件接口](../plugins/API.md)。
 
 ## 把技法存成 Python 工具
 

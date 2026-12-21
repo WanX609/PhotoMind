@@ -13,7 +13,7 @@ internal sealed partial class MainForm
     private object Contributions()=>pluginStore.Items.Where(i=>i.Active).Select(i=>i.pack).ToArray();
     private object PluginState()=>new {
         installed=pluginStore.Items.Select(x=>new { x.pack,enabled=x.Active,source=x.source==PluginStore.Catalog?"PhotoMind":x.source,
-            previous=x.previous?.pack.version, upgrade=x.pack.liveEditor }),
+            previous=x.Rollback?.pack.version, upgrade=x.pack.liveEditor,compatible=x.pack.Compatible }),
         error=pluginStore.Warning,active=Contributions(),bindings=Bindings()
     };
 
@@ -96,23 +96,33 @@ internal sealed partial class MainForm
             source==PluginStore.Catalog && pack.id!=requested)
             throw new InvalidDataException(UiText.T("该来源的插件编号已变化，已保留当前版本。"));
         var old=pluginStore.Find(pack.id);
+        pack.RequireCompatible();
         bool moved=old!=null && !pack.Publisher && !PluginStore.SameSource(old.source,source);
         if (old!=null)
         {
             // A separately obtained signed release can replace a missing catalog.
             if (moved && (op!="file" || found!=old))
                 throw new InvalidDataException(UiText.T("来源不同。请在已安装的插件中选择「从文件更新」。"));
-            if (Version.Parse(pack.version)<=Version.Parse(old.pack.version))
+            int order=Version.Parse(pack.version).CompareTo(Version.Parse(old.pack.version));
+            if (order<0) return Wire.Success(new {current=true,older=true});
+            if (order==0)
             {
-                if (pack.version!=old.pack.version || old.digest==null)
-                    return Wire.Success(new {current=true,older=pack.version!=old.pack.version});
+                PluginStore.VerifyRepair(old,pack,data);
+                if (old.digest==null) return Wire.Success(new {current=true});
                 try { await Task.Run(()=>pluginStore.Read(old));return Wire.Success(new {current=true}); }
                 catch (Exception e) when (e is IOException or InvalidDataException or JsonException) { }
             }
         }
+        token.ThrowIfCancellationRequested();
+        bool repair=old?.pack.version==pack.version;
+        // An inventory check carries neither payload nor authority to install.
+        // The explicitly chosen item is read and validated again for review.
+        if (op=="check" && Flag(body,"probe")) return Wire.Success(new {available=true,pack.version,repair});
         string ticket=Guid.NewGuid().ToString("N");
         pendingPlugin=new(content,data,source,ticket);
-        return Wire.Success(new {pack,ticket,update=old!=null,source=path,
+        return Wire.Success(new {pack,ticket,repair,update=old!=null,source=path,
+            added=(pack.permissions??[]).Except(old?.pack.permissions??[]),
+            removed=(old?.pack.permissions??[]).Except(pack.permissions??[]),
             moved,expanded=old?.AddsPermissions(pack)==true,resume=old?.enabled==true && old.pack.liveEditor});
     }
 
@@ -161,6 +171,7 @@ internal sealed partial class MainForm
                     throw new InvalidDataException(UiText.T("安装预览已过期，请重新选择。"));
                 pendingPlugin=null;
                 var next=candidate.content.Manifest;
+                id=next.id;
                 var old=pluginStore.Find(next.id);
                 bool consent=old?.pack.liveEditor==true && Flag(body,"resume");
                 var entry=PluginStore.Candidate(candidate.content,candidate.data,candidate.source,old,consent);
@@ -169,7 +180,7 @@ internal sealed partial class MainForm
             else if (found!=null)
             {
                 if (op=="remove") pluginStore.Change(id,null);
-                else if (op=="rollback" && found.previous is { } previous)
+                else if (op=="rollback" && found.Rollback is { } previous)
                 {
                     string source=previous.source??found.source;
                     bool trusted=previous.pack.Publisher || PluginStore.SameSource(source,found.source);
@@ -187,7 +198,7 @@ internal sealed partial class MainForm
             }
             else return Wire.Failure(UiText.T("插件不存在。"));
             pendingPlugin=null;
-            return Wire.Success(new {state=PluginState()});
+            return Wire.Success(new {state=PluginState(),changed=id});
         }
         catch (InvalidDataException e) { return Wire.Failure(e.Message); }
         catch (OperationCanceledException) { return Wire.Failure(UiText.T("下载已取消或超时，已保留当前版本。")); }

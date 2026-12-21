@@ -1021,6 +1021,11 @@ globalThis.photoMind=(()=>{
     await new Promise(done=>setTimeout(done,current===p?55:200))
     if(!task.cancel)data=await send('reloadPoll',p)
    }
+   if(data.writing){
+    // No swap took place. Refresh the writer lock even outside the watch tab.
+    await liveUI.changed(true)
+    return
+   }
    if(data.revision!==p.revision&&data.history.some(h=>h.revision===p.revision))
     p.lastAgentChange=[p.revision,data.revision]
    try{await display(p,data)}

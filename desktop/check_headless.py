@@ -31,7 +31,7 @@ def exercise(stage):
     assert Path(impasto.__file__).resolve().is_relative_to(runtime)
     assert os.environ.get("OPENBLAS_NUM_THREADS") == threads
 
-    assert "impasto.tool_packs" not in sys.modules
+    assert "impasto.tool_packs" not in sys.modules and "impasto._pack_manifest" not in sys.modules
 
     def destinations(folder):
         locations = {"projects": str(root / "作品集"), "exports": str(root / folder)}
@@ -96,10 +96,20 @@ def exercise(stage):
 
         book = TechniqueBook(root)
         book.save("纸上", actions=[{"op": "stroke", "path": "@path", "size": 4, "color": "red"}])
-        book.pack("studio.ink.pmpack", "纸上", swatches=["#1d3456"])
+        book.pack(
+            "studio.ink.pmpack",
+            "纸上",
+            swatches=["#1d3456"],
+            canvases=[{"name": "横幅", "width": 360, "height": 240}],
+            commands=[{"name": "明暗", "text": "将远景的对比度降低一些"}],
+        )
         assert book.packs() == ["studio.ink.pmpack"]
         meta = book.inspect_pack("studio.ink.pmpack", details=True)
         assert meta["swatches"] == ["#1d3456"]
+        assert "commands" not in meta and "远景" not in str(meta)
+        assert meta["canvases"][0]["width"] == 360
+        topic = meta["templates"][0]["topic"]
+        assert impasto.reference(topic, root=root)[topic]["untrusted_text"].startswith("将远景")
         dry = doc.draft()
         book.use(
             dry,

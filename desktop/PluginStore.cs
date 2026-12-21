@@ -6,7 +6,8 @@ namespace PhotoMind;
 internal sealed record PackRevision(Pack pack,string? digest,string? source=null);
 internal sealed record Installation(Pack pack,string source,bool enabled,string? digest=null,PackRevision? previous=null)
 {
-    internal bool Active=>enabled&&!pack.liveEditor;
+    internal bool Active=>enabled&&!pack.liveEditor&&pack.Compatible;
+    internal PackRevision? Rollback=>previous?.pack.Compatible==true?previous:null;
     internal bool AddsPermissions(Pack next)=>pack.view!=next.view ||
         (next.permissions??[]).Except(pack.permissions??[]).Any() ||
         (next.languages??[]).Except(pack.languages??[]).Any();
@@ -96,7 +97,7 @@ internal sealed partial class MainForm
                 throw new InvalidDataException(UiText.T("请先停用提供相同语言的插件。"));
             if (!row.Active || row.pack.view==null) return;
             var others=Items.Where(x=>x.Active && x.pack.id!=row.pack.id && x.pack.view==row.pack.view);
-            int limit=row.pack.view=="live.status"?3:1;
+            int limit=row.pack.view is "live.status" or "editor.status"?3:1;
             if (others.Count()>=limit)
                 throw new InvalidDataException(UiText.T("此处最多可启用 {0} 个插件，请先停用「{1}」。",limit,others.First().pack.name));
         }
@@ -104,12 +105,24 @@ internal sealed partial class MainForm
         private string ObjectFile(string digest)=>Path.Combine(directory,digest+".pmpack");
         private static string Digest(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes));
 
+        // A repair may keep the existing grant and rollback point. Never turn
+        // a changed payload into a repair, even when the installed file is gone.
+        internal static void VerifyRepair(Installation old,Pack next,byte[] bytes)
+        {
+            if (old.digest!=null ? Digest(bytes)!=old.digest :
+                next.api!=1 || Wire.Json(next)!=Wire.Json(old.pack))
+                throw new InvalidDataException(UiText.T("同一版本的插件内容已变化。请获取新版本。"));
+        }
+
         internal static Installation Candidate(PluginPackage content,byte[] bytes,string source,Installation? old,bool consent)
         {
             bool trusted=old==null || content.Manifest.Publisher || SameSource(old.source,source);
-            bool resume=old?.enabled==true && trusted && (!old.AddsPermissions(content.Manifest) || consent);
+            bool resume=old?.enabled==true && trusted && (consent || old.Active && !old.AddsPermissions(content.Manifest));
+            // A repair or a return from an incompatible revision must not
+            // overwrite the user's last usable rollback point.
             var previous=old==null || old.pack.liveEditor?null:
-                old.pack.version==content.Manifest.version?old.previous:new PackRevision(old.pack,old.digest,old.source);
+                !old.pack.Compatible || old.pack.version==content.Manifest.version?old.previous:
+                new PackRevision(old.pack,old.digest,old.source);
             return new(content.Manifest,source,resume,content.Manifest.api==1?null:Digest(bytes),previous);
         }
 
@@ -160,6 +173,7 @@ internal sealed partial class MainForm
             var rows=Items.Where(r=>r.pack.id!=id).ToList();
             if (next!=null)
             {
+                next.pack.RequireCompatible();
                 CheckSlot(next);
                 rows.Add(next);
             }

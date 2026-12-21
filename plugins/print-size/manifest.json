@@ -1,0 +1,10 @@
+{
+  "$schema": "../manifest.schema.json",
+  "api": 2,
+  "id": "example.print-size",
+  "version": "1.0.0",
+  "name": "Print size",
+  "description": "Show the physical canvas size in centimetres in the editor status bar.",
+  "view": "editor.status",
+  "permissions": ["document.read"]
+}

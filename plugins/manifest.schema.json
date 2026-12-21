@@ -21,6 +21,10 @@
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
       "maxLength": 26
     },
+    "minHost": {
+      "$ref": "#/properties/version",
+      "description": "Minimum PhotoMind desktop version, e.g. 0.20.0. Optional for API 2."
+    },
     "name": { "$ref": "#/$defs/text", "maxLength": 44 },
     "description": { "$ref": "#/$defs/text", "maxLength": 256 },
     "languages": {
@@ -65,12 +69,12 @@
         }
       }
     },
-    "view": { "enum": ["live.status", "live.workspace", "settings.shortcuts"] },
+    "view": { "enum": ["live.status", "live.workspace", "settings.shortcuts", "editor.status"] },
     "permissions": {
       "type": "array",
       "uniqueItems": true,
       "minItems": 1,
-      "items": { "enum": ["live.read", "live.layers", "live.stop", "project.copy", "project.open", "shortcuts.configure"] }
+      "items": { "enum": ["live.read", "live.layers", "live.stop", "project.copy", "project.open", "shortcuts.configure", "document.read"] }
     }
   },
   "dependentRequired": {
@@ -88,11 +92,18 @@
       }
     },
     {
-      "if": { "properties": { "view": { "const": "settings.shortcuts" } } },
-      "then": { "properties": { "permissions": { "const": ["shortcuts.configure"] } } },
-      "else": { "properties": { "permissions": {
+      "if": { "required": ["view"], "properties": { "view": { "const": "settings.shortcuts" } } },
+      "then": { "properties": { "permissions": { "const": ["shortcuts.configure"] } } }
+    },
+    {
+      "if": { "required": ["view"], "properties": { "view": { "const": "editor.status" } } },
+      "then": { "properties": { "permissions": { "const": ["document.read"] } } }
+    },
+    {
+      "if": { "required": ["view"], "properties": { "view": { "const": "live.workspace" } } },
+      "then": { "properties": { "permissions": {
         "contains": { "const": "live.read" },
-        "items": { "not": { "const": "shortcuts.configure" } }
+        "items": { "enum": ["live.read", "live.layers", "live.stop", "project.copy", "project.open"] }
       } } }
     },
     {
@@ -120,7 +131,7 @@
       "then": {
         "properties": {
           "permissions": {
-            "items": { "enum": ["live.read", "live.layers", "shortcuts.configure"] }
+            "items": { "enum": ["live.read", "live.layers", "shortcuts.configure", "document.read"] }
           }
         }
       }

@@ -188,9 +188,18 @@ class TechniqueBook:
         return self._describe(name, spec, names, digest)
 
     def pack(
-        self, path, techniques, *, name=None, description=None, version="1.0.0", swatches=None
+        self,
+        path,
+        techniques=(),
+        *,
+        name=None,
+        description=None,
+        version="1.0.0",
+        swatches=None,
+        canvases=None,
+        commands=None,
     ):
-        """Publish named recipes to workspace-relative artist.name.pmpack, never overwrite."""
+        """Publish a data pack in the workspace. Never run a template or overwrite a file."""
         from .tool_packs import write
 
         return write(
@@ -201,6 +210,8 @@ class TechniqueBook:
             description=description,
             version=version,
             swatches=swatches,
+            canvases=canvases,
+            commands=commands,
         )
 
     def _pack(self, path):
@@ -234,6 +245,13 @@ class TechniqueBook:
         """Inspect an explicit data pack without executing or installing a view."""
         manifest, recipes = self._pack(path)
         result = {**manifest, "techniques": list(recipes)}
+        # Template bodies are third-party text. Listing a pack must not put
+        # those instructions into an Agent's context, even in detailed mode.
+        if "commands" in result:
+            result["templates"] = [
+                {"name": entry["name"], "topic": f"template:{i}:{path}"}
+                for i, entry in enumerate(result.pop("commands"), 1)
+            ]
         if details:
             result["tools"] = [self._describe(k, *recipe) for k, recipe in recipes.items()]
             result["pens"] = [
@@ -243,6 +261,15 @@ class TechniqueBook:
                 and not names - spec["defaults"].keys() - set(slots.values())
             ]
         return result
+
+    def pack_template(self, path, number):
+        """Read one untrusted text template by its 1-based index. No substitution or execution."""
+        manifest, _ = self._pack(path)
+        entries = manifest.get("commands", [])
+        if type(number) is not int or not 1 <= number <= len(entries):
+            raise ValueError("choose a template listed by inspect_pack")
+        entry = entries[number - 1]
+        return {"name": entry["name"], "untrusted_text": entry["text"]}
 
     def install_from_pack(self, path, name, *, as_name=None):
         """Copy one validated technique into this book under a free name."""

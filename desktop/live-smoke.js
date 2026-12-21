@@ -269,6 +269,7 @@
   activate(originalProject)
   await until(()=>current===originalProject&&originalProject.writer,'locked editor reopened too early')
   verify(initialRevision===current.revision,'advanced under a writer')
+  verify((await desktop.send('reload',originalProject,{backgroundOpen:true})).writing,'stale editor reloaded under a writer')
   key('z');key('Z',true);key('N',true);key('s')
   stroke(current,120,50)
   await current.queue
@@ -349,8 +350,13 @@
   await openWatch(1,2)
   verify($('#liveImage').getContext('2d').getImageData(1,1,1,1).data.join()==='128,0,128,255','stale parked frame')
   await signal('caught-up')
-  activate(art)
+  // Start loading while unlocked, then let the Agent return before the
+  // background loader can commit. Do not rely on a timer to hit this race.
+  verify((await desktop.send('reload',art,{backgroundOpen:true})).opening,'expected a pending editor refresh')
   await signal('return-ready')
+  await until(async()=> (await state()).rows.some(r=>r.connected&&!r.stopped&&r.path===art.path),'missing returning writer')
+  verify((await desktop.send('reloadPoll',art)).writing,'pending reload replaced the active writer')
+  activate(art)
   await until(()=>art.writer&&$('.rail').inert,'Agent could not reclaim saved file')
   verify(art.revision===moved&&!dirty(art),'unexpected mutation during second handover')
   liveUI.handle('follow',art.writer)

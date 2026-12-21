@@ -17,6 +17,7 @@ export function createViewWorker(pack,ready,render,failed){
  function fail(error){
   if(closed)return
   dispose()
+  desktop.plugins.failed(pack,error)
   failed(error)
  }
  // At most one event in flight, plus the newest state. A slow view
@@ -62,4 +63,67 @@ export function createViewWorker(pack,ready,render,failed){
  }
  start().catch(e=>fail(e.message))
  return {update,dispose}
+}
+
+// Reconcile only the visible page. Keep a neighbouring worker's state and
+// grant when a different package is added, repaired, upgraded or removed.
+export function visibleViews(mount){
+ const running=new Map()
+ function sync(packs,changed){
+  for(const [id,{version,view}] of running){
+   if(id===changed||!packs.some(pack=>pack.id===id&&pack.version===version)){
+    running.delete(id)
+    view.dispose()
+   }
+  }
+  for(const pack of packs){
+   if(!running.has(pack.id))running.set(pack.id,{version:pack.version,view:mount(pack)})
+  }
+ }
+ return {
+  sync,
+  update(...args){for(const {view} of running.values())view.update(...args)},
+  dispose(){sync([])}
+ }
+}
+
+// Both status slots accept a single short label. The host owns positioning,
+// styling, tooltips and disposal. Never treat a plugin response as markup.
+export function statusView(pack,bar,before=null){
+ const chip=document.createElement('span')
+ chip.className='viewStat cut'
+ chip.dataset.view=pack.id
+ chip.title=pack.name
+ bar.insertBefore(chip,before)
+ const worker=createViewWorker(pack,()=>{},model=>{
+  const {text}=model
+  if(Object.keys(model).length!==1||typeof text!=='string'||text.length>60||/[\x00-\x1f\x7f]/.test(text))throw Error()
+  if(chip.textContent!==text)chip.textContent=text
+ },reason=>{
+  chip.remove()
+  toast(pack.name+' · '+reason)
+ })
+ return {update:worker.update,dispose(){chip.remove();worker.dispose()}}
+}
+
+export function mountEditorViews(packs,p,bar){
+ const before=bar.querySelector('.spacer')
+ let last
+ const handles=visibleViews(pack=>{
+  const view=statusView(pack,bar,before)
+  if(last)view.update(last)
+  return view
+ })
+ handles.sync(packs)
+ return {
+  sync:handles.sync,
+  update(){
+   const doc={width:p.w,height:p.h,ppi:p.ppi,layers:p.layers.length,
+    version:p.index+1,versions:p.history.length,dirty:dirty(p)}
+   if(last&&Object.keys(doc).every(key=>last.document[key]===doc[key]))return
+   last={document:doc}
+   handles.update(last)
+  },
+  dispose:handles.dispose
+ }
 }

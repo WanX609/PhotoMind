@@ -1,6 +1,6 @@
 // Only runs in a disposable profile selected by --self-test.
 (async()=>{
- const report={ok:false,steps:[],errors:[]}
+ const began=performance.now(),report={ok:false,steps:[],errors:[],startupMs:window.__pluginStartupMs}
  const assert=(v,why)=>{if(!v)throw Error(why)}
  const sleep=ms=>new Promise(r=>setTimeout(r,ms))
  async function wait(fn,why,ms=11000){
@@ -9,6 +9,8 @@
    if(performance.now()-start>ms)throw Error('timeout '+why+' '+($('#toast')?.textContent||''))
    await sleep(20)
   }
+  const elapsed=Math.round(performance.now()-start)
+  if(elapsed>(report.slowest?.ms||0))report.slowest={why,ms:elapsed}
  }
  const send=desktop.plugins.command
  const official='photomind.collaboration',counter='example.live-count'
@@ -21,9 +23,16 @@
  const loaded=()=>performance.getEntriesByType('resource').some(x=>/\/(live-views|view-worker)\.js$/.test(x.name))
  const preferences=()=>performance.getEntriesByType('resource').some(x=>x.name.endsWith('/plugin-manager.js'))
  const workers=new Set()
+ let replies=0
  const NativeWorker=window.Worker
  window.Worker=class extends NativeWorker{
-  constructor(src,options){super(src,options);if(String(src).startsWith('data:'))workers.add(this)}
+  constructor(src,options){
+   super(src,options)
+   if(String(src).startsWith('data:')){
+    workers.add(this)
+    this.addEventListener('message',()=>replies++)
+   }
+  }
   terminate(){workers.delete(this);super.terminate()}
  }
  async function rejected(call,label,reason=''){
@@ -33,7 +42,7 @@
  }
  async function change(op,id,extra={}){
   const data=await send({op,id,...extra})
-  if(data.state)desktop.plugins.use(data.state.active,data.state.bindings)
+  if(data.state)desktop.plugins.use(data.state.active,data.state.bindings,data.changed)
   return data.state||data
  }
  async function preview(source,op='file',id=''){
@@ -54,7 +63,61 @@
   assert(!loaded()&&!preferences()&&workers.size===0&&!JSON.stringify(state).includes('function render'),'eager script load')
   if(stage<4)assert(!row(state,'example.sketchbook').enabled,'old preference changed')
   const view=()=>page.classList.contains('extensionView')
-  if(stage>=6){
+  if(stage===10){
+   const candidate=await send({op:'file'})
+   const {id,version,view:slot,permissions}=candidate.pack
+   const installed=await change('install',id,{ticket:candidate.ticket})
+   assert(!row(installed,id).enabled,'implicitly enabled')
+   await change('enable',id)
+   assert(!workers.size,'unexpected background worker')
+   Object.assign(report,{id,version,slot,permissions})
+   report.steps.push('install','enable')
+   if(slot){
+    if(slot==='editor.status')await desktop.create('插件试验',320,240,'透明')
+    else if(slot==='settings.shortcuts')connection('help')
+    else live()
+    await wait(()=>{
+     if(replies&&!workers.size)throw Error('view rejected '+$('#toast').textContent)
+     if(!replies||workers.size!==1)return false
+     if(slot==='settings.shortcuts')return $('#bindingRows')
+     return slot==='live.workspace'?view():document.querySelector('[data-view="'+id+'"]')
+    },'render '+id,6500)
+    activate(home)
+    assert(!workers.size,'view not released')
+    report.steps.push('render','dispose')
+   }
+   await change('disable',id)
+   await change('remove',id)
+   report.steps.push('disable','remove')
+  }else if(stage===11){
+   const future=row(state,counter)
+   assert(future?.compatible===false&&!future.enabled&&future.previous==='1.0.0'&&
+    !state.active.some(pack=>pack.id===counter),'incompatible extension active or lost on downgrade')
+   await rejected(()=>send({op:'activate',id:counter,version:future.pack.version}),'incompatible worker')
+   await rejected(()=>change('enable',counter),'incompatible enable')
+   const other='example.return'
+   const updated=row(await install('supported','file',other),other)
+   assert(updated.compatible&&!updated.enabled&&updated.previous==='1.0.0','update lost compatible fallback or auto-enabled')
+   assert(row(await change('rollback',other),other).pack.version==='1.0.0','update rollback missed compatible revision')
+   await change('remove',other)
+   const control=op=>$('#pluginPane [data-id="'+counter+'"][data-plugin="'+op+'"]')
+   connection('plugins')
+   await wait(()=>control('rollback'),'host downgrade recovery')
+   assert(!control('enable')&&control('ask')&&control('rollback').closest('[data-pack]').innerText.includes('9999.0.0'),
+    'downgrade actions or minimum version missing')
+   control('rollback').click()
+   await wait(()=>control('enable'),'restore compatible package')
+   const restored=row((await send({op:'list'})).state,counter)
+   assert(!restored.enabled&&restored.compatible&&restored.pack.version==='1.0.0','unsafe rollback activation')
+   control('enable').click()
+   await wait(()=>control('disable'),'enable after rollback')
+   activate(home)
+   live()
+   await wait(()=>status()&&workers.size===1,'restored counter')
+   await change('remove',counter)
+   assert(!workers.size,'restored worker survived uninstall')
+   report.steps.push('host downgrade','rollback','explicit enable','remove')
+  }else if(stage>=6){
    const shortcuts='photomind.shortcuts'
    const key=(key,opts={},target=document.body)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,...opts,bubbles:true,cancelable:true}))
    const binding=id=>$('#bindingRows [data-binding="'+id+'"]:not([data-reset])')
@@ -213,7 +276,7 @@
    assert(workers.size===1,'unnecessary workers')
    activate(home)
    await rejected(()=>send({op:'check',id:official}),'missing upstream')
-   for(const name of ['unknown','forbidden','tampered','duplicate','junk','legacy','oversize','bad-color']){
+   for(const name of ['unknown','forbidden','tampered','duplicate','junk','legacy','oversize','bad-color','bad-version','swap']){
     await rejected(()=>preview(name),name)
    }
    for(const url of ['http://example.org/pack.pmpack','https://localhost/pack.pmpack',
@@ -246,8 +309,14 @@
    activate(watch)
    await wait(()=>view()&&status()==='等待落笔','two independent views')
    assert(workers.size===2,'worker count')
+   await rejected(()=>preview('reused','check',counter),'changed same-version worker','内容已变化')
+   await rejected(()=>preview('future','check',counter),'future host','9999.0.0')
+   assert(workers.size===2&&status()==='等待落笔'&&!(await preview('counter','check',counter)).ticket,'lost installed view')
+   report.steps.push('immutable versions','host compatibility')
+   const workspaceNode=$('.viewActions'),surface=$('#liveImage')
    state=await install('v2','check',counter)
    await wait(()=>view()&&status()==='新版计数 <b>','updated status')
+   assert(workspaceNode&&workspaceNode===$('.viewActions')&&surface&&surface===$('#liveImage'),'status upgrade reset the live canvas')
    assert(!$('.viewStat b')&&row(state,counter).enabled,'unsafe markup')
    await change('rollback',counter)
    await wait(()=>view()&&status()==='等待落笔','rollback')
@@ -255,7 +324,29 @@
    await wait(()=>view()&&status()==='等待落笔','switch race')
    assert(workers.size===2,'leaked worker after switching')
    report.steps.push('update','rollback','switch')
-   state=await install('higher','check',counter)
+   await signal('higher')
+   const meta=await send({op:'check',id:counter,probe:true})
+   assert(meta.available&&!meta.ticket&&!meta.pack&&meta.version==='1.1.0','probe exposed install or content')
+   connection('plugins')
+   const all=()=>$('#pluginPane [data-plugin=all]:not(:disabled)')
+   await wait(all,'check all')
+   all().click()
+   $('#packMessage button').click()
+   await wait(()=>all()&&$('#packMessage').textContent.includes('已取消检查'),'cancel inventory')
+   all().click()
+   const review=()=>$('#pluginPane [data-pack="example.live-count"] [data-plugin=check]')
+   await wait(()=>all()&&review()?.textContent.includes('1.1.0'),'found update')
+   assert($('#pluginPane [data-pack="photomind.collaboration"] .packFailure')&&!workers.size,'missing source blocked inventory')
+   review().click()
+   await wait(()=>$('#pluginPane [data-plugin=install]'),'permission review')
+   assert(Array.from($$('#pluginPane .packGrants')).some(n=>n.textContent.includes('新增权限')&&n.textContent.includes('图层')),'permission labels')
+   $('#pluginPane [data-plugin=back]').click()
+   closeTab(current.id);activate(watch)
+   await wait(()=>view()&&status()==='等待落笔','declined upgrade replaced running plugin')
+   report.steps.push('check all','cancel','review permissions')
+   const proposal=await preview('higher','check',counter)
+   assert(proposal.expanded&&proposal.added.join()==='live.layers'&&!proposal.removed.length,'permission diff')
+   state=await change('install',counter,{ticket:proposal.ticket})
    assert(!row(state,counter).enabled,'broader access should require consent')
    await rejected(()=>change('enable',counter),'view conflict')
    await change('rollback',counter)
@@ -263,6 +354,18 @@
    await wait(()=>view()&&status()==='等待落笔','permissions restored')
    await install('error','check',counter)
    await wait(()=>view()&&!$('.viewStat')&&workers.size===1,'fault isolation')
+   activate(home);activate(watch)
+   await wait(()=>view()&&workers.size===1,'suspended crash loop')
+   assert(desktop.plugins.views.length===1,'crashed view auto-activated')
+   connection('plugins')
+   const retry=()=>$('#pluginPane [data-pack="example.live-count"] [data-plugin=retry]')
+   await wait(retry,'session diagnostics')
+   assert($('.packFailure').textContent.includes('脚本运行失败')&&!workers.size,'wrong diagnostic')
+   retry().click()
+   assert(!retry()&&desktop.plugins.views.length===2&&!workers.size,'retry must be lazy')
+   closeTab(current.id);activate(watch)
+   await wait(()=>view()&&desktop.plugins.views.length===1&&workers.size===1,'retry failure contained')
+   report.steps.push('suspend','retry')
    await change('rollback',counter)
    await wait(()=>view()&&status()==='等待落笔','recover view')
    await install('timeout','check',counter)
@@ -290,7 +393,13 @@
    await wait(view,'re-enable')
    activate(home)
    assert(!workers.size,'background worker')
+   await install('counter')
+   await change('enable',counter)
   }else{
+   await rejected(()=>preview('reused','check',counter),'substituted repair','内容已变化')
+   await rejected(()=>send({op:'activate',id:counter,version:'1.0.0'}),'still damaged','损坏')
+   await install('counter','check',counter)
+   await change('remove',counter)
    live()
    await wait(()=>$('#toast').textContent.includes('损坏'),'detect tampering')
    assert(!view()&&$('#liveStage')&&!workers.size,'damaged view active')
@@ -319,6 +428,18 @@
    await change('remove','atelier.colors')
    assert(!pop.matches(':popover-open')&&colors(),'stale palette after removal')
    report.steps.push('swatches')
+   const print='example.print-size',audit='example.audit'
+   const initial=art.index+1
+   const chip=id=>document.querySelector('footer [data-view="'+id+'"]')?.textContent
+   await install('print');await change('enable',print)
+   await install('audit');await change('enable',audit)
+   await wait(()=>chip(print)==='11.3 × 8.5 cm'&&chip(audit)==='320x240 #'+initial,'editor contributions')
+   assert(workers.size===2,'unexpected editor worker')
+   activate(home)
+   assert(!workers.size,'background editor worker')
+   activate(art)
+   await wait(()=>chip(print)&&chip(audit),'editor remount')
+   report.steps.push('editor isolation','editor co-existence')
    run('toolShelf')
    await wait(()=>$('#toolList [data-choice]'),'shelf')
    $('#toolFilters [data-tool=packs]').click()
@@ -340,8 +461,16 @@
    desktop.move(pointer,gesture,270,140)
    await desktop.finish(gesture)
    await wait(()=>selected().count===4&&!art.pending,'freehand compound pen')
+   await wait(()=>chip(audit)==='320x240 #'+(initial+2),'editor update')
    run('undo')
    await wait(()=>selected().count===2&&!art.pending,'undo plugin pen as one stroke')
+   await wait(()=>chip(audit)==='320x240 #'+(initial+1),'editor undo')
+   const printNode=$('footer [data-view="example.print-size"]')
+   await change('remove',audit)
+   await wait(()=>!chip(audit)&&chip(print)&&workers.size===1,'editor remove')
+   assert(printNode.isConnected,'unrelated editor view restarted')
+   await change('remove',print)
+   assert(!chip(print)&&!workers.size,'editor unload')
    report.steps.push('plugin-pen','undo')
    await change('remove','atelier.stroke')
    assert(!art.pen&&!art.pens.length,'removed package left pen active')
@@ -353,5 +482,5 @@
  }catch(e){
   Object.assign(report,{failure:String(e),stack:e.stack,tip:$('#toast')?.textContent,workers:workers.size})
   await desktop.send('capture',null,{name:'plugin-failure'}).catch(()=>{})
- }finally{window.__report=report}
+ }finally{report.uiMs=Math.round(performance.now()-began);window.__report=report}
 })()

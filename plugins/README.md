@@ -1,6 +1,6 @@
 # PhotoMind 插件
 
-[MIT 许可](LICENSE) · [人机协作](https://github.com/WanX609/PhotoMind-Collaboration/releases/latest) · [自定义快捷键](https://github.com/WanX609/PhotoMind-Shortcuts/releases/latest) · [日语与韩语](https://github.com/WanX609/PhotoMind-Languages/releases/latest)
+[English quick start](#quick-start) · [MIT 许可](LICENSE) · [人机协作](https://github.com/WanX609/PhotoMind-Collaboration/releases/latest) · [自定义快捷键](https://github.com/WanX609/PhotoMind-Shortcuts/releases/latest) · [日语与韩语](https://github.com/WanX609/PhotoMind-Languages/releases/latest)
 
 点顶部拼图图标「插件」，或按 `Ctrl Shift X`，查看可用和已安装的插件。也可以从设置里的「扩展与更新」进入。每个官方插件独立维护、按需安装，主程序不打包插件。此处保留用于离线回归测试的已签名版本和社区开发示例。没装插件也能实时观看、编辑本地工程、回放和导出。
 
@@ -12,21 +12,23 @@
 2. 检查名称、编号、版本、来源和权限。点「安装」，再点「启用」。社区视图会运行作者提供的脚本，请只启用可信来源。
 3. 启用自定义快捷键后，在「设置 → 快捷键」搜索操作、录入组合、确认替换或恢复默认。
 4. 启用人机协作后回到实时画布。Agent 在画、等待下一笔或尚未追平保存版时，原稿保持锁定。可以查看图层、平移、缩放或创建独立副本。对支持停止协议的本机会话，可以请求停止本轮绘画。等保存版和画面一致，点「接手编辑」。
-5. 「检查更新」会重新读取来源。只有确认后才切换版本。回退保留一版。作者更换下载文件名时，展开该插件的详情，选「从文件更新」。扩展权限、改用其他社区文件来源后需要重新启用。
+5. 「检查更新」重新读取来源。开发版安装两个以上插件后，还可选「检查全部更新」。可以中途取消，也可在某个来源失效时查看其他结果。按项核对权限变化，确认后才切换版本。回退保留一版。作者更换下载文件名时，展开该插件的详情，选「从文件更新」。扩大权限或改用其他社区文件来源后需要重新启用。
 
 旧版协作开关显示「升级」。原先已启用的用户核对新包后可选「升级并启用」。旧版社区预设和指令仍可用。停用立刻撤销权限，移除只清理受管理的安装文件。原始下载包、工程、笔迹历史和已另存的绘画工具都会保留。
 
 **常见情况**
 
+- 插件脚本报错或超时后，当前会话只暂停问题视图。按 Ctrl+Shift+X 查看原因，点「重试」再返回对应页面。基础观看仍然可用。
 - 来源暂时不可用时，已安装的插件仍可离线工作。下载失败、取消或签名不符都不会替换现有版本。
-- 出现「插件文件已损坏」时，点「检查更新」获取同版修复，或回退到上一版。只有视图出错时，仍可使用基础观看。
-- 同一时间可启用一个实时画布扩展、一个快捷键设置扩展和三个状态栏扩展。切换画布扩展前先停用正在占位的插件。
+- 出现「插件文件已损坏」时，点「检查更新」获取原始包修复，或回退到上一版。主程序版本过低时，插件会保留在列表中，可回退到兼容版本再启用。
+- 同一时间可启用一个实时画布扩展和一个快捷键设置扩展。实时画布和普通工程的状态栏各可启用三个扩展。切换画布扩展前先停用正在占位的插件。
 
 ## 做一个自己的插件
 
 | 想做的事 | 起点 | 使用位置 |
 | --- | --- | --- |
 | 添加画布尺寸、常用提示词 | [风景写生，接口 1](example.sketchbook.pmpack) | 新建画布、画布指令栏的 `/` 菜单。指令只填入输入框 |
+| 看印刷尺寸 | [源码](print-size/) · [可安装包](example.print-size.pmpack) | 开发版普通工程的底栏。按像素和 PPI 显示厘米数，不读取图像 |
 | 统计本轮观看新增的绘制动作 | [笔触计数源码](live-count/) · [可安装包](example.live-count.pmpack) | 实时画布的状态栏 |
 | 共享一组颜色 | [雾港色板](example.harbor.pmpack) | 启用后在画布的「颜色」旁点「色板」，点色样设为前景色。无需脚本 |
 | 显示只读图层列表 | [人机协作源码](https://github.com/WanX609/PhotoMind-Collaboration/tree/main/plugins/collaboration) | 实时画布。停止和接手原稿的权限仅向签名的官方扩展开放 |
@@ -35,11 +37,29 @@
 
 打开「工具库 → 插件」，选中支持手绘的画法，点「用作画笔」即可在当前图层落笔。一次手势产生的多道笔迹可一次撤销。停用、卸载或切换插件版本时，旧画笔会退出当前画布和最近使用列表。已画出的内容和明确另存的工具继续保留。
 
-从仓库根目录打包社区样例。只打包视图不需要安装桌面端、Node 或绘画 SDK。
+## Quick start
+
+From the root of this checkout, run the commands below with Python 3.10 or newer. The example builds a Windows editor status label showing print dimensions. It works with the development host. The generated directory can live in your own repository. Edit the synchronous `render` function in `worker.js` and use the included [types](api.d.ts) for completion.
+
+Choose `live.status` for a [stroke counter](live-count/) or omit `--template` for a data pack with a palette and canvas preset. Agents can query data packs with `photomind reference packs` without launching the desktop app. The headless SDK rejects packs containing scripts.
+
+在主仓库根目录用 Python 3.10 或更新版本运行。下面创建的文件夹可以放进自己的仓库，包含便于补全的清单格式、类型和示例。只打包视图不需要安装桌面端、Node 或绘画 SDK。
 
 ```powershell
-python scripts/pack_plugin.py plugins/live-count .artifacts/example.live-count.pmpack
-python scripts/pack_plugin.py plugins/live-count .artifacts/example.live-count.pmpack --check
+python scripts/pack_plugin.py .artifacts/print --init atelier.print --template editor.status
+python scripts/pack_plugin.py .artifacts/print --inspect
+python scripts/pack_plugin.py .artifacts/print .artifacts/atelier.print.pmpack
+python scripts/pack_plugin.py .artifacts/print .artifacts/atelier.print.pmpack --check
 ```
 
-复制 [live-count](live-count/) 后，给作品换一个唯一的 `id`，修改 `worker.js` 里的 `render`。更新沿用同一个编号、递增三段版本号。接口定义、权限、大小限制和发行方法见[开发说明](API.md)。
+`--inspect` reports capabilities without executing the worker. `--check` compares the build with the source. On Windows, use Ctrl+Shift+X to install the package from a file, review permissions, enable it and open a project. The optional desktop test below **executes the selected plugin** in a disposable profile. Use trusted packages only. Increment the three-part version whenever you change a published package. Expanded permissions require fresh approval.
+
+`--init` 拒绝覆盖已有目录。省略 `--template` 生成色板与画布预设，也可选 `live.status`。编辑视图的 `worker.js`，修改 `render`。`--inspect` 输出能力、权限、大小和无头可用性，检查时不执行脚本。`--check` 核对源码和包内容，不认证签名，也不运行视图。
+
+需要跑真实界面时，先在 Windows 上[构建本仓库桌面版](../desktop/README.md)。下面的检查会**运行你指定的插件**。仅使用可信包。它在一次性配置中安装、启用、打开对应页面，再退出、停用和移除，输出 JSON。它检测首次加载和卸载，具体功能仍要用真实操作确认。
+
+```powershell
+python desktop/check_plugins.py --candidate .artifacts/atelier.print.pmpack
+```
+
+发布时保持编号和下载地址稳定，内容有变化就递增版本号。接口、兼容性、权限和发行方法见[开发说明](API.md)。

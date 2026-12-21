@@ -19,6 +19,12 @@ Try [Among Mossy Ruins](https://github.com/WanX609/PhotoMind/releases/download/v
 - **Updates**　In **Settings → Software updates**, choose notifications, automatic downloads or manual checks. Save, finish jobs and close live views before restarting. To change a local feed, switch back to GitHub or select a folder with `releases.win.json` and its matching full `.nupkg`. You can also extract a new portable ZIP in a separate folder. Update plugins and Python wheels separately.
 - **Remove**　Back up projects, recovery files and tools elsewhere. Exit the app and use Windows Installed Apps or remove just the extracted portable folder.
 
+### Windows plugins
+
+Press Ctrl+Shift+X. Check the source, version and permissions before installing and enabling a plugin. The **development build** offers **Check all for updates** when two or more plugins are installed. Review each result separately. An unavailable source does not block the others. If an update needs more permissions, enable it again after review. You can roll back one version.
+
+If a view fails or times out, choose **Retry** and reopen the relevant page. For damaged files, check for updates and select **Repair plugin**. If the contents of the same version changed, obtain the original package or a newer version from its author. Removing a plugin leaves artwork and separately saved tools intact.
+
 ## Mac preview
 
 Choose [Apple silicon or Intel](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3) for macOS 15 or newer. These builds are ad hoc signed, without a Developer ID signature or Apple notarization. Gatekeeper may block them. Read [Apple’s guidance](https://support.apple.com/102445), check the release hashes or [build from a reviewed checkout](../macos/README.md).

@@ -280,7 +280,8 @@ function activate(p){
  if(p.sleeping){desktop.workspace.wake(p);return}
  if(current===p&&$('#replay[open]'))return
  if(current!==p){clearTimeout(toastTimer);$('#toast').hidden=true}
- if(current?.kind==='settings'&&p!==current)desktop?.plugins.closeShortcuts()
+ if(current?.kind==='settings'&&p!==current)desktop?.plugins.leaveSettings()
+ if(current?.native)desktop?.plugins.leaveEditor()
  if(current?.live&&p!==current)liveUI.leaving(current)
  if(current?.kind==='directory')current.scroll=$('.projectScroll')?.scrollTop||0
  stopCovers()
@@ -1171,6 +1172,7 @@ function renderStatus(){
  const size=`${p.w} × ${p.h} px`+(p.native?'　'+p.ppi+' ppi':''),info=p.native?desktop.status(p):p.index+1+' / '+p.history.length+' '+tr('· 本次编辑')
  if($('#docSize').textContent!==size)$('#docSize').textContent=size
  if(bar.lastInfo!==info){$('#docStatus').innerHTML=info;bar.lastInfo=info}
+ if(p.native)desktop.plugins.editorStatus(p,bar)
 }
 // Follow the drawing area, including panels mounted by a live extension.
 // ResizeObserver runs after the browser has sized the surrounding controls.
@@ -1654,7 +1656,7 @@ const settingGroups=[
 ]
 const pages=Object.assign({},...settingGroups.map(([,entries])=>entries))
 function settingsPage(){
- desktop?.plugins.closeShortcuts()
+ desktop?.plugins.leaveSettings()
  const p=current,tab=p.section
  const navScroll=$('.settingList')?.scrollTop||0
  const nav=settingGroups.map(([group,entries],i)=>

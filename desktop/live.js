@@ -176,10 +176,10 @@ globalThis.photoMindLive=(()=>{
   }
   if(p===current)status(p)
  }
- function changed(){
-  if(!liveTab||liveTab!==current||liveTab.paused||document.hidden&&!window.__liveCheck)return
+ function changed(writerDetected=false){
+  if(!writerDetected&&(!liveTab||liveTab!==current||liveTab.paused||document.hidden&&!window.__liveCheck))return
   if(pending)queued=true
-  else refresh()
+  else return refresh()
  }
  async function refresh(cmd='liveState',params={}){
   if(cmd==='liveState'&&pending)return
@@ -211,8 +211,9 @@ globalThis.photoMindLive=(()=>{
     const row=selectedRow()
     // The pipe wakes us on delivery. Keep a slower timer for age, disconnects,
     // lost wake-ups and paired folders (which have no pipe).
-    const delay=!visible?2200:liveTab&&liveTab===current&&!liveTab.paused?
-     (state.more?40:queued?0:state.selected===paired?(row?.connected?75:180):state.selected===-1?100:600):1200
+    const watching=liveTab&&liveTab===current&&!liveTab.paused
+    const delay=!visible?2200:watching&&state.more?40:queued?0:!watching?1200:
+     state.selected===paired?(row?.connected?75:180):state.selected===-1?100:600
     queued=false
     if(state.enabled||cmd!=='liveState')tick=setTimeout(()=>refresh(),delay)
    }
@@ -320,13 +321,7 @@ globalThis.photoMindLive=(()=>{
    <div class="liveMeta cut" id="liveDetail"></div></div>`
   const stage=$('#liveStage')
   watchStage(stage)
-  if(desktop.plugins.views.length){
-   import('./live-views.js').then(module=>{
-    if(current!==p||!stage.isConnected||!desktop.plugins.views.length)return
-    views=module.mountViews(p,stage,{latest:()=>({row:selectedRow(),behind:state.behind}),refresh:changed})
-    status(p)
-   }).catch(()=>{if(stage.isConnected)toast(tr('插件视图未能加载'))})
-  }
+  extensionsChanged()
   let drag=null
   stage.onwheel=e=>{
    e.preventDefault()
@@ -424,8 +419,20 @@ globalThis.photoMindLive=(()=>{
   views?.dispose()
   views=null
  }
- function extensionsChanged(){
-  if(current?.live&&$('#liveStage'))mount(current)
+ function extensionsChanged(packId){
+  const p=current,stage=$('#liveStage')
+  if(!p?.live||!stage)return
+  if(views){
+   views.sync(desktop.plugins.views,packId)
+   if(!desktop.plugins.views.length)disposeViews()
+   status(p)
+  }else if(desktop.plugins.views.length){
+   import('./live-views.js').then(module=>{
+    if(views||current!==p||!stage.isConnected||!desktop.plugins.views.length)return
+    views=module.mountViews(p,stage,{latest:()=>({row:selectedRow(),behind:state.behind}),refresh:changed})
+    status(p)
+   }).catch(()=>{if(stage.isConnected)toast(tr('插件视图未能加载'))})
+  }
  }
  function leaving(p){
   disposeViews()

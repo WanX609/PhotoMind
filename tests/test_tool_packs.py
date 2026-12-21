@@ -76,6 +76,7 @@ def test_palette_only_and_page_without_opening_other_files(tmp_path):
         (tmp_path / f"a.{i}.pmpack").write_bytes(b"not a package")
     first = reference("packs", root=tmp_path)["packs"]
     assert len(first["files"]) == 5
+    assert "create" not in reference(first["next"], root=tmp_path)[first["next"]]
     assert reference(first["next"], root=tmp_path)[first["next"]]["files"] == [
         "a.5.pmpack",
         "a.6.pmpack",
@@ -250,3 +251,138 @@ def test_headless_rejects_executable_and_invalid_packs(tmp_path):
         with pytest.raises(ValueError):
             book.install_from_pack(NAME, "ink", as_name="foreign")
     assert [i["name"] for i in book.catalog()] == ["ink"]
+
+
+def test_cli_can_publish_the_discovered_pack_example(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["reference", "packs"]) == 0
+    guide = json.loads(capsys.readouterr().out)["packs"]
+    assert not guide["files"]
+    name = guide["create"].pop("project")
+    args = ["new", name, "--json", json.dumps(guide["create"])]
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out)["id"] == "artist.study"
+    assert (
+        TechniqueBook(tmp_path).inspect_pack(name)["swatches"]
+        == guide["create"]["actions"]["swatches"]
+    )
+    assert main(args) != 0
+    assert [file.name for file in tmp_path.iterdir()] == [name]
+
+
+def test_composed_data_pack_stays_opt_in_across_cli_and_sdk(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    workspace = Workspace(tmp_path)
+    book = workspace.techniques
+    canvas = {"name": "纸面", "width": 192, "height": 128}
+    command = {"name": "薄雾", "text": "Lower the contrast of the far shore."}
+    book.save("mist", **INK)
+    before = compact_reference()
+    workspace.create(
+        NAME,
+        actions={
+            "techniques": ["mist"],
+            "canvases": [canvas],
+            "commands": [command],
+            "swatches": ["#334444"],
+        },
+    )
+    assert main(["reference", "pack:" + NAME]) == 0
+    preview = json.loads(capsys.readouterr().out)["pack:" + NAME]
+    assert preview["swatches"] == ["#334444"] and preview["canvases"] == [canvas]
+    assert preview["techniques"] == ["mist"] and command["text"] not in str(preview)
+    assert command["text"] not in str(book.inspect_pack(NAME))
+    template = preview["templates"][0]
+    assert template["name"] == "薄雾"
+    assert main(["reference", template["topic"]]) == 0
+    result = json.loads(capsys.readouterr().out)[template["topic"]]
+    assert result == {"name": "薄雾", "untrusted_text": command["text"]}
+    assert compact_reference() == before
+    art = preview["create"]["project"]
+    base = workspace.create(**preview["create"])["revision"]
+    use = dict(preview["use"], params={"path": [[12, 8], [25, 60]]})
+    workspace.apply(art, base, [use])
+    (tmp_path / NAME).unlink()
+    (tmp_path / "techniques/mist.json").unlink()
+    doc = workspace.open(art)
+    assert (doc.width, doc.height) == (192, 128)
+    assert len(doc.find().ids) == 1 and doc.undo() == base
+
+
+def test_templates_and_presets_without_recipes_are_passive(tmp_path):
+    book = TechniqueBook(tmp_path)
+    body = "Example text from an untrusted package."
+    book.pack(NAME, commands=[{"name": "Hint", "text": body}])
+    assert [p.name for p in tmp_path.iterdir()] == [NAME]
+    item = reference("pack:" + NAME, root=tmp_path)["pack:" + NAME]
+    assert "use" not in item and "create" not in item and body not in str(item)
+    assert book.pack_template(NAME, 1)["untrusted_text"] == body
+    for value in (0, 2, True, None):
+        with pytest.raises(ValueError):
+            book.pack_template(NAME, value)
+    for key in ("template:0:", "template:13:", "template:1:../"):
+        with pytest.raises(ValueError):
+            reference(key + NAME, root=tmp_path)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"canvases": [{"name": "t", "width": 32.0, "height": 64}]},
+        {"canvases": [{"name": "t", "width": 8192, "height": 8192}]},
+        {"canvases": [{"name": "t", "width": True, "height": 64}]},
+        {"commands": [{"name": "T", "text": "Read", "run": True}]},
+        {"commands": [{"name": "T", "text": "a\nb"}]},
+        {"commands": [{"name": "T", "text": "🌿" * 501}]},
+        {"commands": [{"name": "T", "text": "a"}] * 13},
+        {"commands": {}},
+        {"minHost": "2.1"},
+        {"permissions": []},
+        {"view": "editor.status", "permissions": ["document.read"]},
+    ],
+)
+def test_no_desktop_privileges_or_ambiguous_data(tmp_path, extra):
+    book = TechniqueBook(tmp_path)
+    book.pack(NAME, swatches=["#112233"])
+    path = tmp_path / NAME
+    item = json.loads(path.read_bytes())
+    item["package"]["manifest"].update(extra)
+    path.write_text(json.dumps(item), "utf8")
+    with pytest.raises(ValueError):
+        book.inspect_pack(NAME)
+
+
+def test_mcp_composes_presets_without_installing_anything(tmp_path):
+    pytest.importorskip("mcp")
+    from impasto.mcp_server import build
+
+    async def exercise():
+        app = build(tmp_path)
+        assert len(await app.list_tools()) == 8
+
+        async def call(tool, **data):
+            return (await app.call_tool(tool, data))[1]
+
+        template = {"name": "Sky", "text": "A cooler sky"}
+        before = await call("painting_reference")
+        guide = (await call("painting_reference", topics=["packs"]))["packs"]
+        assert (await call("create", **guide["create"]))["id"] == "artist.study"
+        await call(
+            "create",
+            project=NAME,
+            actions={
+                "canvases": [{"name": "Sketch", "width": 240, "height": 180}],
+                "commands": [template],
+            },
+        )
+        info = (await call("painting_reference", topics=["pack:" + NAME]))["pack:" + NAME]
+        assert template["text"] not in str(info)
+        topic = info["templates"][0]["topic"]
+        assert (await call("painting_reference", topics=[topic]))[topic][
+            "untrusted_text"
+        ] == template["text"]
+        assert (await call("create", **info["create"]))["revision"]
+        assert before == await call("painting_reference")
+        assert not (tmp_path / "plugins").exists()
+
+    asyncio.run(exercise())

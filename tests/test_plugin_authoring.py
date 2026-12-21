@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from impasto import TechniqueBook
 
-from scripts.pack_plugin import build
+from scripts.pack_plugin import build, init_source, inspect_source
 
 PLUGINS = Path(__file__).parents[1] / "plugins"
 SOURCE = PLUGINS / "live-count"
@@ -20,9 +20,10 @@ def write_source(root, **edits):
     return manifest
 
 
-def test_packed_worker_has_source_parity():
-    source = SOURCE
-    name = "example.live-count"
+@pytest.mark.parametrize("stem", ["live-count", "print-size"])
+def test_packed_worker_has_source_parity(stem):
+    source = PLUGINS / stem
+    name = "example." + stem
     current = json.loads((PLUGINS / (name + ".pmpack")).read_bytes())
     envelope = json.loads(build(source))
     payload = envelope["package"]
@@ -93,6 +94,44 @@ def test_editor_schema_tracks_examples_and_privileges():
     assert validator.is_valid(settings)
     assert not validator.is_valid({**settings, "permissions": ["live.read"]})
     assert not validator.is_valid({**settings, "view": "live.workspace"})
+    editor = {
+        **example,
+        "view": "editor.status",
+        "permissions": ["document.read"],
+        "minHost": "0.19.0",
+    }
+    assert validator.is_valid(editor)
+    assert not validator.is_valid({**editor, "permissions": ["live.read"]})
+    assert not validator.is_valid({**editor, "minHost": "1.0"})
+    assert not validator.is_valid({**editor, "view": "live.workspace"})
+
+
+@pytest.mark.parametrize("kind", ["data", "live.status", "editor.status"])
+def test_starter_and_machine_readable_inspection(tmp_path, kind):
+    source = tmp_path / "atelier"
+    init_source(source, "atelier.ink", kind)
+    raw = build(source)
+    info = inspect_source(raw)
+    assert info["bytes"] == len(raw) and info["id"] == "atelier.ink"
+    assert info["headless"] == (kind == "data")
+    assert info["view"] == (None if kind == "data" else kind)
+    assert "render(" not in str(info)
+    assert (source / "manifest.schema.json").read_bytes() == (
+        PLUGINS / "manifest.schema.json"
+    ).read_bytes()
+    if kind == "data":
+        file = tmp_path / "atelier.ink.pmpack"
+        file.write_bytes(raw)
+        assert TechniqueBook(tmp_path).inspect_pack(file.name)["canvases"][0]["width"] == 1800
+    else:
+        assert "import('./api')" in (source / "worker.js").read_text("utf8")
+    with pytest.raises(FileExistsError):
+        init_source(source, "atelier.ink", kind)
+    assert build(source) == raw
+    invalid = tmp_path / "not-created"
+    with pytest.raises(ValueError):
+        init_source(invalid, "photomind.invalid", kind)
+    assert not invalid.exists()
 
 
 def test_tool_only_source_interoperates_with_headless_engine(tmp_path):
@@ -117,6 +156,10 @@ def test_tool_only_source_interoperates_with_headless_engine(tmp_path):
         {"view": "live.workspace", "permissions": ["shortcuts.configure", "live.read"]},
         {"api": 2.0},
         {"version": "2.0"},
+        {"minHost": "2147483648.0.0"},
+        {"minHost": None},
+        {"view": "editor.status", "permissions": ["live.read"]},
+        {"view": "live.status", "permissions": ["document.read"]},
         {"id": "a/b"},
         {"name": "bad\nname"},
         {"view": "always"},

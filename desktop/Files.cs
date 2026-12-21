@@ -191,9 +191,18 @@ internal sealed partial class MainForm
             plugins=Contributions(),bindings=Bindings(),watch=startupWatch,test=check,workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
         });
         // Write conflicts are a document invariant even with no extensions installed.
-        if (cmd is ("edit" or "navigate" or "adopt" or "receiveStart" or "agentStart" or "save" or "agentSave") &&
+        if (cmd is ("edit" or "navigate" or "adopt" or "receiveStart" or "agentStart" or "save" or "agentSave" or "reload" or "reloadPoll") &&
             paths.TryGetValue(doc,out var original) && live?.Writing(original)==true)
+        {
+            // The editor can still be showing an earlier live snapshot. Opening
+            // is speculative until reloadPoll actually replaces the session.
+            if (cmd is "reload" or "reloadPoll")
+            {
+                if (cmd=="reloadPoll") await engine.Request("reloadCancel",doc,body);
+                return Wire.Success(new {writing=true});
+            }
             return Wire.Failure(UiText.T("Agent 正在使用此工程，请等本轮结束或另存副本。"));
+        }
         if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
             "reload" or "preview" or "adopt" or "receiveStart" or "agentSave" or "openClient"))
             return Wire.Failure(UiText.T("正在创作，请先停止本轮。"));

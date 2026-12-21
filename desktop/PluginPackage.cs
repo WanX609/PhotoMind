@@ -27,10 +27,20 @@ internal sealed record Pack(int api, string id, string version, string name, str
     bool liveEditor=false, PackCommand[]? commands=null, PackCanvas[]? canvases=null,
     string? view=null, string[]? permissions=null, string[]? tools=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] string[]? swatches=null,
-    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] string[]? languages=null)
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] string[]? languages=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] string? minHost=null)
 {
     internal bool Publisher => id.StartsWith("photomind.", StringComparison.Ordinal);
     internal bool Allows(string permission) => permissions?.Contains(permission)==true;
+    internal bool Compatible => minHost==null || Version.TryParse(Application.ProductVersion.Split('+','-')[0],out var host)
+        && Version.Parse(minHost)<=host;
+    internal void RequireCompatible()
+    {
+        if (!Compatible) throw new InvalidDataException(UiText.T("此插件需要 PhotoMind {0} 或更高版本。",minHost!));
+    }
+
+    private static bool VersionText(string value)=>Text(value,26) &&
+        Regex.IsMatch(value,@"^[0-9]+\.[0-9]+\.[0-9]+$") && Version.TryParse(value,out _);
 
     private static bool Text(string? s,int limit) => !string.IsNullOrWhiteSpace(s) &&
         s.Length<=limit && !s.Any(char.IsControl);
@@ -39,8 +49,8 @@ internal sealed record Pack(int api, string id, string version, string name, str
     {
         if (api is not (1 or 2)) throw new InvalidDataException(UiText.T("插件需要不同版本的 PhotoMind 接口。"));
         if (!Text(id,72) || !Regex.IsMatch(id,@"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$") ||
-            !Text(name,44) || !Text(description,256) || !Text(version,26) ||
-            !Regex.IsMatch(version,@"^[0-9]+\.[0-9]+\.[0-9]+$") || !Version.TryParse(version,out _))
+            !Text(name,44) || !Text(description,256) || !VersionText(version) ||
+            minHost!=null && (api!=2 || !VersionText(minHost)))
             throw new InvalidDataException(UiText.T("请检查插件编号、名称和版本。"));
         if (liveEditor && !(legacy && api==1 && id==PluginPackage.Original) ||
             api==1 && (view!=null || permissions!=null || tools!=null || swatches!=null || Publisher && !liveEditor))
@@ -52,6 +62,7 @@ internal sealed record Pack(int api, string id, string version, string name, str
             null=>grants.Length==0,
             "settings.shortcuts"=>grants is ["shortcuts.configure"],
             "live.status"=>grants is ["live.read"],
+            "editor.status"=>grants is ["document.read"],
             "live.workspace"=>Allows("live.read") && grants.All(g=>g is "live.read" or "live.layers" ||
                 Publisher && g is ("live.stop" or "project.open" or "project.copy")),
             _=>false
@@ -123,7 +134,11 @@ internal sealed record PluginPackage(Pack Manifest, string? Worker, Dictionary<s
         var envelope=root.Deserialize<Envelope>(Options)??throw new JsonException();
         var content=envelope.package.Deserialize<Content>(Options)??throw new JsonException();
         var pack=content.manifest??throw new JsonException();
-        if (pack.api!=2 || pack.tools!=null || pack.liveEditor) throw new InvalidDataException(UiText.T("请检查插件接口版本。"));
+        var fields=envelope.package.GetProperty("manifest");
+        if (pack.api!=2 || fields.TryGetProperty("tools",out _) || fields.TryGetProperty("liveEditor",out _) ||
+            fields.EnumerateObject().Any(f=>f.Value.ValueKind==JsonValueKind.Null) ||
+            fields.TryGetProperty("view",out _)!=fields.TryGetProperty("permissions",out _))
+            throw new InvalidDataException(UiText.T("请检查插件接口版本。"));
         if (pack.id?.StartsWith("photomind.",StringComparison.Ordinal)==true
             ? !Signed(envelope.signature,envelope.package) : envelope.signature!=null)
             throw new InvalidDataException(UiText.T("发布者签名无效，已拒绝此插件。"));

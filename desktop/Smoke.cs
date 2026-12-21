@@ -171,7 +171,8 @@ internal sealed partial class MainForm
         return Wire.Success(true);
     }
 
-    private double languageLoadMs;
+    private double languageLoadMs,pluginLoadMs;
+    private long webStartMs,webReadyMs;
     private bool languageWaited;
     private int languageChars;
 
@@ -186,7 +187,11 @@ internal sealed partial class MainForm
             if (watch && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SCENE") is "discovery" or "pixels" or "targets")
                 await Web.ExecuteScriptAsync("window.__scene="+Wire.Json(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SCENE")));
             bool pluginsTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS"),out int stage);
-            if (pluginsTest) await Web.ExecuteScriptAsync($"window.__pluginStage={stage}");
+            if (pluginsTest)
+            {
+                var timing=new {index=Math.Round(pluginLoadMs,1),browser=webReadyMs-webStartMs,total=clock.ElapsedMilliseconds};
+                await Web.ExecuteScriptAsync($"window.__pluginStage={stage};window.__pluginStartupMs={Wire.Json(timing)}");
+            }
             bool languageTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LANGUAGE"),out int language);
             if (languageTest)
             {

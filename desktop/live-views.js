@@ -1,4 +1,4 @@
-import {createViewWorker} from './view-worker.js'
+import {createViewWorker,statusView,visibleViews} from './view-worker.js'
 
 // Components and commands belong to the host. A view describes them as data.
 // The worker receives neither DOM access nor an RPC connection to PhotoMind.
@@ -141,29 +141,32 @@ function controls(pack,model,actions,invoke){
 }
 
 export function mountViews(p,stage,{latest,refresh}){
- let disposed=false,inspectGrant='',transport=true,workspace=false
- const handles=[]
+ let disposed=false,inspectGrant='',transport=true
  const alive=()=>!disposed&&current===p&&stage.isConnected
- for(const pack of desktop.plugins.views){
-  const main=pack.view==='live.workspace'
-  let active=true,actions,chip,previous
-  if(!main){
-   chip=document.createElement('span')
-   chip.className='viewStat cut'
-   chip.dataset.view=pack.id;chip.title=pack.name
-   $('.liveZoom').append(chip)
+ const handles=visibleViews(pack=>{
+  let active=true,actions,previous,workspace=false
+  function detach(){
+   if(!active)return
+   active=false
+   if(!alive()||pack.view!=='live.workspace')return
+   inspectGrant=''
+   if(workspace){
+    transport=true
+    page.className='livePage'
+    $('.liveTop').classList.remove('options')
+    $('.liveBottom').classList.remove('status')
+    for(const node of $$('.viewActions,.viewDivider,.liveTop [data-act=side],.rail,#side,#sideGrip'))node.remove()
+    const badge=$('.liveReadonly')
+    badge.hidden=false;badge.title='';badge.innerHTML=icon('eye',15)+tr('只读')
+    layout()
+   }
+   refresh()
   }
-  const worker=createViewWorker(pack,grant=>{
+  const worker=pack.view==='live.status'?statusView(pack,$('.liveZoom')):createViewWorker(pack,grant=>{
    if(!alive())return
    if(pack.permissions.includes('live.layers')){inspectGrant=grant;refresh()}
   },(model,grant)=>{
    if(!alive())return
-   if(!main){
-    if(Object.keys(model).length!==1)throw Error('Expected a text-only status')
-    const text=bounded(model.text,60)
-    if(chip.textContent!==text)chip.textContent=text
-    return
-   }
    if(model.layout!=='editor')throw Error('Unsupported layout')
    if(!actions){
     workspace=true
@@ -182,26 +185,10 @@ export function mountViews(p,stage,{latest,refresh}){
    })
    drawTree(pack,model.panel)
   },reason=>{
-   active=false
-   chip?.remove()
-   if(!alive())return
-   if(main){
-    inspectGrant=''
-    if(workspace){
-     transport=true
-     page.className='livePage'
-     $('.liveTop').classList.remove('options')
-     $('.liveBottom').classList.remove('status')
-     for(const node of $$('.viewActions,.viewDivider,.liveTop [data-act=side],.rail,#side,#sideGrip'))node.remove()
-     const badge=$('.liveReadonly')
-     badge.hidden=false;badge.title='';badge.innerHTML=icon('eye',15)+tr('只读')
-     layout()
-    }
-    refresh()
-   }
-   toast(pack.name+' · '+reason)
+   detach()
+   if(alive())toast(pack.name+' · '+reason)
   })
-  handles.push({dispose:worker.dispose,update(r,behind,more){
+  return {dispose(){worker.dispose();detach()},update(r,behind,more){
    if(!active)return
    // Ignore age-only heartbeats. Never clone pixels or project content.
    const key=[p.version,p.paused,r?.id,r?.connected,r?.stopped,r?.stopping,r?.failed,r?.saved,
@@ -209,12 +196,14 @@ export function mountViews(p,stage,{latest,refresh}){
    if(previous===key)return
    previous=key
    worker.update(eventFor(pack,p,r,behind,more))
-  }})
- }
+  }}
+ })
+ handles.sync(desktop.plugins.views)
  return {
   get inspectGrant(){return inspectGrant},
   get transport(){return transport},
-  update:(r,behind,more)=>{for(const h of handles)h.update(r,behind,more)},
-  dispose(){disposed=true;for(const h of handles)h.dispose()}
+  sync:handles.sync,
+  update:handles.update,
+  dispose(){disposed=true;handles.dispose()}
  }
 }
