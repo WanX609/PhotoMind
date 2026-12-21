@@ -1,7 +1,7 @@
 # Impasto 绘画引擎入门
 
 [PhotoMind 首页](../README.md) · [桌面版](../desktop/README.md) · [安装和打开](#安装和打开) · [第一幅画](#第一幅画) · [精修示例](#实际改一处)
-使用 Claude Code、Codex 或 DSH 可先装[对应插件](https://github.com/WanX609/PhotoMind-Integrations)。已有兼容引擎可复用。插件支持的[便携版](HEADLESS.md)发布后，首次绘画可授权安装，无需准备开发环境。
+使用 Codex、Claude Code 或 DeepSeek Harness 时，可以先装[对应插件](https://github.com/WanX609/PhotoMind-Integrations)。插件优先复用兼容引擎。找不到时，征得同意后可安装[自带 Python 的无头版](CLI.md#选择启动方式)并继续同一次绘画。
 
 以下命令和代码示例都从仓库根目录运行。
 

@@ -30,7 +30,7 @@ Windows 上，CLI 和 Python 省略保存路径时使用 PhotoMind「设置 → 
 
 MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作，create 建稿，info 取版本，preview 看图，find 定位，apply 修改，navigate 撤销恢复，export 导出。无 topics 时只给名称索引，传 full=true 可取原有详细参考。原来直接调用专用工具的客户端可在启动参数加 `--full` 恢复全部 23 项。CLI、Python 方法不受此开关影响。[专用工具记录](TOOLS.md)
 
-当前源码里，接手工程时可以调用 `info(project="study.photomind", brief=True)`，只看修订号和[图层简报](CLI.md#接力时先看简报)。简报和完整查询使用同一个工具。已打开的 Python 画布用 `c.summary(brief=True)`。发布版 0.18.0 省略 `brief`。
+从桌面版 0.19.0 或 Impasto 0.9.1 起，接手工程时可以调用 `info(project="study.photomind", brief=True)`，只看修订号和[图层简报](CLI.md#接力时先看简报)。简报和完整查询使用同一个工具。已打开的 Python 画布用 `c.summary(brief=True)`。桌面版 0.18.0 省略 `brief`。
 
 长动作可以试画一次，再用短编号采用。通过同一条 MCP 连接先 `preview`，用当前版本替换 `REV`。
 

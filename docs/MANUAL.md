@@ -2,7 +2,7 @@
 
 [首页](../README.md) · [English manual](MANUAL.en.md) · [命令行](CLI.md) · [全部桌面操作](../desktop/README.md) · [SDK](SDK.md)
 
-适用于 Windows 0.18.0、[Mac 预览版 2](#mac-预览版) 和 Impasto 引擎 0.9.0。
+适用于 Windows 0.19.0、[Mac 预览版 3](#mac-预览版) 和 Impasto 引擎 0.9.1。
 
 ## 从一幅现成的画开始
 
@@ -17,8 +17,8 @@
 
 ## 安装、升级与移除
 
-- **Windows x64**　[安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind.Studio-win-Setup.exe)按当前用户安装。[便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind.Studio-win-Portable.zip)完整解压到可写目录，运行最外层的 `PhotoMind.exe`，保留 `current` 与 `packages`。桌面包自带 .NET 和绘画用的 Python，需 Edge WebView2 Runtime。首次安装可能需要联网。
-- **校验**　在 [Windows 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0) 查看程序校验表。安装程序未做 Authenticode 签名。原稿和独立命令行包的校验表仍在 [0.17.0 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0)。PowerShell 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\dusk-bend.photomind`。Mac 用 `shasum -a 256 文件名`。校验不一致时不要运行，重新下载正确架构的包。
+- **Windows x64**　[安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/PhotoMind.Studio-win-Setup.exe)按当前用户安装。[便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/PhotoMind.Studio-win-Portable.zip)完整解压到可写目录，运行最外层的 `PhotoMind.exe`，保留 `current` 与 `packages`。桌面包自带 .NET 和绘画用的 Python，需 Edge WebView2 Runtime。首次安装可能需要联网。
+- **校验**　在 [Windows 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0) 查看程序校验表。安装程序未做 Authenticode 签名。Mac 应用与对应 Python 包的校验表见 [Mac 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3)。三幅原稿的校验表见 [0.17.0 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0)。PowerShell 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\dusk-bend.photomind`。Mac 用 `shasum -a 256 文件名`。校验不一致时不要运行，重新下载正确架构的包。
 - **更新**　在「设置 → 软件更新」选择更新提醒、自动下载或仅手动检查。保存草稿，结束观看、创作和导出，再点「重启更新」。使用本地源时可「切换到 GitHub」，也可将同一版的 `releases.win.json` 和 `PhotoMind.Studio-版本-full.nupkg` 放到同一目录并选为更新源。便携包可解压到新目录。[完整步骤](../desktop/README.md#安装和更新)
 - **独立维护**　桌面升级不会替换外部 Agent 的虚拟环境。插件在各自的管理入口检查更新。移除前，先把工程、导出、个人工具和仍需恢复的副本备份到程序目录之外。安装版由 Windows 的「已安装的应用」卸载。便携版完全退出后移除其程序目录。
 
@@ -51,6 +51,8 @@
 使用「自动铺笔」时先预览，在意图成立后采用。取消可以放弃试稿，采用后一次撤销可撤回本次铺笔。长项目建议按背景、主体、需要独立改色的细节分层，在重要转折点给历史版本命名。[手动编辑](../desktop/README.md#手动改稿) · [技法与工具包](KIT.md)
 
 ## 让 Agent 开画
+
+**从其他客户端调用**　为 [Codex、Claude Code 或 DeepSeek Harness](https://github.com/WanX609/PhotoMind-Integrations) 安装对应插件后，直接说「用 PhotoMind 画一片日落时的杉林，保留图层」。插件优先找已装好的引擎。首次使用时如果找不到，它会请求下载独立引擎的许可。三款插件可以共用同一份引擎。无头画图不需要启动桌面，也可以[手动下载](CLI.md#选择启动方式)。在 Windows 实时观看时，仍需同一台电脑上的桌面版。
 
 **在窗口中委托**　在「设置 → Agent 连接」选择已登录且支持 App Server 的 Codex 和 CLI，输入画面要求、像素尺寸和作品名，确认任务及发送的预览后选择「开始创作」。使用的是该客户端的模型和额度。可以为已有工程附上缩略图或选区。选区预览只限制发送的图片范围，客户端依然可以读取和修改完整工作副本。需要保留的区域应明确写入要求，完成后核对差异。可续接会话，也可重新开一轮。
 
@@ -90,7 +92,7 @@ Windows 用 Ctrl+S 保存原工程。新建试稿用 Ctrl+Shift+S。停笔约 1.
 
 ## Mac 预览版
 
-[下载适合的架构](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0-mac.2)。要求 macOS 15 或更新。此版本仅本机签名，未经 Apple 公证，系统可能阻止打开。可查阅 [Apple 的说明](https://support.apple.com/102445)或[自行构建](../macos/README.md)。先在工程副本上试用。
+[下载适合的架构](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3)。要求 macOS 15 或更新。此版本仅本机签名，未经 Apple 公证，系统可能阻止打开。可查阅 [Apple 的说明](https://support.apple.com/102445)或[自行构建](../macos/README.md)。先在工程副本上试用。
 
 完整解压，将 `PhotoMind.app` 放入「应用程序」。在「系统设置 → 通用 → 语言与地区 → 应用程序」为 PhotoMind 选择简体中文、英语、日语或韩语，重新打开生效。四种语言均已内置。
 

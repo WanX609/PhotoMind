@@ -6,10 +6,10 @@
 
 | 想怎么用 | 下载 |
 |---|---|
-| Windows x64 | [安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind.Studio-win-Setup.exe) · [便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind.Studio-win-Portable.zip) · [校验](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0) |
-| macOS 15 及以上 | [Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0-mac.2/PhotoMind-macOS-arm64.zip) · [Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0-mac.2/PhotoMind-macOS-x86_64.zip) · [预览范围及安装限制](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0-mac.2) |
-| 无窗口创作 | [独立 Python 包与 CLI](docs/CLI.md) · [可直接运行的例子](docs/examples/) |
-| 离线阅读 | [中英文 Markdown 手册与命令行示例（ZIP）](https://github.com/WanX609/PhotoMind/releases/download/v0.18.0/PhotoMind-Manuals.zip) |
+| Windows x64 | [安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/PhotoMind.Studio-win-Setup.exe) · [便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/PhotoMind.Studio-win-Portable.zip) · [校验](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0) |
+| macOS 15 及以上 | [Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0-mac.3/PhotoMind-macOS-arm64.zip) · [Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0-mac.3/PhotoMind-macOS-x86_64.zip) · [预览范围及安装限制](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3) |
+| 无窗口创作 | [自带 Python 的 Headless 版](docs/CLI.md#选择启动方式) · [独立 Python 包与 CLI](docs/CLI.md) · [运行示例](docs/examples/) |
+| 离线阅读 | [中英文 Markdown 手册与命令行示例（ZIP）](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/PhotoMind-Manuals.zip) |
 
 **界面语言**　Windows 内置简体中文和英语。日语、韩语可在「插件」安装并启用 [PhotoMind Languages](https://github.com/WanX609/PhotoMind-Languages/releases/latest)。在「设置 → 外观 → 显示语言」选择后重新打开程序。Mac 预览版内置四种语言。[语言包开发与维护](docs/LOCALIZATION.md)
 

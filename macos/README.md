@@ -1,6 +1,6 @@
-# PhotoMind for macOS · Preview 2
+# PhotoMind for macOS · Preview 3
 
-[Download for Apple silicon or Intel](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0-mac.2) · [中文手册](../docs/MANUAL.md#mac-预览版) · [English manual](../docs/MANUAL.en.md#mac-preview)
+[Download for Apple silicon or Intel](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3) · [中文手册](../docs/MANUAL.md#mac-预览版) · [English manual](../docs/MANUAL.en.md#mac-preview)
 
 The native window is built with SwiftUI for macOS 15 and later. It opens a single project and talks to a persistent local instance of the drawing engine over standard input and output. The included CLI also works with the app closed. The two entry points share the document format. A concurrent change on disk blocks the stale save and offers a copy.
 
@@ -10,7 +10,7 @@ The app is ad hoc signed. It has no Developer ID signature or Apple notarization
 
 ## Build and test
 
-Use a clean checkout at the [preview tag](https://github.com/WanX609/PhotoMind/tree/v0.18.0-mac.2) on a Mac matching the target architecture. Install Xcode command line tools, Rust with Cargo and CPython 3.12. The build writes to the repository’s `dist` directory. Use a fresh checkout for each build.
+Use a clean checkout at the [preview tag](https://github.com/WanX609/PhotoMind/tree/v0.19.0-mac.3) on a Mac matching the target architecture. Install Xcode command line tools, Rust with Cargo and CPython 3.12. The build writes to the repository’s `dist` directory. Use a fresh checkout for each build.
 
 ```sh
 python3.12 -m venv .venv
@@ -18,9 +18,10 @@ source .venv/bin/activate
 export MACOSX_DEPLOYMENT_TARGET=15.0 IMPASTO_LIVE=0
 python -m pip install maturin==1.10.2 pyinstaller==6.17.0 numpy==2.3.5 Pillow==12.0.0
 cargo fetch --locked
+python scripts/native_notices.py python/impasto/_licenses
 maturin build --locked --release -i python -o dist/wheels
 python -m pip install --no-deps dist/wheels/*.whl
-python macos/package.py 0.18.0
+python macos/package.py
 folder="$(mktemp -d)"
 ditto -x -k dist/PhotoMind-macOS-*.zip "$folder/Test Folder"
 app="$folder/Test Folder/PhotoMind.app"

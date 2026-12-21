@@ -2,18 +2,21 @@
 
 [中文手册](MANUAL.md) · [English walkthrough](MANUAL.en.md#command-line) · [完整接口与 MCP](INTEGRATION.md) · [SDK](SDK.md)
 
-命令行和 Python 都能独立工作。外部 Agent 可直接用一条命令读取修订号、保留原稿试画、再决定是否采用。使用桌面版无需另行配置 Python。下面命令的 `photomind` 与 `impasto` 调用同一入口。桌面版 0.18.0 内置的引擎版本号是 0.9.0。独立包版本未变，仍可从之前的发行页下载。更改显示语言不改变命令、字段和磁盘路径。
+命令行和 Python 都能独立工作。外部 Agent 可直接用一条命令读取修订号、保留原稿试画、再决定是否采用。使用桌面版无需另行配置 Python。下面命令的 `photomind` 与 `impasto` 调用同一入口。桌面版 0.19.0 内置 Impasto 0.9.1。更改显示语言不改变命令、字段和磁盘路径。
 
 ## 选择启动方式
 
+**不装桌面也能画。** 使用 [Codex、Claude Code 或 DeepSeek Harness 插件](https://github.com/WanX609/PhotoMind-Integrations) 时，先查找已有引擎。首次安装需同意下载。手动下载可选 [Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-windows-x86_64.zip)、[Linux x64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-linux-x86_64.tar.gz)、[Mac Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-macos-arm64.tar.gz) 或 [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-macos-x86_64.tar.gz)。从[同一发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0)取得同名 `.sha256` 文件，核对后完整解压。工程保存在安装目录外。
+
 | 场景 | 做法 |
 |---|---|
+| Headless 独立引擎 | 在解压目录执行 `./impasto --help`，Windows 则执行 `.\runtime\python.exe -I -B -X utf8 -m impasto --help`。后文用 `photomind` 代表去掉 `--help` 后的命令。引擎自带 Python，导出视频另需 FFmpeg |
 | Windows 便携版 | 完整解压。在解压目录的 PowerShell 中运行 `.\current\runtime\python.exe -m impasto --help`。将后文的 `photomind` 换成这个命令的 `--help` 之前部分 |
 | Mac 预览版 | 将应用放到「应用程序」，运行 `/Applications/PhotoMind.app/Contents/Resources/bin/photomind --help`。脚本使用这个完整路径 |
 | Python 环境 | 在 CPython 3.10 及以上新建虚拟环境，选好下表对应的 wheel，执行 `python -m pip install ./下载的文件.whl`，在激活的环境里调用 `photomind` |
 | 源码或其他平台 | 需要 Rust 和 Python 开发环境。[从源码安装](START.md#安装和打开)。此方式也可安装可选的 MCP 依赖 |
 
-**Python 包**　[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/impasto_paint-0.9.0-cp310-abi3-win_amd64.whl) · [macOS 15+ Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0-mac.1/impasto_paint-0.9.0-cp310-abi3-macosx_15_0_arm64.whl) · [macOS 15+ Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0-mac.1/impasto_paint-0.9.0-cp310-abi3-macosx_15_0_x86_64.whl)。使用普通 CPython。pip 还会安装 NumPy 和 Pillow。已有环境可以先检查 `photomind --version`。
+**Python 包**　[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/impasto_paint-0.9.1-cp310-abi3-win_amd64.whl) · [macOS 15+ Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0-mac.3/impasto_paint-0.9.1-cp310-abi3-macosx_15_0_arm64.whl) · [macOS 15+ Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0-mac.3/impasto_paint-0.9.1-cp310-abi3-macosx_15_0_x86_64.whl)。使用普通 CPython。pip 还会安装 NumPy 和 Pillow。已有环境可以先检查 `photomind --version`。
 
 ## 用两笔走完一轮
 
@@ -45,7 +48,7 @@ photomind export study.photomind study.png
 
 ## 接力时先看简报
 
-当前源码支持 `photomind info study.photomind --brief`。已发布的 0.18.0 继续用 `photomind info study.photomind`。可用 `photomind info --help` 确认。
+桌面版 0.19.0、Headless 和 Impasto 0.9.1 支持 `photomind info study.photomind --brief`。桌面版 0.18.0 继续用 `photomind info study.photomind`。可用 `photomind info --help` 确认。
 
 简报返回当前修订号、尺寸、印刷分辨率、活动图层、标签名和从底到顶的图层。普通图层只列 ID 和名称。分组、父级、隐藏、锁定、蒙版、剪贴及混合等非默认设置会保留。已从 `apply` 拿到修订号时可直接复用，避免为了取同一个编号重复查询。
 
