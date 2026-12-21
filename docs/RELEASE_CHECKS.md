@@ -1,5 +1,30 @@
 # PhotoMind 发行文件核验
 
+## 桌面版 0.19.0 · 2026-12-21 UTC
+
+[Windows 与独立引擎](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0) · [Mac 预览版 3](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3) · [接入插件 0.2.1](https://github.com/WanX609/PhotoMind-Integrations/releases/tag/plugins-0.2.1) · [公开下载复测](https://github.com/WanX609/PhotoMind/actions/runs/50760872244)
+
+两个主程序标签都对应 [c937dac](https://github.com/WanX609/PhotoMind/commit/c937dac4c3edc12405b1ce6ea897c86da686de94)。公开后重新下载正式版的 17 个和 Mac 预览版的 5 个附件，逐一比对大小及 SHA-256，均与发布前一致。独立用户环境另测了插件的 6 个附件。三个插件共 31 个包内文件与对应源码一致。
+
+| 场景 | 验证结果 |
+|---|---|
+| Windows 旧版升级 | 将 0.18.0 便携包分别解压到两个临时目录，用旧版自带的更新接口从本地目录和 GitHub 正式源升级。手动模式不主动检查，提醒模式只检查，选择自动下载后能准备更新。另用 0.16.3 从本地目录跨版更新，原先开启的自动检查迁移为提醒模式。三次都在退出后应用更新，重新启动核对核心文件、更新偏好和 26 层示例原稿。未覆盖每一种旧安装或代理网络。 |
+| Windows 安装与编辑 | 全新 Windows 托管环境实际安装下载的安装包，另测便携包及 Python wheel。隔离 Windows 桌面使用正式便携包检查画布、快捷键、回放、标签页、插件更新与回退、恢复、导出及人机交接。另启动 13 次检查中英日韩切换及语言包升级、停用、修复和恢复。 |
+| 最大化与还原 | 在上述隔离桌面单次测试中，工程目录和画布各切换 24 次，合计 48 次的响应中位数为 11.2 ms，最高 26.5 ms。另在三幅原稿回放中切换 18 次，最高 27.2 ms，进度持续向前。计时到尺寸变化后的首个动画帧回调，未测屏幕实际显示时刻。不能据此排除其他环境的偶发卡顿。 |
+| 笔刷与撤销 | 以《雾里的晚祷》《苔痕之间》《春日湖畔》为序，手动编辑测试在另一个画布落笔再切回，恢复后撤销分别用时 20.6、28.0、44.2 ms。首次使用湿油画笔分别用时 20.5、166.8、749.3 ms。大工程首次落笔仍有明显等待。 |
+| 无头与接入插件 | [四平台原生构建](https://github.com/WanX609/PhotoMind/actions/runs/50757283376)均通过解压、建稿、落笔、图层简报及导出。Windows 以默认设置和关闭观看两种方式分别读写三份原稿副本，逐像素比对一致。另验 MP4 倍速导出。三个接入插件的脚本在 Windows 共用同一份引擎，通过试画、冲突拒绝、PNG、分层 PSD 和 MP4 导出。[Linux 发行任务](https://github.com/WanX609/PhotoMind-Integrations/actions/runs/50761555610)另验实际下载和首画。没有测模型能否主动选中技能。 |
+| macOS 15+ | [Apple 芯片与 Intel 原生构建](https://github.com/WanX609/PhotoMind/actions/runs/50757276050)检查启动、工程读写、撤销重做、冲突保护、导出及 CLI。公开包复测另检查签名完整性、四种语言资源、CLI 和独立 Python wheel。仅临时签名，未经 Apple 公证。Windows 发行包也没有代码签名。 |
+
+### 公开原稿渲染对照
+
+使用[校验清单](../scripts/published.json)下载 [0.17.0 的三份可编辑原稿](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0)，用 0.19.0 的发行引擎重绘并与公开 PNG 逐像素比较。下表为存在差异的像素数。Mac 最大单通道差异为 1 级，输出与[已有的分架构指纹](../scripts/preview-render-hashes.json)完全相符，未调整容差。
+
+| 原稿 | 图层 / 修订 | Windows x64 | Mac Apple 芯片 | Mac Intel |
+|---|---:|---:|---:|---:|
+| 雾里的晚祷 | 26 / 27 | 0 | 0 | 0 |
+| 苔痕之间 | 15 / 9 | 0 | 2 | 3 |
+| 春日湖畔 | 20 / 20 | 0 | 10 | 8 |
+
 ## 桌面版 0.18.0 · 2026-12-20 UTC
 
 [Windows x64](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0) · [macOS Preview 2](https://github.com/WanX609/PhotoMind/releases/tag/v0.18.0-mac.2) · [日语与韩语语言包](https://github.com/WanX609/PhotoMind-Languages/releases/tag/v1.0.1) · [此次三平台公开下载复测](https://github.com/WanX609/PhotoMind/actions/runs/50686830020)
