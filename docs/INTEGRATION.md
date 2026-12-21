@@ -30,6 +30,8 @@ Windows 上，用户要观看时，可用可信的桌面程序路径一次完成
 
 Windows 上，CLI 和 Python 省略保存路径时使用 PhotoMind「设置 → 保存与导出」里的位置。创建后沿用返回的 `project` 路径，改动设置不会搬迁已有工程。显式路径优先。MCP 和指定根目录的 `Workspace` 始终在各自工作区内建稿、导出。
 
+想把一种画法交给画师或另一个 Agent，用 `photomind reference authoring` 查创作示例，`photomind reference tool:名字` 查参数和带修订号的调用。MCP 使用同名主题。默认只看当前工作区里的文件，Windows 的个人工具可在[工具库](MANUAL.md#分享画笔)中明确交给工程的 Agent。外部会话可以带走一份独立的 JSON 或[纯数据包](KIT.md#跨工作区分享工具)。
+
 MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作，create 建稿，info 取版本，preview 看图，find 定位，apply 修改，navigate 撤销恢复，export 导出。无 topics 时只给名称索引，传 full=true 可取原有详细参考。原来直接调用专用工具的客户端可在启动参数加 `--full` 恢复全部 23 项。CLI、Python 方法不受此开关影响。[专用工具记录](TOOLS.md)
 
 从桌面版 0.19.0 或 Impasto 0.9.1 起，接手工程时可以调用 `info(project="study.photomind", brief=True)`，只看修订号和[图层简报](CLI.md#接力时先看简报)。简报和完整查询使用同一个工具。已打开的 Python 画布用 `c.summary(brief=True)`。桌面版 0.18.0 省略 `brief`。

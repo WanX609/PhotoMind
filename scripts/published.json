@@ -1,11 +1,11 @@
 {
   "PhotoMind.Studio-win-Setup.exe": [
-    "v0.19.0",
-    "decf094804705749965e66712e8e7894ec907c480cdf0e619a8ab0e1db0fb76c"
+    "v0.20.0",
+    "e95057e00dbd4fc5a6d777aeb2b9c919f465070f989129e806d6b216c5f5d5fc"
   ],
   "PhotoMind.Studio-win-Portable.zip": [
-    "v0.19.0",
-    "4f73dd0129662fdb0fcee45332ee8fb6561ed7e44d3b4eb372295b36158b1246"
+    "v0.20.0",
+    "d3231da96ebc9da07c246bcf77165d44baa1d24c7c2cccda152e1f56c9cca76b"
   ],
   "dusk-bend.photomind": [
     "v0.17.0",
@@ -19,28 +19,32 @@
     "v0.17.0",
     "e479ccfdda0131b10eab6c55cc07e6c965a5b707779119a9e5f6eec8f58a7d74"
   ],
-  "impasto_paint-0.9.1-cp310-abi3-win_amd64.whl": [
-    "v0.19.0",
-    "a6aba422d2890229331f5df8a2410c10d68142f0a74d5c4d843aa51bf0f820c4"
+  "impasto_paint-0.9.2-cp310-abi3-win_amd64.whl": [
+    "v0.20.0",
+    "ace22b9bf610631656dbf2fcb191a636a190923d00b0c0ec32bca29f0feaf373"
   ],
   "PhotoMind-macOS-arm64.zip": [
-    "v0.19.0-mac.3",
-    "be9c23d316ccb854af502c790ffe5af3cd344c072fa72eda5b82089cee289b57"
+    "v0.20.0-mac.4",
+    "e6115da84c6c12d6981b29087e9bc36e29e83535ca5192e60614a13e71ca9b32"
   ],
-  "impasto_paint-0.9.1-cp310-abi3-macosx_15_0_arm64.whl": [
-    "v0.19.0-mac.3",
-    "ecf198eadd4ae6501afebce51714462889a8944fcec5af035a98ce1afc7cfd2b"
+  "impasto_paint-0.9.2-cp310-abi3-macosx_15_0_arm64.whl": [
+    "v0.20.0-mac.4",
+    "15a38e90ad7fd5cbc6f9135d095f6ad8cd3a8a661d73e6437855ea293dbb2d57"
   ],
   "PhotoMind-macOS-x86_64.zip": [
-    "v0.19.0-mac.3",
-    "457d7a9d335d6acab8ac746b7dac3bcc80b060f793465fd29fb619850c248e3e"
+    "v0.20.0-mac.4",
+    "ad76c003067ac1703941a9c46caf4ae9d92850a51345280f613f3e694935cc21"
   ],
-  "impasto_paint-0.9.1-cp310-abi3-macosx_15_0_x86_64.whl": [
-    "v0.19.0-mac.3",
-    "17f68e27624613cb81ce801cc009545d9e5018d61aafefccfdd266946b8910e6"
+  "impasto_paint-0.9.2-cp310-abi3-macosx_15_0_x86_64.whl": [
+    "v0.20.0-mac.4",
+    "4cf15eacbe024e8989035c7c9cb7f5fff8849cae794c48c26e7ddf7cc57e5221"
   ],
   "photomind.languages.pmpack": [
     "v1.0.1",
     "db0f70272196b1728cdbe02a770a5ab6e240b535f6c16949447ac5b9b0c0b9a6"
+  ],
+  "artist.tide.pmpack": [
+    "v0.20.0",
+    "d05bdf5c6b143cff7f25ba6c967027a87691c4789781aea9fe5ec1707cf94df8"
   ]
 }

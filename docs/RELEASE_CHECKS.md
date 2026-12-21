@@ -1,5 +1,39 @@
 # PhotoMind 发行文件核验
 
+## 桌面版 0.20.0 · Impasto 0.9.2
+
+[Windows 与独立引擎](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0) · [Mac 预览版 4](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4) · [发布源码](https://github.com/WanX609/PhotoMind/commit/f00b63ebadd7c69810c4a40b266d4d71d4724e5c) · [四平台无头测试](https://github.com/WanX609/PhotoMind/actions/runs/50852387206)
+
+正式版 19 份附件，Mac 预览版 5 份。标签均指向 `f00b63e`，逐项核对过 GitHub 记录的文件大小及 SHA-256。可选的[水光画笔](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/artist.tide.pmpack)由正式版 CLI 根据手册示例生成，1,146 字节。没有打进程序。两种架构的 [Mac 构建与自测](https://github.com/WanX609/PhotoMind/actions/runs/50852319736)均通过。
+
+| 发布前检查 | 范围与结果 |
+|---|---|
+| 同一支画笔 | 从[水光画笔](examples/tidelight.json)创建工具、打包、查看参数，再组合成独立工具。第二个工作区只带组合结果，拒绝越界输入后仍能落笔并撤销回原修订。用 `python check_cli.py --tools photomind` 可在解压的手册目录复测。 |
+| Agent 与桌面 | Windows 便携版隐藏窗口实测工具库、试画、菜单、切换工程、手动编辑、撤销和交接。使用本地测试响应驱动 Agent 交接，不评价模型能力。另测实时绘画、人机协作插件、视频导出与崩溃恢复。 |
+| 轻量化 | 101 个数据包的测试目录，基础查询无需读包。一次请求内重复 20 次调用同一工具只读取一次。MCP 仍提供 8 个入口。 |
+| Windows 差分 | 在隔离目录用 0.19.0 的更新接口检查本地源。手动模式未主动检查，仅提醒时未下载，允许下载后可应用差分。更新后的 2,502 个应用文件与新便携版逐一比对一致，测试原稿及偏好保留。 |
+| 限制 | Windows 程序无 Authenticode 签名。Mac 为本机签名预览版，未经 Apple 公证。Windows 最大化和还原仍偶有较长停顿，见下表。 |
+
+**跨版本与跨进程。** 用 0.19.0 保存「鎏金勾线」工具并打包。同一修订号在两版中分别调用独立文件和包内工具，四份 PNG 完全一致，原文件未改写。另用 0.20.0 便携版运行默认 MCP 标准输入输出服务，创建、打包并组合水光画笔。仅把组合结果交给新目录的 CLI，两个进程生成的 PNG 完全一致。Windows 隔离配置下也验证了该数据包的安装、启用、停用与移除。
+
+**无头开销。** 在同一台 Windows 机器上用两版便携包内的 `python.exe -I -B -X utf8`。关闭实时观看，固定 OpenBLAS 1 线程、Rayon 8 线程。各预热一次，随后按旧、新、新、旧顺序重复五轮，每版各 10 个独立进程。时间从创建进程前到 `from impasto import Canvas` 完成并输出第一行。再建 360 × 240 画布，填色、新增图层、画一笔并合成。内存为两个时点的进程树 USS 中位数，不代表峰值或桌面整体内存。
+
+| 版本 | 导入完成（毫秒） | 导入完成（MiB） | 合成完成（MiB） | 默认简报（UTF-8 字节） |
+|---|---:|---:|---:|---:|
+| 0.19.0 | 179.25 | 19.40 | 22.75 | 918 |
+| 0.20.0 | 178.73 | 19.44 | 22.79 | 993 |
+
+两版输出像素一致。普通绘制没有载入数据包、参数约束、工具组合或 MCP 模块。`compact_reference()` 的紧凑 JSON 额外包含 29 字节的工具查询主题和 46 字节的分层交换、配色主题，未附工具详情。字节数不等同于模型 token 数。样本差距不足以说明哪版更快。
+
+**窗口操作。** 在同一台 Windows 测试机上交替运行旧版、新版、新版、旧版。每轮测工程目录和画布各 32 次原生切换，另测 24 次标题栏按钮操作。计时到页面收到尺寸变化后的帧回调，不能代表显示器呈现时间。按 `desktop/check_runtime.py --resize --transitions 32` 采样，未打开工具库。
+
+| 便携版 | 次数 | 中位数（毫秒） | P95（毫秒） | 最慢（毫秒） | 至少 300 毫秒 |
+|---|---:|---:|---:|---:|---:|
+| 0.19.0 | 176 | 19.85 | 362.2 | 479.4 | 13 |
+| 0.20.0 | 176 | 20.35 | 361.3 | 497.7 | 13 |
+
+26 个慢样本中，首次计算客户区结束到下一条窗口消息的间隔都超过 300 毫秒。样本量不足以断言两版性能相同或确定系统等待的具体原因。[计时口径与历史样本](WINDOW_PERFORMANCE.md)
+
 ## 桌面版 0.19.0 · 2026-12-21 UTC
 
 [Windows 与独立引擎](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0) · [Mac 预览版 3](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3) · [接入插件 0.2.1](https://github.com/WanX609/PhotoMind-Integrations/releases/tag/plugins-0.2.1) · [公开下载复测](https://github.com/WanX609/PhotoMind/actions/runs/50760872244)

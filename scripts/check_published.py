@@ -36,6 +36,11 @@ def run(*args):
     subprocess.run(args, timeout=240, check=True)
 
 
+def verify_cli(*cli):
+    for options in ((), ("--tools",)):
+        run(sys.executable, "-I", CHECK, *options, *cli)
+
+
 def check():
     if (
         os.environ.get("GITHUB_ACTIONS") != "true"
@@ -63,7 +68,7 @@ def check():
         setup = get("PhotoMind.Studio-win-Setup.exe")
         install = root / "Installed"
         run(setup, "--silent", "--installto", install)
-        run(sys.executable, "-I", CHECK, install / "current/runtime/python.exe", "-m", "impasto")
+        verify_cli(install / "current/runtime/python.exe", "-m", "impasto")
         with zipfile.ZipFile(get("PhotoMind.Studio-win-Portable.zip")) as z:
             if any(name.lower().endswith(".pmpack") for name in z.namelist()):
                 raise ValueError("Windows portable archive bundles optional plugins")
@@ -86,10 +91,16 @@ def check():
         wheel_tag = f"macosx_15_0_{arch}"
     else:
         raise RuntimeError("No desktop archive for this runner")
-    run(sys.executable, "-I", CHECK, *cli)
+    verify_cli(*cli)
+    sample = get("artist.tide.pmpack")
+    topic = f"tool:tide:{sample.name}"
+    card = json.loads(subprocess.check_output([*cli, "reference", topic], timeout=90))[topic]
+    expected_tool = json.loads((CHECK.parent / "tidelight.json").read_bytes())
+    if card["controls"] != expected_tool["controls"] or card["use"]["pack"] != sample.name:
+        raise ValueError("Published brush controls or pack binding changed")
     wheel = get(next(name for name in ASSETS if name.endswith(wheel_tag + ".whl")))
     run(sys.executable, "-m", "pip", "install", wheel)
-    run(sys.executable, "-I", CHECK, "photomind")
+    verify_cli("photomind")
     import numpy as np
     from PIL import Image
 

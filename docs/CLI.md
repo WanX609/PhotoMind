@@ -2,11 +2,11 @@
 
 [中文手册](MANUAL.md) · [English walkthrough](MANUAL.en.md#command-line) · [完整接口与 MCP](INTEGRATION.md) · [SDK](SDK.md)
 
-命令行和 Python 都能独立工作。外部 Agent 可直接用一条命令读取修订号、保留原稿试画、再决定是否采用。使用桌面版无需另行配置 Python。下面命令的 `photomind` 与 `impasto` 调用同一入口。桌面版 0.19.0 内置 Impasto 0.9.1。更改显示语言不改变命令、字段和磁盘路径。
+命令行和 Python 都能独立工作。外部 Agent 可直接用一条命令读取修订号、保留原稿试画、再决定是否采用。使用桌面版无需另行配置 Python。下面命令的 `photomind` 与 `impasto` 调用同一入口。桌面版 0.20.0 内置 Impasto 0.9.2。更改显示语言不改变命令、字段和磁盘路径。
 
 ## 选择启动方式
 
-**不装桌面也能画。** 使用 [Codex、Claude Code 或 DeepSeek Harness 插件](https://github.com/WanX609/PhotoMind-Integrations) 时，先查找已有引擎。首次安装需同意下载。手动下载可选 [Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-windows-x86_64.zip)、[Linux x64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-linux-x86_64.tar.gz)、[Mac Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-macos-arm64.tar.gz) 或 [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-macos-x86_64.tar.gz)。从[同一发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0)取得同名 `.sha256` 文件，核对后完整解压。工程保存在安装目录外。
+**不装桌面也能画。** 使用 [Codex、Claude Code 或 DeepSeek Harness 插件](https://github.com/WanX609/PhotoMind-Integrations) 时，先查找已有引擎。首次安装需同意下载。手动下载可选 [Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-windows-x86_64.zip)、[Linux x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-linux-x86_64.tar.gz)、[Mac Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-macos-arm64.tar.gz) 或 [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-macos-x86_64.tar.gz)。从[同一发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0)取得同名 `.sha256` 文件，核对后完整解压。工程保存在安装目录外。
 
 | 场景 | 做法 |
 |---|---|
@@ -16,7 +16,7 @@
 | Python 环境 | 在 CPython 3.10 及以上新建虚拟环境，选好下表对应的 wheel，执行 `python -m pip install ./下载的文件.whl`，在激活的环境里调用 `photomind` |
 | 源码或其他平台 | 需要 Rust 和 Python 开发环境。[从源码安装](START.md#安装和打开)。此方式也可安装可选的 MCP 依赖 |
 
-**Python 包**　[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/impasto_paint-0.9.1-cp310-abi3-win_amd64.whl) · [macOS 15+ Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0-mac.3/impasto_paint-0.9.1-cp310-abi3-macosx_15_0_arm64.whl) · [macOS 15+ Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0-mac.3/impasto_paint-0.9.1-cp310-abi3-macosx_15_0_x86_64.whl)。使用普通 CPython。pip 还会安装 NumPy 和 Pillow。已有环境可以先检查 `photomind --version`。
+**Python 包**　[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/impasto_paint-0.9.2-cp310-abi3-win_amd64.whl) · [macOS 15+ Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0-mac.4/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_arm64.whl) · [macOS 15+ Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0-mac.4/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_x86_64.whl)。使用普通 CPython。pip 还会安装 NumPy 和 Pillow。已有环境可以先检查 `photomind --version`。
 
 ## 用两笔走完一轮
 
@@ -47,11 +47,27 @@ photomind export study.photomind study.png
 
 ## 接力时先看简报
 
-桌面版 0.19.0、Headless 和 Impasto 0.9.1 支持 `photomind info study.photomind --brief`。桌面版 0.18.0 继续用 `photomind info study.photomind`。可用 `photomind info --help` 确认。
+从桌面版 0.19.0、Impasto 0.9.1 起，桌面包和 Headless 均支持 `photomind info study.photomind --brief`。桌面版 0.18.0 继续用 `photomind info study.photomind`。可用 `photomind info --help` 确认。
 
 简报返回当前修订号、尺寸、印刷分辨率、活动图层、标签名和从底到顶的图层。普通图层只列 ID 和名称。分组、父级、隐藏、锁定、蒙版、剪贴及混合等非默认设置会保留。已从 `apply` 拿到修订号时可直接复用，避免为了取同一个编号重复查询。
 
 查笔触数量时去掉 `--brief`。需要标签成员时加 `--tags`。请求 `--recent` 或 `--brushes` 时会读完整工程。简报仅检查读到的目录数据，写入前仍会校验工程和 `--base`。
+
+## 创建与复用工具
+
+在单独的工作区放入[水光画笔](examples/tidelight.json)。第一条命令给 Agent 查看如何编写自己的画法。接下来的命令保存、查询、打包并从包里读取接口。
+
+```sh
+photomind reference authoring
+photomind technique tide --input tidelight.json
+photomind reference tool:tide
+photomind technique tide --pack artist.tide.pmpack
+photomind reference tool:tide:artist.tide.pmpack
+```
+
+把返回的 `use` 放入绘画动作列表即可调用。要看动作源码用 `photomind reference technique:tide`。工作区没有变化时，可以直接复用带修订号的调用。另见[交给画师](MANUAL.md#分享画笔)和[组合成独立画笔](KIT.md#组合后独立使用)。
+
+安装好 `photomind` 后可在离线手册解压目录运行 `python check_cli.py --tools photomind`。脚本用临时工作区验证跨目录复用、参数边界和撤销。
 
 ## 常用命令索引
 
@@ -64,7 +80,7 @@ photomind export study.photomind study.png
 | 查影响 | `find`、`probe`、`diff`、`preview-selection` | 空间相交只说明候选笔迹。用移除某笔后的差异判断可见影响 |
 | 比较方案 | `try-brushes`、`preview-edit`、`stage-edit`、`accept` | 临时预览与可跨进程保留的候选都可用，采用时核对版本 |
 | 参考配色 | `apply`、`preview-edit` | 允许从参考图取色时，在同一次绘制中用 [`reference_palette`](COLOR_MATCH.md#guide-new-paint) 微调新颜料。默认使用指定颜色 |
-| 接收改稿 | `import-layers`、`stage-edit` | 源码版可打开或接回 [PSD、ORA](LAYERED_EDITING.md)，也可以用已有预览和候选流程[参考图校色](COLOR_MATCH.md#adjust-a-finished-painting) |
+| 接收改稿 | `import-layers`、`stage-edit` | 打开或接回 [PSD、ORA](LAYERED_EDITING.md)，也可以用已有预览和候选流程[参考图校色](COLOR_MATCH.md#adjust-a-finished-painting) |
 | 写入 | `apply`、`name-version`、`undo`、`redo`、`restore` | 一组相关动作一次提交。撤销与重做也要传入当时版本的 `--base` |
 | 交付 | `preflight`、`export` | [分层 PSD、ORA、色彩兼容与视频](EXPORT.md)。`--bundle` 打包交付。视频需要 FFmpeg |
 | 观看或接入客户端 | `view`、`mcp` | `view` 只读查看已保存修改。安装 MCP 可选依赖后用 `photomind mcp --root 工作区`。客户端只授权专用工作区 |

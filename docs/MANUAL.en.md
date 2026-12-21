@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [中文手册](MANUAL.md) · [Command examples](examples/) · [Research](../research/ROADMAP.md)
 
-For Windows 0.19.0, Mac Preview 3 and the Impasto 0.9.1 engine. Windows controls are shown in English.
+For Windows 0.20.0, Mac Preview 4 and the Impasto 0.9.2 engine. Windows controls are shown in English.
 
 ## Try a painting
 
@@ -14,20 +14,35 @@ Try [Among Mossy Ruins](https://github.com/WanX609/PhotoMind/releases/download/v
 
 ## Installation and updates
 
-- **Windows x64**　Download the [installer or portable ZIP](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0). The installer is per user. For the ZIP, extract the entire folder to a writable location and launch the outer `PhotoMind.exe`. Keep `current` and `packages` in place. The app bundles .NET and Python, requires Edge WebView2 and has no Authenticode signature.
+- **Windows x64**　Download the [installer or portable ZIP](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0). The installer is per user. For the ZIP, extract the entire folder to a writable location and launch the outer `PhotoMind.exe`. Keep `current` and `packages` in place. The app bundles .NET and Python, requires Edge WebView2 and has no Authenticode signature.
 - **Verify**　On Windows run `Get-FileHash .\dusk-bend.photomind`. On Mac run `shasum -a 256 filename`. Check SHA-256 against the release, or check the original projects against the checksums on [0.17.0](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0).
 - **Updates**　In **Settings → Software updates**, choose notifications, automatic downloads or manual checks. Save, finish jobs and close live views before restarting. To change a local feed, switch back to GitHub or select a folder with `releases.win.json` and its matching full `.nupkg`. You can also extract a new portable ZIP in a separate folder. Update plugins and Python wheels separately.
 - **Remove**　Back up projects, recovery files and tools elsewhere. Exit the app and use Windows Installed Apps or remove just the extracted portable folder.
 
 ### Windows plugins
 
-Press Ctrl+Shift+X. Check the source, version and permissions before installing and enabling a plugin. The **development build** offers **Check all for updates** when two or more plugins are installed. Review each result separately. An unavailable source does not block the others. If an update needs more permissions, enable it again after review. You can roll back one version.
+Press Ctrl+Shift+X. Check the source, version and permissions before installing and enabling a plugin. With two or more plugins installed, select **Check all for updates**. Review each result separately. An unavailable source does not block the others. If an update needs more permissions, enable it again after review. You can roll back one version.
 
 If a view fails or times out, choose **Retry** and reopen the relevant page. For damaged files, check for updates and select **Repair plugin**. If the contents of the same version changed, obtain the original package or a newer version from its author. Removing a plugin leaves artwork and separately saved tools intact.
 
+## Share a brush
+
+Try [tidelight.json](examples/tidelight.json), a brush that lays down blue-green paint and catches light along the crest. In an empty folder with that file, use the [command line](#command-line) to register it and inspect what it accepts.
+
+```sh
+photomind technique tide --input tidelight.json
+photomind reference tool:tide
+```
+
+1. On Windows, open a project saved in that folder. In **Tool library**, select `tide`. Change the glint color or the width (6–120 px), try it on a draft, then apply the result or discard it. **Use as brush** follows your own path on the selected layer.
+2. **View call parameters** gives you a short call for an agent that already has the tool. **Hand off to Agent** then **Save tool** gives this project's agent a copy with your chosen settings. Check the destination and name before saving.
+3. For another workspace, run `photomind technique tide --pack artist.tide.pmpack`. Copy the pack there and inspect it with `photomind reference tool:tide:artist.tide.pmpack`. On Windows, look under **Tool library → Plugins**. These data packs contain drawing instructions and parameter definitions. No scripts run when a brush loads.
+
+An agent can use `photomind reference authoring` to design a tool. To combine brushes, save their versioned `use` calls in a new technique. The result includes the drawing steps it needs. Changes to the original brushes cannot alter it. If a direct call reports a changed revision, inspect the tool again before using it.
+
 ## Mac preview
 
-Choose [Apple silicon or Intel](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3) for macOS 15 or newer. These builds are ad hoc signed, without a Developer ID signature or Apple notarization. Gatekeeper may block them. Read [Apple’s guidance](https://support.apple.com/102445), check the release hashes or [build from a reviewed checkout](../macos/README.md).
+Choose [Apple silicon or Intel](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4) for macOS 15 or newer. These builds are ad hoc signed, without a Developer ID signature or Apple notarization. Gatekeeper may block them. Read [Apple’s guidance](https://support.apple.com/102445), check the release hashes or [build from a reviewed checkout](../macos/README.md).
 
 Unzip the app into Applications. Set English, Simplified Chinese, Japanese or Korean under **System Settings → General → Language & Region → Applications**. Reopen the app. Use **New Canvas** to set dimensions and a save location, or ⌘O to open an existing project. Pick a brush, color and size in the right sidebar. Select or add a layer, paint and toggle visibility. Each committed gesture saves to the open project. Use ⌘Z to undo and ⇧⌘Z to redo. Choose **Save a Copy** to keep a separate version, especially if another process has updated the source. Export PNG, JPEG, PSD or ORA. The standalone CLI works with the window closed.
 
@@ -88,13 +103,13 @@ From **Open saved version** open replay. **Recorded timing** keeps pauses and ba
 
 ## Command line
 
-**Run without a desktop or system Python.** The [Codex, Claude Code and DeepSeek Harness plugins](https://github.com/WanX609/PhotoMind-Integrations) look for a compatible engine before asking for permission to install a shared copy. For a manual setup, download [Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-windows-x86_64.zip), [Linux x64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-linux-x86_64.tar.gz), [Mac arm64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-macos-arm64.tar.gz) or [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/photomind-macos-x86_64.tar.gz). Check the matching SHA-256 file on the [release page](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0). Extract the whole archive. Use `./impasto` on macOS and Linux or `.\runtime\python.exe -I -B -X utf8 -m impasto` on Windows in place of `photomind`. Keep artwork outside this folder. Video export requires FFmpeg.
+**Run without a desktop or system Python.** The [Codex, Claude Code and DeepSeek Harness plugins](https://github.com/WanX609/PhotoMind-Integrations) look for a compatible engine before asking for permission to install a shared copy. For a manual setup, download [Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-windows-x86_64.zip), [Linux x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-linux-x86_64.tar.gz), [Mac arm64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-macos-arm64.tar.gz) or [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-macos-x86_64.tar.gz). Check the matching SHA-256 file on the [release page](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0). Extract the whole archive. Use `./impasto` on macOS and Linux or `.\runtime\python.exe -I -B -X utf8 -m impasto` on Windows in place of `photomind`. Keep artwork outside this folder. Video export requires FFmpeg.
 
 To pick up a large project, run `photomind info work.photomind --brief` to get the current revision and layer outline. Use `info` on its own to inspect more detail.
 
 The Windows edition includes `.\current\runtime\python.exe -m impasto` in the portable folder. On Mac, use `/Applications/PhotoMind.app/Contents/Resources/bin/photomind`. You can substitute either for `photomind` below. For a standalone interpreter, use a fresh Python 3.10+ virtual environment and download the wheel matching your platform.
 
-[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/impasto_paint-0.9.1-cp310-abi3-win_amd64.whl) · [Mac arm64](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0-mac.3/impasto_paint-0.9.1-cp310-abi3-macosx_15_0_arm64.whl) · [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0-mac.3/impasto_paint-0.9.1-cp310-abi3-macosx_15_0_x86_64.whl)
+[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/impasto_paint-0.9.2-cp310-abi3-win_amd64.whl) · [Mac arm64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0-mac.4/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_arm64.whl) · [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0-mac.4/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_x86_64.whl)
 
 Run `python -m pip install ./filename.whl` with the real filename. This installs NumPy, Pillow and both `photomind` and `impasto` commands. For source builds use Rust, Python and `python -m pip install .` from the repository root. To include MCP use `python -m pip install ".[mcp]"` and set the client's command to `photomind mcp --root /path/to/workspace`. Grant access only to the intended workspace.
 
@@ -135,7 +150,7 @@ To watch from the first mark on Windows, run `photomind new "Rain" 1800 2400 --w
 
 ## Receive changes from another editor
 
-Available in source builds. Older downloads may only support export.
+Windows 0.20.0 and Mac Preview 4 can open PSD and ORA files. Older downloads may only support export.
 
 **Starting with an artist's file** · Open an RGB 8/16-bit PSD or ORA directly and save a new `.photomind` project. The layers are editable. A PSD or ORA has no PhotoMind stroke history.
 
@@ -149,10 +164,10 @@ Text and smart objects use rendered pixels. For unsupported adjustments or effec
 
 ## Match paint colors to a reference
 
-**While painting** in a source build, you can ask an agent to use a photo's palette for new paint, such as distant hills, while keeping your foreground untouched. The [`reference_palette` option](COLOR_MATCH.md#guide-new-paint) works within the same edit in Python, CLI and MCP. The reference can have a different composition. Normal undo, save and replay still work. Leave it off for exact swatches, deliberate shifts or visual-only references. Use it only when sampling is allowed.
+**While painting**, you can ask an agent to use a photo's palette for new paint, such as distant hills, while keeping your foreground untouched. The [`reference_palette` option](COLOR_MATCH.md#guide-new-paint) works within the same edit in Python, CLI and MCP. The reference can have a different composition. Normal undo, save and replay still work. Leave it off for exact swatches, deliberate shifts or visual-only references. Use it only when sampling is allowed.
 
 **After painting**, use the following option if the work has a color cast and the reference has the same framing.
 
-In a source build, open a native painting and choose **Match colors to a reference…** in the Windows application menu or the Mac toolbar. Pick a photo or color proof with the same framing. Check the preview, especially skin tones and intentional shadows. Windows lets you drag the divider. **Apply changes** keeps the edit as a single undoable revision. Save the project on Windows. Mac saves on acceptance.
+Open a native painting and choose **Match colors to a reference…** in the Windows application menu or the Mac toolbar. Pick a photo or color proof with the same framing. Check the preview, especially skin tones and intentional shadows. Windows lets you drag the divider. **Apply changes** keeps the edit as a single undoable revision. Save the project on Windows. Mac saves on acceptance.
 
 PhotoMind recolors editable paint and leaves imported pixels and locked layers alone. Lock any layer you want to protect. If you only have a PSD, add native paint first. A lower error score means colors are closer on average. Keep the version that suits the painting. [What changes and how to measure it](COLOR_MATCH.md)

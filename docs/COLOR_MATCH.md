@@ -2,7 +2,7 @@
 
 [中文操作](MANUAL.md#参考图校色) · [English walkthrough](MANUAL.en.md#match-paint-colors-to-a-reference) · [Palette measurements](reference-palette.json) · [Finishing measurements](color-match.json)
 
-Available in source builds. The Windows 0.19.0 and Mac Preview 3 downloads predate this tool.
+Available in Windows 0.20.0, Mac Preview 4 and Impasto 0.9.2 or later.
 
 By default PhotoMind uses the pigments you specify. It never runs a finishing pass automatically. For a visual-only study, exact color codes or deliberate changes to the light, keep that default. If only an export looks different, [check the file's profile and compositing first](LAYERED_EDITING.md#format-boundaries).
 

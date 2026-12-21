@@ -2,7 +2,7 @@
 
 [首页](../README_zh.md) · [English manual](MANUAL.en.md) · [命令行](CLI.md) · [全部桌面操作](../desktop/README.md) · [SDK](SDK.md)
 
-适用于 Windows 0.19.0、[Mac 预览版 3](#mac-预览版) 和 Impasto 引擎 0.9.1。
+适用于 Windows 0.20.0、[Mac 预览版 4](#mac-预览版) 和 Impasto 引擎 0.9.2。
 
 ## 从一幅现成的画开始
 
@@ -17,16 +17,31 @@
 
 ## 安装、升级与移除
 
-- **Windows x64**　[安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/PhotoMind.Studio-win-Setup.exe)按当前用户安装。[便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/PhotoMind.Studio-win-Portable.zip)完整解压到可写目录，运行最外层的 `PhotoMind.exe`，保留 `current` 与 `packages`。桌面包自带 .NET 和绘画用的 Python，需 Edge WebView2 Runtime。首次安装可能需要联网。
-- **校验**　在 [Windows 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0) 查看程序校验表。安装程序未做 Authenticode 签名。Mac 应用与对应 Python 包的校验表见 [Mac 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3)。三幅原稿的校验表见 [0.17.0 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0)。PowerShell 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\dusk-bend.photomind`。Mac 用 `shasum -a 256 文件名`。校验不一致时不要运行，重新下载正确架构的包。
+- **Windows x64**　[安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/PhotoMind.Studio-win-Setup.exe)按当前用户安装。[便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/PhotoMind.Studio-win-Portable.zip)完整解压到可写目录，运行最外层的 `PhotoMind.exe`，保留 `current` 与 `packages`。桌面包自带 .NET 和绘画用的 Python，需 Edge WebView2 Runtime。首次安装可能需要联网。
+- **校验**　在 [Windows 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0) 查看程序校验表。安装程序未做 Authenticode 签名。Mac 应用与对应 Python 包的校验表见 [Mac 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4)。三幅原稿的校验表见 [0.17.0 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0)。PowerShell 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\dusk-bend.photomind`。Mac 用 `shasum -a 256 文件名`。校验不一致时不要运行，重新下载正确架构的包。
 - **更新**　在「设置 → 软件更新」选择更新提醒、自动下载或仅手动检查。保存草稿，结束观看、创作和导出，再点「重启更新」。使用本地源时可「切换到 GitHub」，也可将同一版的 `releases.win.json` 和 `PhotoMind.Studio-版本-full.nupkg` 放到同一目录并选为更新源。便携包可解压到新目录。[完整步骤](../desktop/README.md#安装和更新)
 - **独立维护**　桌面升级不会替换外部 Agent 的虚拟环境。插件在各自的管理入口检查更新。移除前，先把工程、导出、个人工具和仍需恢复的副本备份到程序目录之外。安装版由 Windows 的「已安装的应用」卸载。便携版完全退出后移除其程序目录。
 
 ### Windows 插件
 
-按 Ctrl+Shift+X。选中插件，核对来源、版本和权限，再安装并启用。**仓库开发版**在安装两个及以上插件后可以「检查全部更新」。点具体版本查看权限变化，逐个确认。某个来源暂时不可用时，其他结果仍可查看。更新后如需更多权限，需重新启用。可回退到上一个保留版本。
+按 Ctrl+Shift+X。选中插件，核对来源、版本和权限，再安装并启用。安装两个及以上插件后可以「检查全部更新」。点具体版本查看权限变化，逐个确认。某个来源暂时不可用时，其他结果仍可查看。更新后如需更多权限，需重新启用。可回退到上一个保留版本。
 
 「视图已暂停」表示该插件的视图出错或超时。点「重试」再打开对应页面。安装文件损坏时，检查更新并选「修复插件」。同一版本内容不一致时，向作者索取原始包或更高版本。移除插件会保留已画出的笔迹和另存的个人工具。[插件说明](../plugins/README.md)
+
+## 分享画笔
+
+用[水光画笔 tidelight.json](examples/tidelight.json) 试一次。它沿同一条路径画出青绿色厚涂和断续的暖色反光。在一个空目录放入这个文件，用[命令行](CLI.md#选择启动方式)注册并查看画笔。
+
+```sh
+photomind technique tide --input tidelight.json
+photomind reference tool:tide
+```
+
+1. 在 Windows 打开保存在这个目录里的工程。点「工具库」，选 `tide`，换个亮色或调整笔径（6–120 px）。先试画，再决定采用或放弃。选「用作画笔」可以在当前图层沿自己画出的路径落笔。
+2. 对方已有画笔时，展开「查看调用参数」即可复制精简调用。想让当前工程的 Agent 记住调好的效果，点「交给 Agent」，核对名称和位置，再点「保存工具」。
+3. 想交给其他工作区，运行 `photomind technique tide --pack artist.tide.pmpack`。将包复制过去，用 `photomind reference tool:tide:artist.tide.pmpack` 查看，Windows 也可以从「工具库 → 插件」选择。画笔包保存绘画动作和参数，加载时无需执行脚本。
+
+Agent 可以用 `photomind reference authoring` 查看写法。把带有版本号的 `use` 调用[组合成新画笔](KIT.md#组合后独立使用)后，新画笔会保存所需动作，原画笔的更新不会改变它。直接调用旧版本若报错，请重新查看参数和版本。
 
 ## 文件与画布
 
@@ -102,7 +117,7 @@ Windows 用 Ctrl+S 保存原工程。新建试稿用 Ctrl+Shift+S。停笔约 1.
 
 ## 接回外部改稿
 
-以下功能已在源码版提供。旧版下载包可能只有导出功能。
+Windows 0.20.0 和 Mac 预览版 4 可以打开 PSD、ORA。旧版可能仅支持导出。
 
 **从画师的文件开始**　直接打开 RGB 8/16 位 PSD 或 ORA，另存为新 `.photomind` 工程。各绘画层可继续编辑，原软件的单笔历史不会随文件转移。
 
@@ -116,17 +131,17 @@ Windows 用 Ctrl+S 保存原工程。新建试稿用 Ctrl+Shift+S。停笔约 1.
 
 ## 参考图校色
 
-**边画边参考配色**　在源码版里，如果允许取色，可以告诉 Agent「用这张照片的配色画远山，保留我画好的前景」。Agent 在同一次绘画操作里用 [`reference_palette`](COLOR_MATCH.md#guide-new-paint) 微调新颜料，参考图的构图可以不同。撤销、保存和回放仍按原来的笔迹进行。这个选项在 Python、命令行和 MCP 中提供，默认关闭。指定色号、刻意偏色或只许目测时，直接按原方式画。
+**边画边参考配色**　如果允许取色，可以告诉 Agent「用这张照片的配色画远山，保留我画好的前景」。Agent 在同一次绘画操作里用 [`reference_palette`](COLOR_MATCH.md#guide-new-paint) 微调新颜料，参考图的构图可以不同。撤销、保存和回放仍按原来的笔迹进行。这个选项在 Python、命令行和 MCP 中提供，默认关闭。指定色号、刻意偏色或只许目测时，直接按原方式画。
 
 **完稿后调整**　已经画好、构图与参考一致且确实有偏色时，再做下面这一步。
 
-源码版中，打开原生工程，在 Windows 左上角应用菜单或 Mac 工具栏选择「参考图校色…」。选一张取景相同的照片或核色图。Windows 可以左右拖动分隔线看差异。检查主体、暗部和原本想保留的色调，再决定是否「采用改稿」。整次校色可以一步撤销。Windows 采用后记得保存，Mac 采用时会保存。
+打开原生工程，在 Windows 左上角应用菜单或 Mac 工具栏选择「参考图校色…」。选一张取景相同的照片或核色图。Windows 可以左右拖动分隔线看差异。检查主体、暗部和原本想保留的色调，再决定是否「采用改稿」。整次校色可以一步撤销。Windows 采用后记得保存，Mac 采用时会保存。
 
 只调整可编辑的原生笔迹。想保留某层的颜色，先锁定该层。导入的像素会保留，如果从 PSD 开始创作，可以先让 Agent 在新图层画几笔再试。平均色差下降只说明更接近参考图，是否保留由你决定。[适用范围和实测](COLOR_MATCH.md)
 
 ## Mac 预览版
 
-[下载适合的架构](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3)。要求 macOS 15 或更新。此版本仅本机签名，未经 Apple 公证，系统可能阻止打开。可查阅 [Apple 的说明](https://support.apple.com/102445)或[自行构建](../macos/README.md)。先在工程副本上试用。
+[下载适合的架构](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4)。要求 macOS 15 或更新。此版本仅本机签名，未经 Apple 公证，系统可能阻止打开。可查阅 [Apple 的说明](https://support.apple.com/102445)或[自行构建](../macos/README.md)。先在工程副本上试用。
 
 完整解压，将 `PhotoMind.app` 放入「应用程序」。在「系统设置 → 通用 → 语言与地区 → 应用程序」为 PhotoMind 选择简体中文、英语、日语或韩语，重新打开生效。四种语言均已内置。
 

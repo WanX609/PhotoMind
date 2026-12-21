@@ -22,4 +22,13 @@
 
 [早期改光](../experiments/reports/DAYBREAK.md)中两位画师自行组织候选。[六轮换人](../experiments/reports/LONG_STUDIO.md)中两位画师主动使用了 SDK 的多候选接口。[浮标追改](../experiments/reports/HARBOR_SIGNALS.md)单独记录两位画师用默认 MCP 改稿的实际步骤。
 
-[详细画法](PAINT_TOOLS.md) · [保存可复用的技法](KIT.md)。用 `painting_reference` 查询 `techniques`，用 `create` 保存配方，用 `op: use` 复用。按需发现，默认工具清单仍为 8 项。
+[详细画法](PAINT_TOOLS.md) · [保存可复用的技法](KIT.md) · [桌面与 Agent 交接](MANUAL.md#分享画笔)
+
+| 需要什么 | 给 `painting_reference` 的 `topics` | 接下来 |
+|---|---|---|
+| 找笔 | `["pens:金边"]` 或 `["techniques:金边"]` | 前者只列能直接试笔的画法，后者也可找需要额外参数的工具 |
+| 取调用 | `["tool:tide"]` | 将返回的 `use` 放进 `preview` 或 `apply` 的动作列表，按需改 `params` |
+| 做自己的工具 | `["authoring"]` | 按示例用 `create` 写入 `techniques/名字.json`。用 `compose` 组合时固定来源版本 |
+| 查共享包 | `["packs"]`，再查 `["tool:tide:artist.tide.pmpack"]` | 按文件名选择工作区里的数据包。查看动作源码时才查 `technique:tide:artist.tide.pmpack` |
+
+即使两个人使用同名工具，版本也可能不同。接手时保留 `use.revision`。版本变化后，先重新检查参数和效果，再决定要不要采用。

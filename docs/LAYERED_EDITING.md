@@ -1,6 +1,6 @@
 # Layered editing with another studio
 
-These instructions describe the source tree. A previously downloaded desktop build may only support export.
+Requires Windows 0.20.0, Mac Preview 4 or Impasto 0.9.2 or later. Older desktop builds may only support export.
 
 ## Which file to keep
 

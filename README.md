@@ -13,19 +13,20 @@ English · [简体中文](README_zh.md)
 On Windows x64 with CPython 3.10+, run these commands in an empty folder to render **lake.png** from the layered project. No API key required.
 
 ```powershell
-python -m pip install https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/impasto_paint-0.9.1-cp310-abi3-win_amd64.whl
+python -m pip install https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/impasto_paint-0.9.2-cp310-abi3-win_amd64.whl
 curl.exe -fL -o lake.photomind https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind
 python -m impasto preview lake.photomind lake.png --size 1000
 ```
 
-[Windows installer](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/PhotoMind.Studio-win-Setup.exe) · [Portable ZIP](https://github.com/WanX609/PhotoMind/releases/download/v0.19.0/PhotoMind.Studio-win-Portable.zip) · [macOS 15+ preview (unnotarized)](https://github.com/WanX609/PhotoMind/releases/tag/v0.19.0-mac.3) · [Linux and other CLI builds](docs/MANUAL.en.md#command-line)
+[Windows installer](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/PhotoMind.Studio-win-Setup.exe) · [Portable ZIP](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/PhotoMind.Studio-win-Portable.zip) · [macOS 15+ preview (unnotarized)](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4) · [Linux and other CLI builds](docs/MANUAL.en.md#command-line)
 
 ## Why PhotoMind?
 
 - Give your agent [Python, CLI or MCP tools](docs/INTEGRATION.md) to paint directly, without clicking through menus.
 - Preview a small crop and edit strokes by ID or tag. Leave the rest of the painting untouched.
 - Watch the agent paint on Windows, then pick up where it stopped with undo history intact.
-- [Export a layered PSD or OpenRaster file](docs/EXPORT.md) for a human artist to finish.
+- Share a [reusable brush](docs/MANUAL.en.md#share-a-brush) with your agent. Try [Tide](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/artist.tide.pmpack) in the Windows tool library or through the CLI.
+- [Exchange layered PSD or OpenRaster files](docs/LAYERED_EDITING.md) with another editor. Preview a returned edit before applying it.
 
 [Connect Codex, Claude Code or DeepSeek Harness](https://github.com/WanX609/PhotoMind-Integrations). Your agent supplies the model. PhotoMind runs the drawing engine locally.
 
