@@ -12,7 +12,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 |位置|放什么|
 |---|---|
-|`.artifacts/studies/morning-light/`|本机工作区。保留原始工程、脚本、临时导出和逐轮快照。|
+|`.artifacts/studies/morning-light/`|进行中的本机工作区。结项时按下方规则归档。|
 |`experiments/reports/MORNING_LIGHT.md`|填写实验问题、对照条件、轮次、结果和局限，链接到支撑结论的文件。|
 |`experiments/finals/morning-light/`|每幅成稿一张独立 PNG。不同画法可各留一张。|
 |`experiments/evidence/morning-light/`|对比图、过程图、局部 PNG 和测量、审计、用量 JSON。|
@@ -25,6 +25,13 @@ $py = ".\.venv\Scripts\python.exe"
 精选对照可加入 gallery.html 内的 studies 清单。每行的 images 按展示顺序列出名称和文件相对路径，process 可链接过程拼图。只有同一底稿、坐标对齐的作品才启用 match，第一幅固定为底稿。成图沿用已有路径，无需复制。
 
 工程包只收指定文件，路径相对于本次工作区。如 `python scripts/studies.py pack morning-light sketch.py 00.impasto 01.impasto 01.png`。命令保留相对目录、校验 ZIP，遇到同名包会停止。不要把整个 SDK、缓存或外部程序打包。对 .klad 等目录型工程须提供全部关联文件，解压后重新导出检查。
+
+## 保留与清理
+
+1. 创作期间在 `.artifacts/studies/<英文短名>/` 工作。可重新生成且丢失也无影响的文件放 `.artifacts/cache/`。不在缓存里保存唯一原稿。
+2. 结项时先整理上表中的公开文件，使用 `pack` 保存可编辑稿，运行 `check`。大型私有交付按项目放 `archives/deliveries/<英文短名>/`，保留源文件、成片和校验清单。原始测量、脚本和过程稿按原相对结构归入 `archives/studies/<英文短名>/`。对外链接只指向已发布的文件。
+3. 核对文件校验值并试开工程后再清理。已发布的下载包、仅本机保存的工程和历史备份分别管理。`archives/` 与工程 ZIP 默认不入 Git，请另做异盘备份。程序运行目录、更新源和用户工程不参与缓存清理。
+4. 停止构建与测试，运行 `.\scripts\clean-cache.ps1` 预览路径和字节数，追加 `-Apply` 执行。脚本只清理白名单里的缓存和桌面编译输出，遇到链接会停止。其他目录默认保留。
 
 ## 多轮创作
 

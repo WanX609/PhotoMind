@@ -30,6 +30,7 @@ experiments/projects/*.zip
 .impasto-*.tmp*
 .photomind-*.pmlive
 .artifacts/
+/archives/
 *.log
 .env
 .env.*

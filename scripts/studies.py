@@ -23,6 +23,8 @@ def create(root: Path, slug: str):
     report = archive / "reports" / (slug.upper().replace("-", "_") + ".md")
     for path in (
         work,
+        root / "archives" / "studies" / slug,
+        root / "archives" / "deliveries" / slug,
         finals,
         evidence,
         report,

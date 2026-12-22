@@ -6,6 +6,14 @@ import pytest
 from scripts.studies import check, create, pack
 
 
+@pytest.mark.parametrize("category", ["studies", "deliveries"])
+def test_local_archive_reserves_study_name(tmp_path, category):
+    (tmp_path / "archives" / category / "rain").mkdir(parents=True)
+    with pytest.raises(FileExistsError):
+        create(tmp_path, "rain")
+    assert not (tmp_path / ".artifacts").exists()
+
+
 def test_pack_selected_files_only(tmp_path):
     from zipfile import ZipFile
 
