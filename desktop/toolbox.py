@@ -22,6 +22,7 @@ LIBRARY = frozenset(
         "exportTool",
         "toolCatalog",
         "prepareTool",
+        "shareTools",
     )
 )
 OBSERVATIONS = ("sample", "palette", "probe", "find", "history", "summary", "try_brushes")
@@ -64,6 +65,24 @@ def book_for(workspace, session, scope=None):
 
 def library(workspace, session, cmd, body, path):
     scope = body.get("scope")
+    if cmd == "shareTools":
+        from impasto.tool_packs import tool_snapshot
+
+        name, data = tool_snapshot(body["id"], body["version"], body["name"], body["tools"])
+        folder = agent_folder(workspace, session)
+        folder.mkdir(exist_ok=True, parents=True)
+        target = folder / name
+        try:
+            publish(target, lambda out: out.write(data), overwrite=False)
+        except FileExistsError:
+            # Repeated handoff is idempotent. Don't follow a substituted link,
+            # read unbounded data or replace a file edited by the recipient.
+            if target.resolve() != target or not target.is_file() or target.stat().st_nlink != 1:
+                raise
+            with target.open("rb") as stream:
+                if stream.read(len(data) + 1) != data:
+                    raise
+        return {"pack": name, "tools": list(body["tools"])}
     if cmd == "toolCatalog" and "pack" in body:
         # Only an explicit click may inspect an uninstalled, data-only pack.
         book = book_for(workspace, session, scope)

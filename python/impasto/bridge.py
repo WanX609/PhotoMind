@@ -240,16 +240,6 @@ def reference(*topics, root=None):
                         "width": first_canvas["width"],
                         "height": first_canvas["height"],
                     }
-                if info["tools"]:
-                    first = info["tools"][0]
-                    info["inspect"] = f"tool:{first['name']}:{path}"
-                    info["use"] = {
-                        "op": "use",
-                        "pack": path,
-                        "name": first["name"],
-                        "revision": first["revision"],
-                        "params": {},
-                    }
                 details[name] = info
                 continue
             page = _TECHNIQUES.fullmatch("techniques" if name == "use" else name)

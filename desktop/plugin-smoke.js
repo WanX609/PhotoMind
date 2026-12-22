@@ -414,6 +414,7 @@
    await install('tool')
    await change('enable','atelier.stroke')
    const art=await desktop.create('工具试验',320,240,'透明')
+   assert(await desktop.saveProject(art),'save before plugin handoff')
    const colors=()=>$('#colors [data-act=pluginColors]')
    await wait(colors,'palette button')
    colors().click()
@@ -445,6 +446,12 @@
    $('#toolFilters [data-tool=packs]').click()
    await wait(()=>$('#toolDetail h2')?.textContent==='试金石','read shared tool')
    assert($$('#toolList [data-choice]').length===1,'plugin tool filter')
+   const share=$('#toolDetail [data-tool=shareTools]')
+   share.closest('details').open=true
+   share.click()
+   await wait(()=>share.nextElementSibling.textContent.includes('tool:试金石:shared.'),'share pinned tool')
+   share.closest('details').open=false
+   report.steps.push('agent handoff')
    const width=$('#toolDetail [data-key=size]')
    assert(width.min==='3'&&width.max==='56'&&width.step==='1'&&width.getAttribute('aria-label')==='Width','number control')
    assert($('#toolDetail [data-key=tip]').options.length===2,'choice control')
@@ -495,6 +502,7 @@
    assert(!chip(print)&&!workers.size,'editor unload')
    report.steps.push('plugin-pen','undo')
    await change('remove','atelier.stroke')
+   await rejected(()=>desktop.send('shareTools',art,{id:'atelier.stroke',version:'1.0.0'}),'removed package handoff')
    assert(!art.pen&&!art.pens.length,'removed package left pen active')
    assert(!colors()&&!desktop.plugins.tools().length&&await desktop.saveProject(art),'save independent art')
    report.steps.push('tool','uninstall')

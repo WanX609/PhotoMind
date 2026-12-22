@@ -191,6 +191,19 @@ def inspect_source(raw):
     }
 
 
+def companion(raw):
+    """Use the very same format as the desktop's explicit project handoff."""
+    from impasto.tool_packs import tool_snapshot
+
+    package = json.loads(raw)["package"]
+    manifest = package["manifest"]
+    if not package.get("techniques"):
+        raise ValueError("no techniques to share")
+    return tool_snapshot(
+        manifest["id"], manifest["version"], manifest["name"], package["techniques"]
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="plugin directory with manifest.json")
@@ -208,6 +221,9 @@ def main():
     mode.add_argument(
         "--check", action="store_true", help="check source parity, ignoring signature"
     )
+    mode.add_argument(
+        "--tools-only", action="store_true", help="write a new data-only companion for agents"
+    )
     args = parser.parse_args()
     if args.template and args.init is None:
         parser.error("--template requires --init")
@@ -222,6 +238,14 @@ def main():
             print(args.source)
             return
         raw = build(args.source)
+        if args.tools_only:
+            from impasto.files import publish
+
+            _, snapshot = companion(raw)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            publish(args.output, lambda out: out.write(snapshot), overwrite=False)
+            print(args.output)
+            return
         if args.inspect:
             print(json.dumps(inspect_source(raw), sort_keys=True))
             return

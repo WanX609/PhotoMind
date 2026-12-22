@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 
@@ -43,6 +44,42 @@ def read(path, *, decoded=False):
     return (body["manifest"], recipes) if decoded else body
 
 
+def _json_bytes(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+
+
+def _encode_pack(manifest, tools):
+    _check(manifest, tools)
+    require_tool_host(manifest, tools)
+    body = {"manifest": manifest}
+    if tools:
+        body["techniques"] = tools
+    output = _json_bytes({"package": body})
+    if len(output) > _LIMIT:
+        raise ValueError("package exceeds 256 KiB")
+    return output
+
+
+def tool_snapshot(plugin_id, version, name, tools):
+    """One immutable, unsigned companion for desktop handoff and author builds.
+
+    Only recipes cross this boundary. In particular, neither a publisher's identity
+    nor a view's permissions, prompts or code are inherited by the new package.
+    """
+    manifest = {
+        "api": 2,
+        "id": plugin_id,
+        "version": version,
+        "name": name,
+        "description": plugin_id,
+    }
+    validate_data(manifest, desktop=True)
+    # Keep the original order: v1 pins and the first suggested tool depend on it.
+    fingerprint = hashlib.sha256(_json_bytes([manifest, tools])).hexdigest()[:16]
+    manifest["id"] = f"shared.{plugin_id.split('.')[-1][:32]}-{fingerprint}"
+    return manifest["id"] + ".pmpack", _encode_pack(manifest, tools)
+
+
 def write(
     book,
     path,
@@ -75,18 +112,6 @@ def write(
     for key, value in (("swatches", swatches), ("canvases", canvases), ("commands", commands)):
         if value is not None:
             manifest[key] = value
-    _check(manifest, tools)
-    require_tool_host(manifest, tools)
-    body = {"manifest": manifest}
-    if tools:
-        body["techniques"] = tools
-    output = json.dumps(
-        {"package": body},
-        ensure_ascii=False,
-        allow_nan=False,
-        separators=(",", ":"),
-    ).encode("utf8")
-    if len(output) > _LIMIT:
-        raise ValueError("package exceeds 256 KiB")
+    output = _encode_pack(manifest, tools)
     publish(path, lambda stream: stream.write(output), overwrite=False)
     return {"id": path.stem, "version": version, "techniques": list(tools)}

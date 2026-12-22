@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from impasto import TechniqueBook
 
-from scripts.pack_plugin import build, init_source, inspect_source
+from scripts.pack_plugin import build, companion, init_source, inspect_source
 
 PLUGINS = Path(__file__).parents[1] / "plugins"
 SOURCE = PLUGINS / "live-count"
@@ -146,6 +146,47 @@ def test_tool_only_source_interoperates_with_headless_engine(tmp_path):
     assert b"render(" not in output.read_bytes()
     assert book.inspect_pack(output.name)["techniques"] == ["石纹"]
     assert book.install_from_pack(output.name, "石纹", as_name="质感")["name"] == "质感"
+
+
+def test_mixed_plugin_companion_is_pure_data_and_preserves_pins(tmp_path):
+    from impasto import reference
+
+    book = TechniqueBook(tmp_path)
+    write_source(tmp_path, commands=[{"name": "demo", "text": "private template"}])
+    with pytest.raises(ValueError, match="no techniques"):
+        companion(build(tmp_path))
+    example = {"path": [[3, 4], [26, 8]]}
+    saved = book.save(
+        "笔", [{"op": "stroke", "path": "@path", "size": 6, "color": "red"}], example=example
+    )
+    book.save("纸", [{"op": "fill", "color": "white"}])
+    original = build(tmp_path)
+    (tmp_path / "source.pmpack").write_bytes(original)
+    with pytest.raises(ValueError, match="data-only"):
+        book.inspect_pack("source.pmpack")
+    name, data = companion(original)
+    assert companion(original) == (name, data)
+    assert b"private template" not in data and b"worker" not in data
+    (tmp_path / name).write_bytes(data)
+    info = reference("pack:" + name, root=tmp_path)["pack:" + name]
+    assert info["id"].startswith("shared.") and info["techniques"] == ["笔", "纸"]
+    assert info["use"] == book.interface("笔", pack=name)["use"]
+    assert info["use"]["revision"] == saved["revision"] and info["use"]["params"] == example
+    assert book.dump("纸") == book.dump("纸", pack=name)
+
+
+def test_long_example_stays_out_of_inventory(tmp_path):
+    book = TechniqueBook(tmp_path)
+    book.save(
+        "ink",
+        [{"op": "stroke", "path": "@path", "size": 5, "color": "red"}],
+        example={"path": [[x, 1] for x in range(140)]},
+    )
+    pack = "artist.ink.pmpack"
+    book.pack(pack, "ink")
+    info = book.inspect_pack(pack, details=True)
+    assert info["use"]["params"] == {} and info["exampleAt"] == info["inspect"]
+    assert len(book.interface("ink", pack=pack)["use"]["params"]["path"]) == 140
 
 
 @pytest.mark.parametrize(

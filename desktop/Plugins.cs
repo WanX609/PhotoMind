@@ -126,13 +126,19 @@ internal sealed partial class MainForm
             moved,expanded=old?.AddsPermissions(pack)==true,resume=old?.enabled==true && old.pack.liveEditor});
     }
 
-    private async Task<string> PluginContent(string op,string id,JsonElement body)
+    private async Task<(Installation,PluginPackage)> ActivePackage(string id,string version)
     {
         var found=pluginStore.Find(id);
-        if (found is not {Active:true,digest:not null} || found.pack.version!=body.Field("version"))
-            return Wire.Failure(UiText.T("插件已停用或版本已变化。"));
+        if (found is not {Active:true,digest:not null} || found.pack.version!=version)
+            throw new InvalidDataException(UiText.T("插件已停用或版本已变化。"));
         var payload=await Task.Run(()=>pluginStore.Read(found));
-        if (!ReferenceEquals(found,pluginStore.Find(id))) return Wire.Failure(UiText.T("插件状态已变化。"));
+        if (!ReferenceEquals(found,pluginStore.Find(id))) throw new InvalidDataException(UiText.T("插件状态已变化。"));
+        return (found,payload);
+    }
+
+    private async Task<string> PluginContent(string op,string id,JsonElement body)
+    {
+        var (found,payload)=await ActivePackage(id,body.Field("version"));
         if (op=="activate" && payload.Worker!=null)
             return Wire.Success(new {worker=payload.Worker,grant=pluginStore.Grant(found)});
         if (op=="tool" && payload.Tools!=null && payload.Tools.TryGetValue(body.Field("name"),out var tool))

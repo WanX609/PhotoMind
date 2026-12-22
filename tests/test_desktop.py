@@ -530,6 +530,34 @@ def test_tool_controls_target_only_structurally_eligible_layers(desk):
     call(desk, "discard", ticket=trial["ticket"])
 
 
+def test_plugin_handoff_is_per_document_repeatable_and_does_not_overwrite(desk, tmp_path):
+    from impasto import TechniqueBook
+
+    call(desk, "save", dest=tmp_path / "test.photomind")
+    book = TechniqueBook(tmp_path)
+    book.save("edge", [{"op": "fill", "color": "red"}])
+    body = {
+        "id": "atelier.mix",
+        "name": "边缘",
+        "version": "1.0.0",
+        "tools": {"edge": json.loads(book.dump("edge"))},
+    }
+    before = desk.sessions["a"].doc.version
+    saved = call(desk, "shareTools", **body)
+    assert call(desk, "shareTools", **body) == saved
+    catalog = call(desk, "toolCatalog")
+    assert catalog["packs"] == [{"scope": "agent", "pack": saved["pack"]}]
+    agent = TechniqueBook(catalog["agent"])
+    assert agent.dump("edge", pack=saved["pack"]) == book.dump("edge")
+    target = agent.root / saved["pack"]
+    target.write_bytes(b"new user data")
+    with pytest.raises(FileExistsError):
+        call(desk, "shareTools", **body)
+    assert call(desk, "shareTools", **(body | {"version": "1.0.1"})) != saved
+    assert target.read_bytes() == b"new user data"
+    assert desk.sessions["a"].doc.version == before
+
+
 def test_desktop_and_agent_share_controls_preview_and_pinned_data_pack(desk, tmp_path):
     from impasto import TechniqueBook, reference
 

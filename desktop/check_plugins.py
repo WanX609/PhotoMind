@@ -5,6 +5,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -190,6 +193,66 @@ def check_candidate(path):
         print(json.dumps(result, sort_keys=True))
 
 
+def check_independence(root):
+    """Only the drawing and a fresh interpreter travel to the recipient."""
+    (pack,) = (root / "Agent").glob("*/shared.*.pmpack")
+    package = json.loads(pack.read_bytes())["package"]
+    assert set(package) == {"manifest", "techniques"}
+    assert set(package["techniques"]) == {"试金石"}
+    clean = root / "recipient"
+    clean.mkdir()
+    shutil.copyfile(root / "工具试验.photomind", clean / "art.photomind")
+    program = """
+from pathlib import Path
+import sys
+from impasto import Canvas
+from PIL import Image
+import numpy as np
+doc = Canvas.open("art.photomind")
+ids = doc.find().ids
+assert len(ids) == 2
+before = doc.read().copy()
+assert before[..., 3].any()
+doc.update(ids, color="#2066aa")
+after = doc.read().copy()
+assert not np.array_equal(before, after)
+doc.undo()
+np.testing.assert_array_equal(doc.read(), before)
+doc.redo()
+doc.save("next.photomind")
+other = Canvas.open("next.photomind")
+assert other.find().ids == ids
+np.testing.assert_array_equal(other.read(), after)
+other.layer("Independent")
+other.stroke([(4, 4), (28, 5)], "#de841a", 3)
+after = other.read()
+for suffix in ("png", "psd", "ora"):
+    target = Path("delivery." + suffix)
+    other.export(target)
+    assert target.stat().st_size > 32
+    if suffix != "png":
+        imported = Canvas.open(target)
+        assert [r["name"] for r in imported.layers()] == [r["name"] for r in other.layers()]
+        np.testing.assert_allclose(imported.read()[...,3], after[...,3], atol=1)
+        imported.configure(imported.layers()[-1]["id"], visible=False)
+        assert not np.array_equal(imported.read(), after)
+with Image.open("delivery.png") as image:
+    np.testing.assert_array_equal(np.asarray(image.convert("RGBA")), after)
+assert "impasto.tool_packs" not in sys.modules
+"""
+    result = subprocess.run(
+        [APP / "runtime/python.exe", "-I", "-B", "-X", "utf8", "-c", program],
+        cwd=clean,
+        env={**os.environ, "IMPASTO_LIVE": "0", "LOCALAPPDATA": str(clean)},
+        capture_output=True,
+        timeout=45,
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode("utf8", errors="replace"))
+    print("Independent reopen, edit, undo, redo, save, PNG pixels, PSD and ORA layers passed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous", type=Path, help="verify an earlier signed view without hints")
@@ -236,7 +299,7 @@ def main():
         assert not list((root / "plugins").glob("*.pmpack"))
         assert [x["pack"]["id"] for x in json.loads(index.read_bytes())] == ["example.sketchbook"]
         assert signed.read_bytes() == original
-        assert (root / "工具试验.photomind").is_file()
+        check_independence(root)
         keys = root / "keybindings.json"
         assert not keys.exists()
         run(6)

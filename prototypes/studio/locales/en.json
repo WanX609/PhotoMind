@@ -1659,6 +1659,11 @@
   "默认值": "Default value",
   "默认前景色和背景色": "Reset foreground and background colors",
   "默认文件夹": "Default folder",
+  "共享插件画法": "Share plugin techniques",
+  "将插件内全部原始画法复制到本工程的 Agent 目录。不含脚本和当前参数调整。": "Copy all original techniques to the project's Agent folder. Excludes scripts and your current adjustments.",
+  "复制画法包": "Copy technique pack",
+  "已共享 {0} 个画法": "Shared {0} techniques",
+  "已共享 {0} 个画法#one": "Shared {0} technique",
   "默认模型": "Default",
   "（选区）": "(Selection)",
   "，启用后生效": ", takes effect when enabled"

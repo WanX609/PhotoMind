@@ -393,6 +393,9 @@ globalThis.photoMindTools=(()=>{
     ${!r.portable&&!isProject?`<p>${tr('请先打开工程。')}</p>`:''}
     ${path?`<p class="pathHelp">${tr('试画后可以直接在画布上重画路径。')}</p>`:''}
     <div id="toolOutput"></div>
+    ${r.plugin&&handoff?`<details class="toolCode"><summary>${tr('共享插件画法')}</summary>
+      <p>${tr('将插件内全部原始画法复制到本工程的 Agent 目录。不含脚本和当前参数调整。')}</p>
+      ${button('shareTools',tr('复制画法包'),'copy')}<pre role="status"></pre></details>`:''}
     ${r.op||r.use?`<details class="toolCode" id="toolCall"><summary>${tr('查看调用参数')}</summary><pre></pre>${r.use?button('copyCall',tr('复制指令'),'copy'):''}</details>`:''}
     ${!r.op?`<details class="toolCode" id="toolDefinition"><summary>${tr('查看 {0} 个动作',r.actions.length)}</summary><pre></pre></details>`:''}
     </main>
@@ -623,6 +626,13 @@ globalThis.photoMindTools=(()=>{
     const copied=document.execCommand('copy')
     if(copied)selection.removeAllRanges()
     $('#toolError').textContent=copied?tr('已复制'):tr('请按 Ctrl C')
+    return
+   }
+   if(op==='shareTools'){
+    const result=await send('shareTools',{id:r.plugin,version:r.version})
+    if(!alive()||chosen!==r)return
+    const output=body.querySelector('[data-tool=shareTools] + pre')
+    output.textContent=tr('已共享 {0} 个画法',result.tools.length)+'\npack:'+result.pack+'\ntool:'+r.name+':'+result.pack
     return
    }
    if(op==='derive'||op==='handoff'){

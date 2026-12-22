@@ -311,6 +311,16 @@ class TechniqueBook:
             ]
         if details:
             result["tools"] = [self._describe(k, *recipe) for k, recipe in recipes.items()]
+            if recipes:
+                first = next(iter(recipes))
+                result["inspect"] = f"tool:{first}:{path}"
+                spec, _, digest = recipes[first]
+                call = self._call(first, spec, digest, path)
+                # A discovery response must not inline a whole saved path.
+                if len(_encode(call["params"])) > 512:
+                    call["params"] = {}
+                    result["exampleAt"] = result["inspect"]
+                result["use"] = call
             result["pens"] = [
                 {"technique": k, "pack": str(path), "revision": digest}
                 for k, (spec, names, digest) in recipes.items()
@@ -447,12 +457,16 @@ class TechniqueBook:
             info.pop("actions")
             info.pop("example", None)
         if name:
-            call = {"op": "use", "name": name, "revision": digest}
-            if pack is not None:
-                call["pack"] = str(pack)
-            call["params"] = spec.get("example", {})
-            info["use"] = call
+            info["use"] = cls._call(name, spec, digest, pack)
         return info
+
+    @staticmethod
+    def _call(name, spec, digest, pack):
+        call = {"op": "use", "name": name, "revision": digest}
+        if pack is not None:
+            call["pack"] = str(pack)
+        call["params"] = spec.get("example", {})
+        return call
 
     @staticmethod
     def _describe(name, spec, names, digest, *, source=False):

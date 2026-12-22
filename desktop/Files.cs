@@ -211,6 +211,16 @@ internal sealed partial class MainForm
             return await PaintingCommand(cmd,doc,body);
         if (cmd=="openClient") return OpenClient(doc,body);
         if (cmd is "liveState" or "liveSelect" or "liveEnable" or "livePair" or "liveStop") return ReadLive(cmd,body);
+        if (cmd=="shareTools")
+        {
+            // Use the document queue. Never forward a script, grant, URL or
+            // a page-supplied recipe to the headless workspace.
+            var (_,package)=await ActivePackage(body.Field("id"),body.Field("version"));
+            if (package.Tools is not {Count:>0}) return Wire.Failure(UiText.T("插件未提供此功能。"));
+            var pack=package.Manifest;
+            return await engine.Request(cmd,doc,JsonSerializer.SerializeToElement(
+                new {pack.id,pack.name,pack.version,tools=package.Tools}));
+        }
         if (cmd is "importTool" or "exportTool")
         {
             var path = PickTool(cmd=="exportTool", cmd=="exportTool" ? body.Field("name") : "");
