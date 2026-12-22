@@ -111,11 +111,14 @@ internal sealed partial class MainForm
             if (sample is {calcEnd:0}) sample.calcEnd=Stopwatch.GetTimestamp();
             return;
         }
-        if (m.Msg==PositionChanged && sample!=null)
+        if (m.Msg==PositionChanged)
         {
-            long start=Stopwatch.GetTimestamp();
+            long start=sample==null?0:Stopwatch.GetTimestamp();
             base.WndProc(ref m);
-            sample.positionMs+=WindowTransition.Since(start);
+            // WM_SIZE runs inside the native position change. Windows can still
+            // move child HWNDs after that layout, without another resize.
+            if (!sizing && browser?.Parent==this) FitBrowser();
+            if (sample!=null) sample.positionMs+=WindowTransition.Since(start);
             return;
         }
         base.WndProc(ref m);
@@ -134,8 +137,9 @@ internal sealed partial class MainForm
     private void FitBrowser()
     {
         resizeTimer.Stop();
-        if (WindowState==FormWindowState.Minimized || ClientSize.IsEmpty ||
-            browser.IsDisposed || browser.Size==ClientSize) return;
+        if (IsDisposed || Disposing || WindowState==FormWindowState.Minimized ||
+            ClientSize.Width<=0 || ClientSize.Height<=0 ||
+            browser.IsDisposed || browser.Bounds==ClientRectangle) return;
         var start=lastFrame=Stopwatch.GetTimestamp();
         browser.Bounds=ClientRectangle;
         if (transition!=null) transition.browserMs+=WindowTransition.Since(start);
@@ -150,8 +154,14 @@ internal sealed partial class MainForm
     protected override void OnResizeEnd(EventArgs e)
     {
         sizing=false;
-        FitBrowser();
         base.OnResizeEnd(e);
+        FitBrowser();
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        if (browser?.Parent==this) FitBrowser();
     }
 
     protected override void OnResize(EventArgs e)

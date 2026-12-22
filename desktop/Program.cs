@@ -126,8 +126,8 @@ internal sealed partial class MainForm : Form
             ApplyPlacement();
             FormClosed+=(_,_)=>StorePlacement();
         }
-        browser.Bounds=ClientRectangle;
         Controls.Add(browser);
+        FitBrowser();
         resizeTimer.Tick+=(_,_)=>FitBrowser();
         FormClosed+=(_,_)=>resizeTimer.Dispose();
         FormClosing += ConfirmClose;
@@ -161,6 +161,7 @@ internal sealed partial class MainForm : Form
             if (check) webStartMs=clock.ElapsedMilliseconds;
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile,"WebView2"));
             await browser.EnsureCoreWebView2Async(env);
+            FitBrowser();
             if (check) webReadyMs=clock.ElapsedMilliseconds;
             Web.SetVirtualHostNameToFolderMapping(Host,root,CoreWebView2HostResourceAccessKind.Deny);
             var settings = Web.Settings;

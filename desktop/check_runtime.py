@@ -139,8 +139,9 @@ def isolated_run(*, plugins=False):
 
 def start(*args, **flags):
     startup = subprocess.STARTUPINFO()
-    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    startup.wShowWindow = subprocess.SW_HIDE
+    if not flags.get("SCREEN_PIXELS"):
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = subprocess.SW_HIDE
     return subprocess.Popen(
         [str(APP / "PhotoMind.exe"), "--self-test", *args],
         cwd=APP,
@@ -206,6 +207,7 @@ def main():
     parser.add_argument("--video", action="store_true")
     parser.add_argument("--canvas", action="store_true", help="benchmark canvas events")
     parser.add_argument("--perf", action="store_true", help="include editor event timings")
+    parser.add_argument("--screen-pixels", action="store_true", help="also sample the visible, unobscured test window")
     args = parser.parse_args()
     if args.compact:
         os.environ["PHOTOMIND_TEST_COMPACT"] = "1"
@@ -217,12 +219,19 @@ def main():
         not args.resize or args.transitions not in range(2, 97, 2)
     ):
         parser.error("--transitions requires --resize and an even value from 2 to 96")
+    if args.screen_pixels and not args.resize:
+        parser.error("--screen-pixels requires --resize")
     if args.resize:
         with isolated_run():
-            report = window(RESIZE=1, TRANSITIONS=args.transitions or 6)
+            report = window(RESIZE=1, TRANSITIONS=args.transitions or 6, SCREEN_PIXELS=int(args.screen_pixels))
+            pixels = report.get("pixels", [])
+            if len(pixels) != (args.transitions or 6) + 1:
+                raise RuntimeError("Missing home page pixel probes")
+            if args.screen_pixels and not all(p["screen"] for p in pixels):
+                raise RuntimeError("Desktop did not verify screen pixels")
             if args.transitions and any(
                 len(report["scenarios"][scene].get("transitions", [])) != args.transitions
-                for scene in ("gridToggle", "canvasToggle")
+                for scene in ("homeToggle", "gridToggle", "canvasToggle")
             ):
                 raise RuntimeError("This desktop build did not measure every requested transition")
             report["slowTransitions"] = slow_transitions(report)

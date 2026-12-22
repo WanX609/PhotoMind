@@ -123,6 +123,50 @@
    desktop.send=send
   }
  }
+ // Exercise the actual caption button and the landing page's container queries.
+ // Keep PNG encoding out of the frame timing benchmarks.
+ async function homePixels(){
+  const box=$('.promptBox'),button=$('[data-frame="maximize"]')
+  const initial=innerWidth,height=innerHeight,title=button.title
+  const markers=[]
+  function mark(parent,color,position){
+   const dot=document.createElement('i')
+   dot.style.cssText='pointer-events:none;z-index:2147483647;width:14px;height:14px;background:#'+color+';'+position
+   parent.append(dot);markers.push(dot)
+  }
+  const previous=box.style.position
+  box.style.position='relative'
+  mark(document.body,'e42971','position:fixed;left:9px;top:9px')
+  mark(document.body,'12ce73','position:fixed;right:9px;top:9px')
+  mark(document.body,'284de9','position:fixed;left:9px;bottom:9px')
+  mark(document.body,'ffae12','position:fixed;right:9px;bottom:9px')
+  mark(box,'8b36da','position:absolute;left:calc(50% - 7px);top:calc(50% - 7px)')
+  log.pixels=[]
+  try{
+   await check('beginPixels')
+   for(let i=0;i<=log.screen.samples;i++){
+    const full=i%2===1,start=performance.now()
+    if(i)button.click()
+    while((innerWidth>initial)!==full||(button.title!==title)!==full){
+     assert(performance.now()-start<4000,'home transition '+i)
+     await new Promise(requestAnimationFrame)
+    }
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    const frame=await check('frame'),rect=box.getBoundingClientRect()
+    assert(frame.exact&&Math.abs(innerWidth*devicePixelRatio-frame.Width)<2&&
+      Math.abs(innerHeight*devicePixelRatio-frame.Height)<2,'home viewport '+JSON.stringify(frame))
+    assert(full||innerWidth===initial&&innerHeight===height,'restore drift')
+    assert(Math.abs(rect.left+rect.width/2-innerWidth/2)<3&&rect.left>=0&&rect.right<=innerWidth,'home clipped')
+    const center=Math.round((rect.top+rect.height/2)*devicePixelRatio)
+    const pixels=await desktop.send('resizeCheck',null,{mode:'pixels',center})
+    log.pixels.push({...pixels,full,width:innerWidth,height:innerHeight,dpr:devicePixelRatio,
+      font:getComputedStyle($('.landing')).fontSize})
+   }
+  }finally{
+   markers.forEach(m=>m.remove());box.style.position=previous
+   await check('endPixels')
+  }
+ }
  async function measure(name,mode='drag'){
   await delay(320)
   const times=[],events=[],sizes=new Set()
@@ -165,6 +209,8 @@
   log.screen=await check('initial')
   assert((await check('frame')).background.toLowerCase()===palette()[1].toLowerCase(),'frame color mismatch')
   await measure('home')
+  await measure('homeToggle','toggle')
+  await homePixels()
   run('directory')
   list=false
   for(const n of [14,200]){

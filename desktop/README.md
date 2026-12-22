@@ -261,7 +261,8 @@ $py = ".\.venv\Scripts\python.exe"
 | `--all` | 覆盖编辑器、工作区及下列独立流程。需要本机 Codex。涉及视频时需本机 FFmpeg。 |
 | `check_plugins.py` | 覆盖旧配置升级、按需启停、离线重开、批量检查、更新回退、权限变化、损坏修复、故障重试、编辑器状态栏、快捷键恢复与共享画法。用 `--previous 旧包 --package 新包` 复核协作插件独立升级。用 `--candidate 可信包.pmpack` 在临时配置中运行单包检查。 |
 | `check_creation.py` | 真实 Codex 客户端连接本机模拟模型，独立配置，测试选区、续画、补充要求、中断、并发保护和交付。不用个人模型凭据。 |
-| `check_runtime.py --resize` | 检查目录和 4K 画布，点击窗口按钮核对 5,000 项模拟目录首、中、尾的位置。加 `--transitions 96` 可把网格和画布各自的原生切换次数从默认 6 提高到 96。含逐次窗口耗时和尺寸变化后的首个动画帧回调，不含显示器扫描延时。 |
+| `check_runtime.py --resize` | 检查主会话、目录和 4K 画布。用居中窗口反复点击最大化与还原，逐次核对控件原点、视口及 WebView2 预览中的四角和输入框。另测 5,000 项模拟目录的滚动位置。可用 `--transitions 24` 指定每组切换次数（默认 6，最多 96）。 |
+| `check_runtime.py --resize --screen-pixels --transitions 24` | Windows 可见桌面验收。先在系统中设置 150% 缩放并确认报告中 DeviceDpi 为 144。采样期间测试窗口短暂置顶，每次先读取本窗口五个屏幕像素，再抓取浏览器预览。遮挡会报错，不保存桌面图像。pixels 中的 presentedMs 从开始取样计时，含窗口动画等待，不代表端到端时延。截图与性能计时分开。 |
 | `check_handoff.py` | 试稿、保存、MCP 交接、六种图像导出和并发冲突。检测到 FFmpeg 时还会解码 MP4 并验证取消和清理。 |
 | `check_live.py` | Python、MCP、CLI 接力，另存、回退、重连。加 `--collaboration` 单独验证图层查看、停止、接手和旧写入保护。加 `--project 文件` 可在隔离副本上复测多版本工程，单独检查长边至多 1,440 像素的实时预览和原尺寸画布。 |
 | `check_live.py --discovery` | 默认 SDK 先开画、后启动桌面并中途加入，另起显式离线进程。 |

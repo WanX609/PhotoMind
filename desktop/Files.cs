@@ -179,7 +179,7 @@ internal sealed partial class MainForm
         if (check && cmd=="capture") return await CapturePage(body.Field("name"));
         if (check && cmd=="measure") return Measure();
         if (check && cmd=="resizeCheck" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESIZE")=="1")
-            return await ResizeCheck(body.Field("mode"));
+            return body.Field("mode")=="pixels"?await CheckPixels(body):await ResizeCheck(body.Field("mode"));
         if (cmd=="nextLaunch")
         {
             if (!launches.TryDequeue(out var arg)) return Wire.Success(null!);
