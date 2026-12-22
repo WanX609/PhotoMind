@@ -11,8 +11,43 @@ use pyo3::pybacked::{PyBackedBytes, PyBackedStr};
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
 use surface::{Rect, Surface};
 
+/// Reuse immutable scalar settings across a run of strokes. Pixel buffers
+/// belong to the caller and are validated against the recipe on every use.
+#[pyclass(frozen, module = "impasto._native")]
+struct BrushTemplate(brush::Brush);
+
+#[pymethods]
+impl BrushTemplate {
+    #[new]
+    fn new(settings: &str) -> PyResult<Self> {
+        serde_json::from_str(settings)
+            .map(Self)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+}
+
+#[derive(FromPyObject)]
+enum BrushInput {
+    Variant((Py<BrushTemplate>, PyBackedStr)),
+    Portable(PyBackedStr),
+}
+
+impl BrushInput {
+    fn resolve(&self) -> Result<brush::Brush, String> {
+        match self {
+            Self::Variant((base, opacity)) => Ok(brush::Brush {
+                // Use the original JSON conversion even at f32 midpoints. A
+                // direct Python float cast can round differently on old marks.
+                opacity: serde_json::from_str(opacity).map_err(|e| e.to_string())?,
+                ..base.get().0.clone()
+            }),
+            Self::Portable(settings) => serde_json::from_str(settings).map_err(|e| e.to_string()),
+        }
+    }
+}
+
 type BrushPacket = (
-    PyBackedStr,
+    BrushInput,
     PyBackedBytes,
     PyBackedBytes,
     bool,
@@ -281,7 +316,7 @@ impl Surface {
     fn paint(
         &mut self,
         py: Python<'_>,
-        settings: &str,
+        settings: BrushInput,
         records: &[u8],
         tip: &[u8],
         lock: bool,
@@ -290,8 +325,7 @@ impl Surface {
         parallel: bool,
         trace: Option<&mut preview::ViewTrack>,
     ) -> PyResult<usize> {
-        let brush: brush::Brush =
-            serde_json::from_str(settings).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let brush = settings.resolve().map_err(PyValueError::new_err)?;
         let batch = brush::Batch {
             brush: &brush,
             tip,
@@ -321,7 +355,7 @@ impl Surface {
         py.allow_threads(|| {
             let brushes: Vec<brush::Brush> = packets
                 .iter()
-                .map(|p| serde_json::from_str(&p.0).map_err(|e| e.to_string()))
+                .map(|p| p.0.resolve())
                 .collect::<Result<_, _>>()?;
             let sequence: Vec<brush::Packet> = packets
                 .iter()
@@ -481,6 +515,7 @@ impl Surface {
 
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<BrushTemplate>()?;
     m.add_class::<Surface>()?;
     m.add_class::<brush::demand::WetWindow>()?;
     m.add_class::<preview::ViewTrack>()?;

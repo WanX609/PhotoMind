@@ -165,6 +165,46 @@ def test_wet_dependency_and_filter_force_ordered_replay():
     c.delete(f)
 
 
+@pytest.mark.parametrize("parallel", [True, False])
+@pytest.mark.parametrize("delete", [True, False])
+def test_wet_repair_follows_colour_across_pages_and_undo(tmp_path, parallel, delete):
+    c = Canvas(768, 384, tile_size=32, parallel=parallel)
+    # The new colour travels far beyond the edited dot, including across
+    # a page break. Distant wet marks are independent of all three pickups.
+    with c.edit():
+        anchor = c.stroke([(23, 82)], "orange", 36)
+        c.stroke([(23, 82), (100, 82)], size=21, brush="smudge", pickup=0.02)
+        dot = c.stroke([(100, 82)], "red", 32)
+        c.stroke([(100, 82), (180, 82)], size=22, brush="smudge", pickup=0.03)
+        c.strokes([[(420, i), (540, i)] for i in range(145)], "green", 5, brush="wet_oil")
+    c.stroke([(174, 82), (260, 82)], size=18, brush="smudge", pickup=0.02)
+    c.save(tmp_path / "wet.photomind")
+    before = c.read(linear=True)
+    c.render_stats(reset=True)
+    if delete:
+        c.delete(dot)
+    else:
+        c.update(dot, color="cyan")
+    after = c.read(linear=True)
+    stats = c.render_stats()
+    assert stats["incremental"] == 1 and stats["full"] == 0 and stats["operations"] <= 5
+    assert not np.array_equal(after[82, 231], before[82, 231])
+    c.undo()
+    np.testing.assert_array_equal(before, c.read(linear=True))
+    c.redo()
+    c.save()
+    fresh = Canvas.open(tmp_path / "wet.photomind", parallel=False)
+    np.testing.assert_array_equal(after, fresh.read(linear=True))
+    c.filter("blur", 1.5)
+    c.read()
+    c.render_stats(reset=True)
+    c.update(anchor, color="black")
+    filtered = c.read(linear=True)
+    assert c.render_stats()["full"] == 1
+    c.clear_cache()
+    np.testing.assert_array_equal(filtered, c.read(linear=True))
+
+
 def test_pressure_rotation_seed_and_array():
     c = Canvas(270, 150)
     c.stroke([(42, 30, 0.2), (201, 30, 1)], "black", 45)

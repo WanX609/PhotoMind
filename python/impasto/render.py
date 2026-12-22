@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Iterable
-from functools import partial
+from functools import lru_cache, partial
 from itertools import chain, groupby, islice
 from operator import attrgetter
 from struct import calcsize
@@ -12,7 +12,9 @@ from struct import calcsize
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
+from . import _native
 from ._native import Surface, WetWindow
+from .brush import _settings
 from .model import PAGE_SIZE, Op, State, overlaps, union
 
 
@@ -74,8 +76,19 @@ def _draw_key(op):
     return (op.kind, op.brush, op.lock, id(op.selection))
 
 
+@lru_cache(maxsize=256)
+def _template(values):
+    return _native.BrushTemplate(_settings(values))
+
+
+def _paint_settings(brush):
+    if not hasattr(_native, "BrushTemplate"):
+        return brush.settings()
+    return _template(brush._base_values()), repr(brush.opacity)
+
+
 def _changed(before, after, *, compare_values=False):
-    """Conservative union for inserts/removals/reorders, retaining unchanged tails."""
+    """Changed runs and the first unchanged index following them in the new sequence."""
     i = 0
     end = min(len(before), len(after))
     while i < end and (before[i] is after[i] or (compare_values and before[i] == after[i])):
@@ -85,7 +98,7 @@ def _changed(before, after, *, compare_values=False):
         before[-1 - j] is after[-1 - j] or (compare_values and before[-1 - j] == after[-1 - j])
     ):
         j += 1
-    return before[i : len(before) - j], after[i : len(after) - j]
+    return before[i : len(before) - j], after[i : len(after) - j], len(after) - j
 
 
 class Renderer:
@@ -222,7 +235,7 @@ class Renderer:
             if kind == "stroke":
                 marks = list(group)
                 records = b"".join(op.data for op in marks)
-                packet = (brush.settings(), records, brush.tip, lock, brush.texture)
+                packet = (_paint_settings(brush), records, brush.tip, lock, brush.texture)
                 self.stats["operations"] += len(marks)
                 # Mix short runs while retaining the dedicated large single-brush
                 # and selection paths. Do not accumulate large raster buffers.
@@ -294,7 +307,7 @@ class Renderer:
     def _redraw(self, old, blocks, *, window=None):
         if old is not None:
             before, base = old
-            removed, added = _changed(before, blocks)
+            removed, added, block_end = _changed(before, blocks)
             if not removed and not added:
                 self.stats["cache_hits"] += 1
                 return base
@@ -306,7 +319,8 @@ class Renderer:
                 return self._append(base, items(added), window)
             # A generation can hold 100k marks. Its container identity changes even for
             # one edited point, so trim the unchanged operation prefix and suffix too.
-            old_pages, new_pages = _changed(tuple(pages(removed)), tuple(pages(added)))
+            updated = tuple(pages(added))
+            old_pages, new_pages, page_end = _changed(tuple(pages(removed)), updated)
             old_ops = tuple(chain.from_iterable(page.ops for page in old_pages))
             new_ops = tuple(chain.from_iterable(page.ops for page in new_pages))
             if (
@@ -330,7 +344,7 @@ class Renderer:
                 and all(p.digest for p in old_pages)
                 and all(p.digest for p in new_pages)
             )
-            gone, fresh = _changed(old_ops, new_ops, compare_values=compare)
+            gone, fresh, op_end = _changed(old_ops, new_ops, compare_values=compare)
             changed = gone + fresh
             if not changed:
                 return base
@@ -339,17 +353,53 @@ class Renderer:
             r, b = min(self.full[2], right), min(self.full[3], bottom)
             if r <= x or b <= y:
                 return base
-            # Wet dabs read previously painted pixels. A bounded replay cannot establish
-            # their incoming state, so any such layer is replayed completely.
-            if (r - x) * (b - y) < 0.65 * self.full[2] * self.full[3] and not any(
-                page.reads_neighbors for page in pages(blocks)
-            ):
-                self.stats["incremental"] += 1
-                return self._paint_region(base.fork(), blocks, (x, y, r, b), clear=True)
+            if (r - x) * (b - y) < 0.65 * self.full[2] * self.full[3]:
+                area = x, y, r, b
+                if not any(page.reads_neighbors for page in pages(blocks)):
+                    self.stats["incremental"] += 1
+                    return self._paint_region(base.fork(), blocks, area, clear=True)
+                # Only strokes *after* the edited run can transport its pigment.
+                # Keep the unchanged tails of the page, block and layer in order.
+                following = chain(
+                    islice(new_ops, op_end, None),
+                    chain.from_iterable(p.ops for p in islice(updated, page_end, None)),
+                    items(islice(blocks, block_end, None)),
+                )
+                repaired = self._repair_wet(base, blocks, area, following)
+                if repaired is not None:
+                    self.stats["incremental"] += 1
+                    return repaired
         self.stats["full"] += 1
         s = Surface(*self.size)
         self._paint(s, items(blocks))
         return s
+
+    def _repair_wet(self, base, blocks, area, following):
+        """Propagate damage forward, then resolve actual pickup dependencies backwards."""
+        w, h, tile = self.size
+        # A patch replaces complete tiles. Tiny canvases have no work to skip.
+        if tile * tile * 4 >= w * h:
+            return None
+        for op in following:
+            if op.reads_neighbors and overlaps(area, op.bbox):
+                if op.kind == "filter" or op.frame:
+                    return None
+                l, t, r, b = union((area, op.bbox))
+                area = max(0, l), max(0, t), min(w, r), min(h, b)
+                if (area[2] - area[0]) * (area[3] - area[1]) * 4 >= w * h:
+                    return None
+        l, t, r, b = area
+        l, t = l // tile * tile, t // tile * tile
+        r, b = min(w, (r + tile - 1) // tile * tile), min(h, (b + tile - 1) // tile * tile)
+        if (r - l) * (b - t) * 4 >= w * h:
+            return None
+        region = l, t, r, b
+        patch = self._wet_window(blocks, region, moved=True)
+        if patch is None:
+            return None
+        result = base.fork()
+        result.replace_tiles(patch, region)
+        return result
 
     def _layer_capacity(self):
         # Bound cold work by worst-case fully painted layers, including edge tiles.
@@ -569,7 +619,7 @@ class Renderer:
                         if trace is not None:
                             if brush is not op.brush:
                                 brush = op.brush
-                                trace.set_brush(brush.settings(), brush.tip, brush.texture)
+                                trace.set_brush(_paint_settings(brush), brush.tip, brush.texture)
                             region = trace.trace(surface, op.data)
                             if region is None:
                                 continue
@@ -622,24 +672,33 @@ class Renderer:
         cost = self._surface_bytes(image)
         if cost > self.budget:
             return
-        # Prefer a complete set of raw layers for incremental edits. If the
-        # stack already overflowed, protect the finished image against a
-        # sequential rescan that would evict every layer just before it is read.
+        # Never evict a complete set of raw layers to make room for a composite.
         complete = all(
             not n.visible or not n.blocks or k in self.cache for k, n in state.nodes.items()
         )
         if complete and self.cached_bytes + cost > self.budget:
             return
-        if lower is not None and not complete and self._surface_bytes(lower[1]) <= self.budget:
-            # The final picture would make even a tiny change replay the missing
-            # underpainting. Keep that underpainting in the *same* slot instead.
+        if lower is not None:
+            # Leave room for the working layers too. Reuse the single composite
+            # slot, even when all raw layers fit but recomposing them is costly.
             cut, base = lower
-            self.composite = self._prefix(state, cut), base
-            for key in state.roots[cut:]:
-                if key in self.cache:
-                    self.cache.move_to_end(key)
-        else:
-            self.composite = state, image
+            size = self._surface_bytes(base)
+            working = state.roots[cut:]
+            for key in working:
+                if state.nodes[key].visible and state.nodes[key].blocks:
+                    size += (
+                        self._surface_bytes(self.cache[key][1])
+                        if key in self.cache
+                        else self._index_bytes + self._slots * self._tile_bytes
+                    )
+            if size <= self.budget:
+                self.composite = self._prefix(state, cut), base
+                for key in working:
+                    if key in self.cache:
+                        self.cache.move_to_end(key)
+                self._trim()
+                return
+        self.composite = state, image
         self._trim()
 
     @staticmethod

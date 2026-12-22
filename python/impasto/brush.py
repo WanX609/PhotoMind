@@ -197,6 +197,11 @@ class Brush:
     def settings(self) -> str:
         return _settings(_values(self))
 
+    def _base_values(self):
+        """Recipe shared by opacity variants, excluding full-resolution masks."""
+        values = _values(self)
+        return values[:_OPACITY] + (1.0,) + values[_OPACITY + 1 :]
+
     def pack(self) -> bytes:
         # Standalone files and request fingerprints retain their original bytes.
         return self._encode(_settings_map(_values(self)))
@@ -260,6 +265,7 @@ class Brush:
 # parts of its validation and serialization once, while checking every value.
 _INTEGERS = {"tip_width", "tip_height", "texture_width", "texture_height", "tips", "bristles"}
 _SCALARS = tuple(key for key in Brush.__slots__ if key not in ("tip", "texture"))
+_OPACITY = _SCALARS.index("opacity")
 _values = attrgetter(*_SCALARS)
 _LIMITS = tuple(
     (key, *Brush._ranges.get(key, (0, 1)), key in _INTEGERS)

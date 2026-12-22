@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 pub(crate) mod demand;
 
-#[derive(Deserialize, PartialEq)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum Shape {
     Round,
@@ -15,7 +15,7 @@ pub enum Shape {
     Tip,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Brush {
     pub shape: Shape,

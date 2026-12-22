@@ -28,6 +28,52 @@ def test_settings_preserve_the_portable_brush_and_skip_pixel_payloads():
         assert Brush.unpack(ink.pack()) == ink
 
 
+@pytest.mark.parametrize("parallel", [False, True])
+def test_opacity_variants_match_portable_paint_and_do_not_cache_masks(monkeypatch, parallel):
+    from impasto import Canvas, _native, render
+
+    doc = Canvas(128, 96, parallel=parallel, tile_size=32)
+    tip = np.arange(128, dtype="u1").reshape(16, 8)
+    palette = [Brush.from_tip(a, wet=0.3) for a in (tip, 255 - tip)]
+    palette.append(Brush.preset("wet_oil").with_texture(tip))
+    render._template.cache_clear()
+    with doc.edit():
+        doc.fill("#565476")
+        for i in range(131):
+            b = palette[i % 3].with_settings(opacity=i / 130)
+            doc.stroke([(i % 125, 5), (93, i % 90)], "#ca8547d3", 9, brush=b, seed=i)
+    pixels = doc.read(linear=True)
+    # The two different tip masks have one shared shape, but are validated
+    # separately and must deposit different amounts of paint.
+    assert render._template.cache_info().currsize == 2
+    template, _ = render._paint_settings(palette[0])
+    surface = _native.Surface(128, 96, 32)
+    with pytest.raises(ValueError, match="tip"):
+        surface.paint((template, "1"), b"", b"", False, b"")
+    with pytest.raises(ValueError, match="parameters"):
+        surface.paint((template, "-0.1"), b"", palette[0].tip, False, b"")
+    monkeypatch.delattr(_native, "BrushTemplate")
+    doc.clear_cache()
+    np.testing.assert_array_equal(doc.read(linear=True), pixels)
+
+
+def test_native_template_preserves_json_rounding_at_opacity_midpoints():
+    from impasto import Canvas, _native, render
+
+    doc = Canvas(5, 5)
+    doc.stroke([(2.5, 2.5)], "white", 5)
+    record = next(render.items(doc._state.nodes[doc.active].blocks)).data
+
+    def stamp(settings):
+        surface = _native.Surface(5, 5, 32)
+        surface.paint(settings, record, b"", False, b"")
+        return surface.read((0, 0, 5, 5), True, False)
+
+    for opacity in (0.9491899311542511, 0.36816956102848053, 0.9812872111797333):
+        ink = Brush(opacity=opacity)
+        assert stamp(render._paint_settings(ink)) == stamp(ink.settings())
+
+
 def test_presets_are_valid_and_with_settings_returns_a_copy():
     assert Brush.preset("round") == Brush()
     assert Brush.preset("eraser").mode == "erase"

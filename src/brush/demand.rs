@@ -71,9 +71,13 @@ impl WetWindow {
         Ok(())
     }
 
-    fn set_brush(&mut self, settings: &str, tip: &[u8], texture: &[u8]) -> PyResult<()> {
-        let brush: Brush =
-            serde_json::from_str(settings).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    fn set_brush(
+        &mut self,
+        settings: crate::BrushInput,
+        tip: &[u8],
+        texture: &[u8],
+    ) -> PyResult<()> {
+        let brush = settings.resolve().map_err(PyValueError::new_err)?;
         brush
             .validate(tip, texture)
             .map_err(PyValueError::new_err)?;
