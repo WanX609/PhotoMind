@@ -4,6 +4,10 @@ English · [简体中文](README_zh.md)
 
 **AI agents can paint in layers and change a single brushstroke without redrawing the whole picture.**
 
+<p align="center">
+  <img src="assets/spring-lake.gif" width="660" alt="Spring by the Lake animated painting process">
+</p>
+
 https://github.com/user-attachments/assets/c5b421a2-a140-48ce-8ade-069852901a9a
 
 *Spring by the Lake* · [30s film with music (MP4)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.mp4) · [Download the editable painting (20 layers)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind) · [Full-size PNG](experiments/finals/spring-lake/春日湖畔.png)
@@ -20,12 +24,11 @@ python -m impasto preview lake.photomind lake.png --size 1000
 
 [Windows installer](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Setup.exe) · [Portable ZIP](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Portable.zip) · [macOS 15+ preview (unnotarized)](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4) · [Linux and other CLI builds](docs/MANUAL.en.md#command-line)
 
-## Painting Process & Pixel Art
+## Pixel Art
 
 <p align="center">
-  <img src="assets/spring-lake.gif" width="39%" alt="Spring by the Lake animated painting process">
-  <img src="assets/pixel-mono.png" width="26%" alt="Monochrome pixel art">
-  <img src="assets/pixel-moon.png" width="26%" alt="Pixel art of a black cat in a red scarf on a crescent moon">
+  <img src="assets/pixel-mono.png" width="38%" alt="Monochrome pixel art">
+  <img src="assets/pixel-moon.png" width="38%" alt="Pixel art of a black cat in a red scarf on a crescent moon">
 </p>
 
 ## Why PhotoMind?

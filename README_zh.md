@@ -4,6 +4,10 @@
 
 **让 AI Agent 分层画画，想挪两笔高光时，就只改那两笔，不用重画整张图。**
 
+<p align="center">
+  <img src="assets/spring-lake.gif" width="660" alt="《春日湖畔》绘画过程 GIF">
+</p>
+
 https://github.com/user-attachments/assets/c5b421a2-a140-48ce-8ade-069852901a9a
 
 《春日湖畔》 · [30 秒配乐版（MP4）](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.mp4) · [下载可编辑工程（20 层）](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind) · [查看原尺寸 PNG](experiments/finals/spring-lake/春日湖畔.png)
@@ -20,12 +24,11 @@ python -m impasto preview lake.photomind lake.png --size 1000
 
 [Windows 安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Setup.exe) · [便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Portable.zip) · [macOS 15+ 预览版（未经 Apple 公证）](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4) · [Linux 等平台命令行版](docs/CLI.md#选择启动方式)
 
-## 绘画过程与像素画
+## 像素画
 
 <p align="center">
-  <img src="assets/spring-lake.gif" width="39%" alt="《春日湖畔》绘画过程 GIF">
-  <img src="assets/pixel-mono.png" width="26%" alt="黑白像素画">
-  <img src="assets/pixel-moon.png" width="26%" alt="像素画，系红围巾的黑猫坐在月牙上">
+  <img src="assets/pixel-mono.png" width="38%" alt="黑白像素画">
+  <img src="assets/pixel-moon.png" width="38%" alt="像素画，系红围巾的黑猫坐在月牙上">
 </p>
 
 ## 为什么用 PhotoMind？
