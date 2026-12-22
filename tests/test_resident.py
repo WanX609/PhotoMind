@@ -302,3 +302,63 @@ def test_residency_budget_and_regular_workspace(tmp_path):
     ws.preview(path.name)
     assert not ws._cache.objects and not ws._cache.layers
     np.testing.assert_array_equal(ws.open(path.name).read(), Canvas.open(path).read())
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+@pytest.mark.parametrize("upper", [False, True])
+def test_overflow_keeps_unchanged_underpainting_in_one_pass(parallel, upper):
+    doc = Canvas(192, 128, tile_size=64, parallel=parallel)
+    with doc.edit():
+        for i in range(5):
+            if i:
+                doc.layer(str(i))
+            doc.fill((i * 50, 78, 139, 116))
+            doc.strokes([[(i, y), (182, y + 8)] for y in range(110)], "teal", 2)
+        layer = doc.layer("edit", opacity=0.7, mode="screen")
+        mark = doc.stroke([(44, 21), (70, 52)], "red", 12, brush="wet_oil")
+        if upper:
+            doc.layer("veil", opacity=0.6)
+            doc.stroke([(22, 29), (99, 40)], "gold", 15)
+            doc.activate(layer)
+    renderer = doc._renderer
+    renderer.budget = 3 * (renderer._index_bytes + renderer._slots * renderer._tile_bytes)
+    before = doc.read(linear=True)
+    assert renderer.stats["operations"] == sum(n["count"] for n in doc.layers())
+    assert renderer.cached_bytes <= renderer.budget
+    doc.update(mark, color="blue")
+    renderer.reset_stats()
+    region = doc.read((31, 25, 62, 48), linear=True)
+    after = doc.read(linear=True)
+    assert renderer.stats["operations"] <= 2
+    assert not np.array_equal(before, after)
+    np.testing.assert_array_equal(region, after[25:48, 31:62])
+    assert renderer.cached_bytes <= renderer.budget
+    doc.undo()
+    np.testing.assert_array_equal(doc.read(linear=True), before)
+    doc.redo()
+    doc.clear_cache()
+    np.testing.assert_array_equal(doc.read(linear=True), after)
+
+
+def test_reopened_stack_revalidates_nested_dependencies_and_ignores_failed_trials(tmp_path):
+    path = tmp_path / "group.photomind"
+    c = Canvas(96, 68, tile_size=32)
+    c.fill("black")
+    group = c.group("masked", opacity=0.7)
+    c.layer("source", parent=group)
+    key = c.stroke([(20, 10)], "red", 14)
+    c.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    ws.preview(path.name)
+    c.layer("above", parent=None)
+    c.stroke([(67, 50)], "white", 7)
+    c.save()
+    doc = ws.open(path.name)
+    np.testing.assert_array_equal(doc.read(), c.read())
+    doc.update(key, color="blue")
+    alternate = doc.read()
+    assert not np.array_equal(alternate, c.read())
+    np.testing.assert_array_equal(ws.open(path.name).read(), c.read())
+    c.configure(group, visible=False)
+    c.save()
+    np.testing.assert_array_equal(ws.open(path.name).read(), c.read())

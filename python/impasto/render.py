@@ -142,6 +142,32 @@ class Renderer:
             # identical but the compositor keys committed frames by identity.
             self.composite = target, self.composite[1]
 
+    def resume(self, other, state):
+        """Reuse only after validating the new document, including linked resources."""
+        if self.size != other.size:
+            return
+        for key, entry in other.cache.items():
+            layer = key[0] if isinstance(key, tuple) else key
+            if layer in state.nodes:
+                self.cache[key] = entry
+        if other.composite is not None:
+            old, image = other.composite
+            if (
+                self._surface_bytes(image) <= self.budget
+                and state.roots[: len(old.roots)] == old.roots
+                and state.composite_space == old.composite_space
+                and all(n.matches(state.nodes.get(k)) for k, n in old.nodes.items())
+            ):
+                # Rebind to the verified nodes so subsequent in-memory edits can
+                # still use identity comparisons and release the earlier state.
+                base = (
+                    state
+                    if state.roots == old.roots
+                    else self._prefix(state, len(old.roots), old.nodes)
+                )
+                self.composite = base, image
+        self._trim()
+
     @property
     def cached_bytes(self):
         cost = sum(self._surface_bytes(s) for _, s in self.cache.values())
@@ -499,14 +525,18 @@ class Renderer:
                 raise ValueError("layers must follow the document stack order")
 
             try:
-                image = self.draw(compose, committed=True, prepared=take) if compose else None
+                image = None
+                if compose:
+                    image, lower = self._compose(
+                        compose, compose.roots, prepared=take, checkpoint=True
+                    )
                 # Hidden nodes after the last visible layer still need thumbnails.
                 for _ in ready:
                     pass
                 if image is not None:
                     # Only now are all reservations returned and the most
                     # expensive layers at the back of the eviction queue.
-                    self._remember_composite(compose, image)
+                    self._remember_composite(compose, image, lower)
                 return image
             finally:
                 ready.close()
@@ -575,7 +605,18 @@ class Renderer:
         while self.cache and self.cached_bytes > self.budget:
             self.cache.popitem(last=False)
 
-    def _remember_composite(self, state, image):
+    @staticmethod
+    def _prefix(state, cut, nodes=None):
+        roots = state.roots[:cut]
+        return State(
+            roots,
+            {k: state.nodes[k] for k in (nodes or roots)},
+            roots[-1],
+            size=state.size,
+            composite_space=state.composite_space,
+        )
+
+    def _remember_composite(self, state, image, lower=None):
         if len(state.nodes) < 2:
             return
         cost = self._surface_bytes(image)
@@ -584,11 +625,21 @@ class Renderer:
         # Prefer a complete set of raw layers for incremental edits. If the
         # stack already overflowed, protect the finished image against a
         # sequential rescan that would evict every layer just before it is read.
-        if self.cached_bytes + cost > self.budget and all(
+        complete = all(
             not n.visible or not n.blocks or k in self.cache for k, n in state.nodes.items()
-        ):
+        )
+        if complete and self.cached_bytes + cost > self.budget:
             return
-        self.composite = state, image
+        if lower is not None and not complete and self._surface_bytes(lower[1]) <= self.budget:
+            # The final picture would make even a tiny change replay the missing
+            # underpainting. Keep that underpainting in the *same* slot instead.
+            cut, base = lower
+            self.composite = self._prefix(state, cut), base
+            for key in state.roots[cut:]:
+                if key in self.cache:
+                    self.cache.move_to_end(key)
+        else:
+            self.composite = state, image
         self._trim()
 
     @staticmethod
@@ -747,7 +798,6 @@ class Renderer:
 
         # Adjustment layers can depend on distant pixels in other layers.
         # A stack-wide contrast or blur still needs all source pixels.
-        parallel = self.parallel
         nearby = None
         if window is not None or point is not None:
             if any(n.adjustment for n in state.nodes.values()):
@@ -762,8 +812,6 @@ class Renderer:
                 else:
                     if source is None and prepared is None:
                         nearby = self._warm_window(state, window, roots)
-                    if area < 4 * self.size[2] ** 2:
-                        parallel = False
 
         whole = committed and source is None and window is None and point is None
         if whole and prepared is None and backdrop is None:
@@ -772,7 +820,54 @@ class Renderer:
             if cold is not None:
                 return cold
 
+        remember = whole and prepared is None and backdrop is None
+        combined, lower = self._compose(
+            state,
+            roots,
+            source=source,
+            point=point,
+            window=window,
+            prepared=prepared,
+            nearby=nearby,
+            backdrop=backdrop,
+            checkpoint=remember,
+        )
+        if remember:
+            self._remember_composite(state, combined, lower)
+        return combined
+
+    def _compose(
+        self,
+        state,
+        roots,
+        *,
+        source=None,
+        point=None,
+        window=None,
+        prepared=None,
+        nearby=None,
+        backdrop=None,
+        checkpoint=False,
+    ):
+        parallel = self.parallel
+        if window is not None:
+            l, t, r, b = window
+            if (r - l) * (b - t) < 4 * self.size[2] ** 2:
+                parallel = False
         srgb = state.composite_space == "srgb"
+        lower = None
+        cut = None
+        # Capture a copy-on-write surface inside the existing paint pass.
+        # Never cut through a clip chain, a nested group or a partial view.
+        if (
+            checkpoint
+            and len(roots) == len(state.nodes)
+            and len(roots) > max(1, self._layer_capacity())
+            and self.budget
+        ):
+            target = state.active if state.active in roots[1:] else roots[-1]
+            if not state.nodes[target].clip and not state.nodes[target].adjustment:
+                cut = target
 
         def render_layer(node):
             if self.check:
@@ -798,6 +893,7 @@ class Renderer:
             return raw
 
         def stack(ids, base_image=None, *, nested=False):
+            nonlocal lower
             if base_image is None:
                 combined = Surface(*self.size) if point is None else Surface.blank_pixel()
             elif nested:
@@ -852,19 +948,19 @@ class Renderer:
                             base.composite(render_layer(overlay), 1, mode, parallel, True, srgb)
                         i += 1
                 mode = "normal" if node.mode == "pass_through" else node.mode
+                if node.id == cut and not clipped:
+                    lower = i - 1, combined.fork()
                 combined.composite(base, 1, mode, parallel, False, srgb)
             return combined
 
         try:
             if source is not None:
-                return render_layer(state.nodes[source]).fork()
+                return render_layer(state.nodes[source]).fork(), None
             combined = stack(roots, backdrop)
         finally:
             # Break the mutual closure so closed editors promptly release large tile caches.
             stack = None
-        if whole and prepared is None and backdrop is None:
-            self._remember_composite(state, combined)
-        return combined
+        return combined, lower
 
 
 class StackRenderer(Renderer):

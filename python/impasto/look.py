@@ -89,16 +89,20 @@ def _locators(draw, boxes, at, display, size, mirrored):
         draw.text((u + 3, v), chr(65 + index), fill="#111820")
 
 
-def look(canvas, *boxes, size=384, grid=0, since=None, mode="color"):
-    """Show a coordinate sheet. Automatic details use the changed pixels, never mark bounds."""
-    if len(boxes) > (2 if since is not None else 4):
-        raise ValueError("provide up to four boxes, or two with since")
+def validate_view(size, grid, mode):
     if mode not in MODES:
         raise ValueError("mode must be color, gray, values or mirror")
     if type(size) is not int or not 1 <= size <= 2048:
         raise ValueError("size must be an integer in 1..2048")
     if type(grid) is not int or grid < 0:
         raise ValueError("grid must be a nonnegative integer")
+
+
+def look(canvas, *boxes, size=384, grid=0, since=None, mode="color"):
+    """Show a coordinate sheet. Automatic details use the changed pixels, never mark bounds."""
+    if len(boxes) > (2 if since is not None else 4):
+        raise ValueError("provide up to four boxes, or two with since")
+    validate_view(size, grid, mode)
     full = _box(None, canvas.size)
     details = [_box(box, canvas.size) for box in boxes]
     report = {"mode": mode}

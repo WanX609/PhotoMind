@@ -105,6 +105,93 @@ def test_brief_info_checks_its_dependencies_and_never_authorizes_a_damaged_edit(
     assert before == (tmp_path / name).read_bytes()
 
 
+def test_revision_poll_reads_no_marks_and_honors_external_undo(tmp_path, monkeypatch):
+    path = tmp_path / "poll.photomind"
+    doc = Canvas(80, 60)
+    head = doc.version
+    doc.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    expected = ws.look(path.name, since=head)[0]
+
+    def poll():
+        return ws.look(path.name, since=head, skip_unchanged=True)
+
+    with monkeypatch.context() as m:
+        m.setattr(Canvas, "open", lambda *a, **kw: pytest.fail("poll opened for editing"))
+        assert poll() == ({**expected, "unchanged": True}, None)
+        with pytest.raises(ValueError, match="size"):
+            ws.look(path.name, since=head, size=0, skip_unchanged=True)
+    doc.stroke([(13, 33)], "red", 5)
+    doc.save()
+    changed, image = poll()
+    assert changed["changes"]["count"] and image.startswith(b"\x89PNG")
+    doc.undo()
+    doc.save()
+    assert poll() == ({**expected, "unchanged": True}, None)
+    doc.layer("transparent")
+    doc.save()
+    assert poll()[0]["unchanged"]
+    assert ws.look(path.name, since=doc.version, mode="mirror")[1]
+    assert ws.look(path.name, since=doc.version, boxes=[(0, 0, 5, 6)])[1]
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE revisions SET digest='bad' WHERE id=?", (doc.version,))
+    with pytest.raises(ValueError, match="checksum"):
+        ws.look(path.name, since=doc.version, skip_unchanged=True)
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_indexed_info_matches_canvas_with_sparse_pages_and_history(tmp_path, monkeypatch, legacy):
+    path = tmp_path / "details.photomind"
+    doc = Canvas(40, 40)
+    ids = doc.strokes([[(i % 40, 2)] for i in range(70)], "red", 4)
+    doc.delete(ids[2:6])
+    doc.name_version(doc.version, "first pass")
+    doc.tag("loop", ids[8:])
+    doc.configure(mask=np.full((40, 40), 100, dtype="u1"))
+    layer = doc.layer("ink")
+    doc.stroke([(22, 9)], "gold")
+    doc.activate(doc.layers()[0]["id"])
+    doc.resize(45, 45, mode="canvas")
+    doc.activate(layer)
+    doc.undo()
+    doc.save(path)
+    if legacy:
+        with sqlite3.connect(path) as db:
+            m = storage._metadata(db)[1]
+            del m["layer_counts"]
+            raw = storage._json(m)
+            db.execute(
+                "UPDATE current SET manifest=?,digest=?", (raw, storage._hash("manifest", raw))
+            )
+    ws = Workspace(tmp_path)
+    full = doc.summary()
+    full["tags"] = doc.tags()
+    full["recent"] = [
+        {"revision": k, "label": doc.version_title(k)} for k in doc.recent_versions(32)
+    ]
+    assert full["redo"] and full["layers"][0]["count"] == 66
+    read = storage._packed
+    kinds = set()
+
+    def trace(db, key, kind):
+        kinds.add(kind)
+        return read(db, key, kind)
+
+    monkeypatch.setattr(storage, "_packed", trace)
+    assert ws.history(path.name, limit=5) == {"revision": doc.version, "history": doc.history(5)}
+    assert not kinds
+    assert ws.tags(path.name) == {"revision": doc.version, "tags": doc.tags()}
+    assert kinds == {"layer", "state"}
+    assert ws.info(path.name, recent=32, tags=True) == full
+    assert kinds == ({"layer", "state", "block", "page"} if legacy else {"layer", "state"})
+    kinds.clear()
+    assert ws.info(path.name, recent=32, brief=True) == {
+        **doc.summary(brief=True),
+        "recent": full["recent"],
+    }
+    assert kinds == {"layer", "state"}
+
+
 def test_reference_actions_aliases_and_history(ws):
     base = ws.info("a.impasto")["revision"]
     edit = reference()["example"]

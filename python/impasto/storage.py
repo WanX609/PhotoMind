@@ -16,11 +16,12 @@ from contextlib import closing, contextmanager
 from dataclasses import fields
 from hashlib import sha256
 from pathlib import Path
+from typing import NamedTuple
 
 from ._native import ENGINE_VERSION, Surface
 from .brush import LAYER_MODES, Brush, _BrushReader
-from .document import ConflictError, check_ppi
-from .model import HEADER, POINT, STAMP, Block, Layer, Op, Page, Revision, State, uid
+from .document import ConflictError, Document, check_ppi
+from .model import HEADER, POINT, STAMP, Block, Layer, Op, Page, Revision, State, history_rows, uid
 
 APP_ID = 0x494D5031
 FORMAT = 1
@@ -186,34 +187,37 @@ class ReadCache:
         self.check = None
         self.identity = None
         self.objects = {}
-        self.layers = {}
+        self._renderer = None
+
+    @property
+    def layers(self):
+        return self._renderer.cache if self._renderer is not None else {}
+
+    def detach(self):
+        """A background job can pass the renderer to an editor on another thread."""
+        self._renderer = None
 
     def bind(self, identity):
         if self.identity != identity:
             self.identity = identity
             self.objects = {}
-            self.layers = {}
+            self.detach()
 
     def finish(self, doc, reader):
         # Promote only a completely verified graph. Keep decoded pages and rendered
         # layers together or neither, so layer keys cannot pin an oversized project.
         self.objects = reader.verified or {}
         if not self.objects:
-            self.layers = {}
+            self.detach()
             return
         renderer = doc._renderer
         # Large paintings may borrow unused tile space for verified pages.
         # The two pools together never retain more than their old total.
         borrowed = max(0, self.shared - reader.remaining)
         renderer.budget = max(0, renderer.budget - borrowed)
-        cache = renderer.cache
-        for key, entry in self.layers.items():
-            layer = key[0] if isinstance(key, tuple) else key
-            if layer in doc._state.nodes:
-                cache[key] = entry
-        while cache and renderer.cached_bytes > renderer.budget:
-            cache.popitem(last=False)
-        self.layers = cache
+        if self._renderer is not None:
+            renderer.resume(self._renderer, doc._state)
+        self._renderer = renderer
 
 
 class _Reader:
@@ -404,7 +408,7 @@ class _Reader:
         mask = node.pop("mask")
         return Layer(**node), blocks, mask
 
-    def state(self, key):
+    def state_header(self, key):
         roots, layers, active, tags, *extent = json.loads(_read_blob(self.db, key, "state"))
         if len(extent) > 1:
             raise ValueError("invalid canvas record")
@@ -425,6 +429,10 @@ class _Reader:
         check_ppi(ppi)
         if not all(type(n) is int and n > 0 for n in self.size) or len(self.size) != 2:
             raise ValueError("invalid canvas size")
+        return roots, layers, active, tags, ppi, space, depth
+
+    def state(self, key):
+        roots, layers, active, tags, ppi, space, depth = self.state_header(key)
         if self.size not in self.extents:
             Surface(*self.size, 128)
             self.extents.add(self.size)
@@ -465,12 +473,45 @@ class _OutlineReader(_Reader):
     def __init__(self, db, size):
         super().__init__(db, size)
         self.masked = set()
+        self.blocks = {}
 
     def layer(self, data):
-        layer, _, mask = self.layer_header(data)
+        layer, blocks, mask = self.layer_header(data)
+        self.blocks[layer.id] = blocks
         if mask is not None:
             self.masked.add(layer.id)
         return layer
+
+    def counts(self, manifest):
+        counts = manifest.get("layer_counts")
+        if counts is not None:
+            if (
+                not isinstance(counts, dict)
+                or counts.keys() != self.blocks.keys()
+                or any(type(v) is not int or v < 0 for v in counts.values())
+            ):
+                raise ValueError("invalid layer counts")
+            return counts
+
+        # Legacy pages can be partially full anywhere after a delete. Only read
+        # their checksummed headers, without decoding paths, masks or brushes.
+        def page_count(data):
+            length = struct.unpack_from("<I", data)[0]
+            return len(json.loads(data[4 : 4 + length]))
+
+        def block_count(data):
+            return sum(page_count(_read_blob(self.db, key, "page")) for key in json.loads(data)[3])
+
+        return {
+            k: sum(self.get("block", key, block_count) for key in blocks)
+            for k, blocks in self.blocks.items()
+        }
+
+    def paint_key(self, record):
+        # Roots encode paint order. Layer digests include every block, mask
+        # and group child. Selecting a target or changing tags is not a repaint.
+        roots, layers, *_ = self.state_header(record.root)
+        return self.size, roots, frozenset(layers)
 
 
 def _metadata(db):
@@ -515,6 +556,7 @@ def _publish(db, doc, token, indices):
             "head": doc.version,
             "redo": doc._redo,
             "count": len(doc._history),
+            "layer_counts": {k: n.count for k, n in doc._state.nodes.items()},
             **indices,
             **({"choices": list(doc._choices.items())} if doc._choices else {}),
             **({"version_names": doc._version_names} if doc._version_names else {}),
@@ -702,32 +744,118 @@ def _snapshot(path):
         yield db, token, m
 
 
+class _Record(NamedTuple):
+    id: str
+    parent: str | None
+    label: str
+    created: str
+    root: str
+    restored_from: str | None
+    request: str | None
+    request_hash: str | None
+
+
 def _revision(key, data, digest):
     if _hash("revision", data) != digest:
         raise ValueError("history checksum mismatch")
     record = json.loads(data)
     if len(record) != 8 or record[0] != key:
         raise ValueError("broken history link")
-    return record
+    return _Record(*record)
+
+
+def _records(db):
+    known = set()
+    for key, data, digest in db.execute("SELECT id,record,digest FROM revisions ORDER BY rowid"):
+        record = _revision(key, data, digest)
+        if record.parent is not None and record.parent not in known:
+            raise ValueError("broken history link")
+        known.add(key)
+        yield record
+
+
+def _index(m, history):
+    if len(history) != m["count"] or m["head"] not in history:
+        raise ValueError("incomplete history")
+    names = m.get("version_names", {})
+    if not isinstance(names, dict) or any(
+        key not in history or not text or Document._version_title(text) != text
+        for key, text in names.items()
+    ):
+        raise ValueError("invalid version names")
+    choices = {}
+    if "choices" in m:
+        from .trials import load_choices
+
+        choices = load_choices(m["choices"], history)
+    prev = m["head"]
+    for k in reversed(m["redo"]):
+        if k not in history or history[k].parent != prev:
+            raise ValueError("bad redo cursor")
+        prev = k
+    return names, choices
+
+
+def info(path, *, brief=False, tags=False, recent=0):
+    """Inspect published metadata in one transaction. Never construct a partial Canvas."""
+    with _snapshot(path.resolve(strict=True)) as (db, _, m):
+        head = m["head"]
+        if brief and not recent:
+            row = db.execute("SELECT record,digest FROM revisions WHERE id=?", (head,)).fetchone()
+            if row is None:
+                raise ValueError("incomplete history")
+            current = _revision(head, *row)
+        else:
+            history = {r.id: r for r in _records(db)}
+            names, choices = _index(m, history)
+            current = history[head]
+        size = m["width"], m["height"]
+        reader = _OutlineReader(db, tuple(m.get("original_size", size)))
+        state = reader.state(current.root)
+        if state.size != size:
+            raise ValueError("inconsistent canvas size")
+        if brief:
+            result = state.brief(head, masked=reader.masked)
+        else:
+            result = state.summary(
+                head,
+                history,
+                m["redo"],
+                names,
+                choices,
+                masked=reader.masked,
+                counts=reader.counts(m),
+            )
+        if tags:
+            result["tags"] = state.tags
+        if recent:
+            versions = [current]
+            if recent > 1:
+                paint = reader.paint_key(current)
+                while current.parent is not None and len(versions) < recent:
+                    current = history[current.parent]
+                    parent_paint = reader.paint_key(current)
+                    if parent_paint != paint:
+                        versions.append(current)
+                    paint = parent_paint
+            result["recent"] = [
+                {"revision": r.id, "label": names.get(r.id, r.label)} for r in reversed(versions)
+            ]
+        return result
 
 
 def brief(path, *, tags=False):
-    """Read a verified outline in one transaction. Editing still requires a full load."""
+    return info(path, brief=True, tags=tags)
+
+
+def history(path, limit):
     with _snapshot(path.resolve(strict=True)) as (db, _, m):
-        head = m["head"]
-        row = db.execute("SELECT record,digest FROM revisions WHERE id=?", (head,)).fetchone()
-        if row is None:
-            raise ValueError("incomplete history")
-        root = _revision(head, *row)[4]
-        size = m["width"], m["height"]
-        reader = _OutlineReader(db, tuple(m.get("original_size", size)))
-        state = reader.state(root)
-        if state.size != size:
-            raise ValueError("inconsistent canvas size")
-        result = state.brief(head, masked=reader.masked)
-        if tags:
-            result["tags"] = state.tags
-        return result
+        rows = {r.id: r for r in _records(db)}
+        names, _ = _index(m, rows)
+        return {
+            "revision": m["head"],
+            "history": history_rows(rows, m["head"], names, limit),
+        }
 
 
 def load(cls, path, *, reuse=None, resident=None, **kwargs):
@@ -746,14 +874,7 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
         orders = m.get("paint_order", {})
         if not isinstance(orders, dict) or not all(isinstance(k, str) for k in orders.values()):
             raise ValueError("invalid paint order index")
-        for key, data, digest in db.execute(
-            "SELECT id,record,digest FROM revisions ORDER BY rowid"
-        ):
-            _, parent, label, stamp, root, origin, request, request_hash = _revision(
-                key, data, digest
-            )
-            if parent is not None and parent not in doc._history:
-                raise ValueError("broken history link")
+        for key, parent, label, stamp, root, origin, request, request_hash in _records(db):
             state = reader.state(root)
             runs = ()
             if key in orders:
@@ -782,19 +903,7 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
             raise ValueError("clock for unknown revision")
         if not orders.keys() <= doc._history.keys():
             raise ValueError("paint order for unknown revision")
-        if len(doc._history) != m["count"] or m["head"] not in doc._history:
-            raise ValueError("incomplete history")
-        names = m.get("version_names", {})
-        if not isinstance(names, dict) or any(
-            key not in doc._history or not text or doc._version_title(text) != text
-            for key, text in names.items()
-        ):
-            raise ValueError("invalid version names")
-        doc._version_names = names
-        if "choices" in m:
-            from .trials import load_choices
-
-            doc._choices = load_choices(m["choices"], doc._history)
+        doc._version_names, doc._choices = _index(m, doc._history)
         doc._head = m["head"]
         if (
             doc._history[doc._head].state.size != doc.size
@@ -803,11 +912,6 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
             raise ValueError("inconsistent canvas size")
         doc._state = doc._history[doc._head].state
         doc._redo = m["redo"]
-        prev = doc._head
-        for k in reversed(doc._redo):
-            if k not in doc._history or doc._history[k].parent != prev:
-                raise ValueError("bad redo cursor")
-            prev = k
         doc._file_versions[path] = token
         doc._live_generation = m.get("generation", 0)
         if resident is not None:

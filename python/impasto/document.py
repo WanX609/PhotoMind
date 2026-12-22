@@ -18,7 +18,7 @@ from PIL import Image
 from . import live
 from ._native import Surface
 from .brush import LAYER_MODES
-from .model import STAMP, Layer, Recording, Revision, State, uid
+from .model import STAMP, Layer, Recording, Revision, State, history_rows, uid
 from .render import Renderer, items
 
 
@@ -405,21 +405,7 @@ class Document:
                 yield stamp
 
     def history(self, limit=None):
-        values = list(self._history.values())
-        if limit is not None:
-            values = values[-limit:] if limit > 0 else []
-        return [
-            {
-                "id": r.id,
-                "parent": r.parent,
-                "label": r.label,
-                **({"name": self._version_names[r.id]} if r.id in self._version_names else {}),
-                "time": r.created,
-                "current": r.id == self.version,
-                "restored_from": r.restored_from,
-            }
-            for r in values
-        ]
+        return history_rows(self._history, self.version, self._version_names, limit)
 
     def _parent(self, key):
         for group in self._state.nodes.values():

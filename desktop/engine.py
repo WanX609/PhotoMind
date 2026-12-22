@@ -780,7 +780,7 @@ class OpenJob:
             doc = _from_path(path, resident=resident)
         finally:
             resident.check = None
-            resident.layers = {}
+            resident.detach()
         self._check()
         session = Session(doc, path)
         if session.stamp != initial:

@@ -370,7 +370,7 @@ class State:
     composite_space: str = "linear"
     channel_depth: int = 16
 
-    def layer_rows(self, *, brief=False, masked=()):
+    def layer_rows(self, *, brief=False, masked=(), counts=None):
         # Iterative so inspecting the tree cannot keep tile caches in a closure cycle.
         result = []
         pending = [(None, k) for k in reversed(self.roots)]
@@ -398,7 +398,7 @@ class State:
                     if k not in _LAYER_DEFAULTS or v != _LAYER_DEFAULTS[k]
                 }
             else:
-                row["count"] = n.count
+                row["count"] = n.count if counts is None else counts[k]
             result.append(row)
             if n.children:
                 pending.extend((k, child) for child in reversed(n.children))
@@ -417,6 +417,22 @@ class State:
             "active": self.active,
             "layers": self.layer_rows(brief=True, masked=masked),
             "tags": list(self.tags),
+        }
+
+    def summary(self, head, history, redo, names, choices, *, masked=(), counts=None):
+        """The same wire representation for a loaded canvas and its on-disk index."""
+        return {
+            "size": self.size,
+            "ppi": self.ppi,
+            "revision": head,
+            "active": self.active,
+            "history": len(history),
+            **({"version_name": names[head]} if head in names else {}),
+            "undo": history[head].parent is not None,
+            "redo": bool(redo),
+            "layers": self.layer_rows(masked=masked, counts=counts),
+            "tags": list(self.tags),
+            **({"choices": choices.copy()} if choices else {}),
         }
 
     def clone(self):
@@ -464,6 +480,27 @@ class Revision:
     # ordered inside each layer. A revision is still one undo operation.
     runs: tuple[tuple[str, int], ...] = ()
     timing: bytes = b""
+
+
+def history_rows(history, head, names, limit):
+    """Describe both stored revision records and fully materialized revisions."""
+    from itertools import islice
+
+    tail = history.values()
+    if limit is not None:
+        tail = reversed(list(islice(reversed(tail), max(0, limit))))
+    return [
+        {
+            "id": r.id,
+            "parent": r.parent,
+            "label": r.label,
+            **({"name": names[r.id]} if r.id in names else {}),
+            "time": r.created,
+            "current": r.id == head,
+            "restored_from": r.restored_from,
+        }
+        for r in tail
+    ]
 
 
 def stroke_op(

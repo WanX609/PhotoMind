@@ -889,33 +889,38 @@ class Workspace:
     def info(self, project, *, tags=False, recent=0, brushes=False, brief=False):
         if type(recent) is not int or not 0 <= recent <= 32:
             raise ValueError("recent must be in 0..32")
-        if brief and not (recent or brushes):
+        if not brushes:
             from . import storage
 
-            return storage.brief(self.path(project), tags=tags)
-        doc = self.open(project)
-        result = doc.summary(brief=brief)
-        if brushes:
+            result = storage.info(
+                self.path(project), brief=brief, recent=recent, tags=tags or not brief
+            )
+        else:
+            doc = self.open(project)
+            result = doc.summary(brief=brief)
             result["brushes"] = doc.brush_usage()
-        if recent:
-            result["recent"] = [
-                {"revision": key, "label": doc.version_title(key)}
-                for key in doc.recent_versions(recent)
-            ]
-        if tags:
-            result["tags"] = doc.tags()
-        elif not brief and result["tags"]:
-            result["tag_ids"] = {k: _compact(list(v)) for k, v in doc.tags().items()}
+            if recent:
+                result["recent"] = [
+                    {"revision": key, "label": doc.version_title(key)}
+                    for key in doc.recent_versions(recent)
+                ]
+            if tags or not brief:
+                result["tags"] = doc.tags()
+        if not brief and not tags:
+            refs = result["tags"]
+            result["tags"] = list(refs)
+            if refs:
+                result["tag_ids"] = {k: _compact(list(v)) for k, v in refs.items()}
         return result
 
     def tags(self, project, name=None):
-        doc = self.open(project)
-        tags = doc.tags()
+        info = self.info(project, brief=True, tags=True)
+        tags = info["tags"]
         if name is not None:
             if name not in tags:
                 raise ValueError(f"unknown tag {name!r}")
             tags = {name: tags[name]}
-        return {"revision": doc.version, "tags": tags}
+        return {"revision": info["revision"], "tags": tags}
 
     def find(self, project, **query):
         return asdict(self.open(project).find(**query))
@@ -1115,6 +1120,22 @@ class Workspace:
     def look(
         self, project, *, boxes=(), size=384, grid=0, since=None, mode="color", skip_unchanged=False
     ):
+        # A version poll requests no pixels. Check the published head in one
+        # fresh transaction, never a cached filename, timestamp or live draft.
+        if skip_unchanged and since is not None and not boxes:
+            from .look import validate_view
+
+            validate_view(size, grid, mode)
+            head = self.info(project, brief=True)["revision"]
+            if head == since:
+                return {
+                    "revision": head,
+                    "boxes": [],
+                    "mode": mode,
+                    "since": since,
+                    "changes": {"count": 0, "bounds": None, "max_delta": 0},
+                    "unchanged": True,
+                }, None
         doc = self.open(project)
         data = io.BytesIO()
         sheet = doc.look(*boxes, size=size, grid=grid, since=since, mode=mode)
@@ -1377,9 +1398,10 @@ class Workspace:
         return {"revision": doc.version, "active": doc.active, **result}
 
     def history(self, project, *, limit=32):
+        from . import storage
+
         _page(limit)
-        doc = self.open(project)
-        return {"revision": doc.version, "history": doc.history(limit)}
+        return storage.history(self.path(project), limit)
 
     def name_version(self, project, revision, name, base):
         path = self.path(project)

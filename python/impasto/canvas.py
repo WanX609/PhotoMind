@@ -1215,23 +1215,9 @@ class Canvas(Drawing):
         """A brief summary keeps layer IDs and overrides, omitting counts and default flags."""
         if brief:
             return self._state.brief(self.version)
-        return {
-            "size": self.size,
-            "ppi": self.ppi,
-            "revision": self.version,
-            "active": self.active,
-            "history": len(self._history),
-            **(
-                {"version_name": self._version_names[self.version]}
-                if self.version in self._version_names
-                else {}
-            ),
-            "undo": self._history[self._head].parent is not None,
-            "redo": bool(self._redo),
-            "layers": self.layers(),
-            "tags": list(self._state.tags),
-            **({"choices": self._choices.copy()} if self._choices else {}),
-        }
+        return self._state.summary(
+            self.version, self._history, self._redo, self._version_names, self._choices
+        )
 
     def clear_cache(self):
         self._renderer.clear()
