@@ -7,7 +7,7 @@ export function createManager(command,use,failures){
   'live.stop':tr('请求停止本轮绘画'),'project.copy':tr('创建保存版副本'),'project.open':tr('打开同步后的原稿'),
   'shortcuts.configure':tr('查看快捷键，提议修改，需你确认'),
   'document.read':tr('读取画布尺寸、图层数量、版本与修改状态')}
- const slots={'live.workspace':tr('实时画布'),'live.status':tr('实时状态栏'),'settings.shortcuts':tr('快捷键设置'),'editor.status':tr('编辑器状态栏')}
+ const slots={'live.workspace':tr('实时画布'),'live.status':tr('实时状态栏'),'settings.shortcuts':tr('快捷键设置'),'editor.status':tr('编辑器状态栏'),'editor.panel':tr('编辑器属性栏')}
  const requirement=pack=>pack.minHost?esc(tr('此插件需要 PhotoMind {0} 或更高版本。',pack.minHost)):''
  const changes=preview=>preview.update?[
   preview.added?.length?tr('新增权限　{0}',preview.added.map(p=>permissions[p]).join(' · ')):'',

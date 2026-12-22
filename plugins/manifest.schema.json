@@ -69,7 +69,7 @@
         }
       }
     },
-    "view": { "enum": ["live.status", "live.workspace", "settings.shortcuts", "editor.status"] },
+    "view": { "enum": ["live.status", "live.workspace", "settings.shortcuts", "editor.status", "editor.panel"] },
     "permissions": {
       "type": "array",
       "uniqueItems": true,
@@ -96,7 +96,7 @@
       "then": { "properties": { "permissions": { "const": ["shortcuts.configure"] } } }
     },
     {
-      "if": { "required": ["view"], "properties": { "view": { "const": "editor.status" } } },
+      "if": { "required": ["view"], "properties": { "view": { "enum": ["editor.status", "editor.panel"] } } },
       "then": { "properties": { "permissions": { "const": ["document.read"] } } }
     },
     {

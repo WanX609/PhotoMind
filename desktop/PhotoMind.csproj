@@ -22,6 +22,7 @@
     <EmbeddedResource Include="plugin-smoke.js" />
     <EmbeddedResource Include="language-smoke.js" />
     <EmbeddedResource Include="../plugins/catalog.json" LogicalName="PhotoMind.PluginCatalog.json" />
+    <EmbeddedResource Include="../plugins/slots.json" LogicalName="PhotoMind.PluginSlots.json" />
     <EmbeddedResource Include="../prototypes/studio/locales/en.json" LogicalName="PhotoMind.en.json" />
     <EmbeddedResource Include="performance-smoke.js" />
     <EmbeddedResource Include="window-smoke.js" />

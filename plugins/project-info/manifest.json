@@ -1,0 +1,10 @@
+{
+  "$schema": "../manifest.schema.json",
+  "api": 2,
+  "id": "example.project-info",
+  "version": "1.0.0",
+  "name": "Project info",
+  "description": "Show the aspect ratio, pixel count and history position under Properties.",
+  "view": "editor.panel",
+  "permissions": ["document.read"]
+}

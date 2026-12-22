@@ -1359,6 +1359,7 @@ function renderColors(){
  (color?`<div class="colorContent"><div id="sv"><i id="pin"></i></div><div id="hue"><i id="huePin"></i></div><div class="hueRow"><button id="squareColor" data-act="fg" class="swatch" title="${tr('前景色')}"></button><input aria-label="${tr('颜色十六进制')}" id="hex" maxlength="7"><i class="spacer"></i>${['#efead8','#d16a43','#506f76','#242e3d'].map(v=>`<button class="swatch" title="${v}" data-act="swatch:${v}" style="--swatch:${v}"></button>`).join('')}</div></div>`:
  `<div class="props"><div class="row">${tr('画布')}<span>${p.w} × ${p.h} px</span></div><div class="row muted">${tr('当前图层')}<span class="cut">${esc(l.name)}</span></div>
  ${p.native?desktop.properties(l):`<div class="row">${input('lx','X',l.x,'number')+input('ly','Y',l.y,'number')}</div>`}<button class="chip" data-act="renameLayer">${tr('图层命名')}</button></div>`)
+ if(p.native)desktop.plugins.properties(p,color?null:$('#colors .props'))
  if(!color)return
  setFG(fg)
  for(const id of ['hue','sv']){

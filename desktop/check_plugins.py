@@ -76,6 +76,15 @@ def fixtures(root):
     status("reused", "1.0.0", "function render(){return {text:'replacement'}}")
     status("swap", "2.0.0", counter["worker"], view="editor.status")
     write("print", (ROOT / "plugins/example.print-size.pmpack").read_bytes())
+    write("panel", (ROOT / "plugins/example.project-info.pmpack").read_bytes())
+    status(
+        "badpanel",
+        "1.0.0",
+        "function render(){return {rows:[{label:'title',value:'ok'}],actions:[]}}",
+        id="example.extra",
+        view="editor.panel",
+        permissions=["document.read"],
+    )
     status(
         "audit",
         "1.0.0",

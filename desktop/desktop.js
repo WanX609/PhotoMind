@@ -1170,7 +1170,8 @@ globalThis.photoMind=(()=>{
  }
  function options(){
   return `<i class="line"></i><button data-act="paintPanel" class="paintButton">${icon('strokes',16)}${tr('自动铺笔')}</button>
-   <button data-act="toolShelf" title="${esc(keymap.title('toolShelf',tr('工具库')))}">${tr('工具库')}</button>`
+   <button data-act="toolShelf" title="${esc(keymap.title('toolShelf',tr('工具库')))}">${tr('工具库')}</button>
+   ${plugins.hasTools?`<button class="square pluginPicker" data-act="toolShelf:menu" aria-haspopup="true" title="${tr('插件画法')}" aria-label="${tr('插件画法')}">${icon('down',13)}</button>`:''}`
  }
  function sizeItems(){
   return item('resize:image','image',tr('图像大小…'),keymap.hint('resize:image'))+
@@ -1504,7 +1505,10 @@ globalThis.photoMind=(()=>{
   if(workspace.handle(a,arg)||output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
   if(a==='toolShelf'){
    if(!idle(p)||p.calculating){toast(tr('正在处理当前编辑'));return true}
-   browseTools(p,{initial:p.recipe?.id})
+   if(arg==='menu'){plugins.toolMenu(el);return true}
+   const initial=arg?plugins.toolEntry(arg):p.recipe?.id
+   if(arg&&!initial){toast(tr('插件已停用或版本已变化。'));return true}
+   browseTools(p,{initial,filter:arg?'packs':'all'})
    return true
   }
   if(a==='open'||a==='attach'){open('open',{},{brief:p.draft});return true}

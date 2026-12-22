@@ -20,7 +20,7 @@ def write_source(root, **edits):
     return manifest
 
 
-@pytest.mark.parametrize("stem", ["live-count", "print-size"])
+@pytest.mark.parametrize("stem", ["live-count", "print-size", "project-info"])
 def test_packed_worker_has_source_parity(stem):
     source = PLUGINS / stem
     name = "example." + stem
@@ -106,7 +106,25 @@ def test_editor_schema_tracks_examples_and_privileges():
     assert not validator.is_valid({**editor, "view": "live.workspace"})
 
 
-@pytest.mark.parametrize("kind", ["data", "live.status", "editor.status"])
+def test_slot_contract_matches_host_and_schema(tmp_path):
+    slots = json.loads((PLUGINS / "slots.json").read_bytes())
+    model = json.loads((PLUGINS / "manifest.schema.json").read_bytes())
+    assert set(model["properties"]["view"]["enum"]) == set(slots)
+    validator = pytest.importorskip("jsonschema").Draft202012Validator(model)
+    for view, rule in slots.items():
+        assert 0 < rule["limit"] <= 3
+        grants = [rule["required"], *rule.get("optional", [])]
+        manifest = write_source(tmp_path, view=view, permissions=grants)
+        validator.validate(manifest)
+        assert inspect_source(build(tmp_path))["permissions"] == grants
+        for extra in [*rule.get("publisher", []), "unknown"]:
+            rejected = write_source(tmp_path, view=view, permissions=[*grants, extra])
+            assert not validator.is_valid(rejected)
+            with pytest.raises(ValueError, match="permission"):
+                build(tmp_path)
+
+
+@pytest.mark.parametrize("kind", ["data", "live.status", "editor.status", "editor.panel"])
 def test_starter_and_machine_readable_inspection(tmp_path, kind):
     source = tmp_path / "atelier"
     init_source(source, "atelier.ink", kind)

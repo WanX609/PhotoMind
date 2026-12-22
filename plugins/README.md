@@ -29,6 +29,7 @@
 | --- | --- | --- |
 | 添加画布尺寸、常用提示词 | [风景写生，接口 1](example.sketchbook.pmpack) | 新建画布、画布指令栏的 `/` 菜单。指令只填入输入框 |
 | 看印刷尺寸 | [源码](print-size/) · [可安装包](example.print-size.pmpack) | 普通工程的底栏。按像素和 PPI 显示厘米数，不读取图像 |
+| 看宽高比、像素数和历史位置 | [源码](project-info/) · [可安装包](example.project-info.pmpack) | 开发版中打开工程，切到「属性」，展开 Project info。收起即停止运行 |
 | 统计本轮观看新增的绘制动作 | [笔触计数源码](live-count/) · [可安装包](example.live-count.pmpack) | 实时画布的状态栏 |
 | 共享一组颜色 | [雾港色板](example.harbor.pmpack) | 启用后在画布的「颜色」旁点「色板」，点色样设为前景色。无需脚本 |
 | 显示只读图层列表 | [人机协作源码](https://github.com/WanX609/PhotoMind-Collaboration/tree/main/plugins/collaboration) | 实时画布。停止和接手原稿的权限仅向签名的官方扩展开放 |
@@ -55,7 +56,7 @@ python scripts/pack_plugin.py .artifacts/print .artifacts/atelier.print.pmpack -
 
 `--inspect` reports capabilities without executing the worker. `--check` compares the build with the source. On Windows, use Ctrl+Shift+X to install the package from a file, review permissions, enable it and open a project. The optional desktop test below **executes the selected plugin** in a disposable profile. Use trusted packages only. Increment the three-part version whenever you change a published package. Expanded permissions require fresh approval.
 
-`--init` 拒绝覆盖已有目录。省略 `--template` 生成色板与画布预设，也可选 `live.status`。编辑视图的 `worker.js`，修改 `render`。`--inspect` 输出能力、权限、大小和无头可用性，检查时不执行脚本。`--check` 核对源码和包内容，不认证签名，也不运行视图。
+`--init` 拒绝覆盖已有目录。省略 `--template` 生成色板与画布预设，也可选 `live.status` 或 `editor.panel`。编辑视图的 `worker.js`，修改 `render`。`--inspect` 输出能力、权限、大小和无头可用性，检查时不执行脚本。`--check` 核对源码和包内容，不认证签名，也不运行视图。
 
 需要跑真实界面时，先在 Windows 上[构建本仓库桌面版](../desktop/README.md)。下面的检查会**运行你指定的插件**。仅使用可信包。它在一次性配置中安装、启用、打开对应页面，再退出、停用和移除，输出 JSON。它检测首次加载和卸载，具体功能仍要用真实操作确认。
 

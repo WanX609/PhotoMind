@@ -97,7 +97,7 @@ internal sealed partial class MainForm
                 throw new InvalidDataException(UiText.T("请先停用提供相同语言的插件。"));
             if (!row.Active || row.pack.view==null) return;
             var others=Items.Where(x=>x.Active && x.pack.id!=row.pack.id && x.pack.view==row.pack.view);
-            int limit=row.pack.view is "live.status" or "editor.status"?3:1;
+            int limit=ViewSlot.All[row.pack.view].limit;
             if (others.Count()>=limit)
                 throw new InvalidDataException(UiText.T("此处最多可启用 {0} 个插件，请先停用「{1}」。",limit,others.First().pack.name));
         }

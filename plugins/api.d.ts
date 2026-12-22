@@ -3,8 +3,8 @@
 // coalesce. The worker is destroyed when its tab leaves the foreground.
 export type Render = (state: Snapshot) => Status | Workspace
 
-// editor.status with document.read. No file, layer names, pixels or actions.
-export type EditorRender = (state: {
+// Editor views with document.read. No file, layer names, pixels or actions.
+export interface EditorState {
   locale: string
   document: {
     width: number
@@ -15,7 +15,12 @@ export type EditorRender = (state: {
     versions: number
     dirty: boolean
   }
-}) => Status
+}
+export type EditorRender = (state: EditorState) => Status
+// editor.panel: the host owns the disclosure, title, icons and drawing actions.
+export type PanelRender = (state: EditorState) => {
+  rows: { label: string, value: string }[] // at most eight, plain text only
+}
 
 // settings.shortcuts (desktop 0.16+), separate from the live render callback.
 export interface ShortcutCommand {

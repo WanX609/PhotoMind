@@ -1,0 +1,11 @@
+{
+  "editor.status": { "required": "document.read", "limit": 3 },
+  "editor.panel": { "required": "document.read", "limit": 3 },
+  "live.status": { "required": "live.read", "limit": 3 },
+  "live.workspace": {
+    "required": "live.read", "limit": 1,
+    "optional": ["live.layers"],
+    "publisher": ["live.stop", "project.open", "project.copy"]
+  },
+  "settings.shortcuts": { "required": "shortcuts.configure", "limit": 1 }
+}

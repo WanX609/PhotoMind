@@ -9,6 +9,21 @@ namespace PhotoMind;
 internal sealed record PackCommand(string name, string text);
 internal sealed record PackCanvas(string name, int width, int height);
 
+// Shared with the source packer. Never accept a slot policy from a package
+// or a discovery feed. Data-only installs don't need to load this table.
+internal sealed record ViewSlot(string required,int limit,string[]? optional=null,string[]? publisher=null)
+{
+    internal static readonly Dictionary<string,ViewSlot> All=Load();
+    private static Dictionary<string,ViewSlot> Load()
+    {
+        using var stream=typeof(ViewSlot).Assembly.GetManifestResourceStream("PhotoMind.PluginSlots.json")!;
+        return JsonSerializer.Deserialize<Dictionary<string,ViewSlot>>(stream,PluginPackage.Options)!;
+    }
+    internal bool Accepts(string[] grants,bool official) =>
+        grants.Contains(required) && grants.All(g=>g==required || optional?.Contains(g)==true ||
+            official && publisher?.Contains(g)==true);
+}
+
 // Trusted discovery metadata only. Catalog membership never grants capabilities.
 internal sealed record CatalogItem(string id,string repository,string name,string description)
 {
@@ -57,16 +72,8 @@ internal sealed record Pack(int api, string id, string version, string name, str
             throw new InvalidDataException(UiText.T("旧版插件不能提供此功能，请获取新版插件。"));
 
         var grants=permissions??[];
-        bool supported=view switch
-        {
-            null=>grants.Length==0,
-            "settings.shortcuts"=>grants is ["shortcuts.configure"],
-            "live.status"=>grants is ["live.read"],
-            "editor.status"=>grants is ["document.read"],
-            "live.workspace"=>Allows("live.read") && grants.All(g=>g is "live.read" or "live.layers" ||
-                Publisher && g is ("live.stop" or "project.open" or "project.copy")),
-            _=>false
-        };
+        bool supported=view==null?grants.Length==0:
+            ViewSlot.All.TryGetValue(view,out var slot) && slot.Accepts(grants,Publisher);
         if (!supported || grants.Length!=grants.Distinct().Count())
             throw new InvalidDataException(UiText.T("此插件申请了不支持的权限或界面位置。"));
 

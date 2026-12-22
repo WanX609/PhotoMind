@@ -51,17 +51,16 @@ def _manifest(source):
             )
     if "view" in manifest or "permissions" in manifest:
         view, grants = manifest.get("view"), manifest.get("permissions")
-        if view not in schema["properties"]["view"]["enum"] or not isinstance(grants, list):
+        slots = json.loads(
+            (Path(__file__).resolve().parents[1] / "plugins/slots.json").read_bytes()
+        )
+        if not isinstance(view, str) or view not in slots or not isinstance(grants, list):
             raise ValueError("a view needs a supported slot and a permissions list")
-        required = {
-            "settings.shortcuts": "shortcuts.configure",
-            "editor.status": "document.read",
-        }.get(view, "live.read")
-        allowed = {required}
-        if view == "live.workspace":
-            allowed.add("live.layers")
-            if manifest["id"].startswith("photomind."):
-                allowed.update(("project.copy", "project.open", "live.stop"))
+        rule = slots[view]
+        required = rule["required"]
+        allowed = {required, *rule.get("optional", [])}
+        if manifest["id"].startswith("photomind."):
+            allowed.update(rule.get("publisher", []))
         if (
             not all(isinstance(g, str) and g in allowed for g in grants)
             or required not in grants
@@ -153,7 +152,12 @@ def init_source(source, key, template):
             canvases=[{"name": "Landscape", "width": 1800, "height": 1200}],
         )
     else:
-        sample = sdk / {"live.status": "live-count", "editor.status": "print-size"}[template]
+        samples = {
+            "live.status": "live-count",
+            "editor.status": "print-size",
+            "editor.panel": "project-info",
+        }
+        sample = sdk / samples[template]
         info = _manifest(sample)
         manifest.update(view=info["view"], permissions=info["permissions"])
         worker = (
@@ -213,7 +217,9 @@ def main():
         "--init", metavar="ID", help="create a new source folder, e.g. --init atelier.ink"
     )
     parser.add_argument(
-        "--template", choices=["data", "live.status", "editor.status"], help="starter for --init"
+        "--template",
+        choices=["data", "live.status", "editor.status", "editor.panel"],
+        help="starter for --init",
     )
     mode.add_argument(
         "--inspect", action="store_true", help="validate and print JSON, no output file"

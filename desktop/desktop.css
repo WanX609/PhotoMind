@@ -376,6 +376,15 @@
 .viewStat {padding-left:10px;margin-left:6px;border-left:1px solid var(--line);font-size:12px;max-width:148px}
 .status .viewStat {min-width:0;flex-shrink:10;unicode-bidi:isolate}
 .viewStat:empty {display:none}
+.options .pluginPicker{width:22px;margin-left:-5px}
+#pop .pluginTool span{max-width:16em}
+#pop .pluginTool small{margin-left:auto;max-width:12em;color:var(--soft)}
+#colors .props:has(.pluginPanels details){max-height:min(46dvh,460px);overflow:auto;scrollbar-gutter:stable}
+.pluginPanels details{margin-top:10px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.pluginPanels summary{cursor:pointer;padding:9px 0 2px;font-weight:500}
+.pluginPanels dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:6px;margin:8px 0 0;user-select:text}
+.pluginPanels dt{color:var(--soft)}
+.pluginPanels dd{margin:0;text-align:end;font-variant-numeric:tabular-nums}
 #pluginPane .packFailure {color:var(--ink);user-select:text}
 #pluginPane .packSection {justify-content:space-between;align-items:baseline}
 #packMessage button {color:var(--ink);text-decoration:underline;margin-left:8px}

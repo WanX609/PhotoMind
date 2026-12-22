@@ -106,11 +106,64 @@ export function statusView(pack,bar,before=null){
  return {update:worker.update,dispose(){chip.remove();worker.dispose()}}
 }
 
+// A disclosure is cheap. Only an open, visible one owns a worker. In
+// particular, hiding the sidebar or entering focus mode releases the grant.
+function panelView(pack,bar){
+ const section=document.createElement('details'),title=document.createElement('summary'),rows=document.createElement('dl')
+ section.dataset.view=pack.id
+ title.textContent=pack.name
+ section.append(title,rows)
+ bar.append(section)
+ let worker,latest,closed=false
+ function draw(model){
+  if(Object.keys(model).length!==1||!Array.isArray(model.rows)||model.rows.length>8)throw Error()
+  const children=[]
+  for(const row of model.rows){
+   if(!row||Object.keys(row).length!==2)throw Error()
+   for(const [text,element,max] of [[row.label,'dt',40],[row.value,'dd',80]]){
+    if(typeof text!=='string'||!text.trim()||text.length>max||/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(text))throw Error()
+    const cell=document.createElement(element)
+    cell.textContent=text
+    children.push(cell)
+   }
+  }
+  rows.replaceChildren(...children)
+ }
+ function stop(){
+  worker?.dispose()
+  worker=null
+  rows.replaceChildren()
+ }
+ function dispose(){
+  closed=true
+  observer.disconnect()
+  section.ontoggle=null
+  section.remove()
+  stop()
+ }
+ const observer=new ResizeObserver(([entry])=>{
+  if(closed||!section.open)return
+  if(!entry.contentRect.width){if(worker)stop();return}
+  if(!worker){
+   worker=createViewWorker(pack,()=>{},draw,reason=>{
+    dispose()
+    toast(pack.name+' · '+reason)
+   })
+   if(latest)worker.update(latest)
+  }
+ })
+ section.ontoggle=()=>{
+  if(section.open)observer.observe(section)
+  else{observer.disconnect();stop()}
+ }
+ return {update(state){latest=state;worker?.update(state)},dispose}
+}
+
 export function mountEditorViews(packs,p,bar){
  const before=bar.querySelector('.spacer')
  let last
  const handles=visibleViews(pack=>{
-  const view=statusView(pack,bar,before)
+  const view=pack.view==='editor.panel'?panelView(pack,bar):statusView(pack,bar,before)
   if(last)view.update(last)
   return view
  })
