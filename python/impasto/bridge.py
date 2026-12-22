@@ -893,7 +893,11 @@ class Workspace:
             from . import storage
 
             result = storage.info(
-                self.path(project), brief=brief, recent=recent, tags=tags or not brief
+                self.path(project),
+                brief=brief,
+                recent=recent,
+                tags=tags or not brief,
+                resident=self._cache,
             )
         else:
             doc = self.open(project)

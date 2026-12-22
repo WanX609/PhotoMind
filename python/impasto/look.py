@@ -1,6 +1,6 @@
 """Coordinate-labelled inspection sheets from one canvas snapshot."""
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageOps
 
 from .canvas import _view_size
 from .drawing import _box
@@ -100,6 +100,8 @@ def validate_view(size, grid, mode):
 
 def look(canvas, *boxes, size=384, grid=0, since=None, mode="color"):
     """Show a coordinate sheet. Automatic details use the changed pixels, never mark bounds."""
+    from PIL import ImageDraw
+
     if len(boxes) > (2 if since is not None else 4):
         raise ValueError("provide up to four boxes, or two with since")
     validate_view(size, grid, mode)

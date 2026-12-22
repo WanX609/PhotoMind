@@ -218,6 +218,7 @@ class ReadCache:
         self.check = None
         self.identity = None
         self.objects = {}
+        self.page_counts = {}
         self._renderer = None
 
     @property
@@ -232,12 +233,14 @@ class ReadCache:
         if self.identity != identity:
             self.identity = identity
             self.objects = {}
+            self.page_counts.clear()
             self.detach()
 
     def finish(self, doc, reader):
         # Promote only a completely verified graph. Keep decoded pages and rendered
         # layers together or neither, so layer keys cannot pin an oversized project.
         self.objects = reader.verified or {}
+        self.page_counts.clear()
         if not self.objects:
             self.detach()
             return
@@ -533,7 +536,7 @@ class _OutlineReader(_Reader):
             self.masked.add(layer.id)
         return layer
 
-    def counts(self, manifest):
+    def counts(self, manifest, resident):
         counts = manifest.get("layer_counts")
         if counts is not None:
             if (
@@ -546,12 +549,30 @@ class _OutlineReader(_Reader):
 
         # Legacy pages can be partially full anywhere after a delete. Only read
         # their checksummed headers, without decoding paths, masks or brushes.
-        def page_count(data):
+        # A resident reader can remember just counts until it opens the real
+        # pages. Never trust an ID alone or keep the underlying payload here.
+        def page_count(key):
+            packed = _packed(self.db, key, "page")
+            if resident is not None:
+                stamp = _packed_hash(key, packed)
+                entry = resident.objects.get(("page", key))
+                if entry is not None and stamp == entry[0]:
+                    return len(entry[1].ops)
+                if stamp in resident.page_counts:
+                    return resident.page_counts[stamp]
+            data = _unpack(packed, key, "page")
             length = struct.unpack_from("<I", data)[0]
-            return len(json.loads(data[4 : 4 + length]))
+            count = len(json.loads(data[4 : 4 + length]))
+            if (
+                resident is not None
+                and not resident.objects
+                and len(resident.page_counts) < min(4096, resident.budget // 512)
+            ):
+                resident.page_counts[stamp] = count
+            return count
 
         def block_count(data):
-            return sum(page_count(_read_blob(self.db, key, "page")) for key in json.loads(data)[3])
+            return sum(page_count(key) for key in json.loads(data)[3])
 
         return {
             k: sum(self.get("block", key, block_count) for key in blocks)
@@ -859,7 +880,7 @@ def _index(m, history):
     return names, choices
 
 
-def info(path, *, brief=False, tags=False, recent=0):
+def info(path, *, brief=False, tags=False, recent=0, resident=None):
     """Inspect published metadata in one transaction. Never construct a partial Canvas."""
     with _snapshot(path.resolve(strict=True)) as (db, _, m):
         head = m["head"]
@@ -880,6 +901,8 @@ def info(path, *, brief=False, tags=False, recent=0):
         if brief:
             result = state.brief(head, masked=reader.masked)
         else:
+            if resident is not None and m.get("layer_counts") is None:
+                resident.bind((path.resolve(), m["doc"], (*size, m["tile"])))
             result = state.summary(
                 head,
                 history,
@@ -887,7 +910,7 @@ def info(path, *, brief=False, tags=False, recent=0):
                 names,
                 choices,
                 masked=reader.masked,
-                counts=reader.counts(m),
+                counts=reader.counts(m, resident),
             )
         if tags:
             result["tags"] = state.tags

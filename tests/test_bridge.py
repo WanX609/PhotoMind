@@ -192,6 +192,52 @@ def test_indexed_info_matches_canvas_with_sparse_pages_and_history(tmp_path, mon
     assert kinds == {"layer", "state"}
 
 
+def test_resident_legacy_counts_recheck_packed_pages_and_yield_to_decoded_pages(
+    tmp_path, monkeypatch
+):
+    doc = Canvas(40, 40)
+    doc.strokes([[(i % 40, 2)] for i in range(285)], "red", 4)
+    path = tmp_path / "legacy.photomind"
+    doc.save(path)
+    with sqlite3.connect(path) as db:
+        m = storage._metadata(db)[1]
+        del m["layer_counts"]
+        raw = storage._json(m)
+        db.execute("UPDATE current SET manifest=?,digest=?", (raw, storage._hash("manifest", raw)))
+
+    ws = Workspace(tmp_path, resident=True)
+    unpack = storage._unpack
+    pages = []
+
+    def trace(data, key, kind):
+        if kind == "page":
+            pages.append(key)
+        return unpack(data, key, kind)
+
+    monkeypatch.setattr(storage, "_unpack", trace)
+    expected = doc.summary()
+    assert ws.info(path.name) == expected
+    assert len(pages) == len(ws._cache.page_counts) == 3
+    assert not ws._cache.objects and not ws._cache.layers
+    pages.clear()
+    assert ws.info(path.name) == expected
+    assert not pages
+    with sqlite3.connect(path) as db:
+        key, packed = db.execute(
+            "SELECT digest,data FROM objects WHERE kind='page' LIMIT 1"
+        ).fetchone()
+        db.execute("UPDATE objects SET data=? WHERE digest=?", (packed + b"!", key))
+    with pytest.raises(ValueError, match="corrupt page"):
+        ws.info(path.name)
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE objects SET data=? WHERE digest=?", (packed, key))
+    assert ws.open(path.name).summary() == expected
+    assert ws._cache.objects and not ws._cache.page_counts
+    pages.clear()
+    assert ws.info(path.name) == expected
+    assert not pages
+
+
 def test_reference_actions_aliases_and_history(ws):
     base = ws.info("a.impasto")["revision"]
     edit = reference()["example"]
