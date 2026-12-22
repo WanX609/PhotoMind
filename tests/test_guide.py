@@ -19,6 +19,30 @@ def post(view, data, origin=None, mime="application/json"):
         return json.load(response)
 
 
+@pytest.mark.parametrize("length,consumed", [(18, 18), (50000, 0), (-1, 0), ("invalid", 0)])
+def test_viewer_replies_before_discarding_a_rejected_body(length, consumed):
+    import io
+    from email.message import Message
+    from unittest.mock import Mock
+
+    from impasto.viewer import _Handler
+
+    handler = _Handler.__new__(_Handler)
+    handler.server = Mock()
+    handler.server.viewer._prefix = "/view/"
+    handler.server.viewer.host = "localhost"
+    handler.connection = Mock()
+    handler.path = "/view/guide"
+    handler.headers = Message()
+    handler.headers["Content-Length"] = str(length)
+    handler.rfile = io.BytesIO(b"X" * 100)
+    calls = []
+    handler.reply = lambda code, payload: calls.append((code, handler.rfile.tell()))
+    handler.do_POST()
+    assert calls == [(403, 0)]
+    assert handler.close_connection and handler.rfile.tell() == consumed
+
+
 def test_guide_session_and_transport(tmp_path, monkeypatch):
     monkeypatch.setenv("IMPASTO_CONFIG_DIR", str(tmp_path))
     c = Canvas(40, 40)

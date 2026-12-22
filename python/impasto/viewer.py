@@ -210,6 +210,8 @@ class _Server(ThreadingHTTPServer):
 
 
 class _Handler(BaseHTTPRequestHandler):
+    _POST_LIMIT = 32768
+
     def setup(self):
         super().setup()
         self.connection.settimeout(15)
@@ -238,19 +240,25 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         view = self.server.viewer
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
         if self.path != view._prefix + "guide":
-            return self.reply(405, {"error": "read only"})
+            return self._reject_post(405, "read only", length)
         if (
             self.headers.get("Host") != view.host
             or self.headers.get("Origin") != view.origin
             or self.headers.get_content_type() != "application/json"
         ):
-            return self.reply(403, {"error": "invalid session"})
+            return self._reject_post(403, "invalid session", length)
+        if not 0 < length <= self._POST_LIMIT:
+            return self.reply(400, {"error": "invalid guide"})
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 32768:
-                raise ValueError("invalid length")
-            data = json.loads(self.rfile.read(length).decode("utf8"))
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise ValueError("truncated request")
+            data = json.loads(body.decode("utf8"))
             if isinstance(data, dict) and "topic" in data:
                 if "note" not in data:
                     raise ValueError("missing note")
@@ -261,6 +269,16 @@ class _Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "invalid guide"})
         except OSError:
             return self.reply(500, {"error": "cannot save guide"})
+
+    def _reject_post(self, code, reason, length):
+        # Headers and body can arrive separately. Closing with unread bytes
+        # can reset a Windows loopback connection before the error is read.
+        # Reply first, then discard only a bounded body, without decoding it.
+        self.close_connection = True
+        self.reply(code, {"error": reason})
+        if 0 < length <= self._POST_LIMIT:
+            self.connection.settimeout(1)
+            self.rfile.read(length)
 
     def do_GET(self):
         view = self.server.viewer
