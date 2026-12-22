@@ -44,7 +44,7 @@ class Plan:
         doc._idle()
         fmt = FORMATS.get(str(fmt).lower().lstrip("."))
         if not fmt:
-            raise ValueError("supported formats: PNG, JPEG, WebP, TIFF, PSD, ORA, MP4")
+            raise ValueError("supported formats: PNG, JPEG, WebP, TIFF, PSD, ORA, MP4, PhotoMind")
         if policy not in ("strict", "merge"):
             raise ValueError("policy must be 'strict' or 'merge'")
         if fmt != "JPEG" and background is not None:
@@ -391,6 +391,30 @@ def preflight(
     if str(fmt).lower().lstrip(".") != "mp4":
         if duration is not None or resolution is not None or speed is not None:
             raise ValueError("duration, speed and resolution are only available for MP4")
+        if str(fmt).lower().lstrip(".") == PROJECT_SUFFIX[1:]:
+            from .storage import COMPACT_FORMAT, FORMAT
+
+            doc._idle()
+            if revision is not None and revision != doc.version:
+                raise ValueError("a project copy needs the current revision")
+            if (
+                policy not in ("strict", "compact")
+                or any(x is not None for x in (layer, background, psd_depth, output_size))
+                or proof
+            ):
+                raise ValueError(
+                    "a project copy needs the full canvas and strict or compact policy"
+                )
+            return {
+                "format": "PhotoMind",
+                "project_format": COMPACT_FORMAT if policy == "compact" else FORMAT,
+                "policy": policy,
+                "revision": doc.version,
+                "size": doc.size,
+                "history": len(doc._history),
+                "ready": True,
+                "issues": [],
+            }
         plan = Plan(doc, fmt, revision, layer, policy, background, proof, psd_depth)
         plan.check_size(output_size)
         return {**plan.report, "size": tuple(output_size)} if output_size else plan.report
@@ -429,6 +453,30 @@ def export(
     output_size=None,
 ):
     path = Path(path)
+    if path.suffix.lower() == PROJECT_SUFFIX:
+        from .storage import save
+
+        report = preflight(
+            doc,
+            path.suffix,
+            revision,
+            layer,
+            policy,
+            background,
+            proof,
+            psd_depth,
+            duration=duration,
+            speed=speed,
+            resolution=resolution,
+            output_size=output_size,
+        )
+        if quality != 95:
+            raise ValueError("JPEG quality does not apply to a project copy")
+        # Editable files are never replaced, even when image overwrite is allowed.
+        if path.is_symlink() or path.resolve() in doc._file_versions:
+            raise ValueError("cannot replace an editable project with an export")
+        save(doc, path, copy_format=report["project_format"])
+        return report
     if path.suffix.lower() == ".mp4":
         if output_size is not None:
             raise ValueError("use resolution for MP4")

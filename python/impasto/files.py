@@ -26,7 +26,8 @@ FORMATS = {
     "psd": "PSD",
     "ora": "ORA",
 }
-EXPORT_FORMATS = (*FORMATS, "mp4")
+RENDER_FORMATS = (*FORMATS, "mp4")
+EXPORT_FORMATS = (*RENDER_FORMATS, "photomind")
 
 
 def publish(path, write, overwrite):

@@ -78,6 +78,113 @@ def test_old_and_new_brush_records_share_masks_but_keep_exact_variants(tmp_path,
     assert copy.inspect(a) == doc.inspect(a) and copy.inspect(b) == doc.inspect(b)
 
 
+def test_compact_copy_deduplicates_recipes_and_preserves_editable_history(tmp_path):
+    from impasto.bridge import Workspace
+    from impasto.render import pages
+
+    original, copy, back = (tmp_path / f"{name}.photomind" for name in ("old", "compact", "back"))
+    doc = Canvas(176, 90)
+    tip = np.random.default_rng(27).integers(0, 256, (32, 64), dtype="u1")
+    brush = Brush.from_tip(tip, secondary="#963b33").with_texture(255 - tip, strength=0.2)
+    with doc.edit("wash"):
+        marks = [
+            doc.stroke(
+                [(i * 2, 42), (130, i)],
+                "#cca768d1",
+                9,
+                brush=brush.with_settings(opacity=i / 81, angle=-0.0 if i % 2 else 0.0),
+            )
+            for i in range(1, 81)
+        ]
+    doc.name_version(doc.version, "base")
+    doc.tag("ink", marks[:6])
+    doc.update(marks[3], color="blue")
+    newer = doc.version
+    doc.undo()
+    doc.save(original)
+    source = original.read_bytes()
+    old_keys = [
+        (p.digest, p.packed_hash, p.resources) for p in pages(doc._state.nodes[doc.active].blocks)
+    ]
+    generation = doc._live_generation
+    assert doc.export(copy, policy="compact")["project_format"] == 2
+    assert (doc._live_path, doc._live_generation) == (original, generation)
+    assert doc._file_versions.keys() == {original}
+    assert old_keys == [
+        (p.digest, p.packed_hash, p.resources) for p in pages(doc._state.nodes[doc.active].blocks)
+    ]
+    assert copy.stat().st_size < original.stat().st_size // 2
+    with sqlite3.connect(copy) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (2,)
+        assert db.execute("SELECT COUNT(*) FROM objects WHERE kind='brush'").fetchone() == (2,)
+    ws = Workspace(tmp_path, resident=True)
+    assert ws.info(copy.name, recent=8, tags=True) == ws.info(original.name, recent=8, tags=True)
+    for _ in range(2):
+        loaded = ws.open(copy.name)
+        assert loaded.summary() == doc.summary()
+        assert loaded.history() == doc.history()
+        for key in marks:
+            assert loaded.inspect(key)["brush"].pack() == doc.inspect(key)["brush"].pack()
+        for revision in doc._history:
+            assert list(loaded.stroke_times(revision)) == list(doc.stroke_times(revision))
+            np.testing.assert_array_equal(
+                loaded.read(revision=revision, linear=True),
+                doc.read(revision=revision, linear=True),
+            )
+    assert loaded.redo() == newer
+    loaded.update(marks[-1], color="cyan")
+    loaded.save()
+    edited = Canvas.open(copy)
+    assert edited.export(back)["project_format"] == 1
+    assert edited.history() == Canvas.open(back).history()
+    np.testing.assert_array_equal(loaded.read(linear=True), Canvas.open(back).read(linear=True))
+    with sqlite3.connect(copy) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (2,)
+        db.execute("DELETE FROM objects WHERE kind='brush'")
+    with pytest.raises(ValueError, match="missing brush"):
+        ws.open(copy.name)
+    assert original.read_bytes() == source
+    doc.update(marks[0], color="black")
+    doc.save()
+    assert Canvas.open(original).version == doc.version
+
+
+def test_project_copy_requires_new_file_and_explicit_format(tmp_path):
+    source = tmp_path / "a.photomind"
+    target = tmp_path / "b.photomind"
+    doc = Canvas(18, 15)
+    doc.stroke([(5, 4)], "red", 4, opacity=0.42)
+    doc.save(source)
+    for options in (
+        {"layer": doc.active},
+        {"output_size": (42, 10)},
+        {"policy": "merge"},
+        {"revision": "stale"},
+        {"duration": 3},
+        {"quality": 32},
+    ):
+        with pytest.raises(ValueError):
+            doc.export(target, **options)
+    assert not target.exists()
+    with pytest.raises(ValueError, match="replace"):
+        doc.export(source, policy="compact")
+    doc.export(target, policy="compact")
+    with pytest.raises(FileExistsError):
+        doc.export(target, overwrite=True)
+    with sqlite3.connect(target) as db:
+        db.execute("PRAGMA user_version=1")
+    with pytest.raises(ValueError, match="inconsistent project format"):
+        Canvas.open(target)
+
+
+@pytest.mark.parametrize("key", [[], ["key", 0], ["key", 1.1], ["key", True], [3, 0.1]])
+def test_invalid_brush_variants_are_rejected(key):
+    with pytest.raises(ValueError, match="invalid brush variant"):
+        storage._Reader(None, (1, 1), compact=True).read_brush(key)
+    with pytest.raises(ValueError, match="invalid brush variant"):
+        storage._Reader(None, (1, 1)).read_brush(["key", 0.1])
+
+
 def test_real_reopen_at_undo_and_restore(tmp_path):
     p = tmp_path / "樹冠.impasto"
     c = Canvas(180, 136)
@@ -238,9 +345,9 @@ def test_new_file_inherits_from_destination_and_cleans_staging(tmp_path, monkeyp
     original = storage._persist
     writes = []
 
-    def record(doc, path, token, *, created):
+    def record(doc, path, token, *, created, copy_format=None):
         writes.append((path, created))
-        return original(doc, path, token, created=created)
+        return original(doc, path, token, created=created, copy_format=copy_format)
 
     monkeypatch.setattr(storage, "_persist", record)
     c.save(target)
@@ -250,6 +357,11 @@ def test_new_file_inherits_from_destination_and_cleans_staging(tmp_path, monkeyp
     assert first and not second
     assert temp.parent == target.parent and temp != target
     assert direct == target and list(tmp_path.iterdir()) == [target]
+    copy = tmp_path / "copy.photomind"
+    c.export(copy, policy="compact")
+    temp, first = writes[-1]
+    assert first and temp.parent == copy.parent and temp != copy
+    assert set(tmp_path.iterdir()) == {target, copy}
 
 
 def test_initial_publish_is_atomic_and_respects_other_creators(tmp_path, monkeypatch):

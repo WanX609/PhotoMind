@@ -447,6 +447,11 @@ def test_cli_uses_utf8_json_and_conflict_exit_codes(tmp_path):
     assert cli("sample", f, "0", "0", "--frame", json.dumps(meta["frame"]))["points"] == [[10, 15]]
     assert cli("undo", f, "--base", saved["revision"])["revision"] == base
     assert cli("redo", f, "--base", base)["revision"] == saved["revision"]
+    copy = str(tmp_path / "接手.photomind")
+    report = cli("preflight", f, "photomind", "--policy", "compact")
+    assert report["project_format"] == 2 and not Path(copy).exists()
+    assert cli("export", f, copy, "--policy", "compact")["revision"] == saved["revision"]
+    assert cli("info", copy, "--brief") == outline
     assert cli("diff", f, "--before", base)["count"] == 120 * 60
     assert cli("preflight", f, "psd")["ready"]
     assert cli("export", f, str(img), code=1)["error"] == "FileExistsError"

@@ -1,4 +1,4 @@
-"""Impasto v1: append-only revision graph and content-addressed pages in SQLite.
+"""Append-only revision graph and content-addressed pages in SQLite.
 
 Only explicit data types are decoded. There is no pickle, code execution, external path
 resolution or dependency on Python generators in the file format.
@@ -25,6 +25,7 @@ from .model import HEADER, POINT, STAMP, Block, Layer, Op, Page, Revision, State
 
 APP_ID = 0x494D5031
 FORMAT = 1
+COMPACT_FORMAT = 2
 LAYER_ATTRS = tuple(f.name for f in fields(Layer) if f.name not in ("mask", "blocks"))
 MAX_BYTES = 540_000_000
 
@@ -76,7 +77,7 @@ def _resources(entries):
     refs = set()
     for _, _, _, _, _, brush, selection, asset, _, *_ in entries:
         if brush:
-            refs.add(("brush", brush))
+            refs.add(("brush", brush[0] if isinstance(brush, list) else brush))
         if selection is not None:
             refs.add(("asset", selection))
         if asset is not None:
@@ -85,10 +86,12 @@ def _resources(entries):
 
 
 class _Writer:
-    def __init__(self, db):
+    def __init__(self, db, *, compact=False, detached=False):
         self.db = db
         self.known = set()
         self.identities = {}
+        self.recipes = {} if compact else None
+        self.detached = detached
 
     def put(self, kind, data, *, page=None):
         key = _hash(kind, data)
@@ -112,7 +115,28 @@ class _Writer:
     def asset(self, value):
         return self.ref("asset", value, bytes)
 
+    def brush(self, value):
+        if self.recipes is None or value is None or value.opacity in (0.0, 1.0):
+            return self.ref("brush", value, Brush._pack_project)
+        # A compact page references one complete recipe plus the exact scalar.
+        # Brush alpha and 8-bit colour alpha must remain independently editable.
+        idx = "brush", id(value)
+        if idx not in self.identities:
+            key = value._recipe_key()
+            if key not in self.recipes:
+                base = value.with_settings(opacity=1.0)
+                self.recipes[key] = self.put("brush", base._pack_project())
+            self.identities[idx] = [self.recipes[key], value.opacity]
+        return self.identities[idx]
+
     def page(self, page):
+        if self.detached:
+            # Exporting another encoding must not change the source canvas's
+            # verified page keys, including pages shared with drafts.
+            idx = "page", id(page)
+            if idx not in self.identities:
+                self.identities[idx] = self.encode_page(page)
+            return self.identities[idx]
         # Check this particular database. Save As may be writing to a different file.
         key = page.digest
         if key and (
@@ -123,11 +147,14 @@ class _Writer:
         ):
             self.known.add(key)
             return key
+        return self.encode_page(page)
+
+    def encode_page(self, page):
         # Variable metadata is inspectable JSON. Stroke samples are raw little-endian floats.
         raw = bytearray()
         entries = []
         for op in page.ops:
-            brush = self.ref("brush", op.brush, Brush._pack_project)
+            brush = self.brush(op.brush)
             asset = self.asset(op.data) if op.kind == "raster" else None
             kind = op.kind
             if kind == "raster":
@@ -153,9 +180,13 @@ class _Writer:
             if n:
                 raw.extend(op.data)
         head = _json(entries)
-        page.digest = self.put("page", struct.pack("<I", len(head)) + head + raw, page=page)
-        page.resources = _resources(entries)
-        return page.digest
+        key = self.put(
+            "page", struct.pack("<I", len(head)) + head + raw, page=None if self.detached else page
+        )
+        if not self.detached:
+            page.digest = key
+            page.resources = _resources(entries)
+        return key
 
     def encode_block(self, block):
         pages = [self.page(page) for page in block.pages]
@@ -221,12 +252,13 @@ class ReadCache:
 
 
 class _Reader:
-    def __init__(self, db, size, reuse=None, resident=None):
+    def __init__(self, db, size, reuse=None, resident=None, *, compact=False):
         self.db = db
         self.size = self.original = size
         self.extents = set()
         self.frames = {}
         self.brush = _BrushReader()
+        self.compact = compact
         self.cache = {}
         self.check = resident.check if resident else None
         self.prior = resident.objects if resident else {}
@@ -284,6 +316,9 @@ class _Reader:
             cost = len(raw) + 512
             if kind == "page":
                 cost += 640 * len(value.ops)
+                if self.compact:
+                    # Variants are attached to their pages, outside the brush table.
+                    cost += sum(384 for op in value.ops if op.brush and 0 < op.brush.opacity < 1)
         if kind == "page":
             value.packed_hash = fingerprint
         if self.verified is not None:
@@ -309,6 +344,22 @@ class _Reader:
     def mask(self, key):
         return self.asset(key, self.size[0] * self.size[1])
 
+    def read_brush(self, key):
+        if not isinstance(key, list):
+            return self.get("brush", key, self.brush) if key else None
+        if (
+            not self.compact
+            or len(key) != 2
+            or not isinstance(key[0], str)
+            or type(key[1]) is not float
+            or not 0 < key[1] < 1
+        ):
+            raise ValueError("invalid brush variant")
+        base = self.get("brush", key[0], self.brush)
+        if base.opacity != 1.0:
+            raise ValueError("invalid base opacity")
+        return base.with_settings(opacity=key[1])
+
     def page(self, data, digest):
         length = struct.unpack_from("<I", data)[0]
         start = 4 + length
@@ -331,7 +382,7 @@ class _Reader:
                     self.extents.add(frame[2:])
                 frame = self.frames.setdefault(frame, frame)
             if bkey != previous:
-                brush = self.get("brush", bkey, self.brush) if bkey else None
+                brush = self.read_brush(bkey)
                 previous = bkey
             args = _freeze(args)
             if not isinstance(n, int) or n < 0 or start + n > len(data):
@@ -517,12 +568,15 @@ class _OutlineReader(_Reader):
 def _metadata(db):
     if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
         raise ValueError("not a PhotoMind project")
-    if db.execute("PRAGMA user_version").fetchone()[0] != FORMAT:
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version not in (FORMAT, COMPACT_FORMAT):
         raise ValueError("unsupported project format")
     row = db.execute("SELECT token,manifest,digest FROM current WHERE id=1").fetchone()
     if not row or _hash("manifest", row[1]) != row[2]:
         raise ValueError("missing or corrupt project manifest")
     meta = json.loads(row[1])
+    if meta.get("format", FORMAT) != version:
+        raise ValueError("inconsistent project format")
     if meta["engine"] != ENGINE_VERSION:
         raise ValueError(f"engine version {meta['engine']} required for exact replay")
     generation = meta.get("generation", 0)
@@ -531,9 +585,9 @@ def _metadata(db):
     return row[0], meta
 
 
-def _initialize(db):
+def _initialize(db, version):
     db.execute(f"PRAGMA application_id={APP_ID}")
-    db.execute(f"PRAGMA user_version={FORMAT}")
+    db.execute(f"PRAGMA user_version={version}")
     db.execute(
         "CREATE TABLE objects(digest TEXT PRIMARY KEY, kind TEXT NOT NULL, data BLOB NOT NULL)"
     )
@@ -568,7 +622,7 @@ def _publish(db, doc, token, indices):
     )
 
 
-def _persist(doc, path, token, *, created):
+def _persist(doc, path, token, *, created, copy_format=None):
     mode = "rwc" if created else "rw"
     with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True, timeout=5)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
@@ -579,11 +633,13 @@ def _persist(doc, path, token, *, created):
             # A revision or a mark count alone cannot order concurrent senders.
             generation = 1
             if created:
-                _initialize(db)
+                version = copy_format or FORMAT
+                _initialize(db, version)
                 orders = {}
                 clocks = {}
             else:
                 prior, meta = _metadata(db)
+                version = meta.get("format", FORMAT)
                 generation += meta.get("generation", 0)
                 if generation >= 2**53:
                     raise ValueError("save generation exhausted")
@@ -592,7 +648,9 @@ def _persist(doc, path, token, *, created):
                 if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
             known = {r[0] for r in db.execute("SELECT id FROM revisions")}
-            writer = _Writer(db)
+            writer = _Writer(
+                db, compact=version == COMPACT_FORMAT, detached=copy_format is not None
+            )
             original = next(iter(doc._history.values())).state.size
             for rev in doc._history.values():
                 if rev.id in known:
@@ -621,24 +679,28 @@ def _persist(doc, path, token, *, created):
                     (rev.id, data, _hash("revision", data)),
                 )
             indices = {"paint_order": orders, "stroke_clock": clocks, "generation": generation}
+            if version != FORMAT:
+                indices["format"] = version
             if original != doc.size:
                 indices["original_size"] = original
             _publish(db, doc, token, {k: v for k, v in indices.items() if v})
     return generation
 
 
-def save(doc, path: Path):
-    from .files import EXPORT_FORMATS
+def save(doc, path: Path, *, copy_format=None):
+    from .files import RENDER_FORMATS
 
     # Avoid putting SQLite under an export extension. Keep old, misnamed documents editable.
     suffix = path.suffix[1:].lower()
     path = path.resolve()
-    if suffix in EXPORT_FORMATS and path not in doc._file_versions:
+    if suffix in RENDER_FORMATS and path not in doc._file_versions:
         raise ValueError(
             f"save() writes native projects. Use save('art.photomind') and export('final.{suffix}')."
         )
     token = uid()
     if path.exists():
+        if copy_format is not None:
+            raise FileExistsError(f"{path} already exists")
         if path not in doc._file_versions:
             raise ConflictError("target exists. Open that project or choose a new path.")
         generation = _persist(doc, path, token, created=False)
@@ -652,7 +714,7 @@ def save(doc, path: Path):
         with staging.open("xb"):
             pass
         try:
-            generation = _persist(doc, staging, token, created=True)
+            generation = _persist(doc, staging, token, created=True, copy_format=copy_format)
             try:
                 if os.name == "nt":
                     os.rename(staging, path)
@@ -662,8 +724,9 @@ def save(doc, path: Path):
                 raise ConflictError("another writer created the target file") from exc
         finally:
             staging.unlink(missing_ok=True)
-    doc._file_versions[path] = token
-    doc._live_generation = generation
+    if copy_format is None:
+        doc._file_versions[path] = token
+        doc._live_generation = generation
     return path
 
 
@@ -864,7 +927,7 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
         doc = cls(m["width"], m["height"], tile_size=m["tile"], **kwargs)
         if resident is not None:
             resident.bind((path, m["doc"], doc._renderer.size))
-        reader = _Reader(db, doc.size, reuse, resident)
+        reader = _Reader(db, doc.size, reuse, resident, compact=m.get("format") == COMPACT_FORMAT)
         reader.original = tuple(m.get("original_size", doc.size))
         doc._history.clear()
         doc._doc_id = m["doc"]

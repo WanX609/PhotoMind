@@ -544,7 +544,7 @@ def build(root, *, full=False):
         format: str,
         revision: str | None = None,
         layer: str | None = None,
-        policy: Literal["strict", "merge"] = "strict",
+        policy: Literal["strict", "merge", "compact"] = "strict",
         background: str | None = None,
         proof: bool = False,
         psd_depth: Literal[8, 16] | None = None,
@@ -575,7 +575,7 @@ def build(root, *, full=False):
         output: str | None = None,
         revision: str | None = None,
         layer: str | None = None,
-        policy: Literal["strict", "merge"] = "strict",
+        policy: Literal["strict", "merge", "compact"] = "strict",
         background: str | None = None,
         quality: int = 95,
         overwrite: bool = False,
@@ -589,7 +589,7 @@ def build(root, *, full=False):
         output_size: tuple[int, int] | None = None,
         check_only: bool = False,
     ) -> dict[str, Any]:
-        """PNG/WebP/JPEG/TIFF (output_size [w,h]), PSD/ORA/MP4. Omit output for automatic path. check_only reports size, compatibility or video frames without writing. Bundle: PSD + PNG + project. MP4: speed (0.25–64× elapsed) or duration (seconds, 0=all steps), resolution 0/720/1080/2160."""
+        """PNG/WebP/JPEG/TIFF (output_size [w,h]), PSD/ORA/MP4, .photomind copy (policy compact for v2). Omit output for auto path. check_only for preflight. Bundle: PSD + PNG + project. MP4: speed (0.25–64× elapsed) or duration (seconds, 0=all steps), resolution 0/720/1080/2160."""
         options = {
             "revision": revision,
             "layer": layer,

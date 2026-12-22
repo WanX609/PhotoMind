@@ -1182,7 +1182,11 @@ class Canvas(Drawing):
         resolution=None,
         output_size=None,
     ):
-        """Export a revision. MP4: choose speed or duration. output_size resamples a flat image."""
+        """Export an image, movie or new .photomind copy with all history.
+
+        Project copies use v1 unless policy="compact" selects v2. Copies never replace files.
+        For MP4 choose speed or duration. output_size resamples a flat image.
+        """
         from .exporting import export
 
         automatic = path is None

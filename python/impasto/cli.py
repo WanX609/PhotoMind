@@ -273,7 +273,7 @@ def parser():
             name,
             "check format compatibility"
             if name == "preflight"
-            else "write an image, layered PSD/ORA, or MP4 painting time-lapse",
+            else "write a project copy, image, layered PSD/ORA, or MP4 painting time-lapse",
         )
         if name == "preflight":
             out.add_argument("format", choices=sorted(EXPORT_FORMATS))
@@ -328,7 +328,12 @@ def parser():
         )
         out.add_argument("--revision")
         out.add_argument("--layer")
-        out.add_argument("--policy", choices=["strict", "merge"], default="strict")
+        out.add_argument(
+            "--policy",
+            choices=["strict", "merge", "compact"],
+            default="strict",
+            help="strict by default. merge for layered exports. compact for a v2 .photomind copy",
+        )
         out.add_argument("--background", help="matte for transparent JPEG or MP4")
     view = command("view", "watch saved edits in a local read-only studio until Ctrl+C")
     view.add_argument("--no-browser", dest="open_browser", action="store_false")

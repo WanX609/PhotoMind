@@ -198,6 +198,17 @@ async def session_round_trip(folder: Path):
         await call("export", project=project, output="final.psd", failure=True)
         await call("export", project=project, output="unsafe.py", failure=True)
         await call("export", project=project, output="final.png")
+        compact = {
+            "project": project,
+            "output": "copy.photomind",
+            "policy": "compact",
+            "revision": rev,
+        }
+        check = await call("export", **compact, check_only=True)
+        assert check["project_format"] == 2 and not (folder / "copy.photomind").exists()
+        assert (await call("export", **compact))["revision"] == rev
+        assert (await call("info", project="copy.photomind"))["revision"] == rev
+        await call("export", **compact, overwrite=True, failure=True)
         handoff = {"from_layers": "final.psd"}
         created = await call("create", project="conversion.photomind", actions=handoff)
         assert created["interchange"]["format"] == "PSD"

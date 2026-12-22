@@ -202,6 +202,18 @@ class Brush:
         values = _values(self)
         return values[:_OPACITY] + (1.0,) + values[_OPACITY + 1 :]
 
+    def _recipe_key(self):
+        # Float equality alone would coalesce signed zeroes and change the
+        # portable bytes used for idempotent requests.
+        return (
+            tuple(
+                "-0" if type(v) is float and v == 0 and math.copysign(1, v) < 0 else v
+                for v in self._base_values()
+            ),
+            self.tip,
+            self.texture,
+        )
+
     def pack(self) -> bytes:
         # Standalone files and request fingerprints retain their original bytes.
         return self._encode(_settings_map(_values(self)))
