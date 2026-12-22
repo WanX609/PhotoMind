@@ -39,6 +39,10 @@ internal sealed partial class MainForm
             if (Regex.IsMatch(key,"OPENAI|CODEX|KEY|TOKEN|SECRET|AUTH|PROXY|AZURE|ANTHROPIC",RegexOptions.IgnoreCase))
                 start.Environment.Remove(key);
         start.Environment["CODEX_HOME"]=home;
+        // SQLite migrations and command scratch files belong to this run.
+        // Keep the CLI home outside its temp directory, even on a locked-down desktop.
+        string temp=Directory.CreateDirectory(Path.Combine(workspace,"FixtureTemp")).FullName;
+        start.Environment["TEMP"]=start.Environment["TMP"]=temp;
         start.Environment["NO_PROXY"]="127.0.0.1,localhost";
     }
 

@@ -84,6 +84,9 @@ def fixtures(root):
     status("prior", "1.0.0", counter["worker"], id="example.return")
     status("inactive", "2.0.0", counter["worker"], id="example.return", minHost="9999.0.0")
     status("supported", "2.0.1", counter["worker"], id="example.return")
+    status("new-api", "1.0.0", counter["worker"], id="future.panel", api=3, opaque=[1, 2])
+    status("new-slot", "1.0.0", counter["worker"], id="future.ribbon", view="editor.ribbon")
+    status("old-api", "0.9.0", counter["worker"], id="future.panel")
     status("bad-version", "2.0.0", counter["worker"], minHost="0.20")
     status("reused", "1.0.0", "function render(){return {text:'replacement'}}")
     status("swap", "2.0.0", counter["worker"], view="editor.status")
@@ -421,10 +424,23 @@ def main():
         saved = json.loads(index.read_bytes())
         downgrade = {**revision("future"), "enabled": True, "previous": revision("counter")}
         inactive = {**revision("inactive"), "enabled": True, "previous": revision("prior")}
-        index.write_text(json.dumps([*saved, downgrade, inactive]), encoding="utf8")
+        deferred = [
+            {
+                **revision("new-api"),
+                "enabled": True,
+                "previous": revision("old-api"),
+                "settings": {"installationNote": "keep on downgrade"},
+            },
+            {**revision("new-slot"), "enabled": False},
+        ]
+        index.write_text(json.dumps([*saved, downgrade, inactive, *deferred]), encoding="utf8")
         run(11)
-        assert json.loads(index.read_bytes()) == saved
-        assert not list(index.parent.glob("*.pmpack"))
+        assert json.loads(index.read_bytes()) == [*saved, *deferred]
+        assert not list(index.parent.glob("installed.json.backup-*"))
+        hashes = {row["digest"] for row in [*deferred, deferred[0]["previous"]]}
+        retained = list(index.parent.glob("*.pmpack"))
+        assert {p.stem for p in retained} == hashes
+        assert all(hashlib.sha256(p.read_bytes()).hexdigest().upper() == p.stem for p in retained)
 
 
 if __name__ == "__main__":

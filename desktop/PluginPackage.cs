@@ -72,8 +72,9 @@ internal sealed record Pack(int api, string id, string version, string name, str
 {
     internal bool Publisher => id.StartsWith("photomind.", StringComparison.Ordinal);
     internal bool Allows(string permission) => permissions?.Contains(permission)==true;
-    internal bool Compatible => minHost==null || Version.TryParse(Application.ProductVersion.Split('+','-')[0],out var host)
-        && Version.Parse(minHost)<=host;
+    internal bool Compatible => minHost==null || SupportsHost(minHost);
+    internal static bool SupportsHost(string minimum) => Version.TryParse(minimum,out var required) &&
+        Version.TryParse(Application.ProductVersion.Split('+','-')[0],out var host) && required<=host;
     internal void RequireCompatible()
     {
         if (!Compatible) throw new InvalidDataException(UiText.T("此插件需要 PhotoMind {0} 或更高版本。",minHost!));

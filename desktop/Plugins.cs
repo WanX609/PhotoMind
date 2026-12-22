@@ -19,7 +19,7 @@ internal sealed partial class MainForm
     private object PluginState()=>new {
         installed=pluginStore.Items.Select(x=>new { x.pack,enabled=x.Active,source=x.source==PluginStore.Catalog?"PhotoMind":x.source,
             previous=x.Rollback?.pack.version, upgrade=x.pack.liveEditor,compatible=x.pack.Compatible }),
-        error=pluginStore.Warning,active=Contributions(),bindings=Bindings()
+        deferred=pluginStore.Deferred,error=pluginStore.Warning,active=Contributions(),bindings=Bindings()
     };
 
     private string CatalogPath(string id)
@@ -122,6 +122,7 @@ internal sealed partial class MainForm
             (op is "file" or "url") && body.Field("id") is {Length:>0} expected && pack.id!=expected ||
             source==PluginStore.Catalog && pack.id!=requested)
             throw new InvalidDataException(UiText.T("该来源的插件编号已变化，已保留当前版本。"));
+        pluginStore.RequireManageable(pack.id);
         var old=pluginStore.Find(pack.id);
         pack.RequireCompatible();
         bool moved=old!=null && !pack.Publisher && !PluginStore.SameSource(old.source,source);

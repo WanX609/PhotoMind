@@ -188,6 +188,11 @@
    await change('remove',id)
    report.steps.push('disable','remove')
   }else if(stage===11){
+   assert(state.deferred?.join()==='future.panel,future.ribbon'&&!JSON.stringify(state).includes('installationNote'),
+    'missing future registrations or inactive metadata exposed')
+   assert(!state.active.some(p=>p.id.startsWith('future.')),'activated unknown registration')
+   await rejected(()=>send({op:'activate',id:'future.panel',version:'1.0.0'}),'future activation')
+   await rejected(()=>preview('old-api'),'incompatible overwrite','当前版本无法管理')
    const future=row(state,counter)
    assert(future?.compatible===false&&!future.enabled&&future.previous==='1.0.0'&&
     !state.active.some(pack=>pack.id===counter),'incompatible extension active or lost on downgrade')
@@ -201,6 +206,9 @@
    const control=op=>$('#pluginPane [data-id="'+counter+'"][data-plugin="'+op+'"]')
    connection('plugins')
    await wait(()=>control('rollback'),'host downgrade recovery')
+   const reserved=$('#pluginPane [data-pack="future.panel"]')
+   assert(reserved&&!reserved.querySelector('button')&&reserved.textContent.includes('当前版本无法管理'),
+    'missing read-only registration')
    assert(!control('enable')&&control('ask')&&control('rollback').closest('[data-pack]').innerText.includes('9999.0.0'),
     'downgrade actions or minimum version missing')
    control('rollback').click()
@@ -214,7 +222,7 @@
    await wait(()=>status()&&workers.size===1,'restored counter')
    await change('remove',counter)
    assert(!workers.size,'restored worker survived uninstall')
-   report.steps.push('host downgrade','rollback','explicit enable','remove')
+   report.steps.push('host downgrade','future registrations','rollback','explicit enable','remove')
   }else if(stage>=6){
    const shortcuts='photomind.shortcuts'
    const key=(key,opts={},target=document.body)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,...opts,bubbles:true,cancelable:true}))

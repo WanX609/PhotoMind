@@ -615,6 +615,7 @@
   "已复制路径": "Path copied",
   "已复制，粘贴到绘画会话即可": "Copied. Paste into the painting session",
   "已安装": "Installed",
+  "当前版本无法管理此插件。安装记录已保留，请升级 PhotoMind。": "Your installation is intact. Update PhotoMind to manage this plugin.",
   "已安装的版本更新，保留当前版本。": "The installed version is newer. Keeping the current version.",
   "已导出 {0} / {1} 项": "Exported {0} / {1} items",
   "已导出 ·": "Exported ·",

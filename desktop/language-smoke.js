@@ -116,6 +116,15 @@
   assert(named[0]==='Lake at dusk'&&!named.at(-1),'quoted title')
   report.heading=$('.tabs .tab').textContent.trim()
   assert(report.heading===tr('主会话'),'home title: '+report.heading)
+  if([2,3,5].includes(stage)){
+   connection('plugins')
+   await wait(()=>$('#packSearch'),'plugin search')
+   const search=$('#packSearch').placeholder,more=$('[data-plugin="directory"]').textContent
+   assert(search===tr('搜索插件')&&more===tr('获取更多插件'),'untranslated plugin controls')
+   if(stage!==2)assert((stage===3?/[ぁ-んァ-ヶ]/:/[가-힣]/).test(search+more),'unexpected English fallback')
+   fits('.packFind')
+   report.pluginSearch=search
+  }
   if(stage===1){
    await reject(()=>desktop.send('language',null,{locale:'../en'}))
    await reject(()=>desktop.send('language',null,{locale:'ja'}))
@@ -124,7 +133,6 @@
    assert(tr('{0} 个图层',1)==='1 layer'&&tr('{0} 个图层',2)==='2 layers','plurals')
    assert(tr.context('settings','应用')==='Application'&&tr('应用')==='Apply','context')
    assert(localCommand('NEW LAYER')==='add','case-insensitive command')
-   connection('plugins')
    await wait(()=>$('#pluginPane [data-pack="'+id+'"]'),'catalog')
    await capture('plugins')
    const row=op=>$('#pluginPane [data-pack="'+id+'"] [data-plugin="'+op+'"]')

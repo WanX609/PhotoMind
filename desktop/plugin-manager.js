@@ -65,6 +65,11 @@ export function createManager(command,use,failures,activity){
  }
  function listings(){
   const taken=new Set(state.installed.map(row=>row.pack.id))
+  const reserved=(state.deferred||[]).map(id=>{
+   taken.add(id)
+   return `<div class="prefrow pack" data-pack="${esc(id)}"><div><div class="packName">${esc(id)}</div>
+    <p>${tr('当前版本无法管理此插件。安装记录已保留，请升级 PhotoMind。')}</p></div></div>`
+  }).join('')
   const start=catalog.filter(({id})=>!taken.has(id)).map(({id,name,description,local})=>
    `<div class="prefrow pack" data-pack="${esc(id)}">
    <div><div class="packName">${esc(tr(name))}<small class="packState">${tr('未安装')}</small></div>
@@ -77,7 +82,7 @@ export function createManager(command,use,failures,activity){
     ${button('listed',tr('下载'),id)}</div>`).join('')
   const group=(title,rows,action='')=>rows?`<section class="packGroup">
     <div class="row packSection"><h3>${esc(title)}</h3>${action}</div>${rows}</section>`:''
-  return `${group(tr('已安装'),state.installed.map(installed).join(''),state.installed.length>1?button('all',tr('检查全部更新')):'')}
+  return `${group(tr('已安装'),state.installed.map(installed).join('')+reserved,state.installed.length>1?button('all',tr('检查全部更新')):'')}
    ${group(tr('可用插件'),start)}${group(tr('社区插件'),more)}
    <p id="packEmpty" role="status" hidden>${tr('没有匹配的插件')}</p>`
  }

@@ -27,6 +27,10 @@ internal sealed partial class MainForm
         private readonly string directory;
         private readonly string index;
         private readonly Dictionary<string,Installation> installed=[];
+        // Keep unsupported records out of discovery, activation and grants.
+        // Only their ids leave the store on this host.
+        private Dictionary<string,JsonElement>? deferred;
+        internal IEnumerable<string> Deferred=>deferred is null?[]:deferred.Keys;
         private readonly Dictionary<string,string> grants=[];
         private readonly Action<string> revoke;
         private string? warning;
@@ -58,6 +62,7 @@ internal sealed partial class MainForm
                     {
                         var row=legacy?Migrate(item):item.Deserialize<Installation>(PluginPackage.Options);
                         if (row?.pack==null || string.IsNullOrWhiteSpace(row.source)) throw new InvalidDataException();
+                        RequireManageable(row.pack.id);
                         CheckEntry(row.pack,row.source,row.digest);
                         if (row.previous is { } prior)
                         {
@@ -68,11 +73,45 @@ internal sealed partial class MainForm
                         installed.Add(row.pack.id,row);
                     }
                     catch (Exception e) when (e is JsonException or InvalidDataException or ArgumentException)
-                    { warning=UiText.T("部分插件记录无效，已跳过并保留原记录。"); }
+                    {
+                        if (!legacy && PreserveUnsupported(item)) continue;
+                        warning=UiText.T("部分插件记录无效，已跳过并保留原记录。");
+                    }
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
             { warning=UiText.T("插件配置无法读取，已暂停加载并保留原记录。"); }
+        }
+
+        // A lower host version may not recognize a new API or view slot.
+        // Keep both revisions verbatim as data when changing another plugin.
+        // A known descriptor with a higher minHost still offers normal rollback.
+        private bool PreserveUnsupported(JsonElement row)
+        {
+            static bool Newer(JsonElement pack)
+            {
+                if (!pack.TryGetProperty("api",out var api) || api.ValueKind!=JsonValueKind.Number ||
+                    !api.TryGetInt32(out int version)) return false;
+                if (version>2) return true;
+                if (version!=2) return false;
+                string view=pack.Field("view"),minimum=pack.Field("minHost");
+                return view.Length>0 && !ViewSlot.All.ContainsKey(view) ||
+                    Version.TryParse(minimum,out _) && !Pack.SupportsHost(minimum);
+            }
+            if (row.ValueKind!=JsonValueKind.Object || !row.TryGetProperty("pack",out var pack) ||
+                pack.ValueKind!=JsonValueKind.Object) return false;
+            var id=pack.Field("id");
+            if (!Pack.ValidId(id) || installed.ContainsKey(id)) return false;
+            if (!Newer(pack) && !(row.TryGetProperty("previous",out var previous) &&
+                previous.ValueKind==JsonValueKind.Object && previous.TryGetProperty("pack",out var prior) &&
+                prior.ValueKind==JsonValueKind.Object && prior.Field("id")==id && Newer(prior))) return false;
+            return (deferred??=[]).TryAdd(id,row);
+        }
+
+        internal void RequireManageable(string id)
+        {
+            if (deferred?.ContainsKey(id)==true)
+                throw new InvalidDataException(UiText.T("当前版本无法管理此插件。安装记录已保留，请升级 PhotoMind。"));
         }
 
         private static Installation Migrate(JsonElement element)
@@ -170,6 +209,7 @@ internal sealed partial class MainForm
 
         internal void Change(string id,Installation? next,byte[]? data=null)
         {
+            RequireManageable(id);
             var rows=Items.Where(r=>r.pack.id!=id).ToList();
             if (next!=null)
             {
@@ -177,7 +217,7 @@ internal sealed partial class MainForm
                 CheckSlot(next);
                 rows.Add(next);
             }
-            if (rows.Count>Limit) throw new InvalidDataException(UiText.T("已达到 32 个插件的上限。"));
+            if (rows.Count+(deferred?.Count??0)>Limit) throw new InvalidDataException(UiText.T("已达到 32 个插件的上限。"));
             var old=Find(id);
             Directory.CreateDirectory(directory);
             if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
@@ -195,7 +235,7 @@ internal sealed partial class MainForm
                 }
                 finally { File.Delete(temp); }
             }
-            try { WriteSettings(index,rows); }
+            try { WriteSettings(index,deferred==null?rows:rows.Cast<object>().Concat(deferred.Values.Cast<object>())); }
             catch
             {
                 if (data!=null) Retire(next?.digest);

@@ -62,19 +62,34 @@ def test_transition_count_requires_resize_and_complete_pairs(monkeypatch, option
     assert error.value.code == 2
 
 
-def test_resize_does_not_accept_partial_measurements(monkeypatch):
+@pytest.mark.parametrize(
+    "screen,pixels,transitions,error",
+    [
+        (False, 8, 8, "Missing home page pixel probes"),
+        (True, 9, 8, "did not verify screen pixels"),
+        (False, 9, 6, "every requested transition"),
+    ],
+)
+def test_resize_does_not_accept_partial_measurements(
+    monkeypatch, screen, pixels, transitions, error
+):
     def window(**flags):
-        assert flags == {"RESIZE": 1, "TRANSITIONS": 8}
+        assert flags == {"RESIZE": 1, "TRANSITIONS": 8, "SCREEN_PIXELS": int(screen)}
         return {
+            "pixels": [{"screen": False} for _ in range(pixels)],
             "scenarios": {
+                "homeToggle": {"transitions": [0] * 8},
                 "gridToggle": {"transitions": [0] * 8},
-                "canvasToggle": {"transitions": [0] * 6},
-            }
+                "canvasToggle": {"transitions": [0] * transitions},
+            },
         }
 
     monkeypatch.setattr(runner, "window", window)
-    monkeypatch.setattr("sys.argv", ["check_runtime.py", "--resize", "--transitions", "8"])
-    with pytest.raises(RuntimeError, match="every requested transition"):
+    args = ["check_runtime.py", "--resize", "--transitions", "8"]
+    if screen:
+        args.append("--screen-pixels")
+    monkeypatch.setattr("sys.argv", args)
+    with pytest.raises(RuntimeError, match=error):
         runner.main()
 
 
