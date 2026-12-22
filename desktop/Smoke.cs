@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Web.WebView2.Core;
@@ -189,8 +190,11 @@ internal sealed partial class MainForm
             bool pluginsTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS"),out int stage);
             if (pluginsTest)
             {
-                var timing=new {index=Math.Round(pluginLoadMs,1),browser=webReadyMs-webStartMs,total=clock.ElapsedMilliseconds};
-                await Web.ExecuteScriptAsync($"window.__pluginStage={stage};window.__pluginStartupMs={Wire.Json(timing)}");
+                var timing=new {index=Math.Round(pluginLoadMs,1),browser=webReadyMs-webStartMs,
+                    total=clock.ElapsedMilliseconds,languageWaited,
+                    activeBytes=Encoding.UTF8.GetByteCount(Wire.Json(Contributions()))};
+                int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGIN_IDLE"),out var idleSeconds);
+                await Web.ExecuteScriptAsync($"window.__pluginStage={stage};window.__pluginIdle={Math.Clamp(idleSeconds,0,60)};window.__pluginStartupMs={Wire.Json(timing)}");
             }
             bool languageTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LANGUAGE"),out int language);
             if (languageTest)

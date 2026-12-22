@@ -139,9 +139,6 @@ internal sealed partial class MainForm : Form
         FormClosed+=(_,_)=>{ StopProjectWatch();watchRetry.Dispose(); };
         LoadRecent();
         LoadLibrary();
-        var pluginStart=check?Stopwatch.GetTimestamp():0;
-        LoadPlugins();
-        if (check) pluginLoadMs=Stopwatch.GetElapsedTime(pluginStart).TotalMilliseconds;
         FindRecovery();
     }
 
@@ -152,7 +149,13 @@ internal sealed partial class MainForm : Form
             var root = Path.Combine(AppContext.BaseDirectory,"www");
             if (!File.Exists(Path.Combine(root, "index.html")))
                 throw new FileNotFoundException(UiText.T("缺少界面资源。请保留 PhotoMind 运行目录中的所有文件。"));
+            // Language selection is the first consumer of the extension index.
+            // Read both while WebView2 starts. Navigation (and thus any RPC)
+            // still waits for the complete, consistent configuration.
             var language=Task.Run(()=>{
+                var pluginStart=check?Stopwatch.GetTimestamp():0;
+                LoadPlugins();
+                if (check) pluginLoadMs=Stopwatch.GetElapsedTime(pluginStart).TotalMilliseconds;
                 long started=Stopwatch.GetTimestamp();
                 string snapshot=LoadLanguage();
                 if (check) languageLoadMs=Stopwatch.GetElapsedTime(started).TotalMilliseconds;

@@ -4,18 +4,27 @@
 export function createViewWorker(pack,ready,render,failed){
  const {id,version}=pack
  const send=desktop.plugins.command
+ const activity=desktop.plugins.activity
+ const stats=activity.get(id)??{version,starts:0,running:0,replies:0,merged:0,errors:0,peak:0}
+ activity.set(id,stats)
+ stats.starts++
+ stats.running++
+ const requested=performance.now()
+ let sentAt=0
  let worker,grant,closed=false,timeout,queued,serial=0,pending=false
  const release=()=>{if(grant)send({op:'release',id,grant}).catch(()=>{})}
  function dispose(){
   if(closed)return
   closed=true
+  stats.running--
   clearTimeout(timeout)
   worker?.terminate()
   release()
-  grant=worker=queued=null
+  grant=worker=queued=pending=null
  }
  function fail(error){
   if(closed)return
+  stats.errors++
   dispose()
   desktop.plugins.failed(pack,error)
   failed(error)
@@ -24,9 +33,14 @@ export function createViewWorker(pack,ready,render,failed){
  // never queues old frames or holds up the live stream.
  function update(state){
   if(closed)return
-  if(!worker||pending){queued=state;return}
+  if(!worker||pending){
+   if(queued)stats.merged++
+   queued=state
+   return
+  }
   pending=state
   timeout=setTimeout(()=>fail(tr('响应超时')),serial===0?3500:1500)
+  sentAt=performance.now()
   worker.postMessage({serial:++serial,state:{...state,locale:uiLanguage.locale}})
  }
  async function start(){
@@ -52,9 +66,12 @@ export function createViewWorker(pack,ready,render,failed){
     if(!pending||typeof data!=='string'||data.length>196608)throw Error()
     const packet=JSON.parse(data)
     if(packet.serial!==serial||!packet.result||typeof packet.result!=='object'||Array.isArray(packet.result))throw Error()
-    const sent=pending
+    const sent=pending,now=performance.now()
     pending=false
     render(packet.result,grant,sent)
+    if(packet.serial===1)stats.first=Math.round(now-requested)
+    stats.replies++
+    stats.peak=Math.max(stats.peak,Math.round(now-sentAt))
     if(queued){const next=queued;queued=null;update(next)}
    }catch{fail(tr('返回内容无效'))}
   }

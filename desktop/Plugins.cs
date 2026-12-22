@@ -9,8 +9,13 @@ internal sealed partial class MainForm
     private sealed record PendingPack(PluginPackage content,byte[] data,string source,string ticket);
     private PendingPack? pendingPlugin;
 
-    // No executable text, paths or disabled contributions in startup data.
-    private object Contributions()=>pluginStore.Items.Where(i=>i.Active).Select(i=>i.pack).ToArray();
+    // Menu entries only. Long templates, scripts, installation paths and
+    // descriptions do not belong in the initial workspace message.
+    private object Contributions()=>pluginStore.Items.Where(i=>i.Active).Select(i=>{
+        var p=i.pack;
+        return new {p.id,p.version,p.name,p.view,p.permissions,p.tools,p.canvases,p.swatches,p.languages,
+            commands=p.commands?.Select(c=>c.name)};
+    }).ToArray();
     private object PluginState()=>new {
         installed=pluginStore.Items.Select(x=>new { x.pack,enabled=x.Active,source=x.source==PluginStore.Catalog?"PhotoMind":x.source,
             previous=x.Rollback?.pack.version, upgrade=x.pack.liveEditor,compatible=x.pack.Compatible }),
@@ -149,6 +154,13 @@ internal sealed partial class MainForm
     private async Task<string> PluginCommand(JsonElement body)
     {
         string op=body.Field("op"),id=body.Field("id");
+        if (op=="template")
+        {
+            if (pluginStore.Find(id) is {Active:true} selected && selected.pack.version==body.Field("version") &&
+                selected.pack.commands is { } entries && int.TryParse(body.Field("index"),out var n) &&
+                n>=0 && n<entries.Length) return Wire.Success(entries[n].text);
+            return Wire.Failure(UiText.T("插件已停用或版本已变化。"));
+        }
         if (op=="cancel") { pluginFetch?.Cancel();pendingPlugin=null;return Wire.Success(true); }
         if (op=="release")
         {

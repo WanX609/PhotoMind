@@ -1851,6 +1851,18 @@ function chooseProvider(name){
 }
 const localActions=[['新建图层','add'],['去色','gray'],['水平翻转','mirror'],['适应窗口','fit'],['撤销','undo'],['重做','redo'],['导出','export'],['导出 PNG','export'],['复制图层','duplicate']]
 function shortcuts(){return [[tr('新建图层'),tr('新建图层')],[tr('当前图层去色'),tr('去色')],[tr('水平翻转画布'),tr('水平翻转')],[tr('适应窗口'),tr('适应窗口')],...(desktop?.plugins.commands()||[])]}
+async function fillShortcut(p,value){
+ const field=$('#cmd')
+ if(!field)return
+ const draft=field.value
+ if(typeof value==='function'){
+  try{value=await value()}catch(e){if(current===p)toast(e.message);return}
+  if(p!==current||!field.isConnected||field.value!==draft)return
+ }
+ if(typeof value!=='string')return
+ if(p.layers&&hideBar){hideBar=false;$('.agentbox').hidden=false;layout()}
+ field.value=value;field.dispatchEvent(new Event('input'));field.focus()
+}
 function localCommand(text){
  const command=text.toLowerCase()
  return localActions.find(([key])=>key.toLowerCase()===command||tr(key).toLowerCase()===command)?.[1]
@@ -2051,12 +2063,7 @@ function run(action,el){
   }
   case 'submit':submit();break
   case 'commands':menu(el,`<div class="sectionTitle">${tr('填入指令 · 回车执行')}</div>`+shortcuts().map(([name],i)=>item('use:'+i,'terminal',name.slice(0,22))).join(''),true);break
-  case 'use':{
-   dialog.close();const value=shortcuts()[+arg][1]
-   if(p.layers&&hideBar){hideBar=false;$('.agentbox').hidden=false;layout()}
-   const field=$('#cmd')
-   field.value=value;field.dispatchEvent(new Event('input'));field.focus();break
-  }
+  case 'use':dialog.close();fillShortcut(p,shortcuts()[+arg]?.[1]);break
   case 'rename':case 'renameLayer':modal(a==='rename'?tr('重命名工程'):tr('图层命名'),input('newName',tr('名称'),a==='rename'?p.name:l.name,'text','autofocus maxlength="64"'),ok('name:'+a,tr('确定')));$('#newName').select();break
   case 'name':{
    const v=$('#newName').value.trim();if(!v)return

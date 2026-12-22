@@ -23,6 +23,10 @@ def encode(value):
 
 def _manifest(source):
     manifest = json.loads((source / "manifest.json").read_text("utf8"), object_pairs_hook=_unique)
+    return validate_manifest(manifest)
+
+
+def validate_manifest(manifest):
     validate_data(manifest, desktop=True)
     # $schema is an editor hint, never a URL to fetch during installation.
     manifest.pop("$schema", None)
@@ -192,6 +196,64 @@ def inspect_source(raw):
         "canvases": len(manifest.get("canvases", [])),
         "commands": len(manifest.get("commands", [])),
         "headless": not (manifest.get("view") or manifest["id"].startswith("photomind.")),
+        "shareableTechniques": bool(package.get("techniques")),
+    }
+
+
+def read_release(path):
+    """Read a bounded reference for comparison only. This never verifies signatures."""
+    with path.open("rb") as stream:
+        data = stream.read(LIMIT + 1)
+    if len(data) > LIMIT:
+        raise ValueError("package exceeds 256 KiB")
+    envelope = json.loads(data, object_pairs_hook=_unique)
+    if (
+        not isinstance(envelope, dict)
+        or envelope.keys() - {"package", "signature"}
+        or not isinstance(envelope.get("package"), dict)
+    ):
+        raise ValueError("expected a PhotoMind API 2 package")
+    return envelope["package"]
+
+
+def compare_release(raw, previous):
+    """Predict same-source changes without running either plugin or disclosing its content."""
+    old = read_release(previous)
+    before = validate_manifest(old.get("manifest"))
+    new = json.loads(raw)["package"]
+    after = new["manifest"]
+    if after["id"] != before["id"]:
+        raise ValueError("different plugin id")
+    if tuple(map(int, after["version"].split("."))) <= tuple(
+        map(int, before["version"].split("."))
+    ):
+        raise ValueError("increase the plugin version before publishing an update")
+    old_tools, new_tools = old.get("techniques", {}), new.get("techniques", {})
+    if not isinstance(old_tools, dict):
+        raise TypeError("expected a dictionary of techniques")
+    more = sorted(set(after.get("permissions", ())) - set(before.get("permissions", ())))
+    locales = sorted(set(after.get("languages", ())) - set(before.get("languages", ())))
+    return {
+        "fromVersion": before["version"],
+        "previousMinHost": before.get("minHost"),
+        "previousView": before.get("view"),
+        "addedPermissions": more,
+        "removedPermissions": sorted(
+            set(before.get("permissions", ())) - set(after.get("permissions", ()))
+        ),
+        "addedLanguages": locales,
+        "removedLanguages": sorted(
+            set(before.get("languages", ())) - set(after.get("languages", ()))
+        ),
+        "requiresReenable": bool(more or locales or before.get("view") != after.get("view")),
+        "addedTechniques": sorted(new_tools.keys() - old_tools.keys()),
+        "removedTechniques": sorted(old_tools.keys() - new_tools.keys()),
+        "changedTechniques": sorted(
+            name
+            for name in old_tools.keys() & new_tools.keys()
+            if json.dumps(old_tools[name], sort_keys=True, allow_nan=False)
+            != json.dumps(new_tools[name], sort_keys=True, allow_nan=False)
+        ),
     }
 
 
@@ -224,6 +286,12 @@ def main():
     mode.add_argument(
         "--inspect", action="store_true", help="validate and print JSON, no output file"
     )
+    parser.add_argument(
+        "--against",
+        type=Path,
+        metavar="PREVIOUS.pmpack",
+        help="with --inspect, compare a new version against a previous API 2 package",
+    )
     mode.add_argument(
         "--check", action="store_true", help="check source parity, ignoring signature"
     )
@@ -231,6 +299,8 @@ def main():
         "--tools-only", action="store_true", help="write a new data-only companion for agents"
     )
     args = parser.parse_args()
+    if args.against and not args.inspect:
+        parser.error("--against requires --inspect")
     if args.template and args.init is None:
         parser.error("--template requires --init")
     if args.init is not None or args.inspect:
@@ -253,19 +323,15 @@ def main():
             print(args.output)
             return
         if args.inspect:
-            print(json.dumps(inspect_source(raw), sort_keys=True))
+            report = inspect_source(raw)
+            if args.against:
+                report["update"] = compare_release(raw, args.against)
+            print(json.dumps(report, sort_keys=True))
             return
         if args.check:
-            with args.output.open("rb") as stream:
-                packaged = stream.read(LIMIT + 1)
-            if len(packaged) > LIMIT:
-                parser.error("package exceeds 256 KiB")
-            envelope = json.loads(packaged, object_pairs_hook=_unique)
-            if (
-                not isinstance(envelope, dict)
-                or envelope.keys() - {"package", "signature"}
-                or json.dumps(envelope.get("package"), sort_keys=True, allow_nan=False)
-                != json.dumps(json.loads(raw)["package"], sort_keys=True, allow_nan=False)
+            packaged = read_release(args.output)
+            if json.dumps(packaged, sort_keys=True, allow_nan=False) != json.dumps(
+                json.loads(raw)["package"], sort_keys=True, allow_nan=False
             ):
                 parser.error("package differs from source")
     except (OSError, ValueError, TypeError, RecursionError) as error:

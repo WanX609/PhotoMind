@@ -57,6 +57,42 @@
  try{
   await wait(()=>desktop.enginePath()&&$('.tabs .tab'),'startup')
   const home=current
+  if(stage===12){
+   // Measure the actual home page before requesting the full plugin list.
+   const observe=async()=>{
+    const {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes}=await desktop.send('measure')
+    return {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes,workers:workers.size}
+   }
+   report.start=await observe()
+   await sleep(window.__pluginIdle*1000)
+   report.idle=await observe()
+   assert(!loaded()&&!preferences()&&!workers.size,'background script at startup')
+   assert(!desktop.plugins.activity.size,'background activation at startup')
+   const time=performance.now()
+   await desktop.create('插件基准',480,320,'透明')
+   report.canvasMs=Math.round(performance.now()-time)
+   if(desktop.plugins.commands().length){
+    await wait(()=>$$('footer [data-view]').filter(n=>n.textContent).length===3,'three status views')
+    report.visibleMs=Math.round(performance.now()-time)
+    assert(workers.size===3,'invisible worker')
+    run('props')
+    await wait(()=>$$('.pluginPanels details').length===3,'panel declarations')
+    assert(workers.size===3,'collapsed worker')
+    $$('.pluginPanels summary').forEach(b=>b.click())
+    await wait(()=>$$('.pluginPanels dd').length===9,'three properties panels')
+    assert(workers.size===6,'missing panel')
+    const running=Array.from(desktop.plugins.activity.values())
+    assert(running.length===6&&running.every(s=>s.running===1&&s.first>=0),'missing activity')
+    report.firstReplies=running.map(s=>s.first)
+   }
+   report.editor=await observe()
+   activate(home)
+   assert(workers.size===0&&!report.errors.length,'leak or startup error')
+   assert(![...desktop.plugins.activity.values()].some(s=>s.running),'activity count leak')
+   report.after=await observe()
+   report.ok=true
+   return
+  }
   const status=()=>$('.viewStat')?.textContent
   const live=()=>liveUI.handle('liveNext')
   let state=(await send({op:'list'})).state
@@ -369,6 +405,9 @@
    const retry=()=>$('#pluginPane [data-pack="example.live-count"] [data-plugin=retry]')
    await wait(retry,'session diagnostics')
    assert($('.packFailure').textContent.includes('脚本运行失败')&&!workers.size,'wrong diagnostic')
+   const summary=id=>document.querySelector('[data-pack="'+id+'"] .packActivity')?.textContent
+   assert(summary(counter).includes('视图异常 1 次')&&summary(counter).includes('已释放')&&
+    summary(official).includes('最慢消息'),'missing session diagnostics')
    retry().click()
    assert(!retry()&&desktop.plugins.views.length===2&&!workers.size,'retry must be lazy')
    closeTab(current.id);activate(watch)
@@ -423,6 +462,23 @@
    await change('enable','atelier.stroke')
    const art=await desktop.create('工具试验',320,240,'透明')
    assert(await desktop.saveProject(art),'save before plugin handoff')
+   const sketch='example.sketchbook'
+   state=await change('enable',sketch)
+   const command=state.active.find(p=>p.id===sketch).commands[0]
+   assert(command==='检查明暗'&&!JSON.stringify(state.active).includes('缩小观察'),'eager command body')
+   const resolve=desktop.plugins.commands()[0][1]
+   const draft=$('#cmd')
+   const filling=fillShortcut(art,resolve)
+   draft.value='still typing'
+   await filling
+   assert(draft.value==='still typing','late template replaced user input')
+   $('[data-act=commands]').click()
+   $$('#pop [data-act^="use:"]').find(b=>b.textContent.includes(command)).click()
+   await wait(()=>art.cmd?.startsWith('缩小观察'),'template text on demand')
+   assert(!dirty(art)&&!workers.size,'template executed')
+   await change('disable',sketch)
+   await rejected(resolve,'stale template')
+   report.steps.push('template laziness','draft protection','template revocation')
    const colors=()=>$('#colors [data-act=pluginColors]')
    await wait(colors,'palette button')
    colors().click()
@@ -471,7 +527,10 @@
    assert(details()===owner&&rendered(),'neighbour panel disturbed')
    details().querySelector('summary').click()
    await wait(()=>workers.size===2&&!details().querySelector('dd'),'collapsed view remained active')
+   const counts=desktop.plugins.activity.get(panel)
+   assert(counts.starts===2&&!counts.running&&counts.replies>=2&&!counts.errors,'wrong panel activity')
    await change('remove',panel)
+   assert(!desktop.plugins.activity.has(panel),'removed plugin retained diagnostics')
    assert(!$('.pluginPanels')&&workers.size===2,'empty panel after removal')
    run('color')
    report.steps.push('lazy properties','sidebar hide','invalid panel','collapse')
@@ -543,6 +602,7 @@
    await rejected(()=>desktop.send('shareTools',art,{id:'atelier.stroke',version:'1.0.0'}),'removed package handoff')
    assert(!art.pen&&!art.pens.length,'removed package left pen active')
    assert(!$('.options .pluginPicker'),'removed package left stale toolbar')
+   assert(!desktop.plugins.activity.size,'retained activity')
    assert(!colors()&&!desktop.plugins.tools().length&&await desktop.saveProject(art),'save independent art')
    report.steps.push('tool','uninstall')
   }

@@ -1,5 +1,5 @@
 // Loaded only when the plugin preferences page is opened.
-export function createManager(command,use,failures){
+export function createManager(command,use,failures,activity){
  let state,catalog=[],preview=null,remove='',busy=false,reading=false,cancelled=false
  const updates=new Map()
  const button=(op,title,id='',style='chip')=>`<button type="button" class="${style}" data-plugin="${op}" data-id="${esc(id)}">${esc(title)}</button>`
@@ -29,6 +29,18 @@ export function createManager(command,use,failures){
    <div class="packSource">${esc(pack.id)}　·　${esc(source)}${pack.minHost?'　·　'+requirement(pack):''}</div>${details.map(x=>'<p>'+x+'</p>').join('')}
    ${id?button('file',tr('从文件更新'),id):''}</details>`
  }
+ function diagnostics(pack){
+  if(!pack.view)return ''
+  const s=activity.get(pack.id)
+  const lines=s?[
+   s.running?tr('运行中'):tr('已释放'),
+   tr('启动 {0} 次，收到 {1} 次响应，合并 {2} 次更新',s.starts,s.replies,s.merged),
+   s.first!=null?tr('最近首次响应 {0} ms，最慢消息 {1} ms',s.first,s.peak):'',
+   s.errors?tr('视图异常 {0} 次',s.errors):''
+  ].filter(Boolean):[tr('尚未启动')]
+  return '<details class="packActivity"><summary>'+esc(tr('本次运行'))+'</summary>'+
+   lines.map(text=>'<p>'+esc(text)+'</p>').join('')+'</details>'
+ }
  function installed(row){
   const {pack,source,previous,enabled,upgrade}=row,id=pack.id
   const issue=failures.get(id),update=updates.get(id)
@@ -42,6 +54,7 @@ export function createManager(command,use,failures){
    (issue?button('retry',tr('重试'),id,'primary'):'')
   const state=`<small class="packState ${enabled&&!issue?'on':''}">${upgrade?tr('待升级'):issue?tr('视图已暂停'):enabled?tr('已启用'):tr('已停用')}</small>`
   return `<div class="prefrow pack" data-pack="${esc(id)}"><div>${info(pack,source,false,id,state)}
+   ${enabled?diagnostics(pack):''}
    ${issue?`<p class="packFailure" role="status">${esc(issue.reason)}</p>`:''}
    ${update?.error?`<p class="packFailure">${esc(update.error)}</p>`:''}
    ${row.compatible===false?`<p>${requirement(pack)}</p>`:''}

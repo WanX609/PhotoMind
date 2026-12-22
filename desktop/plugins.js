@@ -6,6 +6,8 @@ function createPluginUI(send){
  const regions=new Map()
  const slots=new Map()
  const failures=new Map()
+ // Populated only when a view actually starts. No document data or log files.
+ const activity=new Map()
  const command=args=>send('plugins',null,args)
  // Retire a faulty view for this session, never the package's data or a
  // neighbour. Navigating tabs must not create a launch/crash loop.
@@ -17,8 +19,12 @@ function createPluginUI(send){
  }
  function use(packs,bindings,changed){
   active=packs||[]
+  if($('#pop [data-act^="use:"]'))closeMenu()
   for(const [id,entry] of failures){
    if(changed===id||!active.some(p=>p.id===id&&p.version===entry.version))failures.delete(id)
+  }
+  for(const [id,entry] of activity){
+   if(!active.some(p=>p.id===id&&p.version===entry.version))activity.delete(id)
   }
   uiLanguage.update(active)
   const hadTools=tools.length>0
@@ -67,7 +73,7 @@ function createPluginUI(send){
   try{
    if(!manager){
     const {createManager}=await import('./plugin-manager.js')
-    manager??=createManager(command,use,failures)
+    manager??=createManager(command,use,failures,activity)
    }
    if(node.isConnected)manager.open()
   }catch{if(node.isConnected)node.textContent=tr('无法加载插件管理页面。请重新打开设置。')}
@@ -146,10 +152,11 @@ function createPluginUI(send){
       aria-label="${tr('前景色 {0}',c)}" aria-pressed="${c.toLowerCase()===fg.toLowerCase()}"></button>`).join('')}</div>
    </div>`).join(''),true)
  }
- return {open,use,editShortcuts,leaveSettings,get views(){return views},command,failed,editorStatus,leaveEditor,
+ return {open,use,editShortcuts,leaveSettings,get views(){return views},command,failed,activity,editorStatus,leaveEditor,
   get hasPalettes(){return palettes.length>0},paletteMenu,
   get hasTools(){return tools.length>0},properties,toolMenu,toolEntry,
   tools:()=>tools,
   canvases:()=>active.flatMap(p=>(p.canvases||[]).map(c=>[c.name,c.width,c.height])),
-  commands:()=>active.flatMap(p=>(p.commands||[]).map(c=>[c.name,c.text]))}
+  commands:()=>active.flatMap(({id,version,commands})=>(commands||[]).map((name,i)=>
+   [name,()=>command({op:'template',id,version,index:String(i)})]))}
 }

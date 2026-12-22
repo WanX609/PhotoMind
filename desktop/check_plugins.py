@@ -262,14 +262,78 @@ assert "impasto.tool_packs" not in sys.modules
     print("Independent reopen, edit, undo, redo, save, PNG pixels, PSD and ORA layers passed")
 
 
+def profile(rounds: int, idle: int):
+    """Compare the same empty profile with disabled, idle and visible extensions."""
+    for number in range(rounds):
+        scenarios = ("empty", "disabled", "enabled")
+        for kind in scenarios if number % 2 == 0 else reversed(scenarios):
+            with isolated_run() as root:
+                folder = root / "plugins"
+                if kind != "empty":
+                    folder.mkdir()
+                    rows = []
+                    for n in range(32):
+                        if n < 6:
+                            sample = "print-size" if n < 3 else "project-info"
+                            path = ROOT / f"plugins/example.{sample}.pmpack"
+                            payload = json.loads(path.read_bytes())["package"]
+                        else:
+                            payload = {
+                                "manifest": {
+                                    "api": 2,
+                                    "version": "1.0.0",
+                                    "name": "Study",
+                                    "description": "Reusable prompts",
+                                    "commands": [{"name": f"Study {n}", "text": "paint " * 150}],
+                                }
+                            }
+                        key = f"sample.pack-{n}"
+                        payload["manifest"]["id"] = key
+                        raw = json.dumps({"package": payload}, ensure_ascii=False).encode()
+                        digest = hashlib.sha256(raw).hexdigest().upper()
+                        file = folder / (digest + ".pmpack")
+                        file.write_bytes(raw)
+                        rows.append(
+                            {
+                                "pack": payload["manifest"],
+                                "digest": digest,
+                                "enabled": kind == "enabled",
+                                "source": str(file),
+                            }
+                        )
+                    (folder / "installed.json").write_text(json.dumps(rows), "utf8")
+                result = window(PLUGINS=12, PLUGIN_IDLE=idle)
+                assert result["editor"]["workers"] == (6 if kind == "enabled" else 0)
+                print(json.dumps(dict(case=kind, run=number + 1, **result)), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--profile",
+        type=int,
+        choices=range(1, 11),
+        help="measure clean, disabled and enabled profiles (rounds)",
+    )
+    parser.add_argument(
+        "--idle",
+        type=int,
+        choices=range(61),
+        default=30,
+        metavar="SECONDS",
+        help="idle time per profile, 0 to 60 s",
+    )
     parser.add_argument("--previous", type=Path, help="verify an earlier signed view without hints")
     parser.add_argument("--package", type=Path, help="also exercise an independently staged feed")
     parser.add_argument(
         "--candidate", type=Path, help="test one trusted .pmpack in a disposable desktop profile"
     )
     args = parser.parse_args()
+    if args.profile:
+        if args.previous or args.package or args.candidate:
+            parser.error("use --profile separately")
+        profile(args.profile, args.idle)
+        return
     if args.candidate:
         if args.previous or args.package:
             parser.error("use --candidate separately from catalog tests")

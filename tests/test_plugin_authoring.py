@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from impasto import TechniqueBook
 
-from scripts.pack_plugin import build, companion, init_source, inspect_source
+from scripts.pack_plugin import build, companion, compare_release, init_source, inspect_source
 
 PLUGINS = Path(__file__).parents[1] / "plugins"
 SOURCE = PLUGINS / "live-count"
@@ -164,6 +164,46 @@ def test_tool_only_source_interoperates_with_headless_engine(tmp_path):
     assert b"render(" not in output.read_bytes()
     assert book.inspect_pack(output.name)["techniques"] == ["石纹"]
     assert book.install_from_pack(output.name, "石纹", as_name="质感")["name"] == "质感"
+
+
+def test_release_diff_reports_visible_changes_without_payloads(tmp_path):
+    write_source(tmp_path, version="1.8.0", view="editor.status", permissions=["document.read"])
+    old = tmp_path / "old.pmpack"
+    book = TechniqueBook(tmp_path)
+    book.save("ink", [{"op": "fill", "color": "red"}])
+    old.write_bytes(build(tmp_path))
+    with pytest.raises(ValueError, match="increase"):
+        compare_release(build(tmp_path), old)
+    write_source(tmp_path, version="1.10.0", view="editor.panel", permissions=["document.read"])
+    book.save("ink", [{"op": "fill", "color": "blue"}], overwrite=True)
+    book.save("fog", [{"op": "fill", "color": "gray"}])
+    info = compare_release(build(tmp_path), old)
+    assert info["previousView"] == "editor.status"
+    assert info["requiresReenable"] and info["addedPermissions"] == []
+    assert info["changedTechniques"] == ["ink"] and info["addedTechniques"] == ["fog"]
+    assert "render(" not in str(info) and "fill" not in str(info)
+    write_source(tmp_path, version="2.0.0", view="editor.status", permissions=["document.read"])
+    assert not compare_release(build(tmp_path), old)["requiresReenable"]
+    write_source(
+        tmp_path, version="2.0.0", view="live.workspace", permissions=["live.read", "live.layers"]
+    )
+    diff = compare_release(build(tmp_path), old)
+    assert diff["addedPermissions"] == ["live.layers", "live.read"]
+    assert diff["removedPermissions"] == ["document.read"] and diff["requiresReenable"]
+
+
+def test_release_diff_rejects_bad_references(tmp_path):
+    write_source(tmp_path, id="studio.one")
+    raw = build(tmp_path)
+    old = tmp_path / "old.pmpack"
+    write_source(tmp_path, id="studio.two")
+    old.write_bytes(build(tmp_path))
+    with pytest.raises(ValueError, match="different plugin id"):
+        compare_release(raw, old)
+    for data in (b"{}", b'{"package": {}, "package":{}}', b" " * (256 * 1024 + 1)):
+        old.write_bytes(data)
+        with pytest.raises(ValueError):
+            compare_release(raw, old)
 
 
 def test_mixed_plugin_companion_is_pure_data_and_preserves_pins(tmp_path):

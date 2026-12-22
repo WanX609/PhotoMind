@@ -39,11 +39,15 @@
 
 打开「工具库 → 插件」，选中支持手绘的画法，点「用作画笔」即可在当前图层落笔。一次手势产生的多道笔迹可一次撤销。停用、卸载或切换插件版本时，旧画笔会退出当前画布和最近使用列表。已画出的内容和明确另存的工具继续保留。
 
+## 运行与性能
+
+在「插件」页的已启用视图下展开「本次运行」，可以查看本次会话的响应和异常。要在 Windows 检查插件规模的影响，构建开发版后运行 `python desktop/check_plugins.py --profile 3 --idle 30`。脚本用临时配置依次比较空目录、32 个停用插件、相同的 32 个全部启用。每轮切换测试顺序，检查首页、编辑器、展开属性栏和离开工程后的脚本数量。输出按行记录 JSON。内存包含桌面程序、WebView2 进程以及已经启动的绘画引擎，`privateWorkingSetMiB` 是私有驻留内存，`privateMiB` 是私有提交量。
+
 ## Quick start
 
 From the root of this checkout, run the commands below with Python 3.10 or newer. The example builds a Windows editor status label showing print dimensions. It works with the development host. The generated directory can live in your own repository. Edit the synchronous `render` function in `worker.js` and use the included [types](api.d.ts) for completion.
 
-Choose `live.status` for a [stroke counter](live-count/) or omit `--template` for a data pack with a palette and canvas preset. Agents can query data packs with `photomind reference packs` without launching the desktop app. The headless SDK rejects packs containing scripts.
+Choose `live.status` for a [stroke counter](live-count/), `editor.panel` for a [collapsible Properties panel](project-info/) or omit `--template` for a data pack with a palette and canvas preset. Agents can query data packs with `photomind reference packs` without launching the desktop app. The headless SDK rejects packs containing scripts. Use `--tools-only` to share just the techniques of a mixed package.
 
 在主仓库根目录用 Python 3.10 或更新版本运行。下面创建的文件夹可以放进自己的仓库，包含便于补全的清单格式、类型和示例。只打包视图不需要安装桌面端、Node 或绘画 SDK。
 
@@ -65,3 +69,7 @@ python desktop/check_plugins.py --candidate .artifacts/atelier.print.pmpack
 ```
 
 发布时保持编号和下载地址稳定，内容有变化就递增版本号。接口、兼容性、权限和发行方法见[开发说明](API.md)。
+
+更新前可以运行 `python scripts/pack_plugin.py <源码目录> --inspect --against <旧版.pmpack>`。它比较两个接口 2 版本，列出权限、语言和画法变动，提示同来源升级是否需重新启用。编号不同、版本未递增会返回失败。只检查声明与画法数据，不执行代码、不验证签名。最终兼容性、安装来源和授权仍由桌面端核对。
+
+Before publishing an update, run `python scripts/pack_plugin.py <source> --inspect --against <previous.pmpack>`. This offline comparison reports changes to permissions, languages and techniques. It rejects a different ID or a non-increasing version. The re-enable prediction assumes the same source and a compatible host. The desktop verifies signatures and permissions at install time.
