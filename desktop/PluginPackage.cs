@@ -24,15 +24,40 @@ internal sealed record ViewSlot(string required,int limit,string[]? optional=nul
             official && publisher?.Contains(g)==true);
 }
 
-// Trusted discovery metadata only. Catalog membership never grants capabilities.
+// Discovery metadata only. Catalog membership never grants capabilities.
 internal sealed record CatalogItem(string id,string repository,string name,string description)
 {
+    internal const string DirectoryUrl="https://raw.githubusercontent.com/WanX609/PhotoMind/main/plugins/directory.json";
     internal static readonly Dictionary<string,CatalogItem> All=Load();
 
     private static Dictionary<string,CatalogItem> Load()
     {
         using var stream=typeof(CatalogItem).Assembly.GetManifestResourceStream("PhotoMind.PluginCatalog.json")!;
         return JsonSerializer.Deserialize<CatalogItem[]>(stream,PluginPackage.Options)!.ToDictionary(x=>x.id);
+    }
+
+    // A listing contains no commands, scripts, permission grants or arbitrary
+    // URLs. A new plugin can be announced between host releases. Its package
+    // must independently pass the installer and match the advertised id.
+    private sealed record Listing(int api,CatalogItem[] plugins);
+    internal static object ReadDirectory(byte[] data)
+    {
+        var list=JsonSerializer.Deserialize<Listing>(data,PluginPackage.Options);
+        if (list is not {api:1,plugins.Length:<=128}) throw new JsonException();
+        var ids=new HashSet<string>();
+        foreach (var item in list.plugins)
+        {
+            if (item==null || !Pack.ValidId(item.id) || !ids.Add(item.id) ||
+                !Pack.Text(item.name,44) || !Pack.Text(item.description,256) ||
+                !Pack.Text(item.repository,140) ||
+                !Regex.IsMatch(item.repository,@"^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$") ||
+                item.id.StartsWith("photomind.",StringComparison.Ordinal) || All.ContainsKey(item.id))
+                throw new JsonException();
+        }
+        return list.plugins.Select(item=>new {
+            item.id,item.name,item.description,item.repository,
+            url=$"https://raw.githubusercontent.com/{item.repository}/main/plugins/{item.id}.pmpack"
+        }).ToArray();
     }
 }
 
@@ -57,13 +82,14 @@ internal sealed record Pack(int api, string id, string version, string name, str
     private static bool VersionText(string value)=>Text(value,26) &&
         Regex.IsMatch(value,@"^[0-9]+\.[0-9]+\.[0-9]+$") && Version.TryParse(value,out _);
 
-    private static bool Text(string? s,int limit) => !string.IsNullOrWhiteSpace(s) &&
+    internal static bool Text(string? s,int limit) => !string.IsNullOrWhiteSpace(s) &&
         s.Length<=limit && !s.Any(char.IsControl);
+    internal static bool ValidId(string? key)=>Text(key,72) && Regex.IsMatch(key!,@"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$");
 
     internal void Validate(bool legacy=false)
     {
         if (api is not (1 or 2)) throw new InvalidDataException(UiText.T("插件需要不同版本的 PhotoMind 接口。"));
-        if (!Text(id,72) || !Regex.IsMatch(id,@"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$") ||
+        if (!ValidId(id) ||
             !Text(name,44) || !Text(description,256) || !VersionText(version) ||
             minHost!=null && (api!=2 || !VersionText(minHost)))
             throw new InvalidDataException(UiText.T("请检查插件编号、名称和版本。"));
@@ -107,7 +133,7 @@ internal sealed record PluginPackage(Pack Manifest, string? Worker, Dictionary<s
     internal const int MaxBytes=256*1024;
     private const string PublicKey="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEniSUDT7w4jt4z6TbC+3XaHKhc0hUE1/4Cjerg+bEwsmz+ejdW+6SjUg8cfChn/OaYq+dNToWtEo8+QU2b65XXg==";
     internal static readonly JsonSerializerOptions Options=new() {
-        MaxDepth=36, UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow
+        MaxDepth=36, AllowDuplicateProperties=false, UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow
     };
     private sealed record Envelope(JsonElement package,string? signature);
     private sealed record Content(Pack manifest,string? worker,Dictionary<string,JsonElement>? techniques,

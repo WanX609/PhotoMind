@@ -44,12 +44,19 @@ internal sealed partial class MainForm
             :new Uri(new Uri(root.TrimEnd('/')+"/"),"plugins/"+file).AbsoluteUri;
     }
 
-    private static async Task<byte[]> DownloadPack(string source,CancellationToken token)
+    private static Uri PackageUrl(string source)
     {
         if (!Uri.TryCreate(source,UriKind.Absolute,out var url) || url.Scheme!="https" ||
             url.UserInfo!="" || url.IsLoopback || url.Fragment!="" || url.Query!="" ||
             !url.AbsolutePath.EndsWith(".pmpack",StringComparison.OrdinalIgnoreCase) || source.Length>1024)
             throw new InvalidDataException(UiText.T("请填写完整的 HTTPS .pmpack 文件地址，不含账号或查询参数。"));
+        return url;
+    }
+
+    private async Task<byte[]> DownloadPluginData(Uri url,CancellationToken token)
+    {
+        // Even positive URL tests never consult a real network or user feed.
+        if (check) return await Task.Run(()=>PluginStore.ReadFile(Path.Combine(workspace,"fixture.pmpack")),token);
         using var client=new HttpClient(new HttpClientHandler { AllowAutoRedirect=false,UseCookies=false });
         using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token);
         response.EnsureSuccessStatusCode();
@@ -59,6 +66,23 @@ internal sealed partial class MainForm
         int n=await stream.ReadAtLeastAsync(contents,contents.Length,false,token);
         if (n>PluginPackage.MaxBytes) throw new InvalidDataException(UiText.T("插件文件过大。"));
         return contents[..n];
+    }
+
+    private CancellationTokenSource BeginPluginRead()
+    {
+        var request=CancellationTokenSource.CreateLinkedTokenSource(appLifetime.Token);
+        request.CancelAfter(TimeSpan.FromSeconds(20));
+        return pluginFetch=request;
+    }
+
+    private async Task<string> PluginDirectory()
+    {
+        pendingPlugin=null;
+        using var request=BeginPluginRead();
+        var data=await DownloadPluginData(new Uri(CatalogItem.DirectoryUrl),request.Token);
+        var directory=await Task.Run(()=>CatalogItem.ReadDirectory(data),request.Token);
+        request.Token.ThrowIfCancellationRequested();
+        return Wire.Success(new {directory});
     }
 
     private async Task<string> PreviewPlugin(string op,Installation? found,JsonElement body)
@@ -82,9 +106,7 @@ internal sealed partial class MainForm
                 source=picker.FileName;
             }
         }
-        using var request=CancellationTokenSource.CreateLinkedTokenSource(appLifetime.Token);
-        request.CancelAfter(TimeSpan.FromSeconds(20));
-        pluginFetch=request;
+        using var request=BeginPluginRead();
         // Older callers omit the id for the original collaboration package.
         var requested=found?.pack.id??(body.Field("id") is {Length:>0} key?key:PluginPackage.Original);
         var path=source==PluginStore.Catalog?CatalogPath(requested):source;
@@ -92,12 +114,12 @@ internal sealed partial class MainForm
         var token=request.Token;
         var data=Path.IsPathFullyQualified(path)
             ? await Task.Run(()=>PluginStore.ReadFile(path),token).WaitAsync(token)
-            : await DownloadPack(path,token);
+            : await DownloadPluginData(PackageUrl(path),token);
         var content=await Task.Run(()=>PluginPackage.Parse(data),token);
         token.ThrowIfCancellationRequested();
         var pack=content.Manifest;
         if (op=="check" && pack.id!=found?.pack.id ||
-            op=="file" && body.Field("id") is {Length:>0} expected && pack.id!=expected ||
+            (op is "file" or "url") && body.Field("id") is {Length:>0} expected && pack.id!=expected ||
             source==PluginStore.Catalog && pack.id!=requested)
             throw new InvalidDataException(UiText.T("该来源的插件编号已变化，已保留当前版本。"));
         var old=pluginStore.Find(pack.id);
@@ -174,6 +196,7 @@ internal sealed partial class MainForm
             if (!manage) return await PluginContent(op,id,body);
             var found=pluginStore.Find(id);
             if (op=="bindings") return ShortcutCommand(body);
+            if (op=="directory") return await PluginDirectory();
             if (op=="list")
             {
                 pendingPlugin=null;

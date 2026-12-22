@@ -339,7 +339,7 @@
 #pop .packColors .swatch:is(:hover,[aria-pressed=true]){outline:1px solid var(--text);outline-offset:1px}
 #pluginPane h3 { margin:26px 0 0;padding-bottom:12px;border-bottom:1px solid var(--line) }
 #packMessage:empty { display:none }
-#pluginPane .pack { align-items:flex-start;gap:24px;padding:18px 0;flex-wrap:wrap }
+#pluginPane .pack { align-items:flex-start;gap:24px;padding:18px 0;flex-wrap:wrap;scroll-margin-top:84px }
 #pluginPane .pack>div:first-child { flex:1 1 280px;min-width:0 }
 #pluginPane .pack .row { flex-wrap:wrap;gap:5px;justify-content:flex-end }
 #pluginPane :is(.packSource,p,summary,#packMessage) { font-size:13px;color:var(--soft);margin:6px 0;line-height:1.55;overflow-wrap:anywhere }
@@ -350,7 +350,10 @@
 #pluginPane .packSource { font-size:12px }
 #pluginPane summary { cursor:pointer;width:fit-content }
 #packUrl { gap:6px;margin:18px 0 }
-#packUrl input { flex:1 }
+#packUrl input { flex:1;min-width:0;height:36px }
+#pluginPane .packControls { position:sticky;top:0;background:var(--surface);z-index:1 }
+#pluginPane .packFind { gap:10px;padding:6px 0 }
+#packSearch { flex:1;min-width:0;padding:9px 12px;border:1px solid var(--outline);border-radius:6px;background:var(--field);user-select:text }
 #pluginPane :is(.chip,.primary) { white-space:nowrap }
 #keysPane .keyFilters { position:sticky;top:0;padding:8px 0;gap:8px;background:var(--surface);z-index:1;flex-wrap:wrap }
 #bindingFind { min-width:140px;flex:1;padding:9px 12px;border:1px solid var(--outline);background:var(--field) }
@@ -386,7 +389,8 @@
 .pluginPanels dt{color:var(--soft)}
 .pluginPanels dd{margin:0;text-align:end;font-variant-numeric:tabular-nums}
 #pluginPane .packFailure {color:var(--ink);user-select:text}
-#pluginPane .packSection {justify-content:space-between;align-items:baseline}
+#pluginPane .packSection {justify-content:space-between;align-items:center;margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:10px}
+#pluginPane .packSection h3 {margin:0;padding:0;border:0}
 #packMessage button {color:var(--ink);text-decoration:underline;margin-left:8px}
 #pluginPane .verified {color:var(--soft);font-size:12px}
 #pluginPane .packGrants {color:var(--ink)}

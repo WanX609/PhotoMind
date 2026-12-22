@@ -46,6 +46,29 @@ def test_catalog_is_the_single_official_package_list():
         assert row["name"] and row["description"]
 
 
+def test_directory_matches_downloadable_examples():
+    import re
+
+    directory = json.loads((PLUGINS / "directory.json").read_bytes())
+    entries = directory["plugins"]
+    assert directory["api"] == 1 and len(entries) <= 128
+    assert len({row["id"] for row in entries}) == len(entries)
+    local = set()
+    for row in entries:
+        assert set(row) == {"name", "id", "description", "repository"}
+        assert re.fullmatch(
+            r"[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}", row["repository"]
+        )
+        if row["repository"] != "WanX609/PhotoMind":
+            continue
+        local.add(row["id"])
+        path = PLUGINS / (row["id"] + ".pmpack")
+        envelope = json.loads(path.read_bytes())
+        manifest = envelope["package"]["manifest"] if "package" in envelope else envelope
+        assert all(row[key] == manifest[key] for key in ("id", "name", "description"))
+    assert {p.stem for p in PLUGINS.glob("example.*.pmpack")} <= local
+
+
 def test_color_only_extension(tmp_path):
     colors = ["#006677", "#ECEACD"]
     data = {

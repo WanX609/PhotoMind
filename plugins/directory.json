@@ -1,0 +1,35 @@
+{
+  "api": 1,
+  "plugins": [
+    {
+      "id": "example.harbor",
+      "repository": "WanX609/PhotoMind",
+      "name": "雾港",
+      "description": "从深海蓝到晨雾灰，配一点灯火的暖色。"
+    },
+    {
+      "id": "example.print-size",
+      "repository": "WanX609/PhotoMind",
+      "name": "Print size",
+      "description": "Show the physical canvas size in centimetres in the editor status bar."
+    },
+    {
+      "id": "example.project-info",
+      "repository": "WanX609/PhotoMind",
+      "name": "Project info",
+      "description": "Show the aspect ratio, pixel count and history position under Properties."
+    },
+    {
+      "id": "example.live-count",
+      "repository": "WanX609/PhotoMind",
+      "name": "笔触计数",
+      "description": "在实时画布的状态栏显示本次观看新增的绘制动作。"
+    },
+    {
+      "id": "example.sketchbook",
+      "repository": "WanX609/PhotoMind",
+      "name": "风景写生",
+      "description": "增加两种画布尺寸和两条改稿指令。"
+    }
+  ]
+}

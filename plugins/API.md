@@ -66,6 +66,12 @@ PhotoMind 桌面版 0.16 起支持 `view: "settings.shortcuts"`，权限只能�
 
 用户或本地 Agent 可编辑 `%LOCALAPPDATA%\PhotoMind\keybindings.json`（UTF-8），仅保存覆盖项，例如 `{"tool:pen":"P","undo":"Ctrl+U"}`。修改后重新进入快捷键页生效。修饰键按 Ctrl、Alt、Shift 的顺序组合，主键使用大写字母、数字、F1 至 F12 或受支持的标点。系统手势及剪贴板等保留组合不能绑定。遇到格式错误、未知操作或冲突时保留原配置并回退默认键。可在快捷键页确认「备份并恢复默认」，原文件会在同一目录保留为带时间的 `.bak`。配置只在启用插件的桌面端生效，绘画脚本无需读取此文件。
 
+## 社区目录
+
+把可安装的包放到公开 GitHub 仓库的 `main` 分支，路径为 `plugins/<id>.pmpack`。可参照 [directory.json](directory.json) 提交目录条目。宿主按用户请求读取此清单，新增社区条目无需重新编译主程序。直接分发文件或 HTTPS 地址仍然可用。
+
+目录 v1 的每一项只包含 `id`、`name`、`description` 和 `repository`（`owner/repo`）。上限 128 项及 256 KiB，编号唯一，保留 `photomind.*` 给官方包。下载地址由宿主拼出，目录不能指定脚本、权限或任意跳转地址。下载时重新核对包的编号，展示实际文件的来源和权限。安装后继续从用户确认的地址检查更新。目录改动、失效或下架都不会改写已安装来源。
+
 ## 版本和发布
 
 - 包安装到当前用户的 `%LOCALAPPDATA%\PhotoMind\plugins`。索引记录插件清单、启用状态、来源、文件摘要和可回退版本。主体按内容摘要存储。旧的 `plugins.json` 只读迁移。损坏记录会提示，重写前备份原索引。

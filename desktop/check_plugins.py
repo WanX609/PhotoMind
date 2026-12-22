@@ -56,6 +56,18 @@ def fixtures(root):
     write("junk", b"{")
     write("oversize", b" " * (256 * 1024 + 1))
     write("duplicate", b'{"api":1,"api":2}')
+    write("harbor", (ROOT / "plugins/example.harbor.pmpack").read_bytes())
+    directory = json.loads((ROOT / "plugins/directory.json").read_bytes())
+    write("directory", directory)
+    item = directory["plugins"][0]
+    for label, entries in {
+        "repeated": [item, item],
+        "traversal": [{**item, "repository": "../other"}],
+        "substitution": [{**item, "id": "photomind.shortcuts", "repository": "other/repo"}],
+        "unexpected": [{**item, "url": "https://example.com/bad.pmpack"}],
+        "over-limit": [{**item, "id": f"example.p{i}"} for i in range(129)],
+    }.items():
+        write(label, {"api": 1, "plugins": entries})
     write("legacy", legacy[0]["pack"])
     status(
         "observer",

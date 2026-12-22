@@ -1,6 +1,7 @@
 // Loaded only when the plugin preferences page is opened.
 export function createManager(command,use,failures,activity){
  let state,catalog=[],preview=null,remove='',busy=false,reading=false,cancelled=false
+ let directory=null,query=''
  const updates=new Map()
  const button=(op,title,id='',style='chip')=>`<button type="button" class="${style}" data-plugin="${op}" data-id="${esc(id)}">${esc(title)}</button>`
  const permissions={'live.read':tr('读取实时绘制进度'),'live.layers':tr('查看图层名称与状态'),
@@ -62,28 +63,63 @@ export function createManager(command,use,failures,activity){
    ${remove===id?`<p>${tr('将移除插件和它的旧版本，保留作品及已另存的工具。')}</p>`:''}</div>
    <div class="row">${buttons}</div></div>`
  }
- function render(node,message=''){
-  if(!node.isConnected)return
-  const start=catalog.filter(({id})=>!state.installed.some(x=>x.pack.id===id)).map(({id,name,description,local})=>
+ function listings(){
+  const taken=new Set(state.installed.map(row=>row.pack.id))
+  const start=catalog.filter(({id})=>!taken.has(id)).map(({id,name,description,local})=>
    `<div class="prefrow pack" data-pack="${esc(id)}">
    <div><div class="packName">${esc(tr(name))}<small class="packState">${tr('未安装')}</small></div>
    <p>${esc(tr(description))}</p></div><div class="row">
    ${button('official',local?tr('获取插件'):tr('下载'),id,'primary')}</div></div>`).join('')
+  const more=(directory||[]).filter(({id})=>!taken.has(id)).map(({id,name,description,repository})=>
+   `<div class="prefrow pack" data-pack="${esc(id)}">
+    <div><div class="packName">${esc(name)}</div><p>${esc(description)}</p>
+    <div class="packSource">${esc(repository)} · ${esc(id)}</div></div>
+    ${button('listed',tr('下载'),id)}</div>`).join('')
+  const group=(title,rows,action='')=>rows?`<section class="packGroup">
+    <div class="row packSection"><h3>${esc(title)}</h3>${action}</div>${rows}</section>`:''
+  return `${group(tr('已安装'),state.installed.map(installed).join(''),state.installed.length>1?button('all',tr('检查全部更新')):'')}
+   ${group(tr('可用插件'),start)}${group(tr('社区插件'),more)}
+   <p id="packEmpty" role="status" hidden>${tr('没有匹配的插件')}</p>`
+ }
+ function search(node){
+  const input=node.querySelector('#packSearch')
+  if(!input)return
+  const searchable=row=>{
+   const labels=[...row.querySelectorAll('.packName, .packSource, .packName + p')]
+   return [row.dataset.pack,...labels.map(label=>label.textContent)].join(' ').toLowerCase()
+  }
+  const groups=[...node.querySelectorAll('.packGroup')].map(group=>({
+   group,rows:[...group.querySelectorAll('[data-pack]')].map(row=>[row,searchable(row)])
+  }))
+  input.value=query
+  input.oninput=()=>{
+   query=input.value
+   const term=query.trim().toLowerCase()
+   for(const {group,rows} of groups){
+    for(const [row,text] of rows)row.hidden=!text.includes(term)
+    group.hidden=rows.every(([row])=>row.hidden)
+   }
+   node.querySelector('#packEmpty').hidden=groups.some(({group})=>!group.hidden)
+  }
+  input.oninput()
+ }
+ function render(node,message=''){
+  if(!node.isConnected)return
   const install=preview?.repair?tr('修复插件'):preview?.resume?tr('升级并启用'):preview?.update?tr('更新'):tr('安装')
   node.innerHTML=`<div class="prefTitle row"><h2>${esc(node.getAttribute('aria-label'))}</h2>
-    <div class="row sources">${button('file',tr('从文件安装'))}${button('link',tr('从网址安装'))}</div></div>
+    ${preview?'':`<div class="row sources">${button('file',tr('从文件安装'))}${button('link',tr('从网址安装'))}</div>`}</div>
    <div id="packUrl" class="row" hidden><input class="field" type="url" placeholder="https://…/example.pmpack" aria-label="${tr('插件下载地址')}">
     ${button('url',tr('下载'),'','primary')}${button('back',tr('取消'))}</div>
-   <div id="packMessage" role="status"></div>
+   <div class="packControls"><div id="packMessage" role="status"></div>
+    ${preview?'':`<div class="row packFind"><input id="packSearch" type="search" placeholder="${tr('搜索插件')}" aria-label="${tr('搜索插件')}">
+    ${button('directory',directory?tr('刷新目录'):tr('获取更多插件'))}</div>`}</div>
    ${preview?`<h3>${preview.update?tr('确认更新'):tr('确认安装')}</h3><div class="prefrow pack">
     <div>${info(preview.pack,preview.source,true)}
     ${changes(preview)}
     ${preview.moved?`<p>${tr('插件来源已更换，更新后需重新启用。')}</p>`:preview.expanded&&!preview.resume?`<p>${tr('插件权限已变化，更新后需重新启用。')}</p>`:''}
     ${preview.pack.view&&!preview.pack.id.startsWith('photomind.')?`<p>${tr('含社区脚本，仅安装你信任的来源。')}</p>`:''}</div>
-    <div class="row">${button('back',tr('取消'))}${button('install',install,'','primary')}</div></div>`:''}
-   ${state.installed.length?`<div class="row packSection"><h3>${tr('已安装')}</h3>
-    ${state.installed.length>1&&!preview?button('all',tr('检查全部更新')):''}</div>`+state.installed.map(installed).join(''):''}
-   ${start&&!preview?`<h3>${tr('可用插件')}</h3>`+start:''}`
+    <div class="row">${button('back',tr('取消'))}${button('install',install,'','primary')}</div></div>`:listings()}`
+  search(node)
   node.querySelector('#packMessage').textContent=message||state.error||''
   node.onclick=e=>{
    const btn=e.target.closest('[data-plugin]')
@@ -93,11 +129,16 @@ export function createManager(command,use,failures,activity){
     node.querySelector('#packUrl').hidden=false
     node.querySelector('#packUrl input').focus()
    }else if(op==='back'||op==='ask'){
+    const previous=preview?.pack.id
     if(preview)command({op:'cancel'}).catch(()=>{})
     preview=null;remove=op==='ask'?id:'';render(node)
+    if(previous)node.querySelector(`[data-pack="${previous}"] :is(summary,button)`)?.focus()
    }else if(op==='retry'){
     use(state.active,state.bindings,id)
     render(node,tr('下次打开对应页面时重试。'))
+   }else if(op==='listed'){
+    const item=directory?.find(p=>p.id===id)
+    if(item)run(node,{op:'url',id,url:item.url})
    }
    else run(node,{op,id,url:op==='url'?node.querySelector('#packUrl input').value:undefined,
      ticket:op==='install'?preview.ticket:undefined,resume:op==='install'&&!!preview?.resume})
@@ -132,7 +173,7 @@ export function createManager(command,use,failures,activity){
   const op=args.op,status=node.querySelector('#packMessage'),pending=preview
   for(const b of node.querySelectorAll('button'))b.disabled=true
   cancelled=false
-  reading=['all','check','url','official','file'].includes(op)
+  reading=['all','check','url','official','file','directory'].includes(op)
   let progress
   if(status&&reading){
    progress=document.createElement('span')
@@ -141,17 +182,23 @@ export function createManager(command,use,failures,activity){
    cancel.textContent=tr('取消');cancel.onclick=cancelRead
    status.replaceChildren(progress,cancel)
   }
-  let message=''
+  let message='',refreshed=false
   try{
    if(op==='all'){message=await scan(node,progress);return}
    const data=await command(args)
    if(reading&&cancelled){preview=null;message=tr('已取消检查');return}
    if(data.catalog)catalog=data.catalog
+   if(data.directory){
+    directory=data.directory
+    refreshed=true
+    message=tr('目录已更新')
+   }
    if(data.state){
     if(data.changed)updates.delete(data.changed)
     const languageChange=pending?.pack.languages||state?.installed.find(x=>x.pack.id===args.id)?.pack.languages
     state=data.state;use(state.active,state.bindings,data.changed);preview=null;remove=''
     if(op==='install'){
+     query=''
      const enabled=state.installed.some(x=>x.pack.id===pending.pack.id&&x.enabled)
      message=args.resume?tr('已升级并启用'):pending.update?tr('已更新'):tr('已安装')
      if(!enabled)message+=tr('，启用后生效')
@@ -167,8 +214,15 @@ export function createManager(command,use,failures,activity){
   }finally{
    busy=reading=false
    if(!node.isConnected){
+    state=preview=null
+    updates.clear()
     if($('#pluginPane'))open()
-   }else if(state)render(node,message)
+   }else if(state){
+    render(node,message)
+    if(preview)node.querySelector('summary')?.focus()
+    if(op==='install'&&pending)node.querySelector(`[data-pack="${pending.pack.id}"] summary`)?.focus()
+    if(refreshed)node.querySelector('[data-pack]:not([hidden]) [data-plugin=listed]')?.closest('[data-pack]').scrollIntoView({block:'nearest'})
+   }
    else node.textContent=message
   }
  }
@@ -182,7 +236,8 @@ export function createManager(command,use,failures,activity){
   cancelRead()
   if(preview&&!busy)command({op:'cancel'}).catch(()=>{})
   updates.clear()
-  preview=null;remove=''
+  if(!busy)state=null
+  preview=null;remove='';query=''
  }
  return {open,close}
 }

@@ -6,6 +6,8 @@
 
 ## 安装和更新
 
+搜索框在本机筛选插件名、简介、编号和来源。点「获取更多插件」才会从 GitHub 读取[社区目录](directory.json)，不上传搜索词或已安装列表。下载前可以看到作者的仓库和插件编号。刷新失败会保留本次运行中上次读到的目录。没有网络时仍可以从文件安装。
+
 语言包适用于 Windows 0.18 及以上版本。启用后点击「显示语言」选择日本語或 한국어，重新打开应用。中英文随主程序提供。切换语言不会翻译图层名称、旧版本或自定义指令。[多语言说明](../docs/LOCALIZATION.md)
 
 1. 在想要的插件旁点「获取插件」或「下载」。也可以从对应仓库的 Releases 下载 `.pmpack`，再点「从文件安装」。社区插件可选本地文件，也可以输入 HTTPS 文件直链。
@@ -44,6 +46,8 @@
 在「插件」页的已启用视图下展开「本次运行」，可以查看本次会话的响应和异常。要在 Windows 检查插件规模的影响，构建开发版后运行 `python desktop/check_plugins.py --profile 3 --idle 30`。脚本用临时配置依次比较空目录、32 个停用插件、相同的 32 个全部启用。每轮切换测试顺序，检查首页、编辑器、展开属性栏和离开工程后的脚本数量。输出按行记录 JSON。内存包含桌面程序、WebView2 进程以及已经启动的绘画引擎，`privateWorkingSetMiB` 是私有驻留内存，`privateMiB` 是私有提交量。
 
 ## Quick start
+
+On Windows, press **Ctrl+Shift+X** to search locally. Choose **Browse more plugins** to fetch the [community directory](directory.json) from GitHub. Check the repository, then download and review a package before installing it. Enable it separately. To list your own plugin, publish `plugins/<id>.pmpack` on your repository’s `main` branch and submit its metadata in a directory pull request.
 
 From the root of this checkout, run the commands below with Python 3.10 or newer. The example builds a Windows editor status label showing print dimensions. It works with the development host. The generated directory can live in your own repository. Edit the synchronous `render` function in `worker.js` and use the included [types](api.d.ts) for completion.
 

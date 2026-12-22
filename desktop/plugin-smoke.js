@@ -54,6 +54,60 @@
   assert(candidate.ticket&&!candidate.pack.worker,'missing preview')
   return change('install',id,{ticket:candidate.ticket})
  }
+ async function browse(){
+  for(const label of ['repeated','traversal','substitution','unexpected','over-limit','duplicate']){
+   await signal(label)
+   await rejected(()=>send({op:'directory'}),'directory '+label)
+  }
+  await signal('directory')
+  connection('plugins')
+  const id='example.harbor'
+  const action=op=>$('#pluginPane [data-plugin="'+op+'"]:not(:disabled)')
+  const harbor=op=>$('#pluginPane [data-id="'+id+'"][data-plugin="'+op+'"]:not(:disabled)')
+  const filter=q=>{
+   const input=$('#packSearch')
+   input.value=q
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+   return $$('#pluginPane [data-pack]:not([hidden])').map(e=>e.dataset.pack)
+  }
+  await wait(()=>action('directory'),'directory entry')
+  assert(!action('listed'),'directory fetched before request')
+  action('directory').click()
+  await wait(()=>harbor('listed'),'browse directory')
+  assert($$('[data-pack="example.sketchbook"]').length===1,'installed plugin repeated in directory')
+  assert(filter(' absent.directory ').length===0&&!$('#packEmpty').hidden,'empty search')
+  assert(filter('WaNx609/PHOTOMIND').includes(id)&&filter('  EXAMPLE.harbOr ').join()===id,'source or id lookup')
+  assert(filter('雾港').join()===id&&$('#packEmpty').hidden,'title search')
+  filter('')
+  await desktop.send('capture',null,{name:'plugin-directory'})
+  await signal('junk')
+  action('directory').click()
+  await wait(()=>harbor('listed')&&$('#packMessage').textContent.includes('无法解析'),'failed refresh kept prior results')
+  await signal('panel')
+  harbor('listed').click()
+  await wait(()=>harbor('listed')&&$('#packMessage').textContent.includes('编号已变化'),'reject wrong file identity')
+  assert(!action('install'),'wrong plugin got an install action')
+  await signal('harbor')
+  harbor('listed').click()
+  await wait(()=>action('install'),'preview from directory')
+  const url='https://raw.githubusercontent.com/WanX609/PhotoMind/main/plugins/example.harbor.pmpack'
+  assert($('.packSource').textContent.includes(url)&&!$('.verified'),'source or publisher mismatch')
+  action('back').click()
+  await wait(()=>harbor('listed'),'back to directory')
+  assert(!row((await send({op:'list'})).state,id),'download installed without approval')
+  harbor('listed').click()
+  await wait(()=>action('install'),'second preview')
+  action('install').click()
+  await wait(()=>harbor('enable'),'explicit activation')
+  const saved=row((await send({op:'list'})).state,id)
+  assert(!saved.enabled&&saved.source===url&&!harbor('listed'),'unapproved activation, changed source or duplicate')
+  harbor('enable').click()
+  await wait(()=>harbor('disable')&&desktop.plugins.hasPalettes,'palette enabled')
+  harbor('ask').click()
+  harbor('remove').click()
+  await wait(()=>harbor('listed')&&!desktop.plugins.hasPalettes,'removed and discoverable')
+  report.steps.push('discovery','search','source check','manual approval')
+ }
  try{
   await wait(()=>desktop.enginePath()&&$('.tabs .tab'),'startup')
   const home=current
@@ -458,6 +512,8 @@
    assert(!view()&&!workers.size&&current.live,'remove did not restore viewer')
    report.steps.push('repair','remove')
    activate(home)
+   await browse()
+   closeTab(current.id)
    await install('tool')
    await change('enable','atelier.stroke')
    const art=await desktop.create('工具试验',320,240,'透明')
