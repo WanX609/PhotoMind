@@ -1,0 +1,534 @@
+{
+  "dpi": 144,
+  "scale": 1.5,
+  "source": "Windows x64 isolated desktop, developer build",
+  "reference": {
+    "runs": [
+      96,
+      216,
+      312
+    ],
+    "previews": 187,
+    "previewRetries": 0,
+    "slowTransitions": [],
+    "all": {
+      "count": 624,
+      "nativeMs": {
+        "median": 5.63,
+        "p95": 8.41,
+        "max": 32.71,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "frameCallbackMs": {
+        "median": 10.3,
+        "p95": 15,
+        "max": 39.1,
+        "ge100": 0,
+        "ge300": 0
+      }
+    },
+    "groups": {
+      "canvasToggle": {
+        "count": 184,
+        "nativeMs": {
+          "median": 6.0,
+          "p95": 8.27,
+          "max": 19.25,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 11.6,
+          "p95": 14.9,
+          "max": 24.3,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "grid-end": {
+        "count": 12,
+        "nativeMs": {
+          "median": 5.32,
+          "p95": 7.85,
+          "max": 10.53,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 10.05,
+          "p95": 13.6,
+          "max": 15.3,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "grid-middle": {
+        "count": 12,
+        "nativeMs": {
+          "median": 5.22,
+          "p95": 9.41,
+          "max": 12.06,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 11.35,
+          "p95": 14.7,
+          "max": 20,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "grid-start": {
+        "count": 12,
+        "nativeMs": {
+          "median": 5.64,
+          "p95": 8.25,
+          "max": 11.07,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 11.85,
+          "p95": 15.6,
+          "max": 23.3,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "gridToggle": {
+        "count": 184,
+        "nativeMs": {
+          "median": 5.38,
+          "p95": 8.77,
+          "max": 32.71,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 9.8,
+          "p95": 15,
+          "max": 39.1,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "homeToggle": {
+        "count": 184,
+        "nativeMs": {
+          "median": 5.45,
+          "p95": 7.83,
+          "max": 9.35,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 9.3,
+          "p95": 12.9,
+          "max": 32.8,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "list-end": {
+        "count": 12,
+        "nativeMs": {
+          "median": 6.08,
+          "p95": 11.1,
+          "max": 13.13,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 10.75,
+          "p95": 18.9,
+          "max": 19.2,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "list-middle": {
+        "count": 12,
+        "nativeMs": {
+          "median": 5.72,
+          "p95": 6.82,
+          "max": 7.38,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 10.35,
+          "p95": 11.6,
+          "max": 11.9,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "list-start": {
+        "count": 12,
+        "nativeMs": {
+          "median": 6.78,
+          "p95": 9.8,
+          "max": 11.01,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 12.3,
+          "p95": 15.2,
+          "max": 16.4,
+          "ge100": 0,
+          "ge300": 0
+        }
+      }
+    }
+  },
+  "comparison": {
+    "runs": [
+      312,
+      312,
+      312,
+      312
+    ],
+    "previews": 388,
+    "previewRetries": 0,
+    "slowTransitions": [],
+    "animationsAllowed": {
+      "count": 624,
+      "nativeMs": {
+        "median": 5.35,
+        "p95": 8.64,
+        "max": 15.64,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "frameCallbackMs": {
+        "median": 10.1,
+        "p95": 14.2,
+        "max": 35.4,
+        "ge100": 0,
+        "ge300": 0
+      }
+    },
+    "animationsForcedOff": {
+      "count": 624,
+      "nativeMs": {
+        "median": 5.15,
+        "p95": 8.13,
+        "max": 20.88,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "frameCallbackMs": {
+        "median": 9.6,
+        "p95": 13.7,
+        "max": 30,
+        "ge100": 0,
+        "ge300": 0
+      }
+    }
+  },
+  "withSystemCommands": {
+    "runs": [
+      126,
+      414,
+      414
+    ],
+    "previews": 219,
+    "previewRetries": 0,
+    "slowTransitions": [],
+    "all": {
+      "count": 954,
+      "nativeMs": {
+        "median": 5.54,
+        "p95": 9.05,
+        "max": 22.16,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "frameCallbackMs": {
+        "median": 10.0,
+        "p95": 17.8,
+        "max": 53.1,
+        "ge100": 0,
+        "ge300": 0
+      }
+    },
+    "groups": {
+      "canvasToggle": {
+        "count": 216,
+        "nativeMs": {
+          "median": 6.15,
+          "p95": 12.03,
+          "max": 22.16,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 12.3,
+          "p95": 22.2,
+          "max": 32.4,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "grid-end": {
+        "count": 12,
+        "nativeMs": {
+          "median": 4.16,
+          "p95": 7.85,
+          "max": 8.34,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 9.65,
+          "p95": 13.3,
+          "max": 25.5,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "grid-middle": {
+        "count": 12,
+        "nativeMs": {
+          "median": 5.49,
+          "p95": 8.26,
+          "max": 9.72,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 9.55,
+          "p95": 14.3,
+          "max": 14.9,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "grid-start": {
+        "count": 12,
+        "nativeMs": {
+          "median": 7.53,
+          "p95": 19.25,
+          "max": 20.32,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 12.7,
+          "p95": 28.3,
+          "max": 53.1,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "gridToggle": {
+        "count": 216,
+        "nativeMs": {
+          "median": 5.37,
+          "p95": 7.85,
+          "max": 11.46,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 9.5,
+          "p95": 12.6,
+          "max": 22.5,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "home": {
+        "count": 216,
+        "nativeMs": {
+          "median": 4.99,
+          "p95": 7.36,
+          "max": 11,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 9.5,
+          "p95": 13.1,
+          "max": 22.1,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "homeToggle": {
+        "count": 216,
+        "nativeMs": {
+          "median": 5.75,
+          "p95": 8.27,
+          "max": 13.11,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 9.7,
+          "p95": 13.8,
+          "max": 21.8,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "list-end": {
+        "count": 12,
+        "nativeMs": {
+          "median": 4.75,
+          "p95": 7.31,
+          "max": 9.26,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 9.5,
+          "p95": 12.4,
+          "max": 13.5,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "list-middle": {
+        "count": 12,
+        "nativeMs": {
+          "median": 5.75,
+          "p95": 14.22,
+          "max": 14.47,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 10.5,
+          "p95": 19.4,
+          "max": 22.2,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "list-start": {
+        "count": 12,
+        "nativeMs": {
+          "median": 5.88,
+          "p95": 9.95,
+          "max": 12.57,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 10.8,
+          "p95": 14.7,
+          "max": 17.7,
+          "ge100": 0,
+          "ge300": 0
+        }
+      },
+      "systemMenu": {
+        "count": 18,
+        "nativeMs": {
+          "median": 5.65,
+          "p95": 8.28,
+          "max": 9.81,
+          "ge100": 0,
+          "ge300": 0
+        },
+        "frameCallbackMs": {
+          "median": 9.8,
+          "p95": 12.1,
+          "max": 12.8,
+          "ge100": 0,
+          "ge300": 0
+        }
+      }
+    }
+  },
+  "syntheticWaitThenCompute": [
+    {
+      "afterCalcMs": 167,
+      "browserMs": 1.85,
+      "gcPauseMs": 0,
+      "nativeMs": 171.23,
+      "nextMessage": 133,
+      "positionMs": 2,
+      "threadMs": 0
+    },
+    {
+      "afterCalcMs": 165.45,
+      "browserMs": 1.94,
+      "gcPauseMs": 0,
+      "nativeMs": 168.62,
+      "nextMessage": 133,
+      "positionMs": 2.1,
+      "threadMs": 171.88
+    }
+  ],
+  "replay": [
+    {
+      "count": 96,
+      "nativeMs": {
+        "median": 5.98,
+        "p95": 9.85,
+        "max": 13.81,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "frameCallbackMs": {
+        "median": 11.9,
+        "p95": 19.6,
+        "max": 24.5,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "actions": 80305,
+      "slowTransitions": []
+    },
+    {
+      "count": 96,
+      "nativeMs": {
+        "median": 4.9,
+        "p95": 7.35,
+        "max": 9.29,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "frameCallbackMs": {
+        "median": 10.2,
+        "p95": 13.7,
+        "max": 19.8,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "actions": 48126,
+      "slowTransitions": []
+    },
+    {
+      "count": 96,
+      "nativeMs": {
+        "median": 5.23,
+        "p95": 8.09,
+        "max": 9.67,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "frameCallbackMs": {
+        "median": 10.85,
+        "p95": 14.3,
+        "max": 22.3,
+        "ge100": 0,
+        "ge300": 0
+      },
+      "actions": 47577,
+      "slowTransitions": []
+    }
+  ],
+  "sampleNotes": {
+    "frameCallbackMs": "Elapsed until the first application frame callback for the new size, not monitor presentation.",
+    "p95": "Sorted values indexed by floor(0.95 * (n - 1)).",
+    "comparison": "Disposable build only. Four toggles per block, alternate which block comes first on the next run.",
+    "previews": "WebView2 CapturePreview, distinct from OS screen capture.",
+    "syntheticWaitThenCompute": "Two separate 165 ms injections into a temporary build after NCCALCSIZE, excluded from all measured samples."
+  }
+}

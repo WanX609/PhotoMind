@@ -119,7 +119,7 @@ def build(root, *, full=False):
 
     @expose(annotations=read)
     def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
-        """Op/brush, brush_groups, brushes:line, actions, trials, revisions, techniques:word, pens:word, tool:name, packs, authoring, guides, guide:oil."""
+        """Op/brush, brush_groups, brushes:line, actions, trials, revisions, capabilities:word, techniques:word, pens:word, tool:name, packs, authoring, guides, guide:oil."""
         return (
             reference(*(topics or []), root=files.root) if topics or full else compact_reference()
         )

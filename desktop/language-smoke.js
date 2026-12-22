@@ -22,6 +22,15 @@
  window.addEventListener('error',e=>report.errors.push(e.message))
  window.addEventListener('unhandledrejection',e=>report.errors.push(String(e.reason)))
  const id='photomind.languages'
+ const ja=id+'.ja',ko=id+'.ko'
+ async function add(key){
+  const preview=await plugin('official',{id:key})
+  await plugin('install',{id:key,ticket:preview.ticket})
+  return plugin('enable',{id:key})
+ }
+ function tags(data,key){
+  return data.state.active.find(p=>p.id===key)?.languages.join(',')
+ }
  async function plugin(op,args={}){
   const data=await desktop.plugins.command({op,id,...args})
   if(data.state)desktop.plugins.use(data.state.active,data.state.bindings)
@@ -133,9 +142,10 @@
    assert(tr('{0} 个图层',1)==='1 layer'&&tr('{0} 个图层',2)==='2 layers','plurals')
    assert(tr.context('settings','应用')==='Application'&&tr('应用')==='Apply','context')
    assert(localCommand('NEW LAYER')==='add','case-insensitive command')
-   await wait(()=>$('#pluginPane [data-pack="'+id+'"]'),'catalog')
+   await wait(()=>$('#pluginPane [data-pack="'+ja+'"]'),'catalog')
+   assert(!$('#pluginPane [data-pack="'+id+'"]')&&$('#pluginPane [data-pack="'+ko+'"]'),'legacy catalog entry')
    await capture('plugins')
-   const row=op=>$('#pluginPane [data-pack="'+id+'"] [data-plugin="'+op+'"]')
+   const row=op=>$('#pluginPane [data-pack="'+ja+'"] [data-plugin="'+op+'"]')
    row('official').click()
    await wait(()=>$('#pluginPane [data-plugin="install"]'),'language pack review')
    assert($('#pluginPane details').textContent.includes('日本語'),'language names missing')
@@ -144,11 +154,15 @@
    await reject(()=>desktop.send('language',null,{locale:'ko'}))
    row('enable').click()
    await wait(()=>row('disable'),'enable')
-   const on=await plugin('list'),pack=on.state.active.find(p=>p.id===id)
-   assert(JSON.stringify(on.state).length<10000&&!pack.view&&pack.languages.join(',')==='ja,ko','large contribution')
-   await reject(()=>plugin('activate',{version:pack.version}))
-   $('#pluginPane [data-pack="'+id+'"] [data-act="settings"]').click()
+   await reject(()=>desktop.send('language',null,{locale:'ko'}))
+   const on=await plugin('list'),pack=on.state.active.find(p=>p.id===ja)
+   assert(JSON.stringify(on.state).length<10000&&!pack.view&&tags(on,ja)==='ja','large contribution')
+   await reject(()=>plugin('activate',{id:ja,version:pack.version}))
+   $('#pluginPane [data-pack="'+ja+'"] [data-act="settings"]').click()
    await wait(()=>$('#uiLanguage'),'go to display language')
+   const mixed=await add(id)
+   assert(tags(mixed,id)==='ko'&&tags(mixed,ja)==='ja','split pack must win regardless of install order')
+   assert(tags(await plugin('remove',{id:ja}),id)==='ja,ko','legacy fallback')
    await settings('ja')
   }else if(stage===13){
    const version=data=>data.state.active.find(p=>p.id===id)?.version
@@ -194,6 +208,27 @@
   }else if(stage===9){
    await settings('zh-CN')
    assert(report.notice,'removed pack recovery')
+  }else if(stage===14){
+   await add(id)
+   const mixed=await add(ja)
+   assert(tags(mixed,id)==='ko'&&tags(mixed,ja)==='ja','duplicate Japanese provider')
+   const all=await add(ko)
+   assert(tags(all,id)===''&&tags(all,ko)==='ko'&&tags(all,ja)==='ja','ambiguous language choices')
+   await settings('ja')
+  }else if(stage===15){
+   assert(tr('与本机 Agent 共享')==='ローカルのエージェントと共有','wrong provider')
+   await settings()
+   assert(!report.notice,'unexpected fallback')
+  }else if(stage===16){
+   assert(tr('与本机 Agent 共享')==='Share with local agents','corrupt pack did not fall back')
+   await settings('ko')
+  }else if(stage===17){
+   assert(tr('与本机 Agent 共享')==='로컬 에이전트와 공유','wrong Korean provider')
+   const remaining=await plugin('remove')
+   assert(tags(remaining,ko)==='ko'&&tags(remaining,ja)==='ja','lost replacement')
+   await plugin('disable',{id:ja})
+   await settings()
+   assert(!report.languages.includes('ja')&&report.languages.includes('ko')&&!report.notice,'coupled packs')
   }else if(stage>=10){
    await settings()
    if(stage>10)assert(uiLanguage.preference==='system','invalid preference not ignored')

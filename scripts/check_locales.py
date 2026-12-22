@@ -83,12 +83,23 @@ def catalog_changes(path):
 
 def audit(complete=False):
     keys = host_messages().keys()
-    pack = read(PLUGINS / "photomind.languages.pmpack")["package"]
-    tables = pack["translations"]
-    if set(pack["manifest"]["languages"]) != set(tables):
-        raise ValueError("language pack declaration and content disagree")
     result = {"en": len(keys)}
-    for code, table in tables.items():
+    for item in read(PLUGINS / "catalog.json"):
+        identity = item["id"]
+        if not identity.startswith("photomind.languages."):
+            continue
+        code = identity.removeprefix("photomind.languages.")
+        if not re.fullmatch("[a-z]{2,3}(?:-[A-Za-z0-9]+)*", code) or code in result:
+            raise ValueError(f"invalid or duplicate language: {code}")
+        pack = read(PLUGINS / f"{identity}.pmpack")["package"]
+        manifest = pack["manifest"]
+        if (
+            manifest["id"] != identity
+            or manifest["languages"] != [code]
+            or set(pack["translations"]) != {code}
+        ):
+            raise ValueError(f"{identity}: language declaration and content disagree")
+        table = pack["translations"][code]
         check_messages(table, code)
         if complete and keys != table.keys():
             raise ValueError(

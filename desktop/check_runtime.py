@@ -110,6 +110,8 @@ def isolated_run(*, plugins=False):
                 "photomind.collaboration",
                 "photomind.shortcuts",
                 "photomind.languages",
+                "photomind.languages.ja",
+                "photomind.languages.ko",
                 "example.sketchbook",
                 "example.live-count",
             ):
@@ -175,16 +177,38 @@ def window(**flags):
 def slow_transitions(report):
     """Keep correct but slow transitions visible even on older packages."""
     slow = []
+
+    def record(name, index, ms, sample, queue=0):
+        total = max(ms, queue + sample.get("nativeMs", 0))
+        if total < 100:
+            return
+        row = {"scene": name, "index": index, "ms": round(total, 2)}
+        if sample:
+            row["native"] = sample
+        if queue:
+            row["queueMs"] = queue
+        slow.append(row)
+
+    def button(name, index, latency, detail):
+        record(
+            name,
+            index,
+            max(latency, detail.get("frameMs", 0)),
+            detail.get("window") or {},
+            detail.get("queueMs", 0),
+        )
+
     for name, timings in report.get("buttons", {}).items():
         details = report.get("captionTimings", {}).get(name, ())
         for i, latency in enumerate(timings):
-            view = details[i].get("frameMs", 0) if i < len(details) else 0
-            if max(latency, view) >= 100:
-                slow.append({"scene": name, "index": i, "ms": max(latency, view)})
-    for name, scene in report["scenarios"].items():
+            button(name, i, latency, details[i] if i < len(details) else {})
+    for number, project in enumerate(report.get("projects", ())):
+        for i, detail in enumerate(project.get("switches", ())):
+            button(f"replay-{number + 1}", i, detail["latency"], detail)
+    for name, scene in report.get("scenarios", {}).items():
+        samples = scene.get("transitions", ())
         for i, latency in enumerate(scene.get("latency", ())):
-            if latency >= 100:
-                slow.append({"scene": name, "index": i, "ms": latency})
+            record(name, i, latency, samples[i] if i < len(samples) else {})
     return slow
 
 
@@ -207,7 +231,11 @@ def main():
     parser.add_argument("--video", action="store_true")
     parser.add_argument("--canvas", action="store_true", help="benchmark canvas events")
     parser.add_argument("--perf", action="store_true", help="include editor event timings")
-    parser.add_argument("--screen-pixels", action="store_true", help="also sample the visible, unobscured test window")
+    parser.add_argument(
+        "--screen-pixels",
+        action="store_true",
+        help="also sample the visible, unobscured test window",
+    )
     args = parser.parse_args()
     if args.compact:
         os.environ["PHOTOMIND_TEST_COMPACT"] = "1"
@@ -223,12 +251,19 @@ def main():
         parser.error("--screen-pixels requires --resize")
     if args.resize:
         with isolated_run():
-            report = window(RESIZE=1, TRANSITIONS=args.transitions or 6, SCREEN_PIXELS=int(args.screen_pixels))
+            report = window(
+                RESIZE=1, TRANSITIONS=args.transitions or 6, SCREEN_PIXELS=int(args.screen_pixels)
+            )
             pixels = report.get("pixels", [])
             if len(pixels) != (args.transitions or 6) + 1:
                 raise RuntimeError("Missing home page pixel probes")
             if args.screen_pixels and not all(p["screen"] for p in pixels):
                 raise RuntimeError("Desktop did not verify screen pixels")
+            if "systemMenu" in report["scenarios"] and (
+                len(report["scenarios"]["systemMenu"]["transitions"]) != 6
+                or len(report["captionTimings"].get("home", [])) != len(pixels) - 1
+            ):
+                raise RuntimeError("Incomplete system or home caption timings")
             if args.transitions and any(
                 len(report["scenarios"][scene].get("transitions", [])) != args.transitions
                 for scene in ("homeToggle", "gridToggle", "canvasToggle")

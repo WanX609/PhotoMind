@@ -200,6 +200,30 @@ MCP 的 `create` 用文件名作 `project`，把同样的字段放入 `actions`�
 
 已有很多技法时先用 `kit.names()` 看短名。可用 `kit.catalog("树 pine", limit=3)` 只读几条相关签名和说明，`kit.describe("spruce")` 查详情。搜索按空格拆词，不分大小写，匹配函数名或文档字符串中的任一子串，名字匹配优先。未使用语义模型或外部索引。显式导入可信的 Python 模块后才能查询。工程不会自动加载这些模块。
 
+### 跨工程查找画法
+
+在 Windows「设置 → 插件」里为单个插件选择「与本机 Agent 共享 → 允许共享」。同一用户的本地进程可以读取这份纯数据副本。视图脚本、权限、模板和安装路径不参与共享。每次更新后需重新授权。关闭共享不会删除 Agent 主动保存的副本。
+
+1. 用 `photomind reference capabilities` 查找共享内容、当前工作区的画法和画法包。按名称筛选可用 `capabilities:ink`。每页最多五项，有下一页时继续查询返回的 `next`。
+2. 把选中条目的 `inspect` 原样传给 `photomind reference` 或 MCP 的 `painting_reference`。例如 `pack:shared:atelier.ink`。默认不读画法正文。
+3. 使用返回的 `use` 试画，保留其中的 `pack` 与 `revision`。更新、撤销或版本不符时先重新查询。若需长期保留，可把 `use` 传给 `book.compose("my_ink", [use])`，得到独立画法。
+
+Python 可用 `TechniqueBook(".").capabilities("ink")`。默认共享目录是 Windows 的 `%LOCALAPPDATA%\PhotoMind\AgentLibrary`。可在进程启动前把 `PHOTOMIND_AGENT_LIBRARY` 指向独立的绝对路径，空字符串关闭共享读取。其他系统默认仅查工作区。查询和试画均不需要启动桌面端。
+
+下面在空白画布上试用一个已共享的画法。把 `shared:atelier.ink` 换成检索结果中去掉 `pack:` 的名称。纯色板和画布包没有 `use`，可分别读 `swatches` 和 `canvases`。若返回 `exampleAt` 或工具需要额外参数，先用 `reference` 查看对应话题，填入所需的 `params`。
+
+```python
+from impasto import Canvas, TechniqueBook
+
+book = TechniqueBook(".")
+item = book.inspect_pack("shared:atelier.ink", details=True)
+call = item["use"]
+study = Canvas(1800, 1200)
+ids = book.use(study, call["name"], call["params"],
+               pack=call["pack"], revision=call["revision"])
+study.export("study.png")
+```
+
 ## 先试用画师交接的两个工具
 
 可以直接写 `kit.spruce(c, 146, 146, 130, seed=73)`，和导入后调用 `spruce(c, ...)` 共用同一段绘制和撤销逻辑。若工具与 `names` 等已有方法重名，或名字以 `_` 开头，用 `kit.call("名字", c, ...)`。这个写法来自[五幅接力实验](../experiments/reports/STUDIO_KIT.md)中画师实际尝试的调用方式。

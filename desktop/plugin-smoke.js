@@ -55,7 +55,7 @@
   return change('install',id,{ticket:candidate.ticket})
  }
  async function browse(){
-  for(const label of ['repeated','traversal','substitution','unexpected','over-limit','duplicate']){
+  for(const label of ['repeated','traversal','substitution','unexpected','replaces','over-limit','duplicate']){
    await signal(label)
    await rejected(()=>send({op:'directory'}),'directory '+label)
   }
@@ -125,7 +125,7 @@
    const time=performance.now()
    await desktop.create('插件基准',480,320,'透明')
    report.canvasMs=Math.round(performance.now()-time)
-   if(desktop.plugins.commands().length){
+   if(report.startupMs.activeBytes>2){
     await wait(()=>$$('footer [data-view]').filter(n=>n.textContent).length===3,'three status views')
     report.visibleMs=Math.round(performance.now()-time)
     assert(workers.size===3,'invisible worker')
@@ -144,6 +144,39 @@
    assert(workers.size===0&&!report.errors.length,'leak or startup error')
    assert(![...desktop.plugins.activity.values()].some(s=>s.running),'activity count leak')
    report.after=await observe()
+   // Measure management separately, after the startup and editing samples.
+   const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+   const opened=performance.now()
+   connection('plugins')
+   await wait(()=>$('#packSearch'),'open preferences')
+   await frame()
+   const input=$('#packSearch'),ready=performance.now()
+   report.manager={openMs:Math.round(ready-opened),nodes:$$('#pluginPane *').length}
+   const available=(await send({op:'list'})).state.installed
+   if(available.length){
+    const id=available.at(-1).pack.id
+    if(available.length>24){
+     const first=()=>$('#packResults [data-pack]')?.dataset.pack
+     assert(report.manager.nodes<1000&&first()===available[0].pack.id,'unbounded list or missing first item')
+     $('#packResults [data-turn="1"]').click()
+     assert(first()===available[24].pack.id,'next page')
+     $('#packResults [data-turn="-1"]').click()
+     assert(first()===available[0].pack.id,'previous page')
+     await frame()
+    }
+    const filter=async value=>{
+     const at=performance.now()
+     input.value=value
+     input.dispatchEvent(new Event('input',{bubbles:true}))
+     await frame()
+     return Math.round(performance.now()-at)
+    }
+    report.manager.searchMs=await filter(id)
+    const visible=$$('#pluginPane [data-pack]:not([hidden])')
+    assert(visible.length===1&&visible[0].dataset.pack===id,'last installed pack missing from search')
+    report.manager.clearMs=await filter('')
+    assert(!$('#packEmpty:not([hidden])')&&!workers.size,'search changed activation')
+   }
    report.ok=true
    return
   }
@@ -153,7 +186,56 @@
   assert(!loaded()&&!preferences()&&workers.size===0&&!JSON.stringify(state).includes('function render'),'eager script load')
   if(stage<4)assert(!row(state,'example.sketchbook').enabled,'old preference changed')
   const view=()=>page.classList.contains('extensionView')
-  if(stage===10){
+  if(stage===13||stage===14){
+   const id='atelier.stroke',version='1.0.0'
+   const share=op=>change(op,id,{version})
+   if(stage===13){
+    await install('hybrid')
+    await rejected(()=>share('publish'),'disabled publication')
+    await change('enable',id)
+    assert(!(await send({op:'list'})).state.shared.length,'silent publication')
+    connection('plugins')
+    const control=op=>$('#pluginPane [data-id="'+id+'"][data-plugin="'+op+'"]:not(:disabled)')
+    await wait(()=>control('publish'),'authorise library')
+    for(const op of ['publish','unpublish','publish']){
+     const b=control(op)
+     b.closest('details').open=true
+     b.click()
+     await wait(()=>control(op==='publish'?'unpublish':'publish'),'toggle library '+op)
+    }
+    assert(!workers.size,'publishing a recipe launched its script')
+    report.steps.push('explicit publish','revoke','republish')
+   }else{
+    assert(state.shared.includes(id),'restart lost sharing')
+    assert(!(await change('disable',id)).shared.length,'disable retained sharing')
+    await change('enable',id)
+    await share('publish')
+    assert(!(await install('hybrid2')).shared.length,'new revision inherited sharing')
+    await rejected(()=>share('publish'),'stale permission')
+    await change('publish',id,{version:'1.1.0'})
+    assert(!(await change('remove',id)).shared.length,'uninstall retained sharing')
+    report.steps.push('automatic revocation','stale version')
+    for(const key of ['hybrid','hybrid2','hybrid3','hybrid4','hybrid5'])await install(key)
+    const item=row(await change('enable',id),id)
+    assert(item.previous==='1.3.0'&&item.older.join()==='1.2.0,1.1.0','bounded revision list')
+   }
+  }else if(stage===15){
+   const id='atelier.stroke'
+   assert(row(state,id).older.join()==='1.2.0,1.1.0','restart lost earlier versions')
+   await rejected(()=>change('rollback',id,{target:'1.0.0'}),'retired revision')
+   await rejected(()=>change('rollback',id,{version:'1.3.0',target:'1.2.0'}),'stale version')
+   connection('plugins')
+   const target=()=>$('#pluginPane [data-plugin="rollback"][data-target="1.2.0"]')
+   await wait(()=>target(),'older version selector')
+   target().closest('details').open=true
+   target().click()
+   await wait(()=>$('#pluginPane [data-plugin="rollback"]:not(:disabled)')&&!target(),'older version restored')
+   const restored=row((await send({op:'list'})).state,id)
+   assert(restored.pack.version==='1.2.0'&&restored.enabled&&restored.previous==='1.1.0','wrong history')
+   assert(row(await change('rollback',id),id).pack.version==='1.1.0','second step')
+   await change('remove',id)
+   report.steps.push('retention','selected rollback','chain','clean removal')
+  }else if(stage===10){
    const candidate=await send({op:'file'})
    const {id,version,view:slot,permissions}=candidate.pack
    const installed=await change('install',id,{ticket:candidate.ticket})
@@ -223,7 +305,7 @@
    await change('remove',counter)
    assert(!workers.size,'restored worker survived uninstall')
    report.steps.push('host downgrade','future registrations','rollback','explicit enable','remove')
-  }else if(stage>=6){
+  }else if(stage>=6&&stage<=9){
    const shortcuts='photomind.shortcuts'
    const key=(key,opts={},target=document.body)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,...opts,bubbles:true,cancelable:true}))
    const binding=id=>$('#bindingRows [data-binding="'+id+'"]:not([data-reset])')
@@ -330,6 +412,84 @@
      report.steps.push('backup','repair','remove')
     }
    }
+  }else if(stage===19){
+   const last='example.schedule-12'
+   await rejected(()=>change('updateMode',last,{mode:'auto',version:'1.0.0'}),'unsigned auto update')
+   connection('plugins')
+   await wait(()=>$('#packSearch'),'subscription view')
+   const input=$('#packSearch')
+   input.value=last
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+   const check=$('#packResults [data-plugin="check"]')
+   assert(check?.dataset.id===last,'locate subscription')
+   const pending=await send({op:'official',id:'photomind.shortcuts'})
+   const first=await send({op:'scheduled'})
+   assert(first.checkedCount===12&&first.more&&!first.offers,'incomplete batch or false update')
+   const next=await send({op:'scheduled'})
+   assert(next.checkedCount===1&&!next.more&&next.offers,'unreachable update after failed sources')
+   assert(input===$('#packSearch')&&input.value===last&&check.isConnected&&check.textContent.includes('1.1.0')&&
+    document.documentElement.classList.contains('hasPackUpdate'),'background status discarded search or failed to refresh')
+   assert(!(await send({op:'scheduled'})).checkedCount,'requests repeated')
+   const changed=await change('install','photomind.shortcuts',{ticket:pending.ticket})
+   const sub=row(changed,last).subscription
+   assert(sub.version==='1.1.0'&&!sub.ready&&!sub.failed,'community update incorrectly staged')
+   assert(!workers.size&&!desktop.plugins.activity.size,'schedule started a view')
+   await change('remove','photomind.shortcuts')
+   report.steps.push('batch failure isolation','preserve install ticket','no automatic community install')
+  }else if(stage===20){
+   assert(!state.scheduled&&state.error&&!(await send({op:'scheduled'})).checkedCount,'invalid schedule used')
+   assert(state.installed.length===13,'schedule damage lost plugins')
+   report.steps.push('damaged preferences preserved')
+  }else if(stage>=16&&stage<=18){
+   const initial=row(state,official)
+   const mode=mode=>change('updateMode',official,{mode,version:initial.pack.version})
+   const scheduled=()=>send({op:'scheduled'})
+   report.version=initial.pack.version
+   assert(initial.enabled&&initial.subscription.automatic,'missing signed subscription')
+   if(stage===16){
+    assert(!state.scheduled&&!(await scheduled()).checkedCount,'manual made a background check')
+    connection('plugins')
+    const policy=()=>$('#pluginPane [data-mode="'+official+'"]:not(:disabled)')
+    await wait(()=>policy(),'policy picker')
+    const before=policy()
+    before.value='notify';before.dispatchEvent(new Event('change',{bubbles:true}))
+    await wait(()=>policy()&&policy()!==before&&policy().value==='notify','save notify preference')
+    const preview=await send({op:'check',id:official})
+    const result=await scheduled()
+    assert(result.offers&&result.checkedCount===1&&!(await scheduled()).checkedCount,'notice / throttling')
+    const notice=row((await send({op:'list'})).state,official).subscription
+    assert(notice.version===preview.pack.version&&!notice.ready,'notify auto-installed')
+    await rejected(()=>mode('unknown'),'unknown subscription')
+    await rejected(()=>change('updateMode',official,{version:'0.0.1',mode:'auto'}),'changed installation')
+    activate(home)
+   }
+   if(stage===17)assert(initial.subscription.failed&&!initial.subscription.ready&&state.error,'damaged pending package')
+   if(stage!==18){
+    await mode('auto')
+    live()
+    await wait(view,'live view during scheduled check')
+    const prior=desktop.plugins.activity.get(official).starts
+    const candidate=await send({op:'check',id:official})
+    assert((await scheduled()).offers,'missing staged update')
+    const staged=row((await send({op:'list'})).state,official)
+    assert(staged.subscription.ready&&staged.subscription.version===candidate.pack.version,'unstaged update')
+    assert(staged.pack.version===initial.pack.version&&desktop.plugins.activity.get(official).starts===prior&&view(),'live view interrupted')
+    if(stage===16){
+     const cancelled=await mode('manual')
+     assert(!cancelled.scheduled&&!cancelled.offers&&!row(cancelled,official).subscription.ready&&
+      !(await scheduled()).checkedCount,'manual did not cancel pending installation')
+     await mode('auto')
+     assert((await scheduled()).offers&&row((await send({op:'list'})).state,official).subscription.ready,
+      're-authorised update missing')
+     report.steps.push('cancel and re-authorise')
+    }
+   }else{
+    assert(initial.previous&&initial.subscription.mode==='auto'&&!state.offers,'activation did not keep policy')
+    const back=row(await change('rollback',official),official)
+    assert(back.subscription.mode==='manual'&&!(await scheduled()).checkedCount,'rollback restarted auto update')
+    report.restored=back.pack.version
+   }
+   report.steps.push('scheduled policies','startup apply')
   }else if(stage===4||stage===5){
    const hint=()=>$('.liveReadonly')?.title
    if(stage===4){
@@ -568,6 +728,20 @@
    assert(!workers.size,'background editor worker')
    activate(art)
    await wait(()=>chip(print)&&chip(audit),'editor remount')
+   const {createViewWorker}=await import('./view-worker.js')
+   const auditPack=(await send({op:'list'})).state.active.find(p=>p.id===audit)
+   const readings=[]
+   const passive=createViewWorker(auditPack,()=>{},value=>readings.push(value.text),m=>report.errors.push(m))
+   const post=version=>passive.update({document:{width:320,height:240,ppi:72,layers:1,version,versions:101,dirty:false}})
+   post(1)
+   await wait(()=>readings.length===1,'passive status ready')
+   for(let v=2;v<=101;v++)post(v)
+   await wait(()=>readings.at(-1)==='320x240 #101','latest status after burst')
+   assert(readings.length<=3,'view replayed stale document events')
+   post(102)
+   passive.dispose()
+   assert(workers.size===2,'coalescing leaked a worker')
+   report.steps.push('bounded passive updates')
    report.steps.push('editor isolation','editor co-existence')
    const panel='example.project-info',details=()=>$('.pluginPanels [data-view="example.project-info"]')
    await install('panel');await change('enable',panel)
@@ -633,6 +807,17 @@
    setBrushSize(100);assert(brush===56,'shortcut exceeded plugin range')
    setBrushSize(1);assert(brush===3,'shortcut below plugin range')
    setBrushSize(16);closeMenu()
+   for(const slot of ['editor.menu','editor.canvas']){
+    if(slot==='editor.menu')run('menu',document.querySelector('header button'))
+    else $('#art').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:143,clientY:221}))
+    await wait(()=>$('#pop [data-act="toolShelf:packs"]'),slot+' entry')
+    $('#pop [data-act="toolShelf:packs"]').click()
+    await wait(()=>dialog.open&&$('#toolDetail h2')?.textContent==='试金石',slot+' opens tools')
+    assert($$('#toolList [data-choice]').length===1&&!art.trial&&!selected().count,slot+' changed canvas')
+    dialog.close()
+    await new Promise(r=>setTimeout(r,0))
+    report.steps.push(slot)
+   }
    $('.options .pluginPicker').click()
    await wait(()=>$('#pop .pluginTool'),'plugin picker')
    $('#pop .pluginTool').click()

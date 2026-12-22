@@ -266,10 +266,30 @@ class TechniqueBook:
         # Never retain it across requests or in a caller's long-lived book.
         if self._batch and self._last_path == path:
             return self._last_pack
-        data = read(self._files.path(path, {"pmpack"}), decoded=True)
+        if str(path).startswith("shared:"):
+            from ._capabilities import read_shared
+
+            data = read_shared(str(path).partition(":")[2])
+        else:
+            data = read(self._files.path(path, {"pmpack"}), decoded=True)
         if self._batch:
             self._last_pack, self._last_path = data, path
         return data
+
+    def capabilities(self, query="", *, offset=0, limit=5):
+        """Search explicitly shared desktop data and local tools without opening recipes."""
+        from ._capabilities import discover
+
+        if not isinstance(query, str) or len(query) > 128:
+            raise ValueError("use a search term up to 128 characters")
+        if (
+            type(limit) is not int
+            or not 1 <= limit <= 100
+            or type(offset) is not int
+            or not 0 <= offset <= 10**10
+        ):
+            raise ValueError("use limit 1..100 and a nonnegative offset")
+        return discover(self, query, offset, limit)
 
     def packs(self, *, offset=0, limit=12):
         """List candidate filenames at the workspace root only, without opening packages."""
@@ -279,6 +299,7 @@ class TechniqueBook:
 
     def pack_files(self):
         """Candidate leaf names for an explicitly opened library. No pack parsing."""
+        from ._pack_manifest import LIMIT
         from .bridge import _DEVICE
 
         candidates = []
@@ -296,7 +317,8 @@ class TechniqueBook:
                 try:
                     # DirEntry.stat may not supply st_nlink on Windows. Use one
                     # no-follow stat here. Opening still checks the entire path.
-                    if _regular(os.stat(entry.path, follow_symlinks=False)):
+                    info = os.stat(entry.path, follow_symlinks=False)
+                    if _regular(info) and 0 < info.st_size <= LIMIT:
                         candidates.append(name)
                 except OSError:
                     continue

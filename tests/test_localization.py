@@ -30,16 +30,25 @@ def source(folder, **changes):
     return path
 
 
-def test_host_catalogs_and_offline_fixture(tmp_path):
+def test_host_catalogs():
     counts = audit(complete=True)
     assert counts["en"] == counts["ja"] == counts["ko"] > 0
-    envelope = read(PLUGINS / "photomind.languages.pmpack")
+
+
+@pytest.mark.parametrize("tag", ["", "ja", "ko"])
+def test_offline_fixture(tmp_path, tag):
+    file = PLUGINS / ("photomind.languages" + (f".{tag}" if tag else "") + ".pmpack")
+    assert file.stat().st_size <= 256 * 1024
+    envelope = read(file)
     assert envelope["signature"]
     payload = envelope["package"]
     assert set(payload) == {"manifest", "translations"}
+    assert set(payload["translations"]) == ({tag} if tag else {"ja", "ko"})
     source(tmp_path, **payload["manifest"])
-    for tag, table in payload["translations"].items():
-        (tmp_path / f"languages/{tag}.json").write_text(json.dumps(table), "utf8")
+    if tag == "ko":
+        (tmp_path / "languages/ja.json").unlink()
+    for code, table in payload["translations"].items():
+        (tmp_path / f"languages/{code}.json").write_text(json.dumps(table), "utf8")
     assert json.loads(build(tmp_path))["package"] == payload
 
 
@@ -82,8 +91,11 @@ def test_mac_new_keys_fall_back_to_the_english_swiftui_label(tmp_path, monkeypat
     keys = {"Open": "打开", "New label {0}": "新增标签 {0}"}
     (tmp_path / "macos/strings.json").write_text(json.dumps(keys), "utf8")
     tables = {"ja": {"打开": "開く"}, "ko": {"打开": "열기"}}
-    pack = {"package": {"translations": tables}}
-    (tmp_path / "plugins/photomind.languages.pmpack").write_text(json.dumps(pack), "utf8")
+    for code, table in tables.items():
+        pack = {"package": {"translations": {code: table}}}
+        (tmp_path / f"plugins/photomind.languages.{code}.pmpack").write_text(
+            json.dumps(pack), "utf8"
+        )
     localizations(tmp_path)
     for code, table in tables.items():
         strings = plistlib.loads((tmp_path / f"{code}.lproj/Localizable.strings").read_bytes())

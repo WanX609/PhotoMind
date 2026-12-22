@@ -7,7 +7,7 @@ on:
     paths:
       - "macos/**"
       - "!macos/**/*.md"
-      - "plugins/photomind.languages.pmpack"
+      - "plugins/photomind.languages.*.pmpack"
       - ".github/workflows/macos.yml"
 permissions:
   contents: read

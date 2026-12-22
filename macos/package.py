@@ -27,14 +27,15 @@ def localizations(resources):
     """Compile only the SwiftUI vocabulary. No runtime plugin host on the Mac."""
     keys = json.loads((ROOT / "macos/strings.json").read_bytes())
     keys.update(json.loads((ROOT / "desktop/layer-notices.json").read_bytes()))
-    pack = json.loads((ROOT / "plugins/photomind.languages.pmpack").read_bytes())
-    dictionaries = pack["package"]["translations"]
     for code in ("en", "zh-Hans", "ja", "ko"):
         directory = resources / f"{code}.lproj"
         directory.mkdir()
         # A host may introduce new labels between signed language pack releases.
         # The SwiftUI keys are already English, including any numbered arguments.
-        table = {} if code in ("en", "zh-Hans") else dictionaries[code]
+        table = {}
+        if code not in ("en", "zh-Hans"):
+            pack = json.loads((ROOT / f"plugins/photomind.languages.{code}.pmpack").read_bytes())
+            table = pack["package"]["translations"][code]
         strings = {key: zh if code == "zh-Hans" else table.get(zh, key) for key, zh in keys.items()}
         (directory / "Localizable.strings").write_bytes(
             plistlib.dumps(strings, fmt=plistlib.FMT_BINARY)

@@ -12,19 +12,39 @@ internal sealed partial class MainForm
     private const int RedrawClient=0x0300; // WVR_REDRAW
     [DllImport("user32.dll")]
     private static extern bool IsZoomed(IntPtr window);
+    private const int SysCommand=0x0112, MaximizeCommand=0xf030, RestoreCommand=0xf120;
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentThread();
+    [DllImport("kernel32.dll")]
+    private static extern bool GetThreadTimes(IntPtr thread,out long created,out long exited,
+        out long kernel,out long user);
     private bool maximized;
     // Collect timings only during a caption command. No polling, global hooks
     // or WebView round trips. The gap is an interval, not an attribution to DWM.
     private sealed class WindowTransition
     {
+        // Thread time is coarse. Use it only for long native calls.
+        private static long? CpuTicks()=>GetThreadTimes(GetCurrentThread(),out _,out _,out var k,out var u)?k+u:null;
+        private readonly long? cpu=CpuTicks();
+        private readonly TimeSpan paused=GC.GetTotalPauseDuration();
         internal readonly long start=Stopwatch.GetTimestamp();
         public long started { get; }=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         public double nativeMs { get; set; }
         public double? afterCalcMs { get; set; }
+        public int? nextMessage { get; set; }
+        public double? threadMs { get; private set; }
+        public double? gcPauseMs { get; private set; }
         public double positionMs { get; set; }
         public double browserMs { get; set; }
         internal long calcEnd;
         internal static double Since(long tick)=>Math.Round(Stopwatch.GetElapsedTime(tick).TotalMilliseconds,2);
+        internal void Complete()
+        {
+            nativeMs=Since(start);
+            if (nativeMs<100) return;
+            if (CpuTicks()-cpu is long ticks) threadMs=Math.Round(ticks/10000d,2);
+            gcPauseMs=Math.Round((GC.GetTotalPauseDuration()-paused).TotalMilliseconds,2);
+        }
     }
     private WindowTransition? transition;
 
@@ -39,11 +59,15 @@ internal sealed partial class MainForm
     private void FinishTransition(WindowTransition sample,long requested=0)
     {
         transition=null;
-        sample.nativeMs=WindowTransition.Since(sample.start);
+        sample.Complete();
         double queueMs=requested==0?0:Stopwatch.GetElapsedTime(requested,sample.start).TotalMilliseconds;
-        if (check && requested!=0) measuredCaption=new { queueMs=Math.Round(queueMs,2), window=sample };
+        if (check)
+        {
+            if (requested!=0) measuredCaption=new { queueMs=Math.Round(queueMs,2), window=sample };
+            else measuredTransition=sample;
+        }
         if (queueMs+sample.nativeMs>=100)
-            RecordDiagnostic(FormattableString.Invariant($"window.{WindowState} queue={queueMs:F1} native={sample.nativeMs:F1} afterCalc={sample.afterCalcMs:F1} position={sample.positionMs:F1} browser={sample.browserMs:F1} ms"));
+            RecordDiagnostic(FormattableString.Invariant($"window.{WindowState} queue={queueMs:F1} native={sample.nativeMs:F1} afterCalc={sample.afterCalcMs:F1} position={sample.positionMs:F1} browser={sample.browserMs:F1} thread={sample.threadMs:F1} gc={sample.gcPauseMs:F1} ms next=0x{sample.nextMessage:X}"));
     }
 
     private string WindowFile=>Path.Combine(check?workspace:profile,"window.json");
@@ -80,11 +104,11 @@ internal sealed partial class MainForm
 
     protected override void WndProc(ref Message m)
     {
-        const int PositionChanged=0x0047, SysCommand=0x0112, Maximize=0xf030, Restore=0xf120;
+        const int PositionChanged=0x0047;
         var sample=transition;
         // Double-clicking the title strip and using the system menu bypass
         // the WebView caption buttons. Leave those operations with Windows.
-        if (m.Msg==SysCommand && sample==null && (m.WParam.ToInt64()&0xfff0) is Maximize or Restore)
+        if (m.Msg==SysCommand && sample==null && (m.WParam.ToInt64()&0xfff0) is MaximizeCommand or RestoreCommand)
         {
             sample=transition=new WindowTransition();
             try { base.WndProc(ref m); }
@@ -92,7 +116,10 @@ internal sealed partial class MainForm
             return;
         }
         if (sample is {calcEnd:>0,afterCalcMs:null})
+        {
             sample.afterCalcMs=WindowTransition.Since(sample.calcEnd);
+            sample.nextMessage=m.Msg;
+        }
         if (m.Msg==NcCalcSize && m.LParam!=IntPtr.Zero)
         {
             // RECT is also the first member of NCCALCSIZE_PARAMS. Windows already

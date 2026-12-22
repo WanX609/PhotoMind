@@ -8,7 +8,38 @@ function createPluginUI(send){
  const failures=new Map()
  // Populated only when a view actually starts. No document data or log files.
  const activity=new Map()
- const command=args=>send('plugins',null,args)
+ const command=args=>{
+  const reply=send('plugins',null,args)
+  if(args.op!=='scheduled')return reply
+  return reply.then(result=>{
+   if(!result.busy){
+    indicate(result.offers)
+    manager?.refresh(result.changes)
+   }
+   return result
+  })
+ }
+ let checkTimer,checking=false,scheduleEnabled=false
+ const indicate=offers=>document.documentElement.classList.toggle('hasPackUpdate',!!offers)
+ function schedule(enabled,offers){
+  indicate(offers)
+  scheduleEnabled=enabled
+  clearTimeout(checkTimer)
+  if(enabled&&!checking)checkTimer=setTimeout(background,30000)
+ }
+ async function background(){
+  if(!scheduleEnabled||checking)return
+  checking=true
+  let delay=12*3600000
+  try{
+   const result=await command({op:'scheduled'})
+   if(result.more)delay=60000
+  }catch{/* Manual checks report per-package errors. */}
+  finally{
+   checking=false
+   if(scheduleEnabled)checkTimer=setTimeout(background,delay)
+  }
+ }
  // Retire a faulty view for this session, never the package's data or a
  // neighbour. Navigating tabs must not create a launch/crash loop.
  function failed(pack,reason){
@@ -30,7 +61,7 @@ function createPluginUI(send){
   const hadTools=tools.length>0
   tools=active.flatMap(p=>(p.tools||[]).map(name=>({name,plugin:p.id,version:p.version,label:p.name})))
   if(hadTools||tools.length){
-   if($('#pop .pluginTool'))closeMenu()
+   if($('#pop .pluginTool,#pop [data-act="toolShelf:packs"]'))closeMenu()
    const keep=pen=>!pen?.plugin||active.some(p=>p.id===pen.plugin&&p.version===pen.version&&p.tools?.includes(pen.name))
    for(const tab of tabs){
     if(tab.pens)tab.pens=tab.pens.filter(keep)
@@ -73,7 +104,7 @@ function createPluginUI(send){
   try{
    if(!manager){
     const {createManager}=await import('./plugin-manager.js')
-    manager??=createManager(command,use,failures,activity)
+    manager??=createManager(command,use,failures,activity,schedule)
    }
    if(node.isConnected)manager.open()
   }catch{if(node.isConnected)node.textContent=tr('无法加载插件管理页面。请重新打开设置。')}
@@ -110,11 +141,26 @@ function createPluginUI(send){
   host.append(area)
   mount(slot,p,area)
  }
+ // Data-only actions. The host owns placement and the same preview route
+ // everywhere. No plugin code, command strings or document access here.
+ function toolSlot(location){
+  if(!tools.length)return ''
+  const title=tr('插件画法')
+  switch(location){
+   case 'editor.toolbar':return `<button class="square pluginPicker" data-act="toolShelf:menu" aria-haspopup="true" title="${esc(title)}" aria-label="${esc(title)}">${icon('down',13)}</button>`
+   case 'editor.menu':return item('toolShelf:packs','box',title+'…')
+   case 'editor.canvas':return `<button class="penLibrary" data-act="toolShelf:packs">${icon('box',15)}<span>${esc(title)}…</span></button>`
+   default:return ''
+  }
+ }
  function toolMenu(el){
   if(!tools.length)return
-  menu(el,tools.map(({name,plugin,version,label})=>
+  // Keep this a small picker. Larger collections use the searchable shelf.
+  const quick=tools.slice(0,8)
+  menu(el,quick.map(({name,plugin,version,label})=>
    `<button class="pluginTool" data-act="toolShelf:${esc(plugin+'/'+version+'/'+name)}">
-    ${icon('box',15)}<span class="cut">${esc(name)}</span><small class="cut">${esc(label)}</small></button>`).join(''))
+    ${icon('box',15)}<span class="cut">${esc(name)}</span><small class="cut">${esc(label)}</small></button>`).join('')+
+    (quick.length<tools.length?'<hr>'+item('toolShelf:packs','search',tr('查看全部')):''))
  }
  function toolEntry(key){
   const tool=tools.find(t=>t.plugin+'/'+t.version+'/'+t.name===key)
@@ -152,9 +198,9 @@ function createPluginUI(send){
       aria-label="${tr('前景色 {0}',c)}" aria-pressed="${c.toLowerCase()===fg.toLowerCase()}"></button>`).join('')}</div>
    </div>`).join(''),true)
  }
- return {open,use,editShortcuts,leaveSettings,get views(){return views},command,failed,activity,editorStatus,leaveEditor,
+ return {open,use,schedule,editShortcuts,leaveSettings,get views(){return views},command,failed,activity,editorStatus,leaveEditor,
   get hasPalettes(){return palettes.length>0},paletteMenu,
-  get hasTools(){return tools.length>0},properties,toolMenu,toolEntry,
+  get hasTools(){return tools.length>0},properties,toolSlot,toolMenu,toolEntry,
   tools:()=>tools,
   canvases:()=>active.flatMap(p=>(p.canvases||[]).map(c=>[c.name,c.width,c.height])),
   commands:()=>active.flatMap(({id,version,commands})=>(commands||[]).map((name,i)=>

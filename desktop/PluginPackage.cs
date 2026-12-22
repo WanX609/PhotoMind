@@ -25,10 +25,13 @@ internal sealed record ViewSlot(string required,int limit,string[]? optional=nul
 }
 
 // Discovery metadata only. Catalog membership never grants capabilities.
-internal sealed record CatalogItem(string id,string repository,string name,string description)
+internal sealed record CatalogItem(string id,string repository,string name,string description,string? replaces=null)
 {
     internal const string DirectoryUrl="https://raw.githubusercontent.com/WanX609/PhotoMind/main/plugins/directory.json";
     internal static readonly Dictionary<string,CatalogItem> All=Load();
+    internal static IEnumerable<CatalogItem> Available=>All.Values.Where(p=>!All.Values.Any(q=>q.replaces==p.id));
+    internal static bool Replaces(Pack newer,Pack previous)=>newer.languages?.Length==1 &&
+        previous.languages?.Length>1 && All.GetValueOrDefault(newer.id)?.replaces==previous.id;
 
     private static Dictionary<string,CatalogItem> Load()
     {
@@ -39,7 +42,8 @@ internal sealed record CatalogItem(string id,string repository,string name,strin
     // A listing contains no commands, scripts, permission grants or arbitrary
     // URLs. A new plugin can be announced between host releases. Its package
     // must independently pass the installer and match the advertised id.
-    private sealed record Listing(int api,CatalogItem[] plugins);
+    private sealed record DirectoryItem(string id,string repository,string name,string description);
+    private sealed record Listing(int api,DirectoryItem[] plugins);
     internal static object ReadDirectory(byte[] data)
     {
         var list=JsonSerializer.Deserialize<Listing>(data,PluginPackage.Options);
@@ -80,7 +84,7 @@ internal sealed record Pack(int api, string id, string version, string name, str
         if (!Compatible) throw new InvalidDataException(UiText.T("此插件需要 PhotoMind {0} 或更高版本。",minHost!));
     }
 
-    private static bool VersionText(string value)=>Text(value,26) &&
+    internal static bool VersionText(string value)=>Text(value,26) &&
         Regex.IsMatch(value,@"^[0-9]+\.[0-9]+\.[0-9]+$") && Version.TryParse(value,out _);
 
     internal static bool Text(string? s,int limit) => !string.IsNullOrWhiteSpace(s) &&

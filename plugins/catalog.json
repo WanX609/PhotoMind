@@ -16,5 +16,19 @@
     "repository": "PhotoMind-Languages",
     "name": "界面语言 · 日语和韩语",
     "description": "在外观设置中添加日语和韩语。"
+  },
+  {
+    "id": "photomind.languages.ja",
+    "repository": "PhotoMind-Languages",
+    "replaces": "photomind.languages",
+    "name": "界面语言 · 日本語",
+    "description": "在外观设置中添加日语。"
+  },
+  {
+    "id": "photomind.languages.ko",
+    "repository": "PhotoMind-Languages",
+    "replaces": "photomind.languages",
+    "name": "界面语言 · 한국어",
+    "description": "在外观设置中添加韩语。"
   }
 ]

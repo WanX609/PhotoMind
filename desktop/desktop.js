@@ -1171,7 +1171,7 @@ globalThis.photoMind=(()=>{
  function options(){
   return `<i class="line"></i><button data-act="paintPanel" class="paintButton">${icon('strokes',16)}${tr('自动铺笔')}</button>
    <button data-act="toolShelf" title="${esc(keymap.title('toolShelf',tr('工具库')))}">${tr('工具库')}</button>
-   ${plugins.hasTools?`<button class="square pluginPicker" data-act="toolShelf:menu" aria-haspopup="true" title="${tr('插件画法')}" aria-label="${tr('插件画法')}">${icon('down',13)}</button>`:''}`
+   ${plugins.toolSlot('editor.toolbar')}`
  }
  function sizeItems(){
   return item('resize:image','image',tr('图像大小…'),keymap.hint('resize:image'))+
@@ -1247,7 +1247,7 @@ globalThis.photoMind=(()=>{
  function menuItems(){
   return item('save','save',tr('保存工程'),keymap.hint('save'))+item('saveAs','copy',tr('另存为…'),keymap.hint('saveAs'))+
    item('receiveLayers','layers',tr('接收外部改稿…'),'PSD / ORA')+(current.importInfo?item('importInfo','file',tr('导入说明')):'')+
-   item('matchColors','sliders',tr('参考图校色…'))+
+   item('matchColors','sliders',tr('参考图校色…'))+plugins.toolSlot('editor.menu')+
    item('handoff','link',tr('交给 Agent'))+'<hr>'+sizeItems()+'<hr>'
  }
  const layerTitle=l=>`<span style="padding-left:${Math.min(l.depth,4)*10}px">${l.group?icon('folder',14):l.clip?'↳ ':''}${esc(l.name)}</span>`
@@ -1397,7 +1397,7 @@ globalThis.photoMind=(()=>{
    return '<button class="savedPen '+active(picked)+'" data-act="pickSaved:'+i+'" aria-pressed="'+picked+'">'+
     '<i style="background:'+r.color+'"></i><span>'+esc(r.name)+'</span>'+
     (picked?icon('check',15):'')+'</button>'
-  }).join('')+link+'<hr>'
+  }).join('')+link+plugins.toolSlot('editor.canvas')+'<hr>'
  }
  function takeBrush(p,r=p.recipe,params){
   if(!isPen(r))return
@@ -1504,8 +1504,9 @@ globalThis.photoMind=(()=>{
   if(a==='projectFolder'){send('projectFolder',arg==='current'?p:null).catch(printError);return true}
   if(workspace.handle(a,arg)||output.handle(a,p)||library.handle(a,arg,el)||protection.handle(a,arg,p)||creation.handle(a,p))return true
   if(a==='toolShelf'){
-   if(!idle(p)||p.calculating){toast(tr('正在处理当前编辑'));return true}
+   if(!idle(p)||p.calculating||p.running||p.preparing||p.accepting){toast(tr('正在处理当前编辑'));return true}
    if(arg==='menu'){plugins.toolMenu(el);return true}
+   if(arg==='packs'){if(plugins.hasTools)browseTools(p,{filter:'packs'});return true}
    const initial=arg?plugins.toolEntry(arg):p.recipe?.id
    if(arg&&!initial){toast(tr('插件已停用或版本已变化。'));return true}
    browseTools(p,{initial,filter:arg?'packs':'all'})
@@ -1643,6 +1644,7 @@ globalThis.photoMind=(()=>{
   try{
    host=await send('hello')
    plugins.use(host.plugins,host.bindings)
+   plugins.schedule(host.pluginChecks,host.pluginOffers)
    frameState(host.maximized)
    if(isSession(current))home()
    window.addEventListener('focus',()=>refreshRecents('focus'))

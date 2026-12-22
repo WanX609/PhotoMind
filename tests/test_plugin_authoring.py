@@ -308,6 +308,50 @@ def test_mixed_plugin_companion_is_pure_data_and_preserves_pins(tmp_path):
     assert book.dump("纸") == book.dump("纸", pack=name)
 
 
+def test_agent_export_matches_shared_data_and_keeps_tools_only_compatible(tmp_path):
+    from impasto import reference
+
+    write_source(
+        tmp_path,
+        commands=[{"name": "draft", "text": "private template"}],
+        swatches=["#FCFEFA"],
+        canvases=[{"name": "Paper", "width": 80, "height": 60}],
+    )
+    book = TechniqueBook(tmp_path)
+    raw = build(tmp_path)
+    assert not inspect_source(raw)["headless"]
+    assert inspect_source(raw)["agentData"] == ["swatches", "canvases"]
+    with pytest.raises(ValueError, match="no techniques"):
+        companion(raw)
+    first, data = companion(raw, agent_data=True)
+    (tmp_path / first).write_bytes(data)
+    info = reference("pack:" + first, root=tmp_path)["pack:" + first]
+    assert info["swatches"] == ["#FCFEFA"] and info["create"]["height"] == 60
+    saved = book.save("spot", [{"op": "fill", "color": "#665544"}])
+    raw = build(tmp_path)
+    assert inspect_source(raw)["agentData"] == ["techniques", "swatches", "canvases"]
+    only, tools = companion(raw)
+    both, exported = companion(raw, agent_data=True)
+    assert len({first, only, both}) == 3
+    assert b"swatches" not in tools and b"canvases" not in tools
+    assert all(
+        word not in exported
+        for word in (b"worker", b"commands", b"permissions", b"private template")
+    )
+    for path, body in [(only, tools), (both, exported)]:
+        (tmp_path / path).write_bytes(body)
+        assert book.interface("spot", pack=path)["use"]["revision"] == saved["revision"]
+    assert book.dump("spot", pack=only) == book.dump("spot", pack=both)
+
+
+def test_agent_export_rejects_view_and_command_only_plugins(tmp_path):
+    write_source(tmp_path, commands=[{"name": "draft", "text": "private"}])
+    raw = build(tmp_path)
+    assert inspect_source(raw)["agentData"] == []
+    with pytest.raises(ValueError, match="no techniques"):
+        companion(raw, agent_data=True)
+
+
 def test_long_example_stays_out_of_inventory(tmp_path):
     book = TechniqueBook(tmp_path)
     book.save(

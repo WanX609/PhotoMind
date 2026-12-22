@@ -178,7 +178,8 @@ internal sealed partial class MainForm
         if (check && cmd=="signal") return Signal(doc,body.Field("phase"));
         if (check && cmd=="capture") return await CapturePage(body.Field("name"));
         if (check && cmd=="measure") return Measure();
-        if (check && cmd=="resizeCheck" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESIZE")=="1")
+        if (check && cmd=="resizeCheck" && (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_RESIZE")=="1" ||
+            TestTransitions>0 && body.Field("mode")=="frame"))
             return body.Field("mode")=="pixels"?await CheckPixels(body):await ResizeCheck(body.Field("mode"));
         if (cmd=="nextLaunch")
         {
@@ -188,6 +189,7 @@ internal sealed partial class MainForm
             return Wire.Success(new {kind="file",path=arg});
         }
         if (cmd=="hello") return Wire.Success(new {
+            pluginChecks=pluginStore.HasSubscriptions,pluginOffers=pluginStore.HasOffers,
             plugins=Contributions(),bindings=Bindings(),watch=startupWatch,test=check,workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
         });
         // Write conflicts are a document invariant even with no extensions installed.

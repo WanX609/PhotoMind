@@ -33,7 +33,7 @@ dialog.Title = UiText.T("重新定位 {0}", Path.GetFileName(file));
 
 [API 2](../plugins/API.md) 的 `languages` 是语言标签列表。官方包在 `package.translations` 中按标签提供键值表。界面包可以改变本机确认对话框的措辞，因此必须由发布方签名。社区开发者可直接在语言仓库提交译文，普通插件也可用只读的 `state.locale` 翻译自己的视图。
 
-- 包只包含文本，不注册脚本、画布、快捷操作、工具或权限。上限 256 KiB。后续语言可拆为单独的包，启用时同一语言只能有一个提供者。
+- 包只包含文本，不注册脚本、画布、快捷操作、工具或权限。上限 256 KiB。新包按语言独立发布，分别为 `photomind.languages.ja` 和 `photomind.languages.ko`。已有 `photomind.languages` 合包的用户可以分步升级。单语言包优先，未替换的语言继续由合包提供。单语言包损坏或停用时优先回到可用的合包。只有宿主目录明确登记的替换关系可以并存。
 - 安装时校验全部内容，启动时核对摘要、签名和清单，只构造选中语言的字典。缺少的词条沿用内置英文，未知键忽略。应用运行期间不轮询文件、不扫描 DOM，也不为翻译启动绘画进程。
 - 偏好单独存放于 `%LOCALAPPDATA%\PhotoMind\language.json`。只存 `locale`，不把语言包或设置写进任何工程。升级或停用在下次打开时生效。
 
@@ -42,7 +42,7 @@ dialog.Title = UiText.T("重新定位 {0}", Path.GetFileName(file));
 在主程序仓库运行下列命令。示例假定主程序和语言包仓库在同一目录下。
 
 ```sh
-python scripts/check_locales.py --catalog ../PhotoMind-Languages/plugins/languages/languages/ja.json
+python scripts/check_locales.py --catalog ../PhotoMind-Languages/plugins/languages-ja/languages/ja.json
 ```
 
 返回的 UTF-8 JSON 包含已匹配数 `translated`、待翻译的源文和英文参考 `missing`、待核对的旧键 `obsolete`。把 `ja.json` 换成 `ko.json` 即可检查韩文。起草新语言时可以传入只含 `{}` 的 JSON 文件，得到完整待译清单。工具只读文件，保留译者的修改，不需要桌面、模型或签名密钥。英文专用的 `#one` 不进入待译清单。请人工复核旧键与用词，键名一致只能说明条目存在。
@@ -60,7 +60,7 @@ python -m pytest -q tests/test_localization.py tests/test_plugin_authoring.py te
 
 Windows 先按 [构建说明](../desktop/README.md) 编译，再运行 `python desktop/check_language.py`。设置环境变量 `PHOTOMIND_TEST_COMPACT=1` 可重复窄窗口流程。测试使用临时用户资料，检查跨语言重开、安装与停用、损坏恢复、真实落笔、撤销、重做和导出。输出包含语言准备时间、WebView 就绪时是否还在等待、传入脚本的字符数和进程组私有工作集。完整回归还需运行 `python desktop/check_runtime.py --all --video` 和 `python desktop/check_headless.py`。
 
-要验证语言包独立升级，可用 `python desktop/check_language.py --previous 路径/旧版.pmpack`。测试先安装旧签名包，在使用日语时升级、回退并重新升级，再用新包继续切换语言和打开同一工程。各语言界面显示的导出路径必须与实际文件夹一致。
+独立包和合包的并存、停用、损坏与回退由 `desktop/check_language.py` 验证。要附加验证旧合包独立升级，可用 `python desktop/check_language.py --previous 路径/旧版.pmpack`。测试先安装旧签名包，在使用日语时升级、回退并重新升级，再用新包继续切换语言和打开同一工程。各语言界面显示的导出路径必须与实际文件夹一致。
 
 ### 0.18.0 实测
 

@@ -12,6 +12,9 @@ internal sealed partial class MainForm
     private static int TestTransitions =>
         int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_TRANSITIONS"),out int n)
             && n is >=2 and <=96 && n%2==0?n:0;
+    private WindowTransition? measuredTransition;
+    [DllImport("user32.dll",EntryPoint="SendMessageW")]
+    private static extern IntPtr SendSystemMessage(IntPtr window,int message,IntPtr command,IntPtr arg);
 
     // Restricted to a disposable --self-test window. Exercise the real HWND and
     // WebView, without taking over the mouse or moving any user windows.
@@ -44,10 +47,10 @@ internal sealed partial class MainForm
         }
         if (mode=="frame")
             return Wire.Success(new { ClientSize.Width, ClientSize.Height, exact=BrowserAligned(),
-                browser.Left,browser.Top,browser.DeviceDpi,browser.ZoomFactor,
+                browser.Left,browser.Top,browser.DeviceDpi,browser.ZoomFactor,caption=measuredCaption,
                 offset=PointToClient(browser.PointToScreen(Point.Empty)).ToString(),
                 background=ColorTranslator.ToHtml(BackColor) });
-        if (mode is not ("drag" or "toggle")) return Wire.Failure("Unknown resize scenario");
+        if (mode is not ("drag" or "toggle" or "system")) return Wire.Failure("Unknown resize scenario");
 
         async Task<Dictionary<string,double>> Metrics()
         {
@@ -86,11 +89,22 @@ internal sealed partial class MainForm
         }
         else
         {
-            int count=TestTransitions==0?6:TestTransitions;
+            int count=mode=="system"?6:TestTransitions==0?6:TestTransitions;
             for (int i=0;i<count;i++)
             {
                 var target=i%2==0?FormWindowState.Maximized:FormWindowState.Normal;
-                var sample=ChangeWindowState(target);
+                WindowTransition sample;
+                if (mode=="system")
+                {
+                    // Double-clicks and the system menu use WM_SYSCOMMAND.
+                    // Only address this disposable window, never global input.
+                    measuredTransition=null;
+                    var command=i%2==0?MaximizeCommand:RestoreCommand;
+                    SendSystemMessage(Handle,SysCommand,(IntPtr)command,IntPtr.Zero);
+                    if (measuredTransition==null) return Wire.Failure("Missing system command");
+                    sample=measuredTransition;
+                }
+                else sample=ChangeWindowState(target);
                 if (WindowState!=target) return Wire.Failure("Window state did not change");
                 transitions.Add(sample);
                 times.Add(sample.nativeMs);

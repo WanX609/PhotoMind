@@ -36,6 +36,14 @@ def text(value, limit):
     )
 
 
+def version_text(value):
+    return (
+        text(value, 26)
+        and bool(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value))
+        and all(int(n) <= 2147483647 for n in value.split("."))
+    )
+
+
 def validate_data(manifest, *, desktop=False):
     if (
         not isinstance(manifest, dict)
@@ -55,14 +63,7 @@ def validate_data(manifest, *, desktop=False):
     if not desktop and (key.startswith("photomind.") or manifest.keys() - DATA_FIELDS):
         raise ValueError("expected a data-only pack with a non-reserved id like artist.fog")
     for field in ("version", "minHost"):
-        if field not in manifest:
-            continue
-        value = manifest[field]
-        if (
-            not text(value, 26)
-            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value)
-            or any(int(n) > 2147483647 for n in value.split("."))
-        ):
+        if field in manifest and not version_text(manifest[field]):
             raise ValueError(f"expected a three-part {field} number")
 
     if "swatches" in manifest:

@@ -117,7 +117,7 @@ def compact_reference():
         **({"painting_guide": guide} if guide else {}),
         "actions": sorted(ACTIONS),
         "brushes": list(preset_names()),
-        "help": "Topics: canvas, method, brush, brush_groups, brushes:line, path, trials, revisions, interchange, reference_palette, match_colors, techniques:word, pens:word, tool:name, packs, authoring, guide:oil. full=true for signatures.",
+        "help": "Topics: canvas, method, brush, brush_groups, brushes:line, path, trials, revisions, interchange, reference_palette, match_colors, capabilities:word, techniques:word, pens:word, tool:name, packs, authoring, guide:oil. full=true for signatures.",
     }
 
 
@@ -204,6 +204,12 @@ def reference(*topics, root=None):
                     "desktop": {"max_side": 8192, "max_pixels": 16_000_000},
                     "create": "preset OR width,height. Transparent by default. For background use fill as first action.",
                 }
+                continue
+            search = re.fullmatch(r"capabilities(?:@([0-9]{1,10}))?(?::(.{0,128}))?", name)
+            if search:
+                details[name] = TechniqueBook(root or ".").capabilities(
+                    search[2] or "", offset=int(search[1] or 0), limit=_TECHNIQUE_PAGE
+                )
                 continue
             if re.fullmatch(r"packs(?:@[0-9]{1,10})?", name):
                 offset = int(name.partition("@")[2] or 0)

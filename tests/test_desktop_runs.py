@@ -115,6 +115,42 @@ def test_slow_button_and_native_resize_are_reported_even_if_the_window_fits():
     ]
 
 
+def test_slow_transitions_separate_queued_commands_from_native_stalls():
+    queued = {"nativeMs": 20}
+    stalled = {
+        "nativeMs": 315,
+        "afterCalcMs": 304,
+        "nextMessage": 133,
+        "threadMs": 15.62,
+        "gcPauseMs": 0,
+    }
+    result = runner.slow_transitions(
+        {
+            "buttons": {"home": [10]},
+            "captionTimings": {"home": [{"window": queued, "queueMs": 90, "frameMs": 12}]},
+            "scenarios": {"systemMenu": {"transitions": [stalled], "latency": [310]}},
+        }
+    )
+    assert result == [
+        {"scene": "home", "index": 0, "ms": 110, "queueMs": 90, "native": queued},
+        {"scene": "systemMenu", "index": 0, "ms": 315, "native": stalled},
+    ]
+
+
+def test_replay_reports_native_caption_delays_and_older_latency_only_reports():
+    details = {"nativeMs": 325, "afterCalcMs": 310}
+    report = {
+        "projects": [
+            {"switches": [{"latency": 12}, {"latency": 200}]},
+            {"switches": [{"latency": 8, "queueMs": 4, "window": details}]},
+        ]
+    }
+    assert runner.slow_transitions(report) == [
+        {"scene": "replay-1", "index": 1, "ms": 200},
+        {"scene": "replay-2", "index": 0, "ms": 329, "queueMs": 4, "native": details},
+    ]
+
+
 def test_replay_checks_transition_count_on_each_opened_project(monkeypatch, tmp_path):
     projects = [tmp_path / name for name in ("a.photomind", "b.photomind")]
     for project in projects:

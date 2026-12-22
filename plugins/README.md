@@ -1,22 +1,28 @@
 # PhotoMind 插件
 
-[English quick start](#quick-start) · [MIT 许可](LICENSE) · [人机协作](https://github.com/WanX609/PhotoMind-Collaboration/releases/latest) · [自定义快捷键](https://github.com/WanX609/PhotoMind-Shortcuts/releases/latest) · [日语与韩语](https://github.com/WanX609/PhotoMind-Languages/releases/latest)
+[English quick start](#quick-start) · [MIT 许可](LICENSE) · [人机协作](https://github.com/WanX609/PhotoMind-Collaboration/releases/latest) · [自定义快捷键](https://github.com/WanX609/PhotoMind-Shortcuts/releases/latest) · [日语与韩语](https://github.com/WanX609/PhotoMind-Languages)
 
-点顶部拼图图标「插件」，或按 `Ctrl Shift X`，查看可用和已安装的插件。也可以从设置里的「扩展与更新」进入。每个官方插件独立维护、按需安装，主程序不打包插件。此处保留用于离线回归测试的已签名版本和社区开发示例。没装插件也能实时观看、编辑本地工程、回放和导出。
+点顶部拼图图标「插件」，或按 `Ctrl Shift X`，查看可用和已安装的插件。也可以从设置里的「扩展与更新」进入。每个官方插件独立维护、按需安装，主程序不打包插件。此处保留用于离线回归测试的已签名版本和社区开发示例。没装插件也能实时观看、编辑本地工程、回放和导出。 列表较长时每组每页 24 项。搜索会查找所有页中的插件名称、编号、说明、来源及其画法与模板名称。
 
 ## 安装和更新
 
 搜索框在本机筛选插件名、简介、编号和来源。点「获取更多插件」才会从 GitHub 读取[社区目录](directory.json)，不上传搜索词或已安装列表。下载前可以看到作者的仓库和插件编号。刷新失败会保留本次运行中上次读到的目录。没有网络时仍可以从文件安装。
 
-语言包适用于 Windows 0.18 及以上版本。启用后点击「显示语言」选择日本語或 한국어，重新打开应用。中英文随主程序提供。切换语言不会翻译图层名称、旧版本或自定义指令。[多语言说明](../docs/LOCALIZATION.md)
+语言包适用于 Windows 0.18 及以上版本。支持分包的版本可单独安装日语或韩语，原来的合包仍可使用。启用后点击「显示语言」选择日本語或 한국어，重新打开应用。中英文随主程序提供。切换语言不会翻译图层名称、旧版本或自定义指令。[多语言说明](../docs/LOCALIZATION.md)
 
 1. 在想要的插件旁点「获取插件」或「下载」。也可以从对应仓库的 Releases 下载 `.pmpack`，再点「从文件安装」。社区插件可选本地文件，也可以输入 HTTPS 文件直链。
 2. 检查名称、编号、版本、来源和权限。点「安装」，再点「启用」。社区视图会运行作者提供的脚本，请只启用可信来源。
 3. 启用自定义快捷键后，在「设置 → 快捷键」搜索操作、录入组合、确认替换或恢复默认。
 4. 启用人机协作后回到实时画布。Agent 在画、等待下一笔或尚未追平保存版时，原稿保持锁定。可以查看图层、平移、缩放或创建独立副本。对支持停止协议的本机会话，可以请求停止本轮绘画。等保存版和画面一致，点「接手编辑」。
-5. 「检查更新」重新读取来源。安装两个以上插件后，还可选「检查全部更新」。可以中途取消，也可在某个来源失效时查看其他结果。按项核对权限变化，确认后才切换版本。回退保留一版。作者更换下载文件名时，展开该插件的详情，选「从文件更新」。扩大权限或改用其他社区文件来源后需要重新启用。
+5. 「检查更新」重新读取来源。安装两个以上插件后，还可选「检查全部更新」。可以中途取消，也可在某个来源失效时查看其他结果。按项核对权限变化。「回退」可恢复前一版，「更早版本」列出其余可用版本，最多保留三个历史版本。回退后恢复手动检查。作者更换下载文件名时，展开该插件的详情，选「从文件更新」。扩大权限或改用其他社区文件来源后需要重新启用。
 
 旧版协作开关显示「升级」。原先已启用的用户核对新包后可选「升级并启用」。旧版社区预设和指令仍可用。停用立刻撤销权限，移除只清理受管理的安装文件。原始下载包、工程、笔迹历史和已另存的绘画工具都会保留。
+
+**更新与共享**
+
+- 默认手动检查。官方目录和 HTTPS 来源可以选「仅通知」。从官方目录获取的签名插件还可选「自动更新」。只有兼容且无需新权限的更新才会在下次启动时应用。已共享给 Agent 的版本需要你确认更新。选择「手动检查」可取消待应用的更新。
+- 在已启用的插件下展开「与本机 Agent 共享」，确认后，其他工程里的 Agent 能用 `photomind reference capabilities` 找到画法、色板与画布预设。指令模板和界面脚本保持私有。停止共享、停用、更新或移除会撤下共享条目，已保存的独立副本不受影响。[试用和保存](../docs/KIT.md)
+- 带画法的插件会在编辑器工具栏、菜单和画布右键菜单中提供入口。先看试画结果，确认后才落到工程。
 
 **常见情况**
 
@@ -44,7 +50,7 @@
 
 ## 运行与性能
 
-在「插件」页的已启用视图下展开「本次运行」，可以查看本次会话的响应和异常。要在 Windows 检查插件规模的影响，构建开发版后运行 `python desktop/check_plugins.py --profile 3 --idle 30`。脚本用临时配置依次比较空目录、32 个停用插件、相同的 32 个全部启用。每轮切换测试顺序，检查首页、编辑器、展开属性栏和离开工程后的脚本数量。输出按行记录 JSON。内存包含桌面程序、WebView2 进程以及已经启动的绘画引擎，`privateWorkingSetMiB` 是私有驻留内存，`privateMiB` 是私有提交量。
+在「插件」页的已启用视图下展开「本次运行」，可以查看本次会话的响应和异常。要在 Windows 检查插件规模的影响，构建开发版后运行 `python desktop/check_plugins.py --profile 3 --idle 30 --count 100`。脚本用临时配置依次比较空目录、全部停用、全部启用。省略 `--count` 时使用 32 个插件。每轮切换测试顺序，检查首页、编辑器、展开属性栏和离开工程后的脚本数量。输出按行记录 JSON。内存包含桌面程序、WebView2 进程以及已经启动的绘画引擎，`privateWorkingSetMiB` 是私有驻留内存，`privateMiB` 是私有提交量。
 
 ## Quick start
 
@@ -62,6 +68,10 @@ python scripts/pack_plugin.py .artifacts/print --inspect
 python scripts/pack_plugin.py .artifacts/print .artifacts/atelier.print.pmpack
 python scripts/pack_plugin.py .artifacts/print .artifacts/atelier.print.pmpack --check
 ```
+
+To share a plugin’s techniques, palettes and canvas presets with local agents, enable it and choose **Share with local agents → Allow sharing**. Run `photomind reference capabilities` from another workspace. Sharing never includes scripts or prompts. Updates are manual by default. Signed catalog plugins can opt in to compatible updates at next launch. Rollback stops automatic updates.
+
+To deliver portable data without a desktop, look for `agentData` in the inspection report. Use `python scripts/pack_plugin.py my-extension atelier.data.pmpack --agent-data` to export those parts even when the original view requires a desktop. Use `--tools-only` to export just the techniques. From the receiving workspace run `photomind reference pack:atelier.data.pmpack`.
 
 `--inspect` reports capabilities without executing the worker. `--check` compares the build with the source. On Windows, use Ctrl+Shift+X to install the package from a file, review permissions, enable it and open a project. The optional desktop test below **executes the selected plugin** in a disposable profile. Use trusted packages only. Increment the three-part version whenever you change a published package. Expanded permissions require fresh approval.
 

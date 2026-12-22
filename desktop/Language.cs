@@ -88,6 +88,10 @@ internal sealed partial class MainForm
 {
     private string LanguageFile=>Path.Combine(check?workspace:profile,"language.json");
     private IEnumerable<Installation> ActiveLanguages()=>pluginStore.Items.Where(p=>p.Active && p.pack.languages!=null);
+    // A signed split pack overrides only its own locale. The installed
+    // combined pack can still supply other locales, or recover a damaged one.
+    private IEnumerable<Installation> Providers(string locale)=>ActiveLanguages()
+        .Where(p=>p.pack.languages!.Contains(locale)).OrderBy(p=>p.pack.languages!.Length);
     private sealed record LanguagePreference(string locale);
 
     private string LoadLanguage()
@@ -109,12 +113,12 @@ internal sealed partial class MainForm
         Dictionary<string,string>? table=null;
         if (locale is not ("en" or UiText.Source))
         {
-            var pack=ActiveLanguages().FirstOrDefault(p=>p.pack.languages!.Contains(locale));
-            if (pack!=null)
+            foreach (var pack in Providers(locale))
             {
                 try { table=pluginStore.Read(pack,locale).Language; }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException
                     or JsonException or CryptographicException or NotSupportedException) { }
+                if (table!=null) break;
             }
         }
         bool unavailable=locale is not ("en" or UiText.Source) && table==null;

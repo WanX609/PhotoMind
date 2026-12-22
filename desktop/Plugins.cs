@@ -11,15 +11,28 @@ internal sealed partial class MainForm
 
     // Menu entries only. Long templates, scripts, installation paths and
     // descriptions do not belong in the initial workspace message.
-    private object Contributions()=>pluginStore.Items.Where(i=>i.Active).Select(i=>{
-        var p=i.pack;
-        return new {p.id,p.version,p.name,p.view,p.permissions,p.tools,p.canvases,p.swatches,p.languages,
-            commands=p.commands?.Select(c=>c.name)};
-    }).ToArray();
+    private Dictionary<string,object> Contribution(Pack p)
+    {
+        var row=new Dictionary<string,object>{{"id",p.id},{"version",p.version},{"name",p.name}};
+        if (p.view!=null) {row["view"]=p.view;row["permissions"]=p.permissions!;}
+        if (p.tools!=null) row["tools"]=p.tools;
+        if (p.canvases!=null) row["canvases"]=p.canvases;
+        if (p.swatches!=null) row["swatches"]=p.swatches;
+        if (p.languages!=null) row["languages"]=p.languages.Where(tag=>Providers(tag).First().pack.id==p.id).ToArray();
+        if (p.commands!=null) row["commands"]=p.commands.Select(c=>c.name);
+        return row;
+    }
+    private object Contributions()=>pluginStore.Items.Where(i=>i.Active).Select(i=>Contribution(i.pack)).ToArray();
     private object PluginState()=>new {
-        installed=pluginStore.Items.Select(x=>new { x.pack,enabled=x.Active,source=x.source==PluginStore.Catalog?"PhotoMind":x.source,
-            previous=x.Rollback?.pack.version, upgrade=x.pack.liveEditor,compatible=x.pack.Compatible }),
-        deferred=pluginStore.Deferred,error=pluginStore.Warning,active=Contributions(),bindings=Bindings()
+        installed=pluginStore.Items.Select(x=>{
+            var history=pluginStore.History(x);
+            return new { x.pack,enabled=x.Active,source=x.source==PluginStore.Catalog?"PhotoMind":x.source,
+                previous=history.FirstOrDefault()?.pack.version,older=history.Skip(1).Select(v=>v.pack.version),
+                subscription=pluginStore.UpdateStatus(x),upgrade=x.pack.liveEditor,compatible=x.pack.Compatible };
+        }),
+        scheduled=pluginStore.HasSubscriptions,offers=pluginStore.HasOffers,
+        shared=pluginStore.Agents.Published(),deferred=pluginStore.Deferred,error=pluginStore.Warning,
+        active=Contributions(),bindings=Bindings()
     };
 
     private string CatalogPath(string id)
@@ -75,6 +88,16 @@ internal sealed partial class MainForm
         return pluginFetch=request;
     }
 
+    private async Task<(PluginPackage content,byte[] data)> ReadPlugin(string path,CancellationToken token)
+    {
+        var data=Path.IsPathFullyQualified(path)
+            ? await Task.Run(()=>PluginStore.ReadFile(path),token).WaitAsync(token)
+            : await DownloadPluginData(PackageUrl(path),token);
+        var content=await Task.Run(()=>PluginPackage.Parse(data),token);
+        token.ThrowIfCancellationRequested();
+        return (content,data);
+    }
+
     private async Task<string> PluginDirectory()
     {
         pendingPlugin=null;
@@ -112,11 +135,7 @@ internal sealed partial class MainForm
         var path=source==PluginStore.Catalog?CatalogPath(requested):source;
         if (path.Length==0) throw new InvalidDataException(UiText.T("请从文件安装，或在软件更新中选择发布文件夹。"));
         var token=request.Token;
-        var data=Path.IsPathFullyQualified(path)
-            ? await Task.Run(()=>PluginStore.ReadFile(path),token).WaitAsync(token)
-            : await DownloadPluginData(PackageUrl(path),token);
-        var content=await Task.Run(()=>PluginPackage.Parse(data),token);
-        token.ThrowIfCancellationRequested();
+        var (content,data)=await ReadPlugin(path,token);
         var pack=content.Manifest;
         if (op=="check" && pack.id!=found?.pack.id ||
             (op is "file" or "url") && body.Field("id") is {Length:>0} expected && pack.id!=expected ||
@@ -190,18 +209,38 @@ internal sealed partial class MainForm
             pluginStore.Release(id,body.Field("grant"));
             return Wire.Success(true);
         }
-        bool manage=op is not ("activate" or "tool");
+        bool manage=op is not ("activate" or "tool" or "scheduled");
         if (manage) await pluginQueue.WaitAsync();
         try
         {
+            if (op=="scheduled") return await ScheduledPlugins();
             if (!manage) return await PluginContent(op,id,body);
             var found=pluginStore.Find(id);
             if (op=="bindings") return ShortcutCommand(body);
+            if (op=="updateMode")
+            {
+                if (found==null || found.pack.version!=body.Field("version"))
+                    throw new InvalidDataException(UiText.T("插件状态已变化。"));
+                pluginStore.SetMode(found,body.Field("mode"));
+                return Wire.Success(new {state=PluginState()});
+            }
+            if (op is "publish" or "unpublish")
+            {
+                if (found==null || found.pack.version!=body.Field("version"))
+                    throw new InvalidDataException(UiText.T("插件状态已变化。"));
+                if (op=="publish")
+                {
+                    var payload=found.digest==null?null:await Task.Run(()=>pluginStore.Read(found));
+                    pluginStore.Share(found,payload);
+                }
+                else pluginStore.Agents.Revoke(id);
+                return Wire.Success(new {state=PluginState()});
+            }
             if (op=="directory") return await PluginDirectory();
             if (op=="list")
             {
                 pendingPlugin=null;
-                var catalog=CatalogItem.All.Values.Select(item=>new {
+                var catalog=CatalogItem.Available.Select(item=>new {
                     item.id,item.name,item.description,local=Path.IsPathFullyQualified(CatalogPath(item.id))
                 });
                 return Wire.Success(new {state=PluginState(),catalog});
@@ -222,11 +261,17 @@ internal sealed partial class MainForm
             else if (found!=null)
             {
                 if (op=="remove") pluginStore.Change(id,null);
-                else if (op=="rollback" && found.Rollback is { } previous)
+                else if (op=="rollback")
                 {
+                    var history=pluginStore.History(found);
+                    var target=body.Field("target");
+                    int n=Array.FindIndex(history,v=>target.Length==0 || v.pack.version==target);
+                    if (n<0 || body.Field("version") is {Length:>0} expected && expected!=found.pack.version)
+                        throw new InvalidDataException(UiText.T("插件状态已变化。"));
+                    var previous=history[n];
                     string source=previous.source??found.source;
                     bool trusted=previous.pack.Publisher || PluginStore.SameSource(source,found.source);
-                    var next=found with {pack=previous.pack,digest=previous.digest,previous=null,
+                    var next=found with {pack=previous.pack,digest=previous.digest,previous=history.ElementAtOrDefault(n+1),
                         source=source,enabled=found.Active&&trusted&&!found.AddsPermissions(previous.pack)};
                     if (next.digest!=null) await Task.Run(()=>pluginStore.Read(next));
                     pluginStore.Change(id,next);

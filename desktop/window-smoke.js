@@ -142,17 +142,25 @@
   mark(document.body,'ffae12','position:fixed;right:9px;bottom:9px')
   mark(box,'8b36da','position:absolute;left:calc(50% - 7px);top:calc(50% - 7px)')
   log.pixels=[]
+  const elapsed=[],samples=[]
   try{
    await check('beginPixels')
    for(let i=0;i<=log.screen.samples;i++){
     const full=i%2===1,start=performance.now()
-    if(i)button.click()
+    if(i){window.__captionSample=null;button.click()}
     while((innerWidth>initial)!==full||(button.title!==title)!==full){
      assert(performance.now()-start<4000,'home transition '+i)
      await new Promise(requestAnimationFrame)
     }
+    const latencyMs=round(performance.now()-start)
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     const frame=await check('frame'),rect=box.getBoundingClientRect()
+    if(i){
+     const view=window.__captionSample
+     assert(view&&frame.caption?.window,'missing home caption timing')
+     elapsed.push(latencyMs)
+     samples.push({latencyMs,...view,...frame.caption})
+    }
     assert(frame.exact&&Math.abs(innerWidth*devicePixelRatio-frame.Width)<2&&
       Math.abs(innerHeight*devicePixelRatio-frame.Height)<2,'home viewport '+JSON.stringify(frame))
     assert(full||innerWidth===initial&&innerHeight===height,'restore drift')
@@ -166,6 +174,8 @@
    markers.forEach(m=>m.remove());box.style.position=previous
    await check('endPixels')
   }
+  log.buttons={home:elapsed}
+  log.captionTimings={home:samples}
  }
  async function measure(name,mode='drag'){
   await delay(320)
@@ -210,6 +220,7 @@
   assert((await check('frame')).background.toLowerCase()===palette()[1].toLowerCase(),'frame color mismatch')
   await measure('home')
   await measure('homeToggle','toggle')
+  await measure('systemMenu','system')
   await homePixels()
   run('directory')
   list=false

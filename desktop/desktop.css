@@ -24,10 +24,15 @@
 .desktop #head .updateNotice[hidden] { display:none }
 .desktop #head .updateNotice { background:color-mix(in srgb,var(--accent) 12%,transparent) }
 .desktop #head .updateNotice svg { color:var(--accent) }
+.hasPackUpdate #head [data-act="plugins"],.hasPackUpdate .prefLayout [data-act="section:plugins"],
 .hasUpdate .prefLayout [data-act="section:updates"] { position:relative }
+.hasPackUpdate #head [data-act="plugins"]::after,.hasPackUpdate .prefLayout [data-act="section:plugins"]::after,
 .hasUpdate .prefLayout [data-act="section:updates"]::after {
  content:"";position:absolute;right:14px;top:calc(50% - 3px);width:6px;height:6px;background:var(--accent);border-radius:50%
 }
+.hasPackUpdate #head [data-act="plugins"]::after { top:2px;right:1px }
+#pluginPane .packMode { display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--soft);font-size:13px }
+#pluginPane .packMode select { height:28px;font:inherit;color:var(--text) }
 :is(#updatePane,#locationPane) { border-top:1px solid var(--line) }
 #updatePane .prefrow { gap:12px;padding-block:10px }
 #updatePane .prefrow>div:first-child { flex:1;min-width:150px;overflow-wrap:anywhere }
@@ -389,7 +394,9 @@
 .pluginPanels dt{color:var(--soft)}
 .pluginPanels dd{margin:0;text-align:end;font-variant-numeric:tabular-nums}
 #pluginPane .packFailure {color:var(--ink);user-select:text}
-#pluginPane .packSection {justify-content:space-between;align-items:center;margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:10px}
+#pluginPane .packGroup {scroll-margin-top:84px}
+#pluginPane .packPages {gap:8px;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums;justify-content:center}
+#pluginPane .packSection {justify-content:space-between;align-items:center;margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:10px;flex-wrap:wrap;gap:8px}
 #pluginPane .packSection h3 {margin:0;padding:0;border:0}
 #packMessage button {color:var(--ink);text-decoration:underline;margin-left:8px}
 #pluginPane .verified {color:var(--soft);font-size:12px}

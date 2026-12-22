@@ -7,7 +7,6 @@ internal sealed record PackRevision(Pack pack,string? digest,string? source=null
 internal sealed record Installation(Pack pack,string source,bool enabled,string? digest=null,PackRevision? previous=null)
 {
     internal bool Active=>enabled&&!pack.liveEditor&&pack.Compatible;
-    internal PackRevision? Rollback=>previous?.pack.Compatible==true?previous:null;
     internal bool AddsPermissions(Pack next)=>pack.view!=next.view ||
         (next.permissions??[]).Except(pack.permissions??[]).Any() ||
         (next.languages??[]).Except(pack.languages??[]).Any();
@@ -18,12 +17,19 @@ internal sealed record Installation(Pack pack,string source,bool enabled,string?
 internal sealed partial class MainForm
 {
     private PluginStore pluginStore=null!;
-    private void LoadPlugins()=>pluginStore=new PluginStore(check?workspace:profile,token=>live?.EndInspection(token));
+    private void LoadPlugins()
+    {
+        pluginStore=new PluginStore(check?workspace:profile,token=>live?.EndInspection(token));
+        pluginStore.ResumeUpdates();
+    }
 
-    private sealed class PluginStore
+    private sealed partial class PluginStore
     {
         internal const string Catalog="catalog";
-        private const int Limit=32;
+        // Bound the on-disk index and the in-memory descriptors separately.
+        // Running views still share the much smaller per-slot budgets.
+        private const int IndexBytes=8*1024*1024, MinimumEntryCost=4096;
+        internal readonly AgentLibrary Agents;
         private readonly string directory;
         private readonly string index;
         private readonly Dictionary<string,Installation> installed=[];
@@ -46,6 +52,7 @@ internal sealed partial class MainForm
         internal PluginStore(string root,Action<string> revoke)
         {
             this.revoke=revoke;
+            Agents=new(root);
             directory=Path.Combine(root,"plugins");
             index=Path.Combine(directory,"installed.json");
             bool legacy=!File.Exists(index);
@@ -53,9 +60,9 @@ internal sealed partial class MainForm
             if (!File.Exists(file)) return;
             try
             {
-                if (new FileInfo(file).Length>8*1024*1024) throw new InvalidDataException();
+                if (new FileInfo(file).Length>IndexBytes) throw new InvalidDataException();
                 var rows=JsonSerializer.Deserialize<JsonElement[]>(File.ReadAllBytes(file),PluginPackage.Options);
-                if (rows==null || rows.Length>Limit) throw new InvalidDataException();
+                if (rows==null || rows.Length>IndexBytes/MinimumEntryCost) throw new InvalidDataException();
                 foreach (var item in rows)
                 {
                     try
@@ -132,7 +139,8 @@ internal sealed partial class MainForm
         {
             if (row.Active && row.pack.languages!=null &&
                 Items.Any(x=>x.Active && x.pack.id!=row.pack.id &&
-                    row.pack.languages.Intersect(x.pack.languages??[]).Any()))
+                    row.pack.languages.Intersect(x.pack.languages??[]).Any() &&
+                    !CatalogItem.Replaces(row.pack,x.pack) && !CatalogItem.Replaces(x.pack,row.pack)))
                 throw new InvalidDataException(UiText.T("请先停用提供相同语言的插件。"));
             if (!row.Active || row.pack.view==null) return;
             var others=Items.Where(x=>x.Active && x.pack.id!=row.pack.id && x.pack.view==row.pack.view);
@@ -217,13 +225,19 @@ internal sealed partial class MainForm
                 CheckSlot(next);
                 rows.Add(next);
             }
-            if (rows.Count+(deferred?.Count??0)>Limit) throw new InvalidDataException(UiText.T("已达到 32 个插件的上限。"));
+            var json=Wire.Json(deferred==null?rows:rows.Cast<object>().Concat(deferred.Values.Cast<object>()));
+            if (rows.Count+(deferred?.Count??0)>IndexBytes/MinimumEntryCost ||
+                System.Text.Encoding.UTF8.GetByteCount(json)>IndexBytes)
+                throw new InvalidDataException(UiText.T("插件索引空间不足，请移除不再使用的插件。"));
             var old=Find(id);
             Directory.CreateDirectory(directory);
             if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
                 throw new InvalidDataException(UiText.T("插件目录不能是链接。"));
             if (warning!=null && File.Exists(index))
                 File.Copy(index,index+".backup-"+Guid.NewGuid().ToString("N"));
+            var switching=old!=null && old.digest!=next?.digest;
+            PackRevision[] earlier=switching?Earlier(old):[];
+            PackRevision[] kept=switching?Retained(old,next,earlier):[];
             if (data!=null && next?.digest is string digest)
             {
                 var target=ObjectFile(digest);
@@ -235,7 +249,20 @@ internal sealed partial class MainForm
                 }
                 finally { File.Delete(temp); }
             }
-            try { WriteSettings(index,deferred==null?rows:rows.Cast<object>().Concat(deferred.Values.Cast<object>())); }
+            try
+            {
+                if (switching && next?.digest is string targetDigest)
+                {
+                    if (kept.Length>0) WriteSettings(HistoryFile(targetDigest),kept);
+                    else ForgetHistory(targetDigest);
+                }
+                // Revoke before publishing a different revision. Never make an
+                // update, change of source or re-enable an implicit share.
+                if (old!=null && (next?.Active!=true || next.digest!=old.digest ||
+                    next.pack.version!=old.pack.version || next.source!=old.source))
+                    Agents.Revoke(id);
+                WriteJson(index,json);
+            }
             catch
             {
                 if (data!=null) Retire(next?.digest);
@@ -246,8 +273,14 @@ internal sealed partial class MainForm
             if (next==null) installed.Remove(id);
             else installed[id]=next;
             warning=null;
-            Retire(old?.digest);
-            Retire(old?.previous?.digest);
+            InstallationChanged(id,old,next);
+            if (switching)
+            {
+                ForgetHistory(old?.digest);
+                Retire(old?.digest);
+                foreach (var revision in earlier.Prepend(old?.previous))
+                    if (revision?.digest!=null && !kept.Any(r=>r.digest==revision.digest)) Retire(revision.digest);
+            }
         }
 
         // Only touch an object named by the previous validated index. Never

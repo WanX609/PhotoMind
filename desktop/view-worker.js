@@ -10,14 +10,22 @@ export function createViewWorker(pack,ready,render,failed){
  stats.starts++
  stats.running++
  const requested=performance.now()
- let sentAt=0
- let worker,grant,closed=false,timeout,queued,serial=0,pending=false
+ // A text label does not need a message per stroke. Give each passive
+ // view its own pacing and back off if it is slow. Interactive replies
+ // (shortcuts and live handoff) keep their existing event semantics.
+ const label=pack.view.endsWith('.status'),panel=pack.view==='editor.panel'
+ const interval=label?64:panel?100:0
+ const maxLength=label?1024:panel?8192:196608
+ let sentAt=0,notBefore=0
+ let worker,grant,closed=false,timeout,wake,queued,serial=0,pending=false
  const release=()=>{if(grant)send({op:'release',id,grant}).catch(()=>{})}
  function dispose(){
   if(closed)return
   closed=true
   stats.running--
   clearTimeout(timeout)
+  clearTimeout(wake)
+  document.removeEventListener('visibilitychange',resume)
   worker?.terminate()
   release()
   grant=worker=queued=pending=null
@@ -31,18 +39,25 @@ export function createViewWorker(pack,ready,render,failed){
  }
  // At most one event in flight, plus the newest state. A slow view
  // never queues old frames or holds up the live stream.
- function update(state){
-  if(closed)return
-  if(!worker||pending){
-   if(queued)stats.merged++
-   queued=state
+ function resume(){
+  if(closed||!queued||!worker||pending||wake||interval&&document.hidden)return
+  const wait=notBefore-performance.now()
+  if(wait>1){
+   wake=setTimeout(()=>{wake=0;resume()},Math.ceil(wait))
    return
   }
-  pending=state
+  pending=queued;queued=null
   timeout=setTimeout(()=>fail(tr('响应超时')),serial===0?3500:1500)
   sentAt=performance.now()
-  worker.postMessage({serial:++serial,state:{...state,locale:uiLanguage.locale}})
+  worker.postMessage({serial:++serial,state:{...pending,locale:uiLanguage.locale}})
  }
+ function update(state){
+  if(closed)return
+  if(queued)stats.merged++
+  queued=state
+  resume()
+ }
+ if(interval)document.addEventListener('visibilitychange',resume)
  async function start(){
   const response=await send({op:'activate',id,version})
   grant=response.grant
@@ -52,7 +67,7 @@ export function createViewWorker(pack,ready,render,failed){
     self.onmessage=({data})=>{
       const result=render(data.state)
       const message=JSON.stringify({serial:data.serial,result})
-      if(message.length>196608)throw Error("View response too large")
+      if(message.length>${maxLength})throw Error("View response too large")
       self.postMessage(message)
     }
     ${response.worker}\n`
@@ -63,7 +78,7 @@ export function createViewWorker(pack,ready,render,failed){
    if(closed)return
    clearTimeout(timeout)
    try{
-    if(!pending||typeof data!=='string'||data.length>196608)throw Error()
+    if(!pending||typeof data!=='string'||data.length>maxLength)throw Error()
     const packet=JSON.parse(data)
     if(packet.serial!==serial||!packet.result||typeof packet.result!=='object'||Array.isArray(packet.result))throw Error()
     const sent=pending,now=performance.now()
@@ -72,11 +87,12 @@ export function createViewWorker(pack,ready,render,failed){
     if(packet.serial===1)stats.first=Math.round(now-requested)
     stats.replies++
     stats.peak=Math.max(stats.peak,Math.round(now-sentAt))
-    if(queued){const next=queued;queued=null;update(next)}
+    if(interval)notBefore=sentAt+Math.max(interval,Math.min(1000,(now-sentAt)*4))
+    resume()
    }catch{fail(tr('返回内容无效'))}
   }
   ready(grant)
-  if(queued&&!pending){const next=queued;queued=null;update(next)}
+  resume()
  }
  start().catch(e=>fail(e.message))
  return {update,dispose}

@@ -6,7 +6,7 @@
 
 ## 安装和更新
 
-在「设置 → 外观 → 显示语言」切换简体中文和英语。日语、韩语通过「插件」安装并启用 [PhotoMind Languages](https://github.com/WanX609/PhotoMind-Languages/releases/latest)。重新打开程序生效。[语言包、系统匹配与故障恢复](../docs/LOCALIZATION.md)
+在「设置 → 外观 → 显示语言」切换简体中文和英语。日语和韩语可以在「插件」中分别安装并启用。原有的[双语包](https://github.com/WanX609/PhotoMind-Languages)仍可使用。重新打开程序生效。[语言包、系统匹配与故障恢复](../docs/LOCALIZATION.md)
 
 - **安装版**　运行 [PhotoMind.Studio-win-Setup.exe](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Setup.exe)，安装到当前账户，从开始菜单打开。安装程序会[检查 WebView2](https://docs.velopack.io/packaging/bootstrapping)，缺少时可能需要联网。安装版注册 `.photomind` 打开方式，保留已有文件关联。
 - **便携版**　完整解压 [PhotoMind.Studio-win-Portable.zip](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Portable.zip)，运行最外层的 `PhotoMind.exe`。保留整个目录，系统需有 Edge WebView2 Runtime。请勿覆盖运行中的程序。
@@ -135,7 +135,7 @@ Agent 在本机完成一次可识别的改稿后，历史面板可以直接比�
 
 ### 人机协作（可选）
 
-点顶部拼图图标「插件」或按 `Ctrl Shift X`。也可以从「设置 → 扩展与更新 → 插件」进入。首次使用时，获取独立插件，检查来源与权限后安装并启用。旧版已启用的用户可选择「升级并启用」。也可以通过「从文件安装」选择[已签名的人机协作包](https://github.com/WanX609/PhotoMind-Collaboration/releases/latest)。更新、回退、移除及社区包见[插件说明](../plugins/README.md)。
+点顶部拼图图标「插件」或按 `Ctrl Shift X`。也可以从「设置 → 扩展与更新 → 插件」进入。首次使用时，获取独立插件，检查来源与权限后安装并启用。旧版已启用的用户可选择「升级并启用」。也可以通过「从文件安装」选择[已签名的人机协作包](https://github.com/WanX609/PhotoMind-Collaboration/releases/latest)。默认手动检查更新。可以按插件选择通知，官方目录的签名包还可以自动更新。已安装列表按组分页，搜索覆盖所有页。更新、回退、移除及社区包见[插件说明](../plugins/README.md)。
 
 - 启用后，观看页使用编辑器的画布、工具和图层栏。正在写入、等待下一笔或在播放未追完的笔迹时保持锁定。可以查看图层、缩放、平移，也可以从已保存版本打开独立副本。
 - 支持停止的本机绘画进程可收到「停止绘画」请求。确认后，当前画布交回最近的保存版，丢弃未保存的预览。只终止这份画布的写入权，其他画布继续。程序在后续写入时收到 `impasto.DrawingStopped`。不会强行关闭外部 Agent。
@@ -166,7 +166,7 @@ Agent 在本机完成一次可识别的改稿后，历史面板可以直接比�
 
 在主会话或编辑器点「工具库」，也可以按 **Ctrl K**。按中文名称、用途或引擎命令搜索。星标会把工具放到列表顶部。
 
-试试[潮光笔](../docs/examples/tidelight.json)。导入后可试画或保存。选中已保存的工具可调笔径、色板、肌理或笔尖，点「查看调用参数」复制带版本的调用。工作区里的纯数据包也可在「插件」下按文件名选取。打开已保存工程后，用「交给 Agent」将单支笔保存到该工程的 Agent 目录。此操作不会启动 Agent 或发送画面。[完整步骤](../docs/KIT.md)
+试试[潮光笔](../docs/examples/tidelight.json)。导入后可试画或保存。选中已保存的工具可调笔径、色板、肌理或笔尖，点「查看调用参数」复制带版本的调用。工作区里的纯数据包也可在「插件」下按文件名选取。打开已保存工程后，用「交给 Agent」将单支笔保存到该工程的 Agent 目录。此操作不会启动 Agent 或发送画面。要跨工程使用，另在「插件」中[授权共享画法、色板或画布预设](../docs/KIT.md#跨工程查找画法)。[完整步骤](../docs/KIT.md)
 
 - **直接试画**　例如选「厚涂笔触」，调颜色和笔径后点「试画」。在右栏点「在画布上重画路径」，拖动一笔。切换「预览效果」对照原图。「采用」后可以一步撤销。「取消」保留原画。
 - **修改原笔**　用矩形选区圈住要修改的地方，打开「查找笔迹」并点「查看结果」。对照预览上的编号勾选一笔或多笔，点「修改所选笔迹」。也可以先选「变换笔迹」再查找。翻页会保留勾选，底部显示已选总数。点「清空」或更改查找条件可重新选。编号对应当前页，修改整笔可能影响选区外。
@@ -259,7 +259,7 @@ $py = ".\.venv\Scripts\python.exe"
 | `check_runtime.py` | 新建、工具、手绘、回放、原生保存和路径设置。`--canvas` 单独在另一窗口测试 4K 切换和缩放。`--video` 加测视频。`--perf` 记录编辑耗时。 |
 | `--workspace` | 重启两次，测试自动备份、恢复失败重试、工程目录、标签、版本、插件安装和升级回退。加 `--compact` 检查小窗口。 |
 | `--all` | 覆盖编辑器、工作区及下列独立流程。需要本机 Codex。涉及视频时需本机 FFmpeg。 |
-| `check_plugins.py` | 覆盖旧配置升级、按需启停、离线重开、批量检查、更新回退、权限变化、损坏修复、故障重试、编辑器状态栏、快捷键恢复与共享画法。用 `--previous 旧包 --package 新包` 复核协作插件独立升级。用 `--candidate 可信包.pmpack` 在临时配置中运行单包检查。 |
+| `check_plugins.py` | 覆盖旧配置升级、按需启停、离线重开、批量检查、更新回退、权限变化、损坏修复、故障重试、编辑器状态栏、快捷键恢复与共享画法。用 `--previous 旧包 --package 新包` 复核协作插件独立升级。用 `--profile 3 --count 100 --idle 30` 比较空配置、停用和启用时的[实际开销](../docs/PERFORMANCE.md#独立插件和无头模式)。用 `--candidate 可信包.pmpack` 在临时配置中运行单包检查。 |
 | `check_creation.py` | 真实 Codex 客户端连接本机模拟模型，独立配置，测试选区、续画、补充要求、中断、并发保护和交付。不用个人模型凭据。 |
 | `check_runtime.py --resize` | 检查主会话、目录和 4K 画布。用居中窗口反复点击最大化与还原，逐次核对控件原点、视口及 WebView2 预览中的四角和输入框。另测 5,000 项模拟目录的滚动位置。可用 `--transitions 24` 指定每组切换次数（默认 6，最多 96）。 |
 | `check_runtime.py --resize --screen-pixels --transitions 24` | Windows 可见桌面验收。先在系统中设置 150% 缩放并确认报告中 DeviceDpi 为 144。采样期间测试窗口短暂置顶，每次先读取本窗口五个屏幕像素，再抓取浏览器预览。遮挡会报错，不保存桌面图像。pixels 中的 presentedMs 从开始取样计时，含窗口动画等待，不代表端到端时延。截图与性能计时分开。 |

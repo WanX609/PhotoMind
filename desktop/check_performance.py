@@ -3,9 +3,10 @@
 import argparse
 import json
 import shutil
+import sys
 from pathlib import Path
 
-from check_runtime import isolated_run, window
+from check_runtime import isolated_run, slow_transitions, window
 
 
 def main():
@@ -63,6 +64,10 @@ def main():
             len(project.get("switches", [])) != args.transitions for project in projects
         ):
             raise RuntimeError("This desktop build did not measure every replay window transition")
+        if args.transitions:
+            result["slowTransitions"] = slow_transitions(result)
+            if result["slowTransitions"]:
+                print("Replay transitions >= 100 ms:", result["slowTransitions"], file=sys.stderr)
         if args.edit and any(not project.get("handover") for project in projects):
             raise RuntimeError(
                 "An edit check was skipped. Use a project with a writable paint layer."

@@ -94,6 +94,7 @@
    const box=button.getBoundingClientRect()
    assert(!button.closest('[inert]')&&button.contains(document.elementFromPoint(
     box.x+box.width/2,box.y+box.height/2)),'caption blocked by player')
+   window.__captionSample=null
    const width=innerWidth,height=innerHeight,start=now()
    const latency=await new Promise((resolve,reject)=>{
     const timeout=setTimeout(()=>reject(Error('no frame after maximize/restore')),4000)
@@ -107,7 +108,13 @@
    assert(output.isConnected&&step>=previous&&step<=record.count,'replay jumped backwards')
    assert(width!==innerWidth||height!==innerHeight,'window did not change size')
    previous=step
-   record.switches.push({latency,step})
+   // Collect the native timing only after measuring the first resized
+   // frame. Do not query process counters in the playback loop.
+   await wait(()=>window.__captionSample,'playback caption sample',4000)
+   const frame=await desktop.send('resizeCheck',null,{mode:'frame'})
+   assert(frame.exact&&frame.caption?.window&&Math.abs(innerWidth*devicePixelRatio-frame.Width)<2&&
+    Math.abs(innerHeight*devicePixelRatio-frame.Height)<2,'replay viewport or caption mismatch')
+   record.switches.push({latency,step,...window.__captionSample,...frame.caption})
   }
   if(play.title.startsWith('暂停'))play.click()
   assert(previous>record.switches[0].step,'replay made no progress while switching')

@@ -65,6 +65,7 @@ def fixtures(root):
         "traversal": [{**item, "repository": "../other"}],
         "substitution": [{**item, "id": "photomind.shortcuts", "repository": "other/repo"}],
         "unexpected": [{**item, "url": "https://example.com/bad.pmpack"}],
+        "replaces": [{**item, "replaces": "photomind.languages"}],
         "over-limit": [{**item, "id": f"example.p{i}"} for i in range(129)],
     }.items():
         write(label, {"api": 1, "plugins": entries})
@@ -159,6 +160,18 @@ def fixtures(root):
     book.pack("atelier.stroke.pmpack", "试金石", name="金边笔触", swatches=["#246777", "#ffd27a"])
     tool = (catalog / "atelier.stroke.pmpack").read_bytes()
     write("tool", tool)
+    hybrid = json.loads(tool)["package"]
+    hybrid["manifest"].update(
+        view="editor.panel",
+        permissions=["document.read"],
+        commands=[{"name": "Draft", "text": "private template"}],
+        canvases=[{"name": "Thumbnail", "width": 240, "height": 160}],
+    )
+    hybrid["worker"] = "function render(){return {rows:[]}}"
+    write("hybrid", {"package": hybrid})
+    for revision in range(2, 6):
+        hybrid["manifest"]["version"] = f"1.{revision - 1}.0"
+        write(f"hybrid{revision}", {"package": hybrid})
     write("bad-color", tool.replace(b"#246777", b"invalid", 1))
     write(
         "colors",
@@ -195,8 +208,36 @@ def upgrade_test(previous, candidate):
         after = window(LIVE=1, PLUGINS=5)
         assert before["hint"] == after["restored"] != after["hint"]
         assert before["version"] != after["version"]
+        staged = root / "plugins/update-photomind.collaboration.pmpack"
+        pending = window(LIVE=1, PLUGINS=16)
+        assert (
+            pending["version"] == before["version"]
+            and staged.read_bytes() == candidate.read_bytes()
+        )
+        staged.write_bytes(b"interrupted transfer")
+        rejected = window(LIVE=1, PLUGINS=17)
+        assert (
+            rejected["version"] == before["version"]
+            and staged.read_bytes() == candidate.read_bytes()
+        )
+        preferences = root / "plugins/updates.json"
+        recorded = json.loads(preferences.read_bytes())
+        recorded["photomind.collaboration"]["available"] = "9999.0.0"
+        preferences.write_text(json.dumps(recorded), "utf8")
+        mismatch = window(LIVE=1, PLUGINS=17)
+        assert mismatch["version"] == before["version"]
+        assert staged.read_bytes() == candidate.read_bytes()
+        applied = window(LIVE=1, PLUGINS=18)
+        assert not staged.exists() and applied["version"] == after["version"]
+        assert applied["restored"] == before["version"]
+        assert not json.loads((root / "plugins/updates.json").read_bytes())
         assert unchanged == fingerprint()
-        print("Signed upgrade and rollback, unchanged host:", before["version"], after["version"])
+        print(
+            "Signed manual and automatic upgrade, damaged stage, restart, rollback, unchanged host:",
+            before["version"],
+            after["version"],
+            flush=True,
+        )
 
 
 def check_candidate(path):
@@ -277,7 +318,79 @@ assert "impasto.tool_packs" not in sys.modules
     print("Independent reopen, edit, undo, redo, save, PNG pixels, PSD and ORA layers passed")
 
 
-def profile(rounds: int, idle: int):
+def check_public_library(root):
+    folder = root / "AgentLibrary"
+    (entry,) = folder.glob("*.jsonl")
+    data = entry.read_bytes()
+    assert b"private template" not in data and b"worker" not in data and b"permissions" not in data
+    program = """
+from impasto import reference
+import sys
+row,=reference("capabilities:试金石")["capabilities:试金石"]["found"]
+topic=row["inspect"]
+assert topic=="pack:shared:atelier.stroke"
+item=reference(topic)[topic]
+assert item["create"]["width"]==240 and item["swatches"][0]=="#246777"
+assert item["use"]["pack"]=="shared:atelier.stroke" and item["use"]["revision"]
+assert "templates" not in item and "desktop" not in sys.modules
+from impasto.bridge import Workspace
+ws=Workspace(".")
+ws.create("published.photomind",240,160,actions=[item["use"]])
+assert len(ws.open("published.photomind").find().ids)==2
+"""
+    external = root / "independent"
+    external.mkdir()
+    subprocess.run(
+        [APP / "runtime/python.exe", "-I", "-B", "-X", "utf8", "-c", program],
+        cwd=external,
+        env={**os.environ, "PHOTOMIND_AGENT_LIBRARY": str(folder), "IMPASTO_LIVE": "0"},
+        check=True,
+        timeout=30,
+    )
+
+
+def subscription_test():
+    """The mock HTTPS transport serves the last publisher's payload to every URL."""
+    with isolated_run(plugins=True) as root:
+        folder = root / "plugins"
+        folder.mkdir()
+        rows, policies = [], {}
+        for n in range(13):
+            identity = f"example.schedule-{n}"
+            manifest = {
+                "api": 2,
+                "id": identity,
+                "version": "1.0.0",
+                "name": "Schedule",
+                "description": "Update fixture",
+                "swatches": ["#FFFFFF"],
+            }
+            body = json.dumps({"package": {"manifest": manifest}}).encode()
+            digest = hashlib.sha256(body).hexdigest().upper()
+            (folder / f"{digest}.pmpack").write_bytes(body)
+            source = f"https://example.invalid/{identity}.pmpack"
+            rows.append({"pack": manifest, "digest": digest, "source": source, "enabled": False})
+            policies[identity] = {"digest": digest, "source": source, "mode": "notify"}
+        (folder / "installed.json").write_text(json.dumps(rows), "utf8")
+        (folder / "updates.json").write_text(json.dumps(policies), "utf8")
+        newest = dict(manifest, version="1.1.0")
+        (root / "fixture.pmpack").write_text(json.dumps({"package": {"manifest": newest}}), "utf8")
+        result = window(PLUGINS=19)
+        print("subscription batches", result, flush=True)
+        recorded = json.loads((folder / "updates.json").read_bytes())
+        assert sum(sub["failed"] for sub in recorded.values()) == 12
+        assert recorded[identity]["available"] == "1.1.0"
+        assert not list(folder.glob("update-*.pmpack"))
+        assert len(list(folder.glob("*.pmpack"))) == 13
+        # A broken entry must disable the schedule, including earlier rows.
+        recorded[identity]["pending"] = "invalid"
+        (folder / "updates.json").write_text(json.dumps(recorded), "utf8")
+        result = window(PLUGINS=20)
+        print("invalid schedule", result, flush=True)
+        assert json.loads((folder / "updates.json").read_bytes()) == recorded
+
+
+def profile(rounds: int, idle: int, count: int = 32):
     """Compare the same empty profile with disabled, idle and visible extensions."""
     for number in range(rounds):
         scenarios = ("empty", "disabled", "enabled")
@@ -287,7 +400,7 @@ def profile(rounds: int, idle: int):
                 if kind != "empty":
                     folder.mkdir()
                     rows = []
-                    for n in range(32):
+                    for n in range(count):
                         if n < 6:
                             sample = "print-size" if n < 3 else "project-info"
                             path = ROOT / f"plugins/example.{sample}.pmpack"
@@ -319,11 +432,14 @@ def profile(rounds: int, idle: int):
                     (folder / "installed.json").write_text(json.dumps(rows), "utf8")
                 result = window(PLUGINS=12, PLUGIN_IDLE=idle)
                 assert result["editor"]["workers"] == (6 if kind == "enabled" else 0)
-                print(json.dumps(dict(case=kind, run=number + 1, **result)), flush=True)
+                print(
+                    json.dumps(dict(case=kind, run=number + 1, count=count, **result)), flush=True
+                )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--count", type=int, default=32, help="synthetic profile size (6 to 500)")
     parser.add_argument(
         "--profile",
         type=int,
@@ -347,7 +463,9 @@ def main():
     if args.profile:
         if args.previous or args.package or args.candidate:
             parser.error("use --profile separately")
-        profile(args.profile, args.idle)
+        if not 6 <= args.count <= 500:
+            parser.error("--count must be 6 to 500")
+        profile(args.profile, args.idle, args.count)
         return
     if args.candidate:
         if args.previous or args.package:
@@ -357,6 +475,7 @@ def main():
     candidate = args.package or ROOT / "plugins/photomind.collaboration.pmpack"
     if args.previous:
         upgrade_test(args.previous, candidate)
+    subscription_test()
     assert not (APP / "www/collaboration.js").exists()
     assert not list(APP.rglob("*.pmpack"))
     with isolated_run(plugins=True) as root:
@@ -388,6 +507,15 @@ def main():
         assert [x["pack"]["id"] for x in json.loads(index.read_bytes())] == ["example.sketchbook"]
         assert signed.read_bytes() == original
         check_independence(root)
+        run(13)
+        check_public_library(root)
+        run(14)
+        assert not list((root / "AgentLibrary").glob("*"))
+        assert len(list(index.parent.glob("*.pmpack"))) == 4
+        assert len(list(index.parent.glob("*.prior.json"))) == 1
+        run(15)
+        assert not list(index.parent.glob("*.pmpack"))
+        assert not list(index.parent.glob("*.prior.json"))
         keys = root / "keybindings.json"
         assert not keys.exists()
         run(6)

@@ -182,6 +182,8 @@ def inspect_source(raw):
     """Machine-readable build report. No code execution, template text or paths."""
     package = json.loads(raw)["package"]
     manifest = package["manifest"]
+    shareable = ["techniques"] if package.get("techniques") else []
+    shareable.extend(k for k in ("swatches", "canvases") if manifest.get(k))
     return {
         "id": manifest["id"],
         "version": manifest["version"],
@@ -197,6 +199,7 @@ def inspect_source(raw):
         "commands": len(manifest.get("commands", [])),
         "headless": not (manifest.get("view") or manifest["id"].startswith("photomind.")),
         "shareableTechniques": bool(package.get("techniques")),
+        "agentData": shareable,
     }
 
 
@@ -276,17 +279,23 @@ def compare_release(raw, previous):
     }
 
 
-def companion(raw):
-    """Use the very same format as the desktop's explicit project handoff."""
+def companion(raw, *, agent_data=False):
+    """Create a portable snapshot without running the plugin or exporting prompts."""
     from impasto.tool_packs import tool_snapshot
 
     package = json.loads(raw)["package"]
     manifest = package["manifest"]
-    if not package.get("techniques"):
-        raise ValueError("no techniques to share")
-    return tool_snapshot(
-        manifest["id"], manifest["version"], manifest["name"], package["techniques"]
-    )
+    tools = package.get("techniques", {})
+    presets = {
+        key: manifest[key] for key in ("swatches", "canvases") if agent_data and manifest.get(key)
+    }
+    if not tools and not presets:
+        raise ValueError(
+            "no techniques, swatches or canvases to share"
+            if agent_data
+            else "no techniques to share"
+        )
+    return tool_snapshot(manifest["id"], manifest["version"], manifest["name"], tools, **presets)
 
 
 def main():
@@ -315,7 +324,14 @@ def main():
         "--check", action="store_true", help="check source parity, ignoring signature"
     )
     mode.add_argument(
-        "--tools-only", action="store_true", help="write a new data-only companion for agents"
+        "--tools-only",
+        action="store_true",
+        help="export only techniques, preserving their revisions",
+    )
+    mode.add_argument(
+        "--agent-data",
+        action="store_true",
+        help="export techniques, swatches and canvas presets without prompts or scripts",
     )
     args = parser.parse_args()
     if args.against and not args.inspect:
@@ -333,10 +349,10 @@ def main():
             print(args.source)
             return
         raw = build(args.source)
-        if args.tools_only:
+        if args.tools_only or args.agent_data:
             from impasto.files import publish
 
-            _, snapshot = companion(raw)
+            _, snapshot = companion(raw, agent_data=args.agent_data)
             args.output.parent.mkdir(parents=True, exist_ok=True)
             publish(args.output, lambda out: out.write(snapshot), overwrite=False)
             print(args.output)

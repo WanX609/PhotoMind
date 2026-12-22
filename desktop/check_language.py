@@ -58,6 +58,22 @@ def run(previous=None):
                 assert result["languages"] == ["system", "zh-CN", "en", "ja", "ko"]
             print(json.dumps(result, ensure_ascii=False), flush=True)
 
+        # Start with the user's bundled pack, then install each language independently.
+        split = (ROOT / "plugins/photomind.languages.ja.pmpack").read_bytes()
+        for stage, expected in enumerate((0, 2, 2, 3), 14):
+            if stage == 16:
+                package = next(
+                    p for p in (root / "plugins").glob("*.pmpack") if p.read_bytes() == split
+                )
+                package.write_bytes(split.replace(b'"ja"', b'"zz"', 1))
+            if stage == 17:
+                package.write_bytes(split)
+            result = window(LANGUAGE=stage, UI_CULTURE="zh-CN")
+            assert (result["locale"], result["heading"]) == LANGUAGES[expected], result
+            choices = result["languages"]
+            assert len(choices) == len(set(choices)) and "ko" in choices
+            print(json.dumps(result, ensure_ascii=False), flush=True)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

@@ -9,13 +9,14 @@ internal sealed partial class MainForm
     private string LibraryFile => Path.Combine(check?workspace:profile,"library.json");
     private sealed record LibraryOptions(string[] pinned,string[] hidden);
 
-    private static void WriteSettings(string file,object value)
+    private static void WriteSettings(string file,object value)=>WriteJson(file,Wire.Json(value));
+    private static void WriteJson(string file,string json)
     {
         string temp=file+"."+Guid.NewGuid().ToString("N");
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(temp,Wire.Json(value));
+            File.WriteAllText(temp,json);
             File.Move(temp,file,true);
         }
         finally { File.Delete(temp); }

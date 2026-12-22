@@ -31,6 +31,11 @@ def _check(manifest, tools):
 def read(path, *, decoded=False):
     with path.open("rb") as stream:
         data = stream.read(_LIMIT + 1)
+    return decode(data, decoded=decoded)
+
+
+def decode(data, *, decoded=False):
+    """Apply exactly the same validation to workspace and published data."""
     if len(data) > _LIMIT:
         raise ValueError("package exceeds 256 KiB")
     try:
@@ -60,11 +65,11 @@ def _encode_pack(manifest, tools):
     return output
 
 
-def tool_snapshot(plugin_id, version, name, tools):
+def tool_snapshot(plugin_id, version, name, tools, *, swatches=None, canvases=None):
     """One immutable, unsigned companion for desktop handoff and author builds.
 
-    Only recipes cross this boundary. In particular, neither a publisher's identity
-    nor a view's permissions, prompts or code are inherited by the new package.
+    Recipe-only remains the default. An explicit Agent export may include the
+    palette and canvas presets, never prompts, publisher grants or view code.
     """
     manifest = {
         "api": 2,
@@ -73,6 +78,10 @@ def tool_snapshot(plugin_id, version, name, tools):
         "name": name,
         "description": plugin_id,
     }
+    if swatches:
+        manifest["swatches"] = swatches
+    if canvases:
+        manifest["canvases"] = canvases
     validate_data(manifest, desktop=True)
     # Keep the original order: v1 pins and the first suggested tool depend on it.
     fingerprint = hashlib.sha256(_json_bytes([manifest, tools])).hexdigest()[:16]

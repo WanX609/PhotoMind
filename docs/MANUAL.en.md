@@ -10,7 +10,7 @@ Download [Vespers in the Mist](https://github.com/WanX609/PhotoMind/releases/dow
 
 Try [Among Mossy Ruins](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/moss-ruins.photomind) for an architectural subject or [Spring by the Lake](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind) for densely layered brushwork. The three files contain the editable originals. When you distribute a flat image or a PSD, keep your original `.photomind` document for future revisions.
 
-**Windows language**　Open **Settings → Appearance → Display language** (设置 → 外观 → 显示语言). The default follows your system. English and Simplified Chinese are built in. For 日本語 or 한국어, open **Plugins** with Ctrl+Shift+X, install [PhotoMind Languages](https://github.com/WanX609/PhotoMind-Languages/releases/latest) and click **Enable**. Choose your language and reopen PhotoMind. Disable, update or roll back the pack in Plugins. If it becomes unavailable, the interface falls back to English. Project paths and existing layer names stay unchanged.
+**Windows language**　Open **Settings → Appearance → Display language** (设置 → 外观 → 显示语言). The default follows your system. English and Simplified Chinese are built in. For 日本語 or 한국어, open **Plugins** with Ctrl+Shift+X, install [PhotoMind Languages](https://github.com/WanX609/PhotoMind-Languages) and click **Enable**. Choose your language and reopen PhotoMind. Disable, update or roll back the pack in Plugins. If it becomes unavailable, the interface falls back to English. Project paths and existing layer names stay unchanged.
 
 ## Installation and updates
 
@@ -30,7 +30,11 @@ This example updates an older version to 0.20.1. Keep your projects, installatio
 
 ### Windows plugins
 
-Press Ctrl+Shift+X. Check the source, version and permissions before installing and enabling a plugin. With two or more plugins installed, select **Check all for updates**. Review each result separately. An unavailable source does not block the others. If an update needs more permissions, enable it again after review. You can roll back one version.
+Press Ctrl+Shift+X. Check the source, version and permissions before installing and enabling a plugin. With two or more plugins installed, select **Check all for updates**. Review each result separately. An unavailable source does not block the others. If an update needs more permissions, enable it again after review. Choose **Earlier versions** for up to three retained releases. Rolling back switches to manual checks.
+
+Each plugin defaults to manual updates. Choose **Notify only** for a catalog or HTTPS source. Signed plugins installed through the official catalog can also apply compatible updates at next launch. New permissions and plugins shared with agents require manual review. Choose **Check manually** to cancel a staged update.
+
+An enabled plugin can share techniques, palettes and canvas presets. Select **Share with local agents → Allow sharing**. From another workspace, run `photomind reference capabilities`. This excludes scripts and prompts. Revoking access leaves independent copies and existing artwork intact.
 
 If a view fails or times out, choose **Retry** and reopen the relevant page. For damaged files, check for updates and select **Repair plugin**. If the contents of the same version changed, obtain the original package or a newer version from its author. Removing a plugin leaves artwork and separately saved tools intact.
 
