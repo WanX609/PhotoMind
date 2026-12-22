@@ -216,6 +216,27 @@ def read_release(path):
     return envelope["package"]
 
 
+def _revisions(package):
+    tools = package.get("techniques", {})
+    if not isinstance(tools, dict):
+        raise TypeError("expected a dictionary of techniques")
+    if not tools:
+        return {}
+    from impasto.techniques import _revision_bytes
+
+    return {name: _revision_bytes(spec) for name, spec in tools.items()}
+
+
+def _source_content(package):
+    # The first tool is the Agent's suggested call. Preserve its position and
+    # compare all pinned bytes, independently of the outer JSON formatting.
+    revisions = _revisions(package)
+    metadata = dict(package)
+    if "techniques" in metadata:
+        metadata["techniques"] = list(revisions)
+    return json.dumps(metadata, sort_keys=True, allow_nan=False), revisions
+
+
 def compare_release(raw, previous):
     """Predict same-source changes without running either plugin or disclosing its content."""
     old = read_release(previous)
@@ -228,9 +249,7 @@ def compare_release(raw, previous):
         map(int, before["version"].split("."))
     ):
         raise ValueError("increase the plugin version before publishing an update")
-    old_tools, new_tools = old.get("techniques", {}), new.get("techniques", {})
-    if not isinstance(old_tools, dict):
-        raise TypeError("expected a dictionary of techniques")
+    old_tools, new_tools = _revisions(old), _revisions(new)
     more = sorted(set(after.get("permissions", ())) - set(before.get("permissions", ())))
     locales = sorted(set(after.get("languages", ())) - set(before.get("languages", ())))
     return {
@@ -246,13 +265,13 @@ def compare_release(raw, previous):
             set(before.get("languages", ())) - set(after.get("languages", ()))
         ),
         "requiresReenable": bool(more or locales or before.get("view") != after.get("view")),
+        "firstTechniqueChanged": next(iter(old_tools), None) != next(iter(new_tools), None),
         "addedTechniques": sorted(new_tools.keys() - old_tools.keys()),
         "removedTechniques": sorted(old_tools.keys() - new_tools.keys()),
         "changedTechniques": sorted(
             name
             for name in old_tools.keys() & new_tools.keys()
-            if json.dumps(old_tools[name], sort_keys=True, allow_nan=False)
-            != json.dumps(new_tools[name], sort_keys=True, allow_nan=False)
+            if old_tools[name] != new_tools[name]
         ),
     }
 
@@ -330,9 +349,7 @@ def main():
             return
         if args.check:
             packaged = read_release(args.output)
-            if json.dumps(packaged, sort_keys=True, allow_nan=False) != json.dumps(
-                json.loads(raw)["package"], sort_keys=True, allow_nan=False
-            ):
+            if _source_content(packaged) != _source_content(json.loads(raw)["package"]):
                 parser.error("package differs from source")
     except (OSError, ValueError, TypeError, RecursionError) as error:
         parser.error(str(error))

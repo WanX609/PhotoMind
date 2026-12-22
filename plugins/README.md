@@ -78,3 +78,7 @@ python desktop/check_plugins.py --candidate .artifacts/atelier.print.pmpack
 更新前可以运行 `python scripts/pack_plugin.py <源码目录> --inspect --against <旧版.pmpack>`。它比较两个接口 2 版本，列出权限、语言和画法变动，提示同来源升级是否需重新启用。编号不同、版本未递增会返回失败。只检查声明与画法数据，不执行代码、不验证签名。最终兼容性、安装来源和授权仍由桌面端核对。
 
 Before publishing an update, run `python scripts/pack_plugin.py <source> --inspect --against <previous.pmpack>`. This offline comparison reports changes to permissions, languages and techniques. It rejects a different ID or a non-increasing version. The re-enable prediction assumes the same source and a compatible host. The desktop verifies signatures and permissions at install time.
+
+画法变动按 Agent 实际使用的版本规则判断。旧格式 `impasto.technique.1` 保留字段顺序，新格式 `impasto.technique.2` 允许调整字段顺序。`firstTechniqueChanged` 表示 Agent 预览工具包时得到的第一项建议变了。
+
+Both checks use the same revision rules as the Agent. Reordering object keys changes a v1 technique revision and preserves a v2 revision. The report sets `firstTechniqueChanged` when the first suggested tool changes.

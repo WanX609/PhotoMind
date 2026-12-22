@@ -39,6 +39,13 @@ def _encode(value, *, sort_keys=False):
     return data
 
 
+def _revision_bytes(spec):
+    # Preserve existing v1 pins. Editors can reorder v2 keys without changing a pin.
+    if not isinstance(spec, dict) or spec.get("format") not in (_FORMAT, _INPUT_FORMAT):
+        raise ValueError("not an Impasto technique")
+    return _encode(spec, sort_keys=spec["format"] == _INPUT_FORMAT)
+
+
 def _regular(info):
     return (
         stat.S_ISREG(info.st_mode)
@@ -180,10 +187,7 @@ class TechniqueBook:
             raise ValueError("expected a JSON technique up to 128 KiB")
         spec = json.loads(data, object_pairs_hook=unique)
         names = _check(spec)
-        # UI clients and pack authors may reorder JSON object keys. Preserve all
-        # existing v1 pins, but don't invalidate a v2 pin on a key-only change.
-        encoded = _encode(spec, sort_keys=spec["format"] == _INPUT_FORMAT)
-        return spec, names, hashlib.sha256(encoded).hexdigest()[:16]
+        return spec, names, hashlib.sha256(_revision_bytes(spec)).hexdigest()[:16]
 
     @staticmethod
     def _bytes(path):

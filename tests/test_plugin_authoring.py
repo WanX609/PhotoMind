@@ -215,6 +215,58 @@ def test_release_diff_reports_visible_changes_without_payloads(tmp_path):
     assert diff["removedPermissions"] == ["document.read"] and diff["requiresReenable"]
 
 
+@pytest.mark.parametrize("parameterized", [False, True])
+def test_author_checks_agree_with_agent_revisions(tmp_path, parameterized, monkeypatch):
+    import sys
+
+    from scripts.pack_plugin import main
+
+    # Reformatting a saved tool must not silently invalidate a pinned Agent call.
+    write_source(tmp_path, version="1.0.0")
+    book = TechniqueBook(tmp_path)
+    args = {"example": {"color": "blue"}} if parameterized else {}
+    first = book.save("ink", [{"op": "fill", "color": "@color"}], **args)
+    old = tmp_path / "old.pmpack"
+    old.write_bytes(build(tmp_path))
+    second = book.save("ink", [{"color": "@color", "op": "fill"}], overwrite=True, **args)
+    changed = first["revision"] != second["revision"]
+    assert changed is not parameterized
+
+    monkeypatch.setattr(sys, "argv", ["pack_plugin", str(tmp_path), str(old), "--check"])
+    if changed:
+        with pytest.raises(SystemExit) as error:
+            main()
+        assert error.value.code == 2
+    else:
+        main()
+    write_source(tmp_path, version="1.0.1")
+    report = compare_release(build(tmp_path), old)
+    assert report["changedTechniques"] == (["ink"] if changed else [])
+
+
+def test_release_diff_checks_the_suggested_call(tmp_path, monkeypatch):
+    import sys
+
+    from scripts.pack_plugin import main
+
+    write_source(tmp_path, version="1.0.0")
+    book = TechniqueBook(tmp_path)
+    for name in ("ink", "mist"):
+        book.save(name, [{"op": "fill", "color": "red"}])
+    envelope = json.loads(build(tmp_path))
+    tools = envelope["package"]["techniques"]
+    envelope["package"]["techniques"] = dict(reversed(tools.items()))
+    old = tmp_path / "old.pmpack"
+    old.write_text(json.dumps(envelope), encoding="utf8")
+    monkeypatch.setattr(sys, "argv", ["pack_plugin", str(tmp_path), str(old), "--check"])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    write_source(tmp_path, version="1.0.1")
+    report = compare_release(build(tmp_path), old)
+    assert report["firstTechniqueChanged"] and not report["changedTechniques"]
+
+
 def test_release_diff_rejects_bad_references(tmp_path):
     write_source(tmp_path, id="studio.one")
     raw = build(tmp_path)

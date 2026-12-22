@@ -161,9 +161,11 @@ photomind technique fog --from-pack atelier.fog.pmpack
 | 看清单 | `book.inspect_pack("atelier.fog.pmpack")` | `painting_reference` 传 `{"topics":["pack:atelier.fog.pmpack"]}` |
 | 选一项另存 | `book.install_from_pack("atelier.fog.pmpack", "fog", as_name="mist")` | `create` 传 `{"project":"techniques/mist.json","actions":{"from":{"pack":"atelier.fog.pmpack","name":"fog"}}}` |
 
-文件名去掉后缀就是插件编号，例如 `atelier.fog`。包和目标工具均不覆盖同名文件。通过桌面「设置 → 插件」安装并启用后，打开「工具库」可直接试画。若希望卸载插件后仍能复用原技法，请先另存一份。已采用的笔迹独立存在于工程中。
+用 `book.pack` 导出时，文件名去掉后缀就是插件编号，例如 `atelier.fog`。包和目标工具均不覆盖同名文件。通过桌面「设置 → 插件」安装并启用后，打开「工具库」可直接试画。已采用的笔迹独立存在于工程中。
 
-在 `painting_reference` 中请求 `packs`，仅按页列出工作区根目录的候选文件名。按返回的 `next` 继续翻页。请求 `pack:atelier.fog.pmpack` 才会校验文件，返回画法参数、指纹、可选色板和第一项画法的 `use` 示例。给 `params` 补齐参数后直接传给 `preview` 或 `apply`。兼容的 `pens` 条目可直接放进 `try_brushes` 的 `brushes`。同一批连续调用同一个包只解析一次，下一批重新检查指纹。
+要让 Agent 接手桌面插件中的一组画法，在已保存的工程里选「工具库 → 插件 → 共享插件画法 → 复制画法包」。把显示的 `pack:…` 交给 Agent。它只需访问工程的工作区，卸载原插件也能继续使用。副本不含插件脚本、权限、提示词或临时调整。只想保留当前调好的参数时，用「交给 Agent」另存这一项。详见[共享画法](../plugins/API.md#同一套画法桌面与-agent-共用)。
+
+在 `painting_reference` 中请求 `packs`，仅按页列出工作区根目录的候选文件名。按返回的 `next` 继续翻页。请求 `pack:atelier.fog.pmpack` 才会校验文件，返回画法参数、指纹、可选色板和第一项画法的 `use` 示例。示例参数超过 512 字节时，按返回的 `exampleAt` 查询完整示例。给 `params` 补齐参数后直接传给 `preview` 或 `apply`。兼容的 `pens` 条目可直接放进 `try_brushes` 的 `brushes`。同一批连续调用同一个包只解析一次，下一批重新检查指纹。
 
 ```python
 info = book.inspect_pack("atelier.fog.pmpack", details=True)
