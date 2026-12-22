@@ -23,9 +23,9 @@ python -m impasto preview lake.photomind lake.png --size 1000
 ## 绘画过程与像素画
 
 <p align="center">
-  <img src="assets/spring-lake.gif" width="42%" alt="《春日湖畔》绘画过程 GIF">
-  <img src="assets/pixel-mono.png" width="28%" alt="黑白像素画">
-  <img src="assets/pixel-moon.png" width="28%" alt="像素画，系红围巾的黑猫坐在月牙上">
+  <img src="assets/spring-lake.gif" width="39%" alt="《春日湖畔》绘画过程 GIF">
+  <img src="assets/pixel-mono.png" width="26%" alt="黑白像素画">
+  <img src="assets/pixel-moon.png" width="26%" alt="像素画，系红围巾的黑猫坐在月牙上">
 </p>
 
 ## 为什么用 PhotoMind？

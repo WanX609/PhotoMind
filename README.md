@@ -23,9 +23,9 @@ python -m impasto preview lake.photomind lake.png --size 1000
 ## Painting Process & Pixel Art
 
 <p align="center">
-  <img src="assets/spring-lake.gif" width="42%" alt="Spring by the Lake animated painting process">
-  <img src="assets/pixel-mono.png" width="28%" alt="Monochrome pixel art">
-  <img src="assets/pixel-moon.png" width="28%" alt="Pixel art of a black cat in a red scarf on a crescent moon">
+  <img src="assets/spring-lake.gif" width="39%" alt="Spring by the Lake animated painting process">
+  <img src="assets/pixel-mono.png" width="26%" alt="Monochrome pixel art">
+  <img src="assets/pixel-moon.png" width="26%" alt="Pixel art of a black cat in a red scarf on a crescent moon">
 </p>
 
 ## Why PhotoMind?
