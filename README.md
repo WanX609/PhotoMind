@@ -4,7 +4,7 @@ English · [简体中文](README_zh.md)
 
 **AI agents can paint in layers and change a single brushstroke without redrawing the whole picture.**
 
-[![Spring by the Lake takes shape, from open water to a boat, parasol and flowers](assets/spring-lake.gif)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.mp4)
+https://github.com/user-attachments/assets/c5b421a2-a140-48ce-8ade-069852901a9a
 
 *Spring by the Lake* · [30s film with music (MP4)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.mp4) · [Download the editable painting (20 layers)](https://github.com/WanX609/PhotoMind/releases/download/v0.17.0/spring-lake.photomind) · [Full-size PNG](experiments/finals/spring-lake/春日湖畔.png)
 
