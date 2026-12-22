@@ -20,6 +20,14 @@ python -m impasto preview lake.photomind lake.png --size 1000
 
 [Windows installer](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Setup.exe) · [Portable ZIP](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Portable.zip) · [macOS 15+ preview (unnotarized)](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4) · [Linux and other CLI builds](docs/MANUAL.en.md#command-line)
 
+## Painting Process & Pixel Art
+
+<p align="center">
+  <img src="assets/spring-lake.gif" width="42%" alt="Spring by the Lake animated painting process">
+  <img src="assets/pixel-mono.png" width="28%" alt="Monochrome pixel art">
+  <img src="assets/pixel-moon.png" width="28%" alt="Pixel art of a black cat in a red scarf on a crescent moon">
+</p>
+
 ## Why PhotoMind?
 
 - Give your agent [Python, CLI or MCP tools](docs/INTEGRATION.md) to paint directly, without clicking through menus.
