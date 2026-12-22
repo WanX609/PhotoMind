@@ -172,12 +172,13 @@
   await until(()=>clicks('official'),'portable channel option')
   clicks('official').click()
   await until(()=>$('#updatePane').innerText.includes('GitHub Releases')&&clicks('download'),'publisher feed')
-  for(const option of ['manual','download','notify']){
+  verify(document.documentElement.classList.contains('hasUpdate'),'missing update indicator')
+  for(const option of ['manual','notify','download']){
+   verify(fail,'unexpected download before opt-in')
    const select=$('#updateMode')
    select.value=option;select.dispatchEvent(new Event('change'))
    await until(()=>$('#updateMode:not(:disabled)')?.value===option,'mode '+option)
   }
-  clicks('download').click()
   await until(()=>$('#updatePane [role=alert]')&&clicks('check')&&clicks('download'),'retry after verification failure')
   clicks('check').click()
   await until(()=>checks===2&&clicks('download')&&!$('#updatePane [role=alert]'),'refresh failed release')

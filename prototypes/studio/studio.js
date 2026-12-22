@@ -222,9 +222,11 @@ function renderHead(){
  <button class="connection" data-act="${current.native?'handoff':'agents'}" title="${current.running?tr('查看创作进度'):current.native?tr('发起创作或交接工程'):tr('Agent 连接设置')}">${icon('link',16)}<span>${current.running?tr('创作中'):current.native?tr('交给 Agent'):tr('Agent 设置')}</span></button>
  ${desktop?`<button class="connection" data-act="plugins" title="${esc(keymap.title('plugins',tr('管理插件')))}" aria-label="${tr('插件')}">${icon('plugin',17)}<span>${tr('插件')}</span></button>`:''}
  <i class="line"></i>${btn('toggleTheme',dark?'sun':'moon',dark?tr('切换浅色'):tr('切换深色'),'square',18)}
+ ${desktop?`<button class="connection updateNotice" data-act="section:updates" hidden>${icon('refresh',16)}<span></span></button>`:''}
  ${btn('settings','gear',tr('设置'),'square',18)}
  ${current.layers?`<div class="line"></div><button data-act="play" class="watch" title="${esc(keymap.title('play',tr('回放绘画过程')))}" aria-label="${tr('回放')}">${icon('play',15)}<span>${tr('回放')}</span></button>${current.native?btn('save','save',keymap.title('save',tr('保存工程'))):''}<button data-act="export" class="primary export" title="${esc(keymap.title('export',tr('导出')))}" aria-label="${tr('导出')}">${icon('export',15)}<span>${tr('导出')}</span></button>`:''}`
  const strip=$('.tabs')
+ desktop?.updates.notice()
  desktop?.workspace.attach(strip)
  if($('#replay[open]'))lockReplayTools(true)
  strip.onwheel=e=>{

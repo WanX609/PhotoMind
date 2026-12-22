@@ -21,11 +21,13 @@
  .desktop #head .liveButton { position:relative }
  .desktop #head .liveButton b { position:absolute;top:-2px;right:-2px;min-width:13px;height:13px;font-size:9px;line-height:13px;padding:0 3px }
 }
-.hasUpdate :is(#head [data-act=settings],.prefLayout [data-act="section:updates"]) { position:relative }
-.hasUpdate :is(#head [data-act=settings],.prefLayout [data-act="section:updates"])::after {
- content:"";position:absolute;right:4px;top:4px;width:6px;height:6px;background:var(--accent);border-radius:50%
+.desktop #head .updateNotice[hidden] { display:none }
+.desktop #head .updateNotice { background:color-mix(in srgb,var(--accent) 12%,transparent) }
+.desktop #head .updateNotice svg { color:var(--accent) }
+.hasUpdate .prefLayout [data-act="section:updates"] { position:relative }
+.hasUpdate .prefLayout [data-act="section:updates"]::after {
+ content:"";position:absolute;right:14px;top:calc(50% - 3px);width:6px;height:6px;background:var(--accent);border-radius:50%
 }
-.hasUpdate .prefLayout [data-act="section:updates"]::after { top:calc(50% - 3px);right:14px }
 :is(#updatePane,#locationPane) { border-top:1px solid var(--line) }
 #updatePane .prefrow { gap:12px;padding-block:10px }
 #updatePane .prefrow>div:first-child { flex:1;min-width:150px;overflow-wrap:anywhere }

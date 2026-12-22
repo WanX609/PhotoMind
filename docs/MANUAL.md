@@ -19,7 +19,7 @@
 
 - **Windows x64**　[安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Setup.exe)按当前用户安装。[便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Portable.zip)完整解压到可写目录，运行最外层的 `PhotoMind.exe`，保留 `current` 与 `packages`。桌面包自带 .NET 和绘画用的 Python，需 Edge WebView2 Runtime。首次安装可能需要联网。
 - **校验**　在 [Windows 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.1) 查看程序校验表。安装程序未做 Authenticode 签名。Mac 应用与对应 Python 包的校验表见 [Mac 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4)。三幅原稿的校验表见 [0.17.0 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0)。PowerShell 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\dusk-bend.photomind`。Mac 用 `shasum -a 256 文件名`。校验不一致时不要运行，重新下载正确架构的包。
-- **更新**　在「设置 → 软件更新」选择更新提醒、自动下载或仅手动检查。保存草稿，结束观看、创作和导出，再点「重启更新」。[完整步骤](../desktop/README.md#安装和更新)
+- **更新**　默认自动检查，提醒后由你下载。在「设置 → 软件更新」可改为自动下载或仅手动检查。如果旧便携版仍指向本地发布文件夹，可选择「切换到 GitHub」（若提供）。保存草稿，结束观看、创作和导出，再点「重启更新」。[完整步骤](../desktop/README.md#安装和更新)
 - **网络中断**　0.20.1 起，联网检查和下载都可以取消。检查超过 45 秒或下载连续 60 秒没有新数据会提示重试。旧版首次升级仍由旧版负责下载，若一直没有进展，可从发行页下载安装程序或新的便携包。
 - **独立维护**　桌面升级不会替换外部 Agent 的虚拟环境。插件在各自的管理入口检查更新。移除前，先把工程、导出、个人工具和仍需恢复的副本备份到程序目录之外。安装版由 Windows 的「已安装的应用」卸载。便携版完全退出后移除其程序目录。
 

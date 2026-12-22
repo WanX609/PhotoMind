@@ -32,7 +32,10 @@ if ($Portable -and !(Test-Path -LiteralPath $folder)) {
     if (!(Test-Path -LiteralPath $feed -PathType Leaf)) { throw 'Build a release first' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $folder)
-    Set-Content -LiteralPath (Join-Path $folder 'PhotoMind.channel') -Value '../Releases' -Encoding ascii
+    # Only local builds without a publisher need a sibling feed.
+    if (!(Test-Path -LiteralPath (Join-Path $folder 'current\UpdateSource.txt') -PathType Leaf)) {
+        Set-Content -LiteralPath (Join-Path $folder 'PhotoMind.channel') -Value '../Releases' -Encoding ascii
+    }
 }
 if ($Portable -and !(Test-Path -LiteralPath (Join-Path $folder 'current\sq.version'))) {
     throw 'Portable directory is incomplete; no files have been replaced.'

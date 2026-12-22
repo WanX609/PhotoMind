@@ -10,7 +10,7 @@
 
 - **安装版**　运行 [PhotoMind.Studio-win-Setup.exe](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Setup.exe)，安装到当前账户，从开始菜单打开。安装程序会[检查 WebView2](https://docs.velopack.io/packaging/bootstrapping)，缺少时可能需要联网。安装版注册 `.photomind` 打开方式，保留已有文件关联。
 - **便携版**　完整解压 [PhotoMind.Studio-win-Portable.zip](https://github.com/WanX609/PhotoMind/releases/latest/download/PhotoMind.Studio-win-Portable.zip)，运行最外层的 `PhotoMind.exe`。保留整个目录，系统需有 Edge WebView2 Runtime。请勿覆盖运行中的程序。
-- **设置 → 软件更新**　公开发行版默认从 GitHub 检查稳定版本。可选「自动检查，提醒我下载」「自动下载，提醒我重启」或「仅手动检查」。保留旧版关闭自动检查的选择。检查在启动后和长时间运行时进行。新版本可用时齿轮上有圆点。下载可取消，失败可重新检查。只有主动选择「重启更新」才会替换程序。请先保存修改和工程约定、处理未发送的指令、退出观看并等待创作和导出结束。
+- **设置 → 软件更新**　公开发行版默认从 GitHub 检查稳定版本。可选「自动检查，提醒我下载」「自动下载，提醒我重启」或「仅手动检查」。保留旧版关闭自动检查的选择。检查在启动后和长时间运行时进行。发现新版时，点击顶栏的更新入口即可查看版本。0.20.1 及更早版本在设置齿轮上显示圆点。下载可取消，失败可重新检查。只有主动选择「重启更新」才会替换程序。请先保存修改和工程约定、处理未发送的指令、退出观看并等待创作和导出结束。
 - **从旧版更新**　已经连接发布文件夹的便携版可直接检查该目录，升级后可在设置中切换到 GitHub。旧包若没有可用更新源，可以把同一发行版的 `releases.win.json` 和 `PhotoMind.Studio-版本-full.nupkg` 放进同一目录，在旧版设置中选择该目录后更新。也可以用新版安装程序或将新版便携包单独解压。自定义文件夹会保留，切回公开更新源需选择「恢复默认」或「切换到 GitHub」。
 - **网络中断**　从 Windows 0.20.1 开始，可在检查版本时点「取消」，也可在传输中点「取消下载」。联网检查共用 45 秒，包括 GitHub 版本列表和各版清单。下载连续 60 秒没收到新数据才按停滞处理，进度条暂时不动也能继续。网络恢复后可重试。旧版升级到 0.20.1 时仍由旧版负责下载。
 - **核对下载**　当前安装程序未做 Windows 代码签名。请通过本仓库的发布页下载，可用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 对照同一发布页中的 `SHA256SUMS.txt`。
@@ -230,7 +230,7 @@ dotnet tool install vpk --version 1.2.161 --tool-path .tools\vpk --configfile de
 
 插件不随主程序打包。运行 `python desktop/build.py --plugins-only` 会校验已签名的插件样本并复制到 `dist\Releases\plugins`。可用 `--plugin-package` 指定一个独立仓库的已签名包。只更新插件不需要重建主程序。详见[独立发布步骤](../plugins/API.md#版本和发布)。
 
-`dist\Releases` 保存安装程序、便携包、完整更新包和索引。保留上版更新包，后续可生成差分。有可用的旧包时会优先尝试差分更新，首次更新或无法复用旧包时可能需要下载完整版本。运行 `.\desktop\shortcut.ps1 -Portable` 可首次解压到相邻的 `dist\PhotoMind-Portable` 并建立桌面入口，由它跟踪本地发布文件夹。再次运行只更新快捷方式。已在使用的便携版从应用内升级。
+`dist\Releases` 保存安装程序、便携包、完整更新包和索引。保留上版更新包，后续可生成差分。有可用的旧包时会优先尝试差分更新，首次更新或无法复用旧包时可能需要下载完整版本。运行 `.\desktop\shortcut.ps1 -Portable` 可首次解压到相邻的 `dist\PhotoMind-Portable` 并建立桌面入口，优先采用包内发布源，仅无发布源的本地构建跟踪相邻的发布文件夹。再次运行只更新快捷方式。已在使用的便携版从应用内升级。
 
 上面的命令为官方仓库构建。发布同名版本标签，附上安装程序、便携包、完整更新包、可用差分、索引和 SHA-256 校验清单。构建本身不会上传。官方版通过 [Velopack 的 GitHub 更新源](https://docs.velopack.io/integrating/update-sources)获取已公开的稳定发行版，不需要用户令牌。主程序与插件独立更新。
 

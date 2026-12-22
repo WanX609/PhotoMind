@@ -2,7 +2,17 @@
 
 // One session, even when the settings page closes during a download.
 function createUpdateUI(send){
- let state,action='',error='',percent=null,started=false,timer=0,cancelling=false
+ let state,action='',error='',percent=null,started=false,timer=0,cancelling=false,retries=0
+ function notice(){
+  const button=$('#head .updateNotice')
+  if(!button)return
+  button.hidden=!state?.latest
+  if(button.hidden)return
+  const label=state.prepared?tr('版本 {0} 已就绪',state.latest):tr('软件更新')+' · '+state.latest
+  button.title=label
+  button.setAttribute('aria-label',label)
+  button.querySelector('span').textContent=label
+ }
  const progress=value=>{
   if(!['download','startup','scheduled'].includes(action))return
   const first=percent===null
@@ -11,6 +21,7 @@ function createUpdateUI(send){
   else if(!cancelling&&$('#updateProgress'))$('#updateProgress').textContent=tr('正在下载 ·')+' '+percent+'%'
  }
  function render(){
+  notice()
   document.documentElement.classList.toggle('hasUpdate',!!state?.latest)
   const pane=$('#updatePane')
   if(!pane)return
@@ -50,13 +61,18 @@ function createUpdateUI(send){
   }
   if($('#updateMode'))$('#updateMode').onchange=e=>run('mode',{mode:e.target.value})
  }
- function schedule(){
+ function schedule(retry){
   clearTimeout(timer)
-  if(state?.installed&&state.source&&state.automatic&&!state.latest)
-   timer=setTimeout(()=>{if(!action)run('scheduled')},12*60*60*1000)
+  if(!retry)retries=0
+  if(!state?.installed||!state.source||!state.automatic||state.latest)return
+  // Only retry a failed feed check. Never loop on a cancelled or failed package.
+  const delay=retry&&retries<2?[5,30][retries++]:12*60
+  timer=setTimeout(()=>run('scheduled'),delay*60000)
  }
  async function run(cmd,args={}){
   if(action)return
+  clearTimeout(timer)
+  let followUp
   action=cmd;error='';percent=null;render()
   try{
    if(!state&&cmd==='startup'){
@@ -64,13 +80,26 @@ function createUpdateUI(send){
     render()
    }
    const doc=cmd==='restart'?tabs.find(t=>t.id===current.returnTo):null
+   const previous=state
    state=await send('updates',doc,{action:cmd,...args})
+   // Changing policy used to leave a previously discovered offer idle indefinitely.
+   const changed=cmd==='mode'&&state.mode!==previous?.mode||
+    ['official','folder','reset'].includes(cmd)&&state.source!==previous?.source
+   if(changed&&state.automatic&&state.source&&!state.prepared){
+    if(state.latest&&state.mode==='download')followUp='download'
+    else if(!state.latest&&!state.checkedFeed)followUp='scheduled'
+   }
   }catch(e){
    error=e.message
    // A disconnected feed must leave the location and retry controls available.
    state=await send('updates',null,{action:'status'}).catch(()=>state)
   }
-  finally{action='';percent=null;cancelling=false;render();schedule()}
+  finally{
+   const retry=error&&!cancelling&&percent===null&&['startup','scheduled','check'].includes(cmd)
+   action='';percent=null;cancelling=false
+   if(!followUp){render();schedule(retry)}
+  }
+  if(followUp)await run(followUp)
  }
  function open(){
   if(!started&&!action)start()
@@ -86,5 +115,5 @@ function createUpdateUI(send){
    dirty(p)||p.live||p.replaying||p.openingView||p.running||p.writer||p.checking||p.preparing||p.cmd?.trim()||
    (isSession(p)&&p.draft?.trim())||(p.kind==='settings'&&p.guide!==read('guide',baseGuide)))
  }
- return {open,start,progress,canRestart}
+ return {open,start,progress,canRestart,notice}
 }
