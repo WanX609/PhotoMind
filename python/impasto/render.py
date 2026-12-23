@@ -135,6 +135,49 @@ class _Composite(NamedTuple):
     release_pending: bool = False
 
 
+class _LayerCache(OrderedDict):
+    """LRU of immutable surfaces. Stored layers still cost their expanded tiles."""
+
+    tiles = 0
+
+    def __setitem__(self, key, entry):
+        old = self.get(key)
+        charge = entry[1].tile_count() - (old[1].tile_count() if old else 0)
+        super().__setitem__(key, entry)
+        self.tiles += charge
+
+    def __delitem__(self, key):
+        entry = self[key]
+        super().__delitem__(key)
+        self.tiles -= entry[1].tile_count()
+
+    def pop(self, key, *default):
+        present = key in self
+        entry = super().pop(key, *default)
+        if present:
+            self.tiles -= entry[1].tile_count()
+        return entry
+
+    def popitem(self, last=True):
+        key, entry = super().popitem(last)
+        self.tiles -= entry[1].tile_count()
+        return key, entry
+
+    def clear(self):
+        super().clear()
+        self.tiles = 0
+
+    def copy(self):
+        # Trial forks share read-only tiles, never the accounting or LRU order.
+        other = type(self)()
+        for key, entry in self.items():
+            OrderedDict.__setitem__(other, key, entry)
+        other.tiles = self.tiles
+        return other
+
+    __copy__ = copy
+
+
 class Renderer:
     def __init__(self, width, height, tile, parallel=True, cache_mb=512):
         self.size = (width, height, tile)
@@ -148,7 +191,7 @@ class Renderer:
         self._slots = ((width + tile - 1) // tile) * ((height + tile - 1) // tile)
         self._index_bytes = self._slots * calcsize("P")
         self._tile_bytes = tile**2 * 16 + 5 * calcsize("P")  # pixels + Vec and Arc
-        self.cache = OrderedDict()
+        self.cache = _LayerCache()
         self.composite = None
         self.full = (0, 0, width, height)
         self.stats = {}
@@ -259,7 +302,7 @@ class Renderer:
 
     @property
     def cached_bytes(self):
-        cost = sum(self._surface_bytes(s) for _, s in self.cache.values())
+        cost = len(self.cache) * self._index_bytes + self.cache.tiles * self._tile_bytes
         if self.composite is not None:
             cost += self._surface_bytes(self.composite.image)
         return cost
@@ -924,6 +967,8 @@ class Renderer:
         return surface.window_tiles(window)
 
     def _retain(self, key, signature, surface):
+        if not self.budget and not self.cache:
+            return
         self.cache[key] = (signature, surface)
         self._trim()
 
@@ -1081,7 +1126,7 @@ class Renderer:
         # A partial surface must never be promoted to a layer. Keep at most
         # one expensive wet crop per layer, inside the existing LRU budget.
         slot = (node.id, "window")
-        prior = self.cache.pop(slot, None)
+        prior = self.cache.pop(slot) if slot in self.cache else None
         if window is not None and node.id not in self.cache:
             if prior:
                 (box, previous), pixels = prior
@@ -1118,8 +1163,16 @@ class Renderer:
                 elif prior:
                     self.cache[slot] = prior
                 return wet if region == window else wet.window_tiles(window)
-        s = self._redraw(self.cache.pop(node.id, None), blocks)
-        self._retain(node.id, blocks, s)
+        if old is not None and old[0] == blocks:
+            self.stats["cache_hits"] += 1
+            self.cache.move_to_end(node.id)
+            self._trim()
+            s = old[1]
+        else:
+            if old is not None:
+                del self.cache[node.id]
+            s = self._redraw(old, blocks)
+            self._retain(node.id, blocks, s)
         return s.window_tiles(window) if window is not None else s
 
     def draw(
@@ -1369,8 +1422,7 @@ class StackRenderer(Renderer):
             if cost <= self.limit:
                 self.lower, self.backdrop = lower, base
                 self.budget -= cost
-                while self.cache and self.cached_bytes > self.budget:
-                    self.cache.popitem(last=False)
+                self._trim()
         else:
             base = self.backdrop
         if not top.visible:

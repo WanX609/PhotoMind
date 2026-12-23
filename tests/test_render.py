@@ -1,6 +1,52 @@
 import numpy as np
 import pytest
 from impasto import PRESETS, Brush, Canvas
+from impasto.render import Renderer
+
+
+def test_layer_budget_matches_full_recount_through_trials_and_evictions():
+    c = Canvas(512, 432, tile_size=64, parallel=False)
+    with c.edit("sparse and dense layers"):
+        c.fill("navy")
+        c.layer("glaze")
+        c.fill("#cc330044")
+        c.layer("dot")
+        c.stroke([(30, 30)], "gold", 4)
+
+    def recount(renderer):
+        cost = sum(renderer._surface_bytes(s) for _, s in renderer.cache.values())
+        if renderer.composite:
+            cost += renderer._surface_bytes(renderer.composite.image)
+        assert renderer.cached_bytes == cost <= renderer.budget
+        return cost
+
+    r = c._renderer
+    source = c.read(linear=True)
+    cost = recount(r)
+    r.store_tiles()
+    assert recount(r) == cost
+    keys = list(r.cache)
+    fork = Renderer(*r.size, parallel=False)
+    fork.reuse(r, c._state, c._state)
+    assert recount(fork) == cost
+    # Playback and background editors can replace an entry directly.
+    fork.cache[keys[0]] = fork.cache[keys[-1]]
+    assert recount(fork) < cost
+    fork.cache.move_to_end(keys[0])
+    fork.cache.pop(keys[1])
+    fork.cache.pop(keys[1], None)
+    del fork.cache[keys[0]]
+    fork.cache[(keys[0], "window")] = r.cache[keys[1]]
+    recount(fork)
+    fork.composite = None
+    fork.budget = fork._surface_bytes(fork.cache[keys[-1]][1])
+    fork.cache.move_to_end(keys[-1])
+    fork._trim()
+    assert list(fork.cache) == [keys[-1]] and recount(fork) == fork.budget
+    fork.clear()
+    assert recount(fork) == 0
+    assert list(r.cache) == keys and recount(r) == cost
+    np.testing.assert_array_equal(c.read(linear=True), source)
 
 
 def test_cold_layer_warmup_obeys_cache_budget_and_preserves_order(monkeypatch):
