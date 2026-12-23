@@ -1,4 +1,8 @@
-"""Repeat a saved lighting switch after independent painting. Run once per fresh process."""
+"""Repeat a saved lighting switch after independent painting.
+
+Run each comparison in a fresh process. Use --cycles 5 to also measure
+what remains between documents in one long-lived headless client.
+"""
 
 from __future__ import annotations
 
@@ -27,6 +31,8 @@ def memory():
     result = {"working_mib": round(info.rss / MIB, 1)}
     if hasattr(info, "peak_wset"):
         result["peak_working_mib"] = round(info.peak_wset / MIB, 1)
+    if hasattr(info, "private"):
+        result["private_mib"] = round(info.private / MIB, 1)
     return result
 
 
@@ -34,7 +40,7 @@ def checksum(c):
     return hashlib.sha256(c.read()).hexdigest()
 
 
-def run(folder, marks, steps, switch_every):
+def run(folder, marks, steps, switch_every, *, tile_size=128):
     work = folder / "work.impasto"
     trials = folder / "choices.impasto"
     result = {
@@ -45,6 +51,7 @@ def run(folder, marks, steps, switch_every):
         "steps": steps,
         "switch_every": switch_every,
         "canvas": [2048, 1536],
+        "tile_size": tile_size,
     }
     samples = {}
 
@@ -55,7 +62,7 @@ def run(folder, marks, steps, switch_every):
         return value
 
     def setup():
-        c = Canvas(*result["canvas"])
+        c = Canvas(*result["canvas"], tile_size=tile_size)
         rng = np.random.default_rng(731)
         starts = rng.uniform((20, 20), (2028, 1516), (marks, 2))
         ends = starts + rng.uniform(-15, 15, (marks, 2))
@@ -150,6 +157,8 @@ def main():
     parser.add_argument("--marks", type=int, default=100_000)
     parser.add_argument("--steps", type=int, default=48)
     parser.add_argument("--switch-every", type=int, default=8)
+    parser.add_argument("--cycles", type=int, default=1)
+    parser.add_argument("--tile-size", type=int, choices=[2**i for i in range(4, 11)], default=128)
     parser.add_argument("--output", type=Path, default=HOME / "cost.json")
     args = parser.parse_args()
     if (
@@ -159,12 +168,27 @@ def main():
         or args.steps % args.switch_every
     ):
         parser.error("use positive marks, switch-every >=2 and a positive multiple of it as steps")
-    HOME.mkdir(exist_ok=True, parents=True)
-    with tempfile.TemporaryDirectory(dir=HOME) as tmp:
-        result = run(Path(tmp), args.marks, args.steps, args.switch_every)
+    if args.cycles < 1:
+        parser.error("cycles must be positive")
     args.output.parent.mkdir(exist_ok=True, parents=True)
-    args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    print({k: v for k, v in result.items() if k != "samples_ms"})
+    runs = []
+    for _ in range(args.cycles):
+        with tempfile.TemporaryDirectory(dir=args.output.parent.resolve()) as tmp:
+            result = run(
+                Path(tmp), args.marks, args.steps, args.switch_every, tile_size=args.tile_size
+            )
+        gc.collect()
+        result["post_cycle"] = memory()
+        if runs:
+            for key in ("rgba_sha256", "history", "preserved_edits", "undo_redo_checked"):
+                assert result[key] == runs[0][key], key
+        print({k: v for k, v in result.items() if k != "samples_ms"}, flush=True)
+        if args.cycles > 1:
+            # Avoid retaining the full timing trace in the process under test.
+            result.pop("samples_ms")
+        runs.append(result)
+    payload = runs[0] if args.cycles == 1 else {"cycles": runs}
+    args.output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
