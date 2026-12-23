@@ -74,7 +74,10 @@ export function createViewWorker(pack,ready,render,failed){
   if(serial)remaining=1500
   runClock()
   sentAt=performance.now()
-  worker.postMessage({serial:++serial,state:{...pending,locale:uiLanguage.locale}})
+  // Structured cloning can fail synchronously before a Worker sees the frame.
+  // Retire only this view so the caller can keep updating its neighbours.
+  try{worker.postMessage({serial:++serial,state:{...pending,locale:uiLanguage.locale}})}
+  catch{fail(tr('消息无效'))}
  }
  function update(state){
   if(closed)return

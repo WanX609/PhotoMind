@@ -189,3 +189,52 @@ test('a view with no input waits after activation without expiring',async()=>{
  assert.equal(h.renders.length,1)
  view.dispose()
 })
+
+test('a failed send retires one view without dropping the same frame for its neighbour',async()=>{
+ const h=harness(),other={...pack,id:'test.neighbour'}
+ const views=h.context.visibleViews(p=>h.context.createViewWorker(p,()=>{},
+  (_model,grant)=>h.renders.push(grant),reason=>h.failures.push(reason)))
+ views.sync([pack,other])
+ h.reply(h.messages[0],'first')
+ h.reply(h.messages[1],'second')
+ await flush()
+ views.update({version:1})
+ for(const worker of h.workers)worker.respond()
+ h.tick(100)
+ h.workers[0].postMessage=()=>{throw new DOMException('port unavailable','DataCloneError')}
+ views.update({version:2})
+ assert.equal(h.workers[1].message.state.version,2)
+ h.workers[1].respond()
+ assert.deepEqual(h.renders,['first','second','second'])
+ assert.deepEqual(h.failures,['消息无效'])
+ assert.equal(h.stats().running,0)
+ assert.equal(h.workers[0].closed,true)
+ assert.equal(h.messages[2].body.grant,'first')
+ h.reply(h.messages[2])
+ views.dispose()
+ assert.equal(h.messages[3].body.grant,'second')
+ h.reply(h.messages[3])
+ assert.equal(h.waiting.size+h.listeners.size+h.timers.size,0)
+})
+
+test('no free worker slot releases the grant and permits a clean restart',async()=>{
+ const h=harness(),available=h.context.Worker
+ h.context.Worker=class{constructor(){throw new DOMException('capacity','QuotaExceededError')}}
+ const first=h.mount()
+ h.reply(h.messages[0],'blocked')
+ await flush()
+ first.dispose()
+ assert.equal(h.stats().errors,1)
+ assert.equal(h.stats().running,0)
+ assert.equal(h.messages[1].body.grant,'blocked')
+ assert.equal(h.waiting.size+h.listeners.size+h.timers.size,0)
+ h.context.Worker=available
+ const retry=h.mount()
+ h.reply(h.messages[2],'retry')
+ await flush()
+ h.workers[0].respond()
+ assert.deepEqual(h.renders,['retry'])
+ retry.dispose()
+ assert.equal(h.messages[3].body.grant,'retry')
+ assert.equal(h.waiting.size+h.listeners.size+h.timers.size,0)
+})

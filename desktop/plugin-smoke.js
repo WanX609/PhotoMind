@@ -889,6 +889,15 @@
    await wait(()=>selected().count===2&&!art.pending,'undo plugin pen as one stroke')
    await wait(()=>chip(audit)==='320x240 #'+(initial+1),'editor undo')
    const printNode=$('footer [data-view="example.print-size"]')
+   // The browser rejects functions during structured cloning. Trigger a real
+   // synchronous send failure after activation, outside the start promise.
+   const rejectedFrames=[]
+   const invalid=createViewWorker(auditPack,()=>{},()=>report.errors.push('invalid frame accepted'),m=>rejectedFrames.push(m))
+   await wait(()=>workers.size===3,'clone test worker')
+   invalid.update({document:()=>{}})
+   assert(rejectedFrames.length===1&&workers.size===2&&chip(print),'clone failure affected other views')
+   invalid.dispose()
+   report.steps.push('worker send isolation')
    await change('remove',audit)
    await wait(()=>!chip(audit)&&chip(print)&&workers.size===1,'editor remove')
    assert(printNode.isConnected,'unrelated editor view restarted')
