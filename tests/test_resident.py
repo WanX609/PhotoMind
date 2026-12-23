@@ -284,6 +284,7 @@ def test_warm_scan_verifies_bytes_without_one_query_per_brush(tmp_path, monkeypa
     monkeypatch.setattr(storage, "_packed", read)
     second = ws.open(path.name)
     assert not calls
+    assert all(ws._cache.objects[tag] is entry for tag, entry in stored.items())
     assert first.image().tobytes() == second.image().tobytes()
 
     # A different valid encoding must pass the original digest check once.
@@ -498,7 +499,7 @@ def test_resident_idle_releases_only_covered_layers_and_keeps_the_real_trial_bas
     trial.render_stats(reset=True)
     result = ws.apply(path.name, doc.version, {"accept": meta["trial"]}, feedback="preview")
     assert result["image"].tobytes() == Image.open(io.BytesIO(png)).tobytes() != before
-    assert trial.render_stats()["operations"] == 1
+    assert trial.render_stats()["operations"] == 0
     assert result["image"].tobytes() == Canvas.open(path).image().tobytes()
 
     # A background change must invalidate the prefix, even after an adopted
@@ -517,3 +518,95 @@ def test_resident_idle_releases_only_covered_layers_and_keeps_the_real_trial_bas
     np.testing.assert_array_equal(latest.read(linear=True), approved)
     latest.redo()
     np.testing.assert_array_equal(latest.read(linear=True), changed)
+
+
+def test_stored_prefix_is_lossless_across_crop_trial_and_accept(tmp_path):
+    from impasto._native import StoredSurface
+
+    path = tmp_path / "idle.photomind"
+    doc = Canvas(769, 683, tile_size=128)
+    with doc.edit():
+        doc.gradient((50, 33), (731, 621), "#883218", "#245695")
+        doc.layer("wash")
+        # The lower layers together fill the two-layer budget, so one is
+        # evicted and the composite prefix is the reusable source of truth.
+        doc.fill("#30527644")
+        doc.stroke([(131, 32), (456, 272)], "#486124", 64, opacity=0.52, brush="loaded_oil")
+        top = doc.layer("foreground")
+        doc.stroke([(233, 285), (412, 232)], "#eea151", 33, brush="wet_oil")
+    doc.save(path)
+    expected = doc.read(linear=True).tobytes()
+    point = doc.sample(252, 271)
+    crop = (231, 249, 304, 278)
+    region = doc.read(crop, linear=True).tobytes()
+    ws = Workspace(tmp_path, resident=True)
+    opened = ws.open(path.name)
+    r = opened._renderer
+    r.budget = 2 * (r._slots * r._tile_bytes + r._index_bytes)
+    assert opened.read(linear=True).tobytes() == expected
+    ws.release_covered()
+    backing = r.composite.image
+    assert isinstance(backing, StoredSurface)
+    assert backing.restore(crop).tile_count() == 4
+    assert backing.restore().tile_count() == backing.tile_count() == r._slots
+    assert list(r.cache) == [top] and isinstance(r.cache[top][1], StoredSurface)
+    assert r.cached_bytes <= r.budget
+
+    current = ws.open(path.name)
+    assert current.read(crop, linear=True).tobytes() == region
+    assert current.sample(252, 271) == point
+    assert current.read(linear=True).tobytes() == expected
+    assert current._renderer.composite.image is backing
+    assert current.render_stats()["operations"] == 0
+    ws.release_covered()
+
+    for i in range(3):
+        action = {
+            "op": "stroke",
+            "layer": top,
+            "path": [[264, 253], [312, 330]],
+            "size": 31,
+            "brush": "wet_oil",
+            "color": "coral",
+            "seed": i,
+        }
+        metadata, trial = ws.preview_edit(path.name, doc.version, {"try": [action]}, size=384)
+        assert not ws._proposal.doc.render_stats()["cached_bytes"]
+        ws.release_covered()
+        assert ws._cache._renderer.composite.image is backing
+    assert Canvas.open(path).read(linear=True).tobytes() == expected
+    result = ws.apply(path.name, doc.version, {"accept": metadata["trial"]}, feedback="preview")
+    assert result["image"].tobytes() == Image.open(io.BytesIO(trial)).tobytes()
+    saved = Canvas.open(path)
+    assert saved.image(max_side=384).tobytes() == result["image"].tobytes()
+    saved.undo()
+    assert saved.read(linear=True).tobytes() == expected
+
+
+def test_idle_storage_is_opt_in_and_follows_layer_edits(tmp_path):
+    from impasto._native import StoredSurface, Surface
+
+    path = tmp_path / "layer.photomind"
+    doc = Canvas(801, 673)
+    doc.fill("navy")
+    key = doc.stroke([(31, 90), (589, 130)], "orange", 14, brush="wet_oil")
+    doc.save(path)
+    original = doc.read(linear=True)
+    assert isinstance(doc._renderer.cache[doc.active][1], Surface)
+    ws = Workspace(tmp_path, resident=True)
+    loaded = ws.open(path.name)
+    loaded.read()
+    cache = loaded._renderer
+    charged = cache.cached_bytes
+    ws.release_covered()
+    assert isinstance(cache.cache[loaded.active][1], StoredSurface)
+    assert cache.cached_bytes == charged
+    np.testing.assert_array_equal(
+        loaded.read((6, 90, 38, 132), linear=True), original[90:132, 6:38]
+    )
+    assert isinstance(cache.cache[loaded.active][1], StoredSurface)
+    loaded.update([key], color="green")
+    changed = loaded.read(linear=True)
+    assert not np.array_equal(changed, original)
+    loaded.clear_cache()
+    np.testing.assert_array_equal(loaded.read(linear=True), changed)

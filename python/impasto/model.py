@@ -15,7 +15,7 @@ import numpy as np
 from PIL import ImageColor
 
 from ._native import intersections
-from .brush import Brush
+from .brush import Brush, _Variant
 
 # One little-endian run per submitted call: number of marks and UTC microseconds.
 # A vectorized stroke array is one simultaneous submission, never invented intervals.
@@ -94,12 +94,20 @@ class Op:
     bbox: Rect
     args: tuple = ()
     data: bytes = b""
-    brush: Brush | None = None
+    paint: Brush | _Variant | None = None
     lock: bool = False
     selection: bytes | None = None
     # After a border change, samples/masks stay on the paper they were drawn on.
     # This is its (x, y, width, height) in the current canvas. bbox stays searchable.
     frame: Rect | None = None
+
+    @property
+    def brush(self):
+        return self.paint.expand() if isinstance(self.paint, _Variant) else self.paint
+
+    @property
+    def recipe(self):
+        return self.paint.base if isinstance(self.paint, _Variant) else self.paint
 
     def canvas_args(self):
         if not self.frame or self.kind in ("stroke", "filter"):
@@ -119,7 +127,7 @@ class Op:
 
     @property
     def reads_neighbors(self):
-        return self.kind == "filter" or bool(self.brush and self.brush.wet)
+        return self.kind == "filter" or bool(self.paint and self.recipe.wet)
 
     def coordinates(self):
         """Read geometry without expanding brush settings or copying raster data."""

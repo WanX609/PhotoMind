@@ -143,7 +143,7 @@ def find_marks(
                             x, y = op.canvas_args()[0]
                             if not box[0] <= x < box[2] or not box[1] <= y < box[3]:
                                 continue
-                        tip = op.brush
+                        tip = op.recipe
                         mark_shape = tip.shape if tip else op.kind
                         if shape and mark_shape != shape:
                             continue
@@ -169,7 +169,7 @@ def find_marks(
                             h = _hue(r, g, b)
                             if h is None or abs((h - angle + 180) % 360 - 180) > tolerance:
                                 continue
-                        alpha = a / 255 * (tip.opacity if tip else 1)
+                        alpha = a / 255 * (op.paint.opacity if tip else 1)
                         if opacity and not opacity[0] <= alpha <= opacity[1]:
                             continue
                         yield (

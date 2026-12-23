@@ -15,12 +15,13 @@ import zlib
 from collections import OrderedDict
 from contextlib import closing, contextmanager
 from dataclasses import fields
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from typing import NamedTuple
 
 from ._native import ENGINE_VERSION, Surface
-from .brush import LAYER_MODES, Brush, _BrushReader
+from .brush import LAYER_MODES, _BrushReader, _Variant
 from .document import ConflictError, Document, check_ppi
 from .model import (
     HEADER,
@@ -42,6 +43,8 @@ FORMAT = 1
 COMPACT_FORMAT = 2
 LAYER_ATTRS = tuple(f.name for f in fields(Layer) if f.name not in ("mask", "blocks"))
 MAX_BYTES = 540_000_000
+_SMALL_RECORDS = """SELECT kind, digest, CASE WHEN kind IN ('brush', 'page')
+                    AND length(data) <= ? THEN data END FROM objects NOT INDEXED LIMIT ?"""
 
 
 def _json(data):
@@ -130,16 +133,18 @@ class _Writer:
         return self.ref("asset", value, bytes)
 
     def brush(self, value):
-        if self.recipes is None or value is None or value.opacity in (0.0, 1.0):
-            return self.ref("brush", value, Brush._pack_project)
+        if value is None:
+            return None
+        if self.recipes is None or value.opacity in (0.0, 1.0):
+            return self.ref("brush", value, type(value)._pack_project)
         # A compact page references one complete recipe plus the exact scalar.
         # Brush alpha and 8-bit colour alpha must remain independently editable.
         idx = "brush", id(value)
         if idx not in self.identities:
-            key = value._recipe_key()
+            brush = value.base if isinstance(value, _Variant) else value
+            key = brush._recipe_key()
             if key not in self.recipes:
-                base = value.with_settings(opacity=1.0)
-                self.recipes[key] = self.put("brush", base._pack_project())
+                self.recipes[key] = self.put("brush", brush._pack_project(1.0))
             self.identities[idx] = [self.recipes[key], value.opacity]
         return self.identities[idx]
 
@@ -166,7 +171,7 @@ class _Writer:
         raw = bytearray()
         entries = []
         for op in page.ops:
-            brush = self.brush(op.brush)
+            brush = self.brush(op.paint)
             asset = self.asset(op.data) if op.kind == "raster" else None
             kind = op.kind
             if kind == "raster":
@@ -246,6 +251,7 @@ class ReadCache:
     def release_covered(self):
         if self._renderer is not None:
             self._renderer.release_covered()
+            self._renderer.store_tiles()
 
     def preserve_base(self, doc):
         """A proposal can clear or replace its renderer without evicting the saved base."""
@@ -293,6 +299,9 @@ class _Reader:
         self.extents = set()
         self.frames = {}
         self.brush = _BrushReader()
+        # Bounding boxes repeatedly name the same pixel coordinates. Share
+        # these integers only during this read, even on oversized canvases.
+        self.decode_page = json.JSONDecoder(parse_int=lru_cache(maxsize=8192)(int)).decode
         self.variants = OrderedDict() if compact else None
         self.cache = {}
         self.check = resident.check if resident else None
@@ -310,6 +319,32 @@ class _Reader:
                 for page in block.pages
                 if page.digest and page.resources is not None
             }
+        self.ahead = None if self.prior else {}
+        self.stream = None
+
+    def _record(self, kind, key):
+        """Cold readers consume short records near their insertion order.
+
+        The writer appends each new brush before its page. Buffer one small
+        group in this transaction, using indexed reads for gaps, large
+        assets and repacked files with a different physical order.
+        """
+        if self.ahead is not None:
+            idx = kind, key
+            packed = self.ahead.pop(idx, None)
+            if packed is None and len(self.ahead) < PAGE_SIZE:
+                if self.stream is None:
+                    self.stream = self.db.execute(_SMALL_RECORDS, (8192, -1))
+                rows = self.stream.fetchmany(PAGE_SIZE)
+                for t, k, data in rows:
+                    if data is not None:
+                        self.ahead[t, k] = data
+                packed = self.ahead.pop(idx, None)
+                if not rows and not self.ahead:
+                    self.ahead = None
+            if packed is not None:
+                return packed
+        return _packed(self.db, key, kind)
 
     def _scan_prior(self):
         """Verify many small records sequentially in this read transaction.
@@ -323,9 +358,8 @@ class _Reader:
         remaining = self.remaining
         # Bound the walk even if another writer replaced a small project
         # with a much larger one. Do not transfer raster assets to Python.
-        sql = """SELECT kind, digest, CASE WHEN kind IN ('brush', 'page')
-                 AND length(data) <= 65536 THEN data END FROM objects NOT INDEXED LIMIT ?"""
-        for i, (kind, key, data) in enumerate(self.db.execute(sql, (2 * len(self.prior),))):
+        rows = self.db.execute(_SMALL_RECORDS, (65536, 2 * len(self.prior)))
+        for i, (kind, key, data) in enumerate(rows):
             if self.check and i % PAGE_SIZE == 0:
                 self.check()
             if data is None:
@@ -339,18 +373,36 @@ class _Reader:
         return matches
 
     def get(self, kind, key, decode):
-        idx = kind, key
         # A mask must validate against each revision's own extent. Keep the
         # underlying byte assets shared when identical blocks span sizes.
-        cache_key = idx if kind in ("asset", "brush") else (kind, key, self.size)
+        cache_key = kind, key, self.size
         if cache_key not in self.cache:
-            if self.check and kind == "page":
-                self.check()
-            if kind == "page" or (self.verified is not None and kind in ("brush", "asset")):
-                self.cache[cache_key] = self._verified(idx, decode)
+            if kind == "page":
+                if self.check:
+                    self.check()
+                self.cache[cache_key] = self._verified((kind, key), decode)
             else:
                 self.cache[cache_key] = decode(_read_blob(self.db, key, kind))
         return self.cache[cache_key]
+
+    def _resource(self, idx):
+        # Already verified assets and brushes are independent of canvas size.
+        # The promotion table doubles as their read cache on resident opens.
+        if self.verified is not None:
+            entry = self.verified.get(idx)
+            if entry is not None:
+                return entry[1]
+            value = self._verified(idx, self.brush if idx[0] == "brush" else bytes)
+            if self.verified is None:
+                self.cache[idx] = value
+            return value
+        if idx not in self.cache:
+            kind, key = idx
+            if kind == "brush":
+                self.cache[idx] = self.brush(_unpack(self._record(kind, key), key, kind))
+            else:
+                self.cache[idx] = _read_blob(self.db, key, kind)
+        return self.cache[idx]
 
     def _verified(self, idx, decode):
         kind, key = idx
@@ -365,6 +417,7 @@ class _Reader:
                 if current != fingerprint:
                     _unpack(data, key, kind)
                     fingerprint = current
+                    entry = None
             if kind == "page":
                 self._dependencies(value)
                 if any(t == "asset" for t, _ in value.resources) and any(
@@ -375,7 +428,7 @@ class _Reader:
                 ):
                     raise ValueError("invalid selection size")
         else:
-            data = _packed(self.db, key, kind)
+            data = self._record(kind, key) if kind != "asset" else _packed(self.db, key, kind)
             fingerprint = _packed_hash(key, data)
             raw = _unpack(data, key, kind)
             value = decode(raw)
@@ -386,30 +439,34 @@ class _Reader:
                 if self.variants is not None:
                     # Variants are attached to their pages, outside the brush table.
                     cost += 384 * len(
-                        {id(op.brush) for op in value.ops if op.brush and 0 < op.brush.opacity < 1}
+                        {id(op.paint) for op in value.ops if isinstance(op.paint, _Variant)}
                     )
         if kind == "page":
             value.packed_hash = fingerprint
         if self.verified is not None:
             self.remaining -= cost
             if self.remaining < 0:
+                # Finish this read without retaining the graph between calls.
+                self.cache.update(
+                    (tag, old[1]) for tag, old in self.verified.items() if tag[0] != "page"
+                )
                 self.verified = None
             else:
-                self.verified[idx] = fingerprint, value, cost
+                self.verified[idx] = entry or (fingerprint, value, cost)
         return value
 
     def _dependencies(self, page):
-        for kind, key in page.resources:
-            if kind == "variant":
+        for idx in page.resources:
+            if idx[0] == "variant":
                 if self.variants is None:
                     raise ValueError("invalid brush variant")
-                kind = "brush"
-            self.get(kind, key, self.brush if kind == "brush" else bytes)
+                idx = ("brush", idx[1])
+            self._resource(idx)
 
     def asset(self, key, expected):
         if key is None:
             return None
-        data = self.get("asset", key, bytes)
+        data = self._resource(("asset", key))
         if len(data) != expected:
             raise ValueError(f"invalid asset size {key}")
         return data
@@ -419,7 +476,7 @@ class _Reader:
 
     def read_brush(self, key):
         if not isinstance(key, list):
-            return self.get("brush", key, self.brush) if key else None
+            return self._resource(("brush", key)) if key else None
         if (
             self.variants is None
             or len(key) != 2
@@ -434,10 +491,10 @@ class _Reader:
         if ref in self.variants:
             self.variants.move_to_end(ref)
             return self.variants[ref]
-        base = self.get("brush", key[0], self.brush)
+        base = self._resource(("brush", key[0]))
         if base.opacity != 1.0:
             raise ValueError("invalid base opacity")
-        value = base.with_settings(opacity=key[1])
+        value = _Variant(base, key[1])
         self.variants[ref] = value
         if len(self.variants) > PAGE_SIZE:
             self.variants.popitem(last=False)
@@ -446,7 +503,7 @@ class _Reader:
     def page(self, data, digest):
         length = struct.unpack_from("<I", data)[0]
         start = 4 + length
-        entries = json.loads(data[4:start])
+        entries = self.decode_page(data[4:start].decode("utf-8"))
         result = []
         # Consecutive marks typically share a brush. Resolve its stored key once per run.
         previous = brush = None

@@ -9,6 +9,128 @@ from impasto import Brush, Canvas, ConflictError, storage
 from impasto.brush import preset_names
 
 
+def test_cold_brush_pages_keep_shared_ink_editable_and_exact(tmp_path, monkeypatch):
+    from impasto.render import items
+
+    path = tmp_path / "cold.photomind"
+    source = Canvas(192, 96)
+    with source.edit():
+        ids = [
+            source.stroke(
+                [(1 + i % 180, 30), (i % 185, 50)],
+                "#376ac7cc",
+                9,
+                brush="wet_oil",
+                angle=-0.0 if i % 2 else 0.0,
+                opacity=(i + 1) / 402,
+                seed=i,
+            )
+            for i in range(400)
+        ]
+    source.save(path)
+    reads = []
+    packed = storage._packed
+
+    def lookup(db, key, kind):
+        if kind == "brush":
+            reads.append(key)
+        return packed(db, key, kind)
+
+    monkeypatch.setattr(storage, "_packed", lookup)
+    loaded = Canvas.open(path)
+    marks = list(items(loaded._state.nodes[loaded.active].blocks))
+    assert len(reads) < storage.PAGE_SIZE
+    assert len({id(m.recipe) for m in marks}) == 2
+    assert loaded.read(linear=True).tobytes() == source.read(linear=True).tobytes()
+    assert all(m.paint._full is None for m in marks)
+    for i in (0, 1, 128, 399):
+        wanted = source.inspect(ids[i])["brush"]
+        assert marks[i].paint == wanted and wanted == marks[i].paint
+        assert hash(marks[i].paint) == hash(wanted)
+        assert loaded.inspect(ids[i])["brush"].pack() == wanted.pack()
+    loaded.update(ids[0], opacity=0.82)
+    assert loaded.inspect(ids[0])["brush"].opacity == 0.82
+    assert loaded.inspect(ids[2])["brush"].opacity == 3 / 402
+    for policy in ("strict", "compact"):
+        out = tmp_path / f"{policy}.photomind"
+        loaded.export(out, policy=policy)
+        doc = Canvas.open(out)
+        assert doc.read(linear=True).tobytes() == loaded.read(linear=True).tobytes()
+        doc.undo()
+        assert doc.read(linear=True).tobytes() == source.read(linear=True).tobytes()
+
+
+def test_small_tip_variants_share_only_validated_recipes(tmp_path):
+    from impasto.render import items
+
+    path = tmp_path / "tips.photomind"
+    doc = Canvas(128, 96)
+    tip = np.arange(256, dtype="u1").reshape(16, 16)
+    one = Brush.from_tip(tip).with_texture(255 - tip)
+    two = Brush.from_tip(255 - tip).with_texture(tip)
+    with doc.edit():
+        for i in range(64):
+            doc.stroke(
+                [(13 + i, 21), (112 - i, 72)],
+                "orange",
+                17,
+                brush=one if i % 2 else two,
+                opacity=(i + 1) / 66,
+            )
+    doc.save(path)
+    # A small cache that overflows between brushes must still resolve all
+    # remaining pages in this read without publishing a partial graph.
+    for budget in [0, 1600, 8 * 1024**2]:
+        cache = storage.ReadCache(budget=budget)
+        loaded = Canvas.open(path, _resident=cache)
+        assert bool(cache.objects) == (budget > 1600)
+        marks = list(items(loaded._state.nodes[loaded.active].blocks))
+        assert len({id(mark.recipe) for mark in marks}) == 2
+        assert marks[0].recipe == two and marks[1].recipe == one
+        assert loaded.read(linear=True).tobytes() == doc.read(linear=True).tobytes()
+        assert all(mark.paint._full is None for mark in marks)
+
+
+def test_shared_recipe_does_not_hide_invalid_brush_types():
+    from impasto.brush import _BrushReader
+
+    decode = _BrushReader()
+    valid = json.loads(Brush(opacity=0.5, follow=True, tips=1).pack())
+    decode(json.dumps(valid).encode())
+    for key, value in [("follow", 1), ("tips", 1.0), ("tips", True), ("opacity", 1.5)]:
+        record = {**valid, "settings": {**valid["settings"], key: value}}
+        with pytest.raises((TypeError, ValueError)):
+            decode(json.dumps(record).encode())
+
+
+def test_cold_prefetch_falls_back_and_validates_first_read(tmp_path):
+    path = tmp_path / "scattered.photomind"
+    doc = Canvas(64, 48)
+    with doc.edit():
+        for i in range(300):
+            doc.stroke([(i % 64, i % 48)], "red", 2, opacity=(i + 1) / 301)
+    doc.save(path)
+    # Physical order has no effect on content addressing. Place unreachable
+    # records before the graph and reverse all reachable rows.
+    with sqlite3.connect(path) as db:
+        records = db.execute("SELECT * FROM objects ORDER BY rowid DESC").fetchall()
+        db.execute("DELETE FROM objects")
+        db.executemany(
+            "INSERT INTO objects VALUES (?, 'brush', ?)",
+            [(f"{i:064x}", b"unused") for i in range(160)],
+        )
+        db.executemany("INSERT INTO objects VALUES (?,?,?)", records)
+    assert Canvas.open(path).read().tobytes() == doc.read().tobytes()
+    with sqlite3.connect(path) as db:
+        db.execute("DELETE FROM objects WHERE data=?", (b"unused",))
+        db.execute(
+            "UPDATE objects SET data=? WHERE digest=(SELECT digest FROM objects WHERE kind='brush' ORDER BY rowid LIMIT 1)",
+            (b"damaged",),
+        )
+    with pytest.raises((ValueError, storage.zlib.error)):
+        Canvas.open(path)
+
+
 def test_v1_brush_defaults_and_portable_encoding():
     # A v1 reader must restore the exact settings even from an empty override.
     assert json.loads(Brush().pack())["settings"] == {

@@ -73,6 +73,54 @@ def test_variable_brush_packets_agree_with_one_path_at_a_time(wet, clip):
 
 
 @pytest.mark.parametrize("tile", [32, 128])
+def test_wet_runs_rejoin_in_order_across_schedule_boundaries(tile):
+    """Independent corners merge, disperse and cross the internal work queue."""
+    w, h = 421, 295
+    box = (0, 0, w, h)
+    source = Surface(w, h, tile)
+    source.ramp((0, 0), (w, h), (9, 184, 49, 201), (57, 19, 40, 112), False, False)
+    serial = source.fork()
+    corners = [(7, 12), (398, 17), (404, 273), (8, 289)]
+    rng = np.random.default_rng(361)
+    packets = []
+    total = 0
+    # Several paths per packet, with long runs of dry paint on both sides
+    # of a wet batch. Some strokes have no visible footprint.
+    for i in range(192):
+        wet = 32 <= i < 160
+        brush = Brush.preset(
+            "wet_push" if i % 5 == 1 else "loaded_oil",
+            wet=0.74 if wet else 0,
+            scatter=0.4,
+            opacity=(i % 9 + 1) / 10,
+        )
+        records = []
+        for j in range(4):
+            k = i * 4 + j
+            x, y = corners[(k // 3) % 4]
+            if k % 47 == 0:
+                points = [(-52, -46), (-43, -44)]
+            elif k % 31 == 0 or k in (255, 256, 257):
+                points = [(x, y), (207, 155), (w - x, h - y)]
+            else:
+                points = rng.integers(-14, 26, size=(3, 2)) + (x, y)
+            data = stroke_op(
+                points,
+                brush=brush,
+                size=4 + k % 13,
+                color_value=(k % 255, 91, 254 - k % 214, 192),
+                seed=k,
+            ).data
+            total += serial.paint(
+                brush.settings(), data, brush.tip, i % 7 == 0, brush.texture, None, False
+            )
+            records.append(data)
+        packets.append((brush.settings(), b"".join(records), brush.tip, i % 7 == 0, brush.texture))
+    assert source.paint_series(packets) == total
+    assert source.read(box, True, False) == serial.read(box, True, False)
+
+
+@pytest.mark.parametrize("tile", [32, 128])
 @pytest.mark.parametrize("preset", ["loaded_oil", "wash", "pencil", "wet_push", "eraser"])
 def test_repeated_feather_per_mark_matches_fork_and_restrict(preset, tile):
     size = (466, 395)

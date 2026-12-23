@@ -12,9 +12,10 @@ from difflib import get_close_matches
 from pathlib import Path, PureWindowsPath
 
 import numpy as np
+from PIL import Image
 
 from .brush import Brush, preset_groups, preset_names
-from .canvas import Canvas, _box
+from .canvas import _FEEDBACK_SIZE, Canvas, _box
 from .document import ConflictError
 from .files import EXPORT_FORMATS, NATIVE_FORMATS
 from .focus import Focus
@@ -22,6 +23,8 @@ from .geometry import path as sample_path
 from .guide import guide_topics, painting_guide
 from .model import point
 from .techniques import TechniqueBook
+
+_PREVIEW_SIZE = 768
 
 CANVAS_PRESETS = {
     "hd": (1920, 1080),
@@ -674,6 +677,18 @@ class _Proposal:
     receipt: dict
     box: tuple
     delta: dict
+    size: tuple
+    png: bytes | None
+
+    def matches(self, box, limit):
+        # The requested long side uniquely determines both view dimensions.
+        x, y, r, b = box
+        return (
+            self.png is not None
+            and self.receipt["revision"] == self.doc.version
+            and box == self.box
+            and max(self.size) == min(limit, max(r - x, b - y))
+        )
 
 
 _DEVICE = re.compile(r"(?i)^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)")
@@ -732,10 +747,15 @@ class Workspace:
         return doc
 
     @staticmethod
-    def _save_crop(doc, path, box, receipt):
+    def _save_crop(doc, path, box, receipt, trial=None):
         # Validate and render before publishing. A bad crop must not commit an edit.
-        meta, png = Workspace._preview(doc, box, None)
-        result = {"revision": doc.version, "frame": meta["frame"], "png": png}
+        if trial and trial.matches(_box(box, doc.size), _PREVIEW_SIZE):
+            frame = {"revision": doc.version, "box": trial.box, "size": trial.size}
+            png = trial.png
+        else:
+            meta, png = Workspace._preview(doc, box, None)
+            frame = meta["frame"]
+        result = {"revision": doc.version, "frame": frame, "png": png}
         for field in (
             "refs",
             "batch",
@@ -1046,33 +1066,46 @@ class Workspace:
         return {"head": doc.version, "panels": panels}, data.getvalue()
 
     @staticmethod
-    def _preview(doc, box, size, layer=None, revision=None, without=None, only=None):
+    def _preview(
+        doc, box, size, layer=None, revision=None, without=None, only=None, *, before=None
+    ):
         if size is not None and (type(size) is not int or not 1 <= size <= 4096):
             raise ValueError("preview size must be 1..4096")
-        box = _box(box, doc._size_at(revision))
+        canvas = doc._size_at(revision)
+        box = _box(box, canvas)
+        # A guard compares the entire canvas, even when the preview is cropped.
+        # Make the proof and the guard share that one rendered snapshot.
+        compare = before is not None and before.size == canvas
         longest = max(box[2] - box[0], box[3] - box[1])
         view = doc._view(
             box,
-            size=size or min(768, longest),
+            size=size or min(_PREVIEW_SIZE, longest),
             layer=layer,
             revision=revision,
             without=without,
             only=only,
-            windowed=True,
+            windowed=not compare,
         )
         frame = {"revision": view.version, "box": view.box, "size": view.size}
         data = io.BytesIO()
         view.image().save(data, "PNG", compress_level=3)
-        return {
+        meta = {
             "revision": view.version,
             "head": doc.version,
             "frame": frame,
             "layer": layer,
-            "canvas": doc._size_at(revision),
+            "canvas": canvas,
             "scale": view.scale,
             **({"only": only} if only is not None else {}),
             "without": without or [],
-        }, data.getvalue()
+        }
+        if before is not None:
+            meta["changes"] = (
+                before.changes(view.snapshot, within=box)
+                if compare
+                else {"resized": [before.size, canvas], "count": None}
+            )
+        return meta, data.getvalue()
 
     def sample(
         self, project, points, *, layer=None, revision=None, without=None, frame=None, only=None
@@ -1239,20 +1272,13 @@ class Workspace:
         if keep and self._cache is not None:
             self._cache.preserve_base(doc)
         receipt = self._apply(doc, base, actions, label, batch)
-        box = _box(box, doc.size)
-        delta = (
-            before.changes(doc.snapshot(), within=box)
-            if before.size == doc.size
-            else {"resized": [before.size, doc.size], "count": None}
-        )
-        metadata, png = self._preview(doc, box, size)
+        metadata, png = self._preview(doc, box, size, before=before)
         # The image depicts a proposal. Its coordinates refer to the persisted base.
         metadata["frame"]["revision"] = base if before.size == doc.size else doc.version
         metadata.update(
             revision=base,
             head=base,
             preview_only=True,
-            changes=delta,
             replayed=receipt.get("batch", {}).get("replayed", False),
         )
         for field in ("interchange", "color_match", "reference_palette"):
@@ -1260,11 +1286,21 @@ class Workspace:
                 metadata[field] = dict(receipt[field], preview=True)
                 keep = doc.version != base
         if keep:
-            # No file, no timer, no retained pixel cache. The exact proposed
-            # revision, including expanded techniques and assigned IDs, is reused.
+            # Keep the proposed revision and at most one already encoded view.
+            # Never pin its renderer, full-size tiles or an enlarged preview.
             doc.clear_cache()
             key = secrets.token_urlsafe(12)
-            self._proposal = _Proposal(key, path, base, doc, receipt, box, delta)
+            box = metadata["frame"]["box"]
+            frame_size = metadata["frame"]["size"]
+            trial = _Proposal(
+                key, path, base, doc, receipt, box, metadata["changes"].copy(), frame_size, png
+            )
+            if not (
+                trial.matches(box, _PREVIEW_SIZE)
+                or trial.matches((0, 0, *doc.size), _FEEDBACK_SIZE)
+            ):
+                trial.png = None
+            self._proposal = trial
             metadata["trial"] = key
         return metadata, png
 
@@ -1350,7 +1386,13 @@ class Workspace:
             result["changes"] = delta
         unchanged = doc.version == base and ("interchange" in result or "color_match" in result)
         if box is not None:
-            return self._save_crop(doc, None if unchanged else path, box, result)
+            return self._save_crop(doc, None if unchanged else path, box, result, trial)
+        if trial and feedback == "preview" and trial.matches((0, 0, *doc.size), _FEEDBACK_SIZE):
+            # Only reuse the proof. The normal write transaction still checks
+            # the persisted base, even when the image was shown a moment ago.
+            with Image.open(io.BytesIO(trial.png)) as image:
+                result["image"] = image.copy()
+            feedback = None
         since = base if feedback in ("changes", "look") else None
         image = (
             doc._feedback(feedback, since)

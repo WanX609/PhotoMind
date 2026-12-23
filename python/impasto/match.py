@@ -166,7 +166,7 @@ def _mapping(rgb, reference, weight, amount):
 
 
 def _paintable(op):
-    return op.kind in _KINDS and not (op.brush and op.brush.mode == "erase")
+    return op.kind in _KINDS and not (op.paint and op.recipe.mode == "erase")
 
 
 def _palette_shifts(samples):

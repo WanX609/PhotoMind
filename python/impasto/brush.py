@@ -218,13 +218,16 @@ class Brush:
         # Standalone files and request fingerprints retain their original bytes.
         return self._encode(_settings_map(_values(self)))
 
-    def _pack_project(self) -> bytes:
+    def _pack_project(self, opacity=None) -> bytes:
         # All v1 readers fill omitted settings from the Brush constructor.
         # Keep signed zero too: request IDs depend on exact portable brush bytes.
+        values = _values(self)
+        if opacity is not None:
+            values = values[:_OPACITY] + (opacity,) + values[_OPACITY + 1 :]
         return self._encode(
             {
                 key: value
-                for key, value, default in zip(_SCALARS, _values(self), _DEFAULTS, strict=True)
+                for key, value, default in zip(_SCALARS, values, _DEFAULTS, strict=True)
                 if value != default
                 or (value is not default and value == 0 and math.copysign(1, value) < 0)
             }
@@ -288,15 +291,77 @@ _LIMITS = tuple(
 _DEFAULTS = _values(Brush())
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class _Variant:
+    """Stored strokes can share all but one scalar of a validated recipe."""
+
+    base: Brush
+    opacity: float
+    _full: Brush | None = field(default=None, init=False, compare=False, repr=False)
+
+    def expand(self):
+        # Inspection/editing still exposes the regular standalone Brush.
+        if self._full is None:
+            object.__setattr__(self, "_full", self.base.with_settings(opacity=self.opacity))
+        return self._full
+
+    def _pack_project(self):
+        return self.base._pack_project(self.opacity)
+
+    def __eq__(self, other):
+        if isinstance(other, _Variant):
+            return self.opacity == other.opacity and self.base == other.base
+        if isinstance(other, Brush):
+            return self.expand() == other
+        return NotImplemented
+
+    def __hash__(self):
+        return hash(self.expand())
+
+
 class _BrushReader:
-    """Share immutable samples and common float values during a single project read."""
+    """Share immutable recipes, samples and common floats in one verified read."""
 
     def __init__(self):
-        self.masks = {}
+        masks = self.masks = {}
         self.decode = json.JSONDecoder(parse_float=lru_cache(maxsize=128)(float)).decode
 
+        # Keep the index small even for a file in which every setting changes.
+        # typed=True distinguishes bool, float and integer fields. Preserve
+        # the sign of zero as well, since it affects portable fingerprints.
+        @lru_cache(maxsize=128, typed=True)
+        def recipe(version, zeros, tip, texture, /, **settings):
+            return Brush._from_record(
+                {"version": version, "settings": settings, "tip": tip, "texture": texture}, masks
+            )
+
+        self.recipe = recipe
+
     def __call__(self, data):
-        return Brush._from_record(self.decode(data.decode("utf-8")), self.masks)
+        obj = self.decode(data.decode("utf-8"))
+        settings = obj["settings"]
+        opacity = settings.get("opacity") if isinstance(settings, dict) else None
+        if (
+            type(opacity) is float
+            and 0 < opacity < 1
+            and len(data) <= 8192
+            and settings.get("secondary") is None
+        ):
+            del settings["opacity"]
+            zeros = (
+                ()
+                if b"-0" not in data
+                else tuple(
+                    k
+                    for k, v in settings.items()
+                    if type(v) is float and not v and math.copysign(1.0, v) < 0
+                )
+            )
+            base = self.recipe(
+                obj["version"], zeros, obj["tip"], obj.get("texture", ""), **settings
+            )
+            return _Variant(base, opacity)
+        return Brush._from_record(obj, self.masks)
 
 
 def _settings_map(values):

@@ -18,6 +18,21 @@ from ._native import Surface, WetWindow
 from .brush import _settings
 from .model import PAGE_SIZE, Op, State, overlaps, union
 
+_SERIES_LIMIT = getattr(_native, "SERIES_LIMIT", 64)
+_StoredSurface = getattr(_native, "StoredSurface", ())
+
+
+def _working_copy(image, window, point):
+    """Get writable tiles without expanding or replacing the idle backing."""
+    if isinstance(image, _StoredSurface):
+        if point is None:
+            return image.restore(window)
+        x, y = point
+        image = image.restore((x, y, x + 1, y + 1))
+    if point is not None:
+        return image.one(*point)
+    return image.fork() if window is None else image.window_tiles(window)
+
 
 def pixels(surface, box, linear=False, parallel=True):
     x, y, r, b = box
@@ -74,7 +89,7 @@ def pages(blocks):
 def _draw_key(op):
     # Shared immutable masks can cross the native boundary once. Compare identity
     # to avoid scanning whole canvas buffers for adjacent independently made masks.
-    return (op.kind, op.brush, op.lock, id(op.selection))
+    return (op.kind, op.paint, op.lock, id(op.selection))
 
 
 @lru_cache(maxsize=256)
@@ -82,10 +97,12 @@ def _template(values):
     return _native.BrushTemplate(_settings(values))
 
 
-def _paint_settings(brush):
+def _paint_settings(brush, opacity=None):
     if not hasattr(_native, "BrushTemplate"):
-        return brush.settings()
-    return _template(brush._base_values()), repr(brush.opacity)
+        return (
+            brush.settings() if opacity is None else brush.with_settings(opacity=opacity).settings()
+        )
+    return _template(brush._base_values()), repr(brush.opacity if opacity is None else opacity)
 
 
 def _changed(before, after, *, compare_values=False):
@@ -102,9 +119,15 @@ def _changed(before, after, *, compare_values=False):
     return before[i : len(before) - j], after[i : len(after) - j], len(after) - j
 
 
+def _same_pages(blocks, previous):
+    return len(blocks) == len(previous) and all(
+        a.pages == b.pages for a, b in zip(blocks, previous, strict=True)
+    )
+
+
 class _Composite(NamedTuple):
     state: State
-    image: Surface
+    image: Surface | _native.StoredSurface
     release_pending: bool = False
 
 
@@ -183,6 +206,16 @@ class Renderer:
             if entry is not None and entry[0] == tuple(node.blocks):
                 del self.cache[key]
 
+    def store_tiles(self):
+        """Compact idle full layers. Keep the budget charged at expanded size."""
+        if not hasattr(Surface, "store_tiles") or self.cached_bytes < 8 * 1024**2:
+            return
+        for key, (blocks, image) in self.cache.items():
+            if not isinstance(key, tuple) and isinstance(image, Surface):
+                self.cache[key] = (blocks, image.store_tiles())
+        if self.composite and isinstance(self.composite.image, Surface):
+            self.composite = self.composite._replace(image=self.composite.image.store_tiles())
+
     def reuse(self, other, source, target):
         """Share copy-on-write tiles for a draft or its exact adopted clone."""
         if self.size != other.size or self.budget != other.budget:
@@ -260,21 +293,36 @@ class Renderer:
     def _paint_run(self, s, ops, full, *, trace=None):
         paint = s.paint if trace is None else partial(s.paint, trace=trace)
         series = getattr(s, "paint_series", None) if self.parallel else None
+        # Interactive playback keeps the shorter progress interval.
+        limit = 64 if trace is not None else _SERIES_LIMIT
         pending = []
+        pending_bytes = 0
+        previous = template = None
+        templates = hasattr(_native, "BrushTemplate")
 
         def flush():
+            nonlocal pending_bytes
             if len(pending) == 1:
                 self.stats["dabs"] += paint(*pending[0], None, True)
             else:
                 self.stats["dabs"] += series(pending, trace)
             self.stats["paint_calls"] += 1
             pending.clear()
+            pending_bytes = 0
 
-        for (kind, brush, lock, _), group in groupby(ops, key=_draw_key):
+        for (kind, ink, lock, _), group in groupby(ops, key=_draw_key):
             if kind == "stroke":
                 marks = list(group)
                 records = b"".join(op.data for op in marks)
-                packet = (_paint_settings(brush), records, brush.tip, lock, brush.texture)
+                brush = marks[0].recipe
+                if templates:
+                    if previous is not brush:
+                        previous = brush
+                        template = _template(brush._base_values())
+                    settings = template, repr(ink.opacity)
+                else:
+                    settings = _paint_settings(brush, ink.opacity)
+                packet = (settings, records, brush.tip, lock, brush.texture)
                 self.stats["operations"] += len(marks)
                 # Mix short runs while retaining the dedicated large single-brush
                 # and selection paths. Do not accumulate large raster buffers.
@@ -284,8 +332,13 @@ class Renderer:
                     and len(marks) < 16
                     and len(records) <= 65536
                 ):
+                    # Larger series are for short paths. Keep the old 4 MiB
+                    # upper bound on concatenated records for long paths.
+                    if pending_bytes + len(records) > 4 * 1024**2:
+                        flush()
                     pending.append(packet)
-                    if len(pending) == 64:
+                    pending_bytes += len(records)
+                    if len(pending) == limit:
                         flush()
                 else:
                     if pending:
@@ -346,6 +399,8 @@ class Renderer:
     def _redraw(self, old, blocks, *, window=None):
         if old is not None:
             before, base = old
+            if isinstance(base, _StoredSurface):
+                base = base.restore()
             removed, added, block_end = _changed(before, blocks)
             if not removed and not added:
                 self.stats["cache_hits"] += 1
@@ -486,7 +541,9 @@ class Renderer:
         import os
         from concurrent.futures import ThreadPoolExecutor
 
-        workers = min(4, os.cpu_count() or 1, max(1, capacity), len(layers))
+        # A stack of wet layers can contain long, sequential pickup chains.
+        # Overlap independent chains in the same tile budget and Rayon pool.
+        workers = min(8, os.cpu_count() or 1, max(1, capacity), len(layers))
         if workers < 2 and record is None and compose is None:
             return
 
@@ -656,9 +713,12 @@ class Renderer:
                         continue
                     if op.reads_neighbors:
                         if trace is not None:
-                            if brush is not op.brush:
-                                brush = op.brush
-                                trace.set_brush(_paint_settings(brush), brush.tip, brush.texture)
+                            if brush is not op.paint:
+                                brush = op.paint
+                                base = op.recipe
+                                trace.set_brush(
+                                    _paint_settings(base, brush.opacity), base.tip, base.texture
+                                )
                             region = trace.trace(surface, op.data)
                             if region is None:
                                 continue
@@ -828,6 +888,13 @@ class Renderer:
 
     def layer(self, node, window=None):
         blocks = tuple(node.blocks)
+        old = self.cache.get(node.id)
+        if old is not None and isinstance(old[1], _StoredSurface):
+            previous, stored = old
+            if _same_pages(blocks, previous):
+                self.stats["cache_hits"] += 1
+                self.cache.move_to_end(node.id)
+                return stored.restore(window)
         # A partial surface must never be promoted to a layer. Keep at most
         # one expensive wet crop per layer, inside the existing LRU budget.
         slot = (node.id, "window")
@@ -835,9 +902,7 @@ class Renderer:
         if window is not None and node.id not in self.cache:
             if prior:
                 (box, previous), pixels = prior
-                if len(blocks) != len(previous) or not all(
-                    a.pages == b.pages for a, b in zip(blocks, previous, strict=True)
-                ):
+                if not _same_pages(blocks, previous):
                     if self._covers(box, window):
                         extended = self._redraw((previous, pixels), blocks, window=box)
                         if extended is not None:
@@ -883,13 +948,14 @@ class Renderer:
         backdrop = None
         if committed and source is None and self.composite is not None:
             cached, image, _ = self.composite
-            if state is cached:
+            if state is cached or self._extends(state, cached):
+                # Reuse the immutable backing on the next request. A stale
+                # composite should never be unpacked merely to discard it.
                 self.stats["composite_hits"] += 1
-                return image.one(*point) if point is not None else image.fork()
-            if self._extends(state, cached):
+                if state is cached:
+                    return _working_copy(image, window, point)
                 roots = roots[len(cached.roots) :]
                 backdrop = image
-                self.stats["composite_hits"] += 1
 
         # Adjustment layers can depend on distant pixels in other layers.
         # A stack-wide contrast or blur still needs all source pixels.
@@ -993,12 +1059,8 @@ class Renderer:
                 combined = Surface(*self.size) if point is None else Surface.blank_pixel()
             elif nested:
                 combined = base_image.fork()
-            elif point is not None:
-                combined = base_image.one(*point)
-            elif window is not None:
-                combined = base_image.window_tiles(window)
             else:
-                combined = base_image.fork()
+                combined = _working_copy(base_image, window, point)
             i = 0
             while i < len(ids):
                 node = state.nodes[ids[i]]

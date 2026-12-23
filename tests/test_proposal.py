@@ -45,8 +45,12 @@ def test_reuse_keeps_preview_pixels_and_mark_ids_even_if_recipe_changes(work, tm
     with pytest.raises(ValueError):
         ws.apply(name, base, ticket, box=[10, 10, 0, 0])
     assert original == source.read_bytes()
+    trial = ws._proposal.doc
+    trial.render_stats(reset=True)
     result = ws.apply(name, base, ticket, within=box, box=box, label="Adopt ocean")
-    assert result["png"] == png
+    assert result["png"] is png
+    assert trial.render_stats()["operations"] == 0
+    assert result["frame"] == {**meta["frame"], "revision": result["revision"]}
     assert result["refs"]["ink"] == marks
     assert result["changes"]["outside"] == 0
     doc = Canvas.open(source)
@@ -56,6 +60,67 @@ def test_reuse_keeps_preview_pixels_and_mark_ids_even_if_recipe_changes(work, tm
     assert ws._proposal is None
     with pytest.raises(ConflictError, match="unknown trial"):
         ws.apply(name, base, ticket)
+
+
+@pytest.mark.parametrize(
+    "size,box,keep,reuse",
+    [
+        (384, None, True, True),
+        (768, None, True, False),
+        (1024, None, False, False),
+        (240, None, False, False),
+        (384, [0, 0, 384, 250], True, False),
+    ],
+)
+def test_only_exact_trial_views_supply_approval_feedback(tmp_path, size, box, keep, reuse):
+    ws = Workspace(tmp_path)
+    name = "view.photomind"
+    base = ws.create(name, 841, 521, [{"op": "fill", "color": "gold"}])["revision"]
+    meta, png = ws.preview_edit(name, base, {"try": brush()}, box=box, size=size)
+    assert ws._proposal.png is (png if keep else None)
+    trial = ws._proposal.doc
+    trial.render_stats(reset=True)
+    result = ws.apply(name, base, {"accept": meta["trial"]}, feedback="preview")
+    assert (trial.render_stats()["operations"] == 0) == reuse
+    expected = Canvas.open(tmp_path / name).image(max_side=384)
+    assert result["image"].mode == "RGBA"
+    assert result["image"].size == expected.size
+    assert result["image"].tobytes() == expected.tobytes()
+
+
+def test_enlarged_view_or_shifted_crop_cannot_replace_requested_region(work):
+    ws, name, base = work
+    meta, _ = ws.preview_edit(name, base, {"try": brush()}, size=384)
+    assert ws._proposal.png is None
+    result = ws.apply(name, base, {"accept": meta["trial"]}, feedback="preview")
+    assert result["image"].size == (162, 125)
+    base = result["revision"]
+    meta, first = ws.preview_edit(name, base, {"try": brush("red")}, box=[0, 0, 110, 100])
+    shifted = [40, 10, 150, 110]
+    result = ws.apply(name, base, {"accept": meta["trial"]}, box=shifted)
+    assert result["png"] != first
+    assert result["png"] == ws.preview(name, box=shifted)[1]
+
+
+def test_trial_guard_and_cropped_proof_share_one_full_render(work, monkeypatch):
+    ws, name, base = work
+    windows = []
+    snapshot = Canvas._snapshot
+
+    def observe(doc, window, *args):
+        windows.append(window)
+        return snapshot(doc, window, *args)
+
+    monkeypatch.setattr(Canvas, "_snapshot", observe)
+    box = [0, 0, 32, 32]
+    meta, _ = ws.preview_edit(name, base, {"try": brush()}, box=box)
+    assert windows == [None, None]  # base + proposed canvas
+    assert meta["changes"]["outside"] > 0
+    # The public receipt cannot weaken the guard retained for acceptance.
+    meta["changes"]["outside"] = 0
+    with pytest.raises(ConflictError, match="outside"):
+        ws.apply(name, base, {"accept": meta["trial"]}, within=box, box=box)
+    assert ws.open(name).version == base
 
 
 def test_replacement_is_scoped_to_server_project_and_version(work, tmp_path):
@@ -92,7 +157,7 @@ def test_no_resurrection_or_overwrite_of_concurrent_edit(work, tmp_path, move):
     if move == "rename":
         dest = dest.rename(tmp_path / "renamed.impasto")
     with pytest.raises(ConflictError):
-        ws.apply(name, base, ticket)
+        ws.apply(name, base, ticket, feedback="preview")
     assert dest.read_bytes() == actual
     if move == "rename":
         assert not (tmp_path / name).exists()

@@ -25,6 +25,7 @@ from .tones import swatches
 # Pillow 13 chooses the pass order for a smaller intermediate on tall
 # reductions. Rounding after each pass makes this visible at soft edges.
 _ADAPTIVE_LANCZOS = int(pillow_version.split(".")[0]) >= 13
+_FEEDBACK_SIZE = 384
 
 
 def _mask_bounds(mask):
@@ -455,7 +456,7 @@ class Canvas(Drawing):
             for block in self._node(layer["id"]).blocks:
                 for mark in block:
                     if mark.kind == "stroke":
-                        key = brush_key(mark.brush)
+                        key = brush_key(mark.recipe)
                         counts[key] += 1
                         samples.setdefault(key, mark)
         top = counts.most_common(6)
@@ -829,7 +830,7 @@ class Canvas(Drawing):
             self._renderer.reuse(candidate._renderer, change.state, adopted)
         return self.version
 
-    def _feedback(self, feedback, since=None, size=384):
+    def _feedback(self, feedback, since=None, size=_FEEDBACK_SIZE):
         if feedback not in (None, "preview", "changes", "look") or (
             since is not None and feedback not in ("changes", "look")
         ):
@@ -845,7 +846,9 @@ class Canvas(Drawing):
             )
         return result
 
-    def save(self, path=None, *, name=None, agent=None, feedback=None, since=None, size=384):
+    def save(
+        self, path=None, *, name=None, agent=None, feedback=None, since=None, size=_FEEDBACK_SIZE
+    ):
         """Save a native project. Omit path to reuse its file or allocate a named project.
         With no path or feedback, return the chosen Path. Explicit paths still return None.
         Optional preview, changes or look returns a detached PIL image.

@@ -44,12 +44,18 @@ impl ViewTrack {
             .div_ceil(self.size.0)
             .max(layer.h.div_ceil(self.size.1))
             + 1;
-        crate::brush::Batch::ordered(layer, packets, parallel, margin, |s, (l, t, r, b)| {
-            // Keep painting the editable surface if a display budget runs out.
-            if self.footprint().is_some() {
-                self.record(s, (l as i64, t as i64, r as i64, b as i64));
-            }
-        })
+        crate::brush::Batch::schedule(
+            layer,
+            packets,
+            parallel,
+            margin,
+            Some(&mut |s, (l, t, r, b)| {
+                // Keep painting the editable surface if a display budget runs out.
+                if self.footprint().is_some() {
+                    self.record(s, (l as i64, t as i64, r as i64, b as i64));
+                }
+            }),
+        )
     }
 
     fn window(&self, bounds: Bounds) -> (usize, usize, usize, usize) {

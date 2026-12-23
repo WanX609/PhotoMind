@@ -146,6 +146,12 @@ fn paper_field(x: usize, y: usize, pitch: usize) -> f32 {
     row(j) * (1. - ty) + row(j + 1) * ty
 }
 
+#[inline]
+fn fiber_acceptance(grain: f32, x: usize, y: usize) -> f32 {
+    let paper = paper_noise(x, y);
+    1. - grain * paper * paper
+}
+
 // Both the wet imprint and pigment left when it settles obey the same cap.
 #[inline]
 fn acceptance(b: &Brush, texture: &[u8], x: usize, y: usize) -> f32 {
@@ -153,8 +159,7 @@ fn acceptance(b: &Brush, texture: &[u8], x: usize, y: usize) -> f32 {
         let i = (y % b.texture_height) * b.texture_width + x % b.texture_width;
         1. - b.grain * (1. - texture[i] as f32 / 255.)
     } else if b.shape == Shape::Fiber && b.grain > 0. {
-        let paper = paper_noise(x, y);
-        1. - b.grain * paper * paper
+        fiber_acceptance(b.grain, x, y)
     } else {
         1.
     }
@@ -303,17 +308,6 @@ impl Stroke<'_> {
 
     fn stamp(&mut self, s: &mut Surface, tip: Imprint) {
         let b = self.brush;
-        let Imprint {
-            bounds,
-            cos,
-            sin,
-            half_y,
-            r,
-            id,
-            flow,
-            travel,
-            ..
-        } = tip;
         let mut pigment = self.rgb;
         if b.wet > 0. {
             // Read the whole neighbourhood before writing any tile of this imprint.
@@ -348,14 +342,63 @@ impl Stroke<'_> {
             self.carried = lerp(self.carried, picked, b.pickup);
         }
         if b.variation > 0. {
-            let f = 1. + (random(id.wrapping_add(4)) - 0.5) * b.variation;
+            let f = 1. + (random(tip.id.wrapping_add(4)) - 0.5) * b.variation;
             for c in &mut pigment[0..3] {
                 *c = (*c * f).min(1.);
             }
         }
+        // Dispatch once per imprint. Ordinary source-over has no texture
+        // fetch, colour ramp or mode switch in its inner loop.
+        if b.mode == Mode::Normal
+            && !self.lock
+            && b.wicking == 0.
+            && self.secondary.is_none()
+            && self.texture.is_empty()
+        {
+            if b.shape == Shape::Fiber {
+                self.deposit::<true, true>(s, tip, pigment);
+            } else {
+                self.deposit::<true, false>(s, tip, pigment);
+            }
+        } else {
+            self.deposit::<false, false>(s, tip, pigment);
+        }
+    }
+
+    fn deposit<const NORMAL: bool, const FIBER: bool>(
+        &mut self,
+        s: &mut Surface,
+        tip: Imprint,
+        pigment: Pixel,
+    ) {
+        let b = self.brush;
+        let Imprint {
+            bounds,
+            cos,
+            sin,
+            half_y,
+            r,
+            flow,
+            travel,
+            ..
+        } = tip;
         let pixel_edge = (0.5 / half_y).min(1.);
-        let fibers = self.fibers.as_ref();
+        let fibers = if NORMAL && !FIBER {
+            None
+        } else {
+            self.fibers.as_ref()
+        };
         let resolved = fibers.map_or(0., |f| (2. * half_y / f.count).min(1.));
+        let light = 0.82 * cos - 0.57 * sin;
+        let relief = if b.relief > 0. && b.wet < 1. {
+            b.relief
+                * resolved
+                * (half_y / 6.).min(1.)
+                * (1. - b.depletion * travel / self.length.max(1.))
+        } else {
+            0.
+        };
+        let shape = if FIBER { &Shape::Fiber } else { &b.shape };
         let grain = b.grain;
         let coverage = &mut self.coverage;
         let alpha = if b.pooling > 0. && b.wet != 1. {
@@ -365,13 +408,13 @@ impl Stroke<'_> {
         };
         s.imprint(bounds, |x, y, row| {
             for (j, pix) in row.iter_mut().enumerate() {
-                let (u, v, d) = tip.distance(x + j, y, &b.shape);
+                let (u, v, d) = tip.distance(x + j, y, shape);
                 if d > 1. + pixel_edge {
                     continue;
                 }
                 // Modulate the fringe inside the recorded footprint, so the
                 // bounds used by replay and partial redraw remain conservative.
-                let d = if b.wicking > 0. && d > 0.46 {
+                let d = if !NORMAL && b.wicking > 0. && d > 0.46 {
                     let paper = 0.58 * paper_field(x + j, y, 11)
                         + 0.32 * paper_field(x + j, y, 4)
                         + 0.10 * paper_noise(x + j, y);
@@ -382,7 +425,7 @@ impl Stroke<'_> {
                 let mut ridge = 0.;
                 let mut strength =
                     ((1. + pixel_edge - d) / (1. - b.hardness + 2. * pixel_edge)).clamp(0., 1.);
-                if b.shape == Shape::Tip {
+                if *shape == Shape::Tip {
                     if d >= 1. {
                         continue;
                     }
@@ -391,7 +434,7 @@ impl Stroke<'_> {
                         (((v + 1.) * 0.5 * b.tip_height as f32) as usize).min(b.tip_height - 1);
                     strength *= self.tip[ty * b.tip_width + tx] as f32 / 255.;
                 }
-                if b.shape == Shape::Bristle {
+                if *shape == Shape::Bristle {
                     let strand = ((v + 1.) * 0.5 * b.bristles as f32) as i32 as u32;
                     let load = random(self.seed ^ strand.wrapping_mul(7919));
                     strength *= (load * 1.6 - 0.28).clamp(0., 1.);
@@ -401,22 +444,21 @@ impl Stroke<'_> {
                     let coarse = profile.load(at * 0.31, 1);
                     let load = (1.56 * fine + 0.48 * coarse - 0.46).clamp(0.04, 1.);
                     strength *= 0.56 + resolved * (load - 0.56);
-                    if b.relief > 0. && b.wet < 1. {
+                    if relief != 0. {
                         // A slope across a continuous bundle catches light from
                         // upper left. Project it onto the brush normal, keeping
                         // highlights fixed to canvas space on a turning stroke.
                         let slope = profile.load(at + 0.28, 0) - profile.load(at - 0.28, 0);
-                        let light = 0.82 * cos - 0.57 * sin;
-                        let amount = b.relief
-                            * resolved
-                            * (half_y / 6.).min(1.)
-                            * (1. - b.depletion * travel / self.length.max(1.));
-                        ridge = (2.5 * slope * light).clamp(-1., 1.) * amount;
+                        ridge = (2.5 * slope * light).clamp(-1., 1.) * relief;
                     }
                 }
                 let mut alpha = alpha;
-                if !self.texture.is_empty() || b.shape == Shape::Fiber {
-                    alpha *= acceptance(b, self.texture, x + j, y);
+                if FIBER || (!NORMAL && (!self.texture.is_empty() || b.shape == Shape::Fiber)) {
+                    if FIBER {
+                        alpha *= fiber_acceptance(grain, x + j, y);
+                    } else {
+                        alpha *= acceptance(b, self.texture, x + j, y);
+                    }
                     if alpha <= 0. {
                         continue;
                     }
@@ -433,7 +475,9 @@ impl Stroke<'_> {
                     *entry = old + (1. - old) * a;
                     a = (*entry - old) * alpha / (1. - old * alpha).max(1e-7);
                 }
-                let mut paint = if let Some(other) = self.secondary {
+                let mut paint = if NORMAL {
+                    pigment
+                } else if let Some(other) = self.secondary {
                     let side = ((v + 1.) * 0.5).clamp(0., 1.);
                     lerp(pigment, other, side * (1. - b.wet))
                 } else {
@@ -448,7 +492,12 @@ impl Stroke<'_> {
                         };
                     }
                 }
-                *pix = blend(*pix, scale(paint, a), b.mode, self.lock);
+                let src = scale(paint, a);
+                *pix = if NORMAL {
+                    blend(*pix, src, Mode::Normal, false)
+                } else {
+                    blend(*pix, src, b.mode, self.lock)
+                };
             }
         });
     }
@@ -687,6 +736,8 @@ pub struct Batch<'a> {
 }
 
 pub(crate) type Packet<'a> = (Batch<'a>, &'a [u8]);
+pub(crate) const SERIES_LIMIT: usize = 256;
+type Recorder<'a> = dyn FnMut(&Surface, Rect) + 'a;
 
 struct OrderedPath<'a> {
     batch: Batch<'a>,
@@ -796,16 +847,15 @@ impl Batch<'_> {
             .map(|[r, g, b]| [decode(r), decode(g), decode(b), 1.]))
     }
 
-    // A wet stroke must see the final colour of every previous stroke it
-    // can touch. Only dispatch consecutive paths with entirely disjoint
-    // tile footprints, including the pickup neighbourhood and any display
-    // sampling margin. Each worker temporarily owns whole tiles, no copies.
-    pub(crate) fn ordered(
+    // Each tile records the first free wave after its last writer. This
+    // orders every pair of intersecting paths, including wet pickups. The
+    // display recorder also needs consecutive paths and a sampling margin.
+    pub(crate) fn schedule(
         s: &mut Surface,
         packets: &[Packet<'_>],
         parallel: bool,
         margin: usize,
-        mut observe: impl FnMut(&Surface, Rect),
+        mut observe: Option<&mut Recorder<'_>>,
     ) -> Result<usize, String> {
         let mut scratch = Vec::new();
         let mut dabs = 0;
@@ -821,7 +871,9 @@ impl Batch<'_> {
                 while !buf.is_empty() {
                     let path = Path::read(&mut buf, s, batch.brush)?;
                     dabs += batch.paint(s, &path, secondary, &mut scratch);
-                    observe(s, path.area);
+                    if let Some(record) = &mut observe {
+                        record(s, path.area);
+                    }
                 }
             }
             return Ok(dabs);
@@ -831,10 +883,10 @@ impl Batch<'_> {
 
         let (side, cols, w, h) = (s.side, s.cols, s.w, s.h);
         let limit = (rayon::current_num_threads() * 2).min(16);
-        let mut local = Vec::new();
-        let mut paths: Vec<OrderedPath<'_>> = Vec::with_capacity(limit);
-        let mut busy = vec![0_usize; s.tiles.len()];
-        let mut group = 1;
+        let mut local: Vec<(Surface, Vec<Pixel>)> = Vec::new();
+        let mut queue = Vec::new();
+        let mut available = vec![0_usize; s.tiles.len()];
+        let mut last_wave = 0;
         let tile_rows = |(l, t, r, b): Rect| {
             let (x, y) = (
                 l.saturating_sub(margin) / side,
@@ -843,38 +895,50 @@ impl Batch<'_> {
             let end = (r + margin).min(w).div_ceil(side);
             (y..(b + margin).min(h).div_ceil(side)).map(move |j| j * cols + x..j * cols + end)
         };
-        let flush = |s: &mut Surface,
-                     paths: &[OrderedPath<'_>],
-                     local: &mut Vec<(Surface, Vec<Pixel>)>,
-                     scratch: &mut Vec<Pixel>,
-                     observe: &mut dyn FnMut(&Surface, Rect)| {
-            let count: usize;
+        let mut paint = |s: &mut Surface, paths: &[(usize, OrderedPath<'_>)]| {
             if paths.len() < 2 {
-                count = paths.iter().map(|job| job.paint(s, scratch)).sum();
+                paths
+                    .iter()
+                    .map(|(_, job)| job.paint(s, &mut scratch))
+                    .sum::<usize>()
             } else {
                 while local.len() < paths.len() {
                     local.push((Surface::empty(s.w, s.h, side), Vec::new()));
                 }
                 let slots = &mut local[..paths.len()];
                 let exchange = |s: &mut Surface, slots: &mut [(Surface, Vec<Pixel>)]| {
-                    for (job, (layer, _)) in paths.iter().zip(slots) {
+                    for ((_, job), (layer, _)) in paths.iter().zip(slots) {
                         for row in tile_rows(job.path.area) {
                             s.tiles[row.clone()].swap_with_slice(&mut layer.tiles[row]);
                         }
                     }
                 };
                 exchange(s, slots);
-                count = slots
+                let count: usize = slots
                     .par_iter_mut()
                     .zip(paths)
-                    .map(|((layer, patch), job)| job.paint(layer, patch))
+                    .map(|((layer, patch), (_, job))| job.paint(layer, patch))
                     .sum();
                 exchange(s, slots);
+                count
             }
-            for job in paths {
-                observe(s, job.path.area);
+        };
+        let ordered = observe.is_some();
+        let mut flush = |s: &mut Surface, queue: &mut Vec<(usize, OrderedPath<'_>)>| {
+            if !ordered {
+                queue.sort_unstable_by_key(|entry| entry.0);
             }
-            count
+            for wave in queue.chunk_by(|a, b| a.0 == b.0) {
+                for chunk in wave.chunks(limit) {
+                    dabs += paint(s, chunk);
+                    if let Some(record) = &mut observe {
+                        for (_, job) in chunk {
+                            record(s, job.path.area);
+                        }
+                    }
+                }
+            }
+            queue.clear();
         };
         for &(batch, mut buf) in packets {
             let secondary = batch.setup(s)?;
@@ -883,24 +947,32 @@ impl Batch<'_> {
                 if path.area.0 >= path.area.2 || path.area.1 >= path.area.3 {
                     path.area = (0, 0, 0, 0);
                 }
-                if paths.len() == limit
-                    || tile_rows(path.area).any(|row| busy[row].contains(&group))
-                {
-                    dabs += flush(s, &paths, &mut local, &mut scratch, &mut observe);
-                    paths.clear();
-                    group += 1;
+                if queue.len() == SERIES_LIMIT {
+                    flush(s, &mut queue);
+                    last_wave = 0;
+                    available.fill(0);
+                }
+                let mut wave = if ordered { last_wave } else { 0 };
+                for row in tile_rows(path.area) {
+                    if let Some(&last) = available[row].iter().max() {
+                        wave = wave.max(last);
+                    }
                 }
                 for row in tile_rows(path.area) {
-                    busy[row].fill(group);
+                    available[row].fill(wave + 1);
                 }
-                paths.push(OrderedPath {
-                    batch,
-                    path,
-                    secondary,
-                });
+                last_wave = wave;
+                queue.push((
+                    wave,
+                    OrderedPath {
+                        batch,
+                        path,
+                        secondary,
+                    },
+                ));
             }
         }
-        dabs += flush(s, &paths, &mut local, &mut scratch, &mut observe);
+        flush(s, &mut queue);
         Ok(dabs)
     }
 
@@ -916,16 +988,34 @@ impl Batch<'_> {
         packets: &[Packet<'_>],
         parallel: bool,
     ) -> Result<usize, String> {
-        if packets.iter().any(|(b, _)| b.brush.wet > 0.) {
-            return Self::ordered(s, packets, parallel, 0, |_, _| {});
+        if !parallel || !s.can_split_rows() {
+            return Self::schedule(s, packets, false, 0, None);
+        }
+        let dry = |p: &Packet<'_>| p.0.brush.wet == 0.;
+        if packets.iter().any(|p| !dry(p)) {
+            // One wet dab must not serialize a long, independent dry wash.
+            // Keep short interleaved marks in the same dependency schedule.
+            let (mut begin, mut next, mut dabs) = (0, 0, 0);
+            for run in packets.chunk_by(|a, b| dry(a) == dry(b)) {
+                if run.len() >= 16 && dry(&run[0]) {
+                    if begin != next {
+                        dabs += Self::schedule(s, &packets[begin..next], parallel, 0, None)?;
+                    }
+                    dabs += Self::dry(s, run)?;
+                    begin = next + run.len();
+                }
+                next += run.len();
+            }
+            return Ok(dabs + Self::schedule(s, &packets[begin..], parallel, 0, None)?);
         }
         let threshold = if packets.len() == 1 { 8192 } else { 1024 };
-        if !parallel
-            || packets.iter().map(|p| p.1.len()).sum::<usize>() < threshold
-            || !s.can_split_rows()
-        {
-            return Self::ordered(s, packets, false, 0, |_, _| {});
+        if packets.iter().map(|p| p.1.len()).sum::<usize>() < threshold {
+            return Self::schedule(s, packets, false, 0, None);
         }
+        Self::dry(s, packets)
+    }
+
+    fn dry(s: &mut Surface, packets: &[Packet<'_>]) -> Result<usize, String> {
         let mut dabs = 0;
         let mut paths = Vec::new();
         // Keep preparation bounded independently of the total recording length.
@@ -1063,6 +1153,71 @@ mod tests {
                     assert_eq!(fibers.load(coord, channel).to_bits(), expected.to_bits());
                 }
             }
+        }
+    }
+
+    #[test]
+    fn source_over_kernels_match_general_deposit() {
+        for shape in [
+            Shape::Round,
+            Shape::Flat,
+            Shape::Bristle,
+            Shape::Fiber,
+            Shape::Tip,
+        ] {
+            let mut brush = test_brush();
+            brush.shape = shape;
+            brush.pooling = 0.45;
+            if brush.shape == Shape::Fiber {
+                brush.relief = 0.85;
+            }
+            if brush.shape == Shape::Tip {
+                brush.tip_width = 2;
+                brush.tip_height = 2;
+            }
+            let record = example();
+            let mut base = Surface::empty(123, 108, 32);
+            base.gradient(
+                (0., 0.),
+                (123., 108.),
+                [1., 0., 0., 1.],
+                [0., 0., 1., 1.],
+                false,
+                false,
+            );
+            let path = Path::read(&mut record.as_slice(), &base, &brush).unwrap();
+            let draw = |optimized: bool| {
+                let mut layer = base.clone();
+                let mut stroke = Stroke {
+                    brush: &brush,
+                    tip: &[31, 250, 112, 15],
+                    texture: &[],
+                    secondary: None,
+                    lock: false,
+                    rgb: path.rgb,
+                    opacity: path.opacity,
+                    seed: path.seed,
+                    length: path.length,
+                    carried: CLEAR,
+                    fibers: (brush.shape == Shape::Fiber).then(|| Fibers::new(path.seed, 13.4)),
+                    coverage: Coverage::new(layer.w, layer.h),
+                    origin: (0, 0),
+                };
+                path.imprints(&brush, |tip| {
+                    if optimized && brush.shape == Shape::Fiber {
+                        stroke.deposit::<true, true>(&mut layer, tip, path.rgb);
+                    } else if optimized {
+                        stroke.deposit::<true, false>(&mut layer, tip, path.rgb);
+                    } else {
+                        stroke.deposit::<false, false>(&mut layer, tip, path.rgb);
+                    }
+                });
+                stroke.settle(&mut layer);
+                let mut out = vec![0; layer.w * layer.h * 16];
+                layer.pixels_into(layer.clip, true, false, &mut out);
+                out
+            };
+            assert!(draw(true) == draw(false));
         }
     }
 

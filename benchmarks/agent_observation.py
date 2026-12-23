@@ -51,7 +51,7 @@ def observe(path):
 
     def resident():
         memory = process.memory_full_info()
-        return {"rss": memory.rss, "uss": getattr(memory, "uss", None)}
+        return {k: getattr(memory, k, None) for k in ("rss", "uss", "private")}
 
     t = perf_counter()
     doc = Canvas.open(path, cache_mb=512)
@@ -93,12 +93,17 @@ def observe(path):
     render("redo_full")
     assert hashes["first"] == hashes["undo"]
     assert hashes["overview"] == pixels(doc.image(max_side=384))
+    # Outside timed operations, check all float channels at native resolution.
+    hashes["edited_linear"] = hashlib.sha256(doc.read(linear=True)).hexdigest()
+    doc.undo()
+    hashes["original_linear"] = hashlib.sha256(doc.read(linear=True)).hexdigest()
+    assert hashes["original_linear"] != hashes["edited_linear"]
     assert not any(k in sys.modules for k in ("desktop.engine", "impasto.viewer", "mcp"))
     result["hashes"] = hashes
     return result
 
 
-async def protocol(library, path, env, *, edit=False):
+async def protocol(library, path, env, *, edit=False, trials=0):
     import base64
     import io
 
@@ -138,8 +143,12 @@ async def protocol(library, path, env, *, edit=False):
         children = set(parent.children(recursive=True)).difference(skip)
         assert children
         nodes = sorted(p.name() for p in children)
-        amounts = [getattr(p.memory_full_info(), "uss", None) for p in children]
-        return {"tree": nodes, "uss": None if None in amounts else sum(amounts)}
+        memory = [p.memory_full_info() for p in children]
+        usage = {"tree": nodes}
+        for field in ("uss", "private"):
+            amounts = [getattr(m, field, None) for m in memory]
+            usage[field] = None if None in amounts else sum(amounts)
+        return usage
 
     t = perf_counter()
     async with stdio_client(params) as pipe, ClientSession(*pipe) as client:
@@ -220,6 +229,29 @@ async def protocol(library, path, env, *, edit=False):
             await read("saved", "preview", image=True, size=384)
             assert result["accept"]["rgba"] == result["try"]["rgba"] == result["saved"]["rgba"]
             assert result["accept"]["rgba"] != result["preview"]["rgba"]
+            if trials:
+                # Keep the first request sequence comparable. On the new head,
+                # replace one provisional stroke repeatedly without saving.
+                saved = checksum(path)
+                result["trials"] = []
+                for index in range(trials):
+                    mark = {**action, "color": f"#{(0x374BFA + 7919 * index) % 2**24:06x}"}
+                    await read(
+                        "candidate",
+                        "preview",
+                        image=True,
+                        size=384,
+                        revision=accepted["revision"],
+                        actions={"try": [mark]},
+                    )
+                    result["trials"].append(result.pop("candidate"))
+                assert (
+                    len({t["rgba"] for t in result["trials"]} | {result["saved"]["rgba"]})
+                    == trials + 1
+                )
+                assert checksum(path) == saved
+                await read("untouched", "preview", image=True, size=384)
+                assert result["untouched"]["rgba"] == result["saved"]["rgba"]
             return result
         full = await read("info", "info")
         assert full["revision"] == brief["revision"]
@@ -281,17 +313,25 @@ def transfer(folder, action):
         loaded.export(back)
         return result
     if action == "legacy":
-        # Only the baseline package may handle this step. Reject v2 before
-        # consuming any records, reopen the compatible copy and continue it.
-        try:
-            Canvas.open(compact)
-        except ValueError as exc:
-            assert "unsupported project format" in str(exc)
+        # A pre-v2 baseline must reject v2. A newer baseline must prove
+        # that it can reopen the whole compact graph, not just its preview.
+        from impasto import storage
+
+        reference = Canvas.open(source)
+        supports_compact = getattr(storage, "COMPACT_FORMAT", None) == 2
+        if supports_compact:
+            verify_history(reference, Canvas.open(compact))
         else:
-            raise ValueError("use a pre-v2 package for the legacy check")
+            try:
+                Canvas.open(compact)
+            except ValueError as exc:
+                assert "unsupported project format" in str(exc)
+            else:
+                raise ValueError("a pre-v2 package accepted the compact file")
         doc = Canvas.open(back)
-        verify_history(Canvas.open(source), doc)
-        result = {"rgba": pixels(doc.image())}
+        verify_history(reference, doc)
+        del reference
+        result = {"rgba": pixels(doc.image()), "baseline_compact": supports_compact}
         with doc.edit("old-client"):
             doc.layer("handoff")
             doc.stroke([(5, 7), (36, 12)], "violet", 9, seed=25)
@@ -363,7 +403,7 @@ def compare(path, args):
                 mcp = asyncio.run(protocol(lib, copy, env))
                 trial = folder / "trial.photomind"
                 shutil.copyfile(copy, trial)
-                session = asyncio.run(protocol(lib, trial, env, edit=True))
+                session = asyncio.run(protocol(lib, trial, env, edit=True, trials=args.trials))
                 trial.unlink()
                 samples[label] = {"sdk": sdk, "mcp": mcp, "session": session}
             before, after = samples["before"], samples["after"]
@@ -372,10 +412,15 @@ def compare(path, args):
                 assert before["mcp"][key]["sha256"] == after["mcp"][key]["sha256"]
             for key in ("preview", "repeat", "try", "accept", "saved"):
                 assert before["session"][key]["rgba"] == after["session"][key]["rgba"]
+            if args.trials:
+                assert [t["rgba"] for t in before["session"]["trials"]] == [
+                    t["rgba"] for t in after["session"]["trials"]
+                ]
             report["rounds"].append(samples)
             print(report["name"], "round", i + 1, "matched", flush=True)
         result = worker(libraries["after"], "convert")
         legacy = worker(libraries["before"], "legacy")
+        result["baseline_compact"] = legacy.pop("baseline_compact")
         assert result["rgba"] == legacy["rgba"]
         assert legacy == worker(libraries["after"], "continue")
         assert legacy["extended"] != legacy["rgba"]
@@ -419,12 +464,15 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--threads", type=int, default=8)
+    parser.add_argument("--trials", type=int, default=0, help="extra unsaved trials after adoption")
     parser.add_argument(
         "--reopen-copies",
         action="store_true",
         help="also compare SDK read, render and edit on the new v1 and v2 copies",
     )
     args = parser.parse_args()
+    if args.trials < 0:
+        parser.error("trials must be nonnegative")
     if args.rounds <= 0 or args.threads <= 0:
         parser.error("rounds and threads must be positive")
     if args.output.exists():

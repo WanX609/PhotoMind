@@ -126,7 +126,7 @@ def resize_state(original, size, mode, anchor, ppi):
             pts = op.coordinates().copy()
             pts[:, 0] *= sx
             pts[:, 1] *= sy
-            pad = d * (1 + op.brush.scatter) + 5
+            pad = d * (1 + op.recipe.scatter) + 5
             box = (
                 math.floor(float(pts[:, 0].min()) - pad),
                 math.floor(float(pts[:, 1].min()) - pad),

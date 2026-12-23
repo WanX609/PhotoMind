@@ -1,6 +1,7 @@
 mod brush;
 mod color;
 mod display;
+mod idle;
 mod observe;
 mod preview;
 mod region;
@@ -109,6 +110,10 @@ impl Surface {
     }
     fn fork(&self) -> Self {
         self.clone()
+    }
+    fn store_tiles(&self, py: Python<'_>) -> PyResult<idle::StoredSurface> {
+        check(self.pickups.is_none(), "unfinished pickup window")?;
+        Ok(py.allow_threads(|| idle::StoredSurface::store(self)))
     }
     /// Share only tiles intersecting a read window. Preserve canvas coordinates so
     /// existing masks and group blending still address exactly the same pixels.
@@ -349,7 +354,7 @@ impl Surface {
         trace: Option<&mut preview::ViewTrack>,
     ) -> PyResult<usize> {
         check(
-            (1..=64).contains(&packets.len()),
+            (1..=brush::SERIES_LIMIT).contains(&packets.len()),
             "invalid brush series length",
         )?;
         py.allow_threads(|| {
@@ -518,6 +523,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<BrushTemplate>()?;
     m.add_class::<Surface>()?;
     m.add_class::<brush::demand::WetWindow>()?;
+    m.add_class::<idle::StoredSurface>()?;
+    m.add("SERIES_LIMIT", brush::SERIES_LIMIT)?;
     m.add_class::<preview::ViewTrack>()?;
     m.add_function(wrap_pyfunction!(intersections, m)?)?;
     m.add("ENGINE_VERSION", 1)?;

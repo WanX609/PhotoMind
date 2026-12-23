@@ -65,11 +65,14 @@ def map_colors(tint):
             count, size, r, g, b, a, seed = HEADER.unpack_from(op.data)
             source = (r, g, b, a)
             primary = tint(source)
-            tip = map_tip(op.brush, tint)
-            if primary == source and tip is op.brush:
+            original = tip = op.paint
+            if op.recipe.secondary is not None:
+                original = op.brush
+                tip = map_tip(original, tint)
+            if primary == source and tip is original:
                 return op
             header = HEADER.pack(count, size, *primary, seed)
-            return replace(op, brush=tip, data=header + op.data[HEADER.size :])
+            return replace(op, paint=tip, data=header + op.data[HEADER.size :])
         args = map_stops(op.kind, op.args, tint)
         return op if args == op.args else replace(op, args=args)
 
