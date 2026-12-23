@@ -54,6 +54,52 @@ def insert_bad_link(src, work, kind):
     return key, packed
 
 
+def test_save_as_shares_only_proven_links_and_keeps_write_tokens_separate(tmp_path):
+    doc = Canvas(48, 32)
+    doc.stroke([(5, 1), (30, 14)], "navy", 8)
+    paths = [(tmp_path / f"v{i}.photomind").resolve() for i in range(5)]
+    original = doc.version
+    doc.save(paths[0])
+    base = doc._file_versions[paths[0]]
+    doc.save(paths[1])
+    twin = doc._file_versions[paths[1]]
+    assert base.token != twin.token and base.added is twin.added
+    prior = twin
+    for i, path in enumerate(paths[2:]):
+        doc.stroke([(i, 12)], "red", 3, seed=i)
+        doc.save(path)
+        stamp = doc._file_versions[path]
+        assert stamp.shared is prior and stamp.added.isdisjoint(prior.links)
+        assert stamp.links == Canvas.open(path)._file_versions[path].links
+        prior = stamp
+
+    # A normal save replaces this file's suffix, even when switching paths.
+    for path in (paths[2], paths[-1], paths[2]):
+        parent = doc._file_versions[path].shared
+        doc.stroke([(17, 10)], "white", 4)
+        doc.save(path)
+        assert doc._file_versions[path].shared is parent
+        loaded = Canvas.open(path)
+        assert list(loaded._history) == list(doc._history)
+        np.testing.assert_array_equal(loaded.read(linear=True), doc.read(linear=True))
+
+    # This page was verified in a later copy, never in the first file.
+    key, packed = insert_bad_link(paths[0], paths[-1], "page")
+    with pytest.raises(ConflictError):
+        doc.save(paths[0])
+    assert Canvas.open(paths[0]).version == original and doc._file_versions[paths[0]] is base
+    with closing(sqlite3.connect(paths[0])) as db, db:
+        db.execute("UPDATE objects SET data=? WHERE digest=?", (packed, key))
+    doc.save(paths[0])
+    other = Canvas.open(paths[1])
+    other.stroke([(18, 8)], "green", 6)
+    other.save(paths[1])
+    with pytest.raises(ConflictError):
+        doc.save(paths[1])
+    assert Canvas.open(paths[1]).version == other.version
+    assert Canvas.open(paths[0]).version == doc.version
+
+
 @pytest.mark.parametrize("compact", [False, True])
 @pytest.mark.parametrize("kind", ["brush", "page", "block", "layer", "state"])
 def test_handoff_checks_new_links_to_orphaned_objects(tmp_path, compact, kind):

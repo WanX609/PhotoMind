@@ -105,10 +105,34 @@ def _resources(entries):
 
 
 class _Saved(NamedTuple):
-    """Links reachable in this file at the last successful open or commit."""
+    """Per-file write token and an immutable set of verified structural keys."""
 
     token: str
-    links: frozenset[str]
+    added: frozenset[str]
+    shared: _Saved | None = None
+
+    @property
+    def links(self):
+        if self.shared is None:
+            return self.added
+        keys = set(self.added)
+        part = self.shared
+        while part is not None:
+            keys.update(part.added)
+            part = part.shared
+        return keys
+
+    @classmethod
+    def capture(cls, token, keys, shared):
+        # Sharing is a storage optimization *after* verifying the destination.
+        # A path never inherits write authority or unverified keys from another.
+        if isinstance(shared, cls):
+            prior = shared.links
+            if prior <= keys:
+                if len(prior) == len(keys):
+                    return shared._replace(token=token)
+                return cls(token, frozenset(keys - prior), shared)
+        return cls(token, frozenset(keys))
 
 
 # Keep structural keys, not an extra index of every individual brush or revision.
@@ -939,7 +963,7 @@ class _Handoff(NamedTuple):
             raise ConflictError("原工程校验失败，已保留独立工作副本") from exc
 
 
-def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
+def _persist(doc, path, token, *, created, copy_format=None, page_keys=None, shared=None):
     mode = "rwc" if created else "rw"
     with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True, timeout=5)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
@@ -970,11 +994,12 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
                 expected = doc._file_versions[path]
                 if prior != expected.token or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
-                verified = (
-                    expected.verify(db, meta, doc)
-                    if isinstance(expected, _Handoff)
-                    else expected.links
-                )
+                if isinstance(expected, _Handoff):
+                    verified = expected.verify(db, meta, doc)
+                else:
+                    verified = expected.links
+                    # Replace this path's delta. Normal saves never grow the chain.
+                    shared = expected.shared
             known = set() if created else {r[0] for r in db.execute("SELECT id FROM revisions")}
             writer = _Writer(
                 db,
@@ -1016,7 +1041,7 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
             if original != doc.size:
                 indices["original_size"] = original
             _publish(db, doc, token, {k: v for k, v in indices.items() if v})
-            saved = _Saved(token, frozenset(writer.links))
+            saved = _Saved.capture(token, writer.links, shared)
     return generation, saved
 
 
@@ -1056,6 +1081,11 @@ def save(doc, path: Path, *, copy_format=None, page_keys=None):
                 created=True,
                 copy_format=copy_format,
                 page_keys={} if copy_format is not None else page_keys,
+                shared=(
+                    doc._file_versions.get(doc._live_path)
+                    if copy_format is None and path not in doc._file_versions
+                    else None
+                ),
             )
             try:
                 if os.name == "nt":
