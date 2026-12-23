@@ -846,7 +846,7 @@ class Document:
             live.publish(self, "saved")
 
     @classmethod
-    def open(cls, path, *, parallel=True, cache_mb=512, _resident=None):
+    def open(cls, path, *, parallel=True, cache_mb=512, _resident=None, _keep_base=False):
         """Open a native project, or import PSD/ORA without a save target."""
         from .storage import load
 
@@ -855,7 +855,14 @@ class Document:
             with Path(path).open("rb") as stream:
                 if stream.read(16) != b"SQLite format 3\0":
                     return cls.from_layered(path, parallel=parallel, cache_mb=cache_mb)
-        doc = load(cls, Path(path), parallel=parallel, cache_mb=cache_mb, resident=_resident)
+        doc = load(
+            cls,
+            Path(path),
+            parallel=parallel,
+            cache_mb=cache_mb,
+            resident=_resident,
+            keep_base=_keep_base,
+        )
         doc._live_path = next(iter(doc._file_versions))
         doc._live_saved = doc.version
         return doc

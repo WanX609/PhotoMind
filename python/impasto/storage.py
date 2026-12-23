@@ -283,6 +283,64 @@ class _Writer:
         return self.put("state", _json(record))
 
 
+_SCAN_MIN = 512
+_TABLES = (
+    "CREATE TABLE objects(digest TEXT PRIMARY KEY, kind TEXT NOT NULL, data BLOB NOT NULL)",
+    "CREATE TABLE revisions(id TEXT PRIMARY KEY, record BLOB NOT NULL, digest TEXT NOT NULL)",
+    "CREATE TABLE current(id INTEGER PRIMARY KEY CHECK(id=1), token TEXT, manifest BLOB, digest TEXT)",
+)
+
+
+def _trial_digest(db, limit):
+    """Prove an exact repeat inside this read transaction, including pending WAL pages."""
+    if limit <= 0 or not hasattr(db, "serialize"):
+        return None
+    try:
+        # SQLite can omit pager pragmas independently of serialization.
+        (page,) = db.execute("PRAGMA main.page_size").fetchone() or (0,)
+        (count,) = db.execute("PRAGMA main.page_count").fetchone() or (0,)
+        size = page * count
+        if not 0 < size <= limit:
+            return None
+        # The same bytes in a view need not produce the same rows.
+        schema = db.execute(
+            "SELECT sql FROM sqlite_master WHERE name IN ('objects','revisions','current')"
+        )
+        if {sql for (sql,) in schema} != set(_TABLES):
+            return None
+        image = db.serialize()
+        # Some SQLite versions substitute a zero page for a failed pager read.
+        # A false miss (padding across pages) only costs a normal verification.
+        if len(image) == size and bytes(page) not in image:
+            return sha256(image).digest()
+    except (sqlite3.Error, MemoryError, OverflowError):
+        pass
+    finally:
+        if not db.in_transaction:
+            raise sqlite3.OperationalError("project read transaction ended early")
+    return None
+
+
+class _TrialBase:
+    """A held trial already owns its input revisions. Never extend their lifetime."""
+
+    def __init__(self, doc, saved, proof, objects):
+        self.proof = proof
+        self.saved = saved
+        self.history = doc._history.copy()
+        self.pages = tuple(
+            (key, entry[1]) for (kind, key), entry in objects.items() if kind == "page"
+        )
+
+    def matches(self, proof, token):
+        # A cross-format save can rebind metadata on a shared page.
+        return (
+            self.saved.token == token
+            and self.proof == proof
+            and all(page.digest == key for key, page in self.pages)
+        )
+
+
 class ReadCache:
     """One resident client's verified immutable objects. Never holds a DB handle or cursor."""
 
@@ -293,6 +351,8 @@ class ReadCache:
         self.identity = None
         self.objects = {}
         self.page_counts = {}
+        self._charge = 0
+        self._trial = None
         self._renderer = None
 
     @property
@@ -301,6 +361,8 @@ class ReadCache:
 
     def detach(self):
         """A background job can pass the renderer to an editor on another thread."""
+        self._charge = 0
+        self._trial = None
         self._renderer = None
 
     def release_covered(self):
@@ -329,18 +391,47 @@ class ReadCache:
             self.page_counts.clear()
             self.detach()
 
-    def finish(self, doc, reader):
+    def finish(self, doc, reader, saved, proof):
         # Promote only a completely verified graph. Keep decoded pages and rendered
         # layers together or neither, so layer keys cannot pin an oversized project.
+        self._trial = None
         self.objects = reader.verified or {}
         self.page_counts.clear()
         if not self.objects:
             self.detach()
             return
+        self._charge = self.budget - reader.remaining
+        self._resume(doc)
+        if proof:
+            from weakref import ref
+
+            doc._trial_base = _TrialBase(doc, saved, proof, self.objects)
+            self._trial = ref(doc._trial_base)
+
+    def trial_base(self, db, doc, token):
+        n = len(self.objects)
+        if (
+            n < _SCAN_MIN
+            or self.check is not None
+            or self._renderer is None
+            or self._charge > self.budget
+        ):
+            return None, None
+        # CPython may hold both SQLite's image and its own duplicate briefly.
+        # Only consider dense small-resource workloads, never oversized rasters.
+        free = min(doc._renderer.budget, self._renderer.budget) - self._renderer.cached_bytes
+        limit = min(48 * 1024**2, self.budget // 4, n * 2048, self._charge // 2, free // 2)
+        proof = _trial_digest(db, limit)
+        prior = self._trial() if proof and self._trial else None
+        if prior is not None and prior.matches(proof, token):
+            return proof, prior
+        return proof, None
+
+    def _resume(self, doc):
         renderer = doc._renderer
         # Large paintings may borrow unused tile space for verified pages.
         # The two pools together never retain more than their old total.
-        borrowed = max(0, self.shared - reader.remaining)
+        borrowed = max(0, self.shared - (self.budget - self._charge))
         renderer.budget = max(0, renderer.budget - borrowed)
         if self._renderer is not None:
             renderer.resume(self._renderer, doc._state)
@@ -366,7 +457,7 @@ class _Reader:
         self.verified = {} if self.remaining else None
         self.small_blocks = {}
         self.checked_brushes = {}
-        self.checked = self._scan_prior() if self.remaining and len(self.prior) >= 512 else ()
+        self.checked = self._scan_prior() if self.remaining and len(self.prior) >= _SCAN_MIN else ()
         self.borrowed_brushes = None
         if reuse is not None and reuse.size == size and resident is None:
             # A saved trial usually shares most pages with the canvas. Borrow these
@@ -886,15 +977,8 @@ def _metadata(db):
 def _initialize(db, version):
     db.execute(f"PRAGMA application_id={APP_ID}")
     db.execute(f"PRAGMA user_version={version}")
-    db.execute(
-        "CREATE TABLE objects(digest TEXT PRIMARY KEY, kind TEXT NOT NULL, data BLOB NOT NULL)"
-    )
-    db.execute(
-        "CREATE TABLE revisions(id TEXT PRIMARY KEY, record BLOB NOT NULL, digest TEXT NOT NULL)"
-    )
-    db.execute(
-        "CREATE TABLE current(id INTEGER PRIMARY KEY CHECK(id=1), token TEXT, manifest BLOB, digest TEXT)"
-    )
+    for statement in _TABLES:
+        db.execute(statement)
 
 
 def _publish(db, doc, token, indices):
@@ -1348,22 +1432,35 @@ def _read_history(db, m, reuse, resident=None, *, handoff=None):
     return history, names, choices, reader
 
 
-def load(cls, path, *, reuse=None, resident=None, _handoff=None, **kwargs):
+def load(cls, path, *, reuse=None, resident=None, _handoff=None, keep_base=False, **kwargs):
     path = path.resolve(strict=True)
     with _snapshot(path) as (db, token, m):
         doc = cls(m["width"], m["height"], tile_size=m["tile"], **kwargs)
         if resident is not None:
             resident.bind((path, m["doc"], doc._renderer.size))
         doc._doc_id = m["doc"]
-        doc._history, doc._version_names, doc._choices, reader = _read_history(
-            db, m, reuse._state if reuse is not None else None, resident, handoff=_handoff
-        )
+        proof = prior = None
+        if keep_base and resident is not None and reuse is None and _handoff is None:
+            proof, prior = resident.trial_base(db, doc, token)
+        if prior is not None:
+            doc._history = prior.history.copy()
+            doc._version_names, doc._choices = _index(m, doc._history)
+            saved = prior.saved
+            doc._trial_base = prior
+        else:
+            doc._history, doc._version_names, doc._choices, reader = _read_history(
+                db, m, reuse._state if reuse is not None else None, resident, handoff=_handoff
+            )
+            saved = _Saved(token, frozenset(reader.links))
         doc._requests = {r.request: r.id for r in doc._history.values() if r.request}
         doc._head = m["head"]
         doc._state = doc._history[doc._head].state
         doc._redo = m["redo"]
-        doc._file_versions[path] = _Saved(token, frozenset(reader.links))
+        doc._file_versions[path] = saved
         doc._live_generation = m.get("generation", 0)
         if resident is not None:
-            resident.finish(doc, reader)
+            if prior is not None:
+                resident._resume(doc)
+            else:
+                resident.finish(doc, reader, saved, proof)
         return doc

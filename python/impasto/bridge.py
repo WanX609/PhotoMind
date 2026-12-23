@@ -767,8 +767,8 @@ class Workspace:
         if self._cache is not None:
             self._cache.release_covered()
 
-    def _open(self, path):
-        doc = Canvas.open(path, _resident=self._cache)
+    def _open(self, path, *, keep_base=False):
+        doc = Canvas.open(path, _resident=self._cache, _keep_base=keep_base)
         doc._live_source = self._source
         return doc
 
@@ -1276,10 +1276,13 @@ class Workspace:
     ):
         """Leave disk untouched. An explicit try keeps one proposal in this workspace."""
         path = self.path(project)
-        doc = self._open(path)
+        keep = isinstance(actions, dict) and actions.keys() == {"try"}
+        # A one-off preview never pays to index a second proposal.
+        prior = self._proposal
+        repeated = keep and prior is not None and prior.path == path and prior.base == base
+        doc = self._open(path, keep_base=repeated)
         doc._live_trial = True
         _require_head(doc, base)
-        keep = isinstance(actions, dict) and actions.keys() == {"try"}
         if keep:
             if batch is not None or not isinstance(actions["try"], list) or not actions["try"]:
                 raise ValueError("try requires a nonempty action list without batch")
