@@ -375,7 +375,7 @@ impl Surface {
                 .collect();
             match trace {
                 Some(track) => track.paint(self, &sequence, true),
-                None => brush::Batch::ordered(self, &sequence, true, 0, |_, _| {}),
+                None => brush::Batch::series(self, &sequence, true),
             }
         })
         .map_err(PyValueError::new_err)

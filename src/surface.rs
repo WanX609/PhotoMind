@@ -63,21 +63,27 @@ impl Surface {
 
     /// Give each worker exclusive tile rows in canvas coordinates. The caller
     /// guarantees that no output depends on a pixel from a different band.
-    pub fn parallel_rows(&mut self, paint: impl Fn(&mut Self) -> usize + Send + Sync) -> usize {
+    pub fn parallel_rows(
+        &mut self,
+        top: usize,
+        bottom: usize,
+        jobs: usize,
+        paint: impl Fn(&mut Self) -> usize + Send + Sync,
+    ) -> usize {
         let (w, h, side, cols, clip) = (self.w, self.h, self.side, self.cols, self.clip);
-        let rows = h.div_ceil(side).div_ceil(2 * rayon::current_num_threads());
-        self.tiles
+        let first = top / side;
+        let end = bottom.div_ceil(side);
+        let rows = (end - first).div_ceil(jobs);
+        self.tiles[first * cols..end * cols]
             .par_chunks_mut(cols * rows)
             .enumerate()
             .map(|(i, tiles)| {
-                let top = (i * rows * side).max(clip.1);
-                let bottom = ((i + 1) * rows * side).min(clip.3);
-                if top >= bottom {
-                    return 0;
-                }
+                let row = first + i * rows;
+                let top = (row * side).max(clip.1);
+                let bottom = ((row + rows).min(end) * side).min(clip.3);
                 let mut band = Self::empty(w, h, side);
                 band.clip = (clip.0, top, clip.2, bottom);
-                let start = i * cols * rows;
+                let start = row * cols;
                 let range = start..start + tiles.len();
                 band.tiles[range.clone()].swap_with_slice(tiles);
                 let count = paint(&mut band);

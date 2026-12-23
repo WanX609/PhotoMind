@@ -40,6 +40,38 @@ def test_parallel_batches_match_serial_and_count_crossings_once(preset, tile, ma
     assert render(True) == render(False)
 
 
+@pytest.mark.parametrize("wet", [False, True])
+@pytest.mark.parametrize("clip", [None, (6, 70, 349, 269)])
+def test_variable_brush_packets_agree_with_one_path_at_a_time(wet, clip):
+    w, h = 353, 308
+    box = (0, 0, w, h)
+    source = Surface(w, h, 32)
+    source.ramp((0, 0), (w, h), (91, 17, 24, 199), (42, 77, 32, 121), False, False)
+    if clip:
+        source.set_clip(clip)
+    serial = source.fork()
+    packets = []
+    count = 0
+    for i in range(64):
+        brush = Brush.preset(
+            "wet_push" if wet and i == 19 else ("loaded_oil", "wash", "eraser")[i % 3],
+            wet=0.6 if wet and i == 19 else 0.0,
+            opacity=i / 64,
+        )
+        data = stroke_op(
+            [(i * 7, -5), (275, 205), (40 + i, 320)],
+            brush=brush,
+            size=6 + i % 13,
+            color_value=(i, 101, 190, 80 + i),
+            seed=i,
+        ).data
+        packet = (brush.settings(), data, brush.tip, i % 5 == 0, brush.texture)
+        count += serial.paint(*packet, None, False)
+        packets.append(packet)
+    assert source.paint_series(packets) == count
+    assert source.read(box, True, False) == serial.read(box, True, False)
+
+
 @pytest.mark.parametrize("tile", [32, 128])
 @pytest.mark.parametrize("preset", ["loaded_oil", "wash", "pencil", "wet_push", "eraser"])
 def test_repeated_feather_per_mark_matches_fork_and_restrict(preset, tile):

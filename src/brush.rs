@@ -904,54 +904,82 @@ impl Batch<'_> {
         Ok(dabs)
     }
 
-    pub fn run(&self, s: &mut Surface, mut buf: &[u8], parallel: bool) -> Result<usize, String> {
-        let b = self.brush;
-        if b.wet > 0. {
-            return Batch::ordered(s, &[(*self, buf)], parallel, 0, |_, _| {});
+    pub fn run(&self, s: &mut Surface, buf: &[u8], parallel: bool) -> Result<usize, String> {
+        Self::series(s, &[(*self, buf)], parallel)
+    }
+
+    /// Dry pigment depends only on earlier paint at the same pixel. A change
+    /// of brush does not invalidate that property. Wet pickup and replay
+    /// callbacks use ordered paths instead, since they can read across bands.
+    pub(crate) fn series(
+        s: &mut Surface,
+        packets: &[Packet<'_>],
+        parallel: bool,
+    ) -> Result<usize, String> {
+        if packets.iter().any(|(b, _)| b.brush.wet > 0.) {
+            return Self::ordered(s, packets, parallel, 0, |_, _| {});
         }
-        let secondary = self.setup(s)?;
-        let mut scratch = Vec::new();
+        let threshold = if packets.len() == 1 { 8192 } else { 1024 };
+        if !parallel
+            || packets.iter().map(|p| p.1.len()).sum::<usize>() < threshold
+            || !s.can_split_rows()
+        {
+            return Self::ordered(s, packets, false, 0, |_, _| {});
+        }
         let mut dabs = 0;
-        // No scheduling for interactive marks.
-        if !parallel || buf.len() < 8192 || !s.can_split_rows() {
-            while !buf.is_empty() {
-                let path = Path::read(&mut buf, s, b)?;
-                dabs += self.paint(s, &path, secondary, &mut scratch);
-            }
-            return Ok(dabs);
-        }
-        // Keep preparation bounded independently of the total recording length.
         let mut paths = Vec::new();
-        while !buf.is_empty() {
-            paths.clear();
-            while !buf.is_empty() && paths.len() < 16384 {
-                let path = Path::read(&mut buf, s, b)?;
+        // Keep preparation bounded independently of the total recording length.
+        for &(batch, mut buf) in packets {
+            let secondary = batch.setup(s)?;
+            while !buf.is_empty() {
+                let path = Path::read(&mut buf, s, batch.brush)?;
                 if path.area.0 < path.area.2 && path.area.1 < path.area.3 && path.opacity != 0. {
-                    paths.push(path);
+                    paths.push(OrderedPath {
+                        batch,
+                        path,
+                        secondary,
+                    });
+                }
+                if paths.len() == 16384 {
+                    dabs += Self::dry_rows(s, &paths);
+                    paths.clear();
                 }
             }
-            if paths.len() < 16 {
-                for path in &paths {
-                    dabs += self.paint(s, path, secondary, &mut scratch);
-                }
-                continue;
-            }
-            dabs += s.parallel_rows(|band| {
-                let mut scratch = Vec::new();
-                let mut count = 0;
-                for path in &paths {
-                    if path.area.1 < band.clip.3 && path.area.3 > band.clip.1 {
-                        let n = self.paint(band, path, secondary, &mut scratch);
-                        // Report a crossing stroke's imprints exactly once.
-                        if path.area.1 >= band.clip.1 {
-                            count += n;
-                        }
+        }
+        Ok(dabs + Self::dry_rows(s, &paths))
+    }
+
+    fn dry_rows(s: &mut Surface, paths: &[OrderedPath<'_>]) -> usize {
+        // Short paths often form a single horizontal strip. Charge each
+        // worker at least a tile of estimated paint, and never create
+        // workers for rows outside the clipped paths.
+        let (mut top, mut bottom, mut area) = (s.h, 0, 0_usize);
+        for job in paths {
+            let (x, y, r, b) = job.path.area;
+            top = top.min(y);
+            bottom = bottom.max(b);
+            area = area.saturating_add((r - x) * (b - y));
+        }
+        let jobs = (area / (s.side * s.side)).min(2 * rayon::current_num_threads());
+        if paths.len() < 16 || jobs < 2 || top / s.side == (bottom - 1) / s.side {
+            let mut scratch = Vec::new();
+            return paths.iter().map(|job| job.paint(s, &mut scratch)).sum();
+        }
+        s.parallel_rows(top, bottom, jobs, |band| {
+            let mut scratch = Vec::new();
+            let mut count = 0;
+            for job in paths {
+                let (_, top, _, bottom) = job.path.area;
+                if top < band.clip.3 && bottom > band.clip.1 {
+                    let n = job.paint(band, &mut scratch);
+                    // Report a crossing stroke's imprints exactly once.
+                    if top >= band.clip.1 {
+                        count += n;
                     }
                 }
-                count
-            });
-        }
-        Ok(dabs)
+            }
+            count
+        })
     }
 }
 
