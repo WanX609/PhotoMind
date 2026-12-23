@@ -18,7 +18,7 @@ def _inherit(result, overrides, key, value):
 def combine(book, parts, defaults, controls):
     """Only an authoring request can read other tools. Never called by a loader."""
     from ._tool_inputs import check_values
-    from .bridge import REFERENCE_FIELDS
+    from .catalog import REFERENCE_FIELDS
 
     parts = json.loads(_encode(parts))
     if not isinstance(parts, list) or not 1 <= len(parts) <= 64:

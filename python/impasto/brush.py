@@ -14,9 +14,6 @@ from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
-import numpy as np
-from PIL import Image, ImageColor, ImageOps
-
 MODES = (
     "normal",
     "multiply",
@@ -114,6 +111,9 @@ class Brush:
         ):
             raise TypeError("follow must be bool and tip and texture must be bytes")
         if self.secondary is not None:
+            import numpy as np
+            from PIL import ImageColor
+
             rgb = (
                 ImageColor.getrgb(self.secondary)
                 if isinstance(self.secondary, str)
@@ -165,6 +165,9 @@ class Brush:
     @classmethod
     def from_tip(cls, source, *, invert=False, **settings) -> Brush:
         """Read an image/array. Alpha is used when present, otherwise white deposits paint."""
+        import numpy as np
+        from PIL import Image, ImageOps
+
         if isinstance(source, (str, Path)):
             with Image.open(source) as img:
                 return cls.from_tip(img, invert=invert, **settings)
@@ -427,6 +430,8 @@ def _settings(values):
 
 def _satin():
     """A soft belly with a loaded edge and continuous fine strands along the stroke."""
+    import numpy as np
+
     y, x = np.mgrid[-1:1:96j, -1:1:48j]
     belly = np.clip(1 - x * x - y * y, 0, 1)
     ridge = np.exp(-(((y + 0.47) / 0.16) ** 2))
@@ -446,6 +451,8 @@ def _satin():
 
 def _dry_knife():
     """A slanted blade with missing paint and a bead along one edge."""
+    import numpy as np
+
     y, x = np.mgrid[-1:1:128j, -1:1:64j]
     rng = np.random.default_rng(27)
     load = rng.uniform(0.05, 1, (32, 1)).repeat(4, axis=0)
@@ -468,6 +475,8 @@ def _dry_knife():
 
 def _fan():
     """Splayed tufts with a curved outer edge and individually split ends."""
+    import numpy as np
+
     y, x = np.mgrid[-1:1:160j, -1:1:120j]
     rng = np.random.default_rng(49)
     tip = np.zeros_like(x)

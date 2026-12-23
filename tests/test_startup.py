@@ -21,6 +21,56 @@ def test_lightweight_cli_imports():
     assert result.returncode == 0, result.stderr
 
 
+def test_discovery_stays_light_until_a_recipe_runs(tmp_path):
+    from impasto import TechniqueBook
+
+    TechniqueBook(tmp_path).save(
+        "mist",
+        [{"op": "stroke", "path": "@path", "size": 4, "color": "navy"}],
+        description="test brush",
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            dedent("""
+            import os
+            import sys
+            os.environ["IMPASTO_LIVE"] = "0"
+            os.chdir(sys.argv[1])
+            os.environ["IMPASTO_CONFIG_DIR"] = os.path.join(os.getcwd(), "preferences")
+            from impasto import TechniqueBook, reference
+            from impasto.cli import invoke
+
+            light = ["index", "actions", "brush_groups", "canvas", "path", "capabilities:mist", "packs"]
+            result = invoke("reference", {"topics": light})
+            assert "stroke" in result["index"]["actions"]
+            assert "round" in result["brush_groups"]["paint"]
+            assert result["canvas"]["presets"]["hd"] == (1920, 1080)
+            assert {"name":"mist", "inspect":"tool:mist"} in result["capabilities:mist"]["found"]
+            assert reference(*light) == result
+            assert not {
+                "numpy","PIL.Image","impasto._native","impasto.canvas",
+                "impasto.bridge","impasto.storage","impasto.render"
+            } & sys.modules.keys()
+
+            from impasto import Canvas, PRESETS
+            from impasto.bridge import reference as legacy
+            assert reference is legacy
+            assert "signature" in reference("stroke")["stroke"]
+            PRESETS["custom"] = PRESETS["fan"]
+            assert "custom" in reference("index")["index"]["brushes"]
+            recipe = reference("techniques:mist")["techniques:mist"]["found"][0]
+            doc = Canvas(24, 16)
+            TechniqueBook().use(doc, "mist", {"path":[[2, 6], [16, 6]]},revision=recipe["revision"])
+            assert doc.sample(8, 6)[3] > 0
+            """),
+            str(tmp_path),
+        ],
+        check=True,
+    )
+
+
 def test_no_executor_import_if_no_layer_pair_fits():
     subprocess.run(
         [

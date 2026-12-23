@@ -34,7 +34,7 @@ class _Recorder:
         self.actions = []
 
     def __getattr__(self, op):
-        from .bridge import PORTABLE
+        from .catalog import PORTABLE
         from .techniques import _signature
 
         if op not in PORTABLE:

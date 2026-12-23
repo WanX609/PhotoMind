@@ -13,7 +13,7 @@ from functools import lru_cache
 from itertools import islice
 from pathlib import Path
 
-from .files import publish
+from .files import _DEVICE, WorkspacePaths, publish
 
 _MAX_BYTES = 128 * 1024
 _NAME = re.compile(r"[\w-]{1,64}")
@@ -70,7 +70,7 @@ def _walk(value, slot, depth=0):
 
 
 def _check(spec):
-    from .bridge import PORTABLE
+    from .catalog import PORTABLE
 
     if not isinstance(spec, dict) or not _FIELDS <= spec.keys():
         raise ValueError("not an Impasto technique")
@@ -157,9 +157,7 @@ class TechniqueBook:
     """Data-only recipes stored in <workspace>/techniques. No imports or nested recipes."""
 
     def __init__(self, root=".", *, _batch=False):
-        from .bridge import Workspace
-
-        self._files = Workspace(root)
+        self._files = WorkspacePaths(root)
         self._directory = self._files.root / "techniques"
         self._batch = _batch
         self._last_path = None
@@ -300,7 +298,6 @@ class TechniqueBook:
     def pack_files(self):
         """Candidate leaf names for an explicitly opened library. No pack parsing."""
         from ._pack_manifest import LIMIT
-        from .bridge import _DEVICE
 
         candidates = []
         with os.scandir(self.root) as entries:
@@ -513,7 +510,6 @@ class TechniqueBook:
     def _paths(self):
         # Only consider direct children with legal leaf names. Resolve the common
         # parent once, not for every file. Named reads/writes still use _path.
-        from .bridge import _DEVICE
 
         if self._directory.resolve() != self._directory:
             raise ValueError("technique directory links are not allowed")

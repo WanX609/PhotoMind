@@ -18,9 +18,9 @@ if (
 
 if TYPE_CHECKING:
     from . import geometry
-    from .bridge import reference
     from .brush import PRESETS, Brush, Conversion, import_myb
     from .canvas import Canvas, Snapshot, View
+    from .catalog import reference
     from .document import ConflictError
     from .exporting import ExportError
     from .guide import guide_topics, painting_guide
@@ -46,7 +46,7 @@ _EXPORTS = {
     "guide_topics": "guide",
     "import_myb": "brush",
     "painting_guide": "guide",
-    "reference": "bridge",
+    "reference": "catalog",
     "geometry": "geometry",
 }
 __all__ = [

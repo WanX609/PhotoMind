@@ -396,11 +396,13 @@ def invoke(command, args):
 
         serve(args["root"], full=args["full"])
         return None
-    from .bridge import Workspace, _optional_feedback, reference
+    if command == "reference":
+        from .catalog import reference
+
+        return reference(*args["topics"])
+    from .bridge import Workspace, _optional_feedback
 
     ws = Workspace(source="CLI")
-    if command == "reference":
-        return reference(*args["topics"])
     if command == "import-layers":
         return ws.import_layers(**args)
     if command == "technique":
