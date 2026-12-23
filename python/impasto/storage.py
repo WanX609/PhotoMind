@@ -103,8 +103,10 @@ def _resources(entries):
 
 
 class _Writer:
-    def __init__(self, db, *, compact=False, page_keys=None):
+    def __init__(self, db, *, fresh, compact=False, page_keys=None):
         self.db = db
+        # In a newly initialized transaction this set covers the whole table.
+        self.fresh = fresh
         self.known = set()
         self.identities = {}
         self.recipes = {} if compact else None
@@ -113,7 +115,10 @@ class _Writer:
     def put(self, kind, data, *, page=None):
         key = _hash(kind, data)
         if key not in self.known:
-            if not self.db.execute("SELECT 1 FROM objects WHERE digest=?", (key,)).fetchone():
+            if (
+                self.fresh
+                or not self.db.execute("SELECT 1 FROM objects WHERE digest=?", (key,)).fetchone()
+            ):
                 packed = zlib.compress(data, 3)
                 self.db.execute("INSERT INTO objects VALUES (?,?,?)", (key, kind, packed))
                 if page is not None and len(data) < MAX_BYTES:
@@ -139,12 +144,16 @@ class _Writer:
             return self.ref("brush", value, type(value)._pack_project)
         # A compact page references one complete recipe plus the exact scalar.
         # Brush alpha and 8-bit colour alpha must remain independently editable.
+        if isinstance(value, _Variant):
+            # These share a validated full-opacity base. Memoize it directly,
+            # without building and retaining an index entry for every scalar.
+            base = value.base
+            return [self.ref("brush", base, type(base)._pack_project), value.opacity]
         idx = "brush", id(value)
         if idx not in self.identities:
-            brush = value.base if isinstance(value, _Variant) else value
-            key = brush._recipe_key()
+            key = value._recipe_key()
             if key not in self.recipes:
-                self.recipes[key] = self.put("brush", brush._pack_project(1.0))
+                self.recipes[key] = self.put("brush", value._pack_project(1.0))
             self.identities[idx] = [self.recipes[key], value.opacity]
         return self.identities[idx]
 
@@ -155,9 +164,12 @@ class _Writer:
         # A previous transaction may have rolled back. Check this database.
         if key and (
             key in self.known
-            or self.db.execute(
-                "SELECT 1 FROM objects WHERE digest=? AND kind='page'", (key,)
-            ).fetchone()
+            or (
+                not self.fresh
+                and self.db.execute(
+                    "SELECT 1 FROM objects WHERE digest=? AND kind='page'", (key,)
+                ).fetchone()
+            )
         ):
             self.known.add(key)
             return key
@@ -801,6 +813,10 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
     with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True, timeout=5)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("PRAGMA synchronous=FULL")
+        if created:
+            # A full copy revisits the digest index in random order. Give
+            # this connection up to 8 MiB, keeping incremental saves small.
+            db.execute("PRAGMA cache_size=-8192")
         with db:
             db.execute("BEGIN IMMEDIATE")
             # Order successful writes to this file, including undo and redo.
@@ -821,8 +837,10 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
                 clocks = meta.get("stroke_clock", {})
                 if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
-            known = {r[0] for r in db.execute("SELECT id FROM revisions")}
-            writer = _Writer(db, compact=version == COMPACT_FORMAT, page_keys=page_keys)
+            known = set() if created else {r[0] for r in db.execute("SELECT id FROM revisions")}
+            writer = _Writer(
+                db, fresh=created, compact=version == COMPACT_FORMAT, page_keys=page_keys
+            )
             original = next(iter(doc._history.values())).state.size
             for rev in doc._history.values():
                 if rev.id in known:

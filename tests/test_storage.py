@@ -60,6 +60,48 @@ def test_cold_brush_pages_keep_shared_ink_editable_and_exact(tmp_path, monkeypat
         assert doc.read(linear=True).tobytes() == source.read(linear=True).tobytes()
 
 
+def test_first_publication_reuses_known_recipes_without_probing_empty_tables(tmp_path, monkeypatch):
+    c = Canvas(72, 36)
+    with c.edit():
+        marks = [
+            c.stroke([(2, 4), (65, 17)], "#5d92c1", 6, brush="oil", opacity=(i + 1) / 276, seed=i)
+            for i in range(260)
+        ]
+    path = tmp_path / "first.photomind"
+    c.save(path)
+    opened = Canvas.open(path)
+    sql = []
+    initialize = storage._initialize
+
+    def trace(db, version):
+        initialize(db, version)
+        db.set_trace_callback(lambda s: sql.append(s) if s.startswith("SELECT") else None)
+
+    monkeypatch.setattr(storage, "_initialize", trace)
+    calls = []
+    recipe_key = Brush._recipe_key
+
+    def key(brush):
+        calls.append(brush)
+        return recipe_key(brush)
+
+    monkeypatch.setattr(Brush, "_recipe_key", key)
+    target = tmp_path / "small.photomind"
+    opened.export(target, policy="compact")
+    assert not [s for s in sql if "FROM objects" in s]
+    assert len(calls) <= 1
+    d = Canvas.open(target)
+    with sqlite3.connect(target) as db:
+        assert db.execute("SELECT count(*) FROM objects WHERE kind='brush'").fetchone() == (1,)
+    for mark in marks:
+        assert d.inspect(mark)["brush"].pack() == c.inspect(mark)["brush"].pack()
+    d.update(marks[0], opacity=0.77)
+    d.save(target)
+    reopened = Canvas.open(target)
+    assert reopened.inspect(marks[0])["brush"].opacity == 0.77
+    assert reopened.undo() == c.version
+
+
 def test_small_tip_variants_share_only_validated_recipes(tmp_path):
     from impasto.render import items
 
