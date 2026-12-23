@@ -18,12 +18,19 @@ from PIL import Image
 from . import live
 from ._native import Surface
 from .brush import LAYER_MODES
-from .model import STAMP, Layer, Recording, Revision, State, history_rows, uid
+from .model import (
+    STAMP,
+    ConflictError,
+    Layer,
+    Recording,
+    Revision,
+    State,
+    check_ppi,
+    history_rows,
+    uid,
+    version_title,
+)
 from .render import Renderer, items
-
-
-class ConflictError(RuntimeError):
-    """The requested edit would overwrite unknown or newer data."""
 
 
 def _now():
@@ -79,12 +86,6 @@ def _request_hash(target, name, marks, *, legacy=False):
             h.update(len(buf).to_bytes(8, "little"))
             h.update(buf)
     return h.hexdigest() if legacy else "2/" + h.hexdigest()
-
-
-def check_ppi(ppi):
-    if type(ppi) is not int or not 1 <= ppi <= 12000:
-        raise ValueError("ppi must be an integer from 1 to 12000")
-    return ppi
 
 
 class Document:
@@ -347,12 +348,6 @@ class Document:
             raise IndexError("no redo available")
         return self._move_history(self._redo[-1], self._redo[:-1])
 
-    @staticmethod
-    def _version_title(value: str) -> str:
-        if not isinstance(value, str) or not value.isprintable() or len(value) > 80:
-            raise ValueError("a version name must be a single line up to 80 characters")
-        return value.strip()
-
     def name_version(self, revision: str, name: str) -> None:
         """Name an existing version without editing its operation, time, or undo stack.
 
@@ -362,7 +357,7 @@ class Document:
         self._writable()
         if revision not in self._history:
             raise KeyError("unknown revision")
-        title = self._version_title(name)
+        title = version_title(name)
         previous = self._version_names
         if previous.get(revision, "") == title:
             return

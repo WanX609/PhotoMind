@@ -9,12 +9,9 @@ import secrets
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-
-import numpy as np
-from PIL import Image
+from typing import TYPE_CHECKING
 
 from .brush import Brush
-from .canvas import _FEEDBACK_SIZE, Canvas, _box
 from .catalog import (
     ACTIONS,
     CANVAS_PRESETS,
@@ -24,12 +21,13 @@ from .catalog import (
     compact_reference,
     reference,
 )
-from .document import ConflictError
 from .files import EXPORT_FORMATS, WorkspacePaths
-from .focus import Focus
 from .geometry import path as sample_path
-from .model import point
+from .model import ConflictError, _box, point
 from .techniques import TechniqueBook
+
+if TYPE_CHECKING:
+    from .canvas import Canvas
 
 # Preserve the existing bridge imports as discovery moves out of execution.
 __all__ = [
@@ -160,6 +158,8 @@ def _resolve(fields, names, doc):
                 fields[field] = _matched_ids(doc, value)
                 continue
             if value.get("box") is not None and set(value) <= {"box", "layers", "shading"}:
+                from .focus import Focus
+
                 chosen, _ = Focus.select(
                     doc,
                     _box(value["box"], doc.size),
@@ -265,6 +265,8 @@ def _run_actions(doc, actions, files, base, batch, capture):
                 op in {"configure", "layer", "group", "adjustment"}
                 and fields.get("mask") is not None
             ):
+                import numpy as np
+
                 values = np.asarray(fields["mask"])
                 if values.dtype.kind in "iu" and (values >= 0).all() and (values <= 255).all():
                     fields["mask"] = values.astype("u1")
@@ -342,6 +344,8 @@ class Workspace(WorkspacePaths):
             self._cache.release_covered()
 
     def _open(self, path, *, keep_base=False):
+        from .canvas import Canvas
+
         doc = Canvas.open(path, _resident=self._cache, _keep_base=keep_base)
         doc._live_source = self._source
         return doc
@@ -482,6 +486,8 @@ class Workspace(WorkspacePaths):
                 assigned = str(dest.relative_to(self.root)) if self.root else str(dest)
                 result = self.create(assigned, width, height, actions, box=box, ppi=ppi)
                 return {**result, "project": assigned}
+        from .canvas import Canvas
+
         path = self.path(project)
         if isinstance(actions, dict) and "from_layers" in actions:
             if actions.keys() != {"from_layers"} or any(
@@ -902,6 +908,8 @@ class Workspace(WorkspacePaths):
             trial = _Proposal(
                 key, path, base, doc, receipt, box, metadata["changes"].copy(), frame_size, png
             )
+            from .canvas import _FEEDBACK_SIZE
+
             if not (
                 trial.matches(box, _PREVIEW_SIZE)
                 or trial.matches((0, 0, *doc.size), _FEEDBACK_SIZE)
@@ -978,6 +986,8 @@ class Workspace(WorkspacePaths):
             raise
 
     def _publish_edit(self, doc, path, base, result, within, feedback, box, trial=None):
+        from .canvas import _FEEDBACK_SIZE
+
         delta = None
         if within is not None:
             if doc._size_at(base) != doc.size:
@@ -1018,6 +1028,8 @@ class Workspace(WorkspacePaths):
             if self._compact_feedback:
                 result["png"] = trial.png
             else:
+                from PIL import Image
+
                 with Image.open(io.BytesIO(trial.png)) as image:
                     result["image"] = image.copy()
             feedback = None

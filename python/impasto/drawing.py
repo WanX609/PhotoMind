@@ -18,7 +18,7 @@ from .document import Document, mask_bytes
 from .geometry import cubic, ellipse, transform
 from .geometry import path as sample_path
 from .mesh import Mesh
-from .model import Op, point, rect, stroke_array, stroke_op, uid
+from .model import Op, _box, point, rect, stroke_array, stroke_op, uid
 from .model import color as rgba
 from .tones import map_stops, map_tip, tint_transform
 
@@ -36,17 +36,6 @@ class _Inspection(dict):
     def __ne__(self, other):
         equal = self.__eq__(other)
         return NotImplemented if equal is NotImplemented else not equal
-
-
-def _box(box, size):
-    if box is None:
-        return (0, 0, *size)
-    if len(box) != 4 or not all(isinstance(v, (int, np.integer)) for v in box):
-        raise ValueError("box must be (left, top, right, bottom) in integer pixels")
-    x, y, r, b = map(int, box)
-    if not (0 <= x < r <= size[0] and 0 <= y < b <= size[1]):
-        raise ValueError("empty or out-of-canvas box")
-    return x, y, r, b
 
 
 def _coordinates(path):

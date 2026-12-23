@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import sys
 from pathlib import Path
 from typing import Any, Literal
 
@@ -67,6 +68,14 @@ def build(root, *, full=False):
         raise RuntimeError('install the MCP extra with python -m pip install ".[mcp]"') from error
 
     class PaintingMCP(FastMCP):
+        async def run_stdio_async(self) -> None:
+            if sys.platform == "win32":
+                # Loading NumPy while another thread blocks on the stdin pipe can
+                # deadlock (numpy/numpy#24290). Initialize before starting that reader.
+                import numpy  # noqa: F401
+
+            await super().run_stdio_async()
+
         async def list_tools(self):
             tools = await super().list_tools()
             for tool in tools:

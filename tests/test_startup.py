@@ -21,7 +21,7 @@ def test_lightweight_cli_imports():
     assert result.returncode == 0, result.stderr
 
 
-def test_discovery_stays_light_until_a_recipe_runs(tmp_path):
+def test_discovery_index_and_capabilities_do_not_load_the_renderer(tmp_path):
     from impasto import TechniqueBook
 
     TechniqueBook(tmp_path).save(
@@ -39,6 +39,7 @@ def test_discovery_stays_light_until_a_recipe_runs(tmp_path):
             os.environ["IMPASTO_LIVE"] = "0"
             os.chdir(sys.argv[1])
             os.environ["IMPASTO_CONFIG_DIR"] = os.path.join(os.getcwd(), "preferences")
+            os.environ["PHOTOMIND_AGENT_LIBRARY"] = ""
             from impasto import TechniqueBook, reference
             from impasto.cli import invoke
 
@@ -66,6 +67,63 @@ def test_discovery_stays_light_until_a_recipe_runs(tmp_path):
             assert doc.sample(8, 6)[3] > 0
             """),
             str(tmp_path),
+        ],
+        check=True,
+    )
+
+
+def test_project_queries_can_precede_editing_without_loading_the_editor(tmp_path):
+    from impasto import Canvas
+
+    project = tmp_path / "query.photomind"
+    canvas = Canvas(48, 32, ppi=156)
+    with canvas.edit():
+        line = canvas.stroke([(1, 4), (10, 4)], "navy", 3)
+        canvas.tag("line", [line])
+    canvas.name_version(canvas.version, "Base")
+    canvas.fill("orange")
+    canvas.undo()
+    canvas.save(project)
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            dedent("""
+            import os
+            import sys
+            os.environ["IMPASTO_LIVE"] = "0"
+            from impasto import ConflictError
+            from impasto.cli import invoke
+
+            path, revision, line = sys.argv[1:]
+            args = {"project": path}
+            info = invoke("info", {**args, "brief": True})
+            assert info["ppi"] == 156 and info["size"] == (48, 32)
+            assert info["layers"][0]["id"] == info["active"]
+            assert info["revision"] == revision
+            assert invoke("tags", args)["tags"] == {"line": (line,)}
+            history = invoke("history", args)["history"]
+            assert history[-2]["current"] and history[-2]["name"] == "Base"
+            assert not {
+                "numpy", "PIL.Image", "impasto.canvas", "impasto.drawing",
+                "impasto.document", "impasto.render"
+            } & sys.modules.keys()
+
+            from impasto import Canvas
+            from impasto.document import ConflictError as legacy
+            assert legacy is ConflictError
+            doc = Canvas.open(path)
+            doc.redo()
+            assert doc.version == history[-1]["id"]
+            doc.undo()
+            assert doc.version == revision
+            doc.stroke([(1, 8), (10, 8)], "navy", 3)
+            doc.save(path)
+            assert invoke("info", args)["revision"] == doc.version != revision
+            """),
+            str(project),
+            canvas.version,
+            line,
         ],
         check=True,
     )

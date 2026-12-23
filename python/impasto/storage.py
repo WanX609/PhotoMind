@@ -22,20 +22,22 @@ from typing import NamedTuple
 
 from ._native import ENGINE_VERSION, Surface
 from .brush import LAYER_MODES, _BrushReader, _Variant
-from .document import ConflictError, Document, check_ppi
 from .model import (
     HEADER,
     PAGE_SIZE,
     POINT,
     STAMP,
     Block,
+    ConflictError,
     Layer,
     Op,
     Page,
     Revision,
     State,
+    check_ppi,
     history_rows,
     uid,
+    version_title,
 )
 
 APP_ID = 0x494D5031
@@ -1305,8 +1307,7 @@ def _index(m, history):
         raise ValueError("incomplete history")
     names = m.get("version_names", {})
     if not isinstance(names, dict) or any(
-        key not in history or not text or Document._version_title(text) != text
-        for key, text in names.items()
+        key not in history or not text or version_title(text) != text for key, text in names.items()
     ):
         raise ValueError("invalid version names")
     choices = {}

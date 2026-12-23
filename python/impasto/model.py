@@ -11,9 +11,6 @@ from functools import lru_cache
 from itertools import chain
 from uuid import uuid4
 
-import numpy as np
-from PIL import ImageColor
-
 from ._native import intersections
 from .brush import Brush, _Variant
 
@@ -24,6 +21,35 @@ HEADER = struct.Struct("<If4BI")
 POINT = struct.Struct("<7f")
 Rect = tuple[int, int, int, int]
 Color = tuple[int, int, int, int]
+
+
+class ConflictError(RuntimeError):
+    """The requested edit would overwrite unknown or newer data."""
+
+
+def check_ppi(ppi):
+    if type(ppi) is not int or not 1 <= ppi <= 12000:
+        raise ValueError("ppi must be an integer from 1 to 12000")
+    return ppi
+
+
+def version_title(value: str) -> str:
+    if not isinstance(value, str) or not value.isprintable() or len(value) > 80:
+        raise ValueError("a version name must be a single line up to 80 characters")
+    return value.strip()
+
+
+def _box(box, size):
+    if box is None:
+        return (0, 0, *size)
+    import numpy as np
+
+    if len(box) != 4 or not all(isinstance(v, (int, np.integer)) for v in box):
+        raise ValueError("box must be (left, top, right, bottom) in integer pixels")
+    x, y, r, b = map(int, box)
+    if not (0 <= x < r <= size[0] and 0 <= y < b <= size[1]):
+        raise ValueError("empty or out-of-canvas box")
+    return x, y, r, b
 
 
 def uid() -> str:
@@ -45,12 +71,16 @@ def _parse(name: str) -> Color:
             if max(r, g, b) > 255 or not 0 <= alpha <= 1:
                 raise ValueError("expected RGB bytes and decimal alpha in [0,1]")
             return r, g, b, math.floor(alpha * 255 + 0.5)
+    from PIL import ImageColor
+
     return ImageColor.getcolor(name, "RGBA")
 
 
 def color(c) -> Color:
     if isinstance(c, str):
         return _parse(c)
+    import numpy as np
+
     values = tuple(c)
     if len(values) not in (3, 4) or not all(
         isinstance(v, (int, np.integer)) and 0 <= v <= 255 for v in values
@@ -132,6 +162,8 @@ class Op:
     def coordinates(self):
         """Read geometry without expanding brush settings or copying raster data."""
         if self.kind == "stroke":
+            import numpy as np
+
             pts = np.frombuffer(self.data, dtype="<f4", offset=HEADER.size).reshape(-1, 7)
             if self.frame:
                 pts = pts.copy()
@@ -536,6 +568,8 @@ def stroke_op(
     selection=None,
 ) -> Op:
     """Path columns are x,y[,pressure[,seconds[,tilt_x,tilt_y[,rotation]]]]."""
+    import numpy as np
+
     size = float(size)
     if not 0.01 <= size <= 4096:
         raise ValueError(f"diameter must be 0.01..4096 px, got {size}")
@@ -590,6 +624,8 @@ def stroke_op(
 
 
 def validate_points(a):
+    import numpy as np
+
     if not np.isfinite(a).all() or np.max(np.abs(a)) >= 1e7:
         raise ValueError("all trajectory values must be finite and below 10,000,000")
     if a[..., 2].min() < 0 or a[..., 2].max() > 1 or np.abs(a[..., 4:6]).max() > 1:
@@ -603,6 +639,8 @@ def validate_points(a):
 
 def stroke_array(paths, brush, sizes, colors, seed, lock, selection, *, tint=None) -> list[Op]:
     """Vectorized validation and packing of equal-length N x P x (2..7) paths."""
+    import numpy as np
+
     a = np.asarray(paths, dtype="<f4")
     if a.ndim != 3 or a.shape[2] not in (2, 3, 4, 6, 7) or not 1 <= a.shape[1] <= 1_000_000:
         raise ValueError("expected N x P x (2,3,4,6 or 7) trajectory data")
