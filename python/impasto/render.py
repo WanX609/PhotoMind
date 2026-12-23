@@ -6,7 +6,7 @@ from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import replace
 from functools import lru_cache, partial
-from itertools import chain, groupby, islice
+from itertools import chain, groupby, islice, pairwise
 from operator import attrgetter
 from struct import calcsize
 from typing import NamedTuple
@@ -752,19 +752,75 @@ class Renderer:
         # Bound cold work by worst-case fully painted layers, including edge tiles.
         return int(self.budget // (self._index_bytes + self._slots * self._tile_bytes))
 
+    def _layer_cost(self, node, *, sparse):
+        """Estimate overdraw for priority and distinct tiles for admission.
+
+        A row of bits is only useful when the layer count limits concurrency.
+        These bounds never select or clip pixels in the compositor.
+        """
+        w, h, tile = self.size
+        occupied = [0] * ((h + tile - 1) // tile) if sparse else None
+        left, top, right, bottom = w, h, 0, 0
+        work = 0
+        full = False
+        for index, op in enumerate(items(node.blocks)):
+            if self.check and index % PAGE_SIZE == 0:
+                self.check()
+            x, y, r, b = op.bbox
+            work += (r - x) * (b - y)
+            if full:
+                continue
+            if op.frame or op.kind == "filter" or (x <= 0 and y <= 0 and r >= w and b >= h):
+                full = True
+            elif occupied is not None:
+                x, y, r, b = max(x, 0), max(y, 0), min(r, w), min(b, h)
+                if x < r and y < b:
+                    # NumPy dimensions would turn the bitset into a fixed-width int.
+                    start, end = int(x // tile), int((r + tile - 1) // tile)
+                    mask = ((1 << (end - start)) - 1) << start
+                    for row in range(y // tile, (b + tile - 1) // tile):
+                        occupied[row] |= mask
+            else:
+                if x < left:
+                    left = max(x, 0)
+                if y < top:
+                    top = max(y, 0)
+                if r > right:
+                    right = min(r, w)
+                if b > bottom:
+                    bottom = min(b, h)
+        if full:
+            tiles = self._slots
+        elif occupied is not None:
+            tiles = sum(row.bit_count() for row in occupied)
+        else:
+            columns = (right + tile - 1) // tile - left // tile
+            rows = (bottom + tile - 1) // tile - top // tile
+            tiles = max(0, columns) * max(0, rows)
+        return work, self._index_bytes + tiles * self._tile_bytes
+
     def _cold_stack(self, state, *, resume=False):
         """Shared cold start for flat live and headless stacks, in display order."""
         if (
-            self.parallel
-            and (resume or not self.cache)
-            and self.composite is None
-            and len(state.roots) == len(state.nodes)
-            and len(state.roots) > 1
-            and self._layer_capacity() >= 2
-            and sum(n.count for n in state.nodes.values() if n.visible and n.id not in self.cache)
-            >= 512
+            not self.parallel
+            or (self.cache and not resume)
+            or self.composite is not None
+            or len(state.roots) != len(state.nodes)
+            or len(state.roots) < 2
+            or self._layer_capacity() < (2 if self.cache else 1)
         ):
-            visible = (state.nodes[k] for k in state.roots if state.nodes[k].visible)
+            return
+        # Match the compositor's clip chains. A hidden or missing base
+        # contributes no overlays. A thumbnail visit still needs all layers.
+        visible = []
+        base = False
+        for key in state.roots:
+            node = state.nodes[key]
+            if not node.clip:
+                base = node.visible and not node.adjustment
+            if base and node.visible:
+                visible.append(node)
+        if sum(n.count for n in visible if n.id not in self.cache) >= 512:
             return self.warm_layers(visible, compose=state, resume=resume)
 
     def warm_layers(
@@ -796,8 +852,24 @@ class Renderer:
 
         # A stack of wet layers can contain long, sequential pickup chains.
         # Overlap independent chains in the same tile budget and Rayon pool.
-        workers = min(8, os.cpu_count() or 1, max(1, capacity), len(layers))
-        if workers < 2 and record is None and compose is None:
+        lanes = min(8, os.cpu_count() or 1, len(layers))
+        # A fresh stack with little memory often fits several sparse layers.
+        # Keep the fixed window for prior surfaces and caller-supplied painting
+        # whose working set need not match the source layer's bounds.
+        sparse = (
+            capacity == 1
+            and lanes > 1
+            and compose is not None
+            and not self.cache
+            and record is None
+            and resolve is None
+            and sum(n.count for n in layers) >= 512
+        )
+        # Allow two additional partial layers only when a full-layer window
+        # would serialize the entire stack. More fan-out increases transient
+        # allocation in the native workers even at the same retained budget.
+        workers = min(lanes, 3 if sparse else max(1, capacity))
+        if workers < 2 and record is None and (compose is None or (not visit and not resolve)):
             return
 
         if resolve:
@@ -809,28 +881,7 @@ class Renderer:
         reservations = {}
 
         def cost(node):
-            # Estimate work by painted area including overdraw. Estimate storage
-            # by the outside rectangle rounded out to tile boundaries instead.
-            w, h, tile = self.size
-            left, top, right, bottom = w, h, 0, 0
-            work = 0
-            for op in items(node.blocks):
-                x, y, r, b = op.bbox
-                work += (r - x) * (b - y)
-                if x < left:
-                    left = max(x, 0)
-                if y < top:
-                    top = max(y, 0)
-                if r > right:
-                    right = min(r, w)
-                if b > bottom:
-                    bottom = min(b, h)
-                if op.frame or op.kind == "filter":
-                    left, top, right, bottom = self.full
-            columns = (right + tile - 1) // tile - left // tile
-            rows = (bottom + tile - 1) // tile - top // tile
-            tiles = max(0, columns) * max(0, rows)
-            reservations[node.id] = self._index_bytes + tiles * self._tile_bytes
+            work, reservations[node.id] = self._layer_cost(node, sparse=sparse)
             return work
 
         def prepare(node, prior):
@@ -849,8 +900,19 @@ class Renderer:
         # layers and feed them directly to the regular compositor.
         if compose is None and record is None:
             layers = layers[:capacity]
-        ahead = min(len(layers), max(1, capacity), 2 * workers)
+        ahead = workers if sparse else min(len(layers), max(1, capacity), 2 * workers)
         budget = self.budget
+        ordered = sorted(layers, key=cost, reverse=True)
+        if (
+            sparse
+            and not visit
+            and not any(
+                reservations[a.id] + reservations[b.id] <= budget for a, b in pairwise(layers)
+            )
+        ):
+            # No pair can overlap. The ordinary painter retains actual tiles
+            # without evicting a useful layer for a conservative reservation.
+            return
 
         def reserve(key, job):
             # Completed jobs only need the actual allocated tiles.
@@ -866,27 +928,40 @@ class Renderer:
                 self.cache.pop((node.id, "window"), None)
                 return pool.submit(prepare, node, self.cache.pop(node.id, None))
 
-            # Issue the longest layers early even when they're at the very top
-            # of the stack. Leave slots for ordered progress in every window.
-            ordered = sorted(layers, key=cost, reverse=True)
+            # A fixed window can start expensive upper layers early. A byte
+            # window takes a contiguous prefix so a later surface cannot block
+            # admission of the very layer needed next by the compositor.
             rank = {n.id: i for i, n in enumerate(ordered)}
             for key in self.cache:
                 rank.setdefault(key, len(rank))
-            early = ordered[: min(workers - 1, ahead // 2)]
+            early = [] if sparse else ordered[: min(workers - 1, ahead // 2)]
             running_first = {n.id for n in early}
-            upcoming = (n for n in layers if n.id not in running_first)
-            reserved = running_first | {n.id for n in islice(upcoming, ahead - len(early))}
-            pending = {n.id: submit(n) for n in ordered if n.id in reserved}
+            upcoming = chain(early, (n for n in layers if n.id not in running_first))
+            following = next(upcoming, None)
+            pending = {}
+
+            def fill():
+                nonlocal following
+                held = sum(reserve(k, job) for k, job in pending.items())
+                ready = []
+                while following is not None and len(pending) + len(ready) < ahead:
+                    charge = reservations[following.id]
+                    if sparse and held + charge > budget:
+                        break
+                    held += charge
+                    ready.append(following)
+                    following = next(upcoming, None)
+                for node in sorted(ready, key=lambda n: rank[n.id]):
+                    pending[node.id] = submit(node)
+                return held
+
             try:
+                fill()
                 for layer in layers:
                     key, (blocks, raw), stats = pending.pop(layer.id).result()
                     if self.check:
                         self.check()
-                    following = next(upcoming, None)
-                    if following is not None:
-                        pending[following.id] = submit(following)
-                    held = sum(reserve(k, job) for k, job in pending.items())
-                    self.budget = max(0, budget - held)
+                    self.budget = max(0, budget - fill())
                     if resolve:
                         # Reuse unchanged tiles and append a local patch to
                         # the worker's surface while it is still resident.

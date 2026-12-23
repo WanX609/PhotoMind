@@ -81,6 +81,106 @@ def test_cold_layer_warmup_obeys_cache_budget_and_preserves_order(monkeypatch):
     assert renderer.cached_bytes <= renderer.budget
 
 
+def test_one_layer_budget_overlaps_sparse_corners_but_waits_for_full_layer(monkeypatch):
+    import concurrent.futures
+
+    doc = Canvas(513, 317, tile_size=64)
+    with doc.edit("islands"):
+        for i in range(2):
+            if i:
+                doc.layer("light", opacity=0.7, clip=True)
+            for point in [(8, 8), (504, 301), (-200, 30), (900, 300)]:
+                doc.strokes([[point]] * 70, "red" if i else "blue", 5)
+        doc.layer("wash")
+        doc.fill("#fcab3244")
+        doc.layer("glint")
+        doc.stroke([(6, 6)], "gold", 8)
+    r = doc._renderer
+    r.parallel = False
+    expected = doc.read(linear=True)
+    r.clear()
+    r.parallel = True
+    budget = r.budget = r._index_bytes + r._slots * r._tile_bytes
+    submitted, first_wait = [], []
+
+    class Pool(concurrent.futures.ThreadPoolExecutor):
+        def submit(self, function, node, prior):
+            submitted.append(node.id)
+            job = super().submit(function, node, prior)
+            result = job.result
+
+            def wait():
+                if not first_wait:
+                    first_wait.extend(submitted)
+                return result()
+
+            job.result = wait
+            return job
+
+    monkeypatch.setattr(concurrent.futures, "ThreadPoolExecutor", Pool)
+    monkeypatch.setattr("os.cpu_count", lambda: 4)
+    np.testing.assert_array_equal(doc.read(linear=True), expected)
+    assert set(first_wait) == set(doc._state.roots[:2])
+    assert sorted(submitted) == sorted(doc._state.roots)
+    assert r.cached_bytes <= r.budget == budget
+
+
+def test_cold_stack_skips_clips_without_a_visible_base():
+    doc = Canvas(256, 256, tile_size=32)
+    with doc.edit("hidden base"):
+        doc.configure(doc.active, visible=False)
+        doc.layer("orphan", clip=True)
+        doc.strokes([[(8, 8)]] * 512, "red", 3)
+        doc.layer("visible")
+        doc.stroke([(20, 20)], "blue", 4)
+    doc.clear_cache()
+    r = doc._renderer
+    r.budget = r._index_bytes + r._slots * r._tile_bytes
+    r.reset_stats()
+    assert doc.read()[20, 20, 2] == 255
+    assert r.stats["operations"] == 1
+
+
+def test_no_parallel_admission_keeps_the_small_base_for_the_next_stroke():
+    doc = Canvas(256, 256, tile_size=32)
+    base = doc.active
+    with doc.edit("small real footprint"):
+        doc.strokes([[(8, 8)]] * 512, "gold", 3)
+        doc.layer("diagonal")
+        doc.stroke([(0, 0), (255, 255)], "red", 3)
+    r = doc._renderer
+    r.budget = r._index_bytes + r._slots * r._tile_bytes
+    doc.read()
+    r.reset_stats()
+    doc.stroke([(20, 20)], "white", 3, layer=base)
+    image = doc.read(linear=True)
+    assert r.stats["operations"] == 1
+    assert r.stats["appends"] == 1
+    r.clear()
+    np.testing.assert_array_equal(image, doc.read(linear=True))
+
+
+def test_coverage_uses_unbounded_rows_and_honors_cancellation_before_scheduling():
+    doc = Canvas(1600, 128, tile_size=np.int64(16))
+    doc.strokes([[(1450, 22)]] * 512, "red", 2)
+    r = doc._renderer
+    node = doc._state.nodes[doc.active]
+    _, charge = r._layer_cost(node, sparse=True)
+    _, expected = Renderer(1600, 128, 16)._layer_cost(node, sparse=True)
+    assert charge == expected >= r._index_bytes + r._tile_bytes
+    checks = 0
+
+    def cancel():
+        nonlocal checks
+        checks += 1
+        if checks == 2:
+            raise InterruptedError()
+
+    r.check = cancel
+    with pytest.raises(InterruptedError):
+        r._layer_cost(node, sparse=True)
+
+
 def test_layer_opacity_and_mask_in_linear_light():
     c = Canvas(64, 64)
     c.fill("black")
@@ -398,13 +498,16 @@ def test_sparse_layers_do_not_evict_a_heavy_base_after_opening():
     np.testing.assert_array_equal(screen, c.read())
 
 
-def test_aborted_stream_restores_ordinary_renderer_budget():
+@pytest.mark.parametrize("single", [False, True])
+def test_aborted_stream_restores_ordinary_renderer_budget(single):
     c = Canvas(160, 120)
     with c.edit("冷启动"):
         for index in range(5):
             c.layer(str(index))
             c.strokes([[(0, 1), (50, 15)]] * 120, "red", 3)
     renderer = c._renderer
+    if single:
+        renderer.budget = renderer._index_bytes + renderer._slots * renderer._tile_bytes
     before = renderer.budget
 
     def cancel(layer, raw):
