@@ -117,7 +117,7 @@ class Recovery:
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             token, _ = storage._metadata(db)
-        return expected == token and cls._identity(path) == record.identity
+        return expected.token == token and cls._identity(path) == record.identity
 
     def release(self, key, *, preserve=False):
         record = self.records.pop(key, None)

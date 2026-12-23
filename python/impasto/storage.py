@@ -79,9 +79,9 @@ def _packed(db, key, kind):
     return row[0]
 
 
-def _unpack(packed, key, kind):
+def _unpack(packed, key, kind, limit=MAX_BYTES):
     z = zlib.decompressobj()
-    payload = z.decompress(packed, MAX_BYTES)
+    payload = z.decompress(packed, limit)
     if not z.eof or z.unused_data or _hash(kind, payload) != key:
         raise ValueError(f"corrupt {kind} resource {key}")
     return payload
@@ -104,37 +104,53 @@ def _resources(entries):
     return tuple(sorted(refs))
 
 
+class _Saved(NamedTuple):
+    """Links reachable in this file at the last successful open or commit."""
+
+    token: str
+    links: frozenset[str]
+
+
+# Keep structural keys, not an extra index of every individual brush or revision.
+_LINKS = frozenset(("page", "block", "layer", "asset"))
+
+
 class _Writer:
     def __init__(self, db, *, fresh, compact=False, page_keys=None, verified=None):
         self.db = db
-        # A page from another file may only skip its links if we verified
-        # those links in the destination during this transaction.
         self.fresh = fresh
-        self.same_file = not fresh and verified is None
-        self.known = set() if verified is None else verified
+        self.links = set(verified or ())
+        self.batch = set()
         self.identities = {}
         self.recipes = {} if compact else None
         self.page_keys = page_keys
 
     def put(self, kind, data, *, page=None):
         key = _hash(kind, data)
-        if key not in self.known:
-            if (
-                self.fresh
-                or not self.db.execute("SELECT 1 FROM objects WHERE digest=?", (key,)).fetchone()
-            ):
+        known = self.links if kind in _LINKS else self.batch
+        if key not in known:
+            row = (
+                None
+                if self.fresh
+                else self.db.execute(
+                    "SELECT kind,data FROM objects WHERE digest=?", (key,)
+                ).fetchone()
+            )
+            if row is None:
                 packed = zlib.compress(data, 3)
                 self.db.execute("INSERT INTO objects VALUES (?,?,?)", (key, kind, packed))
                 if page is not None and len(data) < MAX_BYTES:
                     page.packed_hash = _packed_hash(key, packed)
-            elif not self.same_file:
+            else:
                 # A previously unreachable row can become part of the new
                 # history. Existence alone says nothing about its contents.
                 try:
-                    _read_blob(self.db, key, kind)
+                    if row[0] != kind:
+                        raise ValueError("resource type mismatch")
+                    _unpack(row[1], key, kind, min(MAX_BYTES, len(data) + 1))
                 except (ValueError, TypeError, zlib.error) as exc:
-                    raise ConflictError("原工程校验失败，已保留独立工作副本") from exc
-            self.known.add(key)
+                    raise ConflictError("原工程校验失败，未写入修改") from exc
+            known.add(key)
         return key
 
     def ref(self, kind, source, encode):
@@ -172,17 +188,9 @@ class _Writer:
         # An export or a background checkpoint may encode a shared page in
         # a different format. Never publish its keys back to the live canvas.
         key = page.digest if self.page_keys is None else self.page_keys.get(page, page.digest)
-        # A previous transaction may have rolled back. Check this database.
-        if key and (
-            key in self.known
-            or (
-                self.same_file
-                and self.db.execute(
-                    "SELECT 1 FROM objects WHERE digest=? AND kind='page'", (key,)
-                ).fetchone()
-            )
-        ):
-            self.known.add(key)
+        # A failed transaction, a trial or another save path can assign a page
+        # digest without ever committing its dependencies in this database.
+        if key and key in self.links:
             return key
         key = self.encode_page(page)
         if self.page_keys is not None:
@@ -327,6 +335,7 @@ class _Reader:
         self.decode_page = json.JSONDecoder(parse_int=lru_cache(maxsize=8192)(int)).decode
         self.variants = OrderedDict() if compact else None
         self.cache = {}
+        self.links = set()
         self.check = resident.check if resident else None
         self.prior = resident.objects if resident else {}
         self.remaining = resident.budget if resident else 0
@@ -415,11 +424,15 @@ class _Reader:
                 self.cache[cache_key] = decode(_unpack(self.small_blocks.pop(key), key, kind))
             else:
                 self.cache[cache_key] = decode(_read_blob(self.db, key, kind))
+            self.links.add(key)
         return self.cache[cache_key]
 
     def _resource(self, idx):
         # Already verified assets and brushes are independent of canvas size.
         # The promotion table doubles as their read cache on resident opens.
+        if idx[0] == "asset":
+            # Only published after the entire graph has been validated.
+            self.links.add(idx[1])
         if self.verified is not None:
             entry = self.verified.get(idx)
             if entry is not None:
@@ -902,7 +915,7 @@ class _Handoff(NamedTuple):
             _, _, _, reader = _read_history(db, meta, base, handoff=self)
             # Keep only keys. The writer can now skip entire old pages, even
             # on large returns, without trusting orphan records in this file.
-            return {idx[1] for idx in reader.cache if idx[0] != "brush"}
+            return reader.links
         except (ValueError, KeyError, TypeError, zlib.error, struct.error) as exc:
             raise ConflictError("原工程校验失败，已保留独立工作副本") from exc
 
@@ -936,11 +949,13 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
                 orders = meta.get("paint_order", {})
                 clocks = meta.get("stroke_clock", {})
                 expected = doc._file_versions[path]
-                handoff = isinstance(expected, _Handoff)
-                if prior != (expected.token if handoff else expected) or meta["doc"] != doc._doc_id:
+                if prior != expected.token or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
-                if handoff:
-                    verified = expected.verify(db, meta, doc)
+                verified = (
+                    expected.verify(db, meta, doc)
+                    if isinstance(expected, _Handoff)
+                    else expected.links
+                )
             known = set() if created else {r[0] for r in db.execute("SELECT id FROM revisions")}
             writer = _Writer(
                 db,
@@ -982,7 +997,8 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
             if original != doc.size:
                 indices["original_size"] = original
             _publish(db, doc, token, {k: v for k, v in indices.items() if v})
-    return generation
+            saved = _Saved(token, frozenset(writer.links))
+    return generation, saved
 
 
 def save(doc, path: Path, *, copy_format=None, page_keys=None):
@@ -1001,7 +1017,7 @@ def save(doc, path: Path, *, copy_format=None, page_keys=None):
             raise FileExistsError(f"{path} already exists")
         if path not in doc._file_versions:
             raise ConflictError("target exists. Open that project or choose a new path.")
-        generation = _persist(doc, path, token, created=False, page_keys=page_keys)
+        generation, saved = _persist(doc, path, token, created=False, page_keys=page_keys)
     else:
         if isinstance(doc._file_versions.get(path), _Handoff):
             raise ConflictError("原工程已移走，已保留独立工作副本")
@@ -1014,7 +1030,7 @@ def save(doc, path: Path, *, copy_format=None, page_keys=None):
         with staging.open("xb"):
             pass
         try:
-            generation = _persist(
+            generation, saved = _persist(
                 doc,
                 staging,
                 token,
@@ -1032,7 +1048,7 @@ def save(doc, path: Path, *, copy_format=None, page_keys=None):
         finally:
             staging.unlink(missing_ok=True)
     if copy_format is None:
-        doc._file_versions[path] = token
+        doc._file_versions[path] = saved
         doc._live_generation = generation
     return path
 
@@ -1042,7 +1058,8 @@ def _source_version(db, doc, source):
     db.execute("PRAGMA query_only=ON")
     db.execute("BEGIN")
     token, meta = _metadata(db)
-    if token != doc._file_versions.get(source) or meta["head"] != doc.version:
+    saved = doc._file_versions.get(source)
+    if not isinstance(saved, _Saved) or token != saved.token or meta["head"] != doc.version:
         raise ConflictError("原工程已更新，请先同步磁盘版本")
     return meta
 
@@ -1067,10 +1084,10 @@ def read_continuation(doc, source: Path, target: Path, **options):
     doc._idle()
     if target.is_symlink() or target.stat().st_nlink != 1:
         raise ValueError("工作副本需要是独立的原生工程")
-    token = doc._file_versions.get(source)
-    if not isinstance(token, str):
+    saved = doc._file_versions.get(source)
+    if not isinstance(saved, _Saved):
         raise ConflictError("原工程已更新，请先同步磁盘版本")
-    handoff = _Handoff(token, doc.version, set())
+    handoff = _Handoff(saved.token, doc.version, set())
     candidate = load(type(doc), target, reuse=doc, _handoff=handoff, **options)
     if (
         doc._doc_id != candidate._doc_id
@@ -1296,7 +1313,7 @@ def load(cls, path, *, reuse=None, resident=None, _handoff=None, **kwargs):
         doc._head = m["head"]
         doc._state = doc._history[doc._head].state
         doc._redo = m["redo"]
-        doc._file_versions[path] = token
+        doc._file_versions[path] = _Saved(token, frozenset(reader.links))
         doc._live_generation = m.get("generation", 0)
         if resident is not None:
             resident.finish(doc, reader)

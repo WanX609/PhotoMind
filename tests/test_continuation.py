@@ -7,9 +7,10 @@ from contextlib import closing
 import numpy as np
 import pytest
 from impasto import Canvas, ConflictError, storage
+from impasto.bridge import Workspace
 
 
-def draft(folder, *, compact=False):
+def draft(folder, *, compact=False, trial=False):
     src, work = folder / "base.photomind", folder / "work.photomind"
     author = Canvas(64, 48)
     author.stroke([(5, 1), (47, 28)], "navy", 8, opacity=0.58)
@@ -20,8 +21,11 @@ def draft(folder, *, compact=False):
     opened = Canvas.open(src)
     storage.working_copy(opened, src, work)
     child = Canvas.open(work)
-    child.layer("second")
-    child.stroke([(4, 20), (40, 7)], "red", 4)
+    if trial:
+        child.stroke([(4, 20), (40, 7)], "red", 4, flow=0.25)
+    else:
+        child.layer("second")
+        child.stroke([(4, 20), (40, 7)], "red", 4)
     child.save(work)
     return src, work, opened
 
@@ -37,6 +41,19 @@ def test_handoff_requires_a_known_saved_source(tmp_path):
     assert Canvas.open(src).version == pending.version
 
 
+def insert_bad_link(src, work, kind):
+    """Only the candidate references this key. The original still opens."""
+    with closing(sqlite3.connect(src)) as db, closing(sqlite3.connect(work)) as copy, db:
+        known = {key for (key,) in db.execute("SELECT digest FROM objects")}
+        key, packed = next(
+            row
+            for row in copy.execute("SELECT digest,data FROM objects WHERE kind=?", (kind,))
+            if row[0] not in known
+        )
+        db.execute("INSERT INTO objects VALUES (?,?,?)", (key, kind, b"bad"))
+    return key, packed
+
+
 @pytest.mark.parametrize("compact", [False, True])
 @pytest.mark.parametrize("kind", ["brush", "page", "block", "layer", "state"])
 def test_handoff_checks_new_links_to_orphaned_objects(tmp_path, compact, kind):
@@ -45,15 +62,7 @@ def test_handoff_checks_new_links_to_orphaned_objects(tmp_path, compact, kind):
     child.stroke([(7, 6)], "lime", 3, flow=0.25)
     child.save(work)
     pending = storage.read_continuation(opened, src, work)
-    with closing(sqlite3.connect(src)) as db, closing(sqlite3.connect(work)) as copy, db:
-        known = {key for (key,) in db.execute("SELECT digest FROM objects")}
-        key, packed = next(
-            row
-            for row in copy.execute("SELECT digest,data FROM objects WHERE kind=?", (kind,))
-            if row[0] not in known
-        )
-        # No revision in the original references this object yet.
-        db.execute("INSERT INTO objects VALUES (?,?,?)", (key, kind, b"bad"))
+    key, packed = insert_bad_link(src, work, kind)
     assert Canvas.open(src).version == opened.version
     with pytest.raises(ConflictError):
         pending.save(src)
@@ -63,6 +72,66 @@ def test_handoff_checks_new_links_to_orphaned_objects(tmp_path, compact, kind):
         db.execute("UPDATE objects SET data=? WHERE digest=?", (packed, key))
     pending.save(src)
     np.testing.assert_array_equal(Canvas.open(src).read(linear=True), child.read(linear=True))
+
+
+@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize("kind", ["brush", "page", "block", "layer", "state"])
+def test_accept_validates_new_links_before_committing(tmp_path, compact, kind):
+    src, work, doc = draft(tmp_path, compact=compact, trial=True)
+    key, data = insert_bad_link(src, work, kind)
+    ws = Workspace(tmp_path, resident=True)
+    with pytest.raises(ConflictError):
+        ws.accept(src.name, work.name, doc.version)
+    assert Canvas.open(src).version == doc.version
+    # A retry can adopt the original candidate after repairing the unreachable row.
+    with closing(sqlite3.connect(src)) as db, db:
+        db.execute("UPDATE objects SET data=? WHERE digest=?", (data, key))
+    receipt = ws.accept(src.name, work.name, doc.version)
+    restored = Canvas.open(src)
+    assert receipt["revision"] == restored.version
+    np.testing.assert_array_equal(restored.read(linear=True), Canvas.open(work).read(linear=True))
+
+
+def test_resident_trial_is_still_available_after_a_bad_resource(tmp_path):
+    src, _, owner = draft(tmp_path)
+    ws = Workspace(tmp_path, resident=True)
+    mark = {"op": "stroke", "path": [[5, 8], [23, 14]], "color": "lime", "opacity": 0.63}
+    trial = ws.preview_edit(src.name, owner.version, {"try": [mark]})[0]["trial"]
+    ws.stage_edit(src.name, "other.photomind", owner.version, [mark])
+    key, _ = insert_bad_link(src, tmp_path / "other.photomind", "brush")
+    with pytest.raises(ConflictError):
+        ws.apply(src.name, owner.version, {"accept": trial}, feedback="preview")
+    assert Canvas.open(src).version == owner.version
+    with closing(sqlite3.connect(src)) as db, db:
+        db.execute("DELETE FROM objects WHERE digest=?", (key,))
+    saved = ws.apply(src.name, owner.version, {"accept": trial}, feedback="preview")
+    assert Canvas.open(src).version == saved["revision"] != owner.version
+
+
+def test_resident_save_reuses_validated_masks_without_retaining_brush_keys(tmp_path, monkeypatch):
+    path = tmp_path / "masked.photomind"
+    canvas = Canvas(48, 32)
+    canvas.configure(mask=np.arange(48 * 32, dtype="u1").reshape(32, 48))
+    canvas.layer("edits")
+    canvas.stroke([(2, 2)], "lime", 4)
+    canvas.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    ws.open(path.name)
+    doc = ws.open(path.name)
+    read = storage._unpack
+
+    def trace(data, key, kind, *limits):
+        assert kind != "asset", "redecoded a mask while saving another layer"
+        return read(data, key, kind, *limits)
+
+    monkeypatch.setattr(storage, "_unpack", trace)
+    doc.stroke([(9, 5)], "pink", 3)
+    doc.save(path)
+    with closing(sqlite3.connect(path)) as db:
+        assert not any(
+            key in doc._file_versions[path.resolve()].links
+            for (key,) in db.execute("SELECT digest FROM objects WHERE kind='brush'")
+        )
 
 
 def test_handoff_at_same_head_keeps_the_agents_redo_branch(tmp_path):
@@ -170,10 +239,10 @@ def test_large_handoff_rechecks_only_changed_brush_groups(tmp_path, monkeypatch,
     checks = []
     unpack = storage._unpack
 
-    def trace(data, key, kind):
+    def trace(data, key, kind, *limits):
         if kind == "brush":
             checks.append(key)
-        return unpack(data, key, kind)
+        return unpack(data, key, kind, *limits)
 
     monkeypatch.setattr(storage, "_unpack", trace)
     with closing(sqlite3.connect(src)) as db, db:
