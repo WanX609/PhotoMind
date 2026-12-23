@@ -260,6 +260,70 @@ def test_cached_content_still_requires_valid_storage(tmp_path, kind):
         ws.preview(path.name)
 
 
+def test_warm_scan_verifies_bytes_without_one_query_per_brush(tmp_path, monkeypatch):
+    from impasto import storage
+
+    path = tmp_path / "warm.photomind"
+    doc = Canvas(48, 32)
+    with doc.edit():
+        for i in range(600):
+            doc.stroke([(i % 48, i % 32)], "blue", 3, opacity=(i + 1) / 601)
+    doc.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    first = ws.open(path.name)
+    stored = ws._cache.objects
+    assert sum(kind == "brush" for kind, _ in stored) == 600
+    calls = []
+    packed = storage._packed
+
+    def read(db, key, kind):
+        if kind in ("brush", "page"):
+            calls.append((kind, key))
+        return packed(db, key, kind)
+
+    monkeypatch.setattr(storage, "_packed", read)
+    second = ws.open(path.name)
+    assert not calls
+    assert first.image().tobytes() == second.image().tobytes()
+
+    # A different valid encoding must pass the original digest check once.
+    with closing(sqlite3.connect(path)) as db, db:
+        digest, data = db.execute("SELECT digest, data FROM objects WHERE kind='brush'").fetchone()
+        alternate = zlib.compress(zlib.decompress(data), 0)
+        assert alternate != data
+        db.execute("UPDATE objects SET data=? WHERE digest=?", (alternate, digest))
+    assert ws.open(path.name).image().tobytes() == second.image().tobytes()
+    assert calls == [("brush", digest)]
+    calls.clear()
+    ws.open(path.name)
+    assert not calls
+
+    # Cancellation and a broken dependency cannot publish a partial graph.
+    stored = ws._cache.objects
+    checks = []
+
+    def cancel():
+        checks.append(1)
+        if len(checks) == 2:
+            raise InterruptedError
+
+    ws._cache.check = cancel
+    with pytest.raises(InterruptedError):
+        ws.open(path.name)
+    ws._cache.check = None
+    assert ws._cache.objects is stored
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE objects SET data=zeroblob(20) WHERE digest=?", (digest,))
+    with pytest.raises((ValueError, zlib.error)):
+        ws.open(path.name)
+    assert ws._cache.objects is stored
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("DELETE FROM objects WHERE digest=?", (digest,))
+    with pytest.raises(ValueError, match="missing brush"):
+        ws.open(path.name)
+    assert ws._cache.objects is stored
+
+
 def test_new_cursor_external_edits_rollback_and_file_switch(tmp_path):
     path = tmp_path / "scene.impasto"
     mark, base = project(path)

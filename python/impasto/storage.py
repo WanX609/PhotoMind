@@ -299,6 +299,7 @@ class _Reader:
         self.prior = resident.objects if resident else {}
         self.remaining = resident.budget if resident else 0
         self.verified = {} if self.remaining else None
+        self.checked = self._scan_prior() if self.remaining and len(self.prior) >= 512 else ()
         if reuse is not None and reuse.size == size and resident is None:
             # A saved trial usually shares most pages with the canvas. Borrow these
             # objects only for this read; the canvas owns them, not the MCP cache.
@@ -309,6 +310,33 @@ class _Reader:
                 for page in block.pages
                 if page.digest and page.resources is not None
             }
+
+    def _scan_prior(self):
+        """Verify many small records sequentially in this read transaction.
+
+        Keep only references to matching fingerprints. A previous version
+        could contain unreachable records, so only promote an entry when
+        the current graph requests it. Oversized, absent or changed records
+        take the normal indexed path, as do records outside the scan budget.
+        """
+        matches = set()
+        remaining = self.remaining
+        # Bound the walk even if another writer replaced a small project
+        # with a much larger one. Do not transfer raster assets to Python.
+        sql = """SELECT kind, digest, CASE WHEN kind IN ('brush', 'page')
+                 AND length(data) <= 65536 THEN data END FROM objects NOT INDEXED LIMIT ?"""
+        for i, (kind, key, data) in enumerate(self.db.execute(sql, (2 * len(self.prior),))):
+            if self.check and i % PAGE_SIZE == 0:
+                self.check()
+            if data is None:
+                continue
+            remaining -= len(data)
+            if remaining < 0:
+                break
+            entry = self.prior.get((kind, key))
+            if entry is not None and entry[0] == _packed_hash(key, data):
+                matches.add(entry[0])
+        return matches
 
     def get(self, kind, key, decode):
         idx = kind, key
@@ -328,13 +356,15 @@ class _Reader:
         kind, key = idx
         # Always read this transaction's bytes. A valid manifest, filename, mtime or
         # revision alone would not detect a damaged page or a changed linked mask.
-        data = _packed(self.db, key, kind)
-        fingerprint = _packed_hash(key, data)
         entry = self.prior.get(idx)
         if entry is not None:
-            previous, value, cost = entry
-            if previous != fingerprint:
-                _unpack(data, key, kind)
+            fingerprint, value, cost = entry
+            if fingerprint not in self.checked:
+                data = _packed(self.db, key, kind)
+                current = _packed_hash(key, data)
+                if current != fingerprint:
+                    _unpack(data, key, kind)
+                    fingerprint = current
             if kind == "page":
                 self._dependencies(value)
                 if any(t == "asset" for t, _ in value.resources) and any(
@@ -345,6 +375,8 @@ class _Reader:
                 ):
                     raise ValueError("invalid selection size")
         else:
+            data = _packed(self.db, key, kind)
+            fingerprint = _packed_hash(key, data)
             raw = _unpack(data, key, kind)
             value = decode(raw)
             # Budget by decoded bytes plus an allowance for Python records and indexes.
