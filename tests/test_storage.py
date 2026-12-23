@@ -345,9 +345,9 @@ def test_new_file_inherits_from_destination_and_cleans_staging(tmp_path, monkeyp
     original = storage._persist
     writes = []
 
-    def record(doc, path, token, *, created, copy_format=None):
+    def record(doc, path, token, *, created, **options):
         writes.append((path, created))
-        return original(doc, path, token, created=created, copy_format=copy_format)
+        return original(doc, path, token, created=created, **options)
 
     monkeypatch.setattr(storage, "_persist", record)
     c.save(target)

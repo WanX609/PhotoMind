@@ -273,7 +273,8 @@ def test_bundle_never_publishes_partial_output_and_preserves_unmerged_history(
         c.deliver(folder)
     assert exc.value.report["merged_layers"][0]["affected"][1]["name"] == "擦去"
 
-    def fail(*args):
+    def fail(snapshot, path, *, copy_format):
+        assert copy_format == storage.FORMAT
         raise OSError("disk full")
 
     with monkeypatch.context() as m:

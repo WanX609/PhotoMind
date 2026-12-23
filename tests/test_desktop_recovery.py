@@ -101,6 +101,76 @@ def test_coalesces_while_preserving_history_and_original(tmp_path):
     assert not list(root.iterdir())
 
 
+def test_recovery_and_handoff_do_not_rekey_the_open_compact_project(tmp_path, monkeypatch):
+    source = tmp_path / "working.photomind"
+    original = Canvas(64, 48)
+    mark = original.stroke([(8, 7), (26, 25)], "teal", 6, opacity=0.45)
+    original.export(source, policy="compact")
+    untouched = source.read_bytes()
+    backup = Recovery(tmp_path / "copies", delay=0)
+    app = Studio(tmp_path, recovery=backup)
+    try:
+        tab = app.request("open", 1, path=source)
+        live = app.sessions[1].doc
+        page = live._state.nodes[live.active].blocks[0].pages[0]
+        keys = page.digest, page.packed_hash, page.resources
+        encoded = []
+        encode = storage._Writer.encode_page
+
+        def trace(writer, value):
+            if value is page:
+                encoded.append(value)
+            return encode(writer, value)
+
+        monkeypatch.setattr(storage._Writer, "encode_page", trace)
+        for color in ("red", "yellow"):
+            tab = paint(app, tab, color)
+            wait_for(lambda revision=tab["revision"]: backup.state(1).get("revision") == revision)
+        assert encoded == [page]
+        assert (page.digest, page.packed_hash, page.resources) == keys
+        recovered = backup.records[1].file
+        copy = tmp_path / "handoff.photomind"
+        app.request("projectCopy", 1, {"source": str(source)}, copy)
+        live.deliver(tmp_path / "bundle")
+        assert (page.digest, page.packed_hash, page.resources) == keys
+        assert source.read_bytes() == untouched
+        for saved in (recovered, copy, tmp_path / "bundle" / "bundle.photomind"):
+            reopened = Canvas.open(saved)
+            assert reopened.version == tab["revision"]
+            assert reopened.inspect(mark)["brush"].opacity == 0.45
+            assert reopened.image().tobytes() == live.image().tobytes()
+        app.request("save", 1, {"base": tab["revision"]}, source)
+        assert Canvas.open(source).history() == live.history()
+    finally:
+        backup.flush()
+
+
+def test_recovery_retry_rechecks_pages_after_a_rolled_back_checkpoint(tmp_path, monkeypatch):
+    backup = Recovery(tmp_path / "copies", delay=0)
+    app = Studio(tmp_path, recovery=backup)
+
+    def fail(*_):
+        raise OSError("checkpoint interrupted")
+
+    try:
+        first = paint(app, fresh(app))
+        wait_for(lambda: backup.state(1).get("current"))
+        path = backup.records[1].file
+        with monkeypatch.context() as patch:
+            patch.setattr(storage, "_publish", fail)
+            second = paint(app, first, "blue")
+            wait_for(lambda: backup.state(1).get("error") == "checkpoint interrupted")
+            assert Canvas.open(path).version == first["revision"]
+        last = paint(app, second, "green")
+        wait_for(lambda: backup.state(1).get("current"))
+        restored = Canvas.open(path)
+        assert restored.version == last["revision"]
+        assert restored.undo() == second["revision"]
+        assert restored.summary()["layers"][0]["count"] == 2
+    finally:
+        backup.flush()
+
+
 def test_discard_and_undo_never_remove_another_draft(tmp_path):
     root = tmp_path / "copies"
     backup = Recovery(root, delay=0.01)

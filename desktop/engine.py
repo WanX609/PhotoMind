@@ -1146,9 +1146,7 @@ class Studio:
             _from_path(Path(path))
             return {}
         if cmd == "projectCopy":
-            from impasto.storage import save
-
-            from .recovery import frozen
+            from impasto.storage import FORMAT, save
 
             source = Path(body["source"]).resolve()
             if not is_project(source) or not is_project(Path(path)):
@@ -1157,7 +1155,8 @@ class Studio:
                 if s.path != source:
                     raise ConflictError("工程位置已改变")
                 # Include committed edits, even when the artist has not saved the original.
-                save(frozen(s.doc), Path(path))
+                s.doc._idle()
+                save(s.doc, Path(path), copy_format=FORMAT)
             else:
                 doc = _from_path(source)
                 working_copy(doc, source, Path(path))

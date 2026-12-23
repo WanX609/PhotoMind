@@ -44,6 +44,9 @@ class Record:
     identity: tuple | None = None
     edit: int = 0
     backed_up: int = 0
+    # Only the background writer touches this index. It lives as long as
+    # this recovery file and avoids encoding earlier layers on every edit.
+    page_keys: dict = field(default_factory=dict)
 
 
 class Recovery:
@@ -172,7 +175,7 @@ class Recovery:
                     with meta.open("w", encoding="utf8") as out:
                         json.dump({"title": record.title}, out, ensure_ascii=False)
                 snap._file_versions = record.versions
-                storage.save(snap, path)
+                storage.save(snap, path, page_keys=record.page_keys)
                 with self.cv:
                     record.identity = self._identity(path)
                     record.backed_up = snap.recovery_edit

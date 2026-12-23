@@ -86,12 +86,12 @@ def _resources(entries):
 
 
 class _Writer:
-    def __init__(self, db, *, compact=False, detached=False):
+    def __init__(self, db, *, compact=False, page_keys=None):
         self.db = db
         self.known = set()
         self.identities = {}
         self.recipes = {} if compact else None
-        self.detached = detached
+        self.page_keys = page_keys
 
     def put(self, kind, data, *, page=None):
         key = _hash(kind, data)
@@ -130,15 +130,10 @@ class _Writer:
         return self.identities[idx]
 
     def page(self, page):
-        if self.detached:
-            # Exporting another encoding must not change the source canvas's
-            # verified page keys, including pages shared with drafts.
-            idx = "page", id(page)
-            if idx not in self.identities:
-                self.identities[idx] = self.encode_page(page)
-            return self.identities[idx]
-        # Check this particular database. Save As may be writing to a different file.
-        key = page.digest
+        # An export or a background checkpoint may encode a shared page in
+        # a different format. Never publish its keys back to the live canvas.
+        key = page.digest if self.page_keys is None else self.page_keys.get(page, page.digest)
+        # A previous transaction may have rolled back. Check this database.
         if key and (
             key in self.known
             or self.db.execute(
@@ -147,7 +142,10 @@ class _Writer:
         ):
             self.known.add(key)
             return key
-        return self.encode_page(page)
+        key = self.encode_page(page)
+        if self.page_keys is not None:
+            self.page_keys[page] = key
+        return key
 
     def encode_page(self, page):
         # Variable metadata is inspectable JSON. Stroke samples are raw little-endian floats.
@@ -181,9 +179,11 @@ class _Writer:
                 raw.extend(op.data)
         head = _json(entries)
         key = self.put(
-            "page", struct.pack("<I", len(head)) + head + raw, page=None if self.detached else page
+            "page",
+            struct.pack("<I", len(head)) + head + raw,
+            page=page if self.page_keys is None else None,
         )
-        if not self.detached:
+        if self.page_keys is None:
             page.digest = key
             page.resources = _resources(entries)
         return key
@@ -664,7 +664,7 @@ def _publish(db, doc, token, indices):
     )
 
 
-def _persist(doc, path, token, *, created, copy_format=None):
+def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
     mode = "rwc" if created else "rw"
     with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True, timeout=5)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
@@ -690,9 +690,7 @@ def _persist(doc, path, token, *, created, copy_format=None):
                 if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
             known = {r[0] for r in db.execute("SELECT id FROM revisions")}
-            writer = _Writer(
-                db, compact=version == COMPACT_FORMAT, detached=copy_format is not None
-            )
+            writer = _Writer(db, compact=version == COMPACT_FORMAT, page_keys=page_keys)
             original = next(iter(doc._history.values())).state.size
             for rev in doc._history.values():
                 if rev.id in known:
@@ -729,7 +727,7 @@ def _persist(doc, path, token, *, created, copy_format=None):
     return generation
 
 
-def save(doc, path: Path, *, copy_format=None):
+def save(doc, path: Path, *, copy_format=None, page_keys=None):
     from .files import RENDER_FORMATS
 
     # Avoid putting SQLite under an export extension. Keep old, misnamed documents editable.
@@ -745,7 +743,7 @@ def save(doc, path: Path, *, copy_format=None):
             raise FileExistsError(f"{path} already exists")
         if path not in doc._file_versions:
             raise ConflictError("target exists. Open that project or choose a new path.")
-        generation = _persist(doc, path, token, created=False)
+        generation = _persist(doc, path, token, created=False, page_keys=page_keys)
     else:
         # A crash before the first SQLite commit must not leave an empty file under the
         # requested name. Publish a closed file on the same volume, without replacing
@@ -756,7 +754,14 @@ def save(doc, path: Path, *, copy_format=None):
         with staging.open("xb"):
             pass
         try:
-            generation = _persist(doc, staging, token, created=True, copy_format=copy_format)
+            generation = _persist(
+                doc,
+                staging,
+                token,
+                created=True,
+                copy_format=copy_format,
+                page_keys={} if copy_format is not None else page_keys,
+            )
             try:
                 if os.name == "nt":
                     os.rename(staging, path)

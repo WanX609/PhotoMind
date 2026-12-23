@@ -520,7 +520,7 @@ def publish_delivery(plan, snapshot, folder, checkpoint=lambda: None):
     import os
     import shutil
 
-    from .storage import save
+    from .storage import FORMAT, save
 
     if not plan.report["ready"]:
         raise ExportError(plan.report)
@@ -547,7 +547,7 @@ def publish_delivery(plan, snapshot, folder, checkpoint=lambda: None):
             False,
         )
         checkpoint()
-        save(snapshot, stage / names["impasto"])
+        save(snapshot, stage / names["impasto"], copy_format=FORMAT)
         checkpoint()
         if os.path.lexists(target):
             raise FileExistsError(f"delivery folder already exists: {target}")
