@@ -31,7 +31,7 @@ $py = ".\.venv\Scripts\python.exe"
 1. 创作期间在 `.artifacts/studies/<英文短名>/` 工作。可重新生成且丢失也无影响的文件放 `.artifacts/cache/`。不在缓存里保存唯一原稿。
 2. 结项时先整理上表中的公开文件，使用 `pack` 保存可编辑稿，运行 `check`。大型私有交付按项目放 `archives/deliveries/<英文短名>/`，保留源文件、成片和校验清单。原始测量、脚本和过程稿按原相对结构归入 `archives/studies/<英文短名>/`。对外链接只指向已发布的文件。
 3. 核对文件校验值并试开工程后再清理。已发布的下载包、仅本机保存的工程和历史备份分别管理。`archives/` 与工程 ZIP 默认不入 Git，请另做异盘备份。程序运行目录、更新源和用户工程不参与缓存清理。
-4. 停止构建与测试，运行 `.\scripts\clean-cache.ps1` 预览路径和字节数，追加 `-Apply` 执行。脚本只清理白名单里的缓存和桌面编译输出，遇到链接会停止。其他目录默认保留。
+4. 停止本次构建与测试，运行 `.\scripts\clean-cache.ps1 -CacheName morning-light` 预览 `.artifacts/cache/morning-light` 的路径和字节数，追加 `-Apply` 执行。多个会话共用工作区时只清理自己的目录。省略 `-CacheName` 会选中全部白名单缓存和桌面编译输出。脚本遇到链接或 Git 工作树会停止，其他目录默认保留。
 
 ## 多轮创作
 
