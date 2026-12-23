@@ -428,6 +428,36 @@ def test_reopened_stack_revalidates_nested_dependencies_and_ignores_failed_trial
     np.testing.assert_array_equal(ws.open(path.name).read(), c.read())
 
 
+def test_small_resident_stack_keeps_editable_layers_without_a_second_full_canvas(tmp_path):
+    path = tmp_path / "small.photomind"
+    doc = Canvas(148, 100, tile_size=32)
+    bottom = doc.active
+    doc.fill("#102030")
+    top = doc.layer("light")
+    doc.stroke([(64, 19), (41, 48)], "white", 8)
+    doc.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    active = ws.open(path.name)
+    before = active.read(linear=True)
+    r = active._renderer
+    assert r.composite is not None
+    full = r._surface_bytes(r.composite.image)
+    used = r.cached_bytes
+    ws.release_covered()
+    assert r.cached_bytes == used - full
+    assert set(r.cache) == {top, bottom}
+    latest = ws.open(path.name)
+    np.testing.assert_array_equal(latest.read(linear=True), before)
+    assert latest.render_stats()["operations"] == 0
+    # If a layer was evicted, keep the only complete cached representation.
+    last = latest._renderer
+    del last.cache[bottom]
+    ws.release_covered()
+    assert last.composite is not None
+    np.testing.assert_array_equal(latest.read(linear=True), before)
+    assert latest.render_stats()["operations"] == 0
+
+
 def test_resident_idle_releases_only_covered_layers_and_keeps_the_real_trial_base(tmp_path):
     path = tmp_path / "working.photomind"
     original = Canvas(176, 126, tile_size=32)

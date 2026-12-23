@@ -151,10 +151,27 @@ class Renderer:
         self.cache.clear()
         self.composite = None
 
+    def _has_layers(self, state):
+        return all(
+            not node.visible
+            or not node.blocks
+            or (key in self.cache and self.cache[key][0] == tuple(node.blocks))
+            for key, node in state.nodes.items()
+        )
+
     def release_covered(self):
-        """Drop redundant raw layers while keeping the editable end of a long stack."""
+        """Release redundant surfaces between requests, preserving editable layers."""
         cached = self.composite
-        if cached is None or not cached.release_pending:
+        if cached is None:
+            return
+        if not cached.release_pending:
+            # A small stack can retain every editable layer. Recombining
+            # these on demand costs no brush replay. Preserve expensive
+            # adjustment results and composites covering evicted layers.
+            if self._has_layers(cached.state) and not any(
+                n.adjustment for n in cached.state.nodes.values()
+            ):
+                self.composite = None
             return
         # Once per composition. Inspecting an individual lower layer later
         # should cache it normally until the next edit or eviction.
@@ -695,10 +712,7 @@ class Renderer:
         if cost > self.budget:
             return
         # Never evict a complete set of raw layers to make room for a composite.
-        complete = all(
-            not n.visible or not n.blocks or k in self.cache for k, n in state.nodes.items()
-        )
-        if complete and self.cached_bytes + cost > self.budget:
+        if self.cached_bytes + cost > self.budget and self._has_layers(state):
             return
         if lower is not None:
             # Leave room for the working layers too. Reuse the single composite
