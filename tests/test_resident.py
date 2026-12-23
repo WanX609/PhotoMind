@@ -459,6 +459,40 @@ def test_small_resident_stack_keeps_editable_layers_without_a_second_full_canvas
     assert latest.render_stats()["operations"] == 0
 
 
+def test_reopening_stored_layers_does_not_pin_a_redundant_composite(tmp_path):
+    path = tmp_path / "reopen.photomind"
+    doc = Canvas(896, 640)
+    doc.fill("navy")
+    doc.layer("water")
+    mark = doc.stroke([(21, 90), (489, 170)], "gold", 37, brush="wet_oil")
+    doc.save(path)
+    expected = doc.read(linear=True).tobytes()
+    ws = Workspace(tmp_path, resident=True)
+    for i in range(3):
+        view = ws.open(path.name)
+        assert view.read(linear=True).tobytes() == expected
+        if i:
+            assert view.render_stats()["operations"] == 0
+        r = view._renderer
+        ws.release_covered()
+        assert set(r.cache) == set(view._state.roots)
+        assert r.composite is None
+        if not i:
+            charged = r.cached_bytes
+        assert r.cached_bytes == charged
+    # A real change on disk, with the same layer and operation IDs, must
+    # invalidate that coverage even if all other pages are still shared.
+    other = Canvas.open(path)
+    other.update([mark], color="red")
+    other.save()
+    changed = ws.open(path.name)
+    assert not changed._renderer._has_layers(changed._state)
+    actual = changed.read(linear=True).tobytes()
+    assert actual != expected and actual == other.read(linear=True).tobytes()
+    ws.release_covered()
+    assert changed._renderer.composite is None
+
+
 def test_resident_idle_releases_only_covered_layers_and_keeps_the_real_trial_base(tmp_path):
     path = tmp_path / "working.photomind"
     original = Canvas(176, 126, tile_size=32)

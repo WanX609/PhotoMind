@@ -120,6 +120,8 @@ def _changed(before, after, *, compare_values=False):
 
 
 def _same_pages(blocks, previous):
+    # Reopening a validated document creates new Block wrappers. Only the
+    # immutable pages they contain determine the raw pixels of a layer.
     return len(blocks) == len(previous) and all(
         a.pages == b.pages for a, b in zip(blocks, previous, strict=True)
     )
@@ -178,7 +180,7 @@ class Renderer:
         return all(
             not node.visible
             or not node.blocks
-            or (key in self.cache and self.cache[key][0] == tuple(node.blocks))
+            or (key in self.cache and _same_pages(self.cache[key][0], node.blocks))
             for key, node in state.nodes.items()
         )
 
@@ -203,7 +205,7 @@ class Renderer:
             entry = self.cache.get(key)
             # A crop or a later edit to an underlying layer may have its
             # own cache entry. Only retire the exact original underpainting.
-            if entry is not None and entry[0] == tuple(node.blocks):
+            if entry is not None and _same_pages(entry[0], node.blocks):
                 del self.cache[key]
 
     def store_tiles(self):
