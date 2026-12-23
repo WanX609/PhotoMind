@@ -193,10 +193,10 @@ class Renderer:
         self.check = None
         self.budget = cache_mb * 1024**2
         # Window tiles share pixel buffers, but each Surface still owns a full
-        # grid of Option<Arc<Vec<Pixel>>> slots. Count that even for tiny crops.
+        # grid of Option<Arc<Pixels>> slots. Count that even for tiny crops.
         self._slots = ((width + tile - 1) // tile) * ((height + tile - 1) // tile)
         self._index_bytes = self._slots * calcsize("P")
-        self._tile_bytes = tile**2 * 16 + 5 * calcsize("P")  # pixels + Vec and Arc
+        self._tile_bytes = tile**2 * 16 + 5 * calcsize("P")  # pixels + buffer and Arc
         self.cache = _LayerCache()
         self.composite = None
         self.full = (0, 0, width, height)
@@ -308,10 +308,13 @@ class Renderer:
 
     @property
     def cached_bytes(self):
-        cost = len(self.cache) * self._index_bytes + self.cache.tiles * self._tile_bytes
+        cost = self._layer_bytes()
         if self.composite is not None:
             cost += self._surface_bytes(self.composite.image)
         return cost
+
+    def _layer_bytes(self):
+        return len(self.cache) * self._index_bytes + self.cache.tiles * self._tile_bytes
 
     def _surface_bytes(self, surface):
         return self._index_bytes + surface.tile_count() * self._tile_bytes
@@ -680,10 +683,25 @@ class Renderer:
             return None
         if not regions:
             return None
-        result = image.fork()
+        # A sequence of look(since=...) calls uses each complete result
+        # as the next comparison base. Only advance a matching full frame,
+        # never a lower-stack checkpoint or an idle compressed backing.
+        cached = self.composite
+        advance = (
+            cached is not None and cached.state is before and isinstance(cached.image, Surface)
+        )
+        result = (cached.image if advance else image).fork()
         for region in regions:
             patch = self.draw(after, committed=True, window=region)
             result.replace_tiles(patch, region)
+        # Publish after every region succeeds. Don't evict additional layers
+        # just to accommodate a growing sparse frame.
+        if (
+            advance
+            and self.composite is cached
+            and self._layer_bytes() + self._surface_bytes(result) <= self.budget
+        ):
+            self.composite = _Composite(after, result)
         self.stats["incremental"] += 1
         return result
 

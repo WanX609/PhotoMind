@@ -268,3 +268,125 @@ def test_single_sample_restores_only_its_stored_layer_tile(monkeypatch):
     assert restored == [1, 1, 1]
     assert r.cache[c.active][1] is stored
     assert c.read(linear=True).tobytes() == image.read(linear=True).tobytes()
+
+
+@pytest.mark.parametrize("side", [64, 128])
+def test_each_committed_review_becomes_the_next_complete_base(side):
+    doc = Canvas(799, 513, tile_size=side)
+    doc.fill("#567899")
+    doc.layer("glaze", mode="multiply", opacity=0.72)
+    origin = doc.snapshot()
+    original = serial(doc)
+    draft = doc.draft()
+    for i in range(3):
+        previous = draft.version
+        with draft.edit():
+            draft.stroke([(50 + i * 7, 36), (90, 52)], "coral", 18, brush="wet_oil")
+            draft.stroke([(732, 472), (713 - i, 438)], "navy", 25)
+        draft.render_stats(reset=True)
+        draft.look(since=previous, size=96)
+        cached = draft._renderer.composite
+        assert cached.state is draft._state
+        assert draft.render_stats()["incremental"] == 1
+        assert draft._renderer.cached_bytes <= draft._renderer.budget
+        assert draft.read(linear=True).tobytes() == serial(draft)
+        assert draft.render_stats()["composite_hits"] >= 2
+    assert origin.read(linear=True).tobytes() == original
+    assert doc.read(linear=True).tobytes() == original
+
+
+def test_adopting_an_incremental_review_rebinds_to_the_verified_clone():
+    doc = Canvas(448, 336, tile_size=64)
+    doc.fill("teal")
+    doc.layer("ink")
+    old = doc.snapshot()
+    draft = doc.draft()
+    draft.stroke([(32, 46)], "coral", 12)
+    draft.look(since=doc.version)
+    doc.accept(draft)
+    assert doc._renderer.composite.state is doc._state
+    assert doc._state is not draft._state
+    check_history(doc, old.read(linear=True))
+
+
+def test_cancelled_second_patch_never_publishes_the_first(monkeypatch):
+    doc = Canvas(513, 391, tile_size=64)
+    doc.fill("navy")
+    doc.layer("ink")
+    before = doc.snapshot()
+    expected = before.read(linear=True).tobytes()
+    renderer = doc._renderer
+    base = renderer.composite
+    with doc.edit():
+        doc.stroke([(30, 31)], "red", 8)
+        doc.stroke([(470, 365)], "gold", 9)
+    calls = 0
+    paint = renderer.draw
+
+    def cancel(*args, **kwargs):
+        nonlocal calls
+        if kwargs.get("window"):
+            calls += 1
+            if calls == 2:
+                raise InterruptedError
+        return paint(*args, **kwargs)
+
+    monkeypatch.setattr(renderer, "draw", cancel)
+    with pytest.raises(InterruptedError):
+        doc._updated_snapshot(before)
+    assert renderer.composite is base
+    assert before.read(linear=True).tobytes() == expected
+    assert doc.snapshot(revision=before.version).read(linear=True).tobytes() == expected
+    assert doc._updated_snapshot(before).read(linear=True).tobytes() == serial(doc)
+
+
+def test_expanding_a_sparse_review_respects_the_existing_tile_budget():
+    doc = Canvas(640, 384, tile_size=64)
+    doc.stroke([(30, 30)], "orange", 5)
+    doc.layer("ink")
+    doc.stroke([(34, 32)], "blue", 6)
+    before = doc.snapshot()
+    renderer = doc._renderer
+    base = renderer.composite
+    renderer.cache.clear()
+    renderer.budget = renderer.cached_bytes
+    doc.stroke([(415, 211)], "purple", 7)
+    changed = doc._updated_snapshot(before)
+    assert changed._surface.tile_count() > before._surface.tile_count()
+    assert changed.read(linear=True).tobytes() == serial(doc)
+    assert renderer.composite is base
+    assert renderer.cached_bytes <= renderer.budget
+
+
+@pytest.mark.parametrize("prefix", [False, True])
+def test_review_cannot_overwrite_a_compressed_or_lower_stack_checkpoint(prefix):
+    from impasto._native import StoredSurface
+
+    doc = Canvas(769, 683, tile_size=128)
+    with doc.edit():
+        doc.fill("navy")
+        doc.layer("wash")
+        doc.fill("#30527644")
+        doc.layer("light")
+        doc.stroke([(262, 116), (312, 264)], "#eea151", 33, brush="wet_oil")
+    renderer = doc._renderer
+    if prefix:
+        renderer.budget = 2 * (renderer._slots * renderer._tile_bytes + renderer._index_bytes)
+    for i in range(3):
+        prior = doc.version
+        doc.snapshot()
+        if not prefix:
+            renderer.store_tiles()
+        base = renderer.composite
+        if prefix:
+            assert base.state.roots == doc._state.roots[:-1]
+        else:
+            assert base.state is doc._state
+            assert isinstance(base.image, StoredSurface)
+        doc.stroke([(127 + i * 7, 172), (205, 155)], "white", 18, brush="wet_oil")
+        doc.render_stats(reset=True)
+        doc.look(since=prior, size=128)
+        assert renderer.composite is base
+        assert doc.render_stats()["incremental"] == 1
+        assert doc.read(linear=True).tobytes() == serial(doc)
+        assert renderer.cached_bytes <= renderer.budget
