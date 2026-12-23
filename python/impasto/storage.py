@@ -105,11 +105,13 @@ def _resources(entries):
 
 
 class _Writer:
-    def __init__(self, db, *, fresh, compact=False, page_keys=None):
+    def __init__(self, db, *, fresh, compact=False, page_keys=None, verified=None):
         self.db = db
-        # In a newly initialized transaction this set covers the whole table.
+        # A page from another file may only skip its links if we verified
+        # those links in the destination during this transaction.
         self.fresh = fresh
-        self.known = set()
+        self.same_file = not fresh and verified is None
+        self.known = set() if verified is None else verified
         self.identities = {}
         self.recipes = {} if compact else None
         self.page_keys = page_keys
@@ -125,6 +127,13 @@ class _Writer:
                 self.db.execute("INSERT INTO objects VALUES (?,?,?)", (key, kind, packed))
                 if page is not None and len(data) < MAX_BYTES:
                     page.packed_hash = _packed_hash(key, packed)
+            elif not self.same_file:
+                # A previously unreachable row can become part of the new
+                # history. Existence alone says nothing about its contents.
+                try:
+                    _read_blob(self.db, key, kind)
+                except (ValueError, TypeError, zlib.error) as exc:
+                    raise ConflictError("原工程校验失败，已保留独立工作副本") from exc
             self.known.add(key)
         return key
 
@@ -167,7 +176,7 @@ class _Writer:
         if key and (
             key in self.known
             or (
-                not self.fresh
+                self.same_file
                 and self.db.execute(
                     "SELECT 1 FROM objects WHERE digest=? AND kind='page'", (key,)
                 ).fetchone()
@@ -502,7 +511,7 @@ class _Reader:
             else:
                 self._resource(idx)
 
-    def verify_borrowed(self):
+    def verify_borrowed(self, handoff=None):
         """Borrowed pages already own their decoded brushes. Verify links in
         this snapshot before returning, independent of physical record order.
         Only check reachable keys. Changed pages decode their own brushes.
@@ -517,12 +526,23 @@ class _Reader:
                    FROM objects NOT INDEXED LIMIT ?""",
                 (2 * (len(pending) + len(self.prior)),),
             )
-            for key, data in rows:
+            group = []
+            # Use physical scan positions, so reusing a single already
+            # decoded recipe doesn't shift every subsequent group.
+            for index, (key, data) in enumerate(rows, 1):
                 if data is not None and key in pending:
-                    _unpack(data, key, "brush")
+                    if handoff is None:
+                        _unpack(data, key, "brush")
+                    else:
+                        group.append((key, data))
                     pending.remove(key)
                     if not pending:
-                        return
+                        break
+                if group and index % 128 == 0:
+                    handoff.check_brushes(group)
+                    group.clear()
+            if group:
+                handoff.check_brushes(group)
         # Sparse requests, large tips, missing rows and links outside the scan.
         for key in pending:
             _read_blob(self.db, key, "brush")
@@ -852,6 +872,24 @@ class _Handoff(NamedTuple):
 
     token: str
     head: str
+    checked: set[bytes]
+
+    def check_brushes(self, group):
+        # The working copy and original usually have the same record order.
+        # Match bounded groups of exact (digest, compressed bytes) pairs. A
+        # repack or reordering costs a normal decode, never a weaker check.
+        h = sha256()
+        for key, data in group:
+            name = key.encode()
+            h.update(struct.pack("<II", len(name), len(data)))
+            h.update(name)
+            h.update(data)
+        signature = h.digest()
+        if signature not in self.checked:
+            for key, data in group:
+                _unpack(data, key, "brush")
+            if len(self.checked) < 4096:
+                self.checked.add(signature)
 
     def verify(self, db, meta, doc):
         if meta["head"] != self.head:
@@ -861,7 +899,10 @@ class _Handoff(NamedTuple):
         # parent state even when the Agent has resized the canvas.
         try:
             base = doc._history[self.head].state
-            _read_history(db, meta, base)
+            _, _, _, reader = _read_history(db, meta, base, handoff=self)
+            # Keep only keys. The writer can now skip entire old pages, even
+            # on large returns, without trusting orphan records in this file.
+            return {idx[1] for idx in reader.cache if idx[0] != "brush"}
         except (ValueError, KeyError, TypeError, zlib.error, struct.error) as exc:
             raise ConflictError("原工程校验失败，已保留独立工作副本") from exc
 
@@ -880,6 +921,7 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
             # Order successful writes to this file, including undo and redo.
             # A revision or a mark count alone cannot order concurrent senders.
             generation = 1
+            verified = None
             if created:
                 version = copy_format or FORMAT
                 _initialize(db, version)
@@ -898,10 +940,14 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
                 if prior != (expected.token if handoff else expected) or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
                 if handoff:
-                    expected.verify(db, meta, doc)
+                    verified = expected.verify(db, meta, doc)
             known = set() if created else {r[0] for r in db.execute("SELECT id FROM revisions")}
             writer = _Writer(
-                db, fresh=created, compact=version == COMPACT_FORMAT, page_keys=page_keys
+                db,
+                fresh=created,
+                compact=version == COMPACT_FORMAT,
+                page_keys=page_keys,
+                verified=verified,
             )
             original = next(iter(doc._history.values())).state.size
             for rev in doc._history.values():
@@ -1021,7 +1067,11 @@ def read_continuation(doc, source: Path, target: Path, **options):
     doc._idle()
     if target.is_symlink() or target.stat().st_nlink != 1:
         raise ValueError("工作副本需要是独立的原生工程")
-    candidate = load(type(doc), target, reuse=doc, **options)
+    token = doc._file_versions.get(source)
+    if not isinstance(token, str):
+        raise ConflictError("原工程已更新，请先同步磁盘版本")
+    handoff = _Handoff(token, doc.version, set())
+    candidate = load(type(doc), target, reuse=doc, _handoff=handoff, **options)
     if (
         doc._doc_id != candidate._doc_id
         or doc._renderer.size[2] != candidate._renderer.size[2]
@@ -1044,7 +1094,9 @@ def read_continuation(doc, source: Path, target: Path, **options):
         for key, digest in db.execute("SELECT id,digest FROM revisions"):
             if digests.get(key) != digest or any(a.get(key) != b.get(key) for a, b in indices):
                 raise ConflictError("工作副本改写了旧版本，原工程保持不变")
-    if candidate.version == doc.version:
+    # Undoing back to the starting point can still leave a new redo branch.
+    # The desktop discards the working copy after a successful return.
+    if candidate.version == doc.version and len(candidate._history) == len(doc._history):
         return None
     key = candidate.version
     while key not in doc._history:
@@ -1053,7 +1105,7 @@ def read_continuation(doc, source: Path, target: Path, **options):
             break
     if key != doc.version:
         raise ConflictError("改稿未接续当前版本，已保留独立副本")
-    candidate._file_versions = {source: _Handoff(doc._file_versions[source], doc.version)}
+    candidate._file_versions = {source: handoff}
     return candidate
 
 
@@ -1184,7 +1236,7 @@ def history(path, limit):
         }
 
 
-def _read_history(db, m, reuse, resident=None):
+def _read_history(db, m, reuse, resident=None, *, handoff=None):
     size = m["width"], m["height"]
     reader = _Reader(db, size, reuse, resident, compact=m.get("format") == COMPACT_FORMAT)
     reader.original = tuple(m.get("original_size", size))
@@ -1216,7 +1268,7 @@ def _read_history(db, m, reuse, resident=None):
         history[key] = Revision(
             key, parent, label, stamp, state, origin, request, request_hash, runs, timing
         )
-    reader.verify_borrowed()
+    reader.verify_borrowed(handoff)
     if not clocks.keys() <= history.keys():
         raise ValueError("clock for unknown revision")
     if not orders.keys() <= history.keys():
@@ -1230,7 +1282,7 @@ def _read_history(db, m, reuse, resident=None):
     return history, names, choices, reader
 
 
-def load(cls, path, *, reuse=None, resident=None, **kwargs):
+def load(cls, path, *, reuse=None, resident=None, _handoff=None, **kwargs):
     path = path.resolve(strict=True)
     with _snapshot(path) as (db, token, m):
         doc = cls(m["width"], m["height"], tile_size=m["tile"], **kwargs)
@@ -1238,7 +1290,7 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
             resident.bind((path, m["doc"], doc._renderer.size))
         doc._doc_id = m["doc"]
         doc._history, doc._version_names, doc._choices, reader = _read_history(
-            db, m, reuse._state if reuse is not None else None, resident
+            db, m, reuse._state if reuse is not None else None, resident, handoff=_handoff
         )
         doc._requests = {r.request: r.id for r in doc._history.values() if r.request}
         doc._head = m["head"]
