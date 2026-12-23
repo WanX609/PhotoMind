@@ -1085,6 +1085,7 @@ class Workspace:
             without=without,
             only=only,
             windowed=not compare,
+            before=before if compare else None,
         )
         frame = {"revision": view.version, "box": view.box, "size": view.size}
         data = io.BytesIO()
@@ -1380,7 +1381,7 @@ class Workspace:
                 delta = trial.delta
             else:
                 before = doc.snapshot(revision=base)
-                delta = before.changes(doc.snapshot(), within=within)
+                delta = before.changes(doc._updated_snapshot(before), within=within)
             if delta["outside"]:
                 raise ConflictError(f"{delta['outside']} pixels changed outside the requested box")
             result["changes"] = delta

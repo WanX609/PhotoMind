@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Iterable
+from dataclasses import replace
 from functools import lru_cache, partial
 from itertools import chain, groupby, islice
 from operator import attrgetter
@@ -402,7 +403,7 @@ class Renderer:
         if old is not None:
             before, base = old
             if isinstance(base, _StoredSurface):
-                base = base.restore()
+                base = base.restore(window)
             removed, added, block_end = _changed(before, blocks)
             if not removed and not added:
                 self.stats["cache_hits"] += 1
@@ -470,6 +471,50 @@ class Renderer:
         self._paint(s, items(blocks))
         return s
 
+    def _patch_area(self, area):
+        """Cover whole tiles. Large edits are cheaper as a regular paint pass."""
+        w, h, tile = self.size
+        l, t, r, b = area
+        l, t = max(0, l // tile * tile), max(0, t // tile * tile)
+        r, b = min(w, (r + tile - 1) // tile * tile), min(h, (b + tile - 1) // tile * tile)
+        if l >= r or t >= b or (r - l) * (b - t) * 4 >= w * h:
+            return None
+        return l, t, r, b
+
+    def update_snapshot(self, image, before, after):
+        """Share untouched tiles of a full frame only for a proven append."""
+        if before.roots != after.roots or before.nodes.keys() != after.nodes.keys():
+            return None
+        if before.composite_space != after.composite_space or before.size != after.size:
+            return None
+        area = None
+        for key, node in after.nodes.items():
+            if node.adjustment:
+                return None
+            prior = before.nodes[key]
+            if node == prior:
+                continue
+            if replace(node, blocks=prior.blocks) != prior:
+                return None
+            # The last short block can be repacked. Check actual immutable
+            # operations, never infer damage from the requested preview box.
+            removed, added, end = _changed(prior.blocks, node.blocks)
+            extra = items(added)
+            if end != len(node.blocks) or any(op is not next(extra, None) for op in items(removed)):
+                return None
+            for op in extra:
+                if op.kind != "stroke" or op.frame:
+                    return None
+                area = op.bbox if area is None else union((area, op.bbox))
+        region = self._patch_area(area) if area else None
+        if not region:
+            return None
+        patch = self.draw(after, committed=True, window=region)
+        result = image.fork()
+        result.replace_tiles(patch, region)
+        self.stats["incremental"] += 1
+        return result
+
     def _repair_wet(self, base, blocks, area, following):
         """Propagate damage forward, then resolve actual pickup dependencies backwards."""
         w, h, tile = self.size
@@ -484,12 +529,9 @@ class Renderer:
                 area = max(0, l), max(0, t), min(w, r), min(h, b)
                 if (area[2] - area[0]) * (area[3] - area[1]) * 4 >= w * h:
                     return None
-        l, t, r, b = area
-        l, t = l // tile * tile, t // tile * tile
-        r, b = min(w, (r + tile - 1) // tile * tile), min(h, (b + tile - 1) // tile * tile)
-        if (r - l) * (b - t) * 4 >= w * h:
+        region = self._patch_area(area)
+        if not region:
             return None
-        region = l, t, r, b
         patch = self._wet_window(blocks, region, moved=True)
         if patch is None:
             return None
@@ -897,6 +939,12 @@ class Renderer:
                 self.stats["cache_hits"] += 1
                 self.cache.move_to_end(node.id)
                 return stored.restore(window)
+            if window is not None:
+                # A trial can borrow just these tiles. Never replace the full
+                # saved layer with the small, modified window.
+                patch = self._redraw(old, blocks, window=window)
+                if patch is not None:
+                    return patch
         # A partial surface must never be promoted to a layer. Keep at most
         # one expensive wet crop per layer, inside the existing LRU budget.
         slot = (node.id, "window")

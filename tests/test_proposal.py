@@ -123,6 +123,29 @@ def test_trial_guard_and_cropped_proof_share_one_full_render(work, monkeypatch):
     assert ws.open(name).version == base
 
 
+def test_local_trial_checks_beyond_the_crop_before_writing(tmp_path):
+    name = "proof.photomind"
+    doc = Canvas(967, 705, tile_size=64)
+    doc.fill("gold")
+    doc.save(tmp_path / name)
+    ws = Workspace(tmp_path, resident=True)
+    ws.preview(name, size=384)
+    ws.release_covered()
+    box = [20, 22, 70, 86]
+    meta, png = ws.preview_edit(name, doc.version, {"try": brush()}, box=box)
+    assert ws._proposal.doc.render_stats()["incremental"] == 1
+    original = doc.snapshot()
+    doc.stroke([(45, 56), (98, 64)], "blue", 10)
+    assert original.changes(doc.snapshot(), within=box) == meta["changes"]
+    assert meta["changes"]["outside"] > 0
+    assert Workspace._preview(doc, box, None)[1] == png
+    saved = (tmp_path / name).read_bytes()
+    for actions in ({"accept": meta["trial"]}, brush()):
+        with pytest.raises(ConflictError, match="outside"):
+            ws.apply(name, meta["revision"], actions, within=box)
+        assert (tmp_path / name).read_bytes() == saved
+
+
 def test_replacement_is_scoped_to_server_project_and_version(work, tmp_path):
     ws, name, base = work
     old = ws.preview_edit(name, base, {"try": brush()})[0]["trial"]

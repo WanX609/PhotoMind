@@ -721,7 +721,8 @@ class Canvas(Drawing):
                 before = recent[0] if len(recent) > 1 else None
             if before is None:
                 raise ValueError("no previous revision to compare")
-        a, b = self.snapshot(revision=before), self.snapshot(revision=after)
+        a = self.snapshot(revision=before)
+        b = self._updated_snapshot(a) if after is None else self.snapshot(revision=after)
         if a.size != b.size:
             return {"resized": [a.size, b.size], "count": None}, self.review_versions(
                 [before, after], box=box, max_side=max_side
@@ -961,6 +962,16 @@ class Canvas(Drawing):
         """
         return self._snapshot(None, layer, revision, without, only)
 
+    def _updated_snapshot(self, before):
+        """Reuse a full snapshot of an earlier committed state of this canvas."""
+        self._check_owner()
+        if not self._in_edit and before.size == self.size:
+            prior = self._history[before.version].state
+            surface = self._renderer.update_snapshot(before._surface, prior, self._state)
+            if surface is not None:
+                return Snapshot(surface, self.version, self.size, self._renderer.parallel)
+        return self.snapshot()
+
     def _snapshot(self, window, layer, revision, without, only):
         # Only internal pixel reads may consume a windowed result. A public snapshot or
         # view can be sampled anywhere later, so it always retains all tiles.
@@ -996,9 +1007,23 @@ class Canvas(Drawing):
         box = _box(box, self._size_at(revision))
         return self._view(box, size, layer, revision, without, only, windowed=False)
 
-    def _view(self, box, size, layer=None, revision=None, without=None, only=None, *, windowed):
+    def _view(
+        self,
+        box,
+        size,
+        layer=None,
+        revision=None,
+        without=None,
+        only=None,
+        *,
+        windowed,
+        before=None,
+    ):
         dimensions = _view_size(box, size)
-        snap = self._snapshot(box if windowed else None, layer, revision, without, only)
+        if before is not None and layer is revision is without is only is None:
+            snap = self._updated_snapshot(before)
+        else:
+            snap = self._snapshot(box if windowed else None, layer, revision, without, only)
         return View(self, snap, box, dimensions)
 
     def read(self, box=None, *, linear=False, layer=None, revision=None, only=None, without=None):

@@ -554,6 +554,68 @@ def test_resident_idle_releases_only_covered_layers_and_keeps_the_real_trial_bas
     np.testing.assert_array_equal(latest.read(linear=True), changed)
 
 
+@pytest.mark.parametrize("tile", [32, 128])
+@pytest.mark.parametrize("packed", [False, True])
+def test_local_snapshot_reuses_only_unaffected_tiles(tile, packed):
+    doc = Canvas(781, 687, tile_size=tile)
+    with doc.edit():
+        paper = doc.active
+        doc.gradient((0, 0), doc.size, "navy", "gold")
+        group = doc.group("tints", opacity=0.8)
+        wash = doc.layer("wash", parent=group, mode="multiply")
+        doc.fill("#cf135c99")
+        doc.stroke([(242, 255), (257, 268)], "teal", 47)
+        doc.layer("light", parent=group, clip=True, mode="screen")
+        doc.fill("#fa552266")
+    before = doc.snapshot()
+    original = before.read(linear=True).tobytes()
+    if packed:
+        doc._renderer.store_tiles()
+    doc.render_stats(reset=True)
+    with doc.edit(), doc.selection((213, 206, 319, 308)):
+        doc.stroke([(238, 247), (269, 272)], "white", 18, brush="wet_oil", layer=wash)
+        doc.stroke([(259, 242), (273, 282)], "red", 22, brush="smudge", layer=wash)
+        doc.stroke([(225, 255)], "orange", 17, layer=paper)
+    after = doc._updated_snapshot(before)
+    assert doc.render_stats()["incremental"] == 1
+    assert before.changes(after, within=(250, 250, 270, 270))["outside"] > 0
+    assert before.read(linear=True).tobytes() == original
+    # Neither a patch nor a borrowed layer may become a cached full canvas.
+    current = after.read(linear=True).tobytes()
+    assert doc.read(linear=True).tobytes() == current
+    doc.clear_cache()
+    assert doc.read(linear=True).tobytes() == current
+
+
+@pytest.mark.parametrize("edit", ["recolor", "opacity", "layer", "adjustment", "filter", "wide"])
+def test_local_snapshot_rejects_unproven_bounds(edit):
+    doc = Canvas(511, 321, tile_size=32)
+    layer = doc.active
+    mark = doc.stroke([(400, 260)], "gold", 50)
+    if edit == "adjustment":
+        doc.adjustment("soften", "blur", 8)
+    old = doc.snapshot()
+    with doc.edit():
+        if edit == "recolor":
+            doc.update(mark, color="red")
+        elif edit == "opacity":
+            doc.configure(layer, opacity=0.5)
+        elif edit == "layer":
+            doc.layer("new")
+        elif edit == "filter":
+            doc.filter("blur", 3)
+        elif edit == "wide":
+            doc.stroke([(0, 0), (510, 320)], "navy", 16)
+        doc.stroke([(20, 17)], "purple", 10, layer=layer)
+    assert (
+        doc._renderer.update_snapshot(old._surface, doc._history[old.version].state, doc._state)
+        is None
+    )
+    updated = doc._updated_snapshot(old)
+    doc.clear_cache()
+    np.testing.assert_array_equal(updated.read(linear=True), doc.read(linear=True))
+
+
 def test_stored_prefix_is_lossless_across_crop_trial_and_accept(tmp_path):
     from impasto._native import StoredSurface
 
