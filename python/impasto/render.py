@@ -814,7 +814,6 @@ class Renderer:
             return
 
         import os
-        from concurrent.futures import ThreadPoolExecutor
 
         # A stack of wet layers can contain long, sequential pickup chains.
         # Overlap independent chains in the same tile budget and Rayon pool.
@@ -952,6 +951,10 @@ class Renderer:
                     self.cache.move_to_end(key)
                 for task in pending.values():
                     task.cancel()
+
+        # Import only after admission. A sparse stack can still be fully
+        # serialized if every adjacent pair would exceed the tile budget.
+        from concurrent.futures import ThreadPoolExecutor
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
             ready = consume(pool)

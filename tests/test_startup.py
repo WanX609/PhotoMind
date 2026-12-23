@@ -21,6 +21,31 @@ def test_lightweight_cli_imports():
     assert result.returncode == 0, result.stderr
 
 
+def test_no_executor_import_if_no_layer_pair_fits():
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            dedent("""
+            import os
+            import sys
+            os.environ["IMPASTO_LIVE"] = "0"
+            from impasto import Canvas
+
+            canvas = Canvas(512, 512, tile_size=128, cache_mb=5)
+            canvas.fill("black")
+            canvas.layer("dots")
+            canvas.strokes([[(128, 128)], [(384, 384)]] * 256, "white", 3)
+            assert canvas._renderer._layer_capacity() == 1
+            loaded = set(sys.modules)
+            assert canvas.read()[128, 128, 0] == 255
+            assert "concurrent.futures.thread" not in sys.modules.keys() - loaded
+            """),
+        ],
+        check=True,
+    )
+
+
 def test_lazy_public_exports():
     import impasto
 
