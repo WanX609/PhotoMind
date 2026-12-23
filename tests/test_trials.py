@@ -53,10 +53,9 @@ def test_adopt_saved_trial_reuses_matching_pages_and_matches_fresh_replay(tmp_pa
     np.testing.assert_array_equal(c.read(linear=True), expected)
     stats = c.render_stats()
     assert not np.array_equal(original, expected)
-    if edit == "wet":
-        assert stats["full"] == 1
-    else:
-        assert stats["operations"] < 40
+    # A short wet stroke needs its pickup neighbourhood, not the entire layer.
+    assert stats["full"] == 0
+    assert stats["operations"] < (80 if edit == "wet" else 40)
     c.save(base)
     np.testing.assert_array_equal(Canvas.open(base).read(linear=True), expected)
     assert c.undo() == v

@@ -1,5 +1,5 @@
-//! Walk wet marks backwards. A dab carries colour from previous pickups,
-//! not from every pixel inside its path's axis-aligned bounds.
+//! Wet dependencies in both directions. An edit can travel forwards via
+//! pickups. Repainting a crop must first find its source pixels backwards.
 use super::{Brush, Imprint, Path};
 use crate::surface::{Rect, Surface};
 use pyo3::{exceptions::PyValueError, prelude::*};
@@ -9,6 +9,7 @@ pub(crate) struct WetWindow {
     bounds: Rect,
     stride: usize,
     bits: Vec<u64>,
+    remaining: usize,
     brush: Option<Brush>,
     tips: Vec<Imprint>,
 }
@@ -18,6 +19,27 @@ pub(crate) fn mask(word: usize, x: usize, r: usize) -> u64 {
 }
 
 impl WetWindow {
+    fn check(&self, s: &Surface) -> PyResult<()> {
+        if s.w.div_ceil(64) != self.stride || s.h * self.stride != self.bits.len() {
+            return Err(PyValueError::new_err("pickup bounds changed"));
+        }
+        Ok(())
+    }
+
+    fn mark<'a>(
+        &self,
+        s: &Surface,
+        mut data: &'a [u8],
+        brush: &Brush,
+    ) -> PyResult<Option<Path<'a>>> {
+        self.check(s)?;
+        let path = Path::read(&mut data, s, brush).map_err(PyValueError::new_err)?;
+        if !data.is_empty() {
+            return Err(PyValueError::new_err("expected one mark"));
+        }
+        Ok((path.opacity != 0. && self.needed(path.area, |_, _| true)).then_some(path))
+    }
+
     fn needed(&self, area: Rect, test: impl Fn(usize, usize) -> bool) -> bool {
         let (l, t, r, b) = self.bounds;
         let (x, y, u, v) = (l.max(area.0), t.max(area.1), r.min(area.2), b.min(area.3));
@@ -39,6 +61,12 @@ impl WetWindow {
     }
 }
 
+// Keep the same bound on geometry work in either direction, including
+// multi-tip brushes at the minimum step of Path::imprints.
+fn long_path(path: &Path<'_>, brush: &Brush) -> bool {
+    (path.length / 0.35 + 1.) * brush.tips as f32 > 16384.
+}
+
 #[pymethods]
 impl WetWindow {
     #[new]
@@ -58,15 +86,15 @@ impl WetWindow {
             bounds: window,
             stride,
             bits,
+            // Per-region budget for dabs, in-bounds pickups and candidate pixels.
+            remaining: 1024 * 1024,
             brush: None,
             tips: Vec::new(),
         })
     }
 
     fn apply(&mut self, s: &mut Surface) -> PyResult<()> {
-        if s.w.div_ceil(64) != self.stride || s.h * self.stride != self.bits.len() {
-            return Err(PyValueError::new_err("pickup bounds changed"));
-        }
+        self.check(s)?;
         s.pickups = Some(std::mem::take(&mut self.bits).into());
         Ok(())
     }
@@ -85,24 +113,71 @@ impl WetWindow {
         Ok(())
     }
 
-    fn trace(&mut self, s: &Surface, mut data: &[u8]) -> PyResult<Option<Rect>> {
-        if s.w.div_ceil(64) != self.stride || s.h * self.stride != self.bits.len() {
-            return Err(PyValueError::new_err("pickup bounds changed"));
-        }
+    // From the first possible pickup, conservatively include the entire
+    // remaining trail. None asks the caller to discard this mask and repaint.
+    fn propagate(&mut self, s: &Surface, data: &[u8]) -> PyResult<Option<Rect>> {
         let brush = self
             .brush
             .as_ref()
             .ok_or_else(|| PyValueError::new_err("missing brush"))?;
-        let path = Path::read(&mut data, s, brush).map_err(PyValueError::new_err)?;
-        if !data.is_empty() {
-            return Err(PyValueError::new_err("expected one mark"));
-        }
-        if !self.needed(path.area, |_, _| true) || path.opacity == 0. {
+        let Some(path) = self.mark(s, data, brush)? else {
+            return Ok(Some(self.bounds));
+        };
+        if long_path(&path, brush) {
             return Ok(None);
         }
+        let mut carrying = false;
+        let mut bounds = self.bounds;
+        path.imprints(brush, |tip| {
+            self.remaining = self.remaining.saturating_sub(1);
+            if self.remaining == 0 {
+                return;
+            }
+            if !carrying {
+                tip.samples(s.w, s.h, |x, y| {
+                    self.remaining = self.remaining.saturating_sub(1);
+                    carrying |= self.bits[y * self.stride + x / 64] & (1 << (x % 64)) != 0;
+                });
+                if !carrying {
+                    return;
+                }
+            }
+            let (x, y, u, v) = s.bounds(tip.bounds);
+            if x >= u || y >= v {
+                return;
+            }
+            self.remaining = self.remaining.saturating_sub((u - x) * (v - y));
+            if self.remaining == 0 {
+                return;
+            }
+            let edge = 1. + tip.pixel_edge();
+            for row in y..v {
+                for col in x..u {
+                    if tip.distance(col, row, &brush.shape).2 <= edge {
+                        self.bits[row * self.stride + col / 64] |= 1 << (col % 64);
+                        bounds.0 = bounds.0.min(col);
+                        bounds.1 = bounds.1.min(row);
+                        bounds.2 = bounds.2.max(col + 1);
+                        bounds.3 = bounds.3.max(row + 1);
+                    }
+                }
+            }
+        });
+        self.bounds = bounds;
+        Ok((self.remaining != 0).then_some(bounds))
+    }
+
+    fn trace(&mut self, s: &Surface, data: &[u8]) -> PyResult<Option<Rect>> {
+        let brush = self
+            .brush
+            .as_ref()
+            .ok_or_else(|| PyValueError::new_err("missing brush"))?;
+        let Some(path) = self.mark(s, data, brush)? else {
+            return Ok(None);
+        };
         // Limit temporary geometry for very long, heavily scattered paths.
         // Marking the whole path as needed is always conservative.
-        if (path.length / 0.35 + 1.) * brush.tips as f32 > 16384. {
+        if long_path(&path, brush) {
             let (x, y, r, b) = path.area;
             for row in y..b {
                 for i in x / 64..r.div_ceil(64) {
@@ -118,7 +193,7 @@ impl WetWindow {
         let mut end = 0;
         path.imprints(brush, |tip| {
             tips.push(tip);
-            let edge = 1. + (0.5 / tip.half_y).min(1.);
+            let edge = 1. + tip.pixel_edge();
             if self.needed(tip.bounds, |x, y| {
                 tip.distance(x, y, &brush.shape).2 <= edge
             }) {

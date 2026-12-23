@@ -382,7 +382,7 @@ impl Stroke<'_> {
             travel,
             ..
         } = tip;
-        let pixel_edge = (0.5 / half_y).min(1.);
+        let pixel_edge = tip.pixel_edge();
         let fibers = if NORMAL && !FIBER {
             None
         } else {
@@ -521,6 +521,11 @@ struct Imprint {
 
 impl Imprint {
     #[inline]
+    fn pixel_edge(&self) -> f32 {
+        (0.5 / self.half_y).min(1.)
+    }
+
+    #[inline]
     fn distance(&self, x: usize, y: usize, shape: &Shape) -> (f32, f32, f32) {
         let dx = x as f32 + 0.5 - self.cx;
         let dy = y as f32 + 0.5 - self.cy;
@@ -559,7 +564,7 @@ struct Path<'a> {
 }
 
 impl<'a> Path<'a> {
-    // Replay and backwards dependency analysis must agree on spacing, pressure,
+    // Replay and both dependency walks must agree on spacing, pressure,
     // scatter, multiple tips, and the exact same floating-point sample locations.
     fn imprints(&self, b: &Brush, mut emit: impl FnMut(Imprint)) -> usize {
         let data = self.data;

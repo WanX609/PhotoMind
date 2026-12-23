@@ -83,6 +83,74 @@ def test_clustered_dry_changes_share_one_repair_over_the_paper():
     assert stats["operations"] == 5  # Four marks and a single gradient replay.
 
 
+@pytest.mark.parametrize("parallel", [False, True])
+@pytest.mark.parametrize("carry", [False, True])
+def test_diagonal_wet_path_only_transports_actual_pickups(parallel, carry):
+    c = Canvas(513, 353, tile_size=32, parallel=parallel)
+    with c.batch():
+        source = c.stroke([(63, 64)], "red", 18)
+        # The diagonal's envelope covers the source, but its dabs miss it.
+        c.stroke([(12, 301), (470, 18)], size=23, brush="smudge", pickup=0.03)
+        c.strokes([[(420, 159 + i)] for i in range(128)], "gray", 5)
+        if carry:
+            c.stroke([(63, 64), (172, 64)], size=15, brush="smudge", pickup=0.02)
+            c.stroke([(166, 64), (192, 88)], size=12, brush="smudge", pickup=0.02)
+    before = c.read(linear=True)
+    c.render_stats(reset=True)
+    c.update(source, color="blue")
+    after, stats = check_history(c, before)
+    assert bool(after[84, 189, 2] > before[84, 189, 2]) == carry
+    assert stats["incremental"] == 1 and stats["operations"] <= 4
+
+
+@pytest.mark.parametrize("case", ["long", "repeated", "short"])
+def test_wet_damage_abandons_over_budget_masks_without_publishing_partial_tiles(case):
+    c = Canvas(384, 384, tile_size=32, parallel=False)
+    with c.batch():
+        source = c.stroke([(192, 192)], "red", 20)
+        if case == "long":
+            c.stroke([(192, 192), (12, 192)] * 18, size=10, brush="smudge")
+        else:
+            # Same small footprint. Only the number of dabs crosses the limit.
+            count = 54 if case == "repeated" else 6
+            c.stroke([(192, 192), (202, 192)] * count, size=48, spacing=0.04, brush="smudge")
+        c.strokes([[(260, 30 + i)] for i in range(128)], "gray", 4)
+    before = c.read(linear=True)
+    c.render_stats(reset=True)
+    c.update(source, color="blue")
+    changed, stats = check_history(c, before)
+    assert not np.array_equal(changed, before)
+    assert stats["full"] == (case != "short")
+    assert stats["incremental"] == (case == "short")
+
+
+@pytest.mark.parametrize("forward", [True, False])
+def test_wet_dependency_walks_remain_cancellable_even_if_the_result_is_empty(forward):
+    c = Canvas(384, 256, tile_size=16, parallel=False)
+    with c.batch():
+        source = c.stroke([(48, 48)], "red", 8)
+        c.strokes([[(8, 213), (336, 12)]] * 192, "red", 8, brush="smudge", spacing=0.65)
+    c.read()
+    c.delete(source)
+    r = c._renderer
+    blocks = c._state.nodes[c.active].blocks
+
+    class Cancelled(Exception):
+        pass
+
+    def cancel():
+        raise Cancelled
+
+    r.check = cancel
+    with pytest.raises(Cancelled):
+        if forward:
+            r.layer(c._state.nodes[c.active])
+        else:
+            r._wet_window(blocks, (32, 32, 64, 64), moved=True)
+    r.check = None
+    assert c.read(linear=True).tobytes() == serial(c)
+
+
 @pytest.mark.parametrize("edit", ["distant", "adjacent", "move", "outside"])
 def test_disjoint_changes_skip_unchanged_pages(edit):
     c = Canvas(512, 384, tile_size=32)

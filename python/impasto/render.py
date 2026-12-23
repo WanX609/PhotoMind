@@ -107,6 +107,12 @@ def _paint_settings(brush, opacity=None):
     return _template(brush._base_values()), repr(brush.opacity if opacity is None else opacity)
 
 
+def _pickup_brush(trace, op):
+    recipe = op.recipe
+    trace.set_brush(_paint_settings(recipe, op.paint.opacity), recipe.tip, recipe.texture)
+    return op.paint
+
+
 def _changed(before, after, *, compare_values=False):
     """Changed runs and the first unchanged index following them in the new sequence."""
     i = 0
@@ -693,16 +699,12 @@ class Renderer:
                 runs = [(joined, runs[0][1])]
             elif len(runs) > 2 or sum(map(len, blocks)) < PAGE_SIZE:
                 return None
+        precise = hasattr(WetWindow, "propagate") and self._traceable(blocks)
         areas = []
         for area, following in runs:
-            for op in following:
-                if op.reads_neighbors and overlaps(area, op.bbox):
-                    if op.kind == "filter" or op.frame:
-                        return None
-                    l, t, r, b = union((area, op.bbox))
-                    area = max(0, l), max(0, t), min(w, r), min(h, b)
-                    if (area[2] - area[0]) * (area[3] - area[1]) * 4 >= w * h:
-                        return None
+            area = self._wet_damage(base, area, following, precise)
+            if area is None:
+                return None
             areas.append(area)
         regions = self._patch_regions(areas)
         if not regions:
@@ -714,6 +716,37 @@ class Renderer:
                 return None
             result.replace_tiles(patch, region)
         return result
+
+    def _traceable(self, blocks):
+        # One bit per pixel, padded to 64-bit rows. At most 2 MiB per walk.
+        w, h, _ = self.size
+        return ((w + 63) // 64) * h <= 262_144 and sum(map(len, blocks)) >= PAGE_SIZE
+
+    def _wet_damage(self, base, area, following, precise):
+        """Release the forward mask before allocating a backward pickup mask."""
+        w, h, _ = self.size
+        trace = brush = None
+        for index, op in enumerate(following):
+            if self.check and index % 64 == 0:
+                self.check()
+            if not op.reads_neighbors or not overlaps(area, op.bbox):
+                continue
+            if op.kind == "filter" or op.frame:
+                return None
+            if precise:
+                if trace is None:
+                    trace = WetWindow(base, area)
+                if brush is not op.paint:
+                    brush = _pickup_brush(trace, op)
+                area = trace.propagate(base, op.data)
+                if area is None:
+                    return None
+            else:
+                l, t, r, b = union((area, op.bbox))
+                area = max(0, l), max(0, t), min(w, r), min(h, b)
+            if (area[2] - area[0]) * (area[3] - area[1]) * 4 >= w * h:
+                return None
+        return area
 
     def _layer_capacity(self):
         # Bound cold work by worst-case fully painted layers, including edge tiles.
@@ -915,7 +948,7 @@ class Renderer:
         w, h, _ = self.size
         l, t, r, b = window
         trace = None
-        if w * h <= 16_777_216 and (r - l) * (b - t) * 4 < w * h and sum(map(len, blocks)) >= 128:
+        if (r - l) * (b - t) * 4 < w * h and self._traceable(blocks):
             trace = WetWindow(surface, window)
         brush = None
         area = window
@@ -923,6 +956,8 @@ class Renderer:
         selected = total = 0
         for block in reversed(blocks):
             for page in reversed(block.pages):
+                if self.check:
+                    self.check()
                 for op in reversed(page.ops):
                     if op.frame is not None or op.kind == "filter":
                         return None
@@ -934,11 +969,7 @@ class Renderer:
                     if op.reads_neighbors:
                         if trace is not None:
                             if brush is not op.paint:
-                                brush = op.paint
-                                base = op.recipe
-                                trace.set_brush(
-                                    _paint_settings(base, brush.opacity), base.tip, base.texture
-                                )
+                                brush = _pickup_brush(trace, op)
                             region = trace.trace(surface, op.data)
                             if region is None:
                                 continue
