@@ -337,6 +337,40 @@ def test_warm_scan_verifies_bytes_without_one_query_per_brush(tmp_path, monkeypa
     assert ws._cache.objects is stored
 
 
+@pytest.mark.parametrize("compact", [False, True])
+def test_verified_brush_promotion_charges_once_and_abandons_oversize_graph(tmp_path, compact):
+    from impasto import storage
+
+    path = tmp_path / "repeated.photomind"
+    source = Canvas(48, 32)
+    with source.edit():
+        for i in range(1200):
+            j = i % 600
+            source.stroke([(i % 48, i % 32)], "navy", 2, opacity=0.56, flow=(j + 1) / 601)
+    if compact:
+        source.export(path, policy="compact")
+    else:
+        source.save(path)
+    cache = storage.ReadCache()
+    original = storage.load(Canvas, path, resident=cache)
+    expected = original.read(linear=True)
+    assert sum(kind == "brush" for kind, _ in cache.objects) == 600
+    cost = sum(entry[2] for entry in cache.objects.values())
+    # Multiple pages use each brush. An exact fit must retain all of them.
+    cache.budget = cost
+    previous = cache.objects
+    warm = storage.load(Canvas, path, resident=cache)
+    assert cache.objects.keys() == previous.keys()
+    assert all(entry is previous[tag] for tag, entry in cache.objects.items())
+    np.testing.assert_array_equal(warm.read(linear=True), expected)
+    # Exhaust the budget while promoting brushes. Never publish a partial
+    # cache or make the rest of the read depend on a retained renderer.
+    cache.budget = cost // 3
+    limited = storage.load(Canvas, path, resident=cache)
+    assert not cache.objects and not cache.layers
+    np.testing.assert_array_equal(limited.read(linear=True), expected)
+
+
 def test_new_cursor_external_edits_rollback_and_file_switch(tmp_path):
     path = tmp_path / "scene.impasto"
     mark, base = project(path)

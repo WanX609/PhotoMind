@@ -341,6 +341,7 @@ class _Reader:
         self.remaining = resident.budget if resident else 0
         self.verified = {} if self.remaining else None
         self.small_blocks = {}
+        self.checked_brushes = {}
         self.checked = self._scan_prior() if self.remaining and len(self.prior) >= 512 else ()
         self.borrowed_brushes = None
         if reuse is not None and reuse.size == size and resident is None:
@@ -407,8 +408,17 @@ class _Reader:
                 self.small_blocks[key] = data
                 continue
             entry = self.prior.get((kind, key))
-            if entry is not None and entry[0] == _packed_hash(key, data):
-                matches.add(entry[0])
+            if entry is None:
+                continue
+            stamp = entry[0]
+            if kind == "brush":
+                # Borrow the canonical key from the typed, validated entry.
+                # Keeping SQLite's new string for every brush costs another
+                # full digest index. Charge only on the first reachable link.
+                if stamp[0] == key and stamp[1] == sha256(data).digest():
+                    self.checked_brushes[stamp[0]] = entry
+            elif stamp == _packed_hash(key, data):
+                matches.add(stamp)
         return matches
 
     def get(self, kind, key, decode):
@@ -434,10 +444,15 @@ class _Reader:
             # Only published after the entire graph has been validated.
             self.links.add(idx[1])
         if self.verified is not None:
-            entry = self.verified.get(idx)
+            entry = self.checked_brushes.pop(idx[1], None) if idx[0] == "brush" else None
             if entry is not None:
-                return entry[1]
-            value = self._verified(idx, self.brush if idx[0] == "brush" else bytes)
+                self._retain(idx, entry)
+                value = entry[1]
+            else:
+                entry = self.verified.get(idx)
+                if entry is not None:
+                    return entry[1]
+                value = self._verified(idx, self.brush if idx[0] == "brush" else bytes)
             if self.verified is None:
                 self.cache[idx] = value
             return value
@@ -502,16 +517,20 @@ class _Reader:
         if kind == "page":
             value.packed_hash = fingerprint
         if self.verified is not None:
-            self.remaining -= cost
-            if self.remaining < 0:
-                # Finish this read without retaining the graph between calls.
-                self.cache.update(
-                    (tag, old[1]) for tag, old in self.verified.items() if tag[0] != "page"
-                )
-                self.verified = None
-            else:
-                self.verified[idx] = entry or (fingerprint, value, cost)
+            self._retain(idx, entry or (fingerprint, value, cost))
         return value
+
+    def _retain(self, idx, entry):
+        self.remaining -= entry[2]
+        if self.remaining < 0:
+            # Finish this read without retaining the graph between calls.
+            self.cache.update(
+                (tag, old[1]) for tag, old in self.verified.items() if tag[0] != "page"
+            )
+            self.verified = None
+            self.checked_brushes.clear()
+        else:
+            self.verified[idx] = entry
 
     def _dependencies(self, page):
         for idx in page.resources:
