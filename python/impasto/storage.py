@@ -331,7 +331,7 @@ class _Reader:
             self.borrowed_brushes = set()
             self.prior = {
                 ("page", page.digest): (page.packed_hash, page, 0)
-                for layer in reuse._state.nodes.values()
+                for layer in reuse.nodes.values()
                 for block in layer.blocks
                 for page in block.pages
                 if page.digest and page.resources is not None
@@ -847,6 +847,25 @@ def _publish(db, doc, token, indices):
     )
 
 
+class _Handoff(NamedTuple):
+    """An independent file supplied the candidate. Recheck the original before appending."""
+
+    token: str
+    head: str
+
+    def verify(self, db, meta, doc):
+        if meta["head"] != self.head:
+            raise ConflictError("原工程已更新，请先同步磁盘版本")
+        # Work on the actual write snapshot. An unchanged token cannot rule out
+        # missing or damaged resources in another copy. Borrow the validated
+        # parent state even when the Agent has resized the canvas.
+        try:
+            base = doc._history[self.head].state
+            _read_history(db, meta, base)
+        except (ValueError, KeyError, TypeError, zlib.error, struct.error) as exc:
+            raise ConflictError("原工程校验失败，已保留独立工作副本") from exc
+
+
 def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
     mode = "rwc" if created else "rw"
     with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True, timeout=5)) as db:
@@ -874,8 +893,12 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None):
                     raise ValueError("save generation exhausted")
                 orders = meta.get("paint_order", {})
                 clocks = meta.get("stroke_clock", {})
-                if prior != doc._file_versions[path] or meta["doc"] != doc._doc_id:
+                expected = doc._file_versions[path]
+                handoff = isinstance(expected, _Handoff)
+                if prior != (expected.token if handoff else expected) or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
+                if handoff:
+                    expected.verify(db, meta, doc)
             known = set() if created else {r[0] for r in db.execute("SELECT id FROM revisions")}
             writer = _Writer(
                 db, fresh=created, compact=version == COMPACT_FORMAT, page_keys=page_keys
@@ -934,6 +957,8 @@ def save(doc, path: Path, *, copy_format=None, page_keys=None):
             raise ConflictError("target exists. Open that project or choose a new path.")
         generation = _persist(doc, path, token, created=False, page_keys=page_keys)
     else:
+        if isinstance(doc._file_versions.get(path), _Handoff):
+            raise ConflictError("原工程已移走，已保留独立工作副本")
         # A crash before the first SQLite commit must not leave an empty file under the
         # requested name. Publish a closed file on the same volume, without replacing
         # a concurrently created document. Later saves use normal SQLite transactions.
@@ -1028,7 +1053,7 @@ def read_continuation(doc, source: Path, target: Path, **options):
             break
     if key != doc.version:
         raise ConflictError("改稿未接续当前版本，已保留独立副本")
-    candidate._file_versions = {source: doc._file_versions[source]}
+    candidate._file_versions = {source: _Handoff(doc._file_versions[source], doc.version)}
     return candidate
 
 
@@ -1159,59 +1184,64 @@ def history(path, limit):
         }
 
 
+def _read_history(db, m, reuse, resident=None):
+    size = m["width"], m["height"]
+    reader = _Reader(db, size, reuse, resident, compact=m.get("format") == COMPACT_FORMAT)
+    reader.original = tuple(m.get("original_size", size))
+    history = {}
+    clocks = m.get("stroke_clock", {})
+    if not isinstance(clocks, dict) or not all(isinstance(v, str) for v in clocks.values()):
+        raise ValueError("invalid stroke clock index")
+    orders = m.get("paint_order", {})
+    if not isinstance(orders, dict) or not all(isinstance(k, str) for k in orders.values()):
+        raise ValueError("invalid paint order index")
+    for key, parent, label, stamp, root, origin, request, request_hash in _records(db):
+        state = reader.state(root)
+        runs = ()
+        if key in orders:
+            rows = json.loads(_read_blob(db, orders[key], "order"))
+            if not isinstance(rows, list) or any(
+                not isinstance(run, list)
+                or len(run) != 2
+                or not isinstance(run[0], str)
+                or type(run[1]) is not int
+                or run[1] <= 0
+                for run in rows
+            ):
+                raise ValueError("invalid paint order")
+            runs = tuple((layer, n) for layer, n in rows)
+        timing = _read_blob(db, clocks[key], "clock") if key in clocks else b""
+        if len(timing) % STAMP.size or any(n == 0 or t <= 0 for n, t in STAMP.iter_unpack(timing)):
+            raise ValueError("invalid stroke timing")
+        history[key] = Revision(
+            key, parent, label, stamp, state, origin, request, request_hash, runs, timing
+        )
+    reader.verify_borrowed()
+    if not clocks.keys() <= history.keys():
+        raise ValueError("clock for unknown revision")
+    if not orders.keys() <= history.keys():
+        raise ValueError("paint order for unknown revision")
+    names, choices = _index(m, history)
+    if (
+        history[m["head"]].state.size != size
+        or next(iter(history.values())).state.size != reader.original
+    ):
+        raise ValueError("inconsistent canvas size")
+    return history, names, choices, reader
+
+
 def load(cls, path, *, reuse=None, resident=None, **kwargs):
     path = path.resolve(strict=True)
     with _snapshot(path) as (db, token, m):
         doc = cls(m["width"], m["height"], tile_size=m["tile"], **kwargs)
         if resident is not None:
             resident.bind((path, m["doc"], doc._renderer.size))
-        reader = _Reader(db, doc.size, reuse, resident, compact=m.get("format") == COMPACT_FORMAT)
-        reader.original = tuple(m.get("original_size", doc.size))
-        doc._history.clear()
         doc._doc_id = m["doc"]
-        clocks = m.get("stroke_clock", {})
-        if not isinstance(clocks, dict) or not all(isinstance(v, str) for v in clocks.values()):
-            raise ValueError("invalid stroke clock index")
-        orders = m.get("paint_order", {})
-        if not isinstance(orders, dict) or not all(isinstance(k, str) for k in orders.values()):
-            raise ValueError("invalid paint order index")
-        for key, parent, label, stamp, root, origin, request, request_hash in _records(db):
-            state = reader.state(root)
-            runs = ()
-            if key in orders:
-                rows = json.loads(_read_blob(db, orders[key], "order"))
-                if not isinstance(rows, list) or any(
-                    not isinstance(run, list)
-                    or len(run) != 2
-                    or not isinstance(run[0], str)
-                    or type(run[1]) is not int
-                    or run[1] <= 0
-                    for run in rows
-                ):
-                    raise ValueError("invalid paint order")
-                runs = tuple((layer, n) for layer, n in rows)
-            timing = _read_blob(db, clocks[key], "clock") if key in clocks else b""
-            if len(timing) % STAMP.size or any(
-                n == 0 or t <= 0 for n, t in STAMP.iter_unpack(timing)
-            ):
-                raise ValueError("invalid stroke timing")
-            doc._history[key] = Revision(
-                key, parent, label, stamp, state, origin, request, request_hash, runs, timing
-            )
-            if request:
-                doc._requests[request] = key
-        reader.verify_borrowed()
-        if not clocks.keys() <= doc._history.keys():
-            raise ValueError("clock for unknown revision")
-        if not orders.keys() <= doc._history.keys():
-            raise ValueError("paint order for unknown revision")
-        doc._version_names, doc._choices = _index(m, doc._history)
+        doc._history, doc._version_names, doc._choices, reader = _read_history(
+            db, m, reuse._state if reuse is not None else None, resident
+        )
+        doc._requests = {r.request: r.id for r in doc._history.values() if r.request}
         doc._head = m["head"]
-        if (
-            doc._history[doc._head].state.size != doc.size
-            or next(iter(doc._history.values())).state.size != reader.original
-        ):
-            raise ValueError("inconsistent canvas size")
         doc._state = doc._history[doc._head].state
         doc._redo = m["redo"]
         doc._file_versions[path] = token
