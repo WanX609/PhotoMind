@@ -7,6 +7,7 @@ mod observe;
 mod preview;
 mod region;
 mod surface;
+mod tile;
 
 use color::{rgba, unpack, Mode, CLEAR};
 use pyo3::pybacked::{PyBackedBytes, PyBackedStr};
@@ -172,7 +173,10 @@ impl Surface {
     fn one(&self, x: usize, y: usize) -> PyResult<Self> {
         check(x < self.w && y < self.h, "sample outside canvas")?;
         let mut out = Self::empty(1, 1, 1);
-        out.tiles[0] = Some(std::sync::Arc::new(vec![self.pixel(x, y)]));
+        out.tiles[0] = Some(std::sync::Arc::new(tile::Pixels::filled(
+            1,
+            self.pixel(x, y),
+        )));
         Ok(out)
     }
 

@@ -3,6 +3,7 @@
 
 use crate::color::{Pixel, CLEAR};
 use crate::surface::{Rect, Surface};
+use crate::tile::Pixels;
 use pyo3::prelude::*;
 use rayon::prelude::*;
 use std::sync::Arc;
@@ -10,7 +11,7 @@ use std::sync::Arc;
 enum Block {
     Solid(Pixel),
     Sparse(Box<[(u32, u32)]>, Box<[Pixel]>),
-    Shared(Arc<Vec<Pixel>>),
+    Shared(Arc<Pixels>),
 }
 
 fn clear(pixel: &Pixel) -> bool {
@@ -18,7 +19,7 @@ fn clear(pixel: &Pixel) -> bool {
 }
 
 impl Block {
-    fn store(pixels: &Arc<Vec<Pixel>>) -> Self {
+    fn store(pixels: &Arc<Pixels>) -> Self {
         let first = pixels[0];
         if pixels
             .iter()
@@ -51,12 +52,12 @@ impl Block {
         Self::Sparse(spans.into_boxed_slice(), data.into_boxed_slice())
     }
 
-    fn restore(&self, len: usize) -> Arc<Vec<Pixel>> {
+    fn restore(&self, len: usize) -> Arc<Pixels> {
         Arc::new(match self {
             Self::Shared(data) => return data.clone(),
-            Self::Solid(p) => vec![*p; len],
+            Self::Solid(p) => Pixels::filled(len, *p),
             Self::Sparse(spans, data) => {
-                let mut pixels = vec![CLEAR; len];
+                let mut pixels = Pixels::filled(len, CLEAR);
                 let mut offset = 0;
                 for &(start, count) in spans {
                     let (i, n) = (start as usize, count as usize);
@@ -147,9 +148,9 @@ mod tests {
             .into_iter()
             .enumerate()
         {
-            original.tiles[i] = Some(Arc::new(pixels));
+            original.tiles[i] = Some(Arc::new(Pixels::copy(&pixels)));
         }
-        original.tiles[7] = Some(Arc::new(vec![CLEAR; 256]));
+        original.tiles[7] = Some(Arc::new(Pixels::filled(256, CLEAR)));
         original.clip = (2, 1, 62, 21);
         let stored = StoredSurface::store(&original);
         assert!(matches!(stored.tiles[0].1, Block::Solid(_)));

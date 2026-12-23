@@ -1,10 +1,16 @@
 use crate::color::{blend, blend_srgb, lerp, rgba, scale, unpack_raster, Mode, Pixel, CLEAR};
+use crate::tile::Pixels;
 use pyo3::prelude::*;
 use rayon::prelude::*;
 use std::sync::Arc;
 
 pub type Rect = (usize, usize, usize, usize); // x0,y0,x1,y1; high ends exclusive
-pub(crate) type Tile = Option<Arc<Vec<Pixel>>>;
+pub(crate) type Tile = Option<Arc<Pixels>>;
+
+#[inline]
+fn writable(tile: &mut Tile, side: usize) -> &mut Pixels {
+    Arc::make_mut(tile.get_or_insert_with(|| Arc::new(Pixels::filled(side * side, CLEAR))))
+}
 
 // Monotone cubic interpolation. Zero endpoint slopes join a constant outside color
 // without a visible rim. A turn or flat channel at an interior knot stays flat there.
@@ -34,7 +40,7 @@ pub struct Surface {
     pub h: usize,
     pub side: usize,
     pub cols: usize,
-    pub tiles: Vec<Tile>,
+    pub(crate) tiles: Vec<Tile>,
     pub clip: Rect,
     // Temporary work mask for a wet crop only. Never part of a cached tile.
     pub(crate) pickups: Option<Arc<[u64]>>,
@@ -136,7 +142,7 @@ impl Surface {
                 let from = &src.tiles[(sy / u) * src.cols + sx / u];
                 let to = &mut self.tiles[(y / t) * self.cols + x / t];
                 if from.is_some() || to.is_some() {
-                    let dst = Arc::make_mut(to.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])));
+                    let dst = writable(to, t);
                     let start = (y % t) * t + x % t;
                     let out = &mut dst[start..start + len];
                     if let Some(tile) = from {
@@ -222,7 +228,7 @@ impl Surface {
             for tx in x0 / t..x1.div_ceil(t) {
                 let cell = &mut self.tiles[ty * self.cols + tx];
                 let buf = if ALLOCATE {
-                    Arc::make_mut(cell.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])))
+                    writable(cell, t)
                 } else if let Some(buf) = cell.as_mut().and_then(Arc::get_mut) {
                     buf
                 } else {
@@ -258,7 +264,7 @@ impl Surface {
             }
             let x0 = (i % cols) * t;
             let y0 = (i / cols) * t;
-            let dst = Arc::make_mut(tile.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])));
+            let dst = writable(tile, t);
             for y in 0..t.min(h - y0) {
                 for x in 0..t.min(w - x0) {
                     let j = y * t + x;
@@ -353,7 +359,8 @@ impl Surface {
                 *target = Some(Arc::clone(src));
                 return;
             }
-            let dst = Arc::make_mut(target.get_or_insert_with(|| Arc::new(vec![CLEAR; t * t])));
+            let dst = writable(target, t);
+            let src = &src[..];
             for (j, p) in dst.iter_mut().enumerate() {
                 // A clipped stack is isolated. Source-atop retains the base's fractional
                 // edge coverage. Erasing can only cut into this group, never the backdrop.
