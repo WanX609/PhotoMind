@@ -404,11 +404,31 @@ class _Reader:
                 self.cache[idx] = _read_blob(self.db, key, kind)
         return self.cache[idx]
 
+    def _reusable_page(self, page, key):
+        # Save As can re-encode a shared page (notably v2 opacity recipes
+        # written as v1 brushes). Its old stamp no longer describes its links.
+        if page.digest != key:
+            return False
+        if any(t == "asset" for t, _ in page.resources):
+            for op in page.ops:
+                if op.selection is None:
+                    continue
+                x, y, w, h = op.frame or (0, 0, *self.size)
+                if len(op.selection) != w * h:
+                    return False
+                # page() repairs legacy bounds in the revision's paper space.
+                # Equal pixel counts need not describe the same rectangle.
+                if op.kind in ("gradient", "shade") and op.bbox != (x, y, x + w, y + h):
+                    return False
+        return True
+
     def _verified(self, idx, decode):
         kind, key = idx
         # Always read this transaction's bytes. A valid manifest, filename, mtime or
         # revision alone would not detect a damaged page or a changed linked mask.
         entry = self.prior.get(idx)
+        if kind == "page" and entry is not None and not self._reusable_page(entry[1], key):
+            entry = None
         if entry is not None:
             fingerprint, value, cost = entry
             if fingerprint not in self.checked:
@@ -420,13 +440,6 @@ class _Reader:
                     entry = None
             if kind == "page":
                 self._dependencies(value)
-                if any(t == "asset" for t, _ in value.resources) and any(
-                    op.selection is not None
-                    and len(op.selection)
-                    != (op.frame[2] * op.frame[3] if op.frame else self.size[0] * self.size[1])
-                    for op in value.ops
-                ):
-                    raise ValueError("invalid selection size")
         else:
             data = self._record(kind, key) if kind != "asset" else _packed(self.db, key, kind)
             fingerprint = _packed_hash(key, data)

@@ -307,6 +307,76 @@ def test_invalid_brush_variants_are_rejected(key):
         storage._Reader(None, (1, 1)).read_brush(["key", 0.1])
 
 
+@pytest.mark.parametrize("marks", [1, 540])
+def test_resident_reopen_after_save_as_rebinds_only_changed_page_dependencies(tmp_path, marks):
+    source, normal = tmp_path / "compact.photomind", tmp_path / "copy.photomind"
+    doc = Canvas(48, 32)
+    with doc.edit():
+        ids = [
+            doc.stroke([(i % 48, i % 32)], "#397ac4", 4, opacity=0.42, angle=i / 1000, seed=i)
+            for i in range(marks)
+        ]
+    before = doc.version
+    doc.update(ids[-1], color="red")
+    doc.export(source, policy="compact")
+    cache = storage.ReadCache()
+    loaded = Canvas.open(source, _resident=cache)
+    original = source.read_bytes()
+    # Ordinary Save As re-encodes variant references as independent v1 brushes.
+    loaded.save(normal)
+    assert source.read_bytes() == original
+    assert cache.objects
+    for path, resident in ((source, cache), (source, cache), (normal, None)):
+        copy = Canvas.open(path, _resident=resident)
+        assert copy.inspect(ids[0])["brush"].pack() == doc.inspect(ids[0])["brush"].pack()
+        np.testing.assert_array_equal(copy.read(linear=True), doc.read(linear=True))
+        assert copy.undo() == before
+        np.testing.assert_array_equal(
+            copy.read(linear=True), doc.read(revision=before, linear=True)
+        )
+        assert copy.redo() == doc.version
+        copy.update(ids[0], opacity=0.5)
+        assert copy.inspect(ids[0])["brush"].opacity == 0.5
+
+
+def test_resident_reopen_after_compact_project_adopts_a_v1_trial(tmp_path):
+    path, branch = tmp_path / "compact.photomind", tmp_path / "trial.photomind"
+    original = Canvas(32, 16)
+    key = original.stroke([(8, 8)], "red", 6, opacity=0.4)
+    original.export(path, policy="compact")
+    original.update(key, opacity=0.7)
+    original.save(branch)
+    target = Canvas.open(path)
+    cache = storage.ReadCache()
+    target.accept(Canvas.open(branch, _resident=cache))
+    target.save(path)
+    for result in (Canvas.open(path), Canvas.open(branch, _resident=cache)):
+        np.testing.assert_array_equal(result.read(linear=True), original.read(linear=True))
+        assert result.inspect(key)["brush"].opacity == 0.7
+
+
+def test_resident_reopen_repairs_legacy_mask_for_each_paper_shape(tmp_path):
+    path = tmp_path / "legacy.photomind"
+    c = Canvas(24, 16)
+    with c.selection((0, 0, 24, 16)):
+        c.gradient((0, 0), (12, 8), "blue", "red")
+    layer, before = c.active, c.version
+    c.resize(16, 24)
+    # Model an old project sharing a mask without an explicit paper frame.
+    c._state.nodes[layer].blocks = c._history[before].state.nodes[layer].blocks.copy()
+    c.save(path)
+    cold = Canvas.open(path)
+    assert cold.read((20, 3, 23, 7), revision=before).any()
+    cache = storage.ReadCache()
+    for _ in range(3):
+        copy = Canvas.open(path, _resident=cache)
+        np.testing.assert_array_equal(copy.read(linear=True), cold.read(linear=True))
+        assert copy.undo() == before
+        np.testing.assert_array_equal(
+            copy.read((20, 3, 23, 7)), cold.read((20, 3, 23, 7), revision=before)
+        )
+
+
 def test_repeated_compact_variants_share_only_within_a_verified_read(tmp_path):
     from impasto.render import items
 
