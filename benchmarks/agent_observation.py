@@ -3,6 +3,8 @@
 python benchmarks/agent_observation.py --baseline OLD/python --rounds 3 --output out.json FILE...
 Both libraries need their matching native extension. Install the dev extra.
 Each SDK/server run starts in a new process. The OS file cache is not flushed.
+Add --trials 300 --interleave to alternate requests between two resident MCP
+servers. Compare the unsaved edits in pairs, not their sequential setup costs.
 """
 
 import argparse
@@ -15,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from time import perf_counter
 
@@ -103,7 +106,8 @@ def observe(path):
     return result
 
 
-async def protocol(library, path, env, *, edit=False, trials=0):
+@asynccontextmanager
+async def server(library, path, env, *, edit=False, trials=0):
     import base64
     import io
 
@@ -135,17 +139,24 @@ async def protocol(library, path, env, *, edit=False, trials=0):
     )
     result = {}
     parent = psutil.Process()
-    skip = set(parent.children(recursive=True))
+    skip = set(parent.children())
+
+    def processes():
+        # Bind to this launch. A later peer is a sibling, never our worker.
+        return roots.union(*(root.children(recursive=True) for root in roots))
+
+    def cpu():
+        return sum(t.user + t.system for t in (p.cpu_times() for p in processes()))
 
     def resident():
         # Count the stdio subtree, not the SDK benchmark driver. A Windows
         # virtualenv launcher alone can be only a few hundred KiB.
-        children = set(parent.children(recursive=True)).difference(skip)
+        children = processes()
         assert children
         nodes = sorted(p.name() for p in children)
         memory = [p.memory_full_info() for p in children]
         usage = {"tree": nodes}
-        for field in ("uss", "private"):
+        for field in ("uss", "private", "peak_wset"):
             amounts = [getattr(m, field, None) for m in memory]
             usage[field] = None if None in amounts else sum(amounts)
         return usage
@@ -155,14 +166,19 @@ async def protocol(library, path, env, *, edit=False, trials=0):
         await client.initialize()
         tools = (await client.list_tools()).tools
         result["init_ms"] = elapsed(t)
+        roots = set(parent.children()).difference(skip)
+        if len(roots) != 1:
+            raise RuntimeError("could not identify a unique MCP subprocess")
         result["tools"] = len(tools)
         schema = [t.model_dump(by_alias=True, exclude_none=True, mode="json") for t in tools]
         result["schema_bytes"] = len(encode(schema))
 
         async def read(label, tool, *, image=False, **args):
+            initial_cpu = cpu() if label == "candidate" else None
             start = perf_counter()
             reply = await client.call_tool(tool, {"project": path.name, **args})
             ms = elapsed(start)
+            cpu_ms = round((cpu() - initial_cpu) * 1000, 3) if initial_cpu is not None else None
             if reply.isError or len(reply.content) != 1 + image or reply.content[0].type != "text":
                 raise ValueError(f"unexpected {label} response")
             payload = reply.content[0].text
@@ -172,6 +188,8 @@ async def protocol(library, path, env, *, edit=False, trials=0):
                 "bytes": len(payload.encode()),
                 **resident(),
             }
+            if cpu_ms is not None:
+                result[label]["cpu_ms"] = cpu_ms
             if image:
                 block = reply.content[1]
                 assert block.type == "image" and block.mimeType == "image/png"
@@ -234,7 +252,8 @@ async def protocol(library, path, env, *, edit=False, trials=0):
                 # replace one provisional stroke repeatedly without saving.
                 saved = checksum(path)
                 result["trials"] = []
-                for index in range(trials):
+
+                async def candidate(index):
                     mark = {**action, "color": f"#{(0x374BFA + 7919 * index) % 2**24:06x}"}
                     await read(
                         "candidate",
@@ -245,6 +264,8 @@ async def protocol(library, path, env, *, edit=False, trials=0):
                         actions={"try": [mark]},
                     )
                     result["trials"].append(result.pop("candidate"))
+
+                yield result, candidate
                 assert (
                     len({t["rgba"] for t in result["trials"]} | {result["saved"]["rgba"]})
                     == trials + 1
@@ -252,7 +273,9 @@ async def protocol(library, path, env, *, edit=False, trials=0):
                 assert checksum(path) == saved
                 await read("untouched", "preview", image=True, size=384)
                 assert result["untouched"]["rgba"] == result["saved"]["rgba"]
-            return result
+            else:
+                yield result, None
+            return
         full = await read("info", "info")
         assert full["revision"] == brief["revision"]
         assert full == await read("info_again", "info")
@@ -261,7 +284,40 @@ async def protocol(library, path, env, *, edit=False, trials=0):
         for name in ("same", "same_again"):
             reply = await read(name, "preview", since=brief["revision"])
             assert reply["unchanged"] and reply["revision"] == brief["revision"]
+        yield result, None
+
+
+async def protocol(library, path, env, *, edit=False, trials=0):
+    async with server(library, path, env, edit=edit, trials=trials) as (result, candidate):
+        for index in range(trials):
+            await candidate(index)
     return result
+
+
+async def paired_trials(libraries, order, source, env, trials):
+    """Alternate AB, BA for adjacent edits. Only one request runs at a time."""
+    sessions = {}
+    with tempfile.TemporaryDirectory(dir=source.parent) as scratch:
+        async with AsyncExitStack() as stack:
+            for label in order:
+                folder = Path(scratch) / label
+                folder.mkdir()
+                path = folder / "trial.photomind"
+                shutil.copyfile(source, path)
+                isolated = {
+                    **env,
+                    "IMPASTO_CONFIG_DIR": str(folder / "preferences"),
+                    "LOCALAPPDATA": str(folder / "profile"),
+                    "TMP": str(folder),
+                    "TEMP": str(folder),
+                }
+                sessions[label] = await stack.enter_async_context(
+                    server(libraries[label], path, isolated, edit=True, trials=trials)
+                )
+            for index in range(trials):
+                for label in order if index % 2 == 0 else reversed(order):
+                    await sessions[label][1](index)
+    return {key: result for key, (result, _) in sessions.items()}
 
 
 def verify_history(source, loaded):
@@ -348,7 +404,7 @@ def transfer(folder, action):
     return result
 
 
-def compare(path, args):
+def compare(path, args, project_index=0):
     libraries = {"before": args.baseline.resolve(), "after": HERE.parents[1] / "python"}
     for lib in libraries.values():
         if not (lib / "impasto" / "__init__.py").is_file():
@@ -397,15 +453,25 @@ def compare(path, args):
 
         for i in range(args.rounds):
             samples = {}
-            for label in libraries if i % 2 == 0 else reversed(libraries):
+            order = list(libraries)
+            if (i + (project_index if args.interleave else 0)) % 2:
+                order.reverse()
+            for label in order:
                 lib = libraries[label]
                 sdk = worker(lib, "sdk")
                 mcp = asyncio.run(protocol(lib, copy, env))
-                trial = folder / "trial.photomind"
-                shutil.copyfile(copy, trial)
-                session = asyncio.run(protocol(lib, trial, env, edit=True, trials=args.trials))
-                trial.unlink()
-                samples[label] = {"sdk": sdk, "mcp": mcp, "session": session}
+                samples[label] = {"sdk": sdk, "mcp": mcp}
+                if not args.interleave:
+                    trial = folder / "trial.photomind"
+                    shutil.copyfile(copy, trial)
+                    samples[label]["session"] = asyncio.run(
+                        protocol(lib, trial, env, edit=True, trials=args.trials)
+                    )
+                    trial.unlink()
+            if args.interleave:
+                sessions = asyncio.run(paired_trials(libraries, order, copy, env, args.trials))
+                for label in order:
+                    samples[label]["session"] = sessions[label]
             before, after = samples["before"], samples["after"]
             assert before["sdk"]["hashes"] == after["sdk"]["hashes"]
             for key in ("brief", "info", "info_again", "same", "same_again"):
@@ -466,6 +532,11 @@ def main():
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--trials", type=int, default=0, help="extra unsaved trials after adoption")
     parser.add_argument(
+        "--interleave",
+        action="store_true",
+        help="alternate unsaved trials between resident servers",
+    )
+    parser.add_argument(
         "--reopen-copies",
         action="store_true",
         help="also compare SDK read, render and edit on the new v1 and v2 copies",
@@ -473,6 +544,8 @@ def main():
     args = parser.parse_args()
     if args.trials < 0:
         parser.error("trials must be nonnegative")
+    if args.interleave and not args.trials:
+        parser.error("--interleave needs --trials")
     if args.rounds <= 0 or args.threads <= 0:
         parser.error("rounds and threads must be positive")
     if args.output.exists():
@@ -481,7 +554,8 @@ def main():
         "python": platform.python_version(),
         "os": platform.system(),
         "threads": args.threads,
-        "projects": [compare(p, args) for p in args.projects],
+        "interleave": args.interleave,
+        "projects": [compare(p, args, i) for i, p in enumerate(args.projects)],
     }
     with args.output.open("x", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
