@@ -424,7 +424,7 @@ def test_directory_boundary(ws, path):
         ws.path(path)
 
 
-def test_link_boundary(tmp_path):
+def test_link_boundary(tmp_path, request):
     root = tmp_path / "inside"
     root.mkdir()
     files = Workspace(root)
@@ -434,10 +434,12 @@ def test_link_boundary(tmp_path):
     hard.hardlink_to(outside)
     with pytest.raises(ValueError):
         files.path(hard.name)
+    link = root / "link"
     try:
-        (root / "link").symlink_to(tmp_path, target_is_directory=True)
+        link.symlink_to(tmp_path, target_is_directory=True)
     except OSError:
         return  # Windows installations without permission to create symbolic links.
+    request.addfinalizer(link.unlink)
     with pytest.raises(ValueError):
         files.path("link/other.impasto")
 

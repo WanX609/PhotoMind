@@ -677,20 +677,23 @@ def test_agent_tools_can_be_shared_selectively_without_crossing_project_boundari
     assert [x["scope"] for x in call(other, "toolCatalog")["saved"]] == ["workspace"]
 
 
-def test_agent_tool_catalog_does_not_follow_a_redirected_directory(desk, tmp_path):
+def test_agent_tool_catalog_does_not_follow_a_redirected_directory(desk, tmp_path, request):
     call(desk, "save", dest=tmp_path / "sample.impasto")
     key = call(desk, "agentInfo")["key"]
     home = tmp_path / "Agent"
     home.mkdir()
     destination = tmp_path / "other"
     destination.mkdir()
+    link = home / key
     if home.drive:
         # Windows junctions exercise the same redirect without requiring Developer Mode.
         import _winapi
 
-        _winapi.CreateJunction(str(destination), str(home / key))
+        _winapi.CreateJunction(str(destination), str(link))
+        request.addfinalizer(link.rmdir)
     else:
-        (home / key).symlink_to(destination, target_is_directory=True)
+        link.symlink_to(destination, target_is_directory=True)
+        request.addfinalizer(link.unlink)
     assert call(desk, "toolCatalog")["ignored"] == ["agent"]
     with pytest.raises(ValueError, match="链接"):
         call(desk, "saveRecipe", name="x", actions=[{"op": "fill", "color": "red"}], scope="agent")
