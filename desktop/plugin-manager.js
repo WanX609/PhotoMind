@@ -18,13 +18,13 @@ export function createManager(command,use,failures,activity,schedule){
     p.commands?.length?tr('{0} 条指令模板',p.commands.length):'',p.tools?.length?tr('{0} 个绘画工具',p.tools.length):''].filter(Boolean).join(' · ')
  function info(pack,source,review=false,id='',state=''){
   const details=[...(pack.canvases||[]).map(c=>esc(c.name)+'　'+c.width+' × '+c.height),
-    ...(pack.commands||[]).map(c=>esc(c.name)+'　'+esc(c.text)),...(pack.tools||[]).map(esc)]
+    ...(review?pack.commands||[]:[]).map(c=>esc(c.name)+'　'+esc(c.text)),...(pack.tools||[]).map(esc)]
   const grants=pack.permissions?.map(p=>permissions[p]).join(' · ')
   const publisher=pack.id.startsWith('photomind.')&&!pack.liveEditor
   return `<div class="packName">${esc(publisher?tr(pack.name):pack.name)} <small>v${esc(pack.version)}</small>${state}
    ${publisher?`<small class="verified">${tr('PhotoMind 已签名')}</small>`:''}</div>
    <p>${esc(publisher?tr(pack.description):pack.description)}</p>
-   <details ${review?'open':''}><summary>${esc(capabilities(pack))}</summary>
+   <details ${review?'open':'data-inspect="'+esc(id)+'"'}><summary>${esc(capabilities(pack))}</summary>
    ${grants?'<p class="packGrants">'+esc(grants)+'</p>':`<p>${tr('仅含数据，不运行插件脚本')}</p>`}
    ${pack.swatches?'<div class="packColors">'+pack.swatches.map(c=>`<span title="${esc(c)}" style="background:${esc(c)}"></span>`).join('')+'</div>':''}
    <div class="packSource">${esc(pack.id)}　·　${esc(source)}${pack.minHost?'　·　'+requirement(pack):''}</div>${details.map(x=>'<p>'+x+'</p>').join('')}
@@ -94,8 +94,6 @@ export function createManager(command,use,failures,activity,schedule){
    (issue?button('retry',tr('重试'),id,'primary'):'')
   const status=`<small class="packState ${enabled&&!issue?'on':''}">${upgrade?tr('待升级'):issue?tr('视图已暂停'):enabled?tr('已启用'):tr('已停用')}</small>`
   return `<div class="prefrow pack" data-pack="${esc(id)}"><div>${info(pack,source,false,id,status)}
-   ${row.older.length?`<details><summary>${tr('更早版本')}</summary><div class="row">${row.older.map(version=>
-     `<button class="chip" data-plugin="rollback" data-id="${esc(id)}" data-target="${esc(version)}">${esc(tr('回退到 {0}',version))}</button>`).join('')}</div></details>`:''}
    ${enabled?diagnostics(pack):''}
    ${updateOptions(row)}
    ${share?`<details class="packShare"><summary>${shared?tr('已与本机 Agent 共享'):tr('与本机 Agent 共享')}</summary>
@@ -117,7 +115,7 @@ export function createManager(command,use,failures,activity,schedule){
   const mine=state.installed.map(row=>{
    const {pack:p,source,enabled}=row
    const labels=[p.id,p.name,p.version,p.description,source,p.minHost,...(p.tools||[]),
-    ...(p.commands||[]).map(c=>c.name),enabled?tr('已启用'):tr('已停用')]
+    ...(p.commands||[]),enabled?tr('已启用'):tr('已停用')]
    if(p.id.startsWith('photomind.'))labels.push(tr(p.name),tr(p.description))
    return entry(labels,()=>installed(row))
   })
@@ -145,6 +143,25 @@ export function createManager(command,use,failures,activity,schedule){
   const input=node.querySelector('#packSearch'),results=node.querySelector('#packResults')
   if(!input)return
   const groups=listings()
+  // Read only the expanded item's template bodies and earlier revisions.
+  // A rerender or navigation detaches the destination of an in-flight reply.
+  results.addEventListener('toggle',async({target})=>{
+   const id=target.dataset.inspect
+   if(!target.open||!id||target.querySelector('.packExtras'))return
+   const row=state?.installed.find(item=>item.pack.id===id)
+   if(!row||!row.previous&&!row.pack.commands?.length)return
+   const extra=document.createElement('div')
+   extra.className='packExtras'
+   extra.textContent=tr('正在读取…')
+   target.append(extra)
+   try{
+    const data=await command({op:'details',id,version:row.pack.version})
+    if(!extra.isConnected)return
+    extra.innerHTML=data.commands.map(c=>`<p>${esc(c.name)}　${esc(c.text)}</p>`).join('')+
+     (data.older.length?`<p>${tr('更早版本')}</p><div class="row">${data.older.map(version=>
+      `<button class="chip" data-plugin="rollback" data-id="${esc(id)}" data-target="${esc(version)}">${esc(tr('回退到 {0}',version))}</button>`).join('')}</div>`:'')
+   }catch(error){extra.remove();if(target.isConnected)node.querySelector('#packMessage').textContent=error.message}
+  },true)
   function draw(){
    const term=query.trim().toLowerCase()
    results.innerHTML=groups.map(([title,all,action=''],i)=>{

@@ -293,11 +293,10 @@ internal sealed partial class MainForm : Form
         int id=0,doc=0;
         long start=Stopwatch.GetTimestamp();
         string cmd="",answer;
-        bool released=false;
+        bool ownsFrame=false;
         string? dropped=e.AdditionalObjects?.OfType<CoreWebView2File>().FirstOrDefault()?.Path;
         var raw=e.WebMessageAsJson;
         if (raw.StartsWith('"') && WindowCommand(raw)) return;
-        await queue.WaitAsync();
         try
         {
             using var message=JsonDocument.Parse(raw);
@@ -308,9 +307,14 @@ internal sealed partial class MainForm : Form
             var body=data.GetProperty("body");
             if (cmd is "support" or "plugins" or "language" or "connections" or "modelList" or "updates" or "recent" or "recentCover")
             {
-                // Configuration and downloads must not block painting or take its frame buffer.
-                queue.Release();
-                released=true;
+                // Let preceding file edits settle before reading paths or applying
+                // updates. The plugin host has its own queue. A view on another tab
+                // can activate immediately, even while the engine is saving.
+                if (cmd!="plugins")
+                {
+                    await queue.WaitAsync();
+                    queue.Release();
+                }
                 try
                 {
                     answer=cmd switch {
@@ -325,30 +329,31 @@ internal sealed partial class MainForm : Form
                     };
                 }
                 catch (Exception) { answer=Wire.Failure(UiText.T("无法读取或保存本机配置，请检查 Windows 账户和文件权限。")); }
-                Record(cmd,answer,start);
-                if (!IsDisposed && Web.Source==Page)
-                    Web.PostWebMessageAsJson("{\"id\":"+id+",\"result\":"+answer+"}");
-                return;
             }
-            if (cmd is "new" or "open" or "liveOpen" or "liveFork" or "recoveryOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion" or "versionCopy")
+            else
             {
-                idleTicket++;
-                SetBrowserIdle(false);
+                await queue.WaitAsync();
+                ownsFrame=true;
+                if (cmd is "new" or "open" or "liveOpen" or "liveFork" or "recoveryOpen" or "recentOpen" or "initial" or "drop" or "sample" or "paste" or "copyRegion" or "versionCopy")
+                {
+                    idleTicket++;
+                    SetBrowserIdle(false);
+                }
+                if (replayPixels!=null && (cmd!="frame" || doc!=replayOwner.doc ||
+                    !data.TryGetProperty("released",out var ack) || ack.ValueKind!=JsonValueKind.Number ||
+                    !ack.TryGetInt32(out int last) || last!=replayOwner.id))
+                    Interlocked.Exchange(ref replayPixels,null)?.Dispose();
+                answer=await Dispatch(cmd,doc,body,dropped);
+                if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "liveState" or "liveSelect" or "liveEnable"))
+                    _=ReleaseIdle(++idleTicket);
             }
-            if (replayPixels!=null && (cmd!="frame" || doc!=replayOwner.doc ||
-                !data.TryGetProperty("released",out var ack) || ack.ValueKind!=JsonValueKind.Number ||
-                !ack.TryGetInt32(out int last) || last!=replayOwner.id))
-                Interlocked.Exchange(ref replayPixels,null)?.Dispose();
-            answer=await Dispatch(cmd,doc,body,dropped);
-            if (engine.Idle && engine.ProcessId!=null && cmd is not ("measure" or "capture" or "liveState" or "liveSelect" or "liveEnable"))
-                _=ReleaseIdle(++idleTicket);
         }
-        catch (Exception ex) when (!released) { answer=Wire.Failure(ex.Message); }
-        catch (Exception) when (released) { return; }
-        var frame=Interlocked.Exchange(ref livePixels,null)??engine.TakePixels();
+        catch (Exception ex) { answer=Wire.Failure(ex.Message); }
+        CoreWebView2SharedBuffer? frame=null;
         try
         {
-            if (IsDisposed || Web.Source!=Page) return;
+            if (ownsFrame) frame=Interlocked.Exchange(ref livePixels,null)??engine.TakePixels();
+            if (IsDisposed || Disposing || Web.Source!=Page) return;
             Record(cmd,answer,start);
             string packet="{\"id\":"+id+",\"result\":"+answer+"}";
             if (frame==null) Web.PostWebMessageAsJson(packet);
@@ -364,6 +369,10 @@ internal sealed partial class MainForm : Form
                 }
             }
         }
-        finally { frame?.Dispose(); queue.Release(); }
+        finally
+        {
+            frame?.Dispose();
+            if (ownsFrame) queue.Release();
+        }
     }
 }

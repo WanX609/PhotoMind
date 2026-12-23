@@ -18,16 +18,25 @@ globalThis.photoMind=(()=>{
  const formats=['png','psd','ora','jpg','webp','tiff']
  const printError=e=>toast(e.message||String(e))
  const idle=p=>!p.pending&&!p.checking&&!p.replaying&&!gesture
- function send(cmd,p,body={},file=null,pixelTarget=null){
+ function send(cmd,p,body={},file=null,pixelTarget=null,signal=null){
   if(p&&['edit','adopt','navigate','paste','copyRegion','versionCopy'].includes(cmd))body={title:p.name,...body}
   const id=++counter,packet={id,cmd,doc:p?.id||0,body:{base:p?.revision,...body}}
   if(cmd==='frame')packet.released=releasedFrame
   return new Promise((resolve,reject)=>{
-   waiting.set(id,{resolve,reject,pixelTarget})
+   // Retirement is one-way. A lost acknowledgement must not retain a view.
+   if(cmd==='plugins'&&body.op==='release'){port.postMessage(packet);resolve();return}
+   const entry={resolve,reject,pixelTarget}
+   if(signal){
+    if(signal.aborted){reject(signal.reason);return}
+    const abort=()=>{if(waiting.delete(id))reject(signal.reason)}
+    signal.addEventListener('abort',abort,{once:true})
+    entry.detach=()=>signal.removeEventListener('abort',abort)
+   }
+   waiting.set(id,entry)
    try{
     if(file)port.postMessageWithAdditionalObjects(packet,[file])
     else port.postMessage(packet)
-   }catch(e){waiting.delete(id);reject(e)}
+   }catch(e){waiting.delete(id);entry.detach?.();reject(e)}
   })
  }
  let accepting=false,activations=Promise.resolve()
@@ -127,8 +136,15 @@ globalThis.photoMind=(()=>{
  })
  function resolvePacket({id,result}){
   const entry=waiting.get(id)
-  if(!entry)return
+  if(!entry){
+   // An activation may finish after its page closes or times out. Only
+   // release the token from that reply, never a newer view of the same id.
+   const data=result?.data
+   if(data?.activated&&data.grant)send('plugins',null,{op:'release',id:data.activated,grant:data.grant}).catch(()=>{})
+   return
+  }
   waiting.delete(id)
+  entry.detach?.()
   if(result.ok)entry.resolve(result.data)
   else entry.reject(Object.assign(new Error(tr(result.error)),{type:result.type}))
  }

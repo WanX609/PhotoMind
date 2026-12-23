@@ -109,8 +109,33 @@ internal sealed partial class MainForm
         return Wire.Success(true);
     }
 
+    // Exercise the real WebView message path with a busy engine. No timing
+    // assumption about disk speed or the size of a particular painting.
+    private async Task HoldEngineForPluginCheck()
+    {
+        await queue.WaitAsync();
+        try
+        {
+            await Web.ExecuteScriptAsync("window.__engineHeld=true");
+            var until=clock.Elapsed.TotalSeconds+8;
+            while (clock.Elapsed.TotalSeconds<until)
+            {
+                if (await Web.ExecuteScriptAsync("window.__engineHeld")=="false") return;
+                await Task.Delay(30);
+            }
+            Fail("Plugin activation blocked by the document queue");
+        }
+        catch (Exception e) { if (!IsDisposed) Fail(e.ToString()); }
+        finally { queue.Release(); }
+    }
+
     private string Signal(int doc, string phase)
     {
+        if (phase=="hold-engine" && Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS")=="7")
+        {
+            _=HoldEngineForPluginCheck();
+            return Wire.Success(true);
+        }
         if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS")!=null &&
             Regex.IsMatch(phase,@"^pack-[a-z0-9-]{1,30}$"))
         {

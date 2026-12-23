@@ -21,6 +21,18 @@ def rgba(uri):
         return np.array(im.convert("RGBA"))
 
 
+@pytest.mark.parametrize("ok", [True, False])
+def test_status_precedes_payload_in_desktop_wire_protocol(ok):
+    # Wire.Succeeded reads only this prefix, even if a drawing, plugin
+    # or diagnostic message has a field named "ok" of its own.
+    pipe = io.BytesIO()
+    result = {"ok": True, "data": {"ok": False}} if ok else {"ok": False, "error": '{"ok":true}'}
+    write_reply(pipe, result)
+    body = pipe.getvalue()[8:]
+    assert body.startswith(b'{"ok":true,' if ok else b'{"ok":false,')
+    assert json.loads(body) == result
+
+
 @pytest.fixture
 def desk(tmp_path):
     app = Studio(tmp_path)

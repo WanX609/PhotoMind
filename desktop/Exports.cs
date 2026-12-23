@@ -185,7 +185,7 @@ internal sealed partial class MainForm
         var pending=new PendingOutput(doc,project,output,fmt,body.Field("base"));
         string request=cmd=="batchItem"?"exportFile":asyncJob?"exportStart":cmd;
         string response=await engine.Request(request,doc,body,dest);
-        if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+        if (Wire.Succeeded(response))
         {
             if (movie) pendingMovie=pending;
             else if (asyncJob) pendingImage=pending;

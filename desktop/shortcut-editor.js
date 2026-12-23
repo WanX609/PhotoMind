@@ -1,6 +1,6 @@
 // Optional settings view. Never load a plugin on the editor's keydown path.
 // The host owns key capture, validates proposals and requires a confirmation.
-import {createViewWorker} from './view-worker.js'
+import {activationTimeout,createViewWorker} from './view-worker.js'
 
 export function openEditor(node,pack,send,fallback){
  let grant,stamp,requested,recording,closed=false
@@ -21,30 +21,40 @@ export function openEditor(node,pack,send,fallback){
    modal(tr('恢复默认快捷键？'),`<p id="backupNote">${tr('将原配置备份到同一文件夹。你可以稍后找回其中的自定义按键。')}</p>`,
     `<button id="bindingBackup" class="primary">${tr('备份并恢复默认')}</button>`)
    const button=$('#bindingBackup'),note=$('#backupNote')
+   const request=new AbortController()
+   onModalEnd(()=>request.abort())
    button.onclick=async()=>{
     const {id,version}=pack
     let access
+    if(button.disabled)return
     button.disabled=true
+    const timer=setTimeout(()=>request.abort(Error(tr('响应超时'))),activationTimeout)
     try{
-     access=await send({op:'activate',id,version})
-     if(!node.isConnected||!dialog.open||!button.isConnected)return
+     access=await send({op:'activate',id,version},request.signal)
+     clearTimeout(timer)
+     if(request.signal.aborted||!node.isConnected||!dialog.open||!button.isConnected)return
+     // Once submitted the backup may have committed. Await its actual receipt.
      const {backup}=await send({op:'bindings',grant:access.grant,restore:true,stamp:state.stamp})
      if(!node.isConnected)return
      if(button.isConnected)dialog.close()
      settingsPage()
      toast(tr('已备份至 {0}',backup))
     }catch(e){
+     if(!button.isConnected||!dialog.open)return
      note.textContent=e.message
      button.disabled=false;button.textContent=tr('重新载入')
      button.onclick=()=>{dialog.close();settingsPage()}
-    }finally{if(access)send({op:'release',id,grant:access.grant}).catch(()=>{})}
+    }finally{
+     clearTimeout(timer)
+     if(access)send({op:'release',id,grant:access.grant}).catch(()=>{})
+    }
    }
   }:null)
  }
- async function start(token){
+ async function start(token,signal){
   grant=token
   try{
-   const state=await send({op:'bindings',grant})
+   const state=await send({op:'bindings',grant},signal)
    if(!onPage())return
    if(state.error){invalid(state,state.error);return}
    try{keymap.apply(state.values)}

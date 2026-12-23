@@ -169,6 +169,10 @@ def fixtures(root):
     )
     hybrid["worker"] = "function render(){return {rows:[]}}"
     write("hybrid", {"package": hybrid})
+    invalid = json.loads(json.dumps(hybrid))
+    invalid["manifest"]["id"] = "atelier.invalid"
+    invalid["techniques"]["试金石"]["actions"][0]["op"] = "typo_fill"
+    write("bad-recipe", {"package": invalid})
     for revision in range(2, 6):
         hybrid["manifest"]["version"] = f"1.{revision - 1}.0"
         write(f"hybrid{revision}", {"package": hybrid})
@@ -227,10 +231,28 @@ def upgrade_test(previous, candidate):
         mismatch = window(LIVE=1, PLUGINS=17)
         assert mismatch["version"] == before["version"]
         assert staged.read_bytes() == candidate.read_bytes()
+        # Windows permits reading the old policy but denies replacement.
+        # No version change until the matching policy can be published.
+        policy = preferences.read_bytes()
+        with preferences.open("rb"):
+            locked = window(LIVE=1, PLUGINS=22)
+        assert locked["version"] == before["version"]
+        assert preferences.read_bytes() == policy and staged.read_bytes() == candidate.read_bytes()
         applied = window(LIVE=1, PLUGINS=18)
         assert not staged.exists() and applied["version"] == after["version"]
         assert applied["restored"] == before["version"]
         assert not json.loads((root / "plugins/updates.json").read_bytes())
+        # Reinstalling the very same signed package after losing the index
+        # must not re-authorize an earlier automatic update. Keep unrelated
+        # preferences opaque until their own installations can be verified.
+        pack.write_bytes(previous.read_bytes())
+        staged.write_bytes(candidate.read_bytes())
+        neighbor = {"example.future": {"mode": "notify", "future": 3}}
+        preferences.write_text(json.dumps({**json.loads(policy), **neighbor}), "utf8")
+        (root / "plugins/installed.json").unlink()
+        reinstalled = window(LIVE=1, PLUGINS=4)
+        assert reinstalled["version"] == before["version"]
+        assert not staged.exists() and json.loads(preferences.read_bytes()) == neighbor
         assert unchanged == fingerprint()
         print(
             "Signed manual and automatic upgrade, damaged stage, restart, rollback, unchanged host:",
@@ -351,6 +373,8 @@ assert len(ws.open("published.photomind").find().ids)==2
 
 def subscription_test():
     """The mock HTTPS transport serves the last publisher's payload to every URL."""
+    import msvcrt
+
     with isolated_run(plugins=True) as root:
         folder = root / "plugins"
         folder.mkdir()
@@ -369,25 +393,66 @@ def subscription_test():
             digest = hashlib.sha256(body).hexdigest().upper()
             (folder / f"{digest}.pmpack").write_bytes(body)
             source = f"https://example.invalid/{identity}.pmpack"
-            rows.append({"pack": manifest, "digest": digest, "source": source, "enabled": False})
+            rows.append({"pack": manifest, "digest": digest, "source": source, "enabled": n < 2})
             policies[identity] = {"digest": digest, "source": source, "mode": "notify"}
         (folder / "installed.json").write_text(json.dumps(rows), "utf8")
         (folder / "updates.json").write_text(json.dumps(policies), "utf8")
         newest = dict(manifest, version="1.1.0")
         (root / "fixture.pmpack").write_text(json.dumps({"package": {"manifest": newest}}), "utf8")
-        result = window(PLUGINS=19)
+        # Busy packages and publications are inconclusive. Neither revokes a
+        # valid share or stops the other plugins' subscription checks.
+        library = root / "AgentLibrary"
+        library.mkdir(exist_ok=True)
+        entries = []
+        for row in rows[:2]:
+            pack = row["pack"]
+            identity = pack["id"]
+            entry = library / f"shared-{identity}.jsonl"
+            summary = {
+                "api": 1,
+                "id": identity,
+                "name": pack["name"],
+                "version": "1.0.0",
+                "tools": [],
+                "colors": 1,
+                "canvases": 0,
+            }
+            shared_id = "shared.p" + hashlib.sha256(identity.encode()).hexdigest()[:24]
+            exported = dict(pack, id=shared_id, description=identity)
+            entry.write_bytes(
+                json.dumps(summary, separators=(",", ":")).encode()
+                + b"\n"
+                + json.dumps({"package": {"manifest": exported}}).encode()
+            )
+            entries.append(entry)
+        original = [entry.read_bytes() for entry in entries]
+        with (
+            (folder / (rows[0]["digest"] + ".pmpack")).open("r+b") as package,
+            entries[1].open("r+b") as share,
+        ):
+            for handle in (package, share):
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            result = window(PLUGINS=19)
+        assert [entry.read_bytes() for entry in entries] == original
         print("subscription batches", result, flush=True)
         recorded = json.loads((folder / "updates.json").read_bytes())
         assert sum(sub["failed"] for sub in recorded.values()) == 12
-        assert recorded[identity]["available"] == "1.1.0"
+        last = newest["id"]
+        assert recorded[last]["available"] == "1.1.0"
         assert not list(folder.glob("update-*.pmpack"))
         assert len(list(folder.glob("*.pmpack"))) == 13
         # A broken entry must disable the schedule, including earlier rows.
-        recorded[identity]["pending"] = "invalid"
+        recorded[last]["pending"] = "invalid"
         (folder / "updates.json").write_text(json.dumps(recorded), "utf8")
         result = window(PLUGINS=20)
         print("invalid schedule", result, flush=True)
         assert json.loads((folder / "updates.json").read_bytes()) == recorded
+        # With no readable dictionary, an unrelated enable/disable operation
+        # cannot re-check or repair the damaged schedule. Keep its warning.
+        broken = b'{"example.schedule-0":'
+        (folder / "updates.json").write_bytes(broken)
+        print("truncated schedule", window(PLUGINS=20), flush=True)
+        assert (folder / "updates.json").read_bytes() == broken
 
 
 def profile(rounds: int, idle: int, count: int = 32):
@@ -509,6 +574,32 @@ def main():
         check_independence(root)
         run(13)
         check_public_library(root)
+        # An interrupted switch under an unreadable index must neither restore
+        # nor discard the sole copy. The next successful startup restores it.
+        original_index = index.read_bytes()
+        installed = next(
+            row for row in json.loads(original_index) if row["pack"]["id"] == "atelier.stroke"
+        )
+        canonical = json.dumps(installed, ensure_ascii=False, separators=(",", ":")).encode()
+        assert canonical in original_index
+        pin = hashlib.sha256(canonical).hexdigest().upper()
+        shared = root / "AgentLibrary/shared-atelier.stroke.jsonl"
+        # A pin that could not be withdrawn during a host downgrade must
+        # remain manageable while the share is busy. Never orphan a live pin.
+        future = json.loads(original_index)
+        next(r for r in future if r["pack"]["id"] == "atelier.stroke")["pack"]["minHost"] = (
+            "9999.0.0"
+        )
+        index.write_text(json.dumps(future), encoding="utf8")
+        with shared.open("rb"):
+            run(23)
+        assert json.loads(index.read_bytes()) == future and shared.is_file()
+        index.write_bytes(original_index)
+        suspended = shared.rename(shared.with_name(f"withdrawn-atelier.stroke_{pin}.jsonl"))
+        index.write_bytes(b"[")
+        run(21)
+        assert suspended.is_file() and not shared.exists()
+        index.write_bytes(original_index)
         run(14)
         assert not list((root / "AgentLibrary").glob("*"))
         assert len(list(index.parent.glob("*.pmpack"))) == 4

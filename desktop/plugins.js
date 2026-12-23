@@ -8,8 +8,8 @@ function createPluginUI(send){
  const failures=new Map()
  // Populated only when a view actually starts. No document data or log files.
  const activity=new Map()
- const command=args=>{
-  const reply=send('plugins',null,args)
+ const command=(args,signal)=>{
+  const reply=send('plugins',null,args,null,null,signal)
   if(args.op!=='scheduled')return reply
   return reply.then(result=>{
    if(!result.busy){

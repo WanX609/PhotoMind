@@ -97,7 +97,7 @@ internal sealed partial class MainForm
                 }
                 if (!IsProject(dest)) return Wire.Failure(UiText.T("请选择 PhotoMind 工程。"));
                 string result=await engine.Request("validateProject",0,body,dest);
-                if (!result.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) return result;
+                if (!Wire.Succeeded(result)) return result;
             }
             else
             {
@@ -110,7 +110,7 @@ internal sealed partial class MainForm
                     // Source comes exclusively from the native catalog. Never pass a page path.
                     var packet=JsonSerializer.SerializeToElement(new {source=file});
                     string result=await engine.Request("projectCopy",owner,packet,dest);
-                    if (!result.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) return result;
+                    if (!Wire.Succeeded(result)) return result;
                     pendingProjects.Add(dest);
                     recent[dest]=0;
                     StoreRecent();

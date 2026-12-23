@@ -14,7 +14,7 @@ internal sealed partial class MainForm
     // Only these low-frequency operations and unsuccessful requests are recorded.
     private void Record(string cmd,string result,long start)
     {
-        bool error=result.StartsWith("{\"ok\":false",StringComparison.Ordinal);
+        bool error=!Wire.Succeeded(result);
         if (!error && cmd is not ("hello" or "open" or "opened" or "recentOpen" or "initial" or "recoveryOpen" or
             "liveOpen" or "liveFork" or "save" or "saveAs" or "videoStart" or "exportStart" or "agentStart")) return;
         if (cmd.Length is 0 or >32 || !cmd.All(char.IsAsciiLetter)) return;

@@ -19,6 +19,9 @@ internal static class Wire
     internal static string Json<T>(T value) => JsonSerializer.Serialize(value, Options);
     internal static string Success(object data) => Json(new { ok = true, data });
     internal static string Failure(string error) => Json(new { ok = false, error });
+    // Both local writers put the boolean status first in compact JSON.
+    // Check the fixed envelope without decoding a potentially large payload.
+    internal static bool Succeeded(string reply)=>reply.StartsWith("{\"ok\":true,",StringComparison.Ordinal);
     internal static string Field(this JsonElement value, string field)
         => value.TryGetProperty(field, out var part) && part.ValueKind == JsonValueKind.String
             ? part.GetString()! : "";
@@ -107,7 +110,7 @@ internal sealed class EngineProcess(string workspace, string recovery, Func<ulon
             }
             catch { region.Dispose(); throw; }
         }
-        if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+        if (Wire.Succeeded(response))
         {
             if (cmd=="close") active.Remove(doc);
             if (cmd is "new" or "openStart" or "open" or "recover" or "recoverAgent" or "sample" or "copyRegion" or "versionCopy" or "paste") active.Add(doc);

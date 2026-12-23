@@ -1,3 +1,5 @@
+export const activationTimeout=3500
+
 // Worker code never enters the editor's JS realm. A data: worker has an
 // opaque origin and inherits the application's CSP. Only the parent knows
 // the native grant, selected document, paths and stream identifiers.
@@ -18,6 +20,27 @@ export function createViewWorker(pack,ready,render,failed){
  const maxLength=label?1024:panel?8192:196608
  let sentAt=0,notBefore=0
  let worker,grant,closed=false,timeout,wake,queued,serial=0,pending=false
+ const activation=new AbortController()
+ let remaining=activationTimeout,started=0
+ function pauseClock(){
+  if(timeout==null)return
+  clearTimeout(timeout)
+  timeout=null
+  remaining-=performance.now()-started
+ }
+ function runClock(){
+  if(timeout!=null||document.hidden||closed)return
+  started=performance.now()
+  timeout=setTimeout(()=>{
+   if(document.hidden){pauseClock();return}
+   fail(tr('响应超时'))
+  },Math.max(0,remaining))
+ }
+ function visibility(){
+  if(document.hidden){pauseClock();return}
+  if(!worker||pending)runClock()
+  resume()
+ }
  const release=()=>{if(grant)send({op:'release',id,grant}).catch(()=>{})}
  function dispose(){
   if(closed)return
@@ -25,7 +48,8 @@ export function createViewWorker(pack,ready,render,failed){
   stats.running--
   clearTimeout(timeout)
   clearTimeout(wake)
-  document.removeEventListener('visibilitychange',resume)
+  document.removeEventListener('visibilitychange',visibility)
+  activation.abort()
   worker?.terminate()
   release()
   grant=worker=queued=pending=null
@@ -40,14 +64,15 @@ export function createViewWorker(pack,ready,render,failed){
  // At most one event in flight, plus the newest state. A slow view
  // never queues old frames or holds up the live stream.
  function resume(){
-  if(closed||!queued||!worker||pending||wake||interval&&document.hidden)return
+  if(closed||!queued||!worker||pending||wake||document.hidden)return
   const wait=notBefore-performance.now()
   if(wait>1){
    wake=setTimeout(()=>{wake=0;resume()},Math.ceil(wait))
    return
   }
   pending=queued;queued=null
-  timeout=setTimeout(()=>fail(tr('响应超时')),serial===0?3500:1500)
+  if(serial)remaining=1500
+  runClock()
   sentAt=performance.now()
   worker.postMessage({serial:++serial,state:{...pending,locale:uiLanguage.locale}})
  }
@@ -57,11 +82,20 @@ export function createViewWorker(pack,ready,render,failed){
   queued=state
   resume()
  }
- if(interval)document.addEventListener('visibilitychange',resume)
+ document.addEventListener('visibilitychange',visibility)
  async function start(){
-  const response=await send({op:'activate',id,version})
+  runClock()
+  const response=await send({op:'activate',id,version},activation.signal)
   grant=response.grant
   if(closed){release();return}
+  // The host may need to read settings before the view can accept input.
+  // Cancelling the view also cancels that read. Don't start an unused worker.
+  await ready(grant,activation.signal)
+  if(closed)return
+  // Count activation, setup and the first render together, but not the interval
+  // when a view has no input yet or the document is hidden.
+  pauseClock()
+  if(remaining<=0){fail(tr('响应超时'));return}
   const code=`"use strict";
     if(self.origin!=="null"||self.chrome?.webview)throw Error("Isolation unavailable")
     self.onmessage=({data})=>{
@@ -76,7 +110,8 @@ export function createViewWorker(pack,ready,render,failed){
   worker.onmessageerror=()=>fail(tr('消息无效'))
   worker.onmessage=({data})=>{
    if(closed)return
-   clearTimeout(timeout)
+   pauseClock()
+   if(remaining<=0){fail(tr('响应超时'));return}
    try{
     if(!pending||typeof data!=='string'||data.length>maxLength)throw Error()
     const packet=JSON.parse(data)
@@ -91,7 +126,6 @@ export function createViewWorker(pack,ready,render,failed){
     resume()
    }catch{fail(tr('返回内容无效'))}
   }
-  ready(grant)
   resume()
  }
  start().catch(e=>fail(e.message))

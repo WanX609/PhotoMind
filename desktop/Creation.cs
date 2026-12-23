@@ -102,7 +102,7 @@ internal sealed partial class MainForm
         var start=new ProcessStartInfo(exe) {WorkingDirectory=folder};
         if (check) ConfigureTestAgent(start);
         string result=await engine.Request("agentDraft",doc,body,file);
-        if (!result.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) return result;
+        if (!Wire.Succeeded(result)) return result;
         var feed=LiveFeed.PrivatePreview();
         try
         {
@@ -183,7 +183,7 @@ internal sealed partial class MainForm
         CheckFolder(Path.GetDirectoryName(directory)!);
         CheckFolder(directory);
         var result=await engine.Request("agentFinish",doc,body,task.File);
-        if (result.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+        if (Wire.Succeeded(result))
         {
             recoveries.Remove(doc);
             RemoveDraft(task.File);

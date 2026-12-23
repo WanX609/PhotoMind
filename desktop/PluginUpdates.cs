@@ -11,6 +11,12 @@ internal sealed partial class MainForm
         internal sealed record Subscription(string digest,string source,string mode,long checkedAt=0,
             string? available=null,string? pending=null,bool failed=false);
         private Dictionary<string,Subscription>? subscriptions;
+        private Dictionary<string,JsonElement>? deferredSubscriptions;
+        // An unrelated installation can clear its own warning, but cannot
+        // clear the reason background checks are still paused.
+        private string? scheduleWarning;
+        private bool SchedulePaused=>scheduleWarning!=null;
+        private void PauseSchedule()=>scheduleWarning=UiText.T("无法保存插件更新偏好，已暂停后台检查。");
         private string ScheduleFile=>Path.Combine(directory,"updates.json");
         private string Staged(string id)=>Path.Combine(directory,"update-"+id+".pmpack");
         private static bool Official(Installation row)=>row.source==Catalog && row.pack.Publisher &&
@@ -22,7 +28,7 @@ internal sealed partial class MainForm
         internal static bool Recoverable(Exception e)=>e is IOException or UnauthorizedAccessException
             or JsonException or InvalidDataException or ArgumentException or HttpRequestException or OperationCanceledException
             or System.Security.Cryptography.CryptographicException or NotSupportedException;
-        internal bool HasSubscriptions=>subscriptions is { Count:>0 };
+        internal bool HasSubscriptions=>!SchedulePaused && subscriptions is { Count:>0 };
         internal bool HasOffers=>subscriptions?.Values.Any(p=>p.available!=null)==true;
 
         internal object? UpdateStatus(Installation row)
@@ -33,24 +39,37 @@ internal sealed partial class MainForm
                 ready=sub?.pending!=null,failed=sub?.failed==true};
         }
 
-        // Called from the startup loader before language selection, navigation
-        // and grants. A bad download never prevents the current app from opening.
-        internal void ResumeUpdates()
+        private void ReadSubscriptions()
         {
-            if (warning!=null || installed.Count==0 || !File.Exists(ScheduleFile)) return;
+            scheduleWarning=null;
+            subscriptions=null;
+            deferredSubscriptions=null;
+            Dictionary<string,JsonElement>? raw=null;
+            // A busy publication must not blank another plugin's settings.
+            // Never replace a schedule from a partial installation list.
             try
             {
+                if (!PluginFiles.Present(ScheduleFile)) return;
                 if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint) ||
                     File.GetAttributes(ScheduleFile).HasFlag(FileAttributes.ReparsePoint) ||
                     new FileInfo(ScheduleFile).Length>IndexBytes) throw new InvalidDataException();
-                var rows=JsonSerializer.Deserialize<Dictionary<string,Subscription>>(
+                var rows=JsonSerializer.Deserialize<Dictionary<string,JsonElement>>(
                     File.ReadAllBytes(ScheduleFile),PluginPackage.Options);
                 if (rows==null || rows.Count>IndexBytes/MinimumEntryCost) throw new InvalidDataException();
-                foreach (var (id,sub) in rows)
+                raw=rows;
+                if (indexState!=IndexState.Loaded) throw new InvalidDataException();
+                foreach (var (id,value) in rows)
                 {
                     var current=Find(id);
-                    if (sub==null || current?.digest==null || current.digest!=sub.digest ||
-                        sub.source!=current.source || sub.mode=="manual" || !ValidMode(current,sub.mode)) continue;
+                    var sub=current?.digest==null?null:value.Deserialize<Subscription>(PluginPackage.Options);
+                    if (current?.digest==null || sub==null || current.digest!=sub.digest ||
+                        sub.source!=current.source || sub.mode=="manual" || !ValidMode(current,sub.mode))
+                    {
+                        // Preserve unknown formats and interrupted switches as
+                        // opaque data. A later reinstall retires only its own row.
+                        (deferredSubscriptions??=[])[id]=value;
+                        continue;
+                    }
                     if (sub.available!=null && !Pack.VersionText(sub.available) ||
                         sub.pending!=null && (sub.mode!="auto" || sub.available==null ||
                             sub.pending.Length!=64 || !sub.pending.All(char.IsAsciiHexDigit)))
@@ -59,12 +78,27 @@ internal sealed partial class MainForm
                 }
             }
             catch (Exception e) when (Recoverable(e))
-            { subscriptions=null;warning=UiText.T("无法读取插件更新偏好，已暂停后台检查。");return; }
+            {
+                subscriptions=null;
+                // A bad row disarms all automatic actions. Preserve the whole
+                // readable dictionary so uninstall can still retire one entry.
+                deferredSubscriptions=raw;
+                scheduleWarning=UiText.T("无法读取插件更新偏好，已暂停后台检查。");
+            }
+        }
+
+        // Only startup may apply staged downloads. A retry of the local
+        // schedule read during a manual change must never install a package.
+        internal void ResumeUpdates()
+        {
+            ReadSubscriptions();
             if (subscriptions==null) return;
             foreach (var (id,sub) in subscriptions.ToArray())
             {
+                if (SchedulePaused) break;
                 if (sub.pending==null || sub.mode!="auto") continue;
                 var old=Find(id)!;
+                if (Agents.Pinned(old)) { WithdrawUpdate(id,sub);continue; }
                 try
                 {
                     var bytes=ReadFile(Staged(id));
@@ -77,10 +111,28 @@ internal sealed partial class MainForm
                 catch (Exception e) when (Recoverable(e))
                 {
                     subscriptions[id]=sub with {pending=null,failed=true};
-                    try { WriteSettings(ScheduleFile,subscriptions);DropStaged(id); }
-                    catch (Exception failure) when (Recoverable(failure)) { }
+                    try { SaveSubscriptions(subscriptions);DropStaged(id); }
+                    catch (Exception failure) when (Recoverable(failure)) { PauseSchedule(); }
                     warning=UiText.T("插件更新未能应用，已保留当前版本。");
                 }
+            }
+        }
+
+        private void SaveSubscriptions(Dictionary<string,Subscription> rows,string? replacing=null)
+        {
+            // While paused, only an index transaction may subtract its own
+            // binding from an intact raw dictionary or put that dictionary back.
+            if (SchedulePaused && (deferredSubscriptions==null || rows.Count!=0))
+                throw new InvalidDataException(UiText.T("无法读取插件更新偏好，已暂停后台检查。"));
+            if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidDataException(UiText.T("插件目录不能是链接。"));
+            if (deferredSubscriptions==null) WriteSettings(ScheduleFile,rows);
+            else
+            {
+                var all=rows.ToDictionary(e=>e.Key,e=>(object)e.Value);
+                foreach (var (id,value) in deferredSubscriptions)
+                    if (id!=replacing) all.Add(id,value);
+                WriteSettings(ScheduleFile,all);
             }
         }
 
@@ -89,9 +141,8 @@ internal sealed partial class MainForm
             var replacement=new Dictionary<string,Subscription>(subscriptions??[]);
             if (sub==null) replacement.Remove(id);
             else replacement[id]=sub;
-            if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
-                throw new InvalidDataException(UiText.T("插件目录不能是链接。"));
-            WriteSettings(ScheduleFile,replacement);
+            SaveSubscriptions(replacement,id);
+            deferredSubscriptions?.Remove(id);
             subscriptions=replacement;
             if (sub?.pending==null) DropStaged(id);
         }
@@ -104,6 +155,9 @@ internal sealed partial class MainForm
 
         internal void SetMode(Installation row,string mode)
         {
+            if (SchedulePaused) ReadSubscriptions();
+            if (SchedulePaused || indexState!=IndexState.Loaded)
+                throw new InvalidDataException(UiText.T("无法读取插件更新偏好，已暂停后台检查。"));
             if (row.digest==null || !ValidMode(row,mode))
                 throw new InvalidDataException(UiText.T("此来源不支持这种更新方式。"));
             StoreSubscription(row.pack.id,mode=="manual"?null:new(row.digest,row.source,mode));
@@ -111,41 +165,80 @@ internal sealed partial class MainForm
 
         // Pinning a tool for other processes also withdraws an upgrade
         // already queued for the next launch. Keep the offer for review.
-        internal void Share(Installation row,PluginPackage? payload)
+        internal void Share(AgentLibrary.Publication snapshot)
         {
-            if (subscriptions?.GetValueOrDefault(row.pack.id) is {pending:not null} sub)
-                StoreSubscription(row.pack.id,sub with {pending=null});
-            Agents.Publish(row,payload);
+            var row=snapshot.Owner;
+            var id=row.pack.id;
+            if (!ReferenceEquals(Find(id),row) || !row.Active)
+                throw new InvalidDataException(UiText.T("插件状态已变化。"));
+            // Failed validation or publication must leave the subscription intact.
+            Agents.Publish(snapshot);
+            if (subscriptions?.GetValueOrDefault(id) is {pending:not null} sub) WithdrawUpdate(id,sub);
         }
 
-        // A rollback is a decision to stay on an older version. Pause
-        // automation rather than restoring the unwanted release on restart.
-        private void InstallationChanged(string id,Installation? old,Installation? next)
+        private void WithdrawUpdate(string id,Subscription sub)
         {
-            if (subscriptions?.GetValueOrDefault(id) is not { } sub ||
-                old?.digest==next?.digest && old?.source==next?.source) return;
-            Subscription? replacement=null;
-            if (next?.digest!=null && old!=null && next.source==old.source && ValidMode(next,sub.mode) &&
-                Version.Parse(next.pack.version)>Version.Parse(old.pack.version))
-                replacement=new(next.digest,next.source,sub.mode,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            try { StoreSubscription(id,replacement); }
+            try { StoreSubscription(id,sub with {pending=null}); }
             catch (Exception e) when (Recoverable(e))
             {
-                subscriptions.Remove(id);
-                warning=UiText.T("无法保存插件更新偏好，已暂停后台检查。");
+                // The share is already committed. CanStage also checks it at restart.
+                subscriptions![id]=sub with {pending=null};
+                PauseSchedule();
+                DropStaged(id);
             }
+        }
+
+        // A subscription is bound to a source and a digest. Publish the new
+        // policy before the installation pointer, so interruption can only
+        // pause updates, never re-arm a consumed download after a rollback.
+        private void PublishInstallation(string id,Installation? old,Installation? next,string json)
+        {
+            bool changing=old?.digest!=next?.digest || old?.source!=next?.source;
+            if (changing && SchedulePaused)
+            {
+                ReadSubscriptions();
+                if (SchedulePaused && deferredSubscriptions==null && next!=null && CanCheck(next))
+                    throw new InvalidDataException(UiText.T("无法读取插件更新偏好，已暂停后台检查。"));
+            }
+            var sub=subscriptions?.GetValueOrDefault(id);
+            if (!changing || sub==null && deferredSubscriptions?.ContainsKey(id)!=true)
+            {
+                WriteJson(index,json);
+                warning=null;
+                return;
+            }
+            var replacement=new Dictionary<string,Subscription>(subscriptions??[]);
+            if (sub!=null && next?.digest!=null && old!=null && next.source==old.source && ValidMode(next,sub.mode) &&
+                Version.Parse(next.pack.version)>Version.Parse(old.pack.version))
+                replacement[id]=new(next.digest,next.source,sub.mode,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            else replacement.Remove(id);
+            SaveSubscriptions(replacement,id);
+            try { WriteJson(index,json); }
+            catch
+            {
+                try { SaveSubscriptions(subscriptions??[]); }
+                catch (Exception failure) when (Recoverable(failure))
+                {
+                    PauseSchedule();
+                }
+                throw;
+            }
+            deferredSubscriptions?.Remove(id);
+            warning=null;
+            subscriptions=replacement;
+            DropStaged(id);
         }
 
         private bool CanStage(Installation old,Pack pack)=>Official(old) && old.pack.id==pack.id &&
             pack.Publisher && pack.Compatible && !old.AddsPermissions(pack) &&
             (old.pack.languages??[]).SequenceEqual(pack.languages??[]) &&
             Version.Parse(pack.version)>Version.Parse(old.pack.version) &&
-            !Agents.IsPublished(pack.id);
+            !Agents.Pinned(old);
 
         internal IEnumerable<(Installation row,Subscription subscription)> Due()
         {
             long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            if (subscriptions==null) yield break;
+            if (!HasSubscriptions || subscriptions==null) yield break;
             foreach (var (id,sub) in subscriptions)
                 if (sub.pending==null && (sub.checkedAt>now || sub.checkedAt<=now-86400) &&
                     Find(id) is { } row) yield return (row,sub);
@@ -158,7 +251,7 @@ internal sealed partial class MainForm
         internal sealed record Offer(Installation row,Subscription sub,PluginPackage? package,byte[]? bytes);
         internal void RecordOffers(List<Offer> offers)
         {
-            if (subscriptions==null || offers.Count==0) return;
+            if (!HasSubscriptions || subscriptions==null || offers.Count==0) return;
             if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
                 throw new InvalidDataException(UiText.T("插件目录不能是链接。"));
             var replacement=new Dictionary<string,Subscription>(subscriptions);
@@ -189,13 +282,12 @@ internal sealed partial class MainForm
             }
             // Publish a batch with a single index write. An interrupted transfer
             // never becomes installable until its digest is durably recorded.
-            try { WriteSettings(ScheduleFile,replacement);subscriptions=replacement; }
+            try { SaveSubscriptions(replacement);subscriptions=replacement; }
             catch (Exception e) when (Recoverable(e))
             {
                 foreach (var item in offers)
                     if (StillSubscribed(item.row,item.sub)) DropStaged(item.row.pack.id);
-                warning=UiText.T("无法保存插件更新偏好，已暂停后台检查。");
-                subscriptions=null;
+                PauseSchedule();
             }
         }
     }

@@ -23,6 +23,7 @@ LIBRARY = frozenset(
         "toolCatalog",
         "prepareTool",
         "shareTools",
+        "validateAgentData",
     )
 )
 OBSERVATIONS = ("sample", "palette", "probe", "find", "history", "summary", "try_brushes")
@@ -65,6 +66,13 @@ def book_for(workspace, session, scope=None):
 
 def library(workspace, session, cmd, body, path):
     scope = body.get("scope")
+    if cmd == "validateAgentData":
+        # Validate the exact serialized snapshot that another Agent will read.
+        # No document, workspace write, view activation or tool execution.
+        from impasto.tool_packs import decode
+
+        decode(body["data"].encode("utf8"))
+        return {}
     if cmd == "shareTools":
         from impasto.tool_packs import tool_snapshot
 

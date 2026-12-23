@@ -116,7 +116,7 @@ internal sealed partial class MainForm
         long start=Stopwatch.GetTimestamp();
         var body=JsonSerializer.SerializeToElement(new {intent,title});
         string result=await engine.Request("openStart",doc,body,file);
-        if (result.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) openingFiles.Add(doc,new(file,intent,start));
+        if (Wire.Succeeded(result)) openingFiles.Add(doc,new(file,intent,start));
         return result;
     }
     private readonly Dictionary<int,string> deliveries = [];
@@ -268,7 +268,7 @@ internal sealed partial class MainForm
                     return await BeginOpen(doc,selected,"import");
             }
             string response=await engine.Request("open",doc,body,selected);
-            if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) Remember(doc,selected);
+            if (Wire.Succeeded(response)) Remember(doc,selected);
             return response;
         }
         if (cmd=="openPoll")
@@ -302,7 +302,7 @@ internal sealed partial class MainForm
                 ? existing : PickSave(body.Field("name"),null,doc);
             if (path==null) return Wire.Success(null!);
             var response=await engine.Request("save",doc,body,path);
-            if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal)) { Remember(doc,path); CompleteRescue(doc); }
+            if (Wire.Succeeded(response)) { Remember(doc,path); CompleteRescue(doc); }
             return response;
         }
         if (cmd=="discardAll")
@@ -314,7 +314,7 @@ internal sealed partial class MainForm
         if (cmd=="close")
         {
             string response=await engine.Request(cmd,doc,body);
-            if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+            if (Wire.Succeeded(response))
             {
                 openingFiles.Remove(doc); stagedRescues.Remove(doc); rescuedAgents.Remove(doc); paths.Remove(doc);
                 transientOutputs.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc);

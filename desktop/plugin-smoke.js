@@ -190,6 +190,11 @@
    const id='atelier.stroke',version='1.0.0'
    const share=op=>change(op,id,{version})
    if(stage===13){
+    await install('bad-recipe')
+    await change('enable','atelier.invalid')
+    await rejected(()=>change('publish','atelier.invalid',{version}),'invalid shared recipe')
+    assert(!(await send({op:'list'})).state.shared.length,'invalid shared recipe became discoverable')
+    await change('remove','atelier.invalid')
     await install('hybrid')
     await rejected(()=>share('publish'),'disabled publication')
     await change('enable',id)
@@ -217,16 +222,24 @@
     report.steps.push('automatic revocation','stale version')
     for(const key of ['hybrid','hybrid2','hybrid3','hybrid4','hybrid5'])await install(key)
     const item=row(await change('enable',id),id)
-    assert(item.previous==='1.3.0'&&item.older.join()==='1.2.0,1.1.0','bounded revision list')
+    assert(item.previous==='1.3.0'&&!item.older&&!JSON.stringify(item).includes('private template'),'eager detail lookup')
+    const details=await send({op:'details',id,version:item.pack.version})
+    assert(details.older.join()==='1.2.0,1.1.0'&&details.commands[0].text==='private template','bounded revision list')
+    await rejected(()=>send({op:'details',id,version}),'stale template details')
    }
   }else if(stage===15){
    const id='atelier.stroke'
-   assert(row(state,id).older.join()==='1.2.0,1.1.0','restart lost earlier versions')
+   assert((await send({op:'details',id,version:row(state,id).pack.version})).older.join()==='1.2.0,1.1.0','restart lost earlier versions')
    await rejected(()=>change('rollback',id,{target:'1.0.0'}),'retired revision')
    await rejected(()=>change('rollback',id,{version:'1.3.0',target:'1.2.0'}),'stale version')
    connection('plugins')
    const target=()=>$('#pluginPane [data-plugin="rollback"][data-target="1.2.0"]')
+   const detail=()=>$('#pluginPane details[data-inspect="atelier.stroke"]')
+   await wait(detail,'installed details')
+   assert(!target()&&!detail().textContent.includes('private template'),'eager template or rollback controls')
+   detail().open=true
    await wait(()=>target(),'older version selector')
+   assert(detail().textContent.includes('private template'),'template detail missing')
    target().closest('details').open=true
    target().click()
    await wait(()=>$('#pluginPane [data-plugin="rollback"]:not(:disabled)')&&!target(),'older version restored')
@@ -379,7 +392,11 @@
     await change('enable',shortcuts)
     assert(keymap.show('undo')==='Ctrl+U','re-enable')
     const info=row(state,shortcuts).pack
+    await desktop.send('signal',null,{phase:'hold-engine'})
+    await wait(()=>window.__engineHeld,'reserve document queue')
     const {grant}=await send({op:'activate',id:shortcuts,version:info.version})
+    window.__engineHeld=false
+    report.steps.push('activate during engine work')
     await rejected(()=>send({op:'bindings',grant,stamp:'stale',values:{}}),'stale settings')
     await send({op:'release',grant,id:shortcuts})
     await rejected(()=>send({op:'bindings',grant}),'stale grant')
@@ -414,6 +431,7 @@
    }
   }else if(stage===19){
    const last='example.schedule-12'
+   assert(state.error&&state.shared.length===2&&state.scheduled,'busy files lost shares or subscriptions')
    await rejected(()=>change('updateMode',last,{mode:'auto',version:'1.0.0'}),'unsigned auto update')
    connection('plugins')
    await wait(()=>$('#packSearch'),'subscription view')
@@ -439,7 +457,25 @@
   }else if(stage===20){
    assert(!state.scheduled&&state.error&&!(await send({op:'scheduled'})).checkedCount,'invalid schedule used')
    assert(state.installed.length===13,'schedule damage lost plugins')
+   await rejected(()=>change('updateMode','example.schedule-0',{mode:'manual',version:'1.0.0'}),'overwrite unreadable schedule')
+   const id='example.schedule-3'
+   const changed=await change(row(state,id).enabled?'disable':'enable',id)
+   assert(!changed.scheduled&&changed.error===state.error,'lost paused schedule warning')
    report.steps.push('damaged preferences preserved')
+  }else if(stage===21){
+   assert(state.error&&!state.installed.length&&!state.shared.length,'restored an unverified share')
+   report.steps.push('deferred sharing recovery')
+  }else if(stage===22){
+   const current=row(state,official)
+   report.version=current.pack.version
+   assert(state.error&&!state.scheduled&&current.subscription.failed&&!current.subscription.ready,
+    'advanced installation before update preference commit')
+   report.steps.push('busy schedule kept signed version')
+  }else if(stage===23){
+   const id='atelier.stroke'
+   assert(row(state,id)?.compatible===false&&state.error,'locked incompatible pin not detected')
+   await rejected(()=>change('remove',id),'removal orphaned a shared recipe')
+   report.steps.push('retained incompatible owner of busy share')
   }else if(stage>=16&&stage<=18){
    const initial=row(state,official)
    const mode=mode=>change('updateMode',official,{mode,version:initial.pack.version})

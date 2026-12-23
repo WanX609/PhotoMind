@@ -11,23 +11,31 @@ internal sealed partial class MainForm
 
     // Menu entries only. Long templates, scripts, installation paths and
     // descriptions do not belong in the initial workspace message.
-    private Dictionary<string,object> Contribution(Pack p)
+    private Dictionary<string,object> Contribution(Pack p,bool manager=false)
     {
         var row=new Dictionary<string,object>{{"id",p.id},{"version",p.version},{"name",p.name}};
+        if (manager)
+        {
+            row["description"]=p.description;
+            if (p.minHost!=null) row["minHost"]=p.minHost;
+            if (p.liveEditor) row["liveEditor"]=true;
+        }
         if (p.view!=null) {row["view"]=p.view;row["permissions"]=p.permissions!;}
         if (p.tools!=null) row["tools"]=p.tools;
         if (p.canvases!=null) row["canvases"]=p.canvases;
         if (p.swatches!=null) row["swatches"]=p.swatches;
-        if (p.languages!=null) row["languages"]=p.languages.Where(tag=>Providers(tag).First().pack.id==p.id).ToArray();
+        if (p.languages!=null) row["languages"]=manager?p.languages:p.languages.Where(tag=>Providers(tag).First().pack.id==p.id).ToArray();
         if (p.commands!=null) row["commands"]=p.commands.Select(c=>c.name);
         return row;
     }
     private object Contributions()=>pluginStore.Items.Where(i=>i.Active).Select(i=>Contribution(i.pack)).ToArray();
     private object PluginState()=>new {
         installed=pluginStore.Items.Select(x=>{
-            var history=pluginStore.History(x);
-            return new { x.pack,enabled=x.Active,source=x.source==PluginStore.Catalog?"PhotoMind":x.source,
-                previous=history.FirstOrDefault()?.pack.version,older=history.Skip(1).Select(v=>v.pack.version),
+            // The immediate fallback lives in the index. Only a downgrade
+            // with an incompatible first revision needs to search further.
+            var previous=x.previous?.pack.Compatible==false?pluginStore.History(x).FirstOrDefault():x.previous;
+            return new { pack=Contribution(x.pack,true),enabled=x.Active,source=x.source==PluginStore.Catalog?"PhotoMind":x.source,
+                previous=previous?.pack.version,
                 subscription=pluginStore.UpdateStatus(x),upgrade=x.pack.liveEditor,compatible=x.pack.Compatible };
         }),
         scheduled=pluginStore.HasSubscriptions,offers=pluginStore.HasOffers,
@@ -187,10 +195,33 @@ internal sealed partial class MainForm
     {
         var (found,payload)=await ActivePackage(id,body.Field("version"));
         if (op=="activate" && payload.Worker!=null)
-            return Wire.Success(new {worker=payload.Worker,grant=pluginStore.Grant(found)});
+            return Wire.Success(new {activated=id,worker=payload.Worker,grant=pluginStore.Grant(found)});
         if (op=="tool" && payload.Tools!=null && payload.Tools.TryGetValue(body.Field("name"),out var tool))
             return Wire.Success(tool);
         return Wire.Failure(UiText.T("插件未提供此功能。"));
+    }
+
+    private async Task PublishAgentData(Installation row)
+    {
+        var payload=row.digest==null?null:await Task.Run(()=>pluginStore.Read(row),appLifetime.Token);
+        var snapshot=AgentLibrary.Prepare(row,payload);
+        // Configuration requests normally run outside the document queue. Only
+        // an explicit share enters it, for one data-only validation request.
+        await queue.WaitAsync(appLifetime.Token);
+        try
+        {
+            var packet=JsonSerializer.SerializeToElement(new {data=snapshot.Data});
+            var reply=await engine.Request("validateAgentData",0,packet);
+            if (!Wire.Succeeded(reply))
+                throw new InvalidDataException(UiText.T("绘画工具格式无效。"));
+        }
+        finally
+        {
+            queue.Release();
+            if (engine.Idle && engine.ProcessId!=null) _=ReleaseIdle(++idleTicket);
+        }
+        appLifetime.Token.ThrowIfCancellationRequested();
+        pluginStore.Share(snapshot);
     }
 
     private async Task<string> PluginCommand(JsonElement body)
@@ -217,6 +248,13 @@ internal sealed partial class MainForm
             if (!manage) return await PluginContent(op,id,body);
             var found=pluginStore.Find(id);
             if (op=="bindings") return ShortcutCommand(body);
+            if (op=="details")
+            {
+                if (found==null || found.pack.version!=body.Field("version"))
+                    throw new InvalidDataException(UiText.T("插件状态已变化。"));
+                var history=found.previous==null?[]:await Task.Run(()=>pluginStore.History(found),appLifetime.Token);
+                return Wire.Success(new {commands=found.pack.commands??[],older=history.Skip(1).Select(v=>v.pack.version)});
+            }
             if (op=="updateMode")
             {
                 if (found==null || found.pack.version!=body.Field("version"))
@@ -228,11 +266,7 @@ internal sealed partial class MainForm
             {
                 if (found==null || found.pack.version!=body.Field("version"))
                     throw new InvalidDataException(UiText.T("插件状态已变化。"));
-                if (op=="publish")
-                {
-                    var payload=found.digest==null?null:await Task.Run(()=>pluginStore.Read(found));
-                    pluginStore.Share(found,payload);
-                }
+                if (op=="publish") await PublishAgentData(found);
                 else pluginStore.Agents.Revoke(id);
                 return Wire.Success(new {state=PluginState()});
             }

@@ -69,7 +69,7 @@ internal sealed partial class MainForm
             if (!stagedRescues.TryGetValue(doc,out var staged) || staged!=row)
                 return Wire.Failure(UiText.T("恢复记录已变更。"));
             string accepted=await engine.Request("recoveryReady",doc,body);
-            if (accepted.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+            if (Wire.Succeeded(accepted))
             {
                 stagedRescues.Remove(doc);
                 rescueIndex.Remove(row.id);
@@ -94,7 +94,7 @@ internal sealed partial class MainForm
         string mode=row.agent?"recoverAgent":"recover";
         string response=Flag(body,"backgroundOpen")?await BeginOpen(doc,row.path,mode,row.title):
             await engine.Request(mode,doc,JsonSerializer.SerializeToElement(new { title=row.title,stage=true }),row.path);
-        if (response.StartsWith("{\"ok\":true,",StringComparison.Ordinal))
+        if (Wire.Succeeded(response))
         {
             stagedRescues[doc]=row;
         }
