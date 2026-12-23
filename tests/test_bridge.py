@@ -404,6 +404,34 @@ def test_custom_brush_and_page_limits(ws):
         ws.probe(f, 1, 5, limit=65)
 
 
+def test_brush_file_reuses_one_validated_tip_only_within_the_action_list(ws, monkeypatch):
+    name = "a.impasto"
+    base = ws.info(name)["revision"]
+    path = ws.root / "test.brush"
+    Brush.preset("oil").save(path)
+    step = {"op": "stroke", "path": [[8, 9]], "color": "gold", "brush_file": path.name}
+    loads = []
+    load = Brush.load
+
+    def track(file):
+        loads.append(file)
+        return load(file)
+
+    monkeypatch.setattr(Brush, "load", track)
+    with pytest.raises(ValueError, match=r"actions\[1\].*relative file path"):
+        ws.apply(name, base, [step, dict(step, brush_file="../test.brush")])
+    assert ws.info(name)["revision"] == base
+    loads.clear()
+    first = ws.apply(name, base, [step] * 16)
+    assert loads == [path]
+    Brush.preset("ink").save(path)
+    second = ws.apply(name, first["revision"], [step])
+    assert loads == [path, path]
+    for result, preset in [(first, "oil"), (second, "ink")]:
+        mark = ws.inspect(name, result["results"][0])
+        assert mark["brush"]["bristles"] == Brush.preset(preset).bristles
+
+
 @pytest.mark.parametrize(
     "path",
     [

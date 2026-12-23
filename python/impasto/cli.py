@@ -58,8 +58,12 @@ def parser():
         group.add_argument("--json", metavar="JSON", help="inline JSON array or object")
 
     menus.add_parser(
-        "reference", help="list actions or look up selected methods and brushes"
-    ).add_argument("topics", nargs="*")
+        "reference", help="reference index for names, or look up a method or brush"
+    ).add_argument(
+        "topics",
+        nargs="*",
+        help="index for names, e.g. stroke for details, omit for full reference",
+    )
     technique = menus.add_parser("technique", help="save reusable paint actions under techniques/")
     technique.add_argument("name")
     payload(technique)
@@ -215,7 +219,7 @@ def parser():
     edit = command(
         "apply",
         "commit one group of actions atomically, defaults to stdin",
-        extra='Use impasto reference for action names. Input can be {"base":"REV","actions":[{"op":"stroke","path":[[1,2]]}]} or an array with --base REV.',
+        extra='Use impasto reference index for action names. Input can be {"base":"REV","actions":[{"op":"stroke","path":[[1,2]]}]} or an array with --base REV.',
     )
     edit.add_argument("--preview", type=Path, help="save a thumbnail PNG with this edit")
     edit.add_argument("--look", type=Path, help="save overview with changed details")

@@ -59,7 +59,7 @@ def _compact_schema(value):
 def build(root, *, full=False):
     if root is None:
         raise ValueError("a workspace root is required")
-    files = Workspace(root, source="MCP", resident=True)
+    files = Workspace(root, source="MCP", resident=True, _compact_feedback=True)
     try:
         from mcp.server.fastmcp import FastMCP, Image
         from mcp.types import CallToolResult, TextContent, ToolAnnotations
@@ -108,14 +108,26 @@ def build(root, *, full=False):
 
         return register
 
-    def with_crop(receipt):
+    def with_image(receipt):
         png = receipt.pop("png", None)
-        if png is None:
+        image = receipt.pop("image", None)
+        if image is None and png is None:
+            return receipt
+        # The write has already committed. A failed optional proof must never
+        # invite the caller to retry a stroke or consume the trial twice.
+        try:
+            if image is not None:
+                output = io.BytesIO()
+                image.save(output, "PNG")
+                png = output.getvalue()
+            content = Image(data=png, format="png").to_image_content()
+        except (OSError, ValueError, MemoryError) as error:
+            receipt["feedback_error"] = str(error) or type(error).__name__
             return receipt
         return CallToolResult(
             content=[
                 TextContent(type="text", text=_json(receipt)),
-                Image(data=png, format="png").to_image_content(),
+                content,
             ],
             structuredContent=receipt,
         )
@@ -139,7 +151,7 @@ def build(root, *, full=False):
         agent: str | None = None,
     ) -> dict[str, Any]:
         """Title auto-files or use .photomind, .impasto or techniques/name.json. PSD/ORA: actions={"from_layers":"art.psd"}, see interchange. No overwrite."""
-        return with_crop(
+        return with_image(
             files.create(
                 project, width, height, actions, box=box, preset=preset, ppi=ppi, agent=agent
             )
@@ -492,13 +504,7 @@ def build(root, *, full=False):
                     box=actions.get("box"),
                     label="Trial" if label == "Edit" else label,
                 )
-                return CallToolResult(
-                    content=[
-                        TextContent(type="text", text=_json(metadata)),
-                        Image(data=png, format="png").to_image_content(),
-                    ],
-                    structuredContent=metadata,
-                )
+                return with_image({**metadata, "png": png})
             raise ValueError("pass an action list or see painting_reference topic trials")
         result = files.apply(
             project,
@@ -510,20 +516,7 @@ def build(root, *, full=False):
             feedback=feedback,
             box=box,
         )
-        if box is not None:
-            return with_crop(result)
-        image = result.pop("image", None)
-        if image is None or (feedback == "look" and result["changes"]["count"] == 0):
-            return result
-        output = io.BytesIO()
-        image.save(output, "PNG")
-        return CallToolResult(
-            content=[
-                TextContent(type="text", text=_json(result)),
-                Image(data=output.getvalue(), format="png").to_image_content(),
-            ],
-            structuredContent=result,
-        )
+        return with_image(result)
 
     @expose(annotations=read)
     def history(project: str, limit: int = 32) -> dict[str, Any]:
@@ -539,7 +532,7 @@ def build(root, *, full=False):
         box: list[int] | None = None,
     ) -> dict[str, Any]:
         """Undo/redo. Restore a revision as new head."""
-        return with_crop(files.navigate(project, action, base, revision=revision, box=box))
+        return with_image(files.navigate(project, action, base, revision=revision, box=box))
 
     @expose(annotations=read)
     def preflight(

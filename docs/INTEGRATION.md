@@ -58,7 +58,7 @@ MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作
 
 默认的 preview 传当前 revision，actions 可以只放一个观察请求。用 `[{"op":"find","hue":"red","limit":12}]` 同时拿到编号局部图和候选 ID，按 preview 的 box 查，全页最多显示 16 个。空页只返回元数据，要留意 next。用 `[{"op":"try_brushes","path":"M20 30 Q60 10 110 60","color":"white","size":12,"brushes":["dry_knife","ridged_oil"]}]` 在当前底色上比较同一笔。内层 size 是笔径，外层 size 是面板最长边。两者不会写工程，也不放进 apply。
 
-修改后按需带图。MCP apply 加 `feedback="preview"` 返回缩略图，`feedback="changes"` 返回修改前、修改后和差异。CLI apply 对应 `--preview 新文件.png` 或 `--changes 新文件.png`。不指定时不额外渲染。重复请求命中 batch 缓存时只返回原回执。CLI 若提交后写图失败，回执中会有 feedback_error，请直接预览已提交版本。
+修改后按需带图。MCP apply 加 `feedback="preview"` 返回缩略图，`feedback="changes"` 返回修改前、修改后和差异。CLI apply 对应 `--preview 新文件.png` 或 `--changes 新文件.png`。不指定时不额外渲染。重复请求命中 batch 缓存时只返回原回执。若 CLI 写图或 MCP 编码预览失败，回执里的 `revision` 仍是已提交的版本。看到 `feedback_error` 时直接预览该版本，避免再次落笔。
 
 Python 用 `c.save("art.photomind", feedback="changes", since=v).save("pair.png")`，v 为本轮开始的版本，默认比较上一版本。试画与采用详见下节。在会话间保存画法和搜索参数见[共享技法库](KIT.md)。
 
@@ -112,7 +112,7 @@ MCP 的 `create`、`apply` 和 `navigate` 可以直接传 `box=[左,上,右,下]
 
 默认 MCP 用 `info(recent=4)` 查当前分支最近几稿的版本与名称。命令行对应 `impasto info art.photomind --recent 4`。`find(since=版本)` 只找新增或改过参数的对象，CLI 用 `--since`。恢复时可按 ID 调 `restore_marks`，按一层的局部框调 `restore_region`，或按整层调 `restore_layer_content`。注意[旧笔和像素补片的差别](SDK.md)。
 
-MCP 的 `preview(since=版本)` 返回带定位框和局部的前后图，无可见变化只回计数。显式给 box 或 mode 时仍回图。mode 可选 color、gray、values 或 mirror。观察拼图没有可回写的 frame，要画局部坐标用普通 preview。MCP 在 apply 中加 `feedback="look"` 一次获得修改结果和此图，无变化时省略图片。命令行用 `impasto look art.photomind detail.png --since REV --mode gray` 或给 apply 加 `--look detail.png`，始终输出请求的文件。
+MCP 的 `preview(since=版本)` 返回带定位框和局部的前后图，无可见变化只回计数。显式给 box 或 mode 时仍回图。mode 可选 color、gray、values 或 mirror。观察拼图没有可回写的 frame，要画局部坐标用普通 preview。MCP 在 apply 中加 `feedback="look"` 一次获得修改结果和此图，无变化时省略图片。命令行用 `impasto look art.photomind detail.png --since REV --mode gray` 或给 apply 加 `--look detail.png`，即使画面未变也会输出图片。重复批次命中原回执时不重新生成图片。
 
 只想临时比较两至四个方案，可给默认 `preview` 传当前 revision 和 `actions={"choices":{"a":[{"op":"update","ids":["笔触ID"],"color":"blue"}],"b":[{"op":"update","ids":["笔触ID"],"color":"gold"}]}}`。返回原稿与候选同框的 PNG，外层 box 只裁图，size 限制单格长边。不会写文件或返回临时笔触 ID。要用一份结果，可以向 apply 提交对应动作列表。若动作涉及随机性并要求精确保留，先暂存候选。
 
@@ -211,7 +211,8 @@ $paint = & $tool apply $file --base $doc.revision --input $request | ConvertFrom
 
 | 目的 | CLI | MCP 工具 |
 |---|---|---|
-| 查看动作签名、笔刷和请求样例 | `reference` | `painting_reference` |
+| 先看动作和笔刷名称，或直接查一项 | `reference index`、`reference stroke` | `painting_reference()`、`painting_reference(topics=["stroke"])` |
+| 查看全部动作签名、笔刷和请求样例 | `reference` | `painting_reference(full=true)` |
 | 新建、读取当前状态和标签 | `new FILE W H`，`info FILE --tags`，`tags FILE 高光` | `create`，`info` |
 | 看局部、读原图色 | `preview FILE OUT.png --box L T R B --size 512`，`sample FILE X Y` | `preview`，`sample` |
 | 查询操作、批次和路径 | `ops FILE --layer ID --offset 0 --limit 32`，`inspect FILE ID` | `operations`，`inspect_mark` |

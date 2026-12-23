@@ -593,6 +593,7 @@ def _run_actions(doc, actions, files, base, batch, capture):
         raise ValueError("actions must be a nonempty list")
     refs, results = {}, []
     book = None
+    brush_path = brush = None
     for index, raw in enumerate(actions):
         if not isinstance(raw, dict):
             raise TypeError(f"actions[{index}] must be an object with op")
@@ -638,7 +639,11 @@ def _run_actions(doc, actions, files, base, batch, capture):
                     "update",
                 }:
                     raise ValueError("use a brush_file instead of a preset on a stroke")
-                fields["brush"] = Brush.load(files.path(fields.pop("brush_file"), {"brush"}))
+                path = files.path(fields.pop("brush_file"), {"brush"})
+                if path != brush_path:
+                    brush = Brush.load(path)
+                    brush_path = path
+                fields["brush"] = brush
             if (
                 op in {"configure", "layer", "group", "adjustment"}
                 and fields.get("mask") is not None
@@ -697,8 +702,11 @@ _DEVICE = re.compile(r"(?i)^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9Â
 class Workspace:
     """Only the local CLI may omit the root. The MCP server always binds a directory."""
 
-    def __init__(self, root=None, *, source="Python", resident=False):
+    def __init__(self, root=None, *, source="Python", resident=False, _compact_feedback=False):
         self._source = source
+        # Wire clients can omit empty sheets and reuse an already encoded proof.
+        # Local callers still receive the requested PIL image, including unchanged sheets.
+        self._compact_feedback = _compact_feedback
         self._proposal = None
         self._cache = None
         if resident:
@@ -1163,11 +1171,11 @@ class Workspace:
     def look(
         self, project, *, boxes=(), size=384, grid=0, since=None, mode="color", skip_unchanged=False
     ):
+        from .look import _look, validate_view
+
         # A version poll requests no pixels. Check the published head in one
         # fresh transaction, never a cached filename, timestamp or live draft.
         if skip_unchanged and since is not None and not boxes:
-            from .look import validate_view
-
             validate_view(size, grid, mode)
             head = self.info(project, brief=True)["revision"]
             if head == since:
@@ -1180,15 +1188,22 @@ class Workspace:
                     "unchanged": True,
                 }, None
         doc = self.open(project)
-        data = io.BytesIO()
-        sheet = doc.look(*boxes, size=size, grid=grid, since=since, mode=mode)
-        report = sheet.info["impasto"]
+        report, sheet = _look(
+            doc,
+            tuple(boxes),
+            size=size,
+            grid=grid,
+            since=since,
+            mode=mode,
+            skip_unchanged=skip_unchanged,
+        )
         meta = {"revision": doc.version, "boxes": report["boxes"], "mode": mode}
         if since is not None:
             meta.update(since=since, changes=report["changes"])
-            if skip_unchanged and report["changes"]["count"] == 0:
+            if sheet is None:
                 meta["unchanged"] = True
                 return meta, None
+        data = io.BytesIO()
         sheet.save(data, "PNG", compress_level=3)
         return meta, data.getvalue()
 
@@ -1372,6 +1387,7 @@ class Workspace:
             raise
 
     def _publish_edit(self, doc, path, base, result, within, feedback, box, trial=None):
+        delta = None
         if within is not None:
             if doc._size_at(base) != doc.size:
                 raise ConflictError("resizing changes the canvas outside any region guard")
@@ -1379,10 +1395,27 @@ class Workspace:
                 within = _box(within, doc.size)
             if trial and within == trial.box:
                 delta = trial.delta
-            else:
+            elif feedback != "look":
                 before = doc.snapshot(revision=base)
                 delta = before.changes(doc._updated_snapshot(before), within=within)
-            if delta["outside"]:
+        if feedback == "look" and not (delta and delta["outside"]):
+            from .look import _look
+
+            report, sheet = _look(
+                doc,
+                (),
+                size=_FEEDBACK_SIZE,
+                since=base,
+                within=within,
+                skip_unchanged=self._compact_feedback,
+            )
+            delta = report["changes"]
+            result["boxes"] = report["boxes"]
+            if sheet is not None:
+                result["image"] = sheet
+            feedback = None
+        if delta is not None:
+            if delta.get("outside"):
                 raise ConflictError(f"{delta['outside']} pixels changed outside the requested box")
             result["changes"] = delta
         unchanged = doc.version == base and ("interchange" in result or "color_match" in result)
@@ -1391,20 +1424,19 @@ class Workspace:
         if trial and feedback == "preview" and trial.matches((0, 0, *doc.size), _FEEDBACK_SIZE):
             # Only reuse the proof. The normal write transaction still checks
             # the persisted base, even when the image was shown a moment ago.
-            with Image.open(io.BytesIO(trial.png)) as image:
-                result["image"] = image.copy()
+            if self._compact_feedback:
+                result["png"] = trial.png
+            else:
+                with Image.open(io.BytesIO(trial.png)) as image:
+                    result["image"] = image.copy()
             feedback = None
-        since = base if feedback in ("changes", "look") else None
+        since = base if feedback == "changes" else None
         image = (
             doc._feedback(feedback, since)
             if unchanged
             else doc.save(path, feedback=feedback, since=since)
         )
         if image is not None:
-            if feedback == "look":
-                report = image.info["impasto"]
-                result.setdefault("changes", report["changes"])
-                result["boxes"] = report["boxes"]
             result["image"] = image
         return result
 
