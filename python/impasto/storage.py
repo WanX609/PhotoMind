@@ -12,6 +12,7 @@ import sqlite3
 import struct
 import sys
 import zlib
+from collections import OrderedDict
 from contextlib import closing, contextmanager
 from dataclasses import fields
 from hashlib import sha256
@@ -21,7 +22,20 @@ from typing import NamedTuple
 from ._native import ENGINE_VERSION, Surface
 from .brush import LAYER_MODES, Brush, _BrushReader
 from .document import ConflictError, Document, check_ppi
-from .model import HEADER, POINT, STAMP, Block, Layer, Op, Page, Revision, State, history_rows, uid
+from .model import (
+    HEADER,
+    PAGE_SIZE,
+    POINT,
+    STAMP,
+    Block,
+    Layer,
+    Op,
+    Page,
+    Revision,
+    State,
+    history_rows,
+    uid,
+)
 
 APP_ID = 0x494D5031
 FORMAT = 1
@@ -77,7 +91,7 @@ def _resources(entries):
     refs = set()
     for _, _, _, _, _, brush, selection, asset, _, *_ in entries:
         if brush:
-            refs.add(("brush", brush[0] if isinstance(brush, list) else brush))
+            refs.add(("variant", brush[0]) if isinstance(brush, list) else ("brush", brush))
         if selection is not None:
             refs.add(("asset", selection))
         if asset is not None:
@@ -279,7 +293,7 @@ class _Reader:
         self.extents = set()
         self.frames = {}
         self.brush = _BrushReader()
-        self.compact = compact
+        self.variants = OrderedDict() if compact else None
         self.cache = {}
         self.check = resident.check if resident else None
         self.prior = resident.objects if resident else {}
@@ -337,9 +351,11 @@ class _Reader:
             cost = len(raw) + 512
             if kind == "page":
                 cost += 640 * len(value.ops)
-                if self.compact:
+                if self.variants is not None:
                     # Variants are attached to their pages, outside the brush table.
-                    cost += sum(384 for op in value.ops if op.brush and 0 < op.brush.opacity < 1)
+                    cost += 384 * len(
+                        {id(op.brush) for op in value.ops if op.brush and 0 < op.brush.opacity < 1}
+                    )
         if kind == "page":
             value.packed_hash = fingerprint
         if self.verified is not None:
@@ -352,6 +368,10 @@ class _Reader:
 
     def _dependencies(self, page):
         for kind, key in page.resources:
+            if kind == "variant":
+                if self.variants is None:
+                    raise ValueError("invalid brush variant")
+                kind = "brush"
             self.get(kind, key, self.brush if kind == "brush" else bytes)
 
     def asset(self, key, expected):
@@ -369,17 +389,27 @@ class _Reader:
         if not isinstance(key, list):
             return self.get("brush", key, self.brush) if key else None
         if (
-            not self.compact
+            self.variants is None
             or len(key) != 2
             or not isinstance(key[0], str)
             or type(key[1]) is not float
             or not 0 < key[1] < 1
         ):
             raise ValueError("invalid brush variant")
+        # Repeated pressure/opacity steps can alternate on every mark. Keep
+        # one page worth of variants per read, keyed by the exact recipe digest.
+        ref = tuple(key)
+        if ref in self.variants:
+            self.variants.move_to_end(ref)
+            return self.variants[ref]
         base = self.get("brush", key[0], self.brush)
         if base.opacity != 1.0:
             raise ValueError("invalid base opacity")
-        return base.with_settings(opacity=key[1])
+        value = base.with_settings(opacity=key[1])
+        self.variants[ref] = value
+        if len(self.variants) > PAGE_SIZE:
+            self.variants.popitem(last=False)
+        return value
 
     def page(self, data, digest):
         length = struct.unpack_from("<I", data)[0]

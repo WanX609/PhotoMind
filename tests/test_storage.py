@@ -185,6 +185,37 @@ def test_invalid_brush_variants_are_rejected(key):
         storage._Reader(None, (1, 1)).read_brush(["key", 0.1])
 
 
+def test_repeated_compact_variants_share_only_within_a_verified_read(tmp_path):
+    from impasto.render import items
+
+    path = tmp_path / "opacity.photomind"
+    doc = Canvas(48, 32)
+    brushes = [Brush(opacity=alpha, angle=angle) for angle in (-0.0, 0.0) for alpha in (0.2, 0.5)]
+    with doc.edit():
+        for i in range(520):
+            doc.stroke([(i % 48, i % 32)], "#385075", 3, brush=brushes[i % 4])
+    doc.export(path, policy="compact")
+    cache = storage.ReadCache()
+    loaded = Canvas.open(path, _resident=cache)
+    actual = [op.brush for op in items(loaded._state.nodes[loaded.active].blocks)]
+    assert len({id(b) for b in actual}) == 4
+    assert [b.pack() for b in actual] == [b.pack() for b in brushes] * 130
+    assert loaded.image().tobytes() == doc.image().tobytes()
+
+    # Even when every page is cached, a v1 container cannot reference v2 variants.
+    with sqlite3.connect(path) as db:
+        _, manifest = storage._metadata(db)
+        del manifest["format"]
+        data = storage._json(manifest)
+        db.execute("PRAGMA user_version=1")
+        db.execute(
+            "UPDATE current SET manifest=?,digest=?", (data, storage._hash("manifest", data))
+        )
+    for resident in (cache, None):
+        with pytest.raises(ValueError, match="invalid brush variant"):
+            Canvas.open(path, _resident=resident)
+
+
 def test_real_reopen_at_undo_and_restore(tmp_path):
     p = tmp_path / "樹冠.impasto"
     c = Canvas(180, 136)
