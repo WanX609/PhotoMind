@@ -58,7 +58,9 @@ MCP 默认提供 8 项。用 painting_reference 根据 topics 查笔刷和操作
 
 默认的 preview 传当前 revision，actions 可以只放一个观察请求。用 `[{"op":"find","hue":"red","limit":12}]` 同时拿到编号局部图和候选 ID，按 preview 的 box 查，全页最多显示 16 个。空页只返回元数据，要留意 next。用 `[{"op":"try_brushes","path":"M20 30 Q60 10 110 60","color":"white","size":12,"brushes":["dry_knife","ridged_oil"]}]` 在当前底色上比较同一笔。内层 size 是笔径，外层 size 是面板最长边。两者不会写工程，也不放进 apply。
 
-修改后按需带图。MCP apply 加 `feedback="preview"` 返回缩略图，`feedback="changes"` 返回修改前、修改后和差异。CLI apply 对应 `--preview 新文件.png` 或 `--changes 新文件.png`。不指定时不额外渲染。重复请求命中 batch 缓存时只返回原回执。若 CLI 写图或 MCP 编码预览失败，回执里的 `revision` 仍是已提交的版本。看到 `feedback_error` 时直接预览该版本，避免再次落笔。
+修改后按需带图。MCP apply 加 `feedback="preview"` 返回缩略图，`feedback="changes"` 返回修改前、修改后和差异。CLI apply 对应 `--preview 新文件.png` 或 `--changes 新文件.png`。不指定时不额外渲染。重复请求命中 batch 缓存时只返回原回执。
+
+CLI 的 `apply` 和 `stage-edit` 会先检查 PNG 目录和文件冲突。`stage-edit --overwrite` 只允许覆盖 PNG。工程保存后，如果 PNG 编码、写入或 MCP 图片转换失败，回执保留 `revision` 并带上 `feedback_error`。CLI 退出码为 0 且没有 `output`，MCP 省略图片。修改原稿时直接预览该版本，避免再次落笔。保存前出错或只读预览失败仍按错误处理。
 
 Python 用 `c.save("art.photomind", feedback="changes", since=v).save("pair.png")`，v 为本轮开始的版本，默认比较上一版本。试画与采用详见下节。在会话间保存画法和搜索参数见[共享技法库](KIT.md)。
 
@@ -131,6 +133,8 @@ CLI 的 `stage-edit` 使用 `--json '{"actions":{"warm":[...],"cool":[...]}}'`�
 `impasto look art.photomind areas.png --box 40 50 120 140 --box 180 20 300 210 --grid 20` 用同一份快照展示原图和最多四个局部，刻度对应原画布像素。MCP 的 `look` 接收 boxes、size、grid。
 
 `impasto stage-edit art.photomind a.photomind pair.png --base REV --json '[{"op":"stroke","path":[[10,20],[65,85]],"color":"blue"}]'` 创建独立候选文件并输出原图、试画结果和差异。支持普通动作，暂不接受 batch。默认根据像素变化裁图，指定 --box 只限制观察。MCP 用 `stage_edit(project,candidate,base,actions)`。
+
+暂存回执中的 `revision` 是原稿的基准版本。若收到 `feedback_error`，按 `candidate` 路径查看已保存的候选，例如 `impasto review a.photomind review.png`。具名方案仍按回执中 `choices` 的顺序展示，无需重新试画。
 
 确认画面后可用 `impasto accept art.photomind a.photomind --base REV` 或 MCP 的 `accept` 直接采用该文件的当前内容。候选必须是当前版本的直接下一版，原稿变更后要重新试画。每次采用产生一个可撤销版本。试稿文件独立保留。只采用自己信任的工程。
 

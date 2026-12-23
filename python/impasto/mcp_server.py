@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
-from .bridge import Workspace, compact_reference, file_edit, reference
+from .bridge import Workspace, _optional_feedback, compact_reference, file_edit, reference
 
 CORE = frozenset(
     ("painting_reference", "create", "info", "preview", "find", "apply", "navigate", "export")
@@ -108,29 +108,24 @@ def build(root, *, full=False):
 
         return register
 
-    def with_image(receipt):
+    def with_image(receipt, *, structured=True):
         png = receipt.pop("png", None)
         image = receipt.pop("image", None)
-        if image is None and png is None:
-            return receipt
-        # The write has already committed. A failed optional proof must never
-        # invite the caller to retry a stroke or consume the trial twice.
-        try:
-            if image is not None:
-                output = io.BytesIO()
-                image.save(output, "PNG")
-                png = output.getvalue()
-            content = Image(data=png, format="png").to_image_content()
-        except (OSError, ValueError, MemoryError) as error:
-            receipt["feedback_error"] = str(error) or type(error).__name__
-            return receipt
-        return CallToolResult(
-            content=[
-                TextContent(type="text", text=_json(receipt)),
-                content,
-            ],
-            structuredContent=receipt,
-        )
+        if image is not None or png is not None:
+            # Convert here so FastMCP cannot lose a saved edit during image transfer.
+            with _optional_feedback(receipt):
+                if image is not None:
+                    output = io.BytesIO()
+                    image.save(output, "PNG")
+                    png = output.getvalue()
+                content = Image(data=png, format="png").to_image_content()
+                if not structured:
+                    return [_json(receipt), content]
+                return CallToolResult(
+                    content=[TextContent(type="text", text=_json(receipt)), content],
+                    structuredContent=receipt,
+                )
+        return receipt if structured else [_json(receipt)]
 
     @expose(annotations=read)
     def painting_reference(topics: list[str] | None = None, full: bool = False) -> dict[str, Any]:
@@ -455,7 +450,7 @@ def build(root, *, full=False):
         metadata, png = files.stage_edit(
             project, candidate, base, actions, label=label, box=box, size=size
         )
-        return [_json(metadata), Image(data=png, format="png")]
+        return with_image({**metadata, "png": png}, structured=False)
 
     @expose(annotations=write)
     def accept(

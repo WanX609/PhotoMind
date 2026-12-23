@@ -7,6 +7,7 @@ import io
 import json
 import re
 import secrets
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from difflib import get_close_matches
 from pathlib import Path, PureWindowsPath
@@ -103,6 +104,23 @@ LOCAL_PATHS = {
 }
 REFERENCE_IMAGES = {"png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp"}
 REFERENCE_FIELDS = ("parent", "layer", "ids", "above", "below", "inside", "source")
+
+
+@contextmanager
+def _optional_feedback(receipt):
+    """Only a saved edit can survive a missing proof. Read-only calls pass None."""
+    try:
+        yield
+    except (OSError, ValueError, MemoryError) as error:
+        if receipt is None:
+            raise
+        receipt["feedback_error"] = str(error) or type(error).__name__
+
+
+def _sheet_png(sheet):
+    data = io.BytesIO()
+    sheet.save(data, "PNG", compress_level=3)
+    return data.getvalue()
 
 
 def file_edit(actions):
@@ -1069,9 +1087,7 @@ class Workspace:
             _revision(v)
         strip = doc.review_versions(versions, box=box, max_side=size)
         panels = strip.info["panels"]
-        data = io.BytesIO()
-        strip.save(data, "PNG", compress_level=3)
-        return {"head": doc.version, "panels": panels}, data.getvalue()
+        return {"head": doc.version, "panels": panels}, _sheet_png(strip)
 
     @staticmethod
     def _preview(
@@ -1203,9 +1219,7 @@ class Workspace:
             if sheet is None:
                 meta["unchanged"] = True
                 return meta, None
-        data = io.BytesIO()
-        sheet.save(data, "PNG", compress_level=3)
-        return meta, data.getvalue()
+        return meta, _sheet_png(sheet)
 
     def stage_edit(
         self, project, candidate, base, actions, *, label="Trial", box=None, size=384, batch=None
@@ -1223,10 +1237,9 @@ class Workspace:
             if trial.version == base:
                 raise ValueError("no changes to stage, use preview-edit to inspect the result")
             _, sheet = trial.review_changes(base, box=box, max_side=size)
-            data = io.BytesIO()
-            sheet.save(data, "PNG", compress_level=3)
+            png = _sheet_png(sheet)
             trial.save(path)
-            return {**receipt, "revision": base, "candidate": str(candidate)}, data.getvalue()
+            return {**receipt, "revision": base, "candidate": str(candidate)}, png
         meta, png = self._trials(doc, base, actions, label, box, size, path)
         meta["candidate"] = str(candidate)
         return meta, png
@@ -1241,14 +1254,15 @@ class Workspace:
             else recipe(actions)
         )
         image = doc.try_edit(edits, keep=path, box=box, size=size, label=label)
-        data = io.BytesIO()
-        image.save(data, "PNG", compress_level=3)
         meta = {"revision": base}
         if path is None:
             meta["preview_only"] = True
         if "choices" in image.info:
             meta["choices"] = image.info["choices"]
-        return meta, data.getvalue()
+        # try_edit has already saved the exact draft(s) when keep was supplied.
+        with _optional_feedback(meta if path is not None else None):
+            return meta, _sheet_png(image)
+        return meta, None
 
     def accept(self, project, candidate, base, *, choice=None, replace=None):
         doc = self.open(project)

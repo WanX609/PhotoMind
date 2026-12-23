@@ -374,6 +374,16 @@ def _read_actions(args, *, technique=False):
     return data
 
 
+def _check_feedback_output(output, overwrite=False):
+    # publish still enforces exclusive creation if another writer wins the race.
+    if not overwrite and (output.exists() or output.is_symlink()):
+        raise FileExistsError(output)
+    if overwrite and output.is_dir():
+        raise IsADirectoryError(output)
+    if not output.parent.is_dir():
+        raise FileNotFoundError(output.parent)
+
+
 def invoke(command, args):
     if command == "guide":
         from .guide import guide_topics, painting_guide
@@ -386,7 +396,7 @@ def invoke(command, args):
 
         serve(args["root"], full=args["full"])
         return None
-    from .bridge import Workspace, reference
+    from .bridge import Workspace, _optional_feedback, reference
 
     ws = Workspace(source="CLI")
     if command == "reference":
@@ -465,18 +475,13 @@ def invoke(command, args):
                 raise ValueError("choose one of --preview, --changes, --look")
             feedback, destination = outputs[0]
             output = ws.path(destination, {"png"})
-            if output.exists():
-                raise FileExistsError(output)
-            if not output.parent.is_dir():
-                raise FileNotFoundError(output.parent)
+            _check_feedback_output(output)
             result = ws.apply(**args, **data, feedback=feedback)
             image = result.pop("image", None)
             if image is not None:
-                try:
+                with _optional_feedback(result):
                     publish(output, lambda f: image.save(f, "PNG"), False)
                     result["output"] = str(output)
-                except OSError as error:
-                    result["feedback_error"] = str(error)
             return result
         args.update(data)
     if command in (
@@ -503,11 +508,16 @@ def invoke(command, args):
             "preview-selection": ws.preview_selection,
             "try-brushes": ws.try_brushes,
         }[command]
-        if command == "stage-edit" and not overwrite and output.exists():
-            raise FileExistsError(output)
+        staged = command == "stage-edit"
+        if staged:
+            _check_feedback_output(output, overwrite)
         meta, png = make(**args)
-        publish(output, lambda stream: stream.write(png), overwrite)
-        return {**meta, "output": str(output)}
+        if staged and png is None:
+            return meta
+        with _optional_feedback(meta if staged else None):
+            publish(output, lambda stream: stream.write(png), overwrite)
+            meta["output"] = str(output)
+        return meta
     if command == "sample":
         coords = args["points"]
         if len(coords) % 2:

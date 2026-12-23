@@ -46,6 +46,53 @@ def test_cli_feedback(tmp_path):
     assert main(args) == 1 and Canvas.open(p).version == args[3]
 
 
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [(OSError("full"), "full"), (ValueError("encoder"), "encoder"), (MemoryError(), "MemoryError")],
+)
+def test_cli_apply_keeps_saved_revision_when_png_fails(
+    tmp_path, capsys, monkeypatch, error, message
+):
+    from impasto.cli import main
+
+    def fail(*args, **kwargs):
+        raise error
+
+    path = tmp_path / "paint.photomind"
+    out = tmp_path / "proof.png"
+    c = Canvas(32, 16)
+    c.save(path)
+    args = ["apply", str(path), "--base", c.version, "--preview", str(out)]
+    with monkeypatch.context() as m:
+        m.setattr(Image.Image, "save", fail)
+        assert main([*args, "--json", '[{"op":"fill","color":"red"}]']) == 0
+    captured = capsys.readouterr()
+    result = json.loads(captured.out)
+    saved = Canvas.open(path)
+    assert result["revision"] == saved.version != c.version
+    assert saved.sample(0, 0) == (255, 0, 0, 255)
+    assert result["feedback_error"] == message and not captured.err
+    assert "output" not in result and not out.exists() and not list(tmp_path.glob("*.tmp"))
+
+
+def test_cli_apply_still_fails_before_commit(tmp_path, capsys, monkeypatch):
+    from impasto.cli import main
+
+    def fail(*args, **kwargs):
+        raise ValueError("render failed")
+
+    path = tmp_path / "paint.photomind"
+    out = tmp_path / "proof.png"
+    c = Canvas(32, 16)
+    c.save(path)
+    args = ["apply", str(path), "--base", c.version, "--preview", str(out)]
+    monkeypatch.setattr(Canvas, "_feedback", fail)
+    assert main([*args, "--json", '[{"op":"fill","color":"red"}]']) == 1
+    captured = capsys.readouterr()
+    assert not captured.out and json.loads(captured.err)["message"] == "render failed"
+    assert Canvas.open(path).version == c.version and not out.exists()
+
+
 def test_guard_and_look_share_one_measurement_and_never_publish_on_failure(tmp_path, monkeypatch):
     from impasto import look
 
