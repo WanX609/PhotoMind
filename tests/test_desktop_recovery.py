@@ -8,7 +8,7 @@ import sys
 import time
 
 import pytest
-from impasto import Canvas, ConflictError
+from impasto import Canvas, ConflictError, storage
 
 from desktop.engine import Studio
 from desktop.recovery import Recovery
@@ -78,6 +78,8 @@ def test_coalesces_while_preserving_history_and_original(tmp_path):
     assert path.read_bytes() == before
     [copy] = root.glob("*.photomind")
     assert Canvas.open(copy).version == doc["revision"]
+    assert storage.info(copy) == app.sessions[1].doc.summary()
+    assert storage.info(copy)["layers"][0]["count"] == 12
     assert Canvas.open(copy).history() == app.sessions[1].doc.history()
     assert app.sessions[1].doc._live_path == path
     assert app.sessions[1].stamp is not None

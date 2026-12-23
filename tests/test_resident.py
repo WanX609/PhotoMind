@@ -362,3 +362,64 @@ def test_reopened_stack_revalidates_nested_dependencies_and_ignores_failed_trial
     c.configure(group, visible=False)
     c.save()
     np.testing.assert_array_equal(ws.open(path.name).read(), c.read())
+
+
+def test_resident_idle_releases_only_covered_layers_and_keeps_the_real_trial_base(tmp_path):
+    path = tmp_path / "working.photomind"
+    original = Canvas(176, 126, tile_size=32)
+    with original.edit():
+        original.fill("teal")
+        for i in range(8):
+            original.layer(str(i))
+            original.fill((i * 14, 102, 93, 47))
+            original.stroke([(i, 115), (112, 21)], "salmon", 5)
+        top = original.layer("active")
+        original.stroke([(50, 20), (70, 50)], "blue", 6, brush="wet_oil")
+    original.save(path)
+    ws = Workspace(tmp_path, resident=True)
+    doc = ws.open(path.name)
+    r = doc._renderer
+    r.budget = 5 * (r._index_bytes + r._slots * r._tile_bytes)
+    before = doc.image().tobytes()
+    assert r.composite and len(r.cache) > 1
+    full = r.cached_bytes
+    ws.release_covered()
+    assert r.cached_bytes < full and list(r.cache) == [top]
+    # Don't throw away a lower layer the user explicitly asked to inspect.
+    key = doc._state.roots[1]
+    doc.image(layer=key)
+    ws.release_covered()
+    assert key in r.cache
+    meta, png = ws.preview_edit(
+        path.name,
+        doc.version,
+        {"try": [{"op": "stroke", "path": [[44, 32], [111, 77]], "color": "gold", "size": 9}]},
+    )
+    trial = ws._proposal.doc
+    assert not trial.render_stats()["cached_bytes"]
+    ws.release_covered()
+    reloaded = ws.open(path.name)
+    assert reloaded.image().tobytes() == before
+    assert reloaded.render_stats()["operations"] == 0
+    trial.render_stats(reset=True)
+    result = ws.apply(path.name, doc.version, {"accept": meta["trial"]}, feedback="preview")
+    assert result["image"].tobytes() == Image.open(io.BytesIO(png)).tobytes() != before
+    assert trial.render_stats()["operations"] == 1
+    assert result["image"].tobytes() == Canvas.open(path).image().tobytes()
+
+    # A background change must invalidate the prefix, even after an adopted
+    # trial and after crossing the boundary between two resident requests.
+    latest = ws.open(path.name)
+    approved = latest.read(linear=True)
+    ws.release_covered()
+    latest.configure(key, visible=False)
+    changed = latest.read(linear=True)
+    assert not np.array_equal(approved, changed)
+    latest.save()
+    ws.release_covered()
+    np.testing.assert_array_equal(Canvas.open(path).read(linear=True), changed)
+    latest = ws.open(path.name)
+    latest.undo()
+    np.testing.assert_array_equal(latest.read(linear=True), approved)
+    latest.redo()
+    np.testing.assert_array_equal(latest.read(linear=True), changed)

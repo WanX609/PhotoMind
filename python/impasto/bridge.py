@@ -721,6 +721,11 @@ class Workspace:
     def open(self, project):
         return self._open(self.path(project))
 
+    def release_covered(self):
+        """End a resident request without carrying redundant paint into idle time."""
+        if self._cache is not None:
+            self._cache.release_covered()
+
     def _open(self, path):
         doc = Canvas.open(path, _resident=self._cache)
         doc._live_source = self._source
@@ -1231,6 +1236,8 @@ class Workspace:
                 doc, base, actions["choices"], label, box, 384 if size is None else size
             )
         before = doc.snapshot()
+        if keep and self._cache is not None:
+            self._cache.preserve_base(doc)
         receipt = self._apply(doc, base, actions, label, batch)
         box = _box(box, doc.size)
         delta = (
@@ -1286,6 +1293,8 @@ class Workspace:
                 raise ValueError("accept requires a label and no batch")
             doc = trial.doc
             doc._check_owner()
+            if self._cache is not None:
+                self._cache.reuse_base(doc, path)
             revision = doc.version
             old = doc._history[revision]
             if label != "Edit":

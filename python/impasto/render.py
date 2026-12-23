@@ -8,6 +8,7 @@ from functools import lru_cache, partial
 from itertools import chain, groupby, islice
 from operator import attrgetter
 from struct import calcsize
+from typing import NamedTuple
 
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
@@ -101,6 +102,12 @@ def _changed(before, after, *, compare_values=False):
     return before[i : len(before) - j], after[i : len(after) - j], len(after) - j
 
 
+class _Composite(NamedTuple):
+    state: State
+    image: Surface
+    release_pending: bool = False
+
+
 class Renderer:
     def __init__(self, width, height, tile, parallel=True, cache_mb=512):
         self.size = (width, height, tile)
@@ -144,16 +151,31 @@ class Renderer:
         self.cache.clear()
         self.composite = None
 
+    def release_covered(self):
+        """Drop redundant raw layers while keeping the editable end of a long stack."""
+        cached = self.composite
+        if cached is None or not cached.release_pending:
+            return
+        # Once per composition. Inspecting an individual lower layer later
+        # should cache it normally until the next edit or eviction.
+        self.composite = cached._replace(release_pending=False)
+        for key, node in cached.state.nodes.items():
+            entry = self.cache.get(key)
+            # A crop or a later edit to an underlying layer may have its
+            # own cache entry. Only retire the exact original underpainting.
+            if entry is not None and entry[0] == tuple(node.blocks):
+                del self.cache[key]
+
     def reuse(self, other, source, target):
         """Share copy-on-write tiles for a draft or its exact adopted clone."""
         if self.size != other.size or self.budget != other.budget:
             return
         self.cache = other.cache.copy()
         self.composite = other.composite
-        if self.composite is not None and self.composite[0] is source:
+        if self.composite is not None and self.composite.state is source:
             # Accepted revisions own a cloned State. The visual content is
             # identical but the compositor keys committed frames by identity.
-            self.composite = target, self.composite[1]
+            self.composite = self.composite._replace(state=target)
 
     def resume(self, other, state):
         """Reuse only after validating the new document, including linked resources."""
@@ -164,7 +186,7 @@ class Renderer:
             if layer in state.nodes:
                 self.cache[key] = entry
         if other.composite is not None:
-            old, image = other.composite
+            old, image, _ = other.composite
             if (
                 self._surface_bytes(image) <= self.budget
                 and state.roots[: len(old.roots)] == old.roots
@@ -178,14 +200,14 @@ class Renderer:
                     if state.roots == old.roots
                     else self._prefix(state, len(old.roots), old.nodes)
                 )
-                self.composite = base, image
+                self.composite = other.composite._replace(state=base)
         self._trim()
 
     @property
     def cached_bytes(self):
         cost = sum(self._surface_bytes(s) for _, s in self.cache.values())
         if self.composite is not None:
-            cost += self._surface_bytes(self.composite[1])
+            cost += self._surface_bytes(self.composite.image)
         return cost
 
     def _surface_bytes(self, surface):
@@ -692,13 +714,13 @@ class Renderer:
                         else self._index_bytes + self._slots * self._tile_bytes
                     )
             if size <= self.budget:
-                self.composite = self._prefix(state, cut), base
+                self.composite = _Composite(self._prefix(state, cut), base, release_pending=True)
                 for key in working:
                     if key in self.cache:
                         self.cache.move_to_end(key)
                 self._trim()
                 return
-        self.composite = state, image
+        self.composite = _Composite(state, image)
         self._trim()
 
     @staticmethod
@@ -846,7 +868,7 @@ class Renderer:
         roots = state.roots
         backdrop = None
         if committed and source is None and self.composite is not None:
-            cached, image = self.composite
+            cached, image, _ = self.composite
             if state is cached:
                 self.stats["composite_hits"] += 1
                 return image.one(*point) if point is not None else image.fork()

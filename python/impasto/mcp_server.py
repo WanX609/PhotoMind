@@ -78,7 +78,10 @@ def build(root, *, full=False):
             return tools
 
         async def call_tool(self, name, arguments):
-            result = await super().call_tool(name, arguments)
+            try:
+                result = await super().call_tool(name, arguments)
+            finally:
+                files.release_covered()
             # FastMCP emits a pretty-printed copy beside each structured response.
             if isinstance(result, tuple) and len(result) == 2 and isinstance(result[1], dict):
                 return [TextContent(type="text", text=_json(result[1]))], result[1]

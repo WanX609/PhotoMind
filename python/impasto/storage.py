@@ -229,6 +229,24 @@ class ReadCache:
         """A background job can pass the renderer to an editor on another thread."""
         self._renderer = None
 
+    def release_covered(self):
+        if self._renderer is not None:
+            self._renderer.release_covered()
+
+    def preserve_base(self, doc):
+        """A proposal can clear or replace its renderer without evicting the saved base."""
+        renderer = doc._renderer
+        if renderer is self._renderer:
+            copy = type(renderer)(
+                *renderer.size, parallel=renderer.parallel, cache_mb=renderer.budget / 1024**2
+            )
+            copy.reuse(renderer, doc._state, doc._state)
+            self._renderer = copy
+
+    def reuse_base(self, doc, path):
+        if self._renderer is not None and self.identity == (path, doc._doc_id, doc._renderer.size):
+            doc._renderer.resume(self._renderer, doc._state)
+
     def bind(self, identity):
         if self.identity != identity:
             self.identity = identity
@@ -621,6 +639,9 @@ def _initialize(db, version):
 
 
 def _publish(db, doc, token, indices):
+    # Recovery writers carry only the frozen history and head. Derive the
+    # index from the exact revision being published, never a live canvas.
+    state = doc._history[doc.version].state
     payload = _json(
         {
             "doc": doc._doc_id,
@@ -631,7 +652,7 @@ def _publish(db, doc, token, indices):
             "head": doc.version,
             "redo": doc._redo,
             "count": len(doc._history),
-            "layer_counts": {k: n.count for k, n in doc._state.nodes.items()},
+            "layer_counts": {k: n.count for k, n in state.nodes.items()},
             **indices,
             **({"choices": list(doc._choices.items())} if doc._choices else {}),
             **({"version_names": doc._version_names} if doc._version_names else {}),
