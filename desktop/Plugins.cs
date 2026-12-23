@@ -297,7 +297,7 @@ internal sealed partial class MainForm
                 if (op=="remove") pluginStore.Change(id,null);
                 else if (op=="rollback")
                 {
-                    var history=pluginStore.History(found);
+                    var history=pluginStore.History(found,requireReadable:true);
                     var target=body.Field("target");
                     int n=Array.FindIndex(history,v=>target.Length==0 || v.pack.version==target);
                     if (n<0 || body.Field("version") is {Length:>0} expected && expected!=found.pack.version)

@@ -11,14 +11,16 @@ internal sealed partial class MainForm
         // They belong to this exact installed package, never a mutable URL.
         private const int HistoryDepth=3;
         private string HistoryFile(string digest)=>Path.Combine(directory,digest+".prior.json");
-        private PackRevision[] Earlier(Installation? row)
+        private PackRevision[] Earlier(Installation? row,bool requireReadable)
         {
             if (row is not {digest:{ } digest,previous:{ } prior}) return [];
             try
             {
                 var file=new FileInfo(HistoryFile(digest));
-                if (!file.Exists || file.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
-                    file.Length>PluginPackage.MaxBytes*HistoryDepth) return [];
+                // FileInfo.Exists also returns false on access errors. A switch
+                // must not mistake a temporarily unreadable chain for an empty one.
+                if (file.Length>PluginPackage.MaxBytes*HistoryDepth ||
+                    file.Attributes.HasFlag(FileAttributes.ReparsePoint)) return [];
                 var entries=JsonSerializer.Deserialize<PackRevision[]>(File.ReadAllBytes(file.FullName),PluginPackage.Options);
                 if (entries==null || entries.Length>=HistoryDepth) return [];
                 var last=Version.Parse(prior.pack.version);
@@ -33,14 +35,15 @@ internal sealed partial class MainForm
                 }
                 return entries;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or
-                InvalidDataException or ArgumentException) { return []; }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or
+                JsonException or InvalidDataException or ArgumentException) { return []; }
+            catch (Exception e) when (!requireReadable && e is IOException or UnauthorizedAccessException) { return []; }
         }
 
-        internal PackRevision[] History(Installation row)
+        internal PackRevision[] History(Installation row,bool requireReadable=false)
         {
             if (row.previous is not { } first) return [];
-            return Earlier(row).Prepend(first).Where(r=>r.pack.Compatible).ToArray();
+            return Earlier(row,requireReadable).Prepend(first).Where(r=>r.pack.Compatible).ToArray();
         }
 
         // Prepare the next history before switching the installation pointer.

@@ -277,7 +277,7 @@ internal sealed partial class MainForm
             if (indexState==IndexState.Damaged && PluginFiles.Present(index))
                 File.Copy(index,index+".backup-"+Guid.NewGuid().ToString("N"));
             var switching=old!=null && old.digest!=next?.digest;
-            PackRevision[] earlier=switching?Earlier(old):[];
+            PackRevision[] earlier=switching?Earlier(old,requireReadable:next!=null):[];
             PackRevision[] kept=switching?Retained(old,next,earlier):[];
             if (data!=null && next?.digest is string digest)
             {

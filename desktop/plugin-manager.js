@@ -54,6 +54,7 @@ export function createManager(command,use,failures,activity,schedule){
   if(sub.automatic)modes.push(['auto',tr('自动更新')])
   const message=updateMessage(sub)
   return `<label class="packMode">${tr('更新方式')}<select data-mode="${esc(pack.id)}" aria-label="${esc(pack.name+' · '+tr('更新方式'))}">
+   ${sub.mode===null?`<option value="" disabled selected>${esc(tr('未知的更新方式。'))}</option>`:''}
    ${modes.map(([v,s])=>`<option value="${v}" ${v===sub.mode?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
    <p class="packPolicy" role="status" ${message?'':'hidden'}>${esc(message)}</p>`
  }

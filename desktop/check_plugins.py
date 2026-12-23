@@ -178,7 +178,7 @@ def fixtures(root):
     invalid["manifest"]["id"] = "atelier.invalid"
     invalid["techniques"]["试金石"]["actions"][0]["op"] = "typo_fill"
     write("bad-recipe", {"package": invalid})
-    for revision in range(2, 6):
+    for revision in range(2, 7):
         hybrid["manifest"]["version"] = f"1.{revision - 1}.0"
         write(f"hybrid{revision}", {"package": hybrid})
     write("bad-color", tool.replace(b"#246777", b"invalid", 1))
@@ -243,6 +243,15 @@ def upgrade_test(previous, candidate):
             locked = window(LIVE=1, PLUGINS=22)
         assert locked["version"] == before["version"]
         assert preferences.read_bytes() == policy and staged.read_bytes() == candidate.read_bytes()
+        # Make the policy unreadable during startup only. The test host restores
+        # the intact fixture before the user selects manual in the same window.
+        preferences.rename(root / "saved-updates.json")
+        preferences.write_bytes(b"{")
+        recovered = window(LIVE=1, PLUGINS=25)
+        assert recovered["version"] == before["version"]
+        assert not json.loads(preferences.read_bytes()) and not staged.exists()
+        preferences.write_bytes(policy)
+        staged.write_bytes(candidate.read_bytes())
         applied = window(LIVE=1, PLUGINS=18)
         assert not staged.exists() and applied["version"] == after["version"]
         assert applied["restored"] == before["version"]
@@ -608,7 +617,15 @@ def main():
         run(14)
         assert not list((root / "AgentLibrary").glob("*"))
         assert len(list(index.parent.glob("*.pmpack"))) == 4
-        assert len(list(index.parent.glob("*.prior.json"))) == 1
+        import msvcrt
+
+        (history,) = index.parent.glob("*.prior.json")
+        before = index.read_bytes(), history.read_bytes()
+        with history.open("r+b") as handle:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            run(24)
+        assert (index.read_bytes(), history.read_bytes()) == before
+        assert len(list(index.parent.glob("*.pmpack"))) == 4
         run(15)
         assert not list(index.parent.glob("*.pmpack"))
         assert not list(index.parent.glob("*.prior.json"))

@@ -35,7 +35,8 @@ internal sealed partial class MainForm
         {
             if (!CanCheck(row)) return null;
             var sub=subscriptions?.GetValueOrDefault(row.pack.id);
-            return new {mode=sub?.mode??"manual",automatic=Official(row),version=sub?.available,
+            var mode=SchedulePaused && subscriptions==null?null:sub?.mode??"manual";
+            return new {mode,automatic=Official(row),version=sub?.available,
                 ready=sub?.pending!=null,failed=sub?.failed==true};
         }
 

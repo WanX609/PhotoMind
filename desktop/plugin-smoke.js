@@ -227,6 +227,13 @@
     assert(details.older.join()==='1.2.0,1.1.0'&&details.commands[0].text==='private template','bounded revision list')
     await rejected(()=>send({op:'details',id,version}),'stale template details')
    }
+  }else if(stage===24){
+   const id='atelier.stroke',item=row(state,id)
+   const details=await send({op:'details',id,version:item.pack.version})
+   assert(item.previous==='1.3.0'&&!details.older.length&&details.commands.length,'busy history blocked details')
+   await rejected(()=>change('rollback',id),'rollback truncated busy history')
+   await rejected(()=>install('hybrid6'),'upgrade truncated busy history')
+   report.steps.push('preserve busy history')
   }else if(stage===15){
    const id='atelier.stroke'
    assert((await send({op:'details',id,version:row(state,id).pack.version})).older.join()==='1.2.0,1.1.0','restart lost earlier versions')
@@ -457,6 +464,7 @@
   }else if(stage===20){
    assert(!state.scheduled&&state.error&&!(await send({op:'scheduled'})).checkedCount,'invalid schedule used')
    assert(state.installed.length===13,'schedule damage lost plugins')
+   assert(state.installed.every(r=>r.subscription.mode===null),'unreadable policy shown as manual')
    await rejected(()=>change('updateMode','example.schedule-0',{mode:'manual',version:'1.0.0'}),'overwrite unreadable schedule')
    const id='example.schedule-3'
    const changed=await change(row(state,id).enabled?'disable':'enable',id)
@@ -471,6 +479,20 @@
    assert(state.error&&!state.scheduled&&current.subscription.failed&&!current.subscription.ready,
     'advanced installation before update preference commit')
    report.steps.push('busy schedule kept signed version')
+  }else if(stage===25){
+   const current=row(state,official)
+   report.version=current.pack.version
+   assert(!state.scheduled&&state.error&&current.subscription.mode===null,'lost unknown policy state')
+   connection('plugins')
+   const picker=()=>$('#pluginPane [data-mode="'+official+'"]:not(:disabled)')
+   await wait(picker,'unreadable policy picker')
+   const before=picker()
+   assert(before.value===''&&before.selectedOptions[0].disabled,'manual already selected')
+   before.value='manual';before.dispatchEvent(new Event('change',{bubbles:true}))
+   await wait(()=>picker()&&picker()!==before&&picker().value==='manual','cancel pending update after recovery')
+   const after=(await send({op:'list'})).state
+   assert(!after.scheduled&&!after.error&&!row(after,official).subscription.ready,'pending policy survived')
+   report.steps.push('recover and cancel pending update')
   }else if(stage===23){
    const id='atelier.stroke'
    assert(row(state,id)?.compatible===false&&state.error,'locked incompatible pin not detected')

@@ -219,6 +219,8 @@ internal sealed partial class MainForm
             bool pluginsTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGINS"),out int stage);
             if (pluginsTest)
             {
+                if (stage==25) File.Move(Path.Combine(workspace,"saved-updates.json"),
+                    Path.Combine(workspace,"plugins","updates.json"),true);
                 var timing=new {index=Math.Round(pluginLoadMs,1),browser=webReadyMs-webStartMs,
                     total=clock.ElapsedMilliseconds,languageWaited,
                     activeBytes=Encoding.UTF8.GetByteCount(Wire.Json(Contributions()))};
