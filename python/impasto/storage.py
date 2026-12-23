@@ -294,7 +294,8 @@ _TABLES = (
 
 
 def _trial_digest(db, limit):
-    """Prove an exact repeat inside this read transaction, including pending WAL pages."""
+    """Prove an exact repeat inside the current transaction, including pending WAL pages."""
+    limit = min(48 * 1024**2, limit)
     if limit <= 0 or not hasattr(db, "serialize"):
         return None
     try:
@@ -393,7 +394,7 @@ class ReadCache:
             self.page_counts.clear()
             self.detach()
 
-    def finish(self, doc, reader, saved, proof):
+    def finish(self, doc, reader, saved, keep_base):
         # Promote only a completely verified graph. Keep decoded pages and rendered
         # layers together or neither, so layer keys cannot pin an oversized project.
         self._trial = None
@@ -404,13 +405,15 @@ class ReadCache:
             return
         self._charge = self.budget - reader.remaining
         self._resume(doc)
-        if proof:
+        if keep_base and (proof := self._proof(reader.db, doc)):
             from weakref import ref
 
-            doc._trial_base = _TrialBase(doc, saved, proof, self.objects)
-            self._trial = ref(doc._trial_base)
+            trial = _TrialBase(doc, saved, proof, self.objects)
+            self._trial = ref(trial)
+            return trial
+        return None
 
-    def trial_base(self, db, doc, token):
+    def _proof(self, db, doc):
         n = len(self.objects)
         if (
             n < _SCAN_MIN
@@ -418,16 +421,17 @@ class ReadCache:
             or self._renderer is None
             or self._charge > self.budget
         ):
-            return None, None
+            return None
         # CPython may hold both SQLite's image and its own duplicate briefly.
         # Only consider dense small-resource workloads, never oversized rasters.
         free = min(doc._renderer.budget, self._renderer.budget) - self._renderer.cached_bytes
-        limit = min(48 * 1024**2, self.budget // 4, n * 2048, self._charge // 2, free // 2)
-        proof = _trial_digest(db, limit)
-        prior = self._trial() if proof and self._trial else None
-        if prior is not None and prior.matches(proof, token):
-            return proof, prior
-        return proof, None
+        return _trial_digest(db, min(self.budget // 4, n * 2048, self._charge // 2, free // 2))
+
+    def trial_base(self, db, doc, token):
+        prior = self._trial() if self._trial else None
+        if prior is not None and prior.matches(self._proof(db, doc), token):
+            return prior
+        return None
 
     def _resume(self, doc):
         renderer = doc._renderer
@@ -1009,12 +1013,11 @@ def _publish(db, doc, token, indices):
     )
 
 
-class _Handoff(NamedTuple):
-    """An independent file supplied the candidate. Recheck the original before appending."""
+class _BrushGroups:
+    """Only the return of an independent file can share these checks."""
 
-    token: str
-    head: str
-    checked: set[bytes]
+    def __init__(self):
+        self.checked: set[bytes] = set()
 
     def check_brushes(self, group):
         # The working copy and original usually have the same record order.
@@ -1033,19 +1036,37 @@ class _Handoff(NamedTuple):
             if len(self.checked) < 4096:
                 self.checked.add(signature)
 
+
+class _Handoff(NamedTuple):
+    """A delayed write must prove the original again, even with an unchanged token."""
+
+    token: str
+    head: str
+    proof: _TrialBase | _BrushGroups | None
+
     def verify(self, db, meta, doc):
         if meta["head"] != self.head:
             raise ConflictError("原工程已更新，请先同步磁盘版本")
+        # An in-memory trial can prove the entire original without decoding
+        # it again. A different SQLite layout (including a checkpoint), an
+        # evicted proof or a small budget simply takes the checked path.
+        if isinstance(self.proof, _TrialBase):
+            free = doc._renderer.budget - doc._renderer.cached_bytes
+            if self.proof.matches(_trial_digest(db, free // 2), self.token):
+                return self.proof.saved.links
         # Work on the actual write snapshot. An unchanged token cannot rule out
         # missing or damaged resources in another copy. Borrow the validated
         # parent state even when the Agent has resized the canvas.
+        groups = self.proof if isinstance(self.proof, _BrushGroups) else None
         try:
             base = doc._history[self.head].state
-            _, _, _, reader = _read_history(db, meta, base, handoff=self)
+            _, _, _, reader = _read_history(db, meta, base, handoff=groups)
             # Keep only keys. The writer can now skip entire old pages, even
             # on large returns, without trusting orphan records in this file.
             return reader.links
         except (ValueError, KeyError, TypeError, zlib.error, struct.error) as exc:
+            if groups is None:
+                raise ConflictError("原工程校验失败，未写入修改") from exc
             raise ConflictError("原工程校验失败，已保留独立工作副本") from exc
 
 
@@ -1149,7 +1170,10 @@ def save(doc, path: Path, *, copy_format=None, page_keys=None, share_from=None):
             raise ConflictError("target exists. Open that project or choose a new path.")
         generation, saved = _persist(doc, path, token, created=False, page_keys=page_keys)
     else:
-        if isinstance(doc._file_versions.get(path), _Handoff):
+        pending = doc._file_versions.get(path)
+        if isinstance(pending, _Handoff):
+            if not isinstance(pending.proof, _BrushGroups):
+                raise ConflictError("trial requires the original project and base")
             raise ConflictError("原工程已移走，已保留独立工作副本")
         # A crash before the first SQLite commit must not leave an empty file under the
         # requested name. Publish a closed file on the same volume, without replacing
@@ -1222,8 +1246,8 @@ def read_continuation(doc, source: Path, target: Path, **options):
     saved = doc._file_versions.get(source)
     if not isinstance(saved, _Saved):
         raise ConflictError("原工程已更新，请先同步磁盘版本")
-    handoff = _Handoff(saved.token, doc.version, set())
-    candidate = load(type(doc), target, reuse=doc, _handoff=handoff, **options)
+    groups = _BrushGroups()
+    candidate = load(type(doc), target, reuse=doc, _handoff=groups, **options)
     if (
         doc._doc_id != candidate._doc_id
         or doc._renderer.size[2] != candidate._renderer.size[2]
@@ -1257,7 +1281,7 @@ def read_continuation(doc, source: Path, target: Path, **options):
             break
     if key != doc.version:
         raise ConflictError("改稿未接续当前版本，已保留独立副本")
-    candidate._file_versions = {source: handoff}
+    candidate._file_versions = {source: _Handoff(saved.token, doc.version, groups)}
     return candidate
 
 
@@ -1440,14 +1464,12 @@ def load(cls, path, *, reuse=None, resident=None, _handoff=None, keep_base=False
         if resident is not None:
             resident.bind((path, m["doc"], doc._renderer.size))
         doc._doc_id = m["doc"]
-        proof = prior = None
-        if keep_base and resident is not None and reuse is None and _handoff is None:
-            proof, prior = resident.trial_base(db, doc, token)
+        keep_base = keep_base and reuse is None and _handoff is None
+        prior = resident.trial_base(db, doc, token) if keep_base and resident is not None else None
         if prior is not None:
             doc._history = prior.history.copy()
             doc._version_names, doc._choices = _index(m, doc._history)
             saved = prior.saved
-            doc._trial_base = prior
         else:
             doc._history, doc._version_names, doc._choices, reader = _read_history(
                 db, m, reuse._state if reuse is not None else None, resident, handoff=_handoff
@@ -1457,11 +1479,11 @@ def load(cls, path, *, reuse=None, resident=None, _handoff=None, keep_base=False
         doc._head = m["head"]
         doc._state = doc._history[doc._head].state
         doc._redo = m["redo"]
-        doc._file_versions[path] = saved
         doc._live_generation = m.get("generation", 0)
         if resident is not None:
             if prior is not None:
                 resident._resume(doc)
             else:
-                resident.finish(doc, reader, saved, proof)
+                prior = resident.finish(doc, reader, saved, keep_base)
+        doc._file_versions[path] = _Handoff(token, doc.version, prior) if keep_base else saved
         return doc

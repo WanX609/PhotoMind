@@ -1,4 +1,4 @@
-"""The second proposal may index its base. Reuse must still observe a full transaction."""
+"""A held proposal can prove its base on both reuse and approval."""
 
 import gc
 import os
@@ -85,13 +85,16 @@ def test_proposals_reuse_only_the_committed_snapshot(tmp_path, monkeypatch, comp
     try_mark(ws, path, version, "yellow")
     _, first = try_mark(ws, path, version)
     proposal, second = try_mark(ws, path, version)
-    assert events == ["read", "scan", "read", "scan", "scan"]
+    assert events == ["read", "scan", "scan", "scan", "scan"]
     held = ws._cache._trial
     assert held() is not None
     assert first == second == try_mark(Workspace(tmp_path), path, version)[1]
+    events.clear()
+    accepted = ws._proposal.doc
     ws.apply(path.name, version, {"accept": proposal["trial"]})
+    assert events == ["scan"]
     gc.collect()
-    assert held() is None
+    assert held() is None and accepted.version != version
     doc = Canvas.open(path)
     assert ws.preview(path.name, size=48)[1] == second
     assert doc.undo() == version
@@ -115,6 +118,89 @@ def test_repeated_try_cannot_hide_corruption(tmp_path, kind):
     os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
     with pytest.raises((ValueError, zlib.error)):
         try_mark(ws, path, version)
+
+
+@pytest.mark.parametrize("repeated", [False, True])
+@pytest.mark.parametrize("kind", ["asset", "page", "brush", "revision"])
+def test_adoption_rechecks_the_original_and_keeps_the_trial_on_failure(tmp_path, kind, repeated):
+    path = tmp_path / "trial.photomind"
+    ws, version = Workspace(tmp_path, resident=repeated), painting(path)
+    # A second connection damages an old dependency, leaving the saved
+    # revision, token and even the main database file unchanged.
+    with closing(sqlite3.connect(path)) as writer:
+        assert writer.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        if repeated:
+            try_mark(ws, path, version, "green")
+        proposal, _ = try_mark(ws, path, version)
+        ticket = {"accept": proposal["trial"]}
+        original = path.read_bytes()
+        row = writer.execute("SELECT * FROM current").fetchone()
+        if kind == "revision":
+            key, data = writer.execute("SELECT id,record FROM revisions LIMIT 1").fetchone()
+            writer.execute("UPDATE revisions SET record=x'00' WHERE id=?", (key,))
+        else:
+            key, data = writer.execute(
+                "SELECT digest,data FROM objects WHERE kind=? LIMIT 1", (kind,)
+            ).fetchone()
+            writer.execute("DELETE FROM objects WHERE digest=?", (key,))
+        writer.commit()
+        with pytest.raises(ConflictError):
+            ws.apply(path.name, version, ticket, feedback="preview", label="Not committed")
+        assert writer.execute("SELECT * FROM current").fetchone() == row
+        assert path.read_bytes() == original
+        with writer:
+            if kind == "revision":
+                writer.execute("UPDATE revisions SET record=? WHERE id=?", (data, key))
+            else:
+                writer.execute("INSERT INTO objects VALUES (?,?,?)", (key, kind, data))
+    # Same ticket, same logical base, different SQLite page layout.
+    saved = ws.apply(path.name, version, ticket, label="Approved")
+    doc = Canvas.open(path)
+    assert doc.version == saved["revision"] and doc.history()[-1]["label"] == "Approved"
+    assert doc.undo() == version
+
+
+@needs_image
+def test_adoption_without_snapshot_space_validates_the_history(tmp_path, monkeypatch):
+    path = tmp_path / "trial.photomind"
+    ws, version = arm(path)
+    assert ws._cache._trial() is not None
+    ws._proposal.doc._renderer.budget = 0
+    reads = []
+    read = storage._read_history
+
+    def track(db, *args, **kwargs):
+        reads.append(db.in_transaction)
+        return read(db, *args, **kwargs)
+
+    monkeypatch.setattr(storage, "_read_history", track)
+    result = ws.apply(path.name, version, {"accept": ws._proposal.key})
+    assert reads == [True]
+    assert result["revision"] == Canvas.open(path).version != version
+
+
+def test_original_moved_while_preparing_adoption_feedback(tmp_path, monkeypatch):
+    path = tmp_path / "trial.photomind"
+    other = tmp_path / "moved.photomind"
+    ws = Workspace(tmp_path)
+    version = painting(path)
+    proposal, _ = try_mark(ws, path, version)
+    ticket = {"accept": proposal["trial"]}
+    feedback = Canvas._feedback
+
+    def move_after_feedback(self, *args, **kwargs):
+        result = feedback(self, *args, **kwargs)
+        path.rename(other)
+        return result
+
+    monkeypatch.setattr(Canvas, "_feedback", move_after_feedback)
+    with pytest.raises(ConflictError):
+        ws.apply(path.name, version, ticket, feedback="changes")
+    assert not path.exists() and Canvas.open(other).version == version
+    monkeypatch.setattr(Canvas, "_feedback", feedback)
+    other.rename(path)
+    assert ws.apply(path.name, version, ticket)["revision"] != version
 
 
 @needs_image

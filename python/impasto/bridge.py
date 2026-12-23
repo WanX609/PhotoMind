@@ -857,19 +857,16 @@ class Workspace(WorkspacePaths):
         """Leave disk untouched. An explicit try keeps one proposal in this workspace."""
         path = self.path(project)
         keep = isinstance(actions, dict) and actions.keys() == {"try"}
-        # A one-off preview never pays to index a second proposal.
-        prior = self._proposal
-        repeated = keep and prior is not None and prior.path == path and prior.base == base
-        doc = self._open(path, keep_base=repeated)
+        # Only retained proposals need to prove their base again at approval.
+        retain = keep or file_edit(actions)
+        doc = self._open(path, keep_base=retain)
         doc._live_trial = True
         _require_head(doc, base)
         if keep:
             if batch is not None or not isinstance(actions["try"], list) or not actions["try"]:
                 raise ValueError("try requires a nonempty action list without batch")
             actions = actions["try"]
-        elif file_edit(actions):
-            keep = True
-        elif isinstance(actions, dict):
+        elif not retain and isinstance(actions, dict):
             if (
                 set(actions) != {"choices"}
                 or not isinstance(actions["choices"], dict)
@@ -897,8 +894,8 @@ class Workspace(WorkspacePaths):
         for field in ("interchange", "color_match", "reference_palette"):
             if field in receipt:
                 metadata[field] = dict(receipt[field], preview=True)
-                keep = doc.version != base
-        if keep:
+                retain = doc.version != base
+        if retain:
             # Keep the proposed revision and at most one already encoded view.
             # Never pin its renderer, full-size tiles or an enlarged preview.
             doc.clear_cache()
@@ -951,8 +948,8 @@ class Workspace(WorkspacePaths):
             if label != "Edit":
                 doc._history[revision] = replace(old, label=label)
             try:
-                # Canvas.save also verifies the original SQLite token in the
-                # write transaction, including a concurrent edit followed by undo.
+                # The write transaction rechecks both the token and the
+                # resources behind the trial, after preparing any feedback.
                 result = self._publish_edit(
                     doc, path, base, trial.receipt.copy(), within, feedback, box, trial
                 )
