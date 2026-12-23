@@ -43,8 +43,10 @@ FORMAT = 1
 COMPACT_FORMAT = 2
 LAYER_ATTRS = tuple(f.name for f in fields(Layer) if f.name not in ("mask", "blocks"))
 MAX_BYTES = 540_000_000
-_SMALL_RECORDS = """SELECT kind, digest, CASE WHEN kind IN ('brush', 'page')
-                    AND length(data) <= ? THEN data END FROM objects NOT INDEXED LIMIT ?"""
+_SMALL_RECORDS = """SELECT kind, digest, CASE
+                    WHEN kind IN ('brush', 'page') AND length(data) <= ? THEN data
+                    WHEN kind = 'block' AND length(data) <= ? THEN data
+                    END FROM objects NOT INDEXED LIMIT ?"""
 
 
 def _json(data):
@@ -320,10 +322,13 @@ class _Reader:
         self.prior = resident.objects if resident else {}
         self.remaining = resident.budget if resident else 0
         self.verified = {} if self.remaining else None
+        self.small_blocks = {}
         self.checked = self._scan_prior() if self.remaining and len(self.prior) >= 512 else ()
+        self.borrowed_brushes = None
         if reuse is not None and reuse.size == size and resident is None:
             # A saved trial usually shares most pages with the canvas. Borrow these
             # objects only for this read; the canvas owns them, not the MCP cache.
+            self.borrowed_brushes = set()
             self.prior = {
                 ("page", page.digest): (page.packed_hash, page, 0)
                 for layer in reuse._state.nodes.values()
@@ -346,7 +351,7 @@ class _Reader:
             packed = self.ahead.pop(idx, None)
             if packed is None and len(self.ahead) < PAGE_SIZE:
                 if self.stream is None:
-                    self.stream = self.db.execute(_SMALL_RECORDS, (8192, -1))
+                    self.stream = self.db.execute(_SMALL_RECORDS, (8192, -1, -1))
                 rows = self.stream.fetchmany(PAGE_SIZE)
                 for t, k, data in rows:
                     if data is not None:
@@ -361,7 +366,8 @@ class _Reader:
     def _scan_prior(self):
         """Verify many small records sequentially in this read transaction.
 
-        Keep only references to matching fingerprints. A previous version
+        Keep matching fingerprints and a bounded set of short block records
+        from this transaction (up to 1 MiB of payload). A previous version
         could contain unreachable records, so only promote an entry when
         the current graph requests it. Oversized, absent or changed records
         take the normal indexed path, as do records outside the scan budget.
@@ -370,7 +376,7 @@ class _Reader:
         remaining = self.remaining
         # Bound the walk even if another writer replaced a small project
         # with a much larger one. Do not transfer raster assets to Python.
-        rows = self.db.execute(_SMALL_RECORDS, (65536, 2 * len(self.prior)))
+        rows = self.db.execute(_SMALL_RECORDS, (65536, 256, 2 * len(self.prior)))
         for i, (kind, key, data) in enumerate(rows):
             if self.check and i % PAGE_SIZE == 0:
                 self.check()
@@ -379,6 +385,9 @@ class _Reader:
             remaining -= len(data)
             if remaining < 0:
                 break
+            if kind == "block" and len(self.small_blocks) < 4096:
+                self.small_blocks[key] = data
+                continue
             entry = self.prior.get((kind, key))
             if entry is not None and entry[0] == _packed_hash(key, data):
                 matches.add(entry[0])
@@ -393,6 +402,8 @@ class _Reader:
                 if self.check:
                     self.check()
                 self.cache[cache_key] = self._verified((kind, key), decode)
+            elif kind == "block" and key in self.small_blocks:
+                self.cache[cache_key] = decode(_unpack(self.small_blocks.pop(key), key, kind))
             else:
                 self.cache[cache_key] = decode(_read_blob(self.db, key, kind))
         return self.cache[cache_key]
@@ -486,7 +497,35 @@ class _Reader:
                 if self.variants is None:
                     raise ValueError("invalid brush variant")
                 idx = ("brush", idx[1])
-            self._resource(idx)
+            if self.borrowed_brushes is not None and idx[0] == "brush":
+                self.borrowed_brushes.add(idx[1])
+            else:
+                self._resource(idx)
+
+    def verify_borrowed(self):
+        """Borrowed pages already own their decoded brushes. Verify links in
+        this snapshot before returning, independent of physical record order.
+        Only check reachable keys. Changed pages decode their own brushes.
+        """
+        pending = self.borrowed_brushes
+        if not pending:
+            return
+        pending.difference_update(key for kind, key, *_ in self.cache if kind == "brush")
+        if len(pending) >= 512:
+            rows = self.db.execute(
+                """SELECT digest, CASE WHEN kind='brush' AND length(data)<=8192 THEN data END
+                   FROM objects NOT INDEXED LIMIT ?""",
+                (2 * (len(pending) + len(self.prior)),),
+            )
+            for key, data in rows:
+                if data is not None and key in pending:
+                    _unpack(data, key, "brush")
+                    pending.remove(key)
+                    if not pending:
+                        return
+        # Sparse requests, large tips, missing rows and links outside the scan.
+        for key in pending:
+            _read_blob(self.db, key, "brush")
 
     def asset(self, key, expected):
         if key is None:
@@ -1161,6 +1200,7 @@ def load(cls, path, *, reuse=None, resident=None, **kwargs):
             )
             if request:
                 doc._requests[request] = key
+        reader.verify_borrowed()
         if not clocks.keys() <= doc._history.keys():
             raise ValueError("clock for unknown revision")
         if not orders.keys() <= doc._history.keys():

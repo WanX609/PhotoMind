@@ -277,7 +277,7 @@ def test_warm_scan_verifies_bytes_without_one_query_per_brush(tmp_path, monkeypa
     packed = storage._packed
 
     def read(db, key, kind):
-        if kind in ("brush", "page"):
+        if kind in ("brush", "page", "block"):
             calls.append((kind, key))
         return packed(db, key, kind)
 
@@ -286,6 +286,18 @@ def test_warm_scan_verifies_bytes_without_one_query_per_brush(tmp_path, monkeypa
     assert not calls
     assert all(ws._cache.objects[tag] is entry for tag, entry in stored.items())
     assert first.image().tobytes() == second.image().tobytes()
+
+    # The transient scan buffer must still authenticate each referenced block.
+    with closing(sqlite3.connect(path)) as db, db:
+        block, original = db.execute(
+            "SELECT digest, data FROM objects WHERE kind='block'"
+        ).fetchone()
+        db.execute("UPDATE objects SET data=? WHERE digest=?", (zlib.compress(b"bad"), block))
+    with pytest.raises(ValueError, match="corrupt block"):
+        ws.open(path.name)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE objects SET data=? WHERE digest=?", (original, block))
+    calls.clear()
 
     # A different valid encoding must pass the original digest check once.
     with closing(sqlite3.connect(path)) as db, db:

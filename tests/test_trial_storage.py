@@ -115,6 +115,94 @@ def test_switch_revalidates_new_encodings_only_once(tmp_path, monkeypatch, reope
     assert c._state.nodes[pigment].blocks[0].pages[0] is page
 
 
+@pytest.mark.parametrize("as_file", [False, True])
+def test_adoption_keeps_legacy_gradient_bounds_on_different_paper(tmp_path, as_file):
+    base = tmp_path / "base.photomind"
+    target = tmp_path / "resized.photomind"
+    c = Canvas(24, 16)
+    with c.selection((0, 0, 24, 16)):
+        c.gradient((0, 0), (12, 8), "blue", "red")
+    c.save(base)
+    branch = Canvas.open(base)
+    before, layer = branch.version, branch.active
+    branch.resize(16, 24)
+    # A legacy file can reuse an unframed mask across equal-area revisions.
+    branch._state.nodes[layer].blocks = branch._history[before].state.nodes[layer].blocks.copy()
+    branch.save(target)
+    expected = Canvas.open(target)
+    current = Canvas.open(base)
+    current.accept(target if as_file else expected)
+    box = (3, 20, 7, 23)
+    assert expected.read(box).any()
+    np.testing.assert_array_equal(current.read(box), expected.read(box))
+    assert current.undo() == before
+    assert current.read((20, 3, 23, 7)).any()
+    current.redo()
+    np.testing.assert_array_equal(current.read(box), expected.read(box))
+
+
+@pytest.mark.parametrize("pages", [4, 5])
+def test_borrowed_brush_graph_verified_once_in_repacked_file(tmp_path, monkeypatch, pages):
+    src, dst = (tmp_path / name for name in ("before.photomind", "trial.photomind"))
+    c = Canvas(48, 36)
+    count = pages * storage.PAGE_SIZE + 28
+    with c.edit():
+        for i in range(count):
+            c.stroke(
+                [(8, 9), (34, 21)], "red", 4, brush="oil", opacity=(i + 1) / (count + 2), seed=i
+            )
+    c.save(src)
+    branch = Canvas.open(src)
+    mark = branch.stroke(
+        [(0, 7), (23, 18)], "red", 4, brush="oil", opacity=1 / (count + 2), seed=6543
+    )
+    branch.save(dst)
+    with closing(sqlite3.connect(dst)) as db, db:
+        db.execute("CREATE TEMP TABLE sorted AS SELECT * FROM objects ORDER BY digest")
+        db.execute("DELETE FROM objects")
+        db.execute("INSERT INTO objects SELECT * FROM sorted")
+        # Unreachable rows left by an external writer must not affect this graph.
+        db.execute("INSERT INTO objects VALUES ('unused','brush',x'ff')")
+        keys = [
+            row[0]
+            for row in db.execute(
+                "SELECT digest FROM objects WHERE kind='brush' AND digest != 'unused'"
+            )
+        ]
+    assert len(keys) == count
+    decoded, looked_up = [], []
+    read, packed = storage._BrushReader.__call__, storage._packed
+
+    def trace(self, data):
+        decoded.append(data)
+        return read(self, data)
+
+    def lookup(db, key, kind):
+        if kind == "brush":
+            looked_up.append(key)
+        return packed(db, key, kind)
+
+    monkeypatch.setattr(storage._BrushReader, "__call__", trace)
+    monkeypatch.setattr(storage, "_packed", lookup)
+    trial = load(Canvas, dst, reuse=c)
+    assert trial.inspect(mark)["brush"].pack() == branch.inspect(mark)["brush"].pack()
+    np.testing.assert_array_equal(trial.read(linear=True), branch.read(linear=True))
+    # The changed page includes at most one page of previously used brushes.
+    assert 1 <= len(decoded) <= storage.PAGE_SIZE
+    if pages == 5:
+        assert len(looked_up) <= storage.PAGE_SIZE
+    borrowed = c._state.nodes[c.active].blocks[0].pages[0].resources
+    key = next(k for kind, k in borrowed if kind == "brush" and (pages == 4 or k not in looked_up))
+    with closing(sqlite3.connect(dst)) as db, db:
+        db.execute("UPDATE objects SET data=? WHERE digest=?", (zlib.compress(b"wrong"), key))
+    with pytest.raises(ValueError, match="corrupt brush"):
+        load(Canvas, dst, reuse=c)
+    with closing(sqlite3.connect(dst)) as db, db:
+        db.execute("DELETE FROM objects WHERE digest=?", (key,))
+    with pytest.raises(ValueError, match="missing brush"):
+        load(Canvas, dst, reuse=c)
+
+
 def test_shared_brush_run_resets_at_shapes_and_other_brushes(tmp_path):
     c = Canvas(128, 90)
     with c.edit("ink and oil"):

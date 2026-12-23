@@ -461,6 +461,10 @@ class State:
         Operation IDs survive edits, so only identical persisted page contents can
         establish sharing. Preserve all incoming block metadata and layer order.
         """
+        # Unframed legacy masks inherit their paper. A resize can change their
+        # decoded bounds even when the serialized page and pixel count match.
+        if self.size != original.size:
+            return
         for key, layer in self.nodes.items():
             if key not in original.nodes or not layer.blocks:
                 continue
