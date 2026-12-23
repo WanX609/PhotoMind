@@ -77,6 +77,63 @@ def test_project_brush_usage_is_local_and_tracks_current_revision(tmp_path, caps
     assert reference("brushes")["brushes"][0] == "round"
 
 
+def test_usage_groups_alternating_recipes_across_hidden_layers_and_pages(tmp_path, monkeypatch):
+    from impasto import brush
+    from impasto.render import items
+
+    doc = Canvas(160, 90)
+    base = doc.active
+    first = {}
+    with doc.edit():
+        for i in range(300):
+            name = ("ink", "pencil")[i % 2]
+            mid = doc.stroke(**GESTURE, brush=name)
+            first.setdefault(name, mid)
+    doc.layer("Behind", parent=doc.group("Folder"))
+    for name in ("pencil", "ink", "wash", "fan", "flat", "oil", "soft"):
+        mid = doc.stroke(**GESTURE, brush=name, opacity=0.35)
+        first.setdefault(name, mid)
+    doc.configure(visible=False)
+    path = tmp_path / "tied.photomind"
+    doc.save(path)
+    loaded = Canvas.open(path)
+    result = doc.brush_usage()
+    assert [(r["preset"], r["id"], r["count"]) for r in result] == [
+        (name, first[name], 151 if name in ("ink", "pencil") else 1)
+        for name in ("ink", "pencil", "wash", "fan", "flat", "oil")
+    ]
+
+    # Check decoder sharing separately from reuse in the scan.
+    recipes = {id(mark.recipe) for mark in items(loaded._state.nodes[base].blocks)}
+    assert len(recipes) == 2
+    key = brush.brush_key
+    calls = []
+
+    def counted(recipe):
+        if id(recipe) in recipes:
+            calls.append(recipe)
+        return key(recipe)
+
+    monkeypatch.setattr(brush, "brush_key", counted)
+    assert loaded.brush_usage() == result
+    # Allow one key each for counting, preset lookup and the final six rows.
+    assert len(calls) <= 3 * len(recipes)
+
+
+def test_usage_retains_the_first_sample_across_many_distinct_recipes(tmp_path):
+    doc = Canvas(160, 90)
+    sample = doc.stroke(**GESTURE, brush="ink")
+    with doc.edit():
+        for i in range(300):
+            doc.stroke(**GESTURE, brush="ink", grain=(i + 0.5) / 300)
+    doc.stroke(**GESTURE, brush="ink", opacity=0.7)
+    path = tmp_path / "varied.photomind"
+    doc.save(path)
+    expected = doc.brush_usage()
+    assert expected[0] == {"preset": "ink", "id": sample, "shape": "round", "count": 2}
+    assert Canvas.open(path).brush_usage() == expected
+
+
 def test_only_six_settings_and_no_scan_on_plain_info(tmp_path, monkeypatch):
     doc = Canvas(160, 90)
     for name in ("fan", "ink", "flat", "pencil", "oil", "wash", "dry", "soft"):

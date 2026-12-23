@@ -15,7 +15,7 @@ from .document import ConflictError, mask_bytes
 from .drawing import Drawing, _box, _brush, _coordinates
 from .files import is_project, publish
 from .focus import Focus
-from .model import Block, Page, point
+from .model import PAGE_SIZE, Block, Page, point
 from .overpaint import coverage, plan
 from .paint_tools import brush_sheet, parallel_path
 from .render import pixels
@@ -444,33 +444,46 @@ class Canvas(Drawing):
     def brush_usage(self):
         """Top six stroke settings in this revision, with one sample ID per setting.
         Includes hidden layers. Ignore opacity; count custom settings without guessing a preset."""
-        from collections import Counter
+        from heapq import nlargest
+        from operator import itemgetter
 
         from .brush import brush_key, preset_lookup
 
         self._idle()
-        counts, samples = Counter(), {}
+        groups = {}
+        # This revision owns every recipe for the duration of the scan. Resolve
+        # repeated objects cheaply, but group by settings even across cache misses.
+        recent = {}
+        previous = object()
         for layer in self.layers():
             if layer["group"] or not layer["count"]:
                 continue
             for block in self._node(layer["id"]).blocks:
                 for mark in block:
-                    if mark.kind == "stroke":
-                        key = brush_key(mark.recipe)
-                        counts[key] += 1
-                        samples.setdefault(key, mark)
-        top = counts.most_common(6)
+                    if mark.kind != "stroke":
+                        continue
+                    recipe = mark.recipe
+                    if recipe is not previous:
+                        previous = recipe
+                        row = recent.get(id(recipe))
+                        if row is None:
+                            if len(recent) >= PAGE_SIZE:
+                                recent.clear()
+                            row = groups.setdefault(brush_key(recipe), [mark, 0])
+                            recent[id(recipe)] = row
+                    row[1] += 1
+        top = nlargest(6, groups.values(), key=itemgetter(1))
         if not top:
             return []
-        names = preset_lookup(include_tips=any(samples[k].brush.tip for k, _ in top))
+        names = preset_lookup(include_tips=any(mark.recipe.tip for mark, _ in top))
         return [
             {
-                "preset": names.get(k),
+                "preset": names.get(brush_key(mark.recipe)),
                 "count": n,
-                "id": samples[k].id,
-                "shape": samples[k].brush.shape,
+                "id": mark.id,
+                "shape": mark.recipe.shape,
             }
-            for k, n in top
+            for mark, n in top
         ]
 
     def find(
