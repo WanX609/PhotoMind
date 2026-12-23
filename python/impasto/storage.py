@@ -1045,7 +1045,7 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None, sha
     return generation, saved
 
 
-def save(doc, path: Path, *, copy_format=None, page_keys=None):
+def save(doc, path: Path, *, copy_format=None, page_keys=None, share_from=None):
     from .files import RENDER_FORMATS
 
     # Avoid putting SQLite under an export extension. Keep old, misnamed documents editable.
@@ -1082,7 +1082,7 @@ def save(doc, path: Path, *, copy_format=None, page_keys=None):
                 copy_format=copy_format,
                 page_keys={} if copy_format is not None else page_keys,
                 shared=(
-                    doc._file_versions.get(doc._live_path)
+                    doc._file_versions.get(share_from)
                     if copy_format is None and path not in doc._file_versions
                     else None
                 ),

@@ -825,7 +825,7 @@ class Document:
         try:
             with permission.lock if permission else nullcontext():
                 self._writable()
-                self._live_path = save(self, Path(path))
+                self._live_path = save(self, Path(path), share_from=self._live_path)
                 self._live_saved = self.version
                 if live._ENABLED:
                     self._live_saved_at = int(datetime.now(timezone.utc).timestamp() * 1000)
