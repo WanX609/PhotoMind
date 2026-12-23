@@ -1,0 +1,2781 @@
+{
+  "date": "2026-12-23",
+  "before": "f1e6c03d1c4f5f08c6b57b8a5d5f32e86e37c560",
+  "after": "0514ed7b3306f07ece5d5ce8a17937f2bb9b333b",
+  "machine": "Windows x64, i9-14900HX",
+  "sdk_cache_mib": 512,
+  "rounds": 3,
+  "order": [
+    "before first",
+    "after first",
+    "before first"
+  ],
+  "units": "Times in ms. Fields ending in _uss and _private in bytes, reported after the call. series arrays follow six different trials on the accepted revision. The portable test reports peak private memory in MiB at 20 ms intervals.",
+  "projects": [
+    {
+      "name": "春日湖畔",
+      "sha256": "68d0e637216581cbb9006d7f650ce6ec902c98d2bdb2b83b347663d2368b4027",
+      "bytes": 34275328,
+      "marks": 80305,
+      "revisions": 20,
+      "selected": 4,
+      "hashes": {
+        "sdk": {
+          "first": "68b1bb49078a30ba0c33f704ab43724bfbd66735255123b33ab7f55588a45fb7",
+          "selection": "23f94728e06dcbcd76a98b07d1ed30ea2876893e0350f2d09dadf8a7f590a08a",
+          "crop": "c907819b887d94c06fe61e06de83757e04ff8e0d815b91a480dbe746c3c00b78",
+          "overview": "42511888d0414ddb7a9c5a0afb8e5ac315d5808e874ae34a029e76c1160ca88b",
+          "undo": "68b1bb49078a30ba0c33f704ab43724bfbd66735255123b33ab7f55588a45fb7",
+          "redo_full": "e5d7445390696f0e5c06c32c2a437300ebd315574aef2c7daf388208258e74fc",
+          "edited_linear": "4db9ec187c1c47e2679b2d3b900593fd50fea156dd3143ff1641482a97f46689",
+          "original_linear": "284d8551785389a5c9044e7aed5388dde9298e4831c1c5441dace53c9a785ce8"
+        },
+        "accepted384": "e433acad90af8cf50d898bb7405969633d86bfd21e6581301815b7387d460fa2",
+        "trials": [
+          "4b5342e45564f059b59edfa8fbc0e3c63626e382803a252255bd8055368ffed4",
+          "e5c03ef663b2e1e7c59350864cb070c0b91092bbb8194bda87e45bc80b4e0898",
+          "15daa3f7d0440b35c0617b69c78c1875fb6e7979173700bfef444d041a6b72bd",
+          "2b071519b1e189cc5ef0f4c5f885613b2033bb05a999892b3b0287d52229f949",
+          "7f14d407369286b54d09c9e4bd9ffd6a48838358388ab6837bce260bd9035c4e",
+          "15b6942ce90b554ad60b780d69dca04380fd60c50b4dccf874ed715d0a7b956b"
+        ],
+        "native": "6f6763cfa49cd4db495e48f58244f50065f67e0ece8f0eab81a0eb8a37bb8c65",
+        "extended": "bff3a860c372c1bc8a9680faba50efc4ba6897354f9207239714f21d4ea456e4",
+        "portable_rgba": "529a6f45ca69803d669b949fce2a55687a50850612ab3ae49464111bf39175fc"
+      },
+      "runs": [
+        {
+          "before": {
+            "open": 2020.82,
+            "first": 5811.21,
+            "open_first": 7832.03,
+            "edit": 20.14,
+            "crop": 19.68,
+            "overview": 15.64,
+            "undo": 32.45,
+            "redo": 35.02,
+            "sdk_open_uss": 111759360,
+            "sdk_first_uss": 590782464,
+            "sdk_edit_uss": 593129472,
+            "sdk_first_private": 593989632,
+            "mcp_init": 1219.85,
+            "info": 228.47,
+            "unchanged": 11.77,
+            "preview": 10364.05,
+            "repeat": 825.26,
+            "trial": 967.06,
+            "accept": 205.59,
+            "saved": 993.78,
+            "handoff": 2166.43,
+            "preview_uss": 246312960,
+            "trial_uss": 256499712,
+            "accept_uss": 258564096,
+            "saved_uss": 255406080,
+            "preview_private": 253239296,
+            "trial_private": 262057984,
+            "saved_private": 260808704,
+            "reread_uss": 234893312,
+            "reread_private": 261218304,
+            "series": [
+              682.46,
+              781.34,
+              809.51,
+              785.56,
+              531.43,
+              695.52
+            ],
+            "series_uss": [
+              258015232,
+              185126912,
+              236593152,
+              236404736,
+              236830720,
+              236998656
+            ],
+            "series_private": [
+              263356416,
+              263131136,
+              263520256,
+              263028736,
+              263356416,
+              263802880
+            ]
+          },
+          "after": {
+            "open": 1971.07,
+            "first": 3708.23,
+            "open_first": 5679.3,
+            "edit": 13.47,
+            "crop": 17.43,
+            "overview": 18.31,
+            "undo": 36.21,
+            "redo": 40.42,
+            "sdk_open_uss": 85397504,
+            "sdk_first_uss": 569094144,
+            "sdk_edit_uss": 571076608,
+            "sdk_first_private": 572506112,
+            "mcp_init": 1135.37,
+            "info": 239.56,
+            "unchanged": 6.04,
+            "preview": 5318.18,
+            "repeat": 393.15,
+            "trial": 443.17,
+            "accept": 149.39,
+            "saved": 854.65,
+            "handoff": 1447.21,
+            "preview_uss": 204382208,
+            "trial_uss": 211107840,
+            "accept_uss": 214548480,
+            "saved_uss": 209588224,
+            "preview_private": 213590016,
+            "trial_private": 219709440,
+            "saved_private": 218034176,
+            "reread_uss": 210825216,
+            "reread_private": 219402240,
+            "series": [
+              566.43,
+              468.93,
+              513.77,
+              589.51,
+              761.64,
+              641.04
+            ],
+            "series_uss": [
+              211738624,
+              212148224,
+              211750912,
+              211824640,
+              211775488,
+              212582400
+            ],
+            "series_private": [
+              220250112,
+              220536832,
+              219795456,
+              219922432,
+              220262400,
+              221511680
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 2035.17,
+            "first": 5549.4,
+            "open_first": 7584.57,
+            "edit": 6.87,
+            "crop": 16.79,
+            "overview": 12.54,
+            "undo": 28.67,
+            "redo": 23.84,
+            "sdk_open_uss": 110968832,
+            "sdk_first_uss": 590708736,
+            "sdk_edit_uss": 592396288,
+            "sdk_first_private": 593858560,
+            "mcp_init": 823.84,
+            "info": 201.36,
+            "unchanged": 8.05,
+            "preview": 7901.39,
+            "repeat": 374.52,
+            "trial": 431.15,
+            "accept": 126.46,
+            "saved": 527.08,
+            "handoff": 1084.69,
+            "preview_uss": 241123328,
+            "trial_uss": 256249856,
+            "accept_uss": 257654784,
+            "saved_uss": 254550016,
+            "preview_private": 247173120,
+            "trial_private": 261840896,
+            "saved_private": 259743744,
+            "reread_uss": 255905792,
+            "reread_private": 260501504,
+            "series": [
+              477.66,
+              350.76,
+              430.15,
+              427.89,
+              350.27,
+              433.61
+            ],
+            "series_uss": [
+              256937984,
+              257695744,
+              257822720,
+              257802240,
+              258027520,
+              258617344
+            ],
+            "series_private": [
+              262479872,
+              262819840,
+              262868992,
+              262828032,
+              263032832,
+              263938048
+            ]
+          },
+          "after": {
+            "open": 1676.78,
+            "first": 3586.52,
+            "open_first": 5263.3,
+            "edit": 12.21,
+            "crop": 16.61,
+            "overview": 17.94,
+            "undo": 31.72,
+            "redo": 31.38,
+            "sdk_open_uss": 85696512,
+            "sdk_first_uss": 566206464,
+            "sdk_edit_uss": 568324096,
+            "sdk_first_private": 569368576,
+            "mcp_init": 1036.9,
+            "info": 253.15,
+            "unchanged": 7.61,
+            "preview": 5253.14,
+            "repeat": 377.12,
+            "trial": 312.5,
+            "accept": 124.99,
+            "saved": 480.04,
+            "handoff": 917.53,
+            "preview_uss": 208265216,
+            "trial_uss": 213118976,
+            "accept_uss": 205848576,
+            "saved_uss": 211705856,
+            "preview_private": 213815296,
+            "trial_private": 218546176,
+            "saved_private": 217018368,
+            "reread_uss": 213549056,
+            "reread_private": 218787840,
+            "series": [
+              303.14,
+              337.94,
+              369.38,
+              345.09,
+              396.36,
+              296.07
+            ],
+            "series_uss": [
+              213889024,
+              213757952,
+              214540288,
+              213987328,
+              214269952,
+              214605824
+            ],
+            "series_private": [
+              219295744,
+              218710016,
+              220364800,
+              218914816,
+              219316224,
+              220160000
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 1967.05,
+            "first": 5246.13,
+            "open_first": 7213.18,
+            "edit": 8.21,
+            "crop": 16.47,
+            "overview": 13.26,
+            "undo": 29.56,
+            "redo": 27.28,
+            "sdk_open_uss": 111357952,
+            "sdk_first_uss": 589115392,
+            "sdk_edit_uss": 590696448,
+            "sdk_first_private": 592723968,
+            "mcp_init": 969.0,
+            "info": 210.91,
+            "unchanged": 6.64,
+            "preview": 7999.6,
+            "repeat": 361.87,
+            "trial": 427.14,
+            "accept": 110.88,
+            "saved": 391.9,
+            "handoff": 929.92,
+            "preview_uss": 238997504,
+            "trial_uss": 253571072,
+            "accept_uss": 255213568,
+            "saved_uss": 252669952,
+            "preview_private": 244994048,
+            "trial_private": 258686976,
+            "saved_private": 257499136,
+            "reread_uss": 253378560,
+            "reread_private": 257757184,
+            "series": [
+              411.05,
+              323.94,
+              439.11,
+              440.51,
+              345.86,
+              468.51
+            ],
+            "series_uss": [
+              255385600,
+              248176640,
+              255201280,
+              255565824,
+              256397312,
+              256163840
+            ],
+            "series_private": [
+              260452352,
+              252678144,
+              259952640,
+              260231168,
+              260956160,
+              261181440
+            ]
+          },
+          "after": {
+            "open": 1275.37,
+            "first": 2951.01,
+            "open_first": 4226.38,
+            "edit": 7.24,
+            "crop": 14.22,
+            "overview": 12.98,
+            "undo": 25.84,
+            "redo": 24.01,
+            "sdk_open_uss": 85364736,
+            "sdk_first_uss": 566874112,
+            "sdk_edit_uss": 568999936,
+            "sdk_first_private": 570339328,
+            "mcp_init": 779.98,
+            "info": 205.36,
+            "unchanged": 5.46,
+            "preview": 4518.88,
+            "repeat": 338.46,
+            "trial": 359.23,
+            "accept": 103.67,
+            "saved": 333.83,
+            "handoff": 796.73,
+            "preview_uss": 203984896,
+            "trial_uss": 210898944,
+            "accept_uss": 204595200,
+            "saved_uss": 208822272,
+            "preview_private": 209608704,
+            "trial_private": 216440832,
+            "saved_private": 214265856,
+            "reread_uss": 209903616,
+            "reread_private": 215916544,
+            "series": [
+              279.04,
+              340.38,
+              325.83,
+              305.48,
+              314.12,
+              283.03
+            ],
+            "series_uss": [
+              204230656,
+              205119488,
+              205172736,
+              205799424,
+              205426688,
+              205930496
+            ],
+            "series_private": [
+              209801216,
+              210407424,
+              210702336,
+              211447808,
+              210919424,
+              211877888
+            ]
+          }
+        }
+      ],
+      "reopened": [
+        {
+          "strict": [
+            1681.82,
+            3465.25
+          ],
+          "compact": [
+            838.0,
+            4011.96
+          ]
+        },
+        {
+          "strict": [
+            1325.44,
+            3222.24
+          ],
+          "compact": [
+            755.88,
+            3078.48
+          ]
+        },
+        {
+          "strict": [
+            1238.3,
+            3134.83
+          ],
+          "compact": [
+            564.59,
+            2861.47
+          ]
+        }
+      ],
+      "portable": {
+        "before": [
+          {
+            "render_and_hash": 5559.4,
+            "open": 3209.7,
+            "elapsed": 21563,
+            "peak_mib": 618.2,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 6884.4,
+            "open": 3624.0,
+            "elapsed": 22094,
+            "peak_mib": 617.2,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 6037.0,
+            "open": 2960.7,
+            "elapsed": 19859,
+            "peak_mib": 618.0,
+            "edited_operations": 8
+          }
+        ],
+        "after": [
+          {
+            "render_and_hash": 3323.7,
+            "open": 2047.9,
+            "elapsed": 14578,
+            "peak_mib": 585.7,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 3135.0,
+            "open": 1897.1,
+            "elapsed": 11406,
+            "peak_mib": 584.8,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 3103.3,
+            "open": 1372.7,
+            "elapsed": 10282,
+            "peak_mib": 599.1,
+            "edited_operations": 8
+          }
+        ]
+      },
+      "size": [
+        2400,
+        1600
+      ]
+    },
+    {
+      "name": "苔痕之间",
+      "sha256": "5b1769107f260dca5cd593eaaed1d95ee52e58718875891ef2ab0728e8ad1d87",
+      "bytes": 45973504,
+      "marks": 48126,
+      "revisions": 9,
+      "selected": 4,
+      "hashes": {
+        "sdk": {
+          "first": "c599e7ddc99bb2d6c6575426318d35748ad1e93cc22418c53176e0cef60cbc42",
+          "selection": "5234c5e88b3cf2d6d2bdf9ddf7ef189e8cabd103d5dc756d53e71848873abada",
+          "crop": "498b7d55e548bf0ad0510cda75f3478b5251cdd1cbf97fc2aad5e5bcf2037a3b",
+          "overview": "214b774048045ae2519ba38808f0d7d409ae65a49cf62f00696fe9144643b1f1",
+          "undo": "c599e7ddc99bb2d6c6575426318d35748ad1e93cc22418c53176e0cef60cbc42",
+          "redo_full": "62e24422258e89a35268b6e62efac6f648719304d41213279bddf6d393a7fa6f",
+          "edited_linear": "7d50129f7da07c98ac38b185d271415bcdcbddddaca09cc04b6e35f5ec2eeaa6",
+          "original_linear": "68203ffff740c3c7d2bb05d5a9990ad34a8c43330932e39b69e7203e9fe80475"
+        },
+        "accepted384": "3c47fb4a1bcb01580abbf9471d3a61c53d2a322f7c7d20ca420473bff30bee28",
+        "trials": [
+          "baede1eb16d0c37a5998f470dc3bd39e46bad09b0a6a47b216a1c5a27805e851",
+          "3de658ae13ca73320196922daaf43f9d97ce64a280e9e0fe56c9677b15a8f2e8",
+          "8e487167293f12167e05c7ed288fa088788ebec9015ef80fa6f7591b9ca7d967",
+          "b7801b6048aadaff0620ba4671ff5837457e24c1ceb6e8613eb099ab49f15d21",
+          "39090a4dcdfa7be755285d6192213f92ce2bf619b20011697121972786b08103",
+          "15e1abcc303634366438b808a101bc2fdfc68349505afd8e6ee26998c946e89a"
+        ],
+        "native": "1608fac313074d2a736fbd7c4a95b6c835ed605783d51b178b7893fa14e3757a",
+        "extended": "d685d18a2897a91c97dda9f2737f35b3adc975bcff729a8a0e0307a53bd75779",
+        "portable_rgba": "3e8e9cd2620f7dceb4d7f467e40ddb0f32a273cd807c74d39b7f222a95fc962d"
+      },
+      "runs": [
+        {
+          "before": {
+            "open": 1876.68,
+            "first": 4685.82,
+            "open_first": 6562.5,
+            "edit": 10.53,
+            "crop": 16.91,
+            "overview": 13.52,
+            "undo": 27.29,
+            "redo": 24.94,
+            "sdk_open_uss": 77402112,
+            "sdk_first_uss": 418291712,
+            "sdk_edit_uss": 432496640,
+            "sdk_first_private": 532279296,
+            "mcp_init": 811.73,
+            "info": 117.78,
+            "unchanged": 6.13,
+            "preview": 6250.6,
+            "repeat": 242.7,
+            "trial": 383.17,
+            "accept": 123.93,
+            "saved": 325.25,
+            "handoff": 832.35,
+            "preview_uss": 190373888,
+            "trial_uss": 194486272,
+            "accept_uss": 197500928,
+            "saved_uss": 193875968,
+            "preview_private": 195813376,
+            "trial_private": 199680000,
+            "saved_private": 199020544,
+            "reread_uss": 194080768,
+            "reread_private": 199036928,
+            "series": [
+              199.89,
+              378.54,
+              273.69,
+              380.22,
+              447.32,
+              249.95
+            ],
+            "series_uss": [
+              193572864,
+              193896448,
+              193761280,
+              193970176,
+              193671168,
+              194043904
+            ],
+            "series_private": [
+              198791168,
+              198914048,
+              198758400,
+              199016448,
+              198664192,
+              199254016
+            ]
+          },
+          "after": {
+            "open": 1316.68,
+            "first": 3828.34,
+            "open_first": 5145.02,
+            "edit": 11.66,
+            "crop": 15.09,
+            "overview": 16.19,
+            "undo": 30.46,
+            "redo": 32.12,
+            "sdk_open_uss": 65581056,
+            "sdk_first_uss": 510275584,
+            "sdk_edit_uss": 511324160,
+            "sdk_first_private": 518234112,
+            "mcp_init": 709.65,
+            "info": 161.03,
+            "unchanged": 4.9,
+            "preview": 5847.82,
+            "repeat": 204.42,
+            "trial": 258.99,
+            "accept": 104.97,
+            "saved": 191.56,
+            "handoff": 555.52,
+            "preview_uss": 171589632,
+            "trial_uss": 173916160,
+            "accept_uss": 177713152,
+            "saved_uss": 174166016,
+            "preview_private": 176234496,
+            "trial_private": 179142656,
+            "saved_private": 179224576,
+            "reread_uss": 173371392,
+            "reread_private": 178569216,
+            "series": [
+              238.26,
+              269.0,
+              228.64,
+              272.97,
+              233.52,
+              202.0
+            ],
+            "series_uss": [
+              174252032,
+              174596096,
+              174080000,
+              174612480,
+              174325760,
+              175108096
+            ],
+            "series_private": [
+              179290112,
+              179367936,
+              178819072,
+              179376128,
+              179056640,
+              180137984
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 2106.13,
+            "first": 4254.86,
+            "open_first": 6360.99,
+            "edit": 5.18,
+            "crop": 16.55,
+            "overview": 13.14,
+            "undo": 26.8,
+            "redo": 24.6,
+            "sdk_open_uss": 77291520,
+            "sdk_first_uss": 528539648,
+            "sdk_edit_uss": 531439616,
+            "sdk_first_private": 531111936,
+            "mcp_init": 809.22,
+            "info": 117.71,
+            "unchanged": 7.11,
+            "preview": 6096.56,
+            "repeat": 777.31,
+            "trial": 589.39,
+            "accept": 200.33,
+            "saved": 638.02,
+            "handoff": 1427.74,
+            "preview_uss": 190242816,
+            "trial_uss": 194109440,
+            "accept_uss": 197955584,
+            "saved_uss": 193671168,
+            "preview_private": 196759552,
+            "trial_private": 199225344,
+            "saved_private": 198668288,
+            "reread_uss": 194215936,
+            "reread_private": 199213056,
+            "series": [
+              440.8,
+              557.54,
+              335.62,
+              295.74,
+              382.07,
+              230.35
+            ],
+            "series_uss": [
+              193949696,
+              193662976,
+              193961984,
+              193687552,
+              193626112,
+              194273280
+            ],
+            "series_private": [
+              199159808,
+              198664192,
+              198938624,
+              198635520,
+              198606848,
+              199417856
+            ]
+          },
+          "after": {
+            "open": 1258.15,
+            "first": 4006.57,
+            "open_first": 5264.72,
+            "edit": 4.84,
+            "crop": 12.77,
+            "overview": 13.23,
+            "undo": 24.33,
+            "redo": 21.77,
+            "sdk_open_uss": 65359872,
+            "sdk_first_uss": 506638336,
+            "sdk_edit_uss": 511897600,
+            "sdk_first_private": 518508544,
+            "mcp_init": 754.69,
+            "info": 120.85,
+            "unchanged": 4.66,
+            "preview": 5621.28,
+            "repeat": 269.09,
+            "trial": 231.38,
+            "accept": 78.46,
+            "saved": 171.37,
+            "handoff": 481.21,
+            "preview_uss": 172085248,
+            "trial_uss": 174571520,
+            "accept_uss": 177872896,
+            "saved_uss": 174047232,
+            "preview_private": 178069504,
+            "trial_private": 179834880,
+            "saved_private": 179277824,
+            "reread_uss": 173690880,
+            "reread_private": 178917376,
+            "series": [
+              208.62,
+              212.55,
+              213.63,
+              231.79,
+              210.72,
+              222.86
+            ],
+            "series_uss": [
+              174731264,
+              173744128,
+              174534656,
+              174243840,
+              174239744,
+              174362624
+            ],
+            "series_private": [
+              179982336,
+              178733056,
+              180006912,
+              179691520,
+              179355648,
+              179986432
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 1872.06,
+            "first": 3846.2,
+            "open_first": 5718.26,
+            "edit": 11.55,
+            "crop": 11.74,
+            "overview": 15.7,
+            "undo": 26.22,
+            "redo": 30.8,
+            "sdk_open_uss": 77418496,
+            "sdk_first_uss": 498647040,
+            "sdk_edit_uss": 507912192,
+            "sdk_first_private": 531398656,
+            "mcp_init": 958.44,
+            "info": 117.89,
+            "unchanged": 6.27,
+            "preview": 6052.13,
+            "repeat": 243.53,
+            "trial": 189.82,
+            "accept": 75.36,
+            "saved": 244.25,
+            "handoff": 509.43,
+            "preview_uss": 191434752,
+            "trial_uss": 193929216,
+            "accept_uss": 197971968,
+            "saved_uss": 193740800,
+            "preview_private": 198176768,
+            "trial_private": 199073792,
+            "saved_private": 198770688,
+            "reread_uss": 183427072,
+            "reread_private": 198938624,
+            "series": [
+              186.02,
+              244.19,
+              190.45,
+              245.6,
+              280.93,
+              185.7
+            ],
+            "series_uss": [
+              193433600,
+              193634304,
+              193912832,
+              193445888,
+              182059008,
+              183435264
+            ],
+            "series_private": [
+              198668288,
+              198639616,
+              198926336,
+              198201344,
+              198692864,
+              199520256
+            ]
+          },
+          "after": {
+            "open": 1230.44,
+            "first": 3312.92,
+            "open_first": 4543.36,
+            "edit": 3.17,
+            "crop": 6.82,
+            "overview": 13.18,
+            "undo": 19.2,
+            "redo": 16.53,
+            "sdk_open_uss": 65765376,
+            "sdk_first_uss": 510541824,
+            "sdk_edit_uss": 511651840,
+            "sdk_first_private": 518860800,
+            "mcp_init": 685.4,
+            "info": 113.9,
+            "unchanged": 5.2,
+            "preview": 4615.4,
+            "repeat": 163.93,
+            "trial": 169.24,
+            "accept": 60.91,
+            "saved": 161.85,
+            "handoff": 392.0,
+            "preview_uss": 170934272,
+            "trial_uss": 173973504,
+            "accept_uss": 177197056,
+            "saved_uss": 173789184,
+            "preview_private": 175611904,
+            "trial_private": 179146752,
+            "saved_private": 178868224,
+            "reread_uss": 173080576,
+            "reread_private": 178327552,
+            "series": [
+              164.53,
+              160.77,
+              159.08,
+              163.05,
+              162.02,
+              169.31
+            ],
+            "series_uss": [
+              173821952,
+              174088192,
+              174071808,
+              174379008,
+              174264320,
+              174678016
+            ],
+            "series_private": [
+              178814976,
+              178929664,
+              178876416,
+              179191808,
+              179073024,
+              179929088
+            ]
+          }
+        }
+      ],
+      "reopened": [
+        {
+          "strict": [
+            1115.15,
+            3160.34
+          ],
+          "compact": [
+            316.65,
+            2920.31
+          ]
+        },
+        {
+          "strict": [
+            1090.89,
+            3331.64
+          ],
+          "compact": [
+            315.22,
+            3197.82
+          ]
+        },
+        {
+          "strict": [
+            1085.47,
+            3153.3
+          ],
+          "compact": [
+            316.82,
+            3190.25
+          ]
+        }
+      ],
+      "portable": {
+        "before": [
+          {
+            "render_and_hash": 4560.6,
+            "open": 2375.1,
+            "elapsed": 14938,
+            "peak_mib": 550.0,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 5234.9,
+            "open": 2038.0,
+            "elapsed": 16391,
+            "peak_mib": 538.9,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 5412.1,
+            "open": 1795.1,
+            "elapsed": 16047,
+            "peak_mib": 552.5,
+            "edited_operations": 8
+          }
+        ],
+        "after": [
+          {
+            "render_and_hash": 3984.9,
+            "open": 1826.7,
+            "elapsed": 13000,
+            "peak_mib": 546.9,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 3747.3,
+            "open": 1746.8,
+            "elapsed": 12469,
+            "peak_mib": 530.7,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 3695.0,
+            "open": 1227.7,
+            "elapsed": 11313,
+            "peak_mib": 545.0,
+            "edited_operations": 8
+          }
+        ]
+      },
+      "size": [
+        2400,
+        1600
+      ]
+    },
+    {
+      "name": "雾里的晚祷",
+      "sha256": "a9416fa3c3ed2f202e9d38452d670a397488ee60af7818a8182432aebee15b5d",
+      "bytes": 25292800,
+      "marks": 47577,
+      "revisions": 27,
+      "selected": 4,
+      "hashes": {
+        "sdk": {
+          "first": "23032f87251905b57793f16ff64bde2dda631c535b81052ee3a1fb62a75532be",
+          "selection": "173f5414536a3f7b0fca9f793ddd7c9222f34cbe9515565736380f27f2a2dfa7",
+          "crop": "0e61aac83da639f7561f13884a4a6089bd7c8ce3f4b7d255aa1ddda125367257",
+          "overview": "3c1440d0738f3457b38f053bac5cbfa1397674041c95f617fbd470401f3b4775",
+          "undo": "23032f87251905b57793f16ff64bde2dda631c535b81052ee3a1fb62a75532be",
+          "redo_full": "7e57cba024ece61a4ececdcdfcf11ee8d756ef309c6a318cf33bd1c393bb5571",
+          "edited_linear": "08981c21dd1d2779a2c7aae86bd184c5323efb75a6481474986aa7e3c98fa077",
+          "original_linear": "48f4853e2593772948c8b5479e954be64bca979478223e7c583d106809e0cb60"
+        },
+        "accepted384": "ae29f6b2947785ffcf3e7e23d1734619be0497e66de9d4c240b7ee333222c67b",
+        "trials": [
+          "1e5cfb16657f0128ef11b010c1e30d4927baa4c925eba51252daaf0e85fb60f2",
+          "b107186acb2f3165f696465094bbe3f6990dd9bc4e91ed69b94a0ee95a1288a5",
+          "a25e09cf486a0b85d468bd0b25401b1813ac2ce90bdba5fc118cf0514152829f",
+          "b6f2e9beab6dea6716306725951947028e05f69808c530948f090173d44c5590",
+          "b0f1bc0d21279788cff8c18f557821be8b3354d748c549f4704d9e5491434d62",
+          "8b82333e9e90cdd29b5d12e4833c4ec93fb8e7ef02b5b1874a6533c7e13e6563"
+        ],
+        "native": "b0d9b134223b91631b3af21a952947732aa6e8f9733d71444d8027e214fdefcb",
+        "extended": "bc8eef41dd97199f9ba5d77db170f660ddd0da81f4c5769d7f99046fc7d3b7fa",
+        "portable_rgba": "156f9a326658330b76b7a654b734bee93cc7ed8601a2634e0ba914e03f48b5bb"
+      },
+      "runs": [
+        {
+          "before": {
+            "open": 1384.05,
+            "first": 2052.88,
+            "open_first": 3436.93,
+            "edit": 2.98,
+            "crop": 3.94,
+            "overview": 6.73,
+            "undo": 9.31,
+            "redo": 7.76,
+            "sdk_open_uss": 86704128,
+            "sdk_first_uss": 473604096,
+            "sdk_edit_uss": 476946432,
+            "sdk_first_private": 480374784,
+            "mcp_init": 793.1,
+            "info": 124.89,
+            "unchanged": 6.07,
+            "preview": 3697.55,
+            "repeat": 252.97,
+            "trial": 280.28,
+            "accept": 66.6,
+            "saved": 199.95,
+            "handoff": 546.83,
+            "preview_uss": 177971200,
+            "trial_uss": 186802176,
+            "accept_uss": 185421824,
+            "saved_uss": 184639488,
+            "preview_private": 185085952,
+            "trial_private": 191242240,
+            "saved_private": 189079552,
+            "reread_uss": 185585664,
+            "reread_private": 190849024,
+            "series": [
+              254.31,
+              257.86,
+              261.6,
+              266.47,
+              204.02,
+              277.4
+            ],
+            "series_uss": [
+              187150336,
+              187473920,
+              187785216,
+              188231680,
+              188489728,
+              187904000
+            ],
+            "series_private": [
+              191815680,
+              191631360,
+              193536000,
+              193802240,
+              194273280,
+              193548288
+            ]
+          },
+          "after": {
+            "open": 1101.99,
+            "first": 1158.05,
+            "open_first": 2260.04,
+            "edit": 3.52,
+            "crop": 2.99,
+            "overview": 7.17,
+            "undo": 9.57,
+            "redo": 7.46,
+            "sdk_open_uss": 73408512,
+            "sdk_first_uss": 458285056,
+            "sdk_edit_uss": 462004224,
+            "sdk_first_private": 464568320,
+            "mcp_init": 695.21,
+            "info": 127.67,
+            "unchanged": 5.08,
+            "preview": 2517.9,
+            "repeat": 187.44,
+            "trial": 186.08,
+            "accept": 82.11,
+            "saved": 239.76,
+            "handoff": 507.95,
+            "preview_uss": 153202688,
+            "trial_uss": 155439104,
+            "accept_uss": 154669056,
+            "saved_uss": 153919488,
+            "preview_private": 158109696,
+            "trial_private": 160038912,
+            "saved_private": 158420992,
+            "reread_uss": 157990912,
+            "reread_private": 162136064,
+            "series": [
+              179.82,
+              181.45,
+              177.35,
+              184.29,
+              176.37,
+              181.25
+            ],
+            "series_uss": [
+              155774976,
+              156094464,
+              156790784,
+              156364800,
+              156708864,
+              156614656
+            ],
+            "series_private": [
+              160063488,
+              160198656,
+              161206272,
+              160473088,
+              160808960,
+              160899072
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 1472.46,
+            "first": 2075.67,
+            "open_first": 3548.13,
+            "edit": 3.08,
+            "crop": 3.68,
+            "overview": 8.2,
+            "undo": 9.8,
+            "redo": 10.01,
+            "sdk_open_uss": 86974464,
+            "sdk_first_uss": 472113152,
+            "sdk_edit_uss": 474984448,
+            "sdk_first_private": 478179328,
+            "mcp_init": 854.59,
+            "info": 132.72,
+            "unchanged": 7.62,
+            "preview": 3725.91,
+            "repeat": 290.35,
+            "trial": 316.1,
+            "accept": 63.4,
+            "saved": 281.84,
+            "handoff": 661.34,
+            "preview_uss": 178114560,
+            "trial_uss": 186130432,
+            "accept_uss": 184524800,
+            "saved_uss": 184467456,
+            "preview_private": 184791040,
+            "trial_private": 190840832,
+            "saved_private": 189235200,
+            "reread_uss": 185815040,
+            "reread_private": 191160320,
+            "series": [
+              415.5,
+              397.24,
+              337.95,
+              315.6,
+              234.72,
+              348.32
+            ],
+            "series_uss": [
+              187596800,
+              187416576,
+              188227584,
+              188051456,
+              188231680,
+              188112896
+            ],
+            "series_private": [
+              192163840,
+              191606784,
+              192262144,
+              193118208,
+              193601536,
+              193331200
+            ]
+          },
+          "after": {
+            "open": 1109.57,
+            "first": 1306.98,
+            "open_first": 2416.55,
+            "edit": 3.53,
+            "crop": 3.87,
+            "overview": 7.14,
+            "undo": 8.69,
+            "redo": 7.7,
+            "sdk_open_uss": 73416704,
+            "sdk_first_uss": 459345920,
+            "sdk_edit_uss": 462249984,
+            "sdk_first_private": 465666048,
+            "mcp_init": 676.3,
+            "info": 122.07,
+            "unchanged": 4.7,
+            "preview": 2437.49,
+            "repeat": 179.69,
+            "trial": 190.49,
+            "accept": 58.37,
+            "saved": 225.98,
+            "handoff": 474.84,
+            "preview_uss": 153518080,
+            "trial_uss": 155942912,
+            "accept_uss": 153481216,
+            "saved_uss": 154046464,
+            "preview_private": 158494720,
+            "trial_private": 160763904,
+            "saved_private": 158453760,
+            "reread_uss": 158023680,
+            "reread_private": 162267136,
+            "series": [
+              180.48,
+              188.48,
+              181.7,
+              200.38,
+              176.3,
+              177.15
+            ],
+            "series_uss": [
+              156266496,
+              156180480,
+              156467200,
+              156057600,
+              156250112,
+              156753920
+            ],
+            "series_private": [
+              160956416,
+              160342016,
+              160714752,
+              160149504,
+              160436224,
+              161173504
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 1426.42,
+            "first": 2248.96,
+            "open_first": 3675.38,
+            "edit": 2.92,
+            "crop": 3.79,
+            "overview": 8.4,
+            "undo": 12.87,
+            "redo": 8.55,
+            "sdk_open_uss": 86589440,
+            "sdk_first_uss": 474230784,
+            "sdk_edit_uss": 477347840,
+            "sdk_first_private": 481275904,
+            "mcp_init": 752.31,
+            "info": 123.68,
+            "unchanged": 6.44,
+            "preview": 3637.44,
+            "repeat": 248.92,
+            "trial": 256.88,
+            "accept": 54.41,
+            "saved": 196.73,
+            "handoff": 508.02,
+            "preview_uss": 179200000,
+            "trial_uss": 186945536,
+            "accept_uss": 185917440,
+            "saved_uss": 185815040,
+            "preview_private": 184434688,
+            "trial_private": 191946752,
+            "saved_private": 190652416,
+            "reread_uss": 186077184,
+            "reread_private": 191361024,
+            "series": [
+              249.35,
+              265.7,
+              265.6,
+              276.97,
+              220.37,
+              274.25
+            ],
+            "series_uss": [
+              188796928,
+              189247488,
+              189460480,
+              189247488,
+              189767680,
+              190054400
+            ],
+            "series_private": [
+              193572864,
+              193396736,
+              193986560,
+              194699264,
+              195223552,
+              195801088
+            ]
+          },
+          "after": {
+            "open": 1105.51,
+            "first": 1373.95,
+            "open_first": 2479.46,
+            "edit": 6.63,
+            "crop": 4.15,
+            "overview": 9.82,
+            "undo": 12.77,
+            "redo": 10.65,
+            "sdk_open_uss": 73134080,
+            "sdk_first_uss": 458964992,
+            "sdk_edit_uss": 462774272,
+            "sdk_first_private": 463912960,
+            "mcp_init": 707.84,
+            "info": 130.84,
+            "unchanged": 4.87,
+            "preview": 2741.88,
+            "repeat": 255.62,
+            "trial": 298.04,
+            "accept": 77.08,
+            "saved": 365.35,
+            "handoff": 740.47,
+            "preview_uss": 154316800,
+            "trial_uss": 155553792,
+            "accept_uss": 153743360,
+            "saved_uss": 153722880,
+            "preview_private": 159805440,
+            "trial_private": 160272384,
+            "saved_private": 158236672,
+            "reread_uss": 158171136,
+            "reread_private": 162557952,
+            "series": [
+              243.72,
+              252.39,
+              250.19,
+              349.85,
+              374.33,
+              403.53
+            ],
+            "series_uss": [
+              156291072,
+              156557312,
+              156430336,
+              156434432,
+              156672000,
+              156856320
+            ],
+            "series_private": [
+              161132544,
+              160780288,
+              160690176,
+              160555008,
+              160915456,
+              161370112
+            ]
+          }
+        }
+      ],
+      "reopened": [
+        {
+          "strict": [
+            946.8,
+            1287.25
+          ],
+          "compact": [
+            621.3,
+            1424.08
+          ]
+        },
+        {
+          "strict": [
+            994.74,
+            1279.28
+          ],
+          "compact": [
+            613.35,
+            1364.09
+          ]
+        },
+        {
+          "strict": [
+            1030.27,
+            1375.18
+          ],
+          "compact": [
+            591.75,
+            1325.18
+          ]
+        }
+      ],
+      "portable": {
+        "before": [
+          {
+            "render_and_hash": 2570.2,
+            "open": 2046.1,
+            "elapsed": 10203,
+            "peak_mib": 497.1,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 3523.8,
+            "open": 2086.0,
+            "elapsed": 12078,
+            "peak_mib": 488.6,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 2412.2,
+            "open": 1540.4,
+            "elapsed": 8906,
+            "peak_mib": 497.1,
+            "edited_operations": 8
+          }
+        ],
+        "after": [
+          {
+            "render_and_hash": 1572.8,
+            "open": 1741.8,
+            "elapsed": 7422,
+            "peak_mib": 473.2,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 1869.9,
+            "open": 1665.6,
+            "elapsed": 8922,
+            "peak_mib": 481.1,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 1224.4,
+            "open": 1144.8,
+            "elapsed": 5672,
+            "peak_mib": 484.4,
+            "edited_operations": 8
+          }
+        ]
+      },
+      "size": [
+        1800,
+        1200
+      ]
+    },
+    {
+      "name": "03-pm",
+      "sha256": "6451073d1397400ccb27cb1b497dae85bf30c3da1117441bd538d56c36d9d97a",
+      "bytes": 25722880,
+      "marks": 62719,
+      "revisions": 19,
+      "selected": 4,
+      "hashes": {
+        "sdk": {
+          "first": "d374ac87f20011b4f3d941f989909ea038ba37abe7f4484937b3eb11c54878bd",
+          "selection": "bec63c11af89fe81369e43e7be76f1ac61788154846188569c5190aa0c50bf48",
+          "crop": "906746e30d55b7ce40172941289c0693f4b37211d4a5e194b35d00dbd6c228e7",
+          "overview": "1bb872e6f4467da9756ba4c0eea45846dba94dfb26d0bfce5cc9babb31a22f98",
+          "undo": "d374ac87f20011b4f3d941f989909ea038ba37abe7f4484937b3eb11c54878bd",
+          "redo_full": "68909fa3251b3375e684104f0e1de0ba4978a589d3befcc6826d73c56324f838",
+          "edited_linear": "f7a2ab748b4068d1ad15b4a1aaca57ef1a35f18bef8a30c271b802d612352eb6",
+          "original_linear": "2f27df59bae07d89f800f61bf8b0558df6ff72294915eb5e6bdd5e886c01483e"
+        },
+        "accepted384": "1a2f53c3b768a0201f3f65ab57a19ef5175c99da5120c53c784423766e7b073f",
+        "trials": [
+          "3553ad03ec428f4800b3b7785e58039b1f4aeeffc2ea019975a7fa125ad2be60",
+          "80ba269aa23b678a2b80aa9e62eea190172ce67bbb470715d91f319e09fcafa5",
+          "ce87e659b8cc67e3a6a6cee1a104a8a2ac1313aa6f95710b345d6a68c2ee7ee4",
+          "8c6fcb24b7c9468088f6e3ac1a2268040be4850253c963ba22101b7d6fac6ec9",
+          "6771ba29e7ebd4b40d1b5fa3f10ae15f38fcf0b35795a0d0d5e860110e1b90fb",
+          "295cb491776d47796a2c3da080d1ac53432348319cc6570463179dff52f4c3b9"
+        ],
+        "native": "1d9871ca1eb10d159cafafce756b0e2275d143130738b445019d19811263829e",
+        "extended": "2bd35390dd2d579c42647d965f7a41ed09394c2bb23d7a79e35dd95f9d2e1ffb",
+        "portable_rgba": "80203e51059ebdbbfb4059409f9c858511bf3e0590938b2be9954d834d7861e2"
+      },
+      "runs": [
+        {
+          "before": {
+            "open": 1335.65,
+            "first": 525.69,
+            "open_first": 1861.34,
+            "edit": 3.43,
+            "crop": 35.31,
+            "overview": 11.4,
+            "undo": 48.26,
+            "redo": 42.35,
+            "sdk_open_uss": 97591296,
+            "sdk_first_uss": 214618112,
+            "sdk_edit_uss": 215134208,
+            "sdk_first_private": 219471872,
+            "mcp_init": 803.51,
+            "info": 237.46,
+            "unchanged": 6.23,
+            "preview": 1768.84,
+            "repeat": 195.74,
+            "trial": 157.45,
+            "accept": 70.86,
+            "saved": 200.92,
+            "handoff": 429.23,
+            "preview_uss": 229830656,
+            "trial_uss": 234655744,
+            "accept_uss": 236425216,
+            "saved_uss": 235802624,
+            "preview_private": 234332160,
+            "trial_private": 239595520,
+            "saved_private": 240652288,
+            "reread_uss": 238469120,
+            "reread_private": 245760000,
+            "series": [
+              167.09,
+              213.23,
+              177.11,
+              224.39,
+              161.29,
+              215.47
+            ],
+            "series_uss": [
+              235888640,
+              235294720,
+              235692032,
+              236302336,
+              238129152,
+              237400064
+            ],
+            "series_private": [
+              240812032,
+              239919104,
+              240484352,
+              241713152,
+              245194752,
+              245043200
+            ]
+          },
+          "after": {
+            "open": 1020.36,
+            "first": 481.13,
+            "open_first": 1501.49,
+            "edit": 3.29,
+            "crop": 30.92,
+            "overview": 10.7,
+            "undo": 41.69,
+            "redo": 41.12,
+            "sdk_open_uss": 91963392,
+            "sdk_first_uss": 207028224,
+            "sdk_edit_uss": 207470592,
+            "sdk_first_private": 209899520,
+            "mcp_init": 697.14,
+            "info": 241.34,
+            "unchanged": 4.27,
+            "preview": 1551.19,
+            "repeat": 184.64,
+            "trial": 142.74,
+            "accept": 90.1,
+            "saved": 142.18,
+            "handoff": 375.02,
+            "preview_uss": 169324544,
+            "trial_uss": 188710912,
+            "accept_uss": 185741312,
+            "saved_uss": 185569280,
+            "preview_private": 175112192,
+            "trial_private": 193810432,
+            "saved_private": 190586880,
+            "reread_uss": 186466304,
+            "reread_private": 191401984,
+            "series": [
+              142.62,
+              141.15,
+              153.19,
+              142.77,
+              147.77,
+              143.07
+            ],
+            "series_uss": [
+              189636608,
+              185163776,
+              185401344,
+              188563456,
+              185495552,
+              185536512
+            ],
+            "series_private": [
+              195371008,
+              189669376,
+              189911040,
+              193118208,
+              190119936,
+              189911040
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 1217.69,
+            "first": 453.07,
+            "open_first": 1670.76,
+            "edit": 3.22,
+            "crop": 34.86,
+            "overview": 10.51,
+            "undo": 44.88,
+            "redo": 41.79,
+            "sdk_open_uss": 104316928,
+            "sdk_first_uss": 216850432,
+            "sdk_edit_uss": 218644480,
+            "sdk_first_private": 220479488,
+            "mcp_init": 773.26,
+            "info": 242.55,
+            "unchanged": 8.85,
+            "preview": 1804.26,
+            "repeat": 240.32,
+            "trial": 184.28,
+            "accept": 73.16,
+            "saved": 202.21,
+            "handoff": 459.65,
+            "preview_uss": 230457344,
+            "trial_uss": 236769280,
+            "accept_uss": 237563904,
+            "saved_uss": 235601920,
+            "preview_private": 235978752,
+            "trial_private": 243056640,
+            "saved_private": 240492544,
+            "reread_uss": 239411200,
+            "reread_private": 248078336,
+            "series": [
+              208.17,
+              224.98,
+              158.4,
+              202.27,
+              162.73,
+              216.58
+            ],
+            "series_uss": [
+              237019136,
+              237150208,
+              238284800,
+              237314048,
+              237420544,
+              238206976
+            ],
+            "series_private": [
+              241819648,
+              242417664,
+              244957184,
+              242577408,
+              242266112,
+              243798016
+            ]
+          },
+          "after": {
+            "open": 966.75,
+            "first": 433.96,
+            "open_first": 1400.71,
+            "edit": 3.09,
+            "crop": 29.38,
+            "overview": 11.49,
+            "undo": 40.33,
+            "redo": 37.92,
+            "sdk_open_uss": 91820032,
+            "sdk_first_uss": 207360000,
+            "sdk_edit_uss": 206696448,
+            "sdk_first_private": 210284544,
+            "mcp_init": 800.48,
+            "info": 234.86,
+            "unchanged": 4.94,
+            "preview": 1640.61,
+            "repeat": 196.33,
+            "trial": 148.22,
+            "accept": 101.56,
+            "saved": 155.4,
+            "handoff": 405.18,
+            "preview_uss": 169332736,
+            "trial_uss": 189091840,
+            "accept_uss": 185544704,
+            "saved_uss": 185593856,
+            "preview_private": 173694976,
+            "trial_private": 196046848,
+            "saved_private": 191193088,
+            "reread_uss": 186388480,
+            "reread_private": 190984192,
+            "series": [
+              335.83,
+              345.74,
+              391.15,
+              355.71,
+              350.0,
+              342.72
+            ],
+            "series_uss": [
+              189583360,
+              185962496,
+              185815040,
+              185630720,
+              185450496,
+              185507840
+            ],
+            "series_private": [
+              195788800,
+              190631936,
+              190328832,
+              190291968,
+              189882368,
+              189923328
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 1276.61,
+            "first": 439.69,
+            "open_first": 1716.3,
+            "edit": 2.99,
+            "crop": 35.26,
+            "overview": 13.13,
+            "undo": 46.41,
+            "redo": 45.5,
+            "sdk_open_uss": 104300544,
+            "sdk_first_uss": 215846912,
+            "sdk_edit_uss": 217432064,
+            "sdk_first_private": 219439104,
+            "mcp_init": 768.0,
+            "info": 231.26,
+            "unchanged": 6.73,
+            "preview": 1760.49,
+            "repeat": 214.21,
+            "trial": 169.05,
+            "accept": 68.5,
+            "saved": 204.18,
+            "handoff": 441.73,
+            "preview_uss": 230436864,
+            "trial_uss": 166260736,
+            "accept_uss": 167542784,
+            "saved_uss": 219242496,
+            "preview_private": 235081728,
+            "trial_private": 241905664,
+            "saved_private": 242524160,
+            "reread_uss": 222040064,
+            "reread_private": 248307712,
+            "series": [
+              157.97,
+              211.39,
+              166.34,
+              209.59,
+              158.06,
+              240.49
+            ],
+            "series_uss": [
+              218611712,
+              219308032,
+              218869760,
+              220237824,
+              220778496,
+              221143040
+            ],
+            "series_private": [
+              241283072,
+              241598464,
+              241217536,
+              244293632,
+              245239808,
+              244572160
+            ]
+          },
+          "after": {
+            "open": 1007.22,
+            "first": 459.67,
+            "open_first": 1466.89,
+            "edit": 3.13,
+            "crop": 31.9,
+            "overview": 15.39,
+            "undo": 40.84,
+            "redo": 41.43,
+            "sdk_open_uss": 91877376,
+            "sdk_first_uss": 205737984,
+            "sdk_edit_uss": 208306176,
+            "sdk_first_private": 208461824,
+            "mcp_init": 698.17,
+            "info": 231.95,
+            "unchanged": 4.52,
+            "preview": 1739.69,
+            "repeat": 286.98,
+            "trial": 155.77,
+            "accept": 57.2,
+            "saved": 201.12,
+            "handoff": 414.09,
+            "preview_uss": 171409408,
+            "trial_uss": 188006400,
+            "accept_uss": 190267392,
+            "saved_uss": 186699776,
+            "preview_private": 176963584,
+            "trial_private": 193654784,
+            "saved_private": 193048576,
+            "reread_uss": 187269120,
+            "reread_private": 192729088,
+            "series": [
+              144.74,
+              218.04,
+              160.87,
+              165.82,
+              154.21,
+              161.71
+            ],
+            "series_uss": [
+              190152704,
+              190365696,
+              186335232,
+              189739008,
+              186380288,
+              189509632
+            ],
+            "series_private": [
+              196616192,
+              195932160,
+              191041536,
+              194428928,
+              191131648,
+              194375680
+            ]
+          }
+        }
+      ],
+      "reopened": [
+        {
+          "strict": [
+            1224.13,
+            569.79
+          ],
+          "compact": [
+            777.15,
+            464.99
+          ]
+        },
+        {
+          "strict": [
+            1114.96,
+            521.47
+          ],
+          "compact": [
+            833.85,
+            526.99
+          ]
+        },
+        {
+          "strict": [
+            972.57,
+            470.69
+          ],
+          "compact": [
+            628.44,
+            409.65
+          ]
+        }
+      ],
+      "portable": {
+        "before": [
+          {
+            "render_and_hash": 628.3,
+            "open": 1885.2,
+            "elapsed": 5844,
+            "peak_mib": 215.7,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 595.9,
+            "open": 1844.6,
+            "elapsed": 6125,
+            "peak_mib": 217.5,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 500.3,
+            "open": 1239.7,
+            "elapsed": 4187,
+            "peak_mib": 218.3,
+            "edited_operations": 8
+          }
+        ],
+        "after": [
+          {
+            "render_and_hash": 661.6,
+            "open": 1649.0,
+            "elapsed": 5500,
+            "peak_mib": 202.5,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 698.2,
+            "open": 1828.6,
+            "elapsed": 7250,
+            "peak_mib": 211.0,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 452.7,
+            "open": 1042.2,
+            "elapsed": 3531,
+            "peak_mib": 198.7,
+            "edited_operations": 8
+          }
+        ]
+      },
+      "size": [
+        1200,
+        800
+      ]
+    },
+    {
+      "name": "04-pm",
+      "sha256": "a17fe414e577cfee7534faea45ed866eff835c3113412312b444f021365dc6cd",
+      "bytes": 29757440,
+      "marks": 53972,
+      "revisions": 19,
+      "selected": 4,
+      "hashes": {
+        "sdk": {
+          "first": "7484cc19fce23768ca481464d593abdeeecb49e6eae64f82db75c7ddaa61c51f",
+          "selection": "2b35836456c3cd90be379d29a6a43fc355790e029a202c059184ac6de780c4ff",
+          "crop": "e949a122d55e0497f841665f8e7e3805d61aef1f0f1da786fb34d4cc139888d6",
+          "overview": "e0abd7f8e79619cd58d888bc4bc1bf2ad3499cf160c2ddd3aa5c87a6e0a7c381",
+          "undo": "7484cc19fce23768ca481464d593abdeeecb49e6eae64f82db75c7ddaa61c51f",
+          "redo_full": "c02b9bda3b9e3d945bec2aa0366e62019f459102c5d67bf11b2da863dc0019f0",
+          "edited_linear": "bf503bb53b8aa133e803cb3ebefa1bf65677470cecaa991f958222d38ee0691a",
+          "original_linear": "48735277afd699f00ef1d26e565979a2d35ada1aade8ef18ed4f3bac445b1949"
+        },
+        "accepted384": "3099180151fe95b544ca164ccea69aaf7efc260201122fc7ae75eab9c26a0fee",
+        "trials": [
+          "4d7d26f86d3ead1cea02a0d97b7a6b82b618b2221640e5b9355093781ad4e727",
+          "18463e2f1872e810a85c60b2fe73693a3cc0555ea5ebc25c50ed49e21fa602f7",
+          "1ba46209f9bdd1033bd00e5540d835ea0a4f53069da9e961d34f19d8128a4546",
+          "bf98122ce2b5c97822c8403a80372f339456c26049799f9fefd1c32f1ec9b132",
+          "e39ffb0f3debddd1dea8a06ac7940cd188cf8faa5fbb40ef839eba11efc3a8d7",
+          "d231fcd126b462bea5be3e717b34480f744bc89e49a5ed99b68ed817955e901e"
+        ],
+        "native": "18eecd70cbeb305bd213f41282363194d4baeb892be9e365aa4823839af9b12d",
+        "extended": "b3a5f72b78c2ba2346a78eb602fcfeeb6ad60c17ed355aa3c65bc77968802675",
+        "portable_rgba": "289fcaa79cdd5ebe2c5d76a4078edb0f31ecefd9918708978676ab669e2fc3a1"
+      },
+      "runs": [
+        {
+          "before": {
+            "open": 1408.83,
+            "first": 499.25,
+            "open_first": 1908.08,
+            "edit": 2.71,
+            "crop": 36.75,
+            "overview": 11.57,
+            "undo": 46.39,
+            "redo": 47.83,
+            "sdk_open_uss": 83640320,
+            "sdk_first_uss": 201609216,
+            "sdk_edit_uss": 202862592,
+            "sdk_first_private": 205467648,
+            "mcp_init": 781.65,
+            "info": 139.68,
+            "unchanged": 6.33,
+            "preview": 1915.92,
+            "repeat": 225.35,
+            "trial": 191.12,
+            "accept": 91.13,
+            "saved": 249.82,
+            "handoff": 532.07,
+            "preview_uss": 217980928,
+            "trial_uss": 225169408,
+            "accept_uss": 226283520,
+            "saved_uss": 225665024,
+            "preview_private": 222732288,
+            "trial_private": 229683200,
+            "saved_private": 230170624,
+            "reread_uss": 225583104,
+            "reread_private": 230744064,
+            "series": [
+              308.03,
+              200.78,
+              249.47,
+              270.42,
+              192.28,
+              257.71
+            ],
+            "series_uss": [
+              224878592,
+              225460224,
+              225456128,
+              224923648,
+              225832960,
+              225542144
+            ],
+            "series_private": [
+              228769792,
+              229249024,
+              229527552,
+              228974592,
+              229900288,
+              229552128
+            ]
+          },
+          "after": {
+            "open": 923.46,
+            "first": 449.15,
+            "open_first": 1372.61,
+            "edit": 2.68,
+            "crop": 27.75,
+            "overview": 10.21,
+            "undo": 39.04,
+            "redo": 40.92,
+            "sdk_open_uss": 68345856,
+            "sdk_first_uss": 190410752,
+            "sdk_edit_uss": 192163840,
+            "sdk_first_private": 193896448,
+            "mcp_init": 704.24,
+            "info": 140.09,
+            "unchanged": 4.42,
+            "preview": 1525.18,
+            "repeat": 171.47,
+            "trial": 177.19,
+            "accept": 66.76,
+            "saved": 177.51,
+            "handoff": 421.46,
+            "preview_uss": 148148224,
+            "trial_uss": 165367808,
+            "accept_uss": 168022016,
+            "saved_uss": 167964672,
+            "preview_private": 154025984,
+            "trial_private": 169234432,
+            "saved_private": 175149056,
+            "reread_uss": 165216256,
+            "reread_private": 170045440,
+            "series": [
+              177.01,
+              167.95,
+              169.82,
+              207.89,
+              166.33,
+              173.9
+            ],
+            "series_uss": [
+              165957632,
+              167284736,
+              166428672,
+              167194624,
+              165941248,
+              166846464
+            ],
+            "series_private": [
+              171003904,
+              172105728,
+              171229184,
+              172171264,
+              170541056,
+              171659264
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 1304.15,
+            "first": 500.28,
+            "open_first": 1804.43,
+            "edit": 2.69,
+            "crop": 37.25,
+            "overview": 12.29,
+            "undo": 48.94,
+            "redo": 46.86,
+            "sdk_open_uss": 83759104,
+            "sdk_first_uss": 201728000,
+            "sdk_edit_uss": 203292672,
+            "sdk_first_private": 205172736,
+            "mcp_init": 1073.03,
+            "info": 140.47,
+            "unchanged": 6.32,
+            "preview": 2090.48,
+            "repeat": 265.58,
+            "trial": 222.74,
+            "accept": 83.56,
+            "saved": 286.44,
+            "handoff": 592.74,
+            "preview_uss": 219455488,
+            "trial_uss": 224514048,
+            "accept_uss": 225918976,
+            "saved_uss": 224067584,
+            "preview_private": 224841728,
+            "trial_private": 229724160,
+            "saved_private": 228904960,
+            "reread_uss": 227332096,
+            "reread_private": 234012672,
+            "series": [
+              345.5,
+              336.34,
+              330.6,
+              324.63,
+              251.91,
+              329.69
+            ],
+            "series_uss": [
+              228700160,
+              224739328,
+              225316864,
+              228102144,
+              225349632,
+              226287616
+            ],
+            "series_private": [
+              235393024,
+              229122048,
+              230555648,
+              234262528,
+              230731776,
+              230645760
+            ]
+          },
+          "after": {
+            "open": 934.97,
+            "first": 496.52,
+            "open_first": 1431.49,
+            "edit": 2.62,
+            "crop": 28.97,
+            "overview": 13.77,
+            "undo": 39.07,
+            "redo": 38.42,
+            "sdk_open_uss": 68616192,
+            "sdk_first_uss": 190545920,
+            "sdk_edit_uss": 190758912,
+            "sdk_first_private": 194011136,
+            "mcp_init": 1152.58,
+            "info": 180.55,
+            "unchanged": 10.93,
+            "preview": 1583.64,
+            "repeat": 170.04,
+            "trial": 180.04,
+            "accept": 63.92,
+            "saved": 189.44,
+            "handoff": 433.4,
+            "preview_uss": 148025344,
+            "trial_uss": 165683200,
+            "accept_uss": 167813120,
+            "saved_uss": 162770944,
+            "preview_private": 153620480,
+            "trial_private": 169578496,
+            "saved_private": 167469056,
+            "reread_uss": 164790272,
+            "reread_private": 169832448,
+            "series": [
+              176.77,
+              201.16,
+              176.68,
+              228.7,
+              175.78,
+              185.46
+            ],
+            "series_uss": [
+              165597184,
+              166252544,
+              166563840,
+              166039552,
+              167018496,
+              167108608
+            ],
+            "series_private": [
+              170115072,
+              171806720,
+              171548672,
+              170770432,
+              171909120,
+              172040192
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 1504.14,
+            "first": 519.42,
+            "open_first": 2023.56,
+            "edit": 2.92,
+            "crop": 39.33,
+            "overview": 13.82,
+            "undo": 54.01,
+            "redo": 54.08,
+            "sdk_open_uss": 83591168,
+            "sdk_first_uss": 201609216,
+            "sdk_edit_uss": 202977280,
+            "sdk_first_private": 204115968,
+            "mcp_init": 1280.17,
+            "info": 194.02,
+            "unchanged": 11.59,
+            "preview": 2987.93,
+            "repeat": 295.76,
+            "trial": 507.33,
+            "accept": 216.76,
+            "saved": 762.01,
+            "handoff": 1486.1,
+            "preview_uss": 217980928,
+            "trial_uss": 224575488,
+            "accept_uss": 225955840,
+            "saved_uss": 224923648,
+            "preview_private": 222748672,
+            "trial_private": 229150720,
+            "saved_private": 230215680,
+            "reread_uss": 225554432,
+            "reread_private": 229965824,
+            "series": [
+              517.68,
+              507.94,
+              475.75,
+              501.85,
+              301.36,
+              489.87
+            ],
+            "series_uss": [
+              227397632,
+              229511168,
+              228347904,
+              225730560,
+              225452032,
+              225435648
+            ],
+            "series_private": [
+              235712512,
+              234958848,
+              235536384,
+              229773312,
+              229957632,
+              229462016
+            ]
+          },
+          "after": {
+            "open": 1040.06,
+            "first": 511.13,
+            "open_first": 1551.19,
+            "edit": 7.38,
+            "crop": 36.19,
+            "overview": 16.46,
+            "undo": 51.88,
+            "redo": 40.55,
+            "sdk_open_uss": 68481024,
+            "sdk_first_uss": 189337600,
+            "sdk_edit_uss": 190894080,
+            "sdk_first_private": 193089536,
+            "mcp_init": 860.43,
+            "info": 139.07,
+            "unchanged": 4.68,
+            "preview": 1604.04,
+            "repeat": 173.98,
+            "trial": 178.3,
+            "accept": 63.08,
+            "saved": 176.61,
+            "handoff": 417.99,
+            "preview_uss": 147800064,
+            "trial_uss": 164384768,
+            "accept_uss": 166522880,
+            "saved_uss": 162332672,
+            "preview_private": 153194496,
+            "trial_private": 168173568,
+            "saved_private": 166481920,
+            "reread_uss": 153681920,
+            "reread_private": 170160128,
+            "series": [
+              223.61,
+              262.77,
+              228.9,
+              565.27,
+              595.07,
+              332.68
+            ],
+            "series_uss": [
+              165179392,
+              166137856,
+              152002560,
+              154181632,
+              155590656,
+              154247168
+            ],
+            "series_private": [
+              168591360,
+              170815488,
+              171229184,
+              170934272,
+              172048384,
+              170291200
+            ]
+          }
+        }
+      ],
+      "reopened": [
+        {
+          "strict": [
+            899.82,
+            454.38
+          ],
+          "compact": [
+            359.51,
+            426.26
+          ]
+        },
+        {
+          "strict": [
+            794.75,
+            492.98
+          ],
+          "compact": [
+            356.39,
+            436.85
+          ]
+        },
+        {
+          "strict": [
+            800.66,
+            471.28
+          ],
+          "compact": [
+            350.34,
+            438.5
+          ]
+        }
+      ],
+      "portable": {
+        "before": [
+          {
+            "render_and_hash": 686.0,
+            "open": 1773.3,
+            "elapsed": 5812,
+            "peak_mib": 193.0,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 816.7,
+            "open": 1933.2,
+            "elapsed": 6954,
+            "peak_mib": 200.1,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 535.4,
+            "open": 1256.9,
+            "elapsed": 4187,
+            "peak_mib": 197.5,
+            "edited_operations": 8
+          }
+        ],
+        "after": [
+          {
+            "render_and_hash": 558.7,
+            "open": 1283.8,
+            "elapsed": 4484,
+            "peak_mib": 192.9,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 744.7,
+            "open": 1578.1,
+            "elapsed": 7157,
+            "peak_mib": 188.2,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 450.2,
+            "open": 940.2,
+            "elapsed": 3250,
+            "peak_mib": 193.1,
+            "edited_operations": 8
+          }
+        ]
+      },
+      "size": [
+        1200,
+        800
+      ]
+    },
+    {
+      "name": "08-pm",
+      "sha256": "49c0f1f2dabdf20a7fae83d41d241c89311000ac33d5f11eddf60304593ffb3e",
+      "bytes": 46931968,
+      "marks": 82199,
+      "revisions": 20,
+      "selected": 4,
+      "hashes": {
+        "sdk": {
+          "first": "8cba14ce33168557cf01abff855ad075be82643aee6ed6f29ff17828bcc9ed1e",
+          "selection": "81493ddbdb54192b6d2d353935dd62f9f4aaf196839a21c619e0465d04f8f315",
+          "crop": "20ca7076207312937107cedb8c060fe173a3d1573fa0f81b235ad6ec695bda0f",
+          "overview": "3d16af24a1e88436adc8b712424e96292f743b14092d6b4336e57ba5475b34fb",
+          "undo": "8cba14ce33168557cf01abff855ad075be82643aee6ed6f29ff17828bcc9ed1e",
+          "redo_full": "0f02956b9f67b2b6de0d168ff2e9063dcacfc8018bf290b6e0f8d5d63e6fb34d",
+          "edited_linear": "21f12c2ab980c331135f2852b3471b4e90112421b0a2008541bcc21f2f5c5dd0",
+          "original_linear": "88107f4d4259b306edad62927f511c0d81501de577b183049348ccbcec181ebb"
+        },
+        "accepted384": "77fda7f224a04028eca76abe7c4ec78020ea050f77932db5f16c7174352e5e69",
+        "trials": [
+          "d1b381e7dda17225163b352c59aedda6838e64da2c47b43677b843770b4ad9b2",
+          "33151c1297d0efa7481c1a4ab1eec2bb078e6e84dd5b4fcbb393b24db6d637df",
+          "c995b19009fbae0356e442247f1d6f3b413b527b42d2da8fbc672fff57f8fc77",
+          "61e5725db7024850ede2b4bcb944f877860aeb152f24b69b8c80c783b831a882",
+          "fc1ce4f0bf4ca5effb12945c0843970b2ddcb114d3d3e677833dd17775b47014",
+          "25f0231fbf0a2a3e1fb00ab83435261765ccbd43d6c4578a3a447af3840e5d65"
+        ],
+        "native": "71d481d634e623b680f183cb49fca168b8e46688c01106340258f1efe2ce889c",
+        "extended": "25d88e9fe0419f6d8771b283b1d59c0dd15d2fa95ea7dbf9b8ecf82e78f032f0",
+        "portable_rgba": "4faa4294a1d98ae5334abf14b291857d1410995fc3b6a07fd0b790560e0156aa"
+      },
+      "runs": [
+        {
+          "before": {
+            "open": 2718.21,
+            "first": 741.74,
+            "open_first": 3459.95,
+            "edit": 3.61,
+            "crop": 62.39,
+            "overview": 10.01,
+            "undo": 71.47,
+            "redo": 69.0,
+            "sdk_open_uss": 134422528,
+            "sdk_first_uss": 248307712,
+            "sdk_edit_uss": 250191872,
+            "sdk_first_private": 251469824,
+            "mcp_init": 785.05,
+            "info": 227.59,
+            "unchanged": 6.58,
+            "preview": 3658.34,
+            "repeat": 432.03,
+            "trial": 466.67,
+            "accept": 109.75,
+            "saved": 473.99,
+            "handoff": 1050.41,
+            "preview_uss": 277655552,
+            "trial_uss": 289951744,
+            "accept_uss": 289165312,
+            "saved_uss": 290566144,
+            "preview_private": 282124288,
+            "trial_private": 294703104,
+            "saved_private": 295120896,
+            "reread_uss": 291135488,
+            "reread_private": 296521728,
+            "series": [
+              470.11,
+              458.36,
+              467.18,
+              496.09,
+              487.69,
+              515.66
+            ],
+            "series_uss": [
+              292257792,
+              293289984,
+              290717696,
+              290627584,
+              290164736,
+              291192832
+            ],
+            "series_private": [
+              300216320,
+              301035520,
+              294813696,
+              294813696,
+              294207488,
+              295321600
+            ]
+          },
+          "after": {
+            "open": 1651.74,
+            "first": 369.63,
+            "open_first": 2021.37,
+            "edit": 3.61,
+            "crop": 49.24,
+            "overview": 11.97,
+            "undo": 58.59,
+            "redo": 57.43,
+            "sdk_open_uss": 98975744,
+            "sdk_first_uss": 216944640,
+            "sdk_edit_uss": 218095616,
+            "sdk_first_private": 220258304,
+            "mcp_init": 682.14,
+            "info": 226.27,
+            "unchanged": 5.81,
+            "preview": 2256.68,
+            "repeat": 317.93,
+            "trial": 389.7,
+            "accept": 86.6,
+            "saved": 321.93,
+            "handoff": 798.23,
+            "preview_uss": 187363328,
+            "trial_uss": 207048704,
+            "accept_uss": 209817600,
+            "saved_uss": 204713984,
+            "preview_private": 193081344,
+            "trial_private": 211386368,
+            "saved_private": 210575360,
+            "reread_uss": 206180352,
+            "reread_private": 210636800,
+            "series": [
+              336.55,
+              317.71,
+              314.69,
+              337.34,
+              343.94,
+              406.01
+            ],
+            "series_uss": [
+              207134720,
+              208986112,
+              208683008,
+              208375808,
+              208519168,
+              208244736
+            ],
+            "series_private": [
+              211357696,
+              213594112,
+              213143552,
+              213426176,
+              213753856,
+              213245952
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 2780.76,
+            "first": 876.28,
+            "open_first": 3657.04,
+            "edit": 11.08,
+            "crop": 129.83,
+            "overview": 23.97,
+            "undo": 119.12,
+            "redo": 95.42,
+            "sdk_open_uss": 134021120,
+            "sdk_first_uss": 248987648,
+            "sdk_edit_uss": 252600320,
+            "sdk_first_private": 252424192,
+            "mcp_init": 992.13,
+            "info": 242.79,
+            "unchanged": 9.06,
+            "preview": 4764.92,
+            "repeat": 647.41,
+            "trial": 822.51,
+            "accept": 148.89,
+            "saved": 487.59,
+            "handoff": 1458.99,
+            "preview_uss": 272601088,
+            "trial_uss": 285106176,
+            "accept_uss": 286707712,
+            "saved_uss": 285097984,
+            "preview_private": 282759168,
+            "trial_private": 294645760,
+            "saved_private": 294572032,
+            "reread_uss": 288378880,
+            "reread_private": 299675648,
+            "series": [
+              454.3,
+              475.66,
+              524.57,
+              735.12,
+              534.67,
+              752.19
+            ],
+            "series_uss": [
+              285569024,
+              286986240,
+              286556160,
+              286392320,
+              286392320,
+              286900224
+            ],
+            "series_private": [
+              294707200,
+              298721280,
+              297394176,
+              295985152,
+              295743488,
+              297410560
+            ]
+          },
+          "after": {
+            "open": 1699.28,
+            "first": 383.43,
+            "open_first": 2082.71,
+            "edit": 3.57,
+            "crop": 49.34,
+            "overview": 11.18,
+            "undo": 57.72,
+            "redo": 57.51,
+            "sdk_open_uss": 99246080,
+            "sdk_first_uss": 216813568,
+            "sdk_edit_uss": 218378240,
+            "sdk_first_private": 220057600,
+            "mcp_init": 698.31,
+            "info": 229.74,
+            "unchanged": 4.91,
+            "preview": 2219.46,
+            "repeat": 321.22,
+            "trial": 399.9,
+            "accept": 80.48,
+            "saved": 326.26,
+            "handoff": 806.64,
+            "preview_uss": 185954304,
+            "trial_uss": 206712832,
+            "accept_uss": 210616320,
+            "saved_uss": 203816960,
+            "preview_private": 190218240,
+            "trial_private": 211685376,
+            "saved_private": 209534976,
+            "reread_uss": 204988416,
+            "reread_private": 209281024,
+            "series": [
+              324.54,
+              343.37,
+              329.69,
+              321.41,
+              343.79,
+              333.95
+            ],
+            "series_uss": [
+              207138816,
+              207278080,
+              207597568,
+              208236544,
+              208011264,
+              207712256
+            ],
+            "series_private": [
+              211390464,
+              211546112,
+              212557824,
+              212910080,
+              212570112,
+              212111360
+            ]
+          }
+        },
+        {
+          "before": {
+            "open": 2861.97,
+            "first": 869.91,
+            "open_first": 3731.88,
+            "edit": 3.71,
+            "crop": 90.34,
+            "overview": 25.93,
+            "undo": 104.3,
+            "redo": 88.98,
+            "sdk_open_uss": 134086656,
+            "sdk_first_uss": 247447552,
+            "sdk_edit_uss": 249540608,
+            "sdk_first_private": 250650624,
+            "mcp_init": 1044.47,
+            "info": 246.41,
+            "unchanged": 8.89,
+            "preview": 3859.87,
+            "repeat": 396.81,
+            "trial": 505.41,
+            "accept": 98.35,
+            "saved": 469.14,
+            "handoff": 1072.9,
+            "preview_uss": 278671360,
+            "trial_uss": 276754432,
+            "accept_uss": 277676032,
+            "saved_uss": 276946944,
+            "preview_private": 283369472,
+            "trial_private": 296255488,
+            "saved_private": 295219200,
+            "reread_uss": 280350720,
+            "reread_private": 300892160,
+            "series": [
+              461.08,
+              505.69,
+              567.66,
+              728.36,
+              516.12,
+              542.81
+            ],
+            "series_uss": [
+              278159360,
+              277045248,
+              277929984,
+              278351872,
+              279187456,
+              279150592
+            ],
+            "series_private": [
+              295731200,
+              294428672,
+              295632896,
+              296763392,
+              298631168,
+              298414080
+            ]
+          },
+          "after": {
+            "open": 1705.82,
+            "first": 404.55,
+            "open_first": 2110.37,
+            "edit": 4.87,
+            "crop": 54.78,
+            "overview": 14.43,
+            "undo": 61.48,
+            "redo": 68.71,
+            "sdk_open_uss": 98963456,
+            "sdk_first_uss": 217436160,
+            "sdk_edit_uss": 217370624,
+            "sdk_first_private": 220549120,
+            "mcp_init": 773.78,
+            "info": 233.3,
+            "unchanged": 8.72,
+            "preview": 2302.99,
+            "repeat": 348.88,
+            "trial": 415.04,
+            "accept": 89.45,
+            "saved": 340.86,
+            "handoff": 845.35,
+            "preview_uss": 186576896,
+            "trial_uss": 206635008,
+            "accept_uss": 202002432,
+            "saved_uss": 203771904,
+            "preview_private": 191102976,
+            "trial_private": 211189760,
+            "saved_private": 209661952,
+            "reread_uss": 205508608,
+            "reread_private": 210526208,
+            "series": [
+              403.12,
+              330.14,
+              339.45,
+              338.48,
+              336.48,
+              329.85
+            ],
+            "series_uss": [
+              206655488,
+              207966208,
+              208187392,
+              207532032,
+              207360000,
+              208023552
+            ],
+            "series_private": [
+              210739200,
+              212324352,
+              212566016,
+              211599360,
+              211636224,
+              212406272
+            ]
+          }
+        }
+      ],
+      "reopened": [
+        {
+          "strict": [
+            1450.82,
+            378.76
+          ],
+          "compact": [
+            648.51,
+            391.68
+          ]
+        },
+        {
+          "strict": [
+            1559.65,
+            372.17
+          ],
+          "compact": [
+            661.92,
+            393.77
+          ]
+        },
+        {
+          "strict": [
+            1448.44,
+            400.34
+          ],
+          "compact": [
+            622.53,
+            402.54
+          ]
+        }
+      ],
+      "portable": {
+        "before": [
+          {
+            "render_and_hash": 957.9,
+            "open": 4095.7,
+            "elapsed": 11250,
+            "peak_mib": 247.0,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 1296.3,
+            "open": 5202.2,
+            "elapsed": 13515,
+            "peak_mib": 249.6,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 994.5,
+            "open": 2733.8,
+            "elapsed": 8343,
+            "peak_mib": 247.8,
+            "edited_operations": 8
+          }
+        ],
+        "after": [
+          {
+            "render_and_hash": 510.6,
+            "open": 2480.4,
+            "elapsed": 7062,
+            "peak_mib": 212.8,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 727.3,
+            "open": 3015.9,
+            "elapsed": 9093,
+            "peak_mib": 218.0,
+            "edited_operations": 8
+          },
+          {
+            "render_and_hash": 384.5,
+            "open": 1715.2,
+            "elapsed": 4781,
+            "peak_mib": 216.3,
+            "edited_operations": 8
+          }
+        ]
+      },
+      "size": [
+        1200,
+        800
+      ]
+    }
+  ],
+  "runtime": "3.12.14",
+  "rayon_threads": 8,
+  "blas_threads": 1,
+  "tools": 8,
+  "schema_bytes": 5846
+}

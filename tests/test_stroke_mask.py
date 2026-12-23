@@ -2,9 +2,10 @@
 
 import numpy as np
 import pytest
-from impasto import Brush, Canvas
+from impasto import Brush, Canvas, _native
 from impasto._native import Surface
 from impasto.model import stroke_op
+from impasto.render import Renderer
 
 
 @pytest.mark.parametrize("preset", ["pencil", "loaded_oil", "wash", "wet_push", "eraser"])
@@ -82,7 +83,7 @@ def test_wet_runs_rejoin_in_order_across_schedule_boundaries(tile):
     serial = source.fork()
     corners = [(7, 12), (398, 17), (404, 273), (8, 289)]
     rng = np.random.default_rng(361)
-    packets = []
+    ops = []
     total = 0
     # Several paths per packet, with long runs of dry paint on both sides
     # of a wet batch. Some strokes have no visible footprint.
@@ -94,7 +95,6 @@ def test_wet_runs_rejoin_in_order_across_schedule_boundaries(tile):
             scatter=0.4,
             opacity=(i % 9 + 1) / 10,
         )
-        records = []
         for j in range(4):
             k = i * 4 + j
             x, y = corners[(k // 3) % 4]
@@ -104,19 +104,25 @@ def test_wet_runs_rejoin_in_order_across_schedule_boundaries(tile):
                 points = [(x, y), (207, 155), (w - x, h - y)]
             else:
                 points = rng.integers(-14, 26, size=(3, 2)) + (x, y)
-            data = stroke_op(
+            op = stroke_op(
                 points,
                 brush=brush,
                 size=4 + k % 13,
                 color_value=(k % 255, 91, 254 - k % 214, 192),
                 seed=k,
-            ).data
-            total += serial.paint(
-                brush.settings(), data, brush.tip, i % 7 == 0, brush.texture, None, False
+                lock=i % 7 == 0,
             )
-            records.append(data)
-        packets.append((brush.settings(), b"".join(records), brush.tip, i % 7 == 0, brush.texture))
-    assert source.paint_series(packets) == total
+            total += serial.paint(
+                brush.settings(), op.data, brush.tip, op.lock, brush.texture, None, False
+            )
+            ops.append(op)
+    # Exercise the SDK's native boundary too. These 192 packets fit a new
+    # engine in one call. Older modules can take at most 64 packets per call.
+    renderer = Renderer(w, h, tile)
+    renderer._paint_run(source, ops, box)
+    limit = getattr(_native, "SERIES_LIMIT", 64)
+    assert renderer.stats["paint_calls"] == (192 + limit - 1) // limit
+    assert renderer.stats["dabs"] == total
     assert source.read(box, True, False) == serial.read(box, True, False)
 
 
