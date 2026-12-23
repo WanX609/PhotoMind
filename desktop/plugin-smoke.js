@@ -654,8 +654,15 @@
    await change('rollback',counter)
    await change('enable',counter)
    await wait(()=>view()&&status()==='等待落笔','permissions restored')
+   // A worker disappears briefly during a normal upgrade too. Require
+   // evidence that the replacement started, failed and stopped its worker.
+   const failedVersion=version=>{
+    const stats=desktop.plugins.activity.get(counter)
+    return stats?.version===version&&stats.errors===1&&!stats.running&&!stats.replies&&
+     view()&&!$('.viewStat')&&workers.size===1&&desktop.plugins.views.length===1
+   }
    await install('error','check',counter)
-   await wait(()=>view()&&!$('.viewStat')&&workers.size===1,'fault isolation')
+   await wait(()=>failedVersion('1.0.2'),'fault isolation')
    activate(home);activate(watch)
    await wait(()=>view()&&workers.size===1,'suspended crash loop')
    assert(desktop.plugins.views.length===1,'crashed view auto-activated')
@@ -673,8 +680,13 @@
    report.steps.push('suspend','retry')
    await change('rollback',counter)
    await wait(()=>view()&&status()==='等待落笔','recover view')
+   await install('large-reply','check',counter)
+   await wait(()=>failedVersion('1.0.4'),'oversized worker reply')
+   await change('rollback',counter)
+   await wait(()=>view()&&status()==='等待落笔','recover after oversized reply')
+   report.steps.push('reply-budget')
    await install('timeout','check',counter)
-   await wait(()=>view()&&!$('.viewStat')&&workers.size===1,'hung view isolation')
+   await wait(()=>failedVersion('1.0.3'),'hung view isolation')
    await change('remove',counter)
    await wait(()=>view()&&workers.size===1,'removed worker')
    const grant=(await send({op:'activate',id:official,version:row(state,official).pack.version})).grant

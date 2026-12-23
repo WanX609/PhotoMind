@@ -136,6 +136,11 @@ def fixtures(root):
     status("error", "1.0.2", "function render(){throw Error('failed view')}")
     status("timeout", "1.0.3", "function render(){self.close()}")
     status(
+        "large-reply",
+        "1.0.4",
+        "function render(){return {text:'small',padding:'x'.repeat(2048)}}",
+    )
+    status(
         "badview",
         "1.0.0",
         "function render(){return {layout:'editor',actions:[]}}",
