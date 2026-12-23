@@ -1,5 +1,7 @@
 # 大工程有多大，Agent 接手要读多少
 
+新版复测见[六幅画的查看、改稿和交接](AGENT_OBSERVATION.md)。下文保留 0.19.0 的原始测量口径。
+
 2026-12-21 · Windows x64 · [逐次数据](project-io.json) · [复测脚本](../benchmarks/project_io.py) · [原横测](../experiments/reports/THREE_STUDIOS.md)
 
 **最容易省去的开销是只想知道有哪些图层，却读完所有笔触。** 桌面版 0.19.0 和 Impasto 0.9.1 支持 `photomind info 作品.photomind --brief`。它先给出当前版本、活动图层、图层名和层级等信息。要找某一笔再查局部，要画就用刚才取得的修订号提交。刚做完一次修改而且已经收到新修订号时，连这次查询也能省掉。

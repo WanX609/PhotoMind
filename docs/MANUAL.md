@@ -118,6 +118,8 @@ Windows 用 Ctrl+S 保存原工程。新建试稿用 Ctrl+Shift+S。停笔约 1.
 
 ## 导出与交付
 
+**把可编辑原稿交给别人。** 保留自己的原件。新源码支持用 `photomind export 原稿.photomind 交接.photomind` 生成兼容副本，带上图层、笔迹和历史。若双方运行 `photomind export --help` 都能看到 `compact`，导出时可加 `--policy compact` 来减少重复的画笔数据。旧版打不开这种 v2 文件。用新版去掉该选项，再导出到另一个新文件名即可转回 v1。
+
 | 目的 | 做法 |
 |---|---|
 | 继续改笔迹 | 保留 `.photomind`，它保存操作和历史。也可读旧 `.impasto` |

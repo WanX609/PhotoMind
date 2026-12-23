@@ -252,6 +252,8 @@ c.export("fruit.png")
 
 `c.draft()` 从当前提交创建独立画布，复用不可变历史和写时复制图块。它继承图层、标签、操作 ID 和撤销位置，有独立的修订、缓存记录和文件归属。临时选区、自动保存与查看器仍属原会话。可以丢弃草稿或另存新工程，不会覆盖原文件。
 
+只需交付另一份可编辑工程时，直接用 `c.export("copy.photomind")`。当前源码默认写 v1，`c.export("compact.photomind", policy="compact")` 写 v2。它们都要求新文件名和已提交的完整画布，保留历史及笔触编号，不更改 `c.save()` 的目标。可先调用 `c.export_info("photomind", policy="compact")` 查看 `project_format`。给旧版使用时请先[导回 v1](CLI.md#给其他人或-agent-一份可编辑副本)。
+
 ```python
 from impasto import Canvas
 

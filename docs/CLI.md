@@ -51,7 +51,20 @@ photomind export study.photomind study.png
 
 简报返回当前修订号、尺寸、印刷分辨率、活动图层、标签名和从底到顶的图层。普通图层只列 ID 和名称。分组、父级、隐藏、锁定、蒙版、剪贴及混合等非默认设置会保留。已从 `apply` 拿到修订号时可直接复用，避免为了取同一个编号重复查询。
 
-查笔触数量时去掉 `--brief`。需要标签成员时加 `--tags`。请求 `--recent` 或 `--brushes` 时会读完整工程。简报仅检查读到的目录数据，写入前仍会校验工程和 `--base`。
+查笔触数量时去掉 `--brief`。需要标签成员时加 `--tags`，需要最近几稿时加 `--recent 4`。当前源码可以从工程目录和版本记录回答这些查询。旧稿没有笔数索引时还会读取笔触页头。只有 `--brushes` 需要载入完整笔触。快速查询只校验所读记录，写入前仍会校验整个工程和 `--base`。
+
+## 给其他人或 Agent 一份可编辑副本
+
+保留原稿，另选一个新文件名。默认生成兼容格式，包含所有分支、逐笔历史、图层和撤销位置。副本不会接管原工程的保存路径。
+
+```sh
+photomind export study.photomind handoff.photomind
+photomind preflight study.photomind photomind --policy compact
+photomind export study.photomind small.photomind --policy compact
+photomind export small.photomind compatible.photomind
+```
+
+**仅在双方都支持紧凑格式时用 `--policy compact`。** 先用 `photomind export --help` 查看是否有 `compact`。它把同一支画笔的不同不透明度分开存，笔刷印章和配方只存一次。节省多少取决于作品。旧版会拒绝读取 v2，交给旧版前用新版执行最后一行转回 v1。直接在原文件上续存会沿用它的格式。两种导出都不会覆盖已有工程，`--overwrite` 也不例外。
 
 ## 创建与复用工具
 

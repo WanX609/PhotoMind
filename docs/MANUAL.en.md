@@ -156,6 +156,8 @@ To watch from the first mark on Windows, run `photomind new "Rain" 1800 2400 --w
 
 ## Delivery and troubleshooting
 
+**Hand off an editable project.** Keep the original. Current source builds can write a compatible copy with `photomind export original.photomind handoff.photomind`, including layers, marks and history. If both clients list `compact` in `photomind export --help`, add `--policy compact` to reduce repeated brush data. Older clients cannot open these v2 files. To convert back to v1, export to a new filename from a current build without that option.
+
 - **Photoshop.** Use **Export → Export for Photoshop** to get a layered PSD, a reference PNG and a native original. Keep the embedded linear sRGB profile when opening the default 16-bit PSD. The legacy 8-bit option can darken overlapping translucent layers. Check compatibility before exporting complex groups and adjustments.
 - **Publishing.** Use PNG, JPEG, WebP or TIFF and choose output dimensions separately. ORA provides another layered exchange format. For video install FFmpeg. Original duration uses the time from the first to the last stroke and spreads steps evenly. Choose 0.25×–64×, a specific duration or one frame per step. Older projects may lack timing. Quick export recalls the last successful settings. Batch export is available in the catalog.
 - **Missing strokes.** Check the selected layer, visibility, lock, selection, replay status and focus. For stale live images confirm the working directory, the exact path and whether live connections are disabled. For missing exports check the destination setting and disk permissions.
