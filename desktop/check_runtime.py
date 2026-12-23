@@ -162,7 +162,13 @@ def window(**flags):
             raise
     path = CHECK / "report.json"
     if not path.is_file() or path.stat().st_mtime_ns < clock:
-        raise RuntimeError("Desktop window did not produce a new report")
+        # Native startup can fail before the page that produces the JSON runs.
+        # This folder survives restarts, so never blame a previous run's error.
+        failure = CHECK / "failure.txt"
+        message = f"Desktop window did not produce a new report (exit {rc})"
+        if failure.is_file() and ordinary(failure) and failure.stat().st_mtime_ns >= clock:
+            message += "\n" + failure.read_text(encoding="utf-8", errors="replace").strip()
+        raise RuntimeError(message)
     result = json.loads(path.read_bytes())
     if rc or not result.get("ok"):
         raise RuntimeError(

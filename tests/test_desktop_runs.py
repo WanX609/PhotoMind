@@ -38,6 +38,26 @@ def test_staging_targets_only_complete_unpacked_copies(tmp_path, monkeypatch):
         runner.app_dir()
 
 
+@pytest.mark.parametrize("fresh", [False, True])
+def test_window_reports_only_its_own_startup_failure(fresh, monkeypatch):
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+
+    runner.CHECK.mkdir()
+    failure = runner.CHECK / "failure.txt"
+    failure.write_text("WebView2 · 0x800700AA", encoding="utf8")
+    (runner.CHECK / "report.json").write_bytes(b'{"ok":true}')
+    os.utime(runner.CHECK / "report.json", (1, 1))
+    os.utime(failure, (3, 3) if fresh else (1, 1))
+    monkeypatch.setattr(runner.time, "time_ns", lambda: 2_000_000_000)
+    app = Mock()
+    app.wait.return_value = 1
+    monkeypatch.setattr(runner, "start", lambda: nullcontext(app))
+    with pytest.raises(RuntimeError, match="exit 1") as exc:
+        runner.window()
+    assert ("0x800700AA" in str(exc.value)) == fresh
+
+
 def test_canvas_benchmark_does_not_skip_requested_video(monkeypatch):
     seen = []
 
