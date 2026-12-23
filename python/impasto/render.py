@@ -21,6 +21,7 @@ from .model import PAGE_SIZE, Op, State, overlaps, union
 
 _SERIES_LIMIT = getattr(_native, "SERIES_LIMIT", 64)
 _StoredSurface = getattr(_native, "StoredSurface", ())
+_MAX_PATCHES = 4  # each separate clip requires a walk through the layer's pages
 
 
 def _working_copy(image, window, point):
@@ -266,7 +267,7 @@ class Renderer:
     def _surface_bytes(self, surface):
         return self._index_bytes + surface.tile_count() * self._tile_bytes
 
-    def _paint(self, s, ops: Iterable[Op]):
+    def _paint(self, s, ops: Iterable[Op], *, dry_clip=None):
         # A border change is a window onto the original paper. Run adjacent
         # marks there together so grain, offscreen wet pickup and filters keep
         # their exact context. Only blit overlapping linear pixels, never flatten.
@@ -278,6 +279,15 @@ class Renderer:
             if x >= self.size[0] or y >= self.size[1] or x + width <= 0 or y + height <= 0:
                 continue
             paper = Surface(width, height, self.size[2])
+            if dry_clip is not None:
+                # For pixel-local marks the same clip applies in paper space.
+                # Wet runs must still be able to read beyond the new canvas.
+                l, t, r, b = dry_clip
+                l, t = max(0, l - x), max(0, t - y)
+                r, b = min(width, r - x), min(height, b - y)
+                if l >= r or t >= b:
+                    continue
+                paper.set_clip((l, t, r, b))
             if s.tile_count():
                 paper.blit(s, -x, -y)
             self._paint_batches(paper, run, (0, 0, width, height))
@@ -379,11 +389,21 @@ class Renderer:
         surface.set_clip(area)
         if clear:
             surface.clear()
-        self._paint(surface, (op for page in pages(blocks) for op in page.within(area)))
+        marks = (op for page in pages(blocks) for op in page.within(area))
+        self._paint(surface, marks, dry_clip=area)
         surface.set_clip(self.full)
         return surface
 
-    def _append(self, base, marks, window):
+    def _append(self, base, marks, window, blocks):
+        marks = iter(marks)
+        first = next(marks, None)
+        if first is None:
+            return base
+        if first.frame:
+            # Undo can reattach the end of a run on an older paper. Its
+            # off-canvas pigment was never copied into the cached surface.
+            return None if window else self._full_layer(blocks)
+        marks = chain((first,), marks)
         if window:
             # A cached crop is safe for a new dab only if every pickup it
             # can make is already inside the crop. Never promote it to full.
@@ -399,6 +419,49 @@ class Renderer:
         self.stats["appends"] += 1
         return s
 
+    def _stroke_edits(self, previous, current):
+        """Bound separate repairs to a few same-order edits of immutable pages."""
+        if len(previous) != len(current):
+            return None
+        w, h, _ = self.size
+        regions = []
+        count = 0
+        for i, (p, q) in enumerate(zip(previous, current, strict=True)):
+            if p is q:
+                continue
+            if len(p.ops) != len(q.ops):
+                return None
+            compare = len(previous) == 1 and p.digest and q.digest
+            for j, (old, new) in enumerate(zip(p.ops, q.ops, strict=True)):
+                if old is new or (compare and old == new):
+                    continue
+                count += 1
+                if (
+                    count > 16
+                    or old.id != new.id
+                    or old.kind != "stroke"
+                    or new.kind != "stroke"
+                    or old.frame
+                    or new.frame
+                ):
+                    return None
+                # Moving a mark exposes the old paper as well as covering the new.
+                boxes = (old.bbox,) if old.bbox == new.bbox else (old.bbox, new.bbox)
+                for l, t, r, b in boxes:
+                    box = max(0, l), max(0, t), min(w, r), min(h, b)
+                    if box[0] >= box[2] or box[1] >= box[3]:
+                        continue
+                    for k, (other, page, offset) in enumerate(regions):
+                        if overlaps(other, box):
+                            # Keep the earliest change for forward wet pickup.
+                            regions[k] = union((other, box)), page, offset
+                            break
+                    else:
+                        if len(regions) == _MAX_PATCHES:
+                            return None
+                        regions.append((box, i, j))
+        return regions
+
     def _redraw(self, old, blocks, *, window=None):
         if old is not None:
             before, base = old
@@ -413,59 +476,92 @@ class Renderer:
                 and len(blocks) == len(before) + len(added)
                 and (not before or blocks[len(before) - 1] is before[-1])
             ):
-                return self._append(base, items(added), window)
+                return self._append(base, items(added), window, blocks)
             # A generation can hold 100k marks. Its container identity changes even for
             # one edited point, so trim the unchanged operation prefix and suffix too.
             updated = tuple(pages(added))
             old_pages, new_pages, page_end = _changed(tuple(pages(removed)), updated)
-            old_ops = tuple(chain.from_iterable(page.ops for page in old_pages))
-            new_ops = tuple(chain.from_iterable(page.ops for page in new_pages))
-            if (
-                added
-                and removed
-                and added[-1] is blocks[-1]
-                and removed[-1] is before[-1]
-                and new_pages
-                and added[-1].pages
-                and new_pages[-1] is added[-1].pages[-1]
-                and len(new_ops) > len(old_ops)
-                and all(a is b for a, b in zip(old_ops, new_ops))
-            ):
-                return self._append(base, new_ops[len(old_ops) :], window)
-            if window:
-                return None
-            # Loading a modified page reconstructs even its unchanged marks. A
-            # bounded value comparison recovers the exact local damage region.
-            compare = (
-                max(len(old_ops), len(new_ops)) <= PAGE_SIZE
-                and all(p.digest for p in old_pages)
-                and all(p.digest for p in new_pages)
-            )
-            gone, fresh, op_end = _changed(old_ops, new_ops, compare_values=compare)
-            changed = gone + fresh
-            if not changed:
-                return base
-            left, top, right, bottom = union(m.bbox for m in changed)
-            x, y = max(left, 0), max(top, 0)
-            r, b = min(self.full[2], right), min(self.full[3], bottom)
-            if r <= x or b <= y:
-                return base
-            if (r - x) * (b - y) < 0.65 * self.full[2] * self.full[3]:
-                area = x, y, r, b
-                if not any(page.reads_neighbors for page in pages(blocks)):
-                    self.stats["incremental"] += 1
-                    return self._paint_region(base.fork(), blocks, area, clear=True)
-                # Only strokes *after* the edited run can transport its pigment.
-                # Keep the unchanged tails of the page, block and layer in order.
-                following = chain(
-                    islice(new_ops, op_end, None),
-                    chain.from_iterable(p.ops for p in islice(updated, page_end, None)),
-                    items(islice(blocks, block_end, None)),
+
+            def following(rest, next_page):
+                yield from rest
+                later = chain(
+                    islice(updated, next_page, None), pages(islice(blocks, block_end, None))
                 )
-                repaired = self._repair_wet(base, blocks, area, following)
+                for page in later:
+                    if page.reads_neighbors:
+                        yield from page.ops
+
+            edits = None if window else self._stroke_edits(old_pages, new_pages)
+            if edits is not None:
+                # A wet stroke between two edits may already have moved the first
+                # colour. Start each dependency walk immediately after its own edit.
+                start = page_end - len(new_pages)
+                runs = [
+                    (box, following(islice(new_pages[i].ops, j + 1, None), start + i + 1))
+                    for box, i, j in edits
+                ]
+            else:
+                # Insertions, deletions and reordering retain the whole changed run.
+                old_ops = tuple(chain.from_iterable(page.ops for page in old_pages))
+                new_ops = tuple(chain.from_iterable(page.ops for page in new_pages))
+                if (
+                    added
+                    and removed
+                    and added[-1] is blocks[-1]
+                    and removed[-1] is before[-1]
+                    and new_pages
+                    and added[-1].pages
+                    and new_pages[-1] is added[-1].pages[-1]
+                    and len(new_ops) > len(old_ops)
+                    and all(a is b for a, b in zip(old_ops, new_ops))
+                ):
+                    return self._append(base, new_ops[len(old_ops) :], window, blocks)
+                if window:
+                    return None
+                # A reloaded page reconstructs even its unchanged marks.
+                compare = (
+                    max(len(old_ops), len(new_ops)) <= PAGE_SIZE
+                    and all(p.digest for p in old_pages)
+                    and all(p.digest for p in new_pages)
+                )
+                gone, fresh, op_end = _changed(old_ops, new_ops, compare_values=compare)
+                if not gone and not fresh:
+                    return base
+                l, t, r, b = union(m.bbox for m in chain(gone, fresh))
+                area = max(l, 0), max(t, 0), min(self.size[0], r), min(self.size[1], b)
+                if area[0] >= area[2] or area[1] >= area[3]:
+                    # Editing off-paper pigment, or removing a separator
+                    # between two runs, can change an on-paper wet pickup.
+                    if any(
+                        p.reads_neighbors and any(m.frame and m.reads_neighbors for m in p.ops)
+                        for p in pages(blocks)
+                    ):
+                        return self._full_layer(blocks)
+                    return base
+                runs = [(area, following(islice(new_ops, op_end, None), page_end))]
+            if not runs:
+                return base
+            pixels = sum((r - l) * (b - t) for (l, t, r, b), _ in runs)
+            if pixels < 0.65 * self.size[0] * self.size[1]:
+                if any(page.reads_neighbors for page in pages(blocks)):
+                    repaired = self._repair_wet(base, blocks, runs)
+                else:
+                    repaired = base.fork()
+                    # Closely spaced marks share most of the page/tile work.
+                    # Bound the extra paint area even on large tiles.
+                    areas = [area for area, _ in runs]
+                    if len(areas) > 1:
+                        l, t, r, b = union(areas)
+                        if (r - l) * (b - t) <= 2 * pixels:
+                            areas = [(l, t, r, b)]
+                    for area in areas:
+                        self._paint_region(repaired, blocks, area, clear=True)
                 if repaired is not None:
                     self.stats["incremental"] += 1
                     return repaired
+        return self._full_layer(blocks)
+
+    def _full_layer(self, blocks):
         self.stats["full"] += 1
         s = Surface(*self.size)
         self._paint(s, items(blocks))
@@ -481,6 +577,21 @@ class Renderer:
             return None
         return l, t, r, b
 
+    def _patch_regions(self, areas):
+        """Only replace disjoint, complete tiles covering less than a quarter of the canvas."""
+        regions = []
+        pixels = 0
+        for area in areas:
+            region = self._patch_area(area)
+            if region is None or any(overlaps(region, prior) for prior in regions):
+                return None
+            l, t, r, b = region
+            pixels += (r - l) * (b - t)
+            if pixels * 4 >= self.size[0] * self.size[1]:
+                return None
+            regions.append(region)
+        return regions
+
     def update_snapshot(self, image, before, after):
         """Share untouched tiles of a full frame only for a proven append."""
         if before.roots != after.roots or before.nodes.keys() != after.nodes.keys():
@@ -488,6 +599,7 @@ class Renderer:
         if before.composite_space != after.composite_space or before.size != after.size:
             return None
         area = None
+        boxes = []
         for key, node in after.nodes.items():
             if node.adjustment:
                 return None
@@ -505,38 +617,59 @@ class Renderer:
             for op in extra:
                 if op.kind != "stroke" or op.frame:
                     return None
+                if not overlaps(self.full, op.bbox):
+                    continue
                 area = op.bbox if area is None else union((area, op.bbox))
+                if len(boxes) <= _MAX_PATCHES:
+                    boxes.append(op.bbox)
         region = self._patch_area(area) if area else None
-        if not region:
+        if region:
+            regions = [region]
+        elif 2 <= len(boxes) <= _MAX_PATCHES:
+            regions = self._patch_regions(boxes)
+        else:
             return None
-        patch = self.draw(after, committed=True, window=region)
+        if not regions:
+            return None
         result = image.fork()
-        result.replace_tiles(patch, region)
+        for region in regions:
+            patch = self.draw(after, committed=True, window=region)
+            result.replace_tiles(patch, region)
         self.stats["incremental"] += 1
         return result
 
-    def _repair_wet(self, base, blocks, area, following):
+    def _repair_wet(self, base, blocks, runs):
         """Propagate damage forward, then resolve actual pickup dependencies backwards."""
         w, h, tile = self.size
         # A patch replaces complete tiles. Tiny canvases have no work to skip.
         if tile * tile * 4 >= w * h:
             return None
-        for op in following:
-            if op.reads_neighbors and overlaps(area, op.bbox):
-                if op.kind == "filter" or op.frame:
-                    return None
-                l, t, r, b = union((area, op.bbox))
-                area = max(0, l), max(0, t), min(w, r), min(h, b)
-                if (area[2] - area[0]) * (area[3] - area[1]) * 4 >= w * h:
-                    return None
-        region = self._patch_area(area)
-        if not region:
-            return None
-        patch = self._wet_window(blocks, region, moved=True)
-        if patch is None:
+        if len(runs) > 1:
+            joined = union(area for area, _ in runs)
+            if self._patch_area(joined):
+                runs = [(joined, runs[0][1])]
+            elif len(runs) > 2 or sum(map(len, blocks)) < PAGE_SIZE:
+                return None
+        areas = []
+        for area, following in runs:
+            for op in following:
+                if op.reads_neighbors and overlaps(area, op.bbox):
+                    if op.kind == "filter" or op.frame:
+                        return None
+                    l, t, r, b = union((area, op.bbox))
+                    area = max(0, l), max(0, t), min(w, r), min(h, b)
+                    if (area[2] - area[0]) * (area[3] - area[1]) * 4 >= w * h:
+                        return None
+            areas.append(area)
+        regions = self._patch_regions(areas)
+        if not regions:
             return None
         result = base.fork()
-        result.replace_tiles(patch, region)
+        for region in regions:
+            patch = self._wet_window(blocks, region, moved=True)
+            if patch is None:
+                return None
+            result.replace_tiles(patch, region)
         return result
 
     def _layer_capacity(self):
@@ -1090,7 +1223,13 @@ class Renderer:
             elif nearby and node.id in nearby:
                 raw = nearby.pop(node.id)
             else:
-                raw = self.layer(node, window)
+                crop = window
+                if point is not None:
+                    entry = self.cache.get(node.id)
+                    if entry is not None and isinstance(entry[1], _StoredSurface):
+                        x, y = point
+                        crop = (x, y, x + 1, y + 1)
+                raw = self.layer(node, crop)
             mask = node.mask or b""
             if point is not None:
                 if node.children is None:
