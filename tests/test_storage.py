@@ -133,6 +133,20 @@ def test_small_tip_variants_share_only_validated_recipes(tmp_path):
         assert all(mark.paint._full is None for mark in marks)
 
 
+def test_shared_recipe_preserves_underflow_sign_even_after_eviction():
+    from impasto.brush import _BrushReader
+
+    read = _BrushReader()
+    for i in range(32):
+        raw = Brush(angle=0.0, opacity=(i + 1) / 33)._pack_project()
+        value = b"-1e-400" if i % 2 else b"0.0"
+        raw = raw.replace(b'"opacity":', b'"angle":' + value + b',"opacity":')
+        assert read(raw).expand().pack() == Brush.unpack(raw).pack()
+    for angle in range(1, 132):
+        read(Brush(angle=angle, opacity=0.7)._pack_project())
+    assert read(raw).expand().pack() == Brush.unpack(raw).pack()
+
+
 def test_shared_recipe_does_not_hide_invalid_brush_types():
     from impasto.brush import _BrushReader
 
@@ -143,6 +157,69 @@ def test_shared_recipe_does_not_hide_invalid_brush_types():
         record = {**valid, "settings": {**valid["settings"], key: value}}
         with pytest.raises((TypeError, ValueError)):
             decode(json.dumps(record).encode())
+
+
+@pytest.mark.parametrize("sparse", [False, True])
+def test_promoted_brush_decodes_exactly_one_scalar_and_checks_the_whole_envelope(sparse):
+    from impasto.brush import _BrushReader, _Variant
+
+    read = _BrushReader()
+    tip = np.arange(64, dtype="u1").reshape(8, 8)
+    base = Brush.from_tip(tip, angle=-0.0, follow=True).with_texture(255 - tip)
+    encode = Brush._pack_project if sparse else Brush.pack
+    slow = read.decode
+    records = []
+
+    def track(text):
+        records.append(text)
+        return slow(text)
+
+    read.decode = track
+
+    def check(data):
+        brush = read(data)
+        if isinstance(brush, _Variant):
+            brush = brush.expand()
+        assert brush.pack() == Brush.unpack(data).pack()
+
+    for i in range(1, 24):
+        check(encode(base.with_settings(opacity=i / 24)))
+    assert 0 < len(records) < 20
+    records.clear()
+    original = encode(base.with_settings(opacity=0.5))
+
+    def replace(number):
+        return original.replace(b'"opacity":0.5', b'"opacity":' + number)
+
+    for scalar in (b"0.33", b"1e-15", b" 0.73 ", b"0.5000000000000001"):
+        check(replace(scalar))
+    assert not records
+
+    # An additional field fits between the same two fragments. Do not
+    # silently lose it or reuse the wrong float's sign or mask.
+    for data in (
+        replace(b'0.4,"angle":1.0'),
+        replace(b'0.4,"opacity":0.6'),
+        replace(b"-0.0"),
+        replace(b"1.0"),
+        replace(b"0.5000000000000000000000000000000001"),
+        encode(base.with_settings(opacity=0.5, angle=0.0)),
+        encode(base.with_settings(opacity=0.5, texture=tip.tobytes())),
+        json.dumps(json.loads(original), indent=2).encode(),
+    ):
+        check(data)
+    for bad in (
+        replace(b"0.2.3"),
+        replace(b'0.2,"unknown":1'),
+        replace(b"01.5"),
+        replace(b"NaN"),
+        replace(b"1.2"),
+        replace(b"\xff"),
+        original.replace(b'"version":2', b'"version":0'),
+        original.replace(b'"tip":"', b'"tip":"!'),
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            read(bad)
 
 
 def test_cold_prefetch_falls_back_and_validates_first_read(tmp_path):
