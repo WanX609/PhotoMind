@@ -1,5 +1,6 @@
 mod brush;
 mod color;
+mod coverage;
 mod display;
 mod idle;
 mod observe;
@@ -76,36 +77,25 @@ fn coords(p: (f32, f32)) -> bool {
     p.0.abs() < 1e7 && p.1.abs() < 1e7
 }
 
-/// Scan packed operation bounds without materializing Python objects for non-hits.
-#[pyfunction]
-fn intersections(bounds: &[u8], area: (i32, i32, i32, i32)) -> PyResult<Vec<usize>> {
-    let (records, tail) = bounds.as_chunks::<16>();
-    check(tail.is_empty(), "invalid packed rectangles")?;
-    let (x, y, right, bottom) = area;
-    Ok(records
-        .iter()
-        .enumerate()
-        .filter_map(|(i, rect)| {
-            let edge = |k: usize| i32::from_le_bytes(rect[k..k + 4].try_into().unwrap());
-            (edge(0) < right && edge(4) < bottom && edge(8) > x && edge(12) > y).then_some(i)
-        })
-        .collect())
+fn grid_size(width: usize, height: usize, tile: usize) -> PyResult<(usize, usize)> {
+    check(
+        (16..=1024).contains(&tile) && tile.is_power_of_two(),
+        "tile must be a power of two in [16,1024]",
+    )?;
+    check(
+        (1..=32768).contains(&width)
+            && (1..=32768).contains(&height)
+            && width * height <= 134217728,
+        "invalid canvas size",
+    )?;
+    Ok((width.div_ceil(tile), height.div_ceil(tile)))
 }
 
 #[pymethods]
 impl Surface {
     #[new]
     fn new(width: usize, height: usize, tile: usize) -> PyResult<Self> {
-        check(
-            (16..=1024).contains(&tile) && tile.is_power_of_two(),
-            "tile must be a power of two in [16,1024]",
-        )?;
-        check(
-            (1..=32768).contains(&width)
-                && (1..=32768).contains(&height)
-                && width * height <= 134217728,
-            "invalid canvas size",
-        )?;
+        grid_size(width, height, tile)?;
         Ok(Self::empty(width, height, tile))
     }
     fn fork(&self) -> Self {
@@ -526,7 +516,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<idle::StoredSurface>()?;
     m.add("SERIES_LIMIT", brush::SERIES_LIMIT)?;
     m.add_class::<preview::ViewTrack>()?;
-    m.add_function(wrap_pyfunction!(intersections, m)?)?;
+    m.add_function(wrap_pyfunction!(coverage::intersections, m)?)?;
+    m.add_function(wrap_pyfunction!(coverage::layer_cost, m)?)?;
     m.add("ENGINE_VERSION", 1)?;
     Ok(())
 }

@@ -753,50 +753,16 @@ class Renderer:
         return int(self.budget // (self._index_bytes + self._slots * self._tile_bytes))
 
     def _layer_cost(self, node, *, sparse):
-        """Estimate overdraw for priority and distinct tiles for admission.
+        """Return overdraw for priority and a conservative tile reservation."""
 
-        A row of bits is only useful when the layer count limits concurrency.
-        These bounds never select or clip pixels in the compositor.
-        """
-        w, h, tile = self.size
-        occupied = [0] * ((h + tile - 1) // tile) if sparse else None
-        left, top, right, bottom = w, h, 0, 0
-        work = 0
-        full = False
-        for index, op in enumerate(items(node.blocks)):
-            if self.check and index % PAGE_SIZE == 0:
-                self.check()
-            x, y, r, b = op.bbox
-            work += (r - x) * (b - y)
-            if full:
-                continue
-            if op.frame or op.kind == "filter" or (x <= 0 and y <= 0 and r >= w and b >= h):
-                full = True
-            elif occupied is not None:
-                x, y, r, b = max(x, 0), max(y, 0), min(r, w), min(b, h)
-                if x < r and y < b:
-                    # NumPy dimensions would turn the bitset into a fixed-width int.
-                    start, end = int(x // tile), int((r + tile - 1) // tile)
-                    mask = ((1 << (end - start)) - 1) << start
-                    for row in range(y // tile, (b + tile - 1) // tile):
-                        occupied[row] |= mask
-            else:
-                if x < left:
-                    left = max(x, 0)
-                if y < top:
-                    top = max(y, 0)
-                if r > right:
-                    right = min(r, w)
-                if b > bottom:
-                    bottom = min(b, h)
-        if full:
-            tiles = self._slots
-        elif occupied is not None:
-            tiles = sum(row.bit_count() for row in occupied)
-        else:
-            columns = (right + tile - 1) // tile - left // tile
-            rows = (bottom + tile - 1) // tile - top // tile
-            tiles = max(0, columns) * max(0, rows)
+        def bounds():
+            for page in pages(node.blocks):
+                if self.check:
+                    self.check()
+                unbounded = any(op.frame is not None or op.kind == "filter" for op in page.ops)
+                yield page.packed_bounds(), unbounded
+
+        work, tiles = _native.layer_cost(self.size, sparse, bounds())
         return work, self._index_bytes + tiles * self._tile_bytes
 
     def _cold_stack(self, state, *, resume=False):

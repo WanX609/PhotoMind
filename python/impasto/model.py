@@ -211,13 +211,18 @@ class Page:
         if len(self.lookup) != len(self.ops):
             raise ValueError("duplicate operation ID")
         self.reads_neighbors = any(op.reads_neighbors for op in self.ops)
-        self._bounds = (
-            b"".join(_BOX.pack(*op.bbox) for op in self.ops) if len(self.ops) >= 24 else None
-        )
+        self._bounds = self._pack_bounds() if len(self.ops) >= 24 else None
         self.digest = digest
         # Dependencies of the exact serialized page, populated by the storage codec.
         self.resources = None
         self.packed_hash = None
+
+    def _pack_bounds(self):
+        return b"".join(_BOX.pack(*op.bbox) for op in self.ops)
+
+    def packed_bounds(self):
+        """Borrow the search index. Short pages only need one while scheduling."""
+        return self._bounds if self._bounds is not None else self._pack_bounds()
 
     def within(self, box):
         if self._bounds is not None:
