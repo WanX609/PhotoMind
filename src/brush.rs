@@ -1334,7 +1334,7 @@ mod tests {
         let mut data = example();
         // A path spanning the canvas. A single band alone would qualify
         // for a contiguous 1 MiB snapshot, multiplied by every worker.
-        for p in data[16 + POINT_BYTES..].chunks_exact_mut(POINT_BYTES) {
+        for p in data[16 + POINT_BYTES..].as_chunks_mut::<POINT_BYTES>().0 {
             p[..4].copy_from_slice(&1023f32.to_le_bytes());
             p[4..8].copy_from_slice(&1023f32.to_le_bytes());
         }
@@ -1426,7 +1426,7 @@ mod tests {
                 job.batch = batch(&brush);
                 let original = job.path.data;
                 let mut lifted = original.to_vec();
-                for point in lifted.chunks_exact_mut(POINT_BYTES) {
+                for point in lifted.as_chunks_mut::<POINT_BYTES>().0 {
                     point[8..12].copy_from_slice(&0f32.to_le_bytes());
                 }
                 job.path.data = &lifted;
@@ -1487,20 +1487,20 @@ mod tests {
         let brush = test_brush();
         let mut data = example();
         let mut distant = example();
-        for point in distant[16..].chunks_exact_mut(POINT_BYTES) {
-            for coord in point[..8].chunks_exact_mut(4) {
-                let value = f32::from_le_bytes(coord.try_into().unwrap());
-                coord.copy_from_slice(&(value + 256.).to_le_bytes());
+        for point in distant[16..].as_chunks_mut::<POINT_BYTES>().0 {
+            for coord in point[..8].as_chunks_mut::<4>().0 {
+                let value = f32::from_le_bytes(*coord);
+                *coord = (value + 256.).to_le_bytes();
             }
         }
         let mut lifted = distant.clone();
-        for point in lifted[16..].chunks_exact_mut(POINT_BYTES) {
+        for point in lifted[16..].as_chunks_mut::<POINT_BYTES>().0 {
             point[8..12].copy_from_slice(&0f32.to_le_bytes());
         }
         let mut transparent = example();
         transparent[11] = 0;
         let mut outside = example();
-        for point in outside[16..].chunks_exact_mut(POINT_BYTES) {
+        for point in outside[16..].as_chunks_mut::<POINT_BYTES>().0 {
             point[0..4].copy_from_slice(&(-400f32).to_le_bytes());
         }
         // Two non-overlapping paths followed by two empty ones on the
@@ -1527,7 +1527,7 @@ mod tests {
             assert!(l < r && t < b);
             assert!(r < path.area.2 || b < path.area.3);
             assert!(seen[1].0 > r && seen[1].1 > b);
-            for steps in seen.chunks_exact(5) {
+            for steps in seen.as_chunks::<5>().0 {
                 assert_eq!(steps[..2], seen[..2]);
                 assert!(steps[2..].iter().all(|&(x, y, r, b)| x >= r || y >= b));
             }
