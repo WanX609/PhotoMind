@@ -4,9 +4,10 @@ Example: python benchmarks/first_edit.py old/python new/python art.photomind
          --modes local middle full --rounds 4 --out samples.jsonl
 
 Both Python package roots must include their compiled native extension.
-The optional editor mode also requires desktop/ beside each python/ tree.
-It opens a Studio session without a browser, rendering cached replay tracks
-from scratch. Timings exclude interpreter startup, copying and checksums.
+The editor and cancel modes also require desktop/ beside each python/ tree.
+They open a Studio session without a browser, building tracks from scratch.
+Cancel requires a project large enough for native replay recording.
+Timings exclude interpreter startup, copying and checksums.
 """
 
 import argparse
@@ -87,7 +88,73 @@ def trial(path, mode, repeat):
     return {"info_ms": info_ms, "samples": samples}
 
 
-def editor(path, tree):
+def cancel_open(app, path):
+    """Signal the main thread on first recording, close and reuse the key."""
+    from concurrent.futures import CancelledError
+    from threading import Event, Lock
+    from unittest.mock import patch
+
+    from impasto.render import Renderer
+
+    ready, settled = Event(), Event()
+    guard = Lock()
+    triggered = released = None
+    paint = Renderer._paint_run
+
+    def observe(renderer, *args, **kwargs):
+        nonlocal triggered
+        if kwargs.get("trace") is not None and not ready.is_set():
+            with guard:
+                if triggered is None:
+                    triggered = perf_counter_ns()
+                    ready.set()
+        return paint(renderer, *args, **kwargs)
+
+    def completed(_):
+        # Stamp on completion, independently of reopening and caller scheduling.
+        nonlocal released
+        released = perf_counter_ns()
+        settled.set()
+        ready.set()  # Opens without replay data must also wake the benchmark.
+
+    with patch.object(Renderer, "_paint_run", observe):
+        app.request("openStart", 1, path=path)
+        old = app.opening[1].future
+        old.add_done_callback(completed)
+        if not ready.wait(300) or triggered is None or old.done():
+            old.result(timeout=0)
+            raise ValueError("no active recording to interrupt in this document")
+        start = perf_counter_ns()
+        app.request("close", 1)
+        closed = perf_counter_ns()
+        app.request("openStart", 1, path=path)
+        new = app.opening[1].future
+        try:
+            old.result(timeout=300)
+        except CancelledError:
+            # A result waiter can wake before the done callbacks run.
+            if not settled.wait(30) or released < start:
+                raise RuntimeError("missing completion after cancellation") from None
+        else:
+            raise ValueError("background open completed despite cancellation")
+        if app.opening[1].future is not new or 1 in app.sessions:
+            raise ValueError("stale session published")
+        session, _ = new.result(timeout=300)
+        result = app.request("openPoll", 1)
+        done = perf_counter_ns()
+        if app.sessions[1] is not session:
+            raise ValueError("wrong owner after reopening")
+    return {
+        "trigger_to_close_ms": (start - triggered) / 1e6,
+        "ms": (released - start) / 1e6,
+        "close_ms": (closed - start) / 1e6,
+        "through_reopen_ms": (done - start) / 1e6,
+        "size": result["image"].size,
+        "pixels": sha(result["image"].tobytes()),
+    }
+
+
+def editor(path, tree, *, cancel=False):
     """Measure the editor's cold open and seek costs independently."""
     sys.path.insert(1, str(tree))
     import psutil
@@ -99,6 +166,8 @@ def editor(path, tree):
     app = engine.Studio(path.parent)
     proc = psutil.Process()
     try:
+        if cancel:
+            return cancel_open(app, path)
         start, cpu = perf_counter_ns(), process_time_ns()
         app.request("openStart", 1, path=path)
         app.opening[1].future.result(timeout=300)
@@ -173,8 +242,8 @@ def worker(library, source, mode, repeat, budget, threads, min_free):
             from layer_repair import cold
 
             data["cold"] = cold(path, budget, threads)
-        elif mode == "editor":
-            data["editor"] = editor(path, Path(library).resolve().parent)
+        elif mode in ("editor", "cancel"):
+            data[mode] = editor(path, Path(library).resolve().parent, cancel=mode == "cancel")
         else:
             data.update(trial(path, mode, repeat))
         if sha(path.read_bytes()) != data["input"]:
@@ -185,6 +254,8 @@ def worker(library, source, mode, repeat, budget, threads, min_free):
 def signature(row):
     if "cold" in row:
         return row["input"], row["cold"]["pixels"]
+    if "cancel" in row:
+        return row["input"], row["cancel"]["size"], row["cancel"]["pixels"]
     if "editor" in row:
         edit = row["editor"]
         fields = ("index", "size", "focus", "label", "pixels")
@@ -205,6 +276,9 @@ def main():
     parser.add_argument("--rounds", type=int, default=4)
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument(
+        "--timeout", type=int, default=1200, help="wall time limit in seconds per worker"
+    )
+    parser.add_argument(
         "--threads",
         default="8",
         help="Rayon pool size, auto for runtime defaults, or 0 for a serial full render",
@@ -217,11 +291,11 @@ def main():
         "--modes",
         nargs="+",
         default=["local", "middle", "full"],
-        choices=["local", "middle", "switch", "overview", "cross", "full", "editor"],
+        choices=["local", "middle", "switch", "overview", "cross", "full", "editor", "cancel"],
     )
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
-    if min(args.rounds, args.repeat) < 1 or min(args.budget, args.min_free_mib) < 0:
+    if min(args.rounds, args.repeat, args.timeout) < 1 or min(args.budget, args.min_free_mib) < 0:
         parser.error("require positive counts and nonnegative memory settings")
     env = dict(
         os.environ,
@@ -271,11 +345,14 @@ def main():
                             "threads": args.threads,
                         }
                         try:
-                            row = json.loads(subprocess.check_output(command, env=env))
+                            row = json.loads(
+                                subprocess.check_output(command, env=env, timeout=args.timeout)
+                            )
                             if not isinstance(row, dict):
                                 raise TypeError("worker did not return an object")
                         except (
                             subprocess.CalledProcessError,
+                            subprocess.TimeoutExpired,
                             OSError,
                             ValueError,
                             TypeError,
@@ -294,8 +371,8 @@ def main():
                             raise ValueError(f"output mismatch in case {j} {mode} run {n}")
                         if mode == "full":
                             elapsed = row["cold"]["open_ms"] + row["cold"]["render_ms"]
-                        elif mode == "editor":
-                            elapsed = row["editor"]["ms"]
+                        elif mode in ("editor", "cancel"):
+                            elapsed = row[mode]["ms"]
                         else:
                             elapsed = row["samples"][0]["ms"]
                         print(n, j, mode, stage, round(elapsed), flush=True)
