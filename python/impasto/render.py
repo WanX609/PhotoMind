@@ -1215,12 +1215,12 @@ class Renderer:
         self._trim()
 
     def _backdrop(self, state, repair):
-        """Match or repair a complete image or an unchanged cut in the stack."""
+        """Return the number of covered roots and their matching or repaired image."""
         base, image, _ = self.composite
+        cut = len(base.roots)
         if state is base:
             self.stats["composite_hits"] += 1
-            return image
-        cut = len(base.roots)
+            return cut, image
         # A new clip belongs to its immediate base, never to a merged stack.
         if (
             state.composite_space != base.composite_space
@@ -1232,7 +1232,7 @@ class Renderer:
         # Inspect nested nodes too. Locks and labels do not affect prior marks.
         if all(_same_layer(state.nodes.get(k), node) for k, node in base.nodes.items()):
             self.stats["composite_hits"] += 1
-            return image
+            return cut, image
         if not repair:
             return None
         if cut < len(state.roots):
@@ -1240,7 +1240,8 @@ class Renderer:
             if len(state.nodes) != len(state.roots):
                 return None
             state = self._prefix(state, cut)
-        return self.update_snapshot(image, base, state, allow_undo=True)
+        updated = self.update_snapshot(image, base, state, allow_undo=True)
+        return (cut, updated) if updated is not None else None
 
     @staticmethod
     def _covers(box, window):
@@ -1408,11 +1409,11 @@ class Renderer:
         roots = state.roots
         backdrop = None
         if committed and source is None and self.composite is not None:
-            cut = len(self.composite.state.roots)
-            backdrop = self._backdrop(
+            match = self._backdrop(
                 state, repair=window is None and point is None and prepared is None
             )
-            if backdrop is not None:
+            if match is not None:
+                cut, backdrop = match
                 if cut == len(roots):
                     return _working_copy(backdrop, window, point)
                 roots = roots[cut:]

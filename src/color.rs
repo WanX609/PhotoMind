@@ -4,6 +4,12 @@ use std::sync::OnceLock;
 pub type Pixel = [f32; 4];
 pub const CLEAR: Pixel = [0.; 4];
 
+// Only this bit pattern can be dropped and reconstructed losslessly.
+#[inline]
+pub fn is_clear(pixel: &Pixel) -> bool {
+    pixel.map(f32::to_bits) == [0; 4]
+}
+
 fn linear(c: f32) -> f32 {
     if c <= 0.04045 {
         c / 12.92
@@ -303,6 +309,13 @@ pub fn blend_srgb(b: Pixel, s: Pixel, mode: Mode, lock: bool) -> Pixel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_positive_zero_is_interchangeable_with_unallocated_storage() {
+        assert!(is_clear(&CLEAR));
+        assert!(!is_clear(&[-0., 0., 0., 0.]));
+        assert!(!is_clear(&[0., f32::from_bits(1), 0., 0.]));
+    }
+
     #[test]
     fn transfer_boundaries() {
         for i in 0..=BINS as u32 {

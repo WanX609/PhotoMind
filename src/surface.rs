@@ -1,4 +1,6 @@
-use crate::color::{blend, blend_srgb, lerp, rgba, scale, unpack_raster, Mode, Pixel, CLEAR};
+use crate::color::{
+    blend, blend_srgb, is_clear, lerp, rgba, scale, unpack_raster, Mode, Pixel, CLEAR,
+};
 use crate::tile::Pixels;
 use pyo3::prelude::*;
 use rayon::prelude::*;
@@ -151,7 +153,8 @@ impl Surface {
                 let x0 = l.saturating_sub(tx * side);
                 let x1 = (r - tx * side).min(side);
                 if x0 == 0 && y0 == 0 && x1 == side && y1 == side {
-                    *cell = src.cloned();
+                    // A raster import can allocate even wholly transparent tiles.
+                    *cell = src.filter(|data| !data.iter().all(is_clear)).cloned();
                     continue;
                 }
                 let pixels = writable(cell, side);
@@ -164,8 +167,7 @@ impl Surface {
                     }
                 }
                 // A removed mark may have been the last nonempty pixel.
-                // Preserve even the sign of zero in a noncanonical buffer.
-                if pixels.iter().flatten().all(|v| v.to_bits() == 0) {
+                if pixels.iter().all(is_clear) {
                     *cell = None;
                 }
             }

@@ -16,7 +16,7 @@ impl Pixels {
         #[cfg(all(windows, target_pointer_width = "64"))]
         if let Some(mut pages) = vm::Pages::new(len) {
             // Preserve -0.0 and every other bit pattern when restoring a solid tile.
-            if value.map(f32::to_bits) != [0; 4] {
+            if !crate::color::is_clear(&value) {
                 pages.as_mut_slice().fill(value);
             }
             return Self(Storage::Pages(pages));

@@ -1,7 +1,7 @@
 //! Lossless backing for idle renderer entries. The live canvas only ever
 //! sees ordinary, editable float tiles. Nothing here goes into a project.
 
-use crate::color::{Pixel, CLEAR};
+use crate::color::{is_clear, Pixel, CLEAR};
 use crate::surface::{Rect, Surface};
 use crate::tile::Pixels;
 use pyo3::prelude::*;
@@ -12,10 +12,6 @@ enum Block {
     Solid(Pixel),
     Sparse(Box<[(u32, u32)]>, Box<[Pixel]>),
     Shared(Arc<Pixels>),
-}
-
-fn clear(pixel: &Pixel) -> bool {
-    pixel.map(f32::to_bits) == [0; 4]
 }
 
 impl Block {
@@ -30,7 +26,7 @@ impl Block {
         // Keep dense tiles shared. Dropping an opaque alpha channel saves
         // 25% at rest but forces a full allocation on every read or trial.
         // Index transparent gaps only when the runs save space after indexing.
-        let empty = pixels.iter().filter(|p| clear(p)).count();
+        let empty = pixels.iter().filter(|p| is_clear(p)).count();
         if empty < pixels.len() / 4 {
             return Self::Shared(pixels.clone());
         }
@@ -38,12 +34,12 @@ impl Block {
         let mut data = Vec::with_capacity(pixels.len() - empty);
         let mut i = 0;
         while i < pixels.len() {
-            if clear(&pixels[i]) {
+            if is_clear(&pixels[i]) {
                 i += 1;
                 continue;
             }
             let start = i;
-            while i < pixels.len() && !clear(&pixels[i]) {
+            while i < pixels.len() && !is_clear(&pixels[i]) {
                 i += 1;
             }
             spans.push((start as u32, (i - start) as u32));

@@ -366,3 +366,25 @@ def test_exact_repair_clones_only_inside_the_window_and_can_release_empty_edges(
     empty.set_clip((5, 3, 134, 100))
     empty.clear()
     assert not empty.tile_count()
+
+
+def test_whole_tile_does_not_keep_all_zero_raster_buffers_after_replacement():
+    rect = (0, 0, 64, 64)
+    source = Surface(128, 128, 64)
+    target = Surface(128, 128, 64)
+    source.write((0, 0), (64, 64), bytes(64 * 64 * 4), True, False)
+    target.write((0, 0), (1, 1), bytes([200, 7, 5, 255]), True, False)
+    assert target.tile_count() == 1
+    saved = target.fork()
+    target.set_clip(rect)
+    target.blit(source, 0, 0)
+    assert not target.tile_count()
+    assert saved.sample(0, 0)[3] == 255
+    # One faint pixel at the far corner still matters, including its bits.
+    source.write((63, 63), (1, 1), bytes([3, 129, 51, 2]), True, False)
+    target.blit(source, 0, 0)
+    expected = source.read(rect, True, False)
+    assert target.tile_count() == 1
+    assert target.read(rect, True, False) == expected
+    target.clear()
+    assert source.read(rect, True, False) == expected
