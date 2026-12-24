@@ -372,6 +372,10 @@ def test_cancellation_cost_uses_only_the_original_paper_even_after_a_crop():
     assert painted_area(inside.bbox, full) == 512 * 1024
     assert list(map(len, paint_packets([outside] * 65, full))) == [64, 1]
     assert list(map(len, paint_packets([inside] * 3, full))) == [2, 1]
+    stripe = Op("s", "stroke", (0, 0, 128, 1024))
+    parallel = paint_packets([stripe] * 70, full, parallel_batch=True)
+    assert list(map(len, parallel)) == [32, 32, 6]
+    assert list(map(len, paint_packets([outside] * 65, full, parallel_batch=True))) == [64, 1]
     # These strokes are still rendered on a wider original sheet, including
     # the area beyond today's left edge where a wet brush can pick up color.
     shifted = Op("c", "stroke", inside.bbox, frame=(-512, 0, 1152, 1050))

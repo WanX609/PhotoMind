@@ -35,19 +35,23 @@ def painted_area(bbox, paper):
     return max(0, min(x + w, r) - max(x, l)) * max(0, min(y + h, b) - max(y, t))
 
 
-def paint_packets(run: Iterable[Op], full, *, minimum=1):
+def paint_packets(run: Iterable[Op], full, *, parallel_batch=False):
     """Yield complete operations for progress, cancellation and replay.
 
     Bound both command count and estimated overdraw. A two-point wash can
     cover the paper while occupying the same bytes as a dot. Check between
     operations only, never inside a stroke or its final selection blend.
     """
+    # Unrecorded parallel runs can split dry paths across tile rows. Keep
+    # enough work for the native split. Recording yields after each large
+    # wash, which can already use multiple rows on its own.
+    minimum, pixels = (16, 4 * 1024**2) if parallel_batch else (1, 1024**2)
     batch = []
     area = 0
     for op in run:
         area += painted_area(op.bbox, op.frame or full)
         batch.append(op)
-        if len(batch) == 64 or (area >= 1024**2 and len(batch) >= minimum):
+        if len(batch) == 64 or (area >= pixels and len(batch) >= minimum):
             yield batch
             batch = []
             area = 0
@@ -382,9 +386,7 @@ class Renderer:
             return
         # Split inside the current paper frame, never between wet pickup
         # and its source surface. Each individual stroke stays intact.
-        # Unrecorded runs can divide a group of dry paths across rows.
-        # Preserve enough work to reach the native dry_rows threshold.
-        for batch in paint_packets(run, full, minimum=16 if self.parallel else 1):
+        for batch in paint_packets(run, full, parallel_batch=self.parallel):
             self.check()
             self._paint_run(surface, batch, full)
 

@@ -59,6 +59,11 @@ pub struct Brush {
     pub texture_height: usize,
 }
 impl Brush {
+    // Include scatter, an arbitrarily rotated tip and the filter footprint.
+    fn padding(&self, size: f32) -> f32 {
+        (1. + self.scatter) * size + 4.
+    }
+
     pub fn validate(&self, tip: &[u8], texture: &[u8]) -> Result<(), String> {
         let unit = [
             self.opacity,
@@ -113,6 +118,8 @@ impl Brush {
 // x, y, pressure, seconds, tilt x, tilt y, rotation in degrees
 type Point = [f32; 7];
 const POINT_BYTES: usize = 7 * 4;
+const MIN_STEP: f32 = 0.35;
+const REPEAT_POINTS: usize = 1024;
 fn point(data: &[u8]) -> Point {
     std::array::from_fn(|i| f32::from_le_bytes(data[4 * i..4 * i + 4].try_into().unwrap()))
 }
@@ -209,6 +216,12 @@ fn distance(a: Point, b: Point) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
+// Decisions about temporary storage use the clipped path on the original
+// surface, before a worker narrows the clip to its own rows.
+fn pixel_area((l, t, r, b): Rect) -> usize {
+    r.saturating_sub(l).saturating_mul(b.saturating_sub(t))
+}
+
 // A long diagonal can touch a small fraction of its bounding rectangle. Allocate
 // only visited blocks in that case, while keeping small strokes contiguous.
 const BLOCK: usize = 64;
@@ -221,11 +234,14 @@ enum Coverage {
     Sparse {
         blocks: Vec<Option<Box<[f32]>>>,
         cols: usize,
+        height: usize,
     },
 }
 impl Coverage {
-    fn new(width: usize, height: usize) -> Self {
-        if width.saturating_mul(height) <= DENSE_LIMIT {
+    fn new(width: usize, height: usize, footprint: Rect) -> Self {
+        // Dividing a sparse path into rows must not make each fragment
+        // dense. Select the layout from the original path extent.
+        if pixel_area(footprint) <= DENSE_LIMIT {
             Self::Dense {
                 data: vec![0.; width * height],
                 stride: width,
@@ -235,6 +251,7 @@ impl Coverage {
             Self::Sparse {
                 blocks: vec![None; cols * height.div_ceil(BLOCK)],
                 cols,
+                height,
             }
         }
     }
@@ -243,9 +260,18 @@ impl Coverage {
     fn at(&mut self, x: usize, y: usize) -> &mut f32 {
         match self {
             Self::Dense { data, stride } => &mut data[y * *stride + x],
-            Self::Sparse { blocks, cols } => {
+            Self::Sparse {
+                blocks,
+                cols,
+                height,
+            } => {
                 let slot = &mut blocks[(y / BLOCK) * *cols + x / BLOCK];
-                let buf = slot.get_or_insert_with(|| vec![0.; BLOCK * BLOCK].into_boxed_slice());
+                let buf = slot.get_or_insert_with(|| {
+                    // Narrow tile bands must not each allocate a full block
+                    // of coverage for rows owned by neighbouring workers.
+                    let rows = (*height - y / BLOCK * BLOCK).min(BLOCK);
+                    vec![0.; BLOCK * rows].into_boxed_slice()
+                });
                 &mut buf[(y % BLOCK) * BLOCK + x % BLOCK]
             }
         }
@@ -297,7 +323,7 @@ impl Stroke<'_> {
         let (x, y) = self.origin;
         match &self.coverage {
             Coverage::Dense { data, stride } => deposit(x, y, *stride, data),
-            Coverage::Sparse { blocks, cols } => {
+            Coverage::Sparse { blocks, cols, .. } => {
                 for (i, block) in blocks.iter().enumerate() {
                     if let Some(data) = block {
                         deposit(x + (i % cols) * BLOCK, y + (i / cols) * BLOCK, BLOCK, data);
@@ -567,13 +593,21 @@ struct Path<'a> {
 impl<'a> Path<'a> {
     // Bound speculative geometry walks, including multiple tips at the
     // minimum step. Never truncate the actual paint operation.
+    fn estimated_tips(&self, b: &Brush) -> f32 {
+        (self.length / MIN_STEP + 1.) * b.tips as f32
+    }
+
     fn long_path(&self, b: &Brush) -> bool {
-        (self.length / 0.35 + 1.) * b.tips as f32 > 16384.
+        self.estimated_tips(b) > 16_384.
     }
 
     // Replay and both dependency walks must agree on spacing, pressure,
     // scatter, multiple tips, and the exact same floating-point sample locations.
-    fn imprints(&self, b: &Brush, mut emit: impl FnMut(Imprint)) -> usize {
+    fn imprints(&self, b: &Brush, emit: impl FnMut(Imprint)) -> usize {
+        self.in_rows(b, (f32::NEG_INFINITY, f32::INFINITY), emit)
+    }
+
+    fn in_rows(&self, b: &Brush, rows: (f32, f32), mut emit: impl FnMut(Imprint)) -> usize {
         let data = self.data;
         let first = point(data);
         let n = data.len() / POINT_BYTES;
@@ -592,9 +626,10 @@ impl<'a> Path<'a> {
             } else {
                 b.spacing
             };
-            let step = (diam * spacing).max(0.35);
+            let step = (diam * spacing).max(MIN_STEP);
             count += 1;
-            if diam < 0.01 || pressure <= 0. || self.opacity == 0. {
+            if diam < 0.01 || pressure <= 0. || self.opacity == 0. || p[1] < rows.0 || p[1] > rows.1
+            {
                 return step;
             }
             let inclination = p[4].hypot(p[5]).min(1.) * b.tilt;
@@ -719,7 +754,7 @@ impl<'a> Path<'a> {
         if length > 1e6 {
             return Err("stroke exceeds 1,000,000 px".into());
         }
-        let pad = (1. + b.scatter) * size + 4.;
+        let pad = b.padding(size);
         let (x0, y0, x1, y1) = s.bounds((
             (l - pad) as usize,
             (t - pad) as usize,
@@ -773,6 +808,15 @@ impl StrokeScratch {
 }
 
 impl OrderedPath<'_> {
+    // A row worker replays the trajectory, including any lifted points.
+    // Bound redundant walks independently of the original record's byte size.
+    fn can_repeat(&self) -> bool {
+        let p = &self.path;
+        // Dry rows can elide distant tips. The recording and dependency
+        // prepasses visit them all and use a tighter limit.
+        p.data.len() <= REPEAT_POINTS * POINT_BYTES && p.estimated_tips(self.batch.brush) <= 32_768.
+    }
+
     fn paint(&self, s: &mut Surface, scratch: &mut StrokeScratch, record: bool) -> usize {
         self.batch
             .paint(s, &self.path, self.secondary, scratch, record)
@@ -792,10 +836,8 @@ impl OrderedPath<'_> {
             || p.opacity == 0.
             || y >= bottom
             || y / s.side == (bottom - 1) / s.side
-            // Slicing a sparse diagonal into dense rectangles can multiply
-            // the coverage allocation. Keep all such paths on one worker.
-            || (r - x).saturating_mul(bottom - y) > DENSE_LIMIT
-            || p.data.len() > 1024 * POINT_BYTES
+            || pixel_area(p.area) > DENSE_LIMIT
+            || p.data.len() > REPEAT_POINTS * POINT_BYTES
             || p.long_path(b)
         {
             return None;
@@ -880,7 +922,8 @@ impl Batch<'_> {
         let area = (x0, y0, x1, y1);
         let mut before = None;
         if selection.is_some() {
-            if (x1 - x0) * (y1 - y0) > 65536 {
+            // All bands of a selected path must agree on the snapshot cost.
+            if pixel_area(path.area) > 65_536 {
                 before = Some(s.clone());
             } else {
                 s.capture(area, &mut scratch.selected);
@@ -904,13 +947,21 @@ impl Batch<'_> {
                 || !texture.is_empty()
                 || (b.shape == Shape::Fiber && b.grain > 0.)
             {
-                Coverage::new(x1 - x0, y1 - y0)
+                Coverage::new(x1 - x0, y1 - y0, path.area)
             } else {
-                Coverage::new(0, 0)
+                Coverage::new(0, 0, Rect::default())
             },
             origin: (x0, y0),
         };
-        let dabs = path.imprints(b, |tip| {
+        // Always advance spacing, pressure and seed even on other rows.
+        // Wet pickup and recording both observe off-band imprints.
+        let rows = if !record && b.wet == 0. {
+            let pad = b.padding(size);
+            (y0 as f32 - pad, y1 as f32 + pad)
+        } else {
+            (f32::NEG_INFINITY, f32::INFINITY)
+        };
+        let dabs = path.in_rows(b, rows, |tip| {
             // The exact stamp rectangles include tilt, jitter, pressure and
             // scatter. Settling only deposits on already covered pixels.
             if record {
@@ -1049,10 +1100,14 @@ impl Batch<'_> {
             }
             queue.clear();
         };
+        // Match streaming playback even on a corrupt packet. Completed
+        // paths belong to the surface and the recorder before we report
+        // an error in the next path, independent of the queue length.
         for &(batch, mut buf) in packets {
-            let secondary = batch.setup(s)?;
+            let secondary = batch.setup(s).inspect_err(|_| flush(s, &mut queue))?;
             while !buf.is_empty() {
-                let mut path = Path::read(&mut buf, s, batch.brush)?;
+                let mut path =
+                    Path::read(&mut buf, s, batch.brush).inspect_err(|_| flush(s, &mut queue))?;
                 if path.area.0 >= path.area.2 || path.area.1 >= path.area.3 {
                     path.area = (0, 0, 0, 0);
                 }
@@ -1117,8 +1172,9 @@ impl Batch<'_> {
             }
             return Ok(dabs + Self::schedule(s, &packets[begin..], parallel, 0, None)?);
         }
-        let threshold = if packets.len() == 1 { 8192 } else { 1024 };
-        if packets.iter().map(|p| p.1.len()).sum::<usize>() < threshold {
+        // A single brush packet can already contain a full band of dry
+        // strokes. Use the same parsing threshold as a mixed-brush run.
+        if packets.iter().map(|p| p.1.len()).sum::<usize>() < 1024 {
             return Self::schedule(s, packets, false, 0, None);
         }
         Self::dry(s, packets)
@@ -1129,15 +1185,26 @@ impl Batch<'_> {
         let mut paths = Vec::new();
         // Keep preparation bounded independently of the total recording length.
         for &(batch, mut buf) in packets {
-            let secondary = batch.setup(s)?;
+            let secondary = batch.setup(s).inspect_err(|_| {
+                Self::dry_rows(s, &paths);
+            })?;
             while !buf.is_empty() {
-                let path = Path::read(&mut buf, s, batch.brush)?;
+                let path = Path::read(&mut buf, s, batch.brush).inspect_err(|_| {
+                    Self::dry_rows(s, &paths);
+                })?;
                 if path.area.0 < path.area.2 && path.area.1 < path.area.3 && path.opacity != 0. {
-                    paths.push(OrderedPath {
+                    let job = OrderedPath {
                         batch,
                         path,
                         secondary,
-                    });
+                    };
+                    if job.can_repeat() {
+                        paths.push(job);
+                    } else {
+                        dabs += Self::dry_rows(s, &paths);
+                        paths.clear();
+                        dabs += job.paint(s, &mut StrokeScratch::default(), false);
+                    }
                 }
                 if paths.len() == 16384 {
                     dabs += Self::dry_rows(s, &paths);
@@ -1154,10 +1221,10 @@ impl Batch<'_> {
         // workers for rows outside the clipped paths.
         let (mut top, mut bottom, mut area) = (s.h, 0, 0_usize);
         for job in paths {
-            let (x, y, r, b) = job.path.area;
+            let (_, y, _, b) = job.path.area;
             top = top.min(y);
             bottom = bottom.max(b);
-            area = area.saturating_add((r - x) * (b - y));
+            area = area.saturating_add(pixel_area(job.path.area));
         }
         let jobs = (area / (s.side * s.side)).min(2 * rayon::current_num_threads());
         if paths.len() < 16 || jobs < 2 || top / s.side == (bottom - 1) / s.side {
@@ -1248,6 +1315,77 @@ mod tests {
         data
     }
     #[test]
+    fn a_narrow_band_does_not_copy_the_whole_selection_or_pad_sparse_rows() {
+        let mut coverage = Coverage::new(9216, 16, (0, 0, 9216, 128));
+        for x in (0..9216).step_by(BLOCK) {
+            *coverage.at(x, 15) = 1.;
+        }
+        let Coverage::Sparse { blocks, .. } = coverage else {
+            panic!("a full-width band became dense");
+        };
+        assert_eq!(
+            blocks.iter().flatten().map(|v| v.len()).sum::<usize>(),
+            9216 * 16
+        );
+
+        let mut brush = test_brush();
+        brush.wet = 0.;
+        let mut surface = Surface::empty(1024, 1024, 64);
+        let mut data = example();
+        // A path spanning the canvas. A single band alone would qualify
+        // for a contiguous 1 MiB snapshot, multiplied by every worker.
+        for p in data[16 + POINT_BYTES..].chunks_exact_mut(POINT_BYTES) {
+            p[..4].copy_from_slice(&1023f32.to_le_bytes());
+            p[4..8].copy_from_slice(&1023f32.to_le_bytes());
+        }
+        let mask = vec![95; surface.w * surface.h];
+        let job = OrderedPath {
+            batch: Batch {
+                selection: Some(&mask),
+                ..batch(&brush)
+            },
+            path: Path::read(&mut data.as_slice(), &surface, &brush).unwrap(),
+            secondary: None,
+        };
+        surface.clip.3 = surface.side;
+        let mut scratch = StrokeScratch::default();
+        assert!(job.paint(&mut surface, &mut scratch, false) > 0);
+        assert!(surface.allocated() > 0);
+        assert!(scratch.selected.is_empty());
+    }
+
+    #[test]
+    fn bands_preserve_sparse_layout_and_bound_repeated_walks() {
+        let whole = (0, 0, 4096, 4096);
+        let mut coverage = Coverage::new(4096, 256, whole);
+        *coverage.at(4095, 255) = 1.;
+        let Coverage::Sparse { blocks, .. } = coverage else {
+            panic!("a thin slice of a long diagonal became dense");
+        };
+        assert_eq!(blocks.iter().flatten().count(), 1);
+
+        let mut brush = test_brush();
+        brush.tips = 1;
+        brush.wet = 0.;
+        let surface = Surface::empty(4096, 4096, 64);
+        let data = example();
+        let mut job = OrderedPath {
+            batch: batch(&brush),
+            path: Path::read(&mut data.as_slice(), &surface, &brush).unwrap(),
+            secondary: None,
+        };
+        job.path.length = 4096. * 2f32.sqrt();
+        assert!(job.can_repeat());
+        let mut multi = brush.clone();
+        multi.tips = 4;
+        job.batch = batch(&multi);
+        assert!(!job.can_repeat());
+        job.batch = batch(&brush);
+        job.path.length = 22_000.;
+        assert!(!job.can_repeat());
+    }
+
+    #[test]
     fn only_bounded_dry_washes_split_with_an_ordered_recorder() {
         rayon::ThreadPoolBuilder::new()
             .num_threads(4)
@@ -1301,14 +1439,47 @@ mod tests {
                 let mut repeated = original.to_vec();
                 repeated.extend(original[2 * POINT_BYTES..].repeat(1025 - 3));
                 job.path.data = &repeated[..1024 * POINT_BYTES];
+                assert!(job.can_repeat());
                 assert_eq!(job.record_rows(&mut s, &mut scratch), Some(count));
                 job.path.data = &repeated;
+                assert!(!job.can_repeat());
                 assert_eq!(job.record_rows(&mut s, &mut scratch), None);
                 job.path.data = original;
                 let mut large = Surface::empty(4096, 2048, 64);
                 job.path.area = large.clip;
                 assert_eq!(job.record_rows(&mut large, &mut scratch), None);
             });
+    }
+
+    #[test]
+    fn invalid_packet_keeps_the_preceding_batch() {
+        let mut brush = test_brush();
+        brush.wet = 0.;
+        let good = batch(&brush);
+        let bad = Batch {
+            texture: b"x",
+            ..good
+        };
+        let data = example().repeat(16);
+        let packets: [Packet<'_>; 2] = [(good, &data), (bad, &data)];
+        let mut reference = Surface::empty(192, 144, 32);
+        Batch::series(&mut reference, &packets[..1], false).unwrap();
+        for record in [false, true] {
+            let mut result = Surface::empty(192, 144, 32);
+            let mut steps = 0;
+            let error = if record {
+                Batch::schedule(&mut result, &packets, true, 0, Some(&mut |_, _| steps += 1))
+            } else {
+                Batch::dry(&mut result, &packets)
+            };
+            assert_eq!(error.unwrap_err(), "invalid texture dimensions");
+            assert_eq!(steps, if record { 16 } else { 0 });
+            for y in 0..result.h {
+                for x in 0..result.w {
+                    assert_eq!(result.pixel(x, y), reference.pixel(x, y));
+                }
+            }
+        }
     }
 
     #[test]
@@ -1436,7 +1607,7 @@ mod tests {
                     length: path.length,
                     carried: CLEAR,
                     fibers: (brush.shape == Shape::Fiber).then(|| Fibers::new(path.seed, 13.4)),
-                    coverage: Coverage::new(layer.w, layer.h),
+                    coverage: Coverage::new(layer.w, layer.h, (0, 0, layer.w, layer.h)),
                     origin: (0, 0),
                 };
                 path.imprints(&brush, |tip| {

@@ -10,7 +10,8 @@ from impasto.render import Renderer
 
 @pytest.mark.parametrize("preset", ["pencil", "loaded_oil", "wash", "wet_push", "eraser"])
 @pytest.mark.parametrize("tile,mask", [(32, True), (128, False)])
-def test_parallel_batches_match_serial_and_count_crossings_once(preset, tile, mask):
+@pytest.mark.parametrize("paths", [32, 120])
+def test_parallel_batches_match_serial_and_count_crossings_once(preset, tile, mask, paths):
     w, h = 353, 308
     box = (0, 0, w, h)
     rng = np.random.default_rng(512)
@@ -24,7 +25,7 @@ def test_parallel_batches_match_serial_and_count_crossings_once(preset, tile, ma
             color_value=(i, 101, 190, 80 + i),
             seed=i,
         ).data
-        for i, (x, y) in enumerate(rng.integers((-60, -30), (w, h), (120, 2)))
+        for i, (x, y) in enumerate(rng.integers((-60, -30), (w, h), (paths, 2)))
     )
     source = Surface(w, h, tile)
     source.ramp((0, 0), (w, h), (91, 17, 24, 199), (42, 77, 32, 121), False, False)
@@ -37,8 +38,72 @@ def test_parallel_batches_match_serial_and_count_crossings_once(preset, tile, ma
         )
         return count, dest.read(box, True, False)
 
-    assert len(records) > 8192
+    assert len(records) >= 1024 and (len(records) < 8192) == (paths == 32)
     assert render(True) == render(False)
+
+
+@pytest.mark.parametrize("trace,paths", [(False, 16), (True, 1), (True, 16)])
+def test_truncated_tail_preserves_the_same_complete_strokes_and_replay(trace, paths):
+    # The streaming parser cannot withdraw a prefix already submitted in
+    # an earlier batch. A different parallel threshold must not change it.
+    size = (191, 131)
+    brush = Brush.preset("round", wet=0)
+    records = b"".join(
+        stroke_op(
+            [(10, 10 + i), (135, 93 - i)],
+            brush=brush,
+            size=12,
+            color_value=(205, 53, i, 150),
+            seed=i,
+        ).data
+        for i in range(paths)
+    )
+
+    def render(parallel):
+        layer = Surface(*size, 32)
+        track = _native.ViewTrack(size, (64, 40)) if trace else None
+        with pytest.raises(ValueError, match="short stroke header"):
+            layer.paint(
+                brush.settings(),
+                records + b"!",
+                brush.tip,
+                False,
+                brush.texture,
+                None,
+                parallel,
+                track,
+            )
+        assert layer.tile_count()
+        return layer.read((0, 0, *size), True, False), track.store() if trace else None
+
+    assert render(False) == render(True)
+
+
+@pytest.mark.parametrize("size", [1.75, 23.0])
+def test_band_boundaries_keep_phase_and_order_past_a_single_long_stroke(size):
+    w, h = 347, 256
+    brush = Brush.preset(
+        "flat", wet=0, taper=0.11, pressure_size=0.9, jitter=0.3, scatter=1.2, tips=2
+    )
+    strokes = []
+    for i in range(35):
+        # One outlier between two splittable groups. The long segment
+        # starts outside the page, but the tip can still paint this band.
+        start = -7000 if i == 17 else -50
+        points = [(i * 8, start, 0.3), (108, 112, 1), (330 - i, 318, 0.7)]
+        strokes.append(
+            stroke_op(
+                points, brush=brush, size=size, color_value=(125, 4 * i, 100, 145), seed=i
+            ).data
+        )
+    actual = Surface(w, h, 32)
+    target = actual.fork()
+    args = (brush.tip, False, brush.texture, None)
+    serial = sum(target.paint(brush.settings(), op, *args, False) for op in strokes)
+    count = actual.paint(brush.settings(), b"".join(strokes), *args, True)
+    assert count == serial
+    full = (0, 0, w, h)
+    assert actual.read(full, True, False) == target.read(full, True, False)
 
 
 @pytest.mark.parametrize("wet", [False, True])
