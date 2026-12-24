@@ -169,7 +169,7 @@ test('activation and the first render share one visible-time budget',async()=>{
 test('hidden time is excluded from both activation and subsequent render deadlines',async()=>{
  const h=harness(),view=h.mount()
  h.tick(1900);h.hidden(true);h.tick(20000);h.reply(h.messages[0],'active');await flush()
- assert.equal(h.workers[0].message,undefined)
+ assert.equal(h.workers.length,0)
  h.hidden(false);h.tick(1500);h.workers[0].respond()
  assert.equal(h.renders.length,1)
  h.tick(1100);view.update({document:{version:2}})
@@ -181,13 +181,78 @@ test('hidden time is excluded from both activation and subsequent render deadlin
 
 test('a view with no input waits after activation without expiring',async()=>{
  const h=harness(),view=h.mount(false)
- h.reply(h.messages[0],'first');await flush()
- h.tick(30000)
+ h.tick(2700);h.reply(h.messages[0],'first');await flush()
+ h.tick(30000);h.hidden(true);h.hidden(false);h.tick(30000)
  assert.equal(h.failures.length,0)
+ assert.equal(h.workers.length+h.timers.size,0)
  view.update({document:{version:1}})
+ h.tick(799)
  h.workers[0].respond()
  assert.equal(h.renders.length,1)
  view.dispose()
+})
+
+test('an initially hidden view neither requests a grant nor starts a script',async()=>{
+ const h=harness()
+ h.hidden(true)
+ const skipped=h.mount()
+ skipped.dispose()
+ const active=h.mount()
+ active.update({version:2})
+ h.tick(30000)
+ assert.equal(h.timers.size+h.waiting.size+h.messages.length+h.workers.length,0)
+ assert.equal(h.stats(),undefined)
+ h.hidden(false);h.hidden(false)
+ assert.equal(h.messages.length,1)
+ assert.equal(h.stats().starts,1)
+ h.hidden(true);h.reply(h.messages[0],'active');await flush()
+ active.update({version:3})
+ assert.equal(h.workers.length+h.timers.size,0)
+ h.hidden(false)
+ assert.equal(h.workers.length,1)
+ assert.equal(h.workers[0].message.state.version,3)
+ h.workers[0].respond()
+ active.dispose()
+ assert.equal(h.messages[1].body.grant,'active')
+ assert.equal(h.waiting.size+h.listeners.size+h.timers.size,0)
+})
+
+test('disposing a prepared view without input releases its grant without running code',async()=>{
+ const h=harness(),view=h.mount(false)
+ h.reply(h.messages[0],'unused');await flush()
+ view.dispose()
+ view.update({version:2});h.hidden(false)
+ assert.equal(h.messages[1].body.grant,'unused')
+ assert.equal(h.stats().running,0)
+ assert.equal(h.waiting.size+h.listeners.size+h.timers.size+h.workers.length,0)
+})
+
+test('a panel closed before the deferred toggle ignores late activation and can reopen',async()=>{
+ const h=harness()
+ let section,resize
+ const element=()=>({dataset:{},append(){},replaceChildren(){},remove(){},isConnected:true})
+ h.context.document.createElement=element
+ h.context.ResizeObserver=class{
+  constructor(fn){resize=()=>fn([{contentRect:{width:128}}])}
+  observe(){}
+  disconnect(){}
+ }
+ const panel=h.context.panelView({...pack,view:'editor.panel'},{append(node){section=node}})
+ panel.update({version:1})
+ section.open=true;section.ontoggle();resize()
+ section.open=false
+ h.reply(h.messages[0],'first');await flush()
+ assert.equal(h.workers.length,0)
+ assert.equal(h.messages[1].body.grant,'first')
+ section.ontoggle()
+ section.open=true;section.ontoggle();resize()
+ h.reply(h.messages[2],'second');await flush()
+ assert.equal(h.workers.length,1)
+ assert.equal(h.workers[0].message.state.version,1)
+ panel.dispose()
+ assert.equal(h.messages[3].body.grant,'second')
+ assert.equal(h.stats().running,0)
+ assert.equal(h.waiting.size+h.listeners.size+h.timers.size,0)
 })
 
 test('a failed send retires one view without dropping the same frame for its neighbour',async()=>{

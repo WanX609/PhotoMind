@@ -7,11 +7,7 @@ export function createViewWorker(pack,ready,render,failed){
  const {id,version}=pack
  const send=desktop.plugins.command
  const activity=desktop.plugins.activity
- const stats=activity.get(id)??{version,starts:0,running:0,replies:0,merged:0,errors:0,peak:0}
- activity.set(id,stats)
- stats.starts++
- stats.running++
- const requested=performance.now()
+ let stats,requested,source
  // A text label does not need a message per stroke. Give each passive
  // view its own pacing and back off if it is slow. Interactive replies
  // (shortcuts and live handoff) keep their existing event semantics.
@@ -38,21 +34,30 @@ export function createViewWorker(pack,ready,render,failed){
  }
  function visibility(){
   if(document.hidden){pauseClock();return}
-  if(!worker||pending)runClock()
+  if(!stats){
+   stats=activity.get(id)??{version,starts:0,running:0,replies:0,merged:0,errors:0,peak:0}
+   activity.set(id,stats)
+   stats.starts++
+   stats.running++
+   requested=performance.now()
+   start().catch(e=>fail(e.message))
+   return
+  }
+  if((!worker&&source===undefined)||pending)runClock()
   resume()
  }
  const release=()=>{if(grant)send({op:'release',id,grant}).catch(()=>{})}
  function dispose(){
   if(closed)return
   closed=true
-  stats.running--
+  if(stats)stats.running--
   clearTimeout(timeout)
   clearTimeout(wake)
   document.removeEventListener('visibilitychange',visibility)
   activation.abort()
   worker?.terminate()
   release()
-  grant=worker=queued=pending=null
+  grant=worker=queued=pending=source=null
  }
  function fail(error){
   if(closed)return
@@ -64,7 +69,7 @@ export function createViewWorker(pack,ready,render,failed){
  // At most one event in flight, plus the newest state. A slow view
  // never queues old frames or holds up the live stream.
  function resume(){
-  if(closed||!queued||!worker||pending||wake||document.hidden)return
+  if(closed||!queued||(!worker&&source===undefined)||pending||wake||document.hidden)return
   const wait=notBefore-performance.now()
   if(wait>1){
    wake=setTimeout(()=>{wake=0;resume()},Math.ceil(wait))
@@ -73,6 +78,12 @@ export function createViewWorker(pack,ready,render,failed){
   pending=queued;queued=null
   if(serial)remaining=1500
   runClock()
+  // A Worker executes top-level code as soon as it is constructed. Start
+  // that work only with visible input and a running response deadline.
+  if(!worker){
+   try{launch(source);source=undefined}
+   catch{fail(tr('脚本运行失败'));return}
+  }
   sentAt=performance.now()
   // Structured cloning can fail synchronously before a Worker sees the frame.
   // Retire only this view so the caller can keep updating its neighbours.
@@ -81,7 +92,7 @@ export function createViewWorker(pack,ready,render,failed){
  }
  function update(state){
   if(closed)return
-  if(queued)stats.merged++
+  if(queued&&stats)stats.merged++
   queued=state
   resume()
  }
@@ -99,6 +110,11 @@ export function createViewWorker(pack,ready,render,failed){
   // when a view has no input yet or the document is hidden.
   pauseClock()
   if(remaining<=0){fail(tr('响应超时'));return}
+  if(typeof response.worker!=='string'){fail(tr('消息无效'));return}
+  source=response.worker
+  resume()
+ }
+ function launch(script){
   const code=`"use strict";
     if(self.origin!=="null"||self.chrome?.webview)throw Error("Isolation unavailable")
     self.onmessage=({data})=>{
@@ -107,7 +123,7 @@ export function createViewWorker(pack,ready,render,failed){
       if(message.length>${maxLength})throw Error("View response too large")
       self.postMessage(message)
     }
-    ${response.worker}\n`
+    ${script}\n`
   worker=new Worker('data:text/javascript;charset=utf-8,'+encodeURIComponent(code),{name:id})
   worker.onerror=event=>{event.preventDefault();fail(tr('脚本运行失败'))}
   worker.onmessageerror=()=>fail(tr('消息无效'))
@@ -129,9 +145,8 @@ export function createViewWorker(pack,ready,render,failed){
     resume()
    }catch{fail(tr('返回内容无效'))}
   }
-  resume()
  }
- start().catch(e=>fail(e.message))
+ visibility()
  return {update,dispose}
 }
 
@@ -215,7 +230,11 @@ function panelView(pack,bar){
   if(closed||!section.open)return
   if(!entry.contentRect.width){if(worker)stop();return}
   if(!worker){
-   worker=createViewWorker(pack,()=>{},draw,reason=>{
+   worker=createViewWorker(pack,()=>{
+    // The native activation may finish after the disclosure has closed
+    // but before the browser dispatches its deferred toggle event.
+    if(!section.open||!section.isConnected)stop()
+   },draw,reason=>{
     dispose()
     toast(pack.name+' · '+reason)
    })
