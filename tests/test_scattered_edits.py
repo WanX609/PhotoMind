@@ -390,3 +390,183 @@ def test_review_cannot_overwrite_a_compressed_or_lower_stack_checkpoint(prefix):
         assert doc.render_stats()["incremental"] == 1
         assert doc.read(linear=True).tobytes() == serial(doc)
         assert renderer.cached_bytes <= renderer.budget
+
+
+@pytest.mark.parametrize("packed", [False, True])
+@pytest.mark.parametrize("capacity", [1, 2])
+def test_editing_below_an_eviction_recovers_only_marked_pixels(capacity, packed):
+    from impasto._native import StoredSurface
+
+    doc = Canvas(769, 683, tile_size=128)
+    with doc.edit():
+        doc.gradient((0, 0), doc.size, "navy", "gold")
+        middle = doc.layer("underglaze", opacity=0.65, mode="multiply")
+        doc.fill("#ba775982")
+        doc.strokes([[(450, y), (655, y)] for y in range(125, 453)], "white", 2)
+        doc.layer("light")
+        doc.stroke([(62, 100), (512, 512)], "#ffffb849", 16)
+    # One budget can retain only the finished image. The other has room
+    # for a lower stack plus the working layer. Drop the raw underpainting.
+    renderer = doc._renderer
+    renderer.budget = capacity * (renderer._slots * renderer._tile_bytes + renderer._index_bytes)
+    original = doc.snapshot()
+    before = original.read(linear=True).tobytes()
+    full = renderer.composite
+    assert len(full.state.roots) == (3 if capacity == 1 else 2)
+    renderer.release_covered()
+    if packed:
+        renderer.store_tiles()
+        assert isinstance(renderer.composite.image, StoredSurface)
+    assert middle not in renderer.cache
+    doc.stroke([(119, 121), (144, 148)], "coral", 17, brush="wet_oil", layer=middle)
+    renderer.reset_stats()
+    after, stats = check_history(doc, original.read(linear=True))
+    assert stats["incremental"] and stats["operations"] < 10
+    assert after.tobytes() != before == original.read(linear=True).tobytes()
+    assert renderer.cached_bytes <= renderer.budget
+    # A later mark well outside the repaired region must not be clipped.
+    doc.stroke([(476, 202)], "lime", 18)
+    assert doc.read(linear=True).tobytes() == serial(doc)
+
+
+def test_repair_cannot_cut_through_a_new_clip_chain():
+    doc = Canvas(449, 321, cache_mb=7, tile_size=64)
+    with doc.edit():
+        doc.fill("#244155")
+        wash = doc.layer("wash")
+        doc.fill("#ad276743")
+        doc.stroke([(20, 20), (60, 91)], "#aa2248", 11)
+        top = doc.layer("gold")
+        doc.fill("#eea14383")
+    before = doc.read(linear=True)
+    renderer = doc._renderer
+    assert renderer.composite.state.roots == doc._state.roots[:-1]
+    renderer.release_covered()
+    with doc.edit():
+        doc.stroke([(61, 90)], "pink", 8, layer=wash)
+        doc.configure(top, clip=True)
+    after, _ = check_history(doc, before)
+    assert not np.array_equal(after, before)
+
+
+def test_cancelled_prefix_repair_discards_every_patch(monkeypatch):
+    doc = Canvas(449, 321, cache_mb=7, tile_size=64)
+    with doc.edit():
+        doc.fill("#402010")
+        wash = doc.layer("wash")
+        doc.fill("#eea88455")
+        doc.layer("light")
+        doc.fill("#f2de7519")
+        doc.stroke([(42, 20)], "white", 18)
+    original = doc.read(linear=True)
+    r = doc._renderer
+    r.release_covered()
+    cached = r.composite
+    assert wash not in r.cache and len(cached.state.roots) == 2
+    with doc.edit():
+        doc.stroke([(28, 29)], "red", 6, layer=wash)
+        doc.stroke([(416, 279)], "gold", 7, layer=wash)
+    draw = r.draw
+    windows = []
+
+    def stop_at_second(*args, **kwargs):
+        if box := kwargs.get("window"):
+            windows.append(box)
+            if len(windows) == 2:
+                raise InterruptedError
+        return draw(*args, **kwargs)
+
+    with monkeypatch.context() as m:
+        m.setattr(r, "draw", stop_at_second)
+        with pytest.raises(InterruptedError):
+            doc.read(linear=True)
+    assert r.composite is cached
+    assert r.cached_bytes <= r.budget
+    check_history(doc, original)
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_retarget_or_lock_layers_reuses_pixels_but_next_command_obeys_lock(partial):
+    doc = Canvas(769, 683, tile_size=128)
+    with doc.edit():
+        doc.fill("navy")
+        layer = doc.layer("wash")
+        doc.stroke([(114, 141)], "coral", 30)
+        doc.layer("light")
+        doc.fill("#d2af5128")
+    renderer = doc._renderer
+    renderer.budget = (1 + partial) * (
+        renderer._slots * renderer._tile_bytes + renderer._index_bytes
+    )
+    original = doc.snapshot()
+    renderer.release_covered()
+    renderer.store_tiles()
+    assert layer not in renderer.cache
+    assert len(renderer.composite.state.roots) == 3 - partial
+    renderer.reset_stats()
+    doc.activate(layer)
+    with doc.edit():
+        doc.configure(layer, name="renamed", alpha_lock=True)
+        doc.configure(layer, locked=True)
+    with pytest.raises(PermissionError):
+        doc.stroke([(140, 141)], "gold", 2)
+    assert doc.sample(114, 141) == original.sample(114, 141)
+    box = (84, 90, 154, 161)
+    assert np.array_equal(doc.read(box), original.read(box))
+    doc.configure(layer, locked=False)
+    before = doc.read(linear=True)
+    assert np.array_equal(before, original.read(linear=True))
+    assert renderer.stats["composite_hits"] == 3
+    assert renderer.stats["operations"] == 0
+    doc.stroke([(110, 141), (186, 141)], "lime", 10)
+    after, stats = check_history(doc, before)
+    assert stats["incremental"]
+    assert not np.array_equal(after[141, 114], before[141, 114])
+    assert np.array_equal(after[141, 180], before[141, 180])
+    with doc.edit():
+        doc.configure(layer, name="fade", opacity=0.4)
+        doc.stroke([(114, 141)], "red", 2)
+    renderer.reset_stats()
+    assert doc.read(linear=True).tobytes() == serial(doc)
+    assert not renderer.stats["composite_hits"]
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_srgb_pass_through_cannot_tint_a_neighbour_when_tiles_split(masked):
+    doc = Canvas(332, 245, tile_size=64)
+    with doc.edit():
+        doc._state.composite_space = "srgb"
+        doc.gradient((3, 6), doc.size, "#a6752312", "#327a5bcc")
+        group = doc.group("mist", mode="pass_through", opacity=1 if masked else 0.7)
+        if masked:
+            doc.configure(group, mask=np.full((245, 332), 151, dtype="u1"))
+        layer = doc.layer("mark", parent=group)
+    first = doc.read(linear=True)
+    doc.stroke([(97, 96)], "#d53965", 5, layer=layer)
+    got = doc.read(linear=True)
+    cold = np.frombuffer(serial(doc), dtype="<f4").reshape(first.shape)
+    box = (64, 64, 73, 73)
+    sub = np.s_[64:73, 64:73]
+    assert cold[sub].tobytes() == first[sub].tobytes()
+    assert got.tobytes() == cold.tobytes()
+    doc._renderer.clear()
+    assert doc.read(box, linear=True).tobytes() == cold[sub].tobytes()
+
+
+def test_undo_does_not_retain_empty_composite_tiles():
+    doc = Canvas(512, 384, tile_size=64)
+    with doc.edit():
+        doc.stroke([(8, 8)], "gold", 5)
+        doc.layer("top")
+    original = doc.snapshot()
+    expected = original._surface.tile_count()
+    for x in range(120, 480, 64):
+        doc.stroke([(x, 145)], "white", 7)
+        assert doc.snapshot()._surface.tile_count() == expected + 1
+        doc.undo()
+        doc._renderer.reset_stats()
+        clear = doc.snapshot()
+        assert np.array_equal(clear.read(linear=True), original.read(linear=True))
+        assert doc.render_stats()["incremental"]
+        assert clear._surface.tile_count() == expected
+        assert doc._renderer.composite.image.tile_count() == expected

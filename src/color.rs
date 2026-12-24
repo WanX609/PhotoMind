@@ -275,7 +275,9 @@ fn convert(mut p: Pixel, transfer: fn(f32) -> f32) -> Pixel {
 
 #[inline]
 pub fn lerp_srgb(a: Pixel, b: Pixel, t: f32) -> Pixel {
-    if t == 0. {
+    // A pass-through group can detach a whole tile to change one pixel.
+    // Unchanged neighbours must not make a lossy transfer round trip.
+    if t == 0. || a == b {
         return a;
     }
     convert(lerp(convert(a, srgb), convert(b, srgb), t), linear)

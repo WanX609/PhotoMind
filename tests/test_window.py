@@ -340,3 +340,29 @@ def test_cold_stack_after_eyedropper_and_individual_layer_read():
     assert stats["cache_hits"] >= 1
     assert stats["operations"] <= 551
     assert stats["cached_bytes"] <= doc._renderer.budget
+
+
+def test_exact_repair_clones_only_inside_the_window_and_can_release_empty_edges():
+    source = Surface(175, 105, 32)
+    empty = Surface(175, 105, 32)
+    extent = 0, 0, 175, 105
+    source.write((0, 0), (175, 105), bytes([220, 71, 5, 235]) * (175 * 105), True, False)
+    original = source.read(extent, True, False)
+    for rect in [(31, 6, 78, 98), (32, 64, 175, 105), (174, 104, 175, 105), extent]:
+        l, t, r, b = rect
+        target = empty.fork()
+        target.set_clip(rect)
+        target.blit(source, 0, 0)
+        copy = target.fork()
+        target.blit(empty, 0, 0)
+        assert not target.tile_count()
+        expected = np.zeros((105, 175, 4), dtype="<f4")
+        expected[t:b, l:r] = np.frombuffer(original, dtype="<f4").reshape(expected.shape)[t:b, l:r]
+        assert copy.read(extent, True, False) == expected.tobytes()
+        copy.set_clip(rect)
+        copy.clear()
+        assert not copy.tile_count()
+    assert source.read(extent, True, False) == original
+    empty.set_clip((5, 3, 134, 100))
+    empty.clear()
+    assert not empty.tile_count()

@@ -170,6 +170,23 @@ def _same_pages(blocks, previous):
     )
 
 
+def _same_properties(node, base):
+    # Layer locks constrain future commands. Existing operations recorded
+    # their alpha locks at creation. Compare every other field by default.
+    return (
+        replace(
+            node, name=base.name, locked=base.locked, alpha_lock=base.alpha_lock, blocks=base.blocks
+        )
+        == base
+    )
+
+
+def _same_layer(node, base):
+    return node is not None and (
+        node == base or (node.blocks == base.blocks and _same_properties(node, base))
+    )
+
+
 class _Composite(NamedTuple):
     state: State
     image: Surface | _native.StoredSurface
@@ -693,7 +710,7 @@ class Renderer:
             prior = before.nodes[key]
             if node == prior:
                 continue
-            if replace(node, blocks=prior.blocks) != prior:
+            if not _same_properties(node, prior):
                 return None
             # The last short block can be repacked. Check actual immutable
             # operations, never infer damage from the requested preview box.
@@ -732,40 +749,44 @@ class Renderer:
         l, t, r, b = area
         return max(0, l), max(0, t), min(self.size[0], r), min(self.size[1], b)
 
-    def update_snapshot(self, image, before, after):
-        """Share untouched tiles of a full frame only for a proven append."""
+    def update_snapshot(self, image, before, after, *, allow_undo=False):
+        """Repair only proven append damage, optionally in the reverse direction."""
         bounds = self._append_bounds(before, after)
+        if not bounds and allow_undo:
+            bounds = self._append_bounds(after, before)
         if not bounds:
             return None
         area, boxes = bounds
-        region = self._patch_area(area)
-        if region:
-            regions = [region]
-        elif 2 <= len(boxes) <= _MAX_PATCHES:
-            regions = self._patch_regions(boxes)
-        else:
+        # Charge complete tiles for the copy-on-write budget. Reconstruct
+        # only pixels that can change, so a cached crop covering the mark
+        # can still serve a brush straddling a tile boundary.
+        if self._patch_area(area):
+            boxes = [area]
+        elif not (2 <= len(boxes) <= _MAX_PATCHES and self._patch_regions(boxes)):
             return None
-        if not regions:
-            return None
-        # A sequence of look(since=...) calls uses each complete result
-        # as the next comparison base. Only advance a matching full frame,
-        # never a lower-stack checkpoint or an idle compressed backing.
+
         cached = self.composite
         advance = (
-            cached is not None and cached.state is before and isinstance(cached.image, Surface)
+            cached is not None
+            and cached.state is before
+            and (cached.image is image or isinstance(cached.image, Surface))
         )
-        result = (cached.image if advance else image).fork()
-        for region in regions:
+        result = _working_copy(cached.image if advance else image, None, None)
+        w, h, _ = self.size
+        for l, t, r, b in boxes:
+            region = max(0, l), max(0, t), min(w, r), min(h, b)
             patch = self.draw(after, committed=True, window=region)
-            result.replace_tiles(patch, region)
-        # Publish after every region succeeds. Don't evict additional layers
-        # just to accommodate a growing sparse frame.
+            result.set_clip(region)
+            result.blit(patch, 0, 0)
+        result.set_clip(self.full)
+        # Publish after every region succeeds. A comparison with a user's
+        # snapshot cannot replace an unrelated prefix or stored backing.
         if (
             advance
             and self.composite is cached
             and self._layer_bytes() + self._surface_bytes(result) <= self.budget
         ):
-            self.composite = _Composite(after, result)
+            self.composite = cached._replace(state=after, image=result)
         self.stats["incremental"] += 1
         return result
 
@@ -1193,18 +1214,33 @@ class Renderer:
         self.composite = _Composite(state, image)
         self._trim()
 
-    @staticmethod
-    def _extends(state, base):
-        # A new clip must be applied to its immediate base, never to a merged
-        # stack. Compare nested nodes too. Immutable blocks compare by identity.
-        count = len(base.roots)
-        return (
-            len(state.roots) > count
-            and state.composite_space == base.composite_space
-            and state.roots[:count] == base.roots
-            and not state.nodes[state.roots[count]].clip
-            and all(state.nodes.get(k) == n for k, n in base.nodes.items())
-        )
+    def _backdrop(self, state, repair):
+        """Match or repair a complete image or an unchanged cut in the stack."""
+        base, image, _ = self.composite
+        if state is base:
+            self.stats["composite_hits"] += 1
+            return image
+        cut = len(base.roots)
+        # A new clip belongs to its immediate base, never to a merged stack.
+        if (
+            state.composite_space != base.composite_space
+            or state.size != base.size
+            or state.roots[:cut] != base.roots
+            or (len(state.roots) > cut and state.nodes[state.roots[cut]].clip)
+        ):
+            return None
+        # Inspect nested nodes too. Locks and labels do not affect prior marks.
+        if all(_same_layer(state.nodes.get(k), node) for k, node in base.nodes.items()):
+            self.stats["composite_hits"] += 1
+            return image
+        if not repair:
+            return None
+        if cut < len(state.roots):
+            # Like _compose, make new checkpoints only on a flat stack.
+            if len(state.nodes) != len(state.roots):
+                return None
+            state = self._prefix(state, cut)
+        return self.update_snapshot(image, base, state, allow_undo=True)
 
     @staticmethod
     def _covers(box, window):
@@ -1372,15 +1408,14 @@ class Renderer:
         roots = state.roots
         backdrop = None
         if committed and source is None and self.composite is not None:
-            cached, image, _ = self.composite
-            if state is cached or self._extends(state, cached):
-                # Reuse the immutable backing on the next request. A stale
-                # composite should never be unpacked merely to discard it.
-                self.stats["composite_hits"] += 1
-                if state is cached:
-                    return _working_copy(image, window, point)
-                roots = roots[len(cached.roots) :]
-                backdrop = image
+            cut = len(self.composite.state.roots)
+            backdrop = self._backdrop(
+                state, repair=window is None and point is None and prepared is None
+            )
+            if backdrop is not None:
+                if cut == len(roots):
+                    return _working_copy(backdrop, window, point)
+                roots = roots[cut:]
 
         # Adjustment layers can depend on distant pixels in other layers.
         # A stack-wide contrast or blur still needs all source pixels.

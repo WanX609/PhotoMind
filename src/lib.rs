@@ -9,7 +9,7 @@ mod region;
 mod surface;
 mod tile;
 
-use color::{rgba, unpack, Mode, CLEAR};
+use color::{rgba, unpack, Mode};
 use pyo3::pybacked::{PyBackedBytes, PyBackedStr};
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
 use surface::{Rect, Surface};
@@ -67,9 +67,6 @@ fn check(ok: bool, reason: &str) -> PyResult<()> {
 fn valid(s: &Surface, r: Rect) -> bool {
     r.0 < r.2 && r.1 < r.3 && r.2 <= s.w && r.3 <= s.h
 }
-fn compatible(a: &Surface, b: &Surface) -> bool {
-    (a.w, a.h, a.side) == (b.w, b.h, b.side)
-}
 fn blend_mode(name: &str) -> PyResult<Mode> {
     serde_json::from_value(serde_json::Value::String(name.into()))
         .map_err(|e| PyValueError::new_err(e.to_string()))
@@ -118,7 +115,7 @@ impl Surface {
     /// destination slot, and a later brush still gets normal copy-on-write.
     fn replace_tiles(&mut self, source: &Surface, area: Rect) -> PyResult<()> {
         check(
-            valid(self, area) && (self.w, self.h, self.side) == (source.w, source.h, source.side),
+            valid(self, area) && self.same_grid(source),
             "invalid tile replacement",
         )?;
         let first = area.0 / self.side;
@@ -162,7 +159,7 @@ impl Surface {
         if self.clip == (0, 0, self.w, self.h) {
             self.tiles.fill(None);
         } else {
-            self.visit(self.clip, |_, _, row| row.fill(CLEAR));
+            self.replace_clip(None);
         }
     }
     fn sample(&self, x: usize, y: usize) -> PyResult<[u8; 4]> {
@@ -391,7 +388,7 @@ impl Surface {
         clip: bool,
         srgb: bool,
     ) -> PyResult<()> {
-        check(compatible(self, source), "different surface dimensions")?;
+        check(self.same_grid(source), "different surface dimensions")?;
         check((0.0..=1.).contains(&opacity), "invalid opacity")?;
         let mode = blend_mode(mode)?;
         py.allow_threads(|| self.over(source, opacity, mode, clip, parallel, srgb));
@@ -502,7 +499,7 @@ impl Surface {
         amount: f32,
     ) -> PyResult<()> {
         check(
-            compatible(self, before)
+            self.same_grid(before)
                 && (0.0..=1.).contains(&amount)
                 && (mask.len() == self.w * self.h || (mask.is_empty() && amount < 1.)),
             "invalid selection",

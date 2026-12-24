@@ -8,6 +8,15 @@ pub type Rect = (usize, usize, usize, usize); // x0,y0,x1,y1; high ends exclusiv
 pub(crate) type Tile = Option<Arc<Pixels>>;
 
 #[inline]
+fn shares_tile(a: Option<&Arc<Pixels>>, b: Option<&Arc<Pixels>>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        _ => false,
+    }
+}
+
+#[inline]
 fn writable(tile: &mut Tile, side: usize) -> &mut Pixels {
     Arc::make_mut(tile.get_or_insert_with(|| Arc::new(Pixels::filled(side * side, CLEAR))))
 }
@@ -120,9 +129,55 @@ impl Surface {
             rect.3.min(self.clip.3),
         )
     }
+    pub(crate) fn same_grid(&self, src: &Self) -> bool {
+        (self.w, self.h, self.side) == (src.w, src.h, src.side)
+    }
+
+    /// Copy or clear the exact damage on a matching tile grid. Interior tiles
+    /// can be shared. Only a partially covered edge may need a writable copy.
+    pub(crate) fn replace_clip(&mut self, source: Option<&Self>) {
+        let (l, t, r, b) = self.clip;
+        let side = self.side;
+        for ty in t / side..b.div_ceil(side) {
+            let y0 = t.saturating_sub(ty * side);
+            let y1 = (b - ty * side).min(side);
+            for tx in l / side..r.div_ceil(side) {
+                let index = ty * self.cols + tx;
+                let cell = &mut self.tiles[index];
+                let src = source.and_then(|s| s.tiles[index].as_ref());
+                if shares_tile(cell.as_ref(), src) {
+                    continue;
+                }
+                let x0 = l.saturating_sub(tx * side);
+                let x1 = (r - tx * side).min(side);
+                if x0 == 0 && y0 == 0 && x1 == side && y1 == side {
+                    *cell = src.cloned();
+                    continue;
+                }
+                let pixels = writable(cell, side);
+                for y in y0..y1 {
+                    let span = y * side + x0..y * side + x1;
+                    if let Some(data) = src {
+                        pixels[span.clone()].copy_from_slice(&data[span]);
+                    } else {
+                        pixels[span].fill(CLEAR);
+                    }
+                }
+                // A removed mark may have been the last nonempty pixel.
+                // Preserve even the sign of zero in a noncanonical buffer.
+                if pixels.iter().flatten().all(|v| v.to_bits() == 0) {
+                    *cell = None;
+                }
+            }
+        }
+    }
+
     /// Replace only the overlapping area, respecting the destination damage clip.
     /// Walk the two tile grids together so untouched transparent tiles stay sparse.
     pub fn translated_copy(&mut self, src: &Self, dx: i64, dy: i64) {
+        if dx == 0 && dy == 0 && self.same_grid(src) {
+            return self.replace_clip(Some(src));
+        }
         let (left, top, right, bottom) = self.bounds((
             dx.max(0) as usize,
             dy.max(0) as usize,
@@ -254,13 +309,8 @@ impl Surface {
         let (t, w, h, cols) = (self.side, self.w, self.h, self.cols);
         let restrict_tile = |(i, tile): (usize, &mut Tile)| {
             let old = &before.tiles[i];
-            if tile.is_none() && old.is_none() {
+            if shares_tile(tile.as_ref(), old.as_ref()) {
                 return;
-            }
-            if let (Some(a), Some(b)) = (&tile, &old) {
-                if Arc::ptr_eq(a, b) {
-                    return;
-                }
             }
             let x0 = (i % cols) * t;
             let y0 = (i / cols) * t;
