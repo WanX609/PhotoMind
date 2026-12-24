@@ -24,7 +24,18 @@ _StoredSurface = getattr(_native, "StoredSurface", ())
 _MAX_PATCHES = 4  # each separate clip requires a walk through the layer's pages
 
 
-def paint_packets(run: Iterable[Op]):
+def painted_area(bbox, paper):
+    """Clip a canvas-space (left, top, right, bottom) box to paper (x, y, width, height)."""
+    l, t, r, b = bbox
+    x, y, w, h = paper
+    if x <= l <= r <= x + w and y <= t <= b <= y + h:
+        return (r - l) * (b - t)
+    if r <= x or l >= x + w or b <= y or t >= y + h:
+        return 0
+    return max(0, min(x + w, r) - max(x, l)) * max(0, min(y + h, b) - max(y, t))
+
+
+def paint_packets(run: Iterable[Op], full, *, minimum=1):
     """Yield complete operations for progress, cancellation and replay.
 
     Bound both command count and estimated overdraw. A two-point wash can
@@ -34,10 +45,9 @@ def paint_packets(run: Iterable[Op]):
     batch = []
     area = 0
     for op in run:
-        x, y, r, b = op.bbox
-        area += max(0, r - x) * max(0, b - y)
+        area += painted_area(op.bbox, op.frame or full)
         batch.append(op)
-        if len(batch) == 64 or area >= 1024**2:
+        if len(batch) == 64 or (area >= 1024**2 and len(batch) >= minimum):
             yield batch
             batch = []
             area = 0
@@ -372,7 +382,9 @@ class Renderer:
             return
         # Split inside the current paper frame, never between wet pickup
         # and its source surface. Each individual stroke stays intact.
-        for batch in paint_packets(run):
+        # Unrecorded runs can divide a group of dry paths across rows.
+        # Preserve enough work to reach the native dry_rows threshold.
+        for batch in paint_packets(run, full, minimum=16 if self.parallel else 1):
             self.check()
             self._paint_run(surface, batch, full)
 

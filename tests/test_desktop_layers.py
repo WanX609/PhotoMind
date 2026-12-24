@@ -179,9 +179,20 @@ def test_never_adopt_after_disk_change_or_edit(tmp_path, conflict):
 
 @pytest.mark.parametrize("cancel", ["receiveCancel", "close"])
 def test_cancel_during_worker_read_keeps_other_projects_interactive(tmp_path, monkeypatch, cancel):
+    import weakref
+    from concurrent.futures import CancelledError
+
     from impasto import layered
 
     app, base, source, _, _ = setup(tmp_path)
+    drafts = []
+    prepare = layered.prepare
+
+    def capture(draft, *args, **kwargs):
+        drafts.append(weakref.ref(draft))
+        return prepare(draft, *args, **kwargs)
+
+    monkeypatch.setattr(layered, "prepare", capture)
     entered = Event()
     gate = Event()
     original = layered.read
@@ -195,6 +206,7 @@ def test_cancel_during_worker_read_keeps_other_projects_interactive(tmp_path, mo
     try:
         app.request("receiveStart", 1, {"base": base}, source)
         assert entered.wait(4)
+        task = app.receiving.future
         assert app.request("receivePoll", 1)["working"]
         app.request("new", 2, {"width": 40, "height": 31})
         assert app.request("sync", 2)["size"] == (40, 31)
@@ -203,6 +215,8 @@ def test_cancel_during_worker_read_keeps_other_projects_interactive(tmp_path, mo
     finally:
         gate.set()
         app.loader.shutdown()
+    assert isinstance(task.exception(), CancelledError)
+    assert len(drafts) == 1 and drafts[0]() is None
     if cancel != "close":
         assert app.sessions[1].doc.version == base and app.sessions[1].trial is None
 

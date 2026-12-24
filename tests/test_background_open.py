@@ -2,6 +2,7 @@
 
 import threading
 import time
+import weakref
 from pathlib import Path
 
 import numpy as np
@@ -259,11 +260,13 @@ def test_cancel_plain_render_releases_loader_before_the_remaining_thumbnails(tmp
     app = Studio(tmp_path)
     entered, release = threading.Event(), threading.Event()
     calls = []
+    canvases = []
     original = engine._thumbnail
 
     def hold(canvas, ref):
         if canvas.size == doc.size:
             calls.append(ref)
+            canvases.append(weakref.ref(canvas))
             entered.set()
             assert release.wait(5)
         return original(canvas, ref)
@@ -280,6 +283,8 @@ def test_cancel_plain_render_releases_loader_before_the_remaining_thumbnails(tmp
             old.result(timeout=5)
         assert finish(app, 2)["image"].size == (53, 45)
         assert len(calls) == 1 and app.sessions[2].doc._renderer.check is None
+        # The UI still owns the cancelled Future while opening another tab.
+        assert canvases[0]() is None
     finally:
         release.set()
         app.loader.shutdown(wait=True)
@@ -314,20 +319,39 @@ def test_cancellable_batches_keep_wet_pickup_and_abort_before_the_next_packet():
     np.testing.assert_array_equal(doc.read(linear=True), expected)
 
 
-@pytest.mark.parametrize("record", [False, True])
-def test_large_short_paths_cancel_between_strokes_and_retry_without_losing_a_step(record):
+def test_cancellation_cost_uses_only_the_original_paper_even_after_a_crop():
+    from impasto.model import Op
+    from impasto.render import paint_packets, painted_area
+
+    full = (0, 0, 1152, 1050)
+    outside = Op("a", "stroke", (1152, -2000, 4999, 2000))
+    inside = Op("b", "stroke", (-2048, 0, 512, 1024))
+    assert painted_area(inside.bbox, full) == 512 * 1024
+    assert list(map(len, paint_packets([outside] * 65, full))) == [64, 1]
+    assert list(map(len, paint_packets([inside] * 3, full))) == [2, 1]
+    # These strokes are still rendered on a wider original sheet, including
+    # the area beyond today's left edge where a wet brush can pick up color.
+    shifted = Op("c", "stroke", inside.bbox, frame=(-512, 0, 1152, 1050))
+    assert list(map(len, paint_packets([shifted] * 2, full))) == [1, 1]
+
+
+@pytest.mark.parametrize(
+    ("record", "parallel", "count"), [(False, False, 1), (False, True, 16), (True, True, 1)]
+)
+def test_large_short_paths_cancel_and_retry_without_losing_a_step(record, parallel, count):
     from concurrent.futures import CancelledError
 
     from desktop.playback import Views
 
     doc = Canvas(1100, 1050)
     with doc.edit():
-        for i in range(6):
+        for i in range(19):
             brush = "wet_oil" if i % 2 else "oil"
             doc.stroke([(0, 0), (1099, 1049 - i)], "teal", 4, brush=brush, seed=i)
     expected = doc.read(linear=True)
     doc.clear_cache()
     renderer = doc._renderer
+    renderer.parallel = parallel
     renderer.reset_stats()
     node = doc._state.nodes[doc.active]
     views = Views(doc._state)
@@ -343,7 +367,7 @@ def test_large_short_paths_cancel_between_strokes_and_retry_without_losing_a_ste
             views.record(renderer, node)
         else:
             doc.read(linear=True)
-    assert renderer.stats["operations"] == 1
+    assert renderer.stats["operations"] == count
     assert not renderer.cache and not views.tracks and views.used == 71
 
     renderer.check = lambda: None
@@ -355,7 +379,7 @@ def test_large_short_paths_cancel_between_strokes_and_retry_without_losing_a_ste
         first = Canvas(*doc.size)
         first.stroke([(0, 0), (1099, 1049)], "teal", 4, brush="oil", seed=0)
         layer = first._renderer.layer(first._state.nodes[first.active])
-        for step, raw in ((6, surface), (1, layer)):
+        for step, raw in ((node.count, surface), (1, layer)):
             frame = track.frame(step, 64)
             assert frame.read((0, 0, *views.size), False, False) == raw.overview(
                 renderer.full, views.size, False

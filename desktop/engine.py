@@ -724,6 +724,18 @@ class VideoJob:
             self.state = {"status": "error", "message": str(exc)[:480]}
 
 
+def _run_loader(task, *args):
+    """Keep abandoned documents out of the Future's cancellation traceback."""
+    try:
+        return task(*args)
+    except CancelledError:
+        pass
+    # Raise outside the handler so __context__ cannot retain paint workers,
+    # surfaces or the owner of this Future. Preserve all real error traces.
+    del task, args
+    raise CancelledError()
+
+
 class OpenJob:
     """Build a private document on the loader. Only a finished job may change owner."""
 
@@ -740,7 +752,9 @@ class OpenJob:
         # Recovery snapshots can be the only copy of unsaved work. Never put
         # a presentation copy of them into the general disk preview cache.
         previews = studio.previews if intent in ("project", "liveFork", "refresh") else None
-        self.future = studio.loader.submit(self._load, previews, studio.resident, previous)
+        self.future = studio.loader.submit(
+            _run_loader, self._load, previews, studio.resident, previous
+        )
 
     def cancel(self):
         self.stop.set()
@@ -831,7 +845,7 @@ class FileReview:
         self.stop = Event()
         self.percent = 0
         self.future = studio.loader.submit(
-            self._run, session.doc.draft(), session.thumbs.copy(), blend, reference
+            _run_loader, self._run, session.doc.draft(), session.thumbs.copy(), blend, reference
         )
 
     def cancel(self):

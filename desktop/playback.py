@@ -8,7 +8,7 @@ from threading import Lock
 
 from impasto import _native
 from impasto.playback import Timeline, branch
-from impasto.render import Renderer, StackRenderer, items, paint_packets
+from impasto.render import Renderer, StackRenderer, items, paint_packets, painted_area
 from PIL import Image
 
 __all__ = ["Timeline", "Views", "branch", "playback_info"]
@@ -61,12 +61,12 @@ def _prefix(before, after):
     return all(op == next(rest, None) for op in items(before[pos:]))
 
 
-def _packets(blocks):
+def _packets(blocks, full):
     # Never batch across paper frames or non-stroke effects. A native packet
     # still records one reversible delta for each individual brush path.
     for paint, run in groupby(items(blocks), lambda op: op.kind == "stroke" and op.frame is None):
         if paint:
-            yield from paint_packets(run)
+            yield from paint_packets(run, full)
         else:
             for op in run:
                 yield (op,)
@@ -78,10 +78,9 @@ def _display_size(state):
     # is deterministic for disk reuse. A hard byte cap still applies to marks
     # whose footprint is larger than estimated.
     w, h = state.size
+    full = 0, 0, w, h
     area = sum(
-        max(0, min(w, r) - max(0, x)) * max(0, min(h, b) - max(0, y))
-        for node in state.nodes.values()
-        for x, y, r, b in (op.bbox for op in items(node.blocks))
+        painted_area(op.bbox, full) for node in state.nodes.values() for op in items(node.blocks)
     )
     scale = (MAX_TRACK_BYTES / max(1, area)) ** 0.5
     side = min(SIDE, max(512, int(max(w, h) * scale / 64) * 64))
@@ -233,7 +232,7 @@ class Views:
         total = 0
         renderer.stats["full"] += 1
         surface = _native.Surface(*renderer.size)
-        packets = _packets(node.blocks)
+        packets = _packets(node.blocks, renderer.full)
         done = 0
         check_at = 0
         committed = False
@@ -276,7 +275,7 @@ class Views:
             if not committed and total:
                 with self.lock:
                     self.used -= total
-        del track
+            del track
         if needed:
             renderer._paint(surface, chain.from_iterable(packets))
         if self.progress:
