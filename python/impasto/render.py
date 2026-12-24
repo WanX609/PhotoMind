@@ -968,8 +968,10 @@ class Renderer:
             return
 
         def reserve(key, job):
-            # Completed jobs only need the actual allocated tiles.
-            if not job.done():
+            # Charge actual tiles only on success. Re-raising a worker error
+            # here would put the still-pending Future in its own traceback.
+            # Consume errors in layer order after removing the Future below.
+            if not job.done() or job.cancelled() or job.exception() is not None:
                 return reservations[key]
             return self._surface_bytes(job.result()[1][1])
 

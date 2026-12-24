@@ -290,6 +290,49 @@ def test_cancel_plain_render_releases_loader_before_the_remaining_thumbnails(tmp
         app.loader.shutdown(wait=True)
 
 
+def test_cancelled_upper_layer_does_not_hold_paint_in_a_future_cycle(monkeypatch):
+    import gc
+    from concurrent.futures import CancelledError, ThreadPoolExecutor
+
+    from impasto import _native
+
+    doc = Canvas(52, 48)
+    doc.fill("red")
+    doc.layer("upper")
+    doc.fill("blue")
+    renderer = doc._renderer
+    renderer.parallel = True
+    doc.clear_cache()
+    layers = [doc._state.nodes[key] for key in doc._state.roots]
+    upper = layers[1]
+    refs = []
+    submit = ThreadPoolExecutor.submit
+
+    def finish_early(pool, prepare, node, prior):
+        future = submit(pool, prepare, node, prior)
+        if node is upper:
+            # An upper job ends before the lower surface enters the cache.
+            assert isinstance(future.exception(timeout=5), CancelledError)
+            refs.append(weakref.ref(future))
+        return future
+
+    def paint(worker, node):
+        if node is upper:
+            raise CancelledError()
+        return _native.Surface(*worker.size)
+
+    monkeypatch.setattr(ThreadPoolExecutor, "submit", finish_early)
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        with pytest.raises(CancelledError):
+            engine._run_loader(lambda: renderer.warm_layers(layers, record=paint))
+        assert len(refs) == 1 and refs[0]() is None
+    finally:
+        if enabled:
+            gc.enable()
+
+
 def test_cancellable_batches_keep_wet_pickup_and_abort_before_the_next_packet():
     from concurrent.futures import CancelledError
 
