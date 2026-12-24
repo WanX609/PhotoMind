@@ -55,24 +55,31 @@ def test_every_view_step_matches_same_native_layer_even_backwards_with_odd_dimen
 
 
 @pytest.mark.parametrize(
-    "tile,view,wet,lock,mask",
+    "tile,view,wet,lock,mask,variable",
     [
-        (16, (173, 83), 0.67, False, False),
-        (32, (301, 173), 0.0, True, False),
-        (64, (73, 45), 0.12, True, False),
-        (128, (17, 11), 1, False, False),
-        (32, (87, 51), 0.5, False, True),
+        (16, (173, 83), 0.67, False, False, False),
+        (32, (301, 173), 0.0, True, False, False),
+        (64, (73, 45), 0.12, True, False, False),
+        (128, (17, 11), 1, False, False, False),
+        (32, (87, 51), 0.5, False, True, False),
+        (16, (139, 37), 0.89, False, False, True),
     ],
 )
-def test_disjoint_packets_keep_pickup_and_never_show_a_future_mark(tile, view, wet, lock, mask):
+def test_disjoint_packets_keep_pickup_and_never_show_a_future_mark(
+    tile, view, wet, lock, mask, variable
+):
     from impasto import PRESETS
     from impasto.render import items
 
-    w, h = 301, 173
+    w, h = (321, 257) if mask else (301, 173)
     full = (0, 0, w, h)
     brush = PRESETS["wet_oil"].with_settings(
         relief=0.65, bristles=512, scatter=0.24, pooling=0.31, wet=wet
     )
+    if variable:
+        brush = brush.with_settings(
+            pressure_size=1, pressure_gamma=2.2, tilt=0.9, taper=0.48, jitter=0.85, tips=4
+        )
     doc = Canvas(w, h, tile_size=tile)
     rng = np.random.default_rng(842)
     # Alternate corners, cross tile boundaries and revisit exactly the same
@@ -82,8 +89,20 @@ def test_disjoint_packets_keep_pickup_and_never_show_a_future_mark(tile, view, w
             x = [-1000, 250, 40, 133, 22, 127, 277, 296, 133, 450][i % 10]
             y = [85, 155, 10, 70, 110, 65, 0, 43, 70, 450][i % 10]
             delta = rng.integers(-16, 17, (3, 2))
+            points = delta + (x, y)
+            if mask and i == 31:
+                # Span > 65,536 pixels of feathered selection to exercise
+                # copy-on-write as well as the small selection buffer.
+                points = [(0, 0), (w, h)]
+            if variable:
+                # Many stamps are tiny, shifted or skipped. The recording
+                # still needs one step for each original path.
+                pressure = [0, 0 if i % 3 == 0 else 1, 0.2]
+                points = np.column_stack(
+                    (points, pressure, [0, 0.04, 0.12], rng.uniform(-1, 1, (3, 2)))
+                )
             doc.stroke(
-                delta + (x, y),
+                points,
                 "#ca412600" if i % 13 == 0 else "#ca4126be",
                 [0.4, 6.2, 13.1, 18.0][i % 4],
                 seed=17184 + i,
@@ -109,7 +128,7 @@ def test_disjoint_packets_keep_pickup_and_never_show_a_future_mark(tile, view, w
     reference.append(expected, full)
     for step, op in enumerate(paths, 2):
         sequential += expected.paint(brush.settings(), op.data, *params, False)
-        reference.append(expected, op.bbox)
+        reference.append(expected, full)
         assert index.frame(step, 32).read((0, 0, *view), False, False) == expected.overview(
             full, view, False
         )

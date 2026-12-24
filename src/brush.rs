@@ -750,9 +750,17 @@ struct OrderedPath<'a> {
     secondary: Option<Pixel>,
 }
 
+// Reused by one painter. The footprint is an output for the recorder only.
+// Keep Path::area unchanged for pickup dependencies and tile ownership.
+#[derive(Default)]
+struct StrokeScratch {
+    selected: Vec<Pixel>,
+    painted: Rect,
+}
+
 impl OrderedPath<'_> {
-    fn paint(&self, s: &mut Surface, scratch: &mut Vec<Pixel>) -> usize {
-        self.batch.paint(s, &self.path, self.secondary, scratch)
+    fn paint(&self, s: &mut Surface, scratch: &mut StrokeScratch, record: bool) -> usize {
+        self.batch.paint(s, &self.path, self.secondary, scratch, record)
     }
 }
 
@@ -762,7 +770,8 @@ impl Batch<'_> {
         s: &mut Surface,
         path: &Path<'_>,
         secondary: Option<Pixel>,
-        scratch: &mut Vec<Pixel>,
+        scratch: &mut StrokeScratch,
+        record: bool,
     ) -> usize {
         let Self {
             brush: b,
@@ -782,7 +791,13 @@ impl Batch<'_> {
         } = *path;
         let (x0, y0, x1, y1) = s.bounds(area);
         if x0 >= x1 || y0 >= y1 || opacity == 0. {
+            scratch.painted = Rect::default();
             return 0;
+        }
+        if record {
+            // Reversed bounds denote an empty mark, which still owns a step.
+            // A feathered selection can revisit the full path on completion.
+            scratch.painted = if selection.is_some() { area } else { (x1, y1, x0, y0) };
         }
         // A feathered mask is applied after EACH stroke, including wet pickup.
         // For small marks reuse a contiguous row-major buffer. Bound its
@@ -793,7 +808,7 @@ impl Batch<'_> {
             if (x1 - x0) * (y1 - y0) > 65536 {
                 before = Some(s.clone());
             } else {
-                s.capture(area, scratch);
+                s.capture(area, &mut scratch.selected);
             }
         }
         let mut stroke = Stroke {
@@ -820,7 +835,16 @@ impl Batch<'_> {
             },
             origin: (x0, y0),
         };
-        let dabs = path.imprints(b, |tip| stroke.stamp(s, tip));
+        let dabs = path.imprints(b, |tip| {
+            // The exact stamp rectangles include tilt, jitter, pressure and
+            // scatter. Settling only deposits on already covered pixels.
+            if record {
+                let (x, y, r, b) = scratch.painted;
+                let (l, t, u, v) = tip.bounds;
+                scratch.painted = (x.min(l), y.min(t), r.max(u), b.max(v));
+            }
+            stroke.stamp(s, tip);
+        });
         stroke.settle(s);
         if let Some(mask) = selection {
             if let Some(prior) = before {
@@ -832,7 +856,7 @@ impl Batch<'_> {
                     let weights = &mask[y * width + x..];
                     for (j, pix) in row.iter_mut().enumerate() {
                         if weights[j] != 255 {
-                            *pix = lerp(scratch[offset + j], *pix, weights[j] as f32 / 255.);
+                            *pix = lerp(scratch.selected[offset + j], *pix, weights[j] as f32 / 255.);
                         }
                     }
                 });
@@ -862,7 +886,8 @@ impl Batch<'_> {
         margin: usize,
         mut observe: Option<&mut Recorder<'_>>,
     ) -> Result<usize, String> {
-        let mut scratch = Vec::new();
+        let mut scratch = StrokeScratch::default();
+        let ordered = observe.is_some();
         let mut dabs = 0;
         if !parallel
             || packets.iter().map(|p| p.1.len()).sum::<usize>() < 1024
@@ -875,9 +900,9 @@ impl Batch<'_> {
                 let secondary = batch.setup(s)?;
                 while !buf.is_empty() {
                     let path = Path::read(&mut buf, s, batch.brush)?;
-                    dabs += batch.paint(s, &path, secondary, &mut scratch);
+                    dabs += batch.paint(s, &path, secondary, &mut scratch, ordered);
                     if let Some(record) = &mut observe {
-                        record(s, path.area);
+                        record(s, scratch.painted);
                     }
                 }
             }
@@ -888,7 +913,7 @@ impl Batch<'_> {
 
         let (side, cols, w, h) = (s.side, s.cols, s.w, s.h);
         let limit = (rayon::current_num_threads() * 2).min(16);
-        let mut local: Vec<(Surface, Vec<Pixel>)> = Vec::new();
+        let mut local = Vec::new();
         let mut queue = Vec::new();
         let mut available = vec![0_usize; s.tiles.len()];
         let mut last_wave = 0;
@@ -901,17 +926,18 @@ impl Batch<'_> {
             (y..(b + margin).min(h).div_ceil(side)).map(move |j| j * cols + x..j * cols + end)
         };
         let mut paint = |s: &mut Surface, paths: &[(usize, OrderedPath<'_>)]| {
-            if paths.len() < 2 {
-                paths
-                    .iter()
-                    .map(|(_, job)| job.paint(s, &mut scratch))
-                    .sum::<usize>()
+            if let [(_, job)] = paths {
+                let count = job.paint(s, &mut scratch, ordered);
+                if let Some(record) = &mut observe {
+                    record(s, scratch.painted);
+                }
+                count
             } else {
                 while local.len() < paths.len() {
-                    local.push((Surface::empty(s.w, s.h, side), Vec::new()));
+                    local.push((Surface::empty(s.w, s.h, side), StrokeScratch::default()));
                 }
                 let slots = &mut local[..paths.len()];
-                let exchange = |s: &mut Surface, slots: &mut [(Surface, Vec<Pixel>)]| {
+                let exchange = |s: &mut Surface, slots: &mut [(Surface, StrokeScratch)]| {
                     for ((_, job), (layer, _)) in paths.iter().zip(slots) {
                         for row in tile_rows(job.path.area) {
                             s.tiles[row.clone()].swap_with_slice(&mut layer.tiles[row]);
@@ -922,13 +948,17 @@ impl Batch<'_> {
                 let count: usize = slots
                     .par_iter_mut()
                     .zip(paths)
-                    .map(|((layer, patch), (_, job))| job.paint(layer, patch))
+                    .map(|((layer, patch), (_, job))| job.paint(layer, patch, ordered))
                     .sum();
                 exchange(s, slots);
+                if let Some(record) = &mut observe {
+                    for (_, patch) in slots {
+                        record(s, patch.painted);
+                    }
+                }
                 count
             }
         };
-        let ordered = observe.is_some();
         let mut flush = |s: &mut Surface, queue: &mut Vec<(usize, OrderedPath<'_>)>| {
             if !ordered {
                 queue.sort_unstable_by_key(|entry| entry.0);
@@ -936,11 +966,6 @@ impl Batch<'_> {
             for wave in queue.chunk_by(|a, b| a.0 == b.0) {
                 for chunk in wave.chunks(limit) {
                     dabs += paint(s, chunk);
-                    if let Some(record) = &mut observe {
-                        for (_, job) in chunk {
-                            record(s, job.path.area);
-                        }
-                    }
                 }
             }
             queue.clear();
@@ -1057,16 +1082,16 @@ impl Batch<'_> {
         }
         let jobs = (area / (s.side * s.side)).min(2 * rayon::current_num_threads());
         if paths.len() < 16 || jobs < 2 || top / s.side == (bottom - 1) / s.side {
-            let mut scratch = Vec::new();
-            return paths.iter().map(|job| job.paint(s, &mut scratch)).sum();
+            let mut scratch = StrokeScratch::default();
+            return paths.iter().map(|job| job.paint(s, &mut scratch, false)).sum();
         }
         s.parallel_rows(top, bottom, jobs, |band| {
-            let mut scratch = Vec::new();
+            let mut scratch = StrokeScratch::default();
             let mut count = 0;
             for job in paths {
                 let (_, top, _, bottom) = job.path.area;
                 if top < band.clip.3 && bottom > band.clip.1 {
-                    let n = job.paint(band, &mut scratch);
+                    let n = job.paint(band, &mut scratch, false);
                     // Report a crossing stroke's imprints exactly once.
                     if top >= band.clip.1 {
                         count += n;
@@ -1139,6 +1164,60 @@ mod tests {
             data.extend(val.to_le_bytes());
         }
         data
+    }
+    #[test]
+    fn recording_tracks_stamp_support_and_keeps_empty_steps() {
+        let brush = test_brush();
+        let mut data = example();
+        let mut distant = example();
+        for point in distant[16..].chunks_exact_mut(POINT_BYTES) {
+            for coord in point[..8].chunks_exact_mut(4) {
+                let value = f32::from_le_bytes(coord.try_into().unwrap());
+                coord.copy_from_slice(&(value + 256.).to_le_bytes());
+            }
+        }
+        let mut lifted = distant.clone();
+        for point in lifted[16..].chunks_exact_mut(POINT_BYTES) {
+            point[8..12].copy_from_slice(&0f32.to_le_bytes());
+        }
+        let mut transparent = example();
+        transparent[11] = 0;
+        let mut outside = example();
+        for point in outside[16..].chunks_exact_mut(POINT_BYTES) {
+            point[0..4].copy_from_slice(&(-400f32).to_le_bytes());
+        }
+        // Two non-overlapping paths followed by two empty ones on the
+        // same tiles. A parallel recorder has to reset both of its slots.
+        data.extend(distant);
+        data.extend(transparent);
+        data.extend(lifted);
+        data.extend(outside);
+        let data = data.repeat(3);
+        for parallel in [false, true] {
+            let mut surface = Surface::empty(448, 448, 32);
+            let path = Path::read(&mut data.as_slice(), &surface, &brush).unwrap();
+            let mut seen = vec![];
+            Batch::schedule(&mut surface, &[(batch(&brush), &data)], parallel, 4,
+                Some(&mut |_, bounds| seen.push(bounds))).unwrap();
+            assert_eq!(seen.len(), 15);
+            let (l, t, r, b) = seen[0];
+            assert!(l < r && t < b);
+            assert!(r < path.area.2 || b < path.area.3);
+            assert!(seen[1].0 > r && seen[1].1 > b);
+            for steps in seen.chunks_exact(5) {
+                assert_eq!(steps[..2], seen[..2]);
+                assert!(steps[2..].iter().all(|&(x, y, r, b)| x >= r || y >= b));
+            }
+            for y in 0..surface.h {
+                for x in 0..surface.w {
+                    if surface.pixel(x, y)[3] != 0. {
+                        assert!(seen[..2].iter().any(|&(l, t, r, b)| {
+                            (l..r).contains(&x) && (t..b).contains(&y)
+                        }));
+                    }
+                }
+            }
+        }
     }
     #[test]
     fn cached_knots_keep_original_fiber_interpolation() {

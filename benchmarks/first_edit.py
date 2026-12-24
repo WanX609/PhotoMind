@@ -4,8 +4,9 @@ Example: python benchmarks/first_edit.py old/python new/python art.photomind
          --modes local middle full --rounds 4 --out samples.jsonl
 
 Both Python package roots must include their compiled native extension.
-No desktop, live session, or model is required. Timings exclude interpreter
-startup, file copying, digest checks and image comparison.
+The optional editor mode also requires desktop/ beside each python/ tree.
+It opens a Studio session without a browser, rendering cached replay tracks
+from scratch. Timings exclude interpreter startup, copying and checksums.
 """
 
 import argparse
@@ -17,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from time import perf_counter_ns, process_time_ns
+from time import monotonic, perf_counter_ns, process_time_ns, sleep
 
 
 def sha(data):
@@ -86,7 +87,62 @@ def trial(path, mode, repeat):
     return {"info_ms": info_ms, "samples": samples}
 
 
-def worker(library, source, mode, repeat, budget, threads):
+def editor(path, tree):
+    """Measure the editor's cold open and seek costs independently."""
+    sys.path.insert(1, str(tree))
+    import psutil
+
+    from desktop import engine
+
+    if not Path(engine.__file__).resolve().is_relative_to(tree):
+        raise ValueError("wrong desktop engine")
+    app = engine.Studio(path.parent)
+    proc = psutil.Process()
+    try:
+        start, cpu = perf_counter_ns(), process_time_ns()
+        app.request("openStart", 1, path=path)
+        app.opening[1].future.result(timeout=300)
+        result = app.request("openPoll", 1)
+        elapsed, used = perf_counter_ns() - start, process_time_ns() - cpu
+        mem = proc.memory_full_info()
+        session = app.sessions[1]
+        views = session.views
+        row = {
+            "ms": elapsed / 1e6,
+            "cpu_ms": used / 1e6,
+            "rss": mem.rss,
+            "peak": getattr(mem, "peak_wset", None),
+            "private": getattr(mem, "private", None),
+            "pixels": sha(result["image"].tobytes()),
+            "size": result["image"].size,
+            "icons": [sha(layer.get("thumb", "").encode()) for layer in result["layers"]],
+            "tracks": {k: sha(v.store()) for k, v in views.tracks.items()} if views else {},
+            "bytes": views.used if views else 0,
+            "frames": [],
+        }
+        del result
+        base = {"base": session.doc.version}
+        start = perf_counter_ns()
+        n = app.request("timeline", 1, base)["count"]
+        row.update(count=n, index_ms=(perf_counter_ns() - start) / 1e6)
+        for index in (n // 2, min(n, n // 2 + 16), n // 4):
+            start = perf_counter_ns()
+            frame = app.request("frame", 1, dict(base, index=index, viewport=True))
+            row["frames"].append(
+                {
+                    "ms": (perf_counter_ns() - start) / 1e6,
+                    "index": index,
+                    "focus": frame["focus"],
+                    "size": frame["image"].size,
+                    "pixels": sha(frame["image"].tobytes()),
+                }
+            )
+        return row
+    finally:
+        app.loader.shutdown()
+
+
+def worker(library, source, mode, repeat, budget, threads, min_free):
     sys.path.insert(0, library)
     import psutil
     from impasto import _native
@@ -98,12 +154,19 @@ def worker(library, source, mode, repeat, budget, threads):
         path = Path(tmp) / "source.photomind"
         shutil.copyfile(source, path)
         data["input"] = sha(path.read_bytes())
-        data["available"] = psutil.virtual_memory().available
+        begin = monotonic()
+        while (available := psutil.virtual_memory().available) < min_free * 1024**2:
+            if monotonic() - begin > 300:
+                raise RuntimeError("insufficient available memory for comparison")
+            sleep(2)
+        data.update(available=available, waited_s=monotonic() - begin)
         if mode == "full":
             sys.path.insert(0, str(Path(__file__).parent))
             from layer_repair import cold
 
             data["cold"] = cold(path, budget, threads)
+        elif mode == "editor":
+            data["editor"] = editor(path, Path(library).resolve().parent)
         else:
             data.update(trial(path, mode, repeat))
         if sha(path.read_bytes()) != data["input"]:
@@ -114,6 +177,14 @@ def worker(library, source, mode, repeat, budget, threads):
 def signature(row):
     if "cold" in row:
         return row["input"], row["cold"]["pixels"]
+    if "editor" in row:
+        edit = row["editor"]
+        frames = [tuple(f[k] for k in ("index", "size", "focus", "pixels")) for f in edit["frames"]]
+        return (
+            row["input"],
+            [edit[k] for k in ("size", "pixels", "icons", "tracks", "count")],
+            frames,
+        )
     return row["input"], [(r["pixels"], r["changes"], r["size"]) for r in row["samples"]]
 
 
@@ -131,15 +202,18 @@ def main():
     )
     parser.add_argument("--budget", type=int, default=512, help="full render cache in MiB")
     parser.add_argument(
+        "--min-free-mib", type=int, default=0, help="wait up to 5 min before timing"
+    )
+    parser.add_argument(
         "--modes",
         nargs="+",
         default=["local", "middle", "full"],
-        choices=["local", "middle", "switch", "overview", "cross", "full"],
+        choices=["local", "middle", "switch", "overview", "cross", "full", "editor"],
     )
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
-    if min(args.rounds, args.repeat) < 1 or args.budget < 0:
-        parser.error("require positive counts and a nonnegative budget")
+    if min(args.rounds, args.repeat) < 1 or min(args.budget, args.min_free_mib) < 0:
+        parser.error("require positive counts and nonnegative memory settings")
     env = dict(
         os.environ,
         IMPASTO_LIVE="0",
@@ -178,6 +252,7 @@ def main():
                             str(args.repeat),
                             str(args.budget),
                             str(int(bool(args.threads))),
+                            str(args.min_free_mib),
                         ]
                         row = json.loads(subprocess.check_output(command, env=env))
                         row.update(stage=stage, case=j, mode=mode, run=n, threads=args.threads)
@@ -185,11 +260,12 @@ def main():
                         key = signature(row)
                         if checks.setdefault((j, mode), key) != key:
                             raise ValueError(f"output mismatch in case {j} {mode} run {n}")
-                        elapsed = (
-                            row["cold"]["open_ms"] + row["cold"]["render_ms"]
-                            if mode == "full"
-                            else row["samples"][0]["ms"]
-                        )
+                        if mode == "full":
+                            elapsed = row["cold"]["open_ms"] + row["cold"]["render_ms"]
+                        elif mode == "editor":
+                            elapsed = row["editor"]["ms"]
+                        else:
+                            elapsed = row["samples"][0]["ms"]
                         print(n, j, mode, stage, round(elapsed), flush=True)
 
 
