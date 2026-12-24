@@ -10,6 +10,9 @@ Cancel requires a project large enough for native replay recording.
 Reuse checks a crop before viewing an edit in full. Direct skips that crop.
 Retarget changes layer selection, label and locks without changing any pixels.
 All three need a visible, unlocked top-level paint layer and never save changes.
+Check comparable frames across modes as well as builds. Report whether the
+two roles refer to different layers and whether activating the middle one
+changes the selection. An opaque upper layer can hide a legitimate edit.
 Timings exclude interpreter startup, copying and checksums.
 """
 
@@ -140,6 +143,11 @@ def reuse(path, budget, threads, *, mode="reuse"):
     observe("cold")
     observe("repeat")
     target = targets[len(targets) // 2]
+    roles = {
+        "editable_layers": len(targets),
+        "separate_layers": targets[-1] != target,
+        "activation_changes_layer": doc._state.active != target,
+    }
     if mode == "retarget":
         doc.activate(target)
         observe("active")
@@ -155,7 +163,7 @@ def reuse(path, budget, threads, *, mode="reuse"):
         observe("undo")
         if any(f["pixels"] != frames["cold"]["pixels"] for f in frames.values()):
             raise ValueError("a layer setting changed previously painted pixels")
-        return {"frames": frames, "budget_mib": budget}
+        return {"frames": frames, "budget_mib": budget, **roles}
 
     crop_first = mode == "reuse"
     for name, layer, brush in [
@@ -174,7 +182,7 @@ def reuse(path, budget, threads, *, mode="reuse"):
         for k in ("repeat", "top_undo", "middle_undo")
     ):
         raise ValueError("repeat or undo differs from original")
-    return {"frames": frames, "budget_mib": budget}
+    return {"frames": frames, "budget_mib": budget, **roles}
 
 
 def cancel_open(app, path):
@@ -344,22 +352,38 @@ def worker(library, source, mode, repeat, budget, threads, min_free):
 
 
 def signature(row):
+    """Name comparable outputs across workloads, keeping unlike pixel formats apart."""
+    result = {"input": row["input"]}
     if "cold" in row:
-        return row["input"], row["cold"]["pixels"]
-    if "reuse" in row:
-        return row["input"], {k: v["pixels"] for k, v in row["reuse"]["frames"].items()}
-    if "cancel" in row:
-        return row["input"], row["cancel"]["size"], row["cancel"]["pixels"]
-    if "editor" in row:
-        edit = row["editor"]
-        fields = ("index", "size", "focus", "label", "pixels")
-        frames = [tuple(f[k] for k in fields) for f in edit["frames"]]
-        return (
-            row["input"],
-            [edit[k] for k in ("size", "pixels", "icons", "tracks", "count", "timeline")],
-            frames,
+        result["linear.cold"] = row["cold"]["pixels"]
+    elif "reuse" in row:
+        block = row["reuse"]
+        result["target"] = tuple(
+            block.get(k) for k in ("editable_layers", "separate_layers", "activation_changes_layer")
         )
-    return row["input"], [(r["pixels"], r["changes"], r["size"]) for r in row["samples"]]
+        for name, frame in block["frames"].items():
+            result[f"linear.{name}"] = frame["pixels"]
+    elif "editor" in row or "cancel" in row:
+        edit = row.get("editor") or row["cancel"]
+        result["display"] = edit["size"], edit["pixels"]
+        if "editor" in row:
+            result["recording"] = [edit[k] for k in ("icons", "tracks", "count", "timeline")]
+            fields = ("index", "size", "focus", "label", "pixels")
+            result["seeks"] = [tuple(f[k] for k in fields) for f in edit["frames"]]
+    else:
+        result[row.get("mode", "trial")] = [
+            (r["pixels"], r["changes"], r["size"]) for r in row["samples"]
+        ]
+    return result
+
+
+def verify(checks, row):
+    case = row["case"]
+    for key, value in signature(row).items():
+        if checks.setdefault((case, key), value) != value:
+            raise ValueError(
+                f"output mismatch at {key} in case {case} {row['mode']} run {row['run']}"
+            )
 
 
 def main():
@@ -470,9 +494,7 @@ def main():
                             raise
                         row.update(sample)
                         print(json.dumps(row), file=output, flush=True)
-                        key = signature(row)
-                        if checks.setdefault((j, mode), key) != key:
-                            raise ValueError(f"output mismatch in case {j} {mode} run {n}")
+                        verify(checks, row)
                         if mode == "full":
                             elapsed = row["cold"]["open_ms"] + row["cold"]["render_ms"]
                         elif "reuse" in row:
