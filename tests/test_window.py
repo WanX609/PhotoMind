@@ -111,6 +111,37 @@ def test_dry_crop_only_uses_spare_capacity_for_work_inside_the_window():
     assert renderer.cached_bytes <= renderer.budget
 
 
+@pytest.mark.parametrize("extend", [False, True])
+@pytest.mark.parametrize("parallel", [False, True])
+def test_growing_or_replacing_a_detail_does_not_evict_a_full_base(parallel, extend):
+    doc = Canvas(256, 256, tile_size=16, parallel=parallel)
+    with doc.edit("Dense base, sparse details"):
+        if not extend:
+            doc.stroke([(200, 200)], "blue", 2)
+            doc.layer("lower")
+        base = doc.active
+        doc.fill("navy")
+        doc.strokes([[(190, 190)]] * 512, "white", 2)
+        ink = doc.layer("ink")
+        doc.strokes([[(8, 8)]] * 128, "orange", 2)
+    renderer = doc._renderer
+    doc.read(layer=base)
+    renderer.budget = renderer.cached_bytes + renderer._index_bytes + renderer._tile_bytes
+    crop = (0, 0, 96, 96)
+    doc.read(crop, layer=ink if extend else None)
+    assert (ink, "window") in renderer.cache
+    if extend:
+        doc.stroke([(72, 72)], "red", 2)
+        assert doc.read(crop, layer=ink)[72, 72, 0] == 255
+    assert base in renderer.cache and renderer.cached_bytes <= renderer.budget
+    renderer.reset_stats()
+    image = doc.read(linear=True)
+    assert renderer.stats["operations"] == 129
+    assert renderer.cached_bytes <= renderer.budget
+    doc.clear_cache()
+    np.testing.assert_array_equal(image, doc.read(linear=True))
+
+
 def test_sequential_wet_layers_keep_the_same_margin_as_parallel_workers():
     doc = Canvas(512, 320, parallel=False, tile_size=32, cache_mb=2)
     rng = np.random.default_rng(191)

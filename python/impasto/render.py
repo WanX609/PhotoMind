@@ -1101,8 +1101,10 @@ class Renderer:
         self._paint(surface, reversed(needed))
         return surface.window_tiles(window)
 
-    def _retain(self, key, signature, surface):
+    def _retain(self, key, signature, surface, *, spare=False):
         if not self.budget and not self.cache:
+            return
+        if spare and self.cached_bytes + self._surface_bytes(surface) > self.budget:
             return
         self.cache[key] = (signature, surface)
         self._trim()
@@ -1269,7 +1271,9 @@ class Renderer:
                     if self._covers(box, window):
                         extended = self._redraw((previous, pixels), blocks, window=box)
                         if extended is not None:
-                            self._retain(slot, (box, blocks), extended)
+                            # Appending a dot can allocate a new tile even
+                            # though the dimensions of the crop did not grow.
+                            self._retain(slot, (box, blocks), extended, spare=True)
                             return extended.window_tiles(window)
                     prior = None
                 elif self._covers(box, window):
@@ -1287,9 +1291,8 @@ class Renderer:
                     self.stats["dabs"] - before >= PAGE_SIZE
                     and self._patch_area(window) is not None
                     and fragment.tile_count()
-                    and self.cached_bytes + self._surface_bytes(fragment) <= self.budget
                 ):
-                    self._retain(slot, (window, blocks), fragment)
+                    self._retain(slot, (window, blocks), fragment, spare=True)
                 elif prior:
                     self.cache[slot] = prior
                 return fragment
@@ -1362,6 +1365,12 @@ class Renderer:
         whole = committed and source is None and window is None and point is None
         if whole and prepared is None and backdrop is None:
             self.composite = None
+            # No crop can supply a complete layer. Release them before
+            # admitting the bottom layer, or an upper crop can displace a
+            # costly full surface and disable parallel cold admission.
+            if self.cache:
+                for key in [k for k in self.cache if isinstance(k, tuple)]:
+                    del self.cache[key]
             cold = self._cold_stack(state, resume=True)
             if cold is not None:
                 return cold
