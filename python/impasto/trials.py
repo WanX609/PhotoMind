@@ -56,12 +56,13 @@ def compare(canvas, choices, box, size, keep, label):
     draw = ImageDraw.Draw(sheet)
 
     # The number always matches insertion order, even without fonts for a given script.
-    def panel(index, title, snapshot):
+    def panel(index, title, doc):
         x, y = index % cols * step, index // cols * (h + 27)
         if not title.isascii() or draw.textlength(title) > step - 12:
             title = f"#{index}"
         draw.text((x + 3, y + 4), title, fill="#e5edf8")
-        visible = _box(box, snapshot.size)
+        visible = _box(box, doc.size)
+        snapshot = doc._snapshot(visible if box is not None else None)
         ratio = min(w / (visible[2] - visible[0]), h / (visible[3] - visible[1]))
         pw, ph = (
             (w, h)
@@ -75,7 +76,7 @@ def compare(canvas, choices, box, size, keep, label):
             snapshot._scaled(visible, (pw, ph)), (x + (step - 6 - pw) // 2, y + 23 + (h - ph) // 2)
         )
 
-    panel(0, "Original", canvas.snapshot())
+    panel(0, "Original", canvas)
     d = canvas.draft()
     for i, (name, paint) in enumerate(choices.items(), 1):
         if i > 1:
@@ -84,7 +85,7 @@ def compare(canvas, choices, box, size, keep, label):
         with d.edit(name if label == "Trial" else f"{label} · {name}"):
             paint(d)
         d._choices[name] = d.version
-        panel(i, f"#{i}  {name}", d.snapshot())
+        panel(i, f"#{i}  {name}", d)
     sheet.info["choices"] = list(choices)
     if keep is not None:
         d.save(keep)

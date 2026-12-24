@@ -644,8 +644,8 @@ class Renderer:
             regions.append(region)
         return regions
 
-    def update_snapshot(self, image, before, after):
-        """Share untouched tiles of a full frame only for a proven append."""
+    def _append_bounds(self, before, after):
+        """Prove a complete cover of changed pixels from immutable operations."""
         if before.roots != after.roots or before.nodes.keys() != after.nodes.keys():
             return None
         if before.composite_space != after.composite_space or before.size != after.size:
@@ -674,7 +674,36 @@ class Renderer:
                 area = op.bbox if area is None else union((area, op.bbox))
                 if len(boxes) <= _MAX_PATCHES:
                     boxes.append(op.bbox)
-        region = self._patch_area(area) if area else None
+        return (area, boxes) if area else None
+
+    def comparison_window(self, before, after, box):
+        """A cold proof needs both the requested view and *all* possible changes.
+
+        Reuse an existing complete base when available. Keep reads contiguous so
+        wet pickup dependencies need only one backward pass per layer.
+        """
+        if box is not None and self._patch_area(box) is None:
+            return None
+        if self.composite is not None or self._has_layers(before):
+            return None
+        bounds = self._append_bounds(before, after)
+        if not bounds:
+            return None
+        area, _ = bounds
+        area = union((area, box)) if box is not None else area
+        if self._patch_area(area) is None:
+            return None
+        # No complete tiles will be replaced. Only read the exact rectangle.
+        l, t, r, b = area
+        return max(0, l), max(0, t), min(self.size[0], r), min(self.size[1], b)
+
+    def update_snapshot(self, image, before, after):
+        """Share untouched tiles of a full frame only for a proven append."""
+        bounds = self._append_bounds(before, after)
+        if not bounds:
+            return None
+        area, boxes = bounds
+        region = self._patch_area(area)
         if region:
             regions = [region]
         elif 2 <= len(boxes) <= _MAX_PATCHES:

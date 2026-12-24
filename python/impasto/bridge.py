@@ -671,26 +671,27 @@ class Workspace(WorkspacePaths):
 
     @staticmethod
     def _preview(
-        doc, box, size, layer=None, revision=None, without=None, only=None, *, before=None
+        doc,
+        box,
+        size,
+        layer=None,
+        revision=None,
+        without=None,
+        only=None,
+        *,
+        base=None,
+        preserve=None,
     ):
         if size is not None and (type(size) is not int or not 1 <= size <= 4096):
             raise ValueError("preview size must be 1..4096")
         canvas = doc._size_at(revision)
         box = _box(box, canvas)
-        # A guard compares the entire canvas, even when the preview is cropped.
-        # Make the proof and the guard share that one rendered snapshot.
-        compare = before is not None and before.size == canvas
         longest = max(box[2] - box[0], box[3] - box[1])
-        view = doc._view(
-            box,
-            size=size or min(_PREVIEW_SIZE, longest),
-            layer=layer,
-            revision=revision,
-            without=without,
-            only=only,
-            windowed=not compare,
-            before=before if compare else None,
-        )
+        size = size or min(_PREVIEW_SIZE, longest)
+        if base is not None:
+            changes, view = doc._edit_proof(base, box, size=size, preserve=preserve)
+        else:
+            view = doc._view(box, size, layer, revision, without, only, windowed=True)
         frame = {"revision": view.version, "box": view.box, "size": view.size}
         data = io.BytesIO()
         view.image().save(data, "PNG", compress_level=3)
@@ -704,12 +705,8 @@ class Workspace(WorkspacePaths):
             **({"only": only} if only is not None else {}),
             "without": without or [],
         }
-        if before is not None:
-            meta["changes"] = (
-                before.changes(view.snapshot, within=box)
-                if compare
-                else {"resized": [before.size, canvas], "count": None}
-            )
+        if base is not None:
+            meta["changes"] = changes
         return meta, data.getvalue()
 
     def sample(
@@ -754,8 +751,12 @@ class Workspace(WorkspacePaths):
         if before is None and not without:
             raise ValueError("provide a before revision or IDs to omit")
         doc = self.open(project)
-        a = doc.snapshot(layer=layer, revision=before or after, only=only)
-        b = doc.snapshot(layer=layer, revision=after, without=without, only=only)
+        # Translation reads from beyond the crop on the source canvas.
+        window = None
+        if box is not None and doc._size_at(before or after) == doc._size_at(after):
+            window = _box(box, doc._size_at(after))
+        a = doc._snapshot(window if translate is None else None, layer, before or after, None, only)
+        b = doc._snapshot(window, layer, after, without, only)
         return {
             "revision": doc.version,
             "before": a.version,
@@ -878,13 +879,14 @@ class Workspace(WorkspacePaths):
             return self._trials(
                 doc, base, actions["choices"], label, box, 384 if size is None else size
             )
-        before = doc.snapshot()
-        if keep and self._cache is not None:
-            self._cache.preserve_base(doc)
+        # Receiving a layered file can already compose the resulting stack.
+        # Reading its old version afterwards would evict that exact result.
+        baseline = doc.snapshot() if file_edit(actions) else base
         receipt = self._apply(doc, base, actions, label, batch)
-        metadata, png = self._preview(doc, box, size, before=before)
+        preserve = self._cache.preserve_base if keep and self._cache is not None else None
+        metadata, png = self._preview(doc, box, size, base=baseline, preserve=preserve)
         # The image depicts a proposal. Its coordinates refer to the persisted base.
-        metadata["frame"]["revision"] = base if before.size == doc.size else doc.version
+        metadata["frame"]["revision"] = base if doc._size_at(base) == doc.size else doc.version
         metadata.update(
             revision=base,
             head=base,
@@ -994,8 +996,7 @@ class Workspace(WorkspacePaths):
             if trial and within == trial.box:
                 delta = trial.delta
             elif feedback != "look":
-                before = doc.snapshot(revision=base)
-                delta = before.changes(doc._updated_snapshot(before), within=within)
+                delta, _ = doc._edit_proof(base, within)
         if feedback == "look" and not (delta and delta["outside"]):
             from .look import _look
 

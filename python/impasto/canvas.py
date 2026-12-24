@@ -617,8 +617,11 @@ class Canvas(Drawing):
                         "removed": b is None,
                     }
                 )
-        pixels = other.snapshot(revision=version).changes(
-            self.snapshot(), box, tolerance=tolerance, within=within
+        window = (
+            _box(box, current.size) if box is not None and initial.size == current.size else None
+        )
+        pixels = other._snapshot(window, revision=version).changes(
+            self._snapshot(window), box, tolerance=tolerance, within=within
         )
         result = {"layers": layers, "pixels": pixels}
         if [k for k in initial.roots if k in new] != [k for k in current.roots if k in old]:
@@ -663,11 +666,7 @@ class Canvas(Drawing):
         sheet = Image.new("RGBA", (w * 3 + 8, h), "#28292d")
         sheet.paste(frame)
         sheet.paste(self.image(area, layer=key, max_side=max_side), (w + 4, 0))
-        hidden = self._display_state().clone()
-        hidden.nodes[key].visible = False
-        surface = self._renderer.draw(hidden)
-        shot = Snapshot(surface, self.version, self.size, self._renderer.parallel)
-        sheet.paste(shot.image(area, max_side=max_side), (2 * w + 8, 0))
+        sheet.paste(self.image(area, without=[key], max_side=max_side), (2 * w + 8, 0))
         return sheet
 
     def recent_versions(self, limit=3, *, revision=None):
@@ -734,8 +733,15 @@ class Canvas(Drawing):
                 before = recent[0] if len(recent) > 1 else None
             if before is None:
                 raise ValueError("no previous revision to compare")
-        a = self.snapshot(revision=before)
-        b = self._updated_snapshot(a) if after is None else self.snapshot(revision=after)
+        if box is not None and self._size_at(before) == self._size_at(after):
+            # The SDK strip reports changes *inside* its explicit crop. An
+            # Agent write guard has a different contract (see _edit_proof).
+            area = _box(box, self._size_at(after))
+            a = self._snapshot(area, revision=before)
+            b = self._snapshot(area, revision=after)
+        else:
+            a = self.snapshot(revision=before)
+            b = self._updated_snapshot(a) if after is None else self.snapshot(revision=after)
         if a.size != b.size:
             return {"resized": [a.size, b.size], "count": None}, self.review_versions(
                 [before, after], box=box, max_side=max_side
@@ -985,7 +991,34 @@ class Canvas(Drawing):
                 return Snapshot(surface, self.version, self.size, self._renderer.parallel)
         return self.snapshot()
 
-    def _snapshot(self, window, layer, revision, without, only):
+    def _edit_proof(self, base, within, *, size=None, preserve=None):
+        """Check a committed edit against the entire canvas, optionally returning its crop.
+
+        A window is valid only when the renderer proves everything outside it
+        unchanged. Partial snapshots stay private and never seed a full update.
+        """
+        self._idle()
+        before = base if isinstance(base, Snapshot) else None
+        old_size = before.size if before is not None else self._size_at(base)
+        if old_size != self.size:
+            view = self._view(within, size, windowed=True) if size is not None else None
+            return {"resized": [old_size, self.size], "count": None}, view
+        window = None
+        if before is None:
+            prior = self._history[base].state
+            window = self._renderer.comparison_window(prior, self._state, within if size else None)
+            before = self._snapshot(window, None, base)
+        if preserve is not None:
+            preserve(self)
+        if window is None:
+            after = self._updated_snapshot(before)
+        else:
+            after = self._snapshot(window)
+        delta = before.changes(after, box=window, within=within)
+        view = View(self, after, within, _view_size(within, size)) if size is not None else None
+        return delta, view
+
+    def _snapshot(self, window, layer=None, revision=None, without=None, only=None):
         # Only internal pixel reads may consume a windowed result. A public snapshot or
         # view can be sampled anywhere later, so it always retains all tiles.
         if only is not None and without is not None:
@@ -1030,13 +1063,9 @@ class Canvas(Drawing):
         only=None,
         *,
         windowed,
-        before=None,
     ):
         dimensions = _view_size(box, size)
-        if before is not None and layer is revision is without is only is None:
-            snap = self._updated_snapshot(before)
-        else:
-            snap = self._snapshot(box if windowed else None, layer, revision, without, only)
+        snap = self._snapshot(box if windowed else None, layer, revision, without, only)
         return View(self, snap, box, dimensions)
 
     def read(self, box=None, *, linear=False, layer=None, revision=None, only=None, without=None):
