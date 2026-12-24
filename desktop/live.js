@@ -4,14 +4,18 @@
 globalThis.photoMindLive=(()=>{
  let state={enabled:true,selected:0,rows:[]},liveTab=null,epoch=0,tick=0,pending=false,rendered=''
  let queued=false,views=null
+ const visiblePage=()=>!document.hidden||!!window.__liveCheck
  const client=r=>r?.agent&&r.agent!=='其他 Agent'?r.agent:r?.source
  const savedAt=r=>r?.savedAt?new Date(r.savedAt).toLocaleTimeString(uiLanguage.locale,{hour12:false}):''
  function syncLock(p){
   if(!p?.native||!p.path||p.running)return
   const old=p.writer
-  p.writer=state.rows.find(r=>r.connected&&!r.stopped&&r.path?.toLowerCase()===p.path.toLowerCase())?.id||0
+  const writer=state.rows.find(r=>r.connected&&!r.stopped&&r.path?.toLowerCase()===p.path.toLowerCase())?.id||0
+  if(writer||!old)p.writer=writer
   if(current!==p||!$('#viewport'))return
-  if(old&&!p.writer)desktop.poll(true)
+  // Only a fresh status check can release the last observed writer.
+  // A request already in flight may predate the final save.
+  if(old&&!writer)desktop.poll(true,old)
   const locked=!!(p.writer||p.checking)
   if(locked&&gesture)$('#viewport').cancelGesture?.()
   if(!old&&!locked&&!page.classList.contains('externalLock'))return
@@ -137,7 +141,7 @@ globalThis.photoMindLive=(()=>{
    // paused previews, active writers, and dialogs even across a slow IPC reply.
    if(id===data.suggested&&current===liveTab&&current?.target===previous?.id&&
      previous&&(!previous.connected||previous.stopped)&&!current.paused&&!current.holdWatch&&
-     !data.behind&&!data.more&&(!document.hidden||window.__liveCheck)&&
+     !data.behind&&!data.more&&visiblePage()&&
      !dialog.open&&!pop.matches(':popover-open')&&!$('#liveStage')?.classList.contains('panning')&&
      !state.rows.some(r=>r.id!==id&&r.connected&&!r.stopped)){
     follow(id)
@@ -177,7 +181,7 @@ globalThis.photoMindLive=(()=>{
   if(p===current)status(p)
  }
  function changed(writerDetected=false){
-  if(!writerDetected&&(!liveTab||liveTab!==current||liveTab.paused||document.hidden&&!window.__liveCheck))return
+  if(!writerDetected&&(!liveTab||liveTab!==current||liveTab.paused||!visiblePage()))return
   if(pending)queued=true
   else return refresh()
  }
@@ -187,7 +191,7 @@ globalThis.photoMindLive=(()=>{
   clearTimeout(tick)
   const p=liveTab
   pending=true
-  const visible=!document.hidden||window.__liveCheck
+  const visible=visiblePage()
   try{
    const pixels=!!(p&&visible&&p===current&&!p.paused)
    const mode=liveMode()
@@ -212,7 +216,9 @@ globalThis.photoMindLive=(()=>{
     // The pipe wakes us on delivery. Keep a slower timer for age, disconnects,
     // lost wake-ups and paired folders (which have no pipe).
     const watching=liveTab&&liveTab===current&&!liveTab.paused
-    const delay=!visible?2200:watching&&state.more?40:queued?0:!watching?1200:
+    // A background response has no pixels. If the viewer has since
+    // returned, request a frame without waiting for the background timer.
+    const delay=!visiblePage()?2200:!visible?0:watching&&state.more?40:queued?0:!watching?1200:
      state.selected===paired?(row?.connected?75:180):state.selected===-1?100:600
     queued=false
     if(state.enabled||cmd!=='liveState')tick=setTimeout(()=>refresh(),delay)
@@ -492,7 +498,10 @@ globalThis.photoMindLive=(()=>{
   await refresh()
   // --watch selects the next update even while WebView2 is still starting.
   if(state.selected&&!state.error&&!liveTab&&current&&isSession(current)&&!current.draft)follow(state.selected)
-  document.addEventListener('visibilitychange',()=>{if(!pending&&state.enabled)refresh()})
+  document.addEventListener('visibilitychange',()=>{
+   if(!document.hidden&&current?.writer)syncLock(current)
+   if(!pending&&state.enabled)refresh()
+  })
  })
  return {button,mount,handle,key,layout,stop,changed,leaving,syncLock,extensionsChanged}
 })()

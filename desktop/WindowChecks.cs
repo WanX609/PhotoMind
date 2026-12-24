@@ -45,6 +45,24 @@ internal sealed partial class MainForm
             Size=MinimumSize;
             return Wire.Success(true);
         }
+        if (mode=="minimize")
+        {
+            // Leave the WebView callback before changing state. A hidden
+            // page cannot be responsible for scheduling its own restore.
+            await Task.Yield();
+            var current=WindowState;
+            try
+            {
+                ChangeWindowState(FormWindowState.Minimized);
+                if (WindowState!=FormWindowState.Minimized) return Wire.Failure("Window not minimized");
+                await Task.Delay(750);
+            }
+            finally
+            {
+                if (!IsDisposed && !Disposing) ChangeWindowState(current);
+            }
+            return Wire.Success(true);
+        }
         if (mode=="frame")
             return Wire.Success(new { ClientSize.Width, ClientSize.Height, exact=BrowserAligned(),
                 browser.Left,browser.Top,browser.DeviceDpi,browser.ZoomFactor,caption=measuredCaption,

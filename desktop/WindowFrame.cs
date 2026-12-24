@@ -191,11 +191,26 @@ internal sealed partial class MainForm
         if (browser?.Parent==this) FitBrowser();
     }
 
+    private bool browserMinimized;
+
+    // WebView2's child window doesn't receive the form's minimize/restore
+    // messages. Sync visibility so the page and view workers can sleep.
+    private void SetMinimized(bool minimized)
+    {
+        if (browserMinimized==minimized || browser?.Parent!=this || browser.IsDisposed || Disposing) return;
+        browserMinimized=minimized;
+        browser.Visible=!minimized;
+    }
+
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
         if (ready) SetBrowserIdle(idleView);
-        if (WindowState==FormWindowState.Minimized) return;
+        if (WindowState==FormWindowState.Minimized)
+        {
+            SetMinimized(true);
+            return;
+        }
         bool value=WindowState==FormWindowState.Maximized;
         if (browser?.Parent==this)
         {
@@ -203,6 +218,7 @@ internal sealed partial class MainForm
                 FitBrowser();
             else if (!resizeTimer.Enabled) resizeTimer.Start();
         }
+        SetMinimized(false);
         if (maximized==value) return;
         maximized=value;
         if (ready && !IsDisposed && !Disposing)

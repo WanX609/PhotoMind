@@ -52,6 +52,16 @@ try {
     Invoke-CheckedProgram 'ruff' (@('format','--check') + $sources)
     Invoke-CheckedProgram 'ruff' (@('check') + $sources)
     Invoke-CheckedProgram $env:PYO3_PYTHON @('-m','pytest','-q')
+    # Desktop state machines use only Node's built-in test runner. Keep
+    # this optional so a headless engine checkout needs no JS toolchain.
+    $node = Get-Command -Name node -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($node -and [int](& $node.Source -p "process.versions.node.split('.')[0]") -ge 18) {
+        $tests = Get-ChildItem -LiteralPath 'tests' -File -Filter '*.mjs'
+        Invoke-CheckedProgram $node.Source (@('--test') + $tests.FullName)
+    } else {
+        Write-Host 'Skipped desktop JavaScript tests (Node.js 18+ not found).'
+    }
     Invoke-CheckedProgram $env:PYO3_PYTHON @('benchmarks/gallery.py')
     Invoke-CheckedProgram $env:PYO3_PYTHON @('examples/retouch.py')
     Invoke-CheckedProgram $env:PYO3_PYTHON @('examples/trace_eye.py')

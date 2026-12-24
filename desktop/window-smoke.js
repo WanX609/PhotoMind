@@ -123,6 +123,19 @@
    desktop.send=send
   }
  }
+ async function minimize(){
+  const input=$('#prompt'),events=[]
+  input.focus()
+  const observe=()=>events.push(document.visibilityState)
+  document.addEventListener('visibilitychange',observe)
+  try{
+   await check('minimize')
+   for(let i=0;i<60&&events.length<2;i++)await delay(25)
+   log.visibility=events
+   assert(!document.hidden&&events.join(',')==='hidden,visible','visibility on restore '+events)
+   assert(document.activeElement===input,'lost prompt on restore')
+  }finally{document.removeEventListener('visibilitychange',observe)}
+ }
  // Exercise the actual caption button and the landing page's container queries.
  // Keep PNG encoding out of the frame timing benchmarks.
  async function homePixels(){
@@ -221,6 +234,7 @@
   await measure('home')
   await measure('homeToggle','toggle')
   await measure('systemMenu','system')
+  await minimize()
   await homePixels()
   run('directory')
   list=false

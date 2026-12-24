@@ -1059,19 +1059,32 @@ globalThis.photoMind=(()=>{
    if(p===current)renderStatus()
   }
  }
- function poll(handover=false){
+ function poll(handover=false,endedWriter=0){
   const p=current
   if(p?.pollTask)return p.pollTask
-  if(p.running||p.preparing||p.writer||document.hidden||!p.native||!p.path||p.panel||!idle(p)||$('#replay')||dialog.open)return
+  if(p.running||p.preparing||document.hidden||!p.native||!p.path||!idle(p))return
+  if(p.writer&&p.writer!==endedWriter){
+   // A lease can outlive a busy editor or the live connection itself.
+   if(handover!==true)liveUI.syncLock(p)
+   return p.pollTask
+  }
+  const blocked=()=>p.panel||$('#replay')||dialog.open
+  if(handover!==true&&blocked())return
   // Lock the transition only when a real writer is handing the file back.
   // An unchanged file check on the regular timer must never interrupt a pen.
-  if(handover===true){p.checking=true;p.deferRefresh=false;liveUI.syncLock(p)}
+  if(handover===true){p.writer=0;p.checking=true;p.deferRefresh=false;liveUI.syncLock(p)}
   return p.pollTask=(async()=>{
    try{
     const state=await send('status',p)
     if(p.refreshTask)return
     p.checking=false
-    if(current!==p||p.closed||p.writer||!idle(p)||p.panel||$('#replay')||dialog.open)return
+    if(p.closed||p.writer)return
+    if(current!==p||!idle(p)||blocked()){
+     // Keep a user draft or preview intact, including a modal opened
+     // during the request. The next idle poll can perform the reload.
+     if(handover===true&&state.changed)p.external=true
+     return
+    }
     if(state.changed&&!state.conflict&&!state.missing&&!dirty(p)&&!p.deferRefresh){
      await reload(p)
     }else if(!!p.external!==state.changed){
@@ -1084,7 +1097,7 @@ globalThis.photoMind=(()=>{
    }finally{
     p.pollTask=null
     if(!p.refreshTask)p.checking=false
-    if(handover===true){liveUI.syncLock(p);if(current===p)renderStatus()}
+    if(handover===true||p.writer){liveUI.syncLock(p);if(current===p)renderStatus()}
    }
   })()
  }
