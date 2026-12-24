@@ -160,11 +160,12 @@ def test_shared_recipe_does_not_hide_invalid_brush_types():
 
 
 @pytest.mark.parametrize("sparse", [False, True])
-def test_promoted_brush_decodes_exactly_one_scalar_and_checks_the_whole_envelope(sparse):
+@pytest.mark.parametrize("side", [8, 96])
+def test_promoted_brush_decodes_exactly_one_scalar_and_checks_the_whole_envelope(sparse, side):
     from impasto.brush import _BrushReader, _Variant
 
     read = _BrushReader()
-    tip = np.arange(64, dtype="u1").reshape(8, 8)
+    tip = np.arange(side * side, dtype="u1").reshape(side, side)
     base = Brush.from_tip(tip, angle=-0.0, follow=True).with_texture(255 - tip)
     encode = Brush._pack_project if sparse else Brush.pack
     slow = read.decode
@@ -220,6 +221,32 @@ def test_promoted_brush_decodes_exactly_one_scalar_and_checks_the_whole_envelope
     ):
         with pytest.raises((TypeError, ValueError)):
             read(bad)
+
+
+def test_large_recipes_are_bounded_and_never_displace_the_small_working_set():
+    from impasto.brush import _BrushReader, _Variant
+
+    read = _BrushReader()
+    small = [Brush(angle=i, opacity=0.7)._pack_project() for i in range(128)]
+    for _ in range(12):
+        for data in small:
+            read(data)
+    assert read.large is None
+    for i in range(9):
+        tip = np.full((128, 64), i + 1, dtype="u1")
+        brush = Brush.from_tip(tip)
+        for j in range(1, 15):
+            standalone = brush.with_settings(opacity=j / 15)
+            variant = read(standalone._pack_project())
+            assert isinstance(variant, _Variant)
+            assert variant.expand().pack() == standalone.pack()
+    assert len(read.large.templates) == read.large.recipe.cache_info().currsize == 4
+    # A valid record beyond both tiers keeps the ordinary decoding path.
+    large = Brush.from_tip(np.ones((256, 256), dtype="u1"), opacity=0.3)
+    assert read(large._pack_project()).pack() == large.pack()
+    read.decode = lambda text: pytest.fail("an ordinary recipe was evicted")
+    for data in small:
+        assert read(data)._pack_project() == data
 
 
 def test_cold_prefetch_falls_back_and_validates_first_read(tmp_path):
