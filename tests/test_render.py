@@ -82,8 +82,6 @@ def test_cold_layer_warmup_obeys_cache_budget_and_preserves_order(monkeypatch):
 
 
 def test_one_layer_budget_overlaps_sparse_corners_but_waits_for_full_layer(monkeypatch):
-    import concurrent.futures
-
     doc = Canvas(513, 317, tile_size=64)
     with doc.edit("islands"):
         for i in range(2):
@@ -95,12 +93,39 @@ def test_one_layer_budget_overlaps_sparse_corners_but_waits_for_full_layer(monke
         doc.fill("#fcab3244")
         doc.layer("glint")
         doc.stroke([(6, 6)], "gold", 8)
+    first = _check_admission(doc, monkeypatch, 1)
+    assert first == set(doc._state.roots[:2])
+
+
+def test_lookahead_uses_spare_tiles_but_leaves_room_for_the_next_full_layer(monkeypatch):
+    doc = Canvas(513, 317, tile_size=64)
+    with doc.edit("two slots, scattered light and expensive top coat"):
+        doc.strokes([[(15, 15)]] * 256, "red", 3)
+        doc.layer("reflection", clip=True)
+        doc.strokes([[(16, 15)]] * 256, "gold", 3)
+        doc.layer("full layer")
+        doc.fill("#1871cf44")
+        doc.layer("detail")
+        doc.stroke([(273, 144)], "blue", 12)
+        doc.layer("costly glaze")
+        doc.fill("#9044201e")
+        doc.fill("#2934731e")
+    first = _check_admission(doc, monkeypatch, 2)
+    roots = doc._state.roots
+    # One worker can finish both small layers while the other paints the
+    # glaze. The full layer must wait and keep its place ahead of the detail.
+    assert first == {roots[0], roots[1], roots[-1]}
+
+
+def _check_admission(doc, monkeypatch, capacity):
+    import concurrent.futures
+
     r = doc._renderer
     r.parallel = False
     expected = doc.read(linear=True)
     r.clear()
     r.parallel = True
-    budget = r.budget = r._index_bytes + r._slots * r._tile_bytes
+    budget = r.budget = capacity * (r._index_bytes + r._slots * r._tile_bytes)
     submitted, first_wait = [], []
 
     class Pool(concurrent.futures.ThreadPoolExecutor):
@@ -120,9 +145,9 @@ def test_one_layer_budget_overlaps_sparse_corners_but_waits_for_full_layer(monke
     monkeypatch.setattr(concurrent.futures, "ThreadPoolExecutor", Pool)
     monkeypatch.setattr("os.cpu_count", lambda: 4)
     np.testing.assert_array_equal(doc.read(linear=True), expected)
-    assert set(first_wait) == set(doc._state.roots[:2])
     assert sorted(submitted) == sorted(doc._state.roots)
     assert r.cached_bytes <= r.budget == budget
+    return set(first_wait)
 
 
 def test_cold_stack_skips_clips_without_a_visible_base():
@@ -498,16 +523,44 @@ def test_sparse_layers_do_not_evict_a_heavy_base_after_opening():
     np.testing.assert_array_equal(screen, c.read())
 
 
-@pytest.mark.parametrize("single", [False, True])
-def test_aborted_stream_restores_ordinary_renderer_budget(single):
+@pytest.mark.parametrize("two_dots", [True, False])
+def test_speculative_prefetch_does_not_evict_expensive_underpainting(monkeypatch, two_dots):
+    monkeypatch.setattr("os.cpu_count", lambda: 4)
+    c = Canvas(512, 512, tile_size=16)
+    base = c.active
+    with c.edit("glints over an expensive base"):
+        c.polygon([(1, 1), (446, 1), (446, 510), (1, 510)], "navy")
+        c.strokes([[(22, 23)]] * 512, "blue", 3)
+        for i in range(3):
+            c.layer(str(i))
+            c.stroke([(8, 16), (472, 16)], "green", 2)
+        c.layer("wide bounds, few tiles")
+        if two_dots:
+            c.strokes([[(8, 8)], [(488, 504)]], "red", 2)
+        else:
+            c.stroke([(8, 8), (488, 504)], "red", 2)
+    r = c._renderer
+    r.budget = 2 * (r._index_bytes + r._slots * r._tile_bytes)
+    c.read(linear=True)
+    assert base in r.cache and r.cached_bytes <= r.budget
+    r.reset_stats()
+    c.stroke([(27, 27)], "red", 3, layer=base)
+    result = c.read(linear=True)
+    assert r.stats["appends"] == 1 and r.stats["operations"] < 512
+    c.clear_cache()
+    r.parallel = False
+    np.testing.assert_array_equal(result, c.read(linear=True))
+
+
+@pytest.mark.parametrize("capacity", [1, 2, 8])
+def test_aborted_stream_restores_ordinary_renderer_budget(capacity):
     c = Canvas(160, 120)
     with c.edit("冷启动"):
         for index in range(5):
             c.layer(str(index))
             c.strokes([[(0, 1), (50, 15)]] * 120, "red", 3)
     renderer = c._renderer
-    if single:
-        renderer.budget = renderer._index_bytes + renderer._slots * renderer._tile_bytes
+    renderer.budget = capacity * (renderer._index_bytes + renderer._slots * renderer._tile_bytes)
     before = renderer.budget
 
     def cancel(layer, raw):

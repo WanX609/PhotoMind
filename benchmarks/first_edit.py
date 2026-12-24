@@ -124,7 +124,11 @@ def main():
     parser.add_argument("projects", type=Path, nargs="+")
     parser.add_argument("--rounds", type=int, default=4)
     parser.add_argument("--repeat", type=int, default=1)
-    parser.add_argument("--threads", type=int, default=8)
+    parser.add_argument(
+        "--threads",
+        default="8",
+        help="Rayon pool size, auto for runtime defaults, or 0 for a serial full render",
+    )
     parser.add_argument("--budget", type=int, default=512, help="full render cache in MiB")
     parser.add_argument(
         "--modes",
@@ -134,15 +138,23 @@ def main():
     )
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
-    if min(args.rounds, args.repeat, args.threads) < 1 or args.budget < 0:
+    if min(args.rounds, args.repeat) < 1 or args.budget < 0:
         parser.error("require positive counts and a nonnegative budget")
     env = dict(
         os.environ,
         IMPASTO_LIVE="0",
-        RAYON_NUM_THREADS=str(args.threads),
         OPENBLAS_NUM_THREADS="1",
         OMP_NUM_THREADS="1",
     )
+    if args.threads == "auto":
+        env.pop("RAYON_NUM_THREADS", None)
+    else:
+        if not args.threads.isdecimal():
+            parser.error("expected a thread count or auto")
+        args.threads = int(args.threads)
+        if not args.threads and args.modes != ["full"]:
+            parser.error("serial comparison requires --modes full")
+        env["RAYON_NUM_THREADS"] = str(max(1, args.threads))
     checks = {}
     with args.out.open("x", encoding="utf8") as output:
         for n in range(args.rounds):
@@ -165,7 +177,7 @@ def main():
                             mode,
                             str(args.repeat),
                             str(args.budget),
-                            str(args.threads),
+                            str(int(bool(args.threads))),
                         ]
                         row = json.loads(subprocess.check_output(command, env=env))
                         row.update(stage=stage, case=j, mode=mode, run=n, threads=args.threads)

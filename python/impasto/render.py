@@ -865,18 +865,19 @@ class Renderer:
         # A stack of wet layers can contain long, sequential pickup chains.
         # Overlap independent chains in the same tile budget and Rayon pool.
         lanes = min(8, os.cpu_count() or 1, len(layers))
-        # A fresh stack with little memory often fits several sparse layers.
-        # Keep the fixed window for prior surfaces and caller-supplied painting
-        # whose working set need not match the source layer's bounds.
-        sparse = (
-            capacity == 1
-            and lanes > 1
+        # A full-layer window with no queued work can strand idle workers
+        # behind the first slow layer. Pack a second wave by tile cost only
+        # on a cold stack. Prior surfaces and caller-supplied painting need
+        # not fit the source bounds.
+        by_bytes = (
+            0 < capacity <= lanes
+            and capacity < len(layers)
             and compose is not None
             and not self.cache
             and record is None
             and resolve is None
-            and sum(n.count for n in layers) >= 512
         )
+        sparse = by_bytes and capacity == 1 and lanes > 1 and sum(n.count for n in layers) >= 512
         # Allow two additional partial layers only when a full-layer window
         # would serialize the entire stack. More fan-out increases transient
         # allocation in the native workers even at the same retained budget.
@@ -912,7 +913,14 @@ class Renderer:
         # layers and feed them directly to the regular compositor.
         if compose is None and record is None:
             layers = layers[:capacity]
-        ahead = workers if sparse else min(len(layers), max(1, capacity), 2 * workers)
+        limit = min(len(layers), 2 * workers)
+        ahead = min(limit, max(1, capacity))
+        # Reserve at most half the full slots for expensive upper layers.
+        # The rest, including all extra jobs, advance in stack order. Thus
+        # the next required surface can always fit even if it covers the paper.
+        early_count = min(workers - 1, ahead // 2)
+        if by_bytes:
+            ahead = workers if sparse else limit
         budget = self.budget
         ordered = sorted(layers, key=cost, reverse=True)
         if (
@@ -940,26 +948,28 @@ class Renderer:
                 self.cache.pop((node.id, "window"), None)
                 return pool.submit(prepare, node, self.cache.pop(node.id, None))
 
-            # A fixed window can start expensive upper layers early. A byte
-            # window takes a contiguous prefix so a later surface cannot block
-            # admission of the very layer needed next by the compositor.
             rank = {n.id: i for i, n in enumerate(ordered)}
             for key in self.cache:
                 rank.setdefault(key, len(rank))
-            early = [] if sparse else ordered[: min(workers - 1, ahead // 2)]
+            early = ordered[:early_count]
             running_first = {n.id for n in early}
             upcoming = chain(early, (n for n in layers if n.id not in running_first))
             following = next(upcoming, None)
             pending = {}
 
-            def fill():
+            def fill(keep=0):
                 nonlocal following
                 held = sum(reserve(k, job) for k, job in pending.items())
                 ready = []
                 while following is not None and len(pending) + len(ready) < ahead:
                     charge = reservations[following.id]
-                    if sparse and held + charge > budget:
-                        break
+                    if by_bytes:
+                        # Required work must make progress. Extra reservations
+                        # may use only spare bytes, never evict a painted layer
+                        # on the strength of a wide but nearly empty rectangle.
+                        extra = len(pending) + len(ready) >= capacity
+                        if held + charge > (budget - keep if extra else budget):
+                            break
                     held += charge
                     ready.append(following)
                     following = next(upcoming, None)
@@ -973,7 +983,10 @@ class Renderer:
                     key, (blocks, raw), stats = pending.pop(layer.id).result()
                     if self.check:
                         self.check()
-                    self.budget = max(0, budget - fill())
+                    keep = 0
+                    if by_bytes and not sparse:
+                        keep = self.cached_bytes + self._surface_bytes(raw)
+                    self.budget = max(0, budget - fill(keep))
                     if resolve:
                         # Reuse unchanged tiles and append a local patch to
                         # the worker's surface while it is still resident.
