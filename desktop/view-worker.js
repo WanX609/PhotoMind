@@ -1,4 +1,5 @@
 export const activationTimeout=3500
+const responseTimeout=1500
 
 // Worker code never enters the editor's JS realm. A data: worker has an
 // opaque origin and inherits the application's CSP. Only the parent knows
@@ -15,7 +16,7 @@ export function createViewWorker(pack,ready,render,failed){
  const interval=label?64:panel?100:0
  const maxLength=label?1024:panel?8192:196608
  let sentAt=0,notBefore=0
- let worker,grant,closed=false,timeout,wake,queued,serial=0,pending=false
+ let worker,grant,closed=false,timeout,wake,standby,queued,serial=0,pending=false
  const activation=new AbortController()
  let remaining=activationTimeout,started=0
  function pauseClock(){
@@ -28,12 +29,30 @@ export function createViewWorker(pack,ready,render,failed){
   if(timeout!=null||document.hidden||closed)return
   started=performance.now()
   timeout=setTimeout(()=>{
-   if(document.hidden){pauseClock();return}
+   if(document.hidden){visibility();return}
    fail(tr('响应超时'))
   },Math.max(0,remaining))
  }
+ function retireHidden(){
+  standby=null
+  if(closed||!document.hidden||!pending||!worker)return
+  // A response timer paused on minimize must not leave a stuck render
+  // running indefinitely. Preserve the grant and the unspent visible time.
+  worker.terminate()
+  worker=null
+  queued??=pending
+  pending=false
+ }
  function visibility(){
-  if(document.hidden){pauseClock();return}
+  if(document.hidden){
+   pauseClock()
+   if(worker&&pending&&standby==null){
+    standby=setTimeout(retireHidden,serial===1?activationTimeout:responseTimeout)
+   }
+   return
+  }
+  clearTimeout(standby)
+  standby=null
   if(!stats){
    stats=activity.get(id)??{version,starts:0,running:0,replies:0,merged:0,errors:0,peak:0}
    activity.set(id,stats)
@@ -53,6 +72,7 @@ export function createViewWorker(pack,ready,render,failed){
   if(stats)stats.running--
   clearTimeout(timeout)
   clearTimeout(wake)
+  clearTimeout(standby)
   document.removeEventListener('visibilitychange',visibility)
   activation.abort()
   worker?.terminate()
@@ -76,12 +96,14 @@ export function createViewWorker(pack,ready,render,failed){
    return
   }
   pending=queued;queued=null
-  if(serial)remaining=1500
+  // A resumed request may have changed input but keeps its deadline.
+  if(worker)remaining=responseTimeout
+  if(remaining<=0){fail(tr('响应超时'));return}
   runClock()
   // A Worker executes top-level code as soon as it is constructed. Start
   // that work only with visible input and a running response deadline.
   if(!worker){
-   try{launch(source);source=undefined}
+   try{launch(source)}
    catch{fail(tr('脚本运行失败'));return}
   }
   sentAt=performance.now()
@@ -125,10 +147,12 @@ export function createViewWorker(pack,ready,render,failed){
     }
     ${script}\n`
   worker=new Worker('data:text/javascript;charset=utf-8,'+encodeURIComponent(code),{name:id})
-  worker.onerror=event=>{event.preventDefault();fail(tr('脚本运行失败'))}
-  worker.onmessageerror=()=>fail(tr('消息无效'))
+  const current=worker
+  worker.onerror=event=>{event.preventDefault();if(worker===current)fail(tr('脚本运行失败'))}
+  worker.onmessageerror=()=>{if(worker===current)fail(tr('消息无效'))}
   worker.onmessage=({data})=>{
-   if(closed)return
+   if(closed||worker!==current)return
+   if(standby!=null){clearTimeout(standby);standby=null}
    pauseClock()
    if(remaining<=0){fail(tr('响应超时'));return}
    try{
@@ -138,7 +162,7 @@ export function createViewWorker(pack,ready,render,failed){
     const sent=pending,now=performance.now()
     pending=false
     render(packet.result,grant,sent)
-    if(packet.serial===1)stats.first=Math.round(now-requested)
+    if(requested!=null){stats.first=Math.round(now-requested);requested=null}
     stats.replies++
     stats.peak=Math.max(stats.peak,Math.round(now-sentAt))
     if(interval)notBefore=sentAt+Math.max(interval,Math.min(1000,(now-sentAt)*4))
