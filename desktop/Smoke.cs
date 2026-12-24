@@ -63,6 +63,11 @@ internal sealed partial class MainForm
     // the real caption button neither adds an IPC hop nor needs a log file.
     private object? measuredCaption;
 
+    private sealed partial class PluginStore
+    {
+        internal int GrantCount=>grants.Count;
+    }
+
     private string Measure()
     {
         long bytes=0,resident=0,cpu=0;
@@ -96,7 +101,7 @@ internal sealed partial class MainForm
             privateWorkingSetMiB=unique.HasValue?Math.Round(unique.Value/1048576.0,1):(double?)null,
             cpuMs=cpu/TimeSpan.TicksPerMillisecond,
             coverDecodes,coverHits,
-            memoryMode=Web.MemoryUsageTargetLevel.ToString(),
+            memoryMode=Web.MemoryUsageTargetLevel.ToString(),pluginGrants=pluginStore.GrantCount,
             processes=ids.Count,worker=engine.ProcessId,mb=memory.ToDictionary(kv=>kv.Key,kv=>Math.Round(kv.Value/1048576.0,1)),
             replayReuses,replayTransfers,replayBytes,fullCollections=GC.CollectionCount(2) });
     }
@@ -225,7 +230,8 @@ internal sealed partial class MainForm
                     total=clock.ElapsedMilliseconds,languageWaited,
                     activeBytes=Encoding.UTF8.GetByteCount(Wire.Json(Contributions()))};
                 int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGIN_IDLE"),out var idleSeconds);
-                await Web.ExecuteScriptAsync($"window.__pluginStage={stage};window.__pluginIdle={Math.Clamp(idleSeconds,0,60)};window.__pluginStartupMs={Wire.Json(timing)}");
+                int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_PLUGIN_CYCLES"),out var cycles);
+                await Web.ExecuteScriptAsync($"window.__pluginStage={stage};window.__pluginIdle={Math.Clamp(idleSeconds,0,60)};window.__pluginCycles={Math.Clamp(cycles,0,120)};window.__pluginStartupMs={Wire.Json(timing)}");
             }
             bool languageTest=int.TryParse(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_LANGUAGE"),out int language);
             if (languageTest)

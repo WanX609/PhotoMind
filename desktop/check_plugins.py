@@ -469,7 +469,7 @@ def subscription_test():
         assert (folder / "updates.json").read_bytes() == broken
 
 
-def profile(rounds: int, idle: int, count: int = 32):
+def profile(rounds: int, idle: int, count: int = 32, cycles: int = 0):
     """Compare the same empty profile with disabled, idle and visible extensions."""
     for number in range(rounds):
         scenarios = ("empty", "disabled", "enabled")
@@ -509,8 +509,11 @@ def profile(rounds: int, idle: int, count: int = 32):
                             }
                         )
                     (folder / "installed.json").write_text(json.dumps(rows), "utf8")
-                result = window(PLUGINS=12, PLUGIN_IDLE=idle)
+                result = window(PLUGINS=12, PLUGIN_IDLE=idle, PLUGIN_CYCLES=cycles)
                 assert result["editor"]["workers"] == (6 if kind == "enabled" else 0)
+                if cycles:
+                    assert len(result["switches"]) == cycles
+                    assert not result["settled"]["pluginGrants"]
                 print(
                     json.dumps(dict(case=kind, run=number + 1, count=count, **result)), flush=True
                 )
@@ -533,18 +536,25 @@ def main():
         metavar="SECONDS",
         help="idle time per profile, 0 to 60 s",
     )
+    parser.add_argument(
+        "--cycles",
+        type=int,
+        help="with --profile, revisit the same canvas and return home up to 120 times",
+    )
     parser.add_argument("--previous", type=Path, help="verify an earlier signed view without hints")
     parser.add_argument("--package", type=Path, help="also exercise an independently staged feed")
     parser.add_argument(
         "--candidate", type=Path, help="test one trusted .pmpack in a disposable desktop profile"
     )
     args = parser.parse_args()
+    if args.cycles is not None and (not args.profile or not 0 <= args.cycles <= 120):
+        parser.error("use --cycles 0..120 with --profile")
     if args.profile:
         if args.previous or args.package or args.candidate:
             parser.error("use --profile separately")
         if not 6 <= args.count <= 500:
             parser.error("--count must be 6 to 500")
-        profile(args.profile, args.idle, args.count)
+        profile(args.profile, args.idle, args.count, args.cycles or 0)
         return
     if args.candidate:
         if args.previous or args.package:

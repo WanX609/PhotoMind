@@ -114,8 +114,8 @@
   if(stage===12){
    // Measure the actual home page before requesting the full plugin list.
    const observe=async()=>{
-    const {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes}=await desktop.send('measure')
-    return {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes,workers:workers.size}
+    const {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes,pluginGrants,mb}=await desktop.send('measure')
+    return {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes,workers:workers.size,pluginGrants,mb}
    }
    report.start=await observe()
    await sleep(window.__pluginIdle*1000)
@@ -125,9 +125,10 @@
    const time=performance.now()
    await desktop.create('插件基准',480,320,'透明')
    report.canvasMs=Math.round(performance.now()-time)
-   if(report.startupMs.activeBytes>2){
+   const art=current,enabled=report.startupMs.activeBytes>2
+   async function showViews(){
     await wait(()=>$$('footer [data-view]').filter(n=>n.textContent).length===3,'three status views')
-    report.visibleMs=Math.round(performance.now()-time)
+    report.visibleMs??=Math.round(performance.now()-time)
     assert(workers.size===3,'invisible worker')
     run('props')
     await wait(()=>$$('.pluginPanels details').length===3,'panel declarations')
@@ -137,15 +138,39 @@
     assert(workers.size===6,'missing panel')
     const running=Array.from(desktop.plugins.activity.values())
     assert(running.length===6&&running.every(s=>s.running===1&&s.first>=0),'missing activity')
-    report.firstReplies=running.map(s=>s.first)
+    if(!report.firstReplies)report.firstReplies=running.map(s=>s.first)
    }
+   if(enabled)await showViews()
    report.editor=await observe()
-   activate(home)
-   assert(workers.size===0&&!report.errors.length,'leak or startup error')
-   assert(![...desktop.plugins.activity.values()].some(s=>s.running),'activity count leak')
-   report.after=await observe()
-   // Measure management separately, after the startup and editing samples.
+   async function leave(){
+    activate(home)
+    assert(workers.size===0&&!report.errors.length,'leak or startup error')
+    assert(![...desktop.plugins.activity.values()].some(s=>s.running),'activity count leak')
+    const state=await observe()
+    assert(state.pluginGrants===0,'native grant remained active')
+    return state
+   }
+   assert(report.editor.pluginGrants===report.editor.workers,'grant count differs from mounted views')
+   report.after=await leave()
    const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+   if(window.__pluginCycles){
+    // Reuse the same project. New documents would also grow the tab list,
+    // the gallery and engine state, confounding the lifetime measurement.
+    report.switches=[]
+    for(let i=0;i<window.__pluginCycles;i++){
+     await frame()
+     activate(art)
+     if(enabled)await showViews()
+     else run('props')
+     await frame()
+     assert(current===art&&workers.size===report.editor.workers,'editor remount')
+     report.switches.push(await leave())
+    }
+    await sleep(1000*Math.min(15,window.__pluginIdle))
+    report.settled=await observe()
+    assert(!report.settled.workers&&!report.settled.pluginGrants,'view returned on home')
+   }
+   // Measure management separately, after the startup and editing samples.
    const opened=performance.now()
    connection('plugins')
    await wait(()=>$('#packSearch'),'open preferences')
