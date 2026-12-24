@@ -7,8 +7,9 @@ Both Python package roots must include their compiled native extension.
 The editor and cancel modes also require desktop/ beside each python/ tree.
 They open a Studio session without a browser, building tracks from scratch.
 Cancel requires a project large enough for native replay recording.
-Reuse measures an SDK renderer across full, repeat, local edit and undo.
-It needs a visible, unlocked top-level paint layer and never saves changes.
+Reuse checks a crop before viewing an edit in full. Direct skips that crop.
+Retarget changes layer selection, label and locks without changing any pixels.
+All three need a visible, unlocked top-level paint layer and never save changes.
 Timings exclude interpreter startup, copying and checksums.
 """
 
@@ -22,6 +23,8 @@ import sys
 import tempfile
 from pathlib import Path
 from time import monotonic, perf_counter_ns, process_time_ns, sleep
+
+RENDER_MODES = ("reuse", "direct", "retarget")
 
 
 def sha(data):
@@ -90,7 +93,7 @@ def trial(path, mode, repeat):
     return {"info_ms": info_ms, "samples": samples}
 
 
-def reuse(path, budget, threads):
+def reuse(path, budget, threads, *, mode="reuse"):
     """Separate the cost of keeping a layer from its value on the next request."""
     import psutil
     from impasto import Canvas
@@ -126,6 +129,7 @@ def reuse(path, budget, threads):
             "ms": ms,
             "cpu_ms": cost,
             "rss": mem.rss,
+            "peak": getattr(mem, "peak_wset", None),
             "cached": renderer.cached_bytes,
             "layers": len(renderer.cache),
             "stats": renderer.stats.copy(),
@@ -135,13 +139,33 @@ def reuse(path, budget, threads):
 
     observe("cold")
     observe("repeat")
+    target = targets[len(targets) // 2]
+    if mode == "retarget":
+        doc.activate(target)
+        observe("active")
+        doc.configure(target, name="New layer name")
+        observe("label")
+        doc.configure(target, locked=True)
+        observe("lock")
+        doc.configure(target, locked=False)
+        observe("unlock")
+        doc.configure(target, alpha_lock=not doc._state.nodes[target].alpha_lock)
+        observe("alpha")
+        doc.undo()
+        observe("undo")
+        if any(f["pixels"] != frames["cold"]["pixels"] for f in frames.values()):
+            raise ValueError("a layer setting changed previously painted pixels")
+        return {"frames": frames, "budget_mib": budget}
+
+    crop_first = mode == "reuse"
     for name, layer, brush in [
         ("top", targets[-1], "round"),
-        ("middle", targets[len(targets) // 2], "wet_oil"),
+        ("middle", target, "wet_oil"),
     ]:
         doc.stroke([(x, y), (x + 64, y + 42)], "#fb2917", 27, seed=55, brush=brush, layer=layer)
-        local = observe(name + "_crop", box)
-        if observe(name) != local:
+        local = observe(name + "_crop", box) if crop_first else None
+        whole = observe(name)
+        if crop_first and whole != local:
             raise ValueError(f"{name} edit differs between region and full drawing")
         doc.undo()
         observe(name + "_undo")
@@ -307,9 +331,9 @@ def worker(library, source, mode, repeat, budget, threads, min_free):
             from layer_repair import cold
 
             data["cold"] = cold(path, budget, threads)
-        elif mode == "reuse":
+        elif mode in RENDER_MODES:
             sys.path.insert(0, str(Path(__file__).parent))
-            data["reuse"] = reuse(path, budget, threads)
+            data["reuse"] = reuse(path, budget, threads, mode=mode)
         elif mode in ("editor", "cancel"):
             data[mode] = editor(path, Path(library).resolve().parent, cancel=mode == "cancel")
         else:
@@ -351,7 +375,7 @@ def main():
     parser.add_argument(
         "--threads",
         default="8",
-        help="Rayon pool size, auto for runtime defaults, or 0 for serial full and reuse modes",
+        help="Rayon pool size, auto for runtime defaults, or 0 for serial full and layer tests",
     )
     parser.add_argument("--budget", type=int, default=512, help="full render cache in MiB")
     parser.add_argument(
@@ -368,7 +392,7 @@ def main():
             "overview",
             "cross",
             "full",
-            "reuse",
+            *RENDER_MODES,
             "editor",
             "cancel",
         ],
@@ -389,8 +413,8 @@ def main():
         if not args.threads.isdecimal():
             parser.error("expected a thread count or auto")
         args.threads = int(args.threads)
-        if not args.threads and set(args.modes) - {"full", "reuse"}:
-            parser.error("serial comparison requires full or reuse mode")
+        if not args.threads and set(args.modes) - {"full", *RENDER_MODES}:
+            parser.error("serial comparison requires full, reuse, direct or retarget mode")
         env["RAYON_NUM_THREADS"] = str(max(1, args.threads))
     checks = {}
     with args.out.open("x", encoding="utf8") as output:
@@ -451,7 +475,7 @@ def main():
                             raise ValueError(f"output mismatch in case {j} {mode} run {n}")
                         if mode == "full":
                             elapsed = row["cold"]["open_ms"] + row["cold"]["render_ms"]
-                        elif mode == "reuse":
+                        elif "reuse" in row:
                             elapsed = sum(f["ms"] for f in row["reuse"]["frames"].values())
                         elif mode in ("editor", "cancel"):
                             elapsed = row[mode]["ms"]
