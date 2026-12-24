@@ -54,6 +54,24 @@ def test_every_view_step_matches_same_native_layer_even_backwards_with_odd_dimen
         track.frame(len(snapshots) + 1, 64)
 
 
+@pytest.mark.parametrize("tile", [16, 64, 256])
+def test_large_sparse_frames_preserve_partial_tile_rows_after_seek_and_release(tile):
+    size = (521, 259)
+    full = (0, 0, *size)
+    surface = _native.Surface(*size, tile)
+    track = _native.ViewTrack(size, size)
+    frames = [bytes(4 * size[0] * size[1])]
+    for x, y in [(0, 0), (508, 246), (58, 62), (127, 248), (0, 0)]:
+        surface.write((x, y), (13, 13), bytes([53, y, x % 256, 198]) * 169, False, False)
+        track.append(surface, (x, y, x + 13, y + 13))
+        frames.append(surface.read(full, False, False))
+    track.finish()
+    for step in (5, 4, 1, 2, 0, 3, 5):
+        if step == 2:
+            track.release()
+        assert track.frame(step, tile).read(full, False, False) == frames[step]
+
+
 @pytest.mark.parametrize(
     "tile,view,wet,lock,mask,variable",
     [

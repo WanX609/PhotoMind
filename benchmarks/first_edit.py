@@ -107,23 +107,24 @@ def editor(path, tree):
         mem = proc.memory_full_info()
         session = app.sessions[1]
         views = session.views
+        # Keep handles only. Serializing tracks can touch hundreds of MiB,
+        # changing the working set just before the first seek.
+        tracks = dict(views.tracks) if views else {}
+        images = []
         row = {
             "ms": elapsed / 1e6,
             "cpu_ms": used / 1e6,
             "rss": mem.rss,
             "peak": getattr(mem, "peak_wset", None),
             "private": getattr(mem, "private", None),
-            "pixels": sha(result["image"].tobytes()),
             "size": result["image"].size,
-            "icons": [sha(layer.get("thumb", "").encode()) for layer in result["layers"]],
-            "tracks": {k: sha(v.store()) for k, v in views.tracks.items()} if views else {},
             "bytes": views.used if views else 0,
             "frames": [],
         }
-        del result
         base = {"base": session.doc.version}
         start = perf_counter_ns()
-        n = app.request("timeline", 1, base)["count"]
+        info = app.request("timeline", 1, base)
+        n = info["count"]
         row.update(count=n, index_ms=(perf_counter_ns() - start) / 1e6)
         for index in (n // 2, min(n, n // 2 + 16), n // 4):
             start = perf_counter_ns()
@@ -134,9 +135,16 @@ def editor(path, tree):
                     "index": index,
                     "focus": frame["focus"],
                     "size": frame["image"].size,
-                    "pixels": sha(frame["image"].tobytes()),
+                    "label": frame["label"],
                 }
             )
+            images.append(frame["image"])
+        row["pixels"] = sha(result["image"].tobytes())
+        row["icons"] = [sha(layer.get("thumb", "").encode()) for layer in result["layers"]]
+        row["tracks"] = {k: sha(v.store()) for k, v in tracks.items()}
+        row["timeline"] = sha(json.dumps(info, sort_keys=True).encode())
+        for record, image in zip(row["frames"], images, strict=True):
+            record["pixels"] = sha(image.tobytes())
         return row
     finally:
         app.loader.shutdown()
@@ -179,10 +187,11 @@ def signature(row):
         return row["input"], row["cold"]["pixels"]
     if "editor" in row:
         edit = row["editor"]
-        frames = [tuple(f[k] for k in ("index", "size", "focus", "pixels")) for f in edit["frames"]]
+        fields = ("index", "size", "focus", "label", "pixels")
+        frames = [tuple(f[k] for k in fields) for f in edit["frames"]]
         return (
             row["input"],
-            [edit[k] for k in ("size", "pixels", "icons", "tracks", "count")],
+            [edit[k] for k in ("size", "pixels", "icons", "tracks", "count", "timeline")],
             frames,
         )
     return row["input"], [(r["pixels"], r["changes"], r["size"]) for r in row["samples"]]
@@ -254,8 +263,31 @@ def main():
                             str(int(bool(args.threads))),
                             str(args.min_free_mib),
                         ]
-                        row = json.loads(subprocess.check_output(command, env=env))
-                        row.update(stage=stage, case=j, mode=mode, run=n, threads=args.threads)
+                        sample = {
+                            "stage": stage,
+                            "case": j,
+                            "mode": mode,
+                            "run": n,
+                            "threads": args.threads,
+                        }
+                        try:
+                            row = json.loads(subprocess.check_output(command, env=env))
+                            if not isinstance(row, dict):
+                                raise TypeError("worker did not return an object")
+                        except (
+                            subprocess.CalledProcessError,
+                            OSError,
+                            ValueError,
+                            TypeError,
+                        ) as exc:
+                            # Keep the failed position in the dataset, without
+                            # copying local paths or worker diagnostics into it.
+                            failure = dict(sample, error=type(exc).__name__)
+                            if isinstance(exc, subprocess.CalledProcessError):
+                                failure["exit_code"] = exc.returncode
+                            print(json.dumps(failure), file=output, flush=True)
+                            raise
+                        row.update(sample)
                         print(json.dumps(row), file=output, flush=True)
                         key = signature(row)
                         if checks.setdefault((j, mode), key) != key:

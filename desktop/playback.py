@@ -26,9 +26,9 @@ def playback_info(timeline):
         result["elapsedUs"] = timeline.elapsed_us
     elif timeline.pace:
         result["pace"] = timeline.pace
-    if timeline.clock and timeline.marks > 1:
+    if timeline.marks > 1:
         clock = []
-        for start, end, delay in timeline.clock:
+        for start, end, delay in timeline.iter_clock(grouped=True):
             if timeline.elapsed_us:
                 # Structural edits have step indices but no stroke timestamp.
                 # Include them in the next submission, without inventing a wait.
@@ -37,6 +37,8 @@ def playback_info(timeline):
                 clock[-1][1] = end
             else:
                 clock.append([start, end, delay])
+        if not clock:
+            return result
         if timeline.elapsed_us:
             clock[-1][1] = timeline.count
         result["clock"] = clock

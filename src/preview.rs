@@ -386,18 +386,29 @@ impl ViewTrack {
             if step == 0 {
                 return out;
             }
-            for (y, row) in self.pixels.chunks_exact(w).enumerate() {
-                for (i, cell) in row.chunks(tile).enumerate() {
-                    if cell.iter().all(|&v| v == 0) {
-                        continue;
-                    }
-                    let start = i * tile;
-                    out.visit((start, y, start + cell.len(), y + 1), |x, _, dst| {
-                        for (pix, src) in dst.iter_mut().zip(&row[x..]) {
-                            *pix = unpack(&src.to_le_bytes());
+            // Only unpack after applying the XOR stream in order. Each band
+            // owns complete tile rows and can skip untouched spans.
+            let draw = |band: &mut Surface| {
+                for y in band.clip.1..band.clip.3 {
+                    let row = &self.pixels[y * w..(y + 1) * w];
+                    for (i, cell) in row.chunks(tile).enumerate() {
+                        if cell.iter().all(|&v| v == 0) {
+                            continue;
                         }
-                    })
+                        let start = i * tile;
+                        band.visit((start, y, start + cell.len(), y + 1), |x, _, dst| {
+                            for (pix, src) in dst.iter_mut().zip(&row[x..]) {
+                                *pix = unpack(&src.to_le_bytes());
+                            }
+                        })
+                    }
                 }
+                0
+            };
+            if w * h >= 65536 && out.can_split_rows() {
+                out.parallel_rows(0, h, rayon::current_num_threads(), draw);
+            } else {
+                draw(&mut out);
             }
             out
         }))

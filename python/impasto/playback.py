@@ -8,6 +8,7 @@ from bisect import bisect_left
 from collections import OrderedDict
 from dataclasses import dataclass, replace
 from datetime import datetime
+from functools import cached_property
 from operator import attrgetter
 
 from PIL import Image
@@ -155,7 +156,9 @@ class Timeline:
         prev = None
         stamp = None
         self.pace = []
-        self.clock = []
+        # Retain the history's immutable byte strings. Video and frame
+        # requests need the duration, not one Python tuple per submission.
+        self._timings = []
         first_stamp = latest_stamp = None
         valid_clock = True
         last_us = None
@@ -173,27 +176,22 @@ class Timeline:
                 self.marks += piece.added if piece.tracks else 0
                 self.parts.append(piece)
                 self.ends.append(self.count)
-                if (
-                    piece.tracks
-                    and entry.timing
-                    and sum(n for n, _ in STAMP.iter_unpack(entry.timing)) == piece.added
-                ):
-                    start = self.count - piece.added
+                if piece.tracks:
+                    total = 0
                     for n, us in STAMP.iter_unpack(entry.timing):
+                        total += n
                         if first_stamp is None:
                             first_stamp = us
                         if latest_stamp is not None and us < latest_stamp:
                             valid_clock = False
                         latest_stamp = us
-                        delta = max(0, us - last_us) if last_us is not None else 0
-                        self.clock.append((start, start + n, delta))
-                        start += n
-                        last_us = us
-                elif piece.tracks:
-                    # A missing stamp breaks the chain. Untimed layer changes
-                    # between two recorded strokes do not erase their interval.
-                    valid_clock = False
-                    last_us = None
+                    if total == piece.added and total:
+                        self._timings.append((self.count - total, last_us, entry.timing))
+                        last_us = latest_stamp
+                    else:
+                        # Missing stamps break the chain. Structural edits do not.
+                        valid_clock = False
+                        last_us = None
                 # Revision time includes planning. Ignore long breaks between sessions.
                 if piece.tracks and piece.added > 1 and 0 < elapsed <= 120:
                     self.pace.append(
@@ -207,6 +205,25 @@ class Timeline:
         self.elapsed_us = (
             latest_stamp - first_stamp if valid_clock and first_stamp is not None else 0
         )
+
+    def iter_clock(self, *, grouped=False):
+        """Stream step ranges and delays. Group equal times only within a revision."""
+        for start, previous, data in self._timings:
+            stamps = STAMP.iter_unpack(data)
+            n, us = next(stamps)
+            for count, stamp in stamps:
+                if grouped and stamp == us:
+                    n += count
+                    continue
+                yield start, start + n, max(0, us - previous) if previous is not None else 0
+                start += n
+                previous, us, n = us, stamp, count
+            yield start, start + n, max(0, us - previous) if previous is not None else 0
+
+    @cached_property
+    def clock(self):
+        """Materialize the original submission boundaries only on explicit access."""
+        return list(self.iter_clock())
 
     def _prepare(self, pos, step, state):
         """Keep one earlier raw surface. Wet brushes must see the original incoming paint."""

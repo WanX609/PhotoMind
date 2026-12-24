@@ -1044,8 +1044,25 @@ def test_replay_duration_survives_bursts_layer_changes_and_reopen(desk, tmp_path
         doc.stroke([(6, 2)])
     path = tmp_path / "timed.photomind"
     doc.save(path)
+    timeline = Timeline(doc)
+    assert list(timeline.iter_clock(grouped=True)) == [
+        (0, 4, 0),
+        (5, 6, 61_000_000),
+        (6, 7, 60_000_000),
+    ]
+    direct = playback_info(timeline)
+    assert "clock" not in vars(timeline)
+    assert timeline.clock == [
+        (0, 1, 0),
+        (1, 3, 0),
+        (3, 4, 0),
+        (5, 6, 61_000_000),
+        (6, 7, 60_000_000),
+    ]
+    assert timeline.clock is timeline.clock
     desk.request("open", "b", path=path)
     tape = call(desk, "timeline", doc="b")
+    assert tape["clock"] == direct["clock"]
     assert tape["elapsedUs"] == 121_000_000
     assert tape["marks"] == 6
     assert tape["clock"] == [[0, 4, 0], [4, 6, 61_000_000], [6, 7, 60_000_000]]
@@ -1068,3 +1085,22 @@ def test_replay_does_not_claim_a_duration_for_missing_or_reversed_time(stamps, m
     doc.stroke([(1, 1)])
     doc.stroke([(1, 2)])
     assert "elapsedUs" not in playback_info(Timeline(doc))
+
+
+@pytest.mark.parametrize("recorded", [0, 2])
+def test_replay_missing_or_mismatched_stamps_break_only_the_current_chain(recorded):
+    from dataclasses import replace
+
+    from impasto.model import STAMP
+
+    doc = Canvas(32, 32)
+    for i, (n, us) in enumerate([(1, 40), (recorded, 300), (1, 41), (1, 70)]):
+        doc.stroke([(1, i + 1)])
+        doc._history[doc.version] = replace(
+            doc._history[doc.version], timing=STAMP.pack(n, us) if n else b""
+        )
+    timeline = Timeline(doc)
+    info = playback_info(timeline)
+    assert "elapsedUs" not in info
+    assert info["clock"] == [[0, 1, 0], [2, 3, 0], [3, 4, 29]]
+    assert timeline.clock == [(0, 1, 0), (2, 3, 0), (3, 4, 29)]
