@@ -630,7 +630,11 @@ class Workspace(WorkspacePaths):
     def preview(
         self, project, *, box=None, size=None, layer=None, revision=None, without=None, only=None
     ):
-        return self._preview(self.open(project), box, size, layer, revision, without, only)
+        doc = self.open(project)
+        # The wire client releases covered layers after returning this one view.
+        # Keep all editable layers for local callers and multi-view requests.
+        doc._renderer.stream_covered = self._compact_feedback and self._cache is not None
+        return self._preview(doc, box, size, layer, revision, without, only)
 
     def focus(self, project, box, *, layers=None, shading=False, size=256, limit=32, offset=0):
         """Overview, detail and knockout. Use selector as ids without copying every ID."""

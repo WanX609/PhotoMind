@@ -243,12 +243,16 @@ class Renderer:
         # A caller may attach a checkpoint only while preparing a private,
         # cancellable document. Regular editor/SDK paints keep native batches.
         self.check = None
+        # A single-view request can retire the layers below a proven checkpoint
+        # during composition. Ordinary drawing retains the editable surfaces.
+        self.stream_covered = False
         self.budget = cache_mb * 1024**2
         # Window tiles share pixel buffers, but each Surface still owns a full
         # grid of Option<Arc<Pixels>> slots. Count that even for tiny crops.
         self._slots = ((width + tile - 1) // tile) * ((height + tile - 1) // tile)
         self._index_bytes = self._slots * calcsize("P")
         self._tile_bytes = tile**2 * 16 + 5 * calcsize("P")  # pixels + buffer and Arc
+        self._dense_bytes = self._index_bytes + self._slots * self._tile_bytes
         self.cache = _LayerCache()
         self.composite = None
         self.full = (0, 0, width, height)
@@ -853,7 +857,28 @@ class Renderer:
 
     def _layer_capacity(self):
         # Bound cold work by worst-case fully painted layers, including edge tiles.
-        return int(self.budget // (self._index_bytes + self._slots * self._tile_bytes))
+        return int(self.budget // self._dense_bytes)
+
+    def _checkpoint_cut(self, state):
+        """Number of flat roots below the working layer, zero if no safe cut."""
+        roots = state.roots
+        if (
+            not self.budget
+            or len(roots) != len(state.nodes)
+            or len(roots) <= max(1, self._layer_capacity())
+        ):
+            return 0
+        cut = roots.index(state.active) if state.active in roots[1:] else len(roots) - 1
+        target = state.nodes[roots[cut]]
+        if (
+            not target.visible
+            or target.clip
+            or target.adjustment
+            or target.mode == "pass_through"
+            or (cut + 1 < len(roots) and state.nodes[roots[cut + 1]].clip)
+        ):
+            return 0
+        return cut
 
     def _layer_cost(self, node, *, sparse):
         """Return overdraw for priority and a conservative tile reservation."""
@@ -947,10 +972,27 @@ class Renderer:
             prepared_ids = {n.id for n in layers}
             self.composite = None
 
+        cut = self._checkpoint_cut(compose) if compose is not None else 0
+        # Only the cold, ordered compositor owns all surfaces below this cut.
+        # Reserve a full backdrop and all working layers even if they grow.
+        working = None
+        if (
+            cut
+            and self.stream_covered
+            and not self.cache
+            and record is None
+            and visit is None
+            and resolve is None
+            and len(compose.roots) - cut < capacity
+        ):
+            working = set(compose.roots[cut:])
         reservations = {}
 
         def cost(node):
-            work, reservations[node.id] = self._layer_cost(node, sparse=sparse)
+            # Distant dabs can span the paper while touching just two tiles.
+            work, reservations[node.id] = self._layer_cost(
+                node, sparse=sparse or working is not None
+            )
             return work
 
         def prepare(node, prior):
@@ -1014,6 +1056,8 @@ class Renderer:
             upcoming = chain(early, (n for n in layers if n.id not in running_first))
             following = next(upcoming, None)
             pending = {}
+            remaining = self._dense_bytes + sum(reservations.values()) if working else 0
+            streaming = False
 
             def fill(keep=0):
                 nonlocal following
@@ -1055,7 +1099,20 @@ class Renderer:
                             blocks = next_blocks
                     # Traversal order is unrelated to future edits. Keep the most
                     # expensive paint until the first real access takes over LRU.
-                    self.cache[key] = (blocks, raw)
+                    covered = working is not None and key not in working
+                    if not streaming or not covered:
+                        self.cache[key] = (blocks, raw)
+                    if not streaming and covered:
+                        # When every raw layer fits but adding a composite would
+                        # evict one, _remember_composite preserves the raw set.
+                        # Wait for the first actual eviction or proof both fit.
+                        remaining -= reservations[key]
+                        if (
+                            self.cached_bytes > self.budget
+                            or self.cached_bytes + remaining <= budget
+                        ):
+                            self.cache.clear()
+                            streaming = True
                     while self.cache and self.cached_bytes > self.budget:
                         del self.cache[max(self.cache, key=rank.__getitem__)]
                     for name, value in stats.items():
@@ -1088,9 +1145,7 @@ class Renderer:
             try:
                 image = None
                 if compose:
-                    image, lower = self._compose(
-                        compose, compose.roots, prepared=take, checkpoint=True
-                    )
+                    image, lower = self._compose(compose, compose.roots, prepared=take, cut=cut)
                 # Hidden nodes after the last visible layer still need thumbnails.
                 for _ in ready:
                     pass
@@ -1202,7 +1257,7 @@ class Renderer:
                     size += (
                         self._surface_bytes(self.cache[key][1])
                         if key in self.cache
-                        else self._index_bytes + self._slots * self._tile_bytes
+                        else self._dense_bytes
                     )
             if size <= self.budget:
                 self.composite = _Composite(self._prefix(state, cut), base, release_pending=True)
@@ -1254,7 +1309,7 @@ class Renderer:
 
     def _window_capacity(self):
         available = self.budget - self.cached_bytes
-        return int(available // (self._index_bytes + self._slots * self._tile_bytes))
+        return int(available // self._dense_bytes)
 
     def _warm_window(self, state, window, roots):
         """Prepare independent wet layers for a small edit or observation."""
@@ -1458,7 +1513,7 @@ class Renderer:
             prepared=prepared,
             nearby=nearby,
             backdrop=backdrop,
-            checkpoint=remember,
+            cut=self._checkpoint_cut(state) if remember else 0,
         )
         if remember:
             self._remember_composite(state, combined, lower)
@@ -1475,7 +1530,7 @@ class Renderer:
         prepared=None,
         nearby=None,
         backdrop=None,
-        checkpoint=False,
+        cut=0,
     ):
         parallel = self.parallel
         if window is not None:
@@ -1484,18 +1539,7 @@ class Renderer:
                 parallel = False
         srgb = state.composite_space == "srgb"
         lower = None
-        cut = None
-        # Capture a copy-on-write surface inside the existing paint pass.
-        # Never cut through a clip chain, a nested group or a partial view.
-        if (
-            checkpoint
-            and len(roots) == len(state.nodes)
-            and len(roots) > max(1, self._layer_capacity())
-            and self.budget
-        ):
-            target = state.active if state.active in roots[1:] else roots[-1]
-            if not state.nodes[target].clip and not state.nodes[target].adjustment:
-                cut = target
+        target = roots[cut] if cut else None
 
         def render_layer(node):
             if self.check:
@@ -1578,8 +1622,8 @@ class Renderer:
                             base.composite(render_layer(overlay), 1, mode, parallel, True, srgb)
                         i += 1
                 mode = "normal" if node.mode == "pass_through" else node.mode
-                if node.id == cut and not clipped:
-                    lower = i - 1, combined.fork()
+                if node.id == target:
+                    lower = cut, combined.fork()
                 combined.composite(base, 1, mode, parallel, False, srgb)
             return combined
 

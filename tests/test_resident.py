@@ -539,6 +539,119 @@ def test_reopening_stored_layers_does_not_pin_a_redundant_composite(tmp_path):
     assert changed._renderer.composite is None
 
 
+def test_single_wire_view_streams_below_the_active_layer_and_preserves_edits(tmp_path, monkeypatch):
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
+    path = tmp_path / "paper.photomind"
+    c = Canvas(192, 128, tile_size=32)
+    with c.edit():
+        c.fill("navy")
+        for i in range(6):
+            c.layer(str(i))
+            c.strokes([[(19, 17), (22, 23)]] * 90, "orange", 4)
+        active = c.layer("working")
+        c.stroke([(52, 42), (40, 61)], "red", 17, brush="wet_oil")
+        top = c.layer("light")
+        c.stroke([(30, 48)], "ivory", 6)
+        c.activate(active)
+    c.save(path)
+    expected = c.read(linear=True)
+
+    for compact in (False, True):
+        ws = Workspace(tmp_path, resident=True, _compact_feedback=compact)
+        open_project = ws.open
+
+        def limited(name, open_project=open_project):
+            doc = open_project(name)
+            doc._renderer.budget = 4 * doc._renderer._dense_bytes
+            return doc
+
+        monkeypatch.setattr(ws, "open", limited)
+        _, png = ws.preview(path.name)
+        r = ws._cache._renderer
+        assert Image.open(io.BytesIO(png)).tobytes() == c.image().tobytes()
+        assert r.stats["operations"] == 543
+        assert r.composite and r.composite.release_pending
+        assert {active, top} <= r.cache.keys()
+        assert (len(r.cache) == 2) is compact
+        ws.release_covered()
+        assert set(r.cache) == {active, top}
+        reopened = ws.open(path.name)
+        np.testing.assert_array_equal(reopened.read(linear=True), expected)
+        assert reopened.render_stats()["operations"] == 0
+        reopened.stroke([(53, 50)], "gold", 7)
+        edited = reopened.read(linear=True)
+        assert reopened.render_stats()["operations"] == 1
+        reopened.clear_cache()
+        np.testing.assert_array_equal(reopened.read(linear=True), edited)
+        reopened.undo()
+        np.testing.assert_array_equal(reopened.read(linear=True), expected)
+
+
+@pytest.mark.parametrize("far", [False, True])
+def test_streaming_does_not_trade_all_sparse_layers_for_a_backdrop(monkeypatch, far):
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
+    c = Canvas(512, 384, tile_size=64)
+    base = c.active
+    with c.edit():
+        c.fill("navy")
+        c.strokes([[(21, 8)]] * 512, "gold", 4)
+        for i in range(2 if far else 16):
+            c.layer(str(i))
+            if far:
+                c.strokes([[(15 + i, 16)], [(492 - i, 368)]], "red", 4)
+            else:
+                c.stroke([(14, 14)], "red", 4)
+    r = c._renderer
+    r.stream_covered = True
+    r.budget = 2 * r._dense_bytes
+    c.read()
+    # The full base and all dabs fit. A second paper-size allocation would
+    # displace the base, forcing the next edit to replay 513 operations.
+    assert r.composite is None and len(r.cache) == len(c._state.roots)
+    r.reset_stats()
+    c.stroke([(45, 90)], "teal", 5, layer=base)
+    actual = c.read(linear=True)
+    assert r.stats["operations"] == 1
+    c.clear_cache()
+    np.testing.assert_array_equal(c.read(linear=True), actual)
+
+
+@pytest.mark.parametrize("boundary", ["hidden", "clip", "clipped", "effect", "group", "nested"])
+def test_streaming_never_splits_an_ineligible_stack(monkeypatch, boundary):
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
+    c = Canvas(128, 96, tile_size=32)
+    base = c.active
+    with c.edit():
+        c.fill("black")
+        c.strokes([[(11, 10)]] * 512, "orange", 8)
+        c.layer("shadow")
+        c.stroke([(45, 74)], "blue", 12)
+        if boundary == "effect":
+            c.adjustment("haze", "saturation", 0.5)
+            c.activate(base)
+        elif boundary == "group":
+            c.group("empty", mode="pass_through")
+            c.activate(base)
+        else:
+            parent = c.group("nested") if boundary == "nested" else None
+            target = c.layer("working", parent=parent, clip=boundary == "clip")
+            c.stroke([(45, 74)], "red", 8)
+            if boundary == "hidden":
+                c.configure(target, visible=False)
+            if boundary == "clipped":
+                c.layer("clip", clip=True)
+                c.stroke([(45, 74)], "white", 4)
+                c.activate(target)
+    expected = c.read(linear=True)
+    c.clear_cache()
+    r = c._renderer
+    r.stream_covered = True
+    r.budget = 2 * r._dense_bytes
+    assert not r._checkpoint_cut(c._state)
+    np.testing.assert_array_equal(c.read(linear=True), expected)
+    assert not r.composite or not r.composite.release_pending
+
+
 def test_resident_idle_releases_only_covered_layers_and_keeps_the_real_trial_base(tmp_path):
     path = tmp_path / "working.photomind"
     original = Canvas(176, 126, tile_size=32)
