@@ -314,6 +314,56 @@ def test_cancellable_batches_keep_wet_pickup_and_abort_before_the_next_packet():
     np.testing.assert_array_equal(doc.read(linear=True), expected)
 
 
+@pytest.mark.parametrize("record", [False, True])
+def test_large_short_paths_cancel_between_strokes_and_retry_without_losing_a_step(record):
+    from concurrent.futures import CancelledError
+
+    from desktop.playback import Views
+
+    doc = Canvas(1100, 1050)
+    with doc.edit():
+        for i in range(6):
+            brush = "wet_oil" if i % 2 else "oil"
+            doc.stroke([(0, 0), (1099, 1049 - i)], "teal", 4, brush=brush, seed=i)
+    expected = doc.read(linear=True)
+    doc.clear_cache()
+    renderer = doc._renderer
+    renderer.reset_stats()
+    node = doc._state.nodes[doc.active]
+    views = Views(doc._state)
+    views.used = 71  # Stand in for a finished layer sharing this budget.
+
+    def stop():
+        if renderer.stats["operations"]:
+            raise CancelledError()
+
+    renderer.check = stop
+    with pytest.raises(CancelledError):
+        if record:
+            views.record(renderer, node)
+        else:
+            doc.read(linear=True)
+    assert renderer.stats["operations"] == 1
+    assert not renderer.cache and not views.tracks and views.used == 71
+
+    renderer.check = lambda: None
+    if record:
+        surface = views.record(renderer, node)
+        assert surface.read(renderer.full, True, False) == expected.tobytes()
+        track = views.tracks[node.id]
+        assert views.used == 71 + views.costs[node.id] > 71
+        first = Canvas(*doc.size)
+        first.stroke([(0, 0), (1099, 1049)], "teal", 4, brush="oil", seed=0)
+        layer = first._renderer.layer(first._state.nodes[first.active])
+        for step, raw in ((6, surface), (1, layer)):
+            frame = track.frame(step, 64)
+            assert frame.read((0, 0, *views.size), False, False) == raw.overview(
+                renderer.full, views.size, False
+            )
+    else:
+        np.testing.assert_array_equal(doc.read(linear=True), expected)
+
+
 @pytest.mark.parametrize("kind", ["export", "video"])
 def test_frozen_export_control_survives_background_reload(tmp_path, kind):
     from threading import Event

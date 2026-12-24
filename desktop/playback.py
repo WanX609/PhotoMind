@@ -8,7 +8,7 @@ from threading import Lock
 
 from impasto import _native
 from impasto.playback import Timeline, branch
-from impasto.render import Renderer, StackRenderer, items
+from impasto.render import Renderer, StackRenderer, items, paint_packets
 from PIL import Image
 
 __all__ = ["Timeline", "Views", "branch", "playback_info"]
@@ -66,8 +66,7 @@ def _packets(blocks):
     # still records one reversible delta for each individual brush path.
     for paint, run in groupby(items(blocks), lambda op: op.kind == "stroke" and op.frame is None):
         if paint:
-            while packet := tuple(islice(run, 64)):
-                yield packet
+            yield from paint_packets(run)
         else:
             for op in run:
                 yield (op,)
@@ -237,40 +236,47 @@ class Views:
         packets = _packets(node.blocks)
         done = 0
         check_at = 0
-        for marks in packets:
-            if done >= check_at:
+        committed = False
+        try:
+            for marks in packets:
                 if renderer.check:
                     renderer.check()
-                if self.progress:
-                    self.progress(node.id, done)
-                check_at = done + 32
-            if self.used >= MAX_TRACK_BYTES or marks[0].frame is not None:
-                packets = chain((marks,), packets)
-                break
-            if len(marks) > 1:
-                renderer._paint_run(surface, marks, renderer.full, trace=track)
-                current = track.footprint
-                if current is None:
+                if done >= check_at:
+                    if self.progress:
+                        self.progress(node.id, done)
+                    check_at = done + 32
+                if self.used >= MAX_TRACK_BYTES or marks[0].frame is not None:
+                    packets = chain((marks,), packets)
                     break
+                if marks[0].kind == "stroke":
+                    renderer._paint_run(surface, marks, renderer.full, trace=track)
+                    current = track.footprint
+                    if current is None:
+                        break
+                else:
+                    renderer._paint_run(surface, marks, renderer.full)
+                    try:
+                        current = total + track.append(surface, marks[0].bbox)
+                    except (ValueError, OverflowError):
+                        break
+                done += len(marks)
+                with self.lock:
+                    if self.used + current - total > MAX_TRACK_BYTES:
+                        break
+                    self.used += current - total
+                    total = current
             else:
-                renderer._paint_run(surface, marks, renderer.full)
-                try:
-                    current = total + track.append(surface, marks[0].bbox)
-                except (ValueError, OverflowError):
-                    break
-            done += len(marks)
-            with self.lock:
-                if self.used + current - total > MAX_TRACK_BYTES:
-                    break
-                self.used += current - total
-                total = current
-        else:
-            track.finish()
-            if self.progress:
-                self.progress(node.id, node.count)
-            return surface, track, total
-        with self.lock:
-            self.used -= total
+                track.finish()
+                if self.progress:
+                    self.progress(node.id, node.count)
+                committed = True
+                return surface, track, total
+        finally:
+            # A cancelled or failed capture must release only its own reservation.
+            if not committed and total:
+                with self.lock:
+                    self.used -= total
+        del track
         if needed:
             renderer._paint(surface, chain.from_iterable(packets))
         if self.progress:

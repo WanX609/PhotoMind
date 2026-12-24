@@ -24,6 +24,27 @@ _StoredSurface = getattr(_native, "StoredSurface", ())
 _MAX_PATCHES = 4  # each separate clip requires a walk through the layer's pages
 
 
+def paint_packets(run: Iterable[Op]):
+    """Yield complete operations for progress, cancellation and replay.
+
+    Bound both command count and estimated overdraw. A two-point wash can
+    cover the paper while occupying the same bytes as a dot. Check between
+    operations only, never inside a stroke or its final selection blend.
+    """
+    batch = []
+    area = 0
+    for op in run:
+        x, y, r, b = op.bbox
+        area += max(0, r - x) * max(0, b - y)
+        batch.append(op)
+        if len(batch) == 64 or area >= 1024**2:
+            yield batch
+            batch = []
+            area = 0
+    if batch:
+        yield batch
+
+
 def _working_copy(image, window, point):
     """Get writable tiles without expanding or replacing the idle backing."""
     if isinstance(image, _StoredSurface):
@@ -351,7 +372,7 @@ class Renderer:
             return
         # Split inside the current paper frame, never between wet pickup
         # and its source surface. Each individual stroke stays intact.
-        while batch := tuple(islice(run, 64)):
+        for batch in paint_packets(run):
             self.check()
             self._paint_run(surface, batch, full)
 

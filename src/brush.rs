@@ -964,7 +964,9 @@ impl Batch<'_> {
         let ordered = observe.is_some();
         let mut dabs = 0;
         if !parallel
-            || packets.iter().map(|p| p.1.len()).sum::<usize>() < 1024
+            // A recorder can submit just one large wash to yield between
+            // expensive strokes. Even that single path may span many rows.
+            || (!ordered && packets.iter().map(|p| p.1.len()).sum::<usize>() < 1024)
             || !s.can_split_rows()
             || s.clip != (0, 0, s.w, s.h)
             || s.tiles.len() > 8192
