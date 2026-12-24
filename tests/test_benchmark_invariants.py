@@ -9,6 +9,14 @@ def record(checks, mode, case=0, **result):
     verify(checks, dict(case=case, mode=mode, run=0, input="source", **result))
 
 
+def test_second_preview_cannot_drift_even_if_both_builds_agree():
+    checks = {}
+    first = {"pixels": "original", "size": [384, 256], "changes": None}
+    record(checks, "preview", samples=[first, first])
+    with pytest.raises(ValueError, match="repeated preview"):
+        record({}, "preview", samples=[first, dict(first, pixels="other")])
+
+
 def test_edited_views_must_agree_with_and_without_prior_crops():
     checks = {}
     record(checks, "full", cold={"pixels": "base"})

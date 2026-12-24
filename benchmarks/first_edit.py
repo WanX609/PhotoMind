@@ -7,6 +7,8 @@ Both Python package roots must include their compiled native extension.
 The editor and cancel modes also require desktop/ beside each python/ tree.
 They open a Studio session without a browser, building tracks from scratch.
 Cancel requires a project large enough for native replay recording.
+Preview measures one resident wire client's full view and optional repeats
+after reading the brief. It does not start the MCP transport or modify a draft.
 Reuse checks a crop before viewing an edit in full. Direct skips that crop.
 Retarget changes layer selection, label and locks without changing any pixels.
 All three need a visible, unlocked top-level paint layer and never save changes.
@@ -42,7 +44,9 @@ def trial(path, mode, repeat):
     from PIL import Image
 
     proc = psutil.Process()
-    ws = Workspace(path.parent, resident=True)
+    preview = mode == "preview"
+    options = {"_compact_feedback": True} if preview else {}
+    ws = Workspace(path.parent, resident=True, **options)
     start = perf_counter_ns()
     info = ws.info(path.name, brief=True)
     info_ms = (perf_counter_ns() - start) / 1e6
@@ -51,8 +55,8 @@ def trial(path, mode, repeat):
     x, y = w // 2, h // 2
     radius = min(128, x, y)
     rect = (x - radius, y - radius, x + radius, y + radius)
-    samples = []
-    for i in range(repeat):
+
+    def candidate(i):
         middle = mode == "middle" or (mode == "switch" and i % 2)
         target = len(layers) // 2 if middle else -1
         mark = {
@@ -66,19 +70,37 @@ def trial(path, mode, repeat):
         }
         if mode == "cross":
             mark["path"][1][0] = x + radius + 25
+        return {"try": [mark]}
+
+    samples = []
+    for i in range(repeat):
+        actions = None if preview else candidate(i)
         t, cpu = perf_counter_ns(), process_time_ns()
-        meta, png = ws.preview_edit(
-            path.name,
-            info["revision"],
-            {"try": [mark]},
-            box=None if mode == "overview" else rect,
-            size=384,
-        )
+        if preview:
+            meta, png = ws.preview(path.name, size=384)
+        else:
+            meta, png = ws.preview_edit(
+                path.name,
+                info["revision"],
+                actions,
+                box=None if mode == "overview" else rect,
+                size=384,
+            )
         ws.release_covered()
         elapsed, cycles = perf_counter_ns() - t, process_time_ns() - cpu
         usage = proc.memory_full_info()
         with Image.open(BytesIO(png)) as image:
             digest = sha(image.convert("RGBA").tobytes())
+        if preview:
+            renderer = ws._cache._renderer
+            # An oversized or empty graph can opt out of resident reuse.
+            stats = (
+                None
+                if renderer is None
+                else dict(renderer.stats, cached_bytes=renderer.cached_bytes)
+            )
+        else:
+            stats = ws._proposal.doc.render_stats()
         samples.append(
             {
                 "ms": elapsed / 1e6,
@@ -88,9 +110,9 @@ def trial(path, mode, repeat):
                 "uss": getattr(usage, "uss", None),
                 "peak": getattr(usage, "peak_wset", None),
                 "pixels": digest,
-                "changes": meta["changes"],
+                "changes": None if preview else meta["changes"],
                 "size": meta["frame"]["size"],
-                "stats": ws._proposal.doc.render_stats(),
+                "stats": stats,
             }
         )
     return {"info_ms": info_ms, "samples": samples}
@@ -371,9 +393,10 @@ def signature(row):
             fields = ("index", "size", "focus", "label", "pixels")
             result["seeks"] = [tuple(f[k] for k in fields) for f in edit["frames"]]
     else:
-        result[row.get("mode", "trial")] = [
-            (r["pixels"], r["changes"], r["size"]) for r in row["samples"]
-        ]
+        proofs = [(r["pixels"], r["changes"], r["size"]) for r in row["samples"]]
+        if row.get("mode") == "preview" and not all(p == proofs[0] for p in proofs):
+            raise ValueError("repeated preview changed without an edit")
+        result[row.get("mode", "trial")] = proofs
     return result
 
 
@@ -414,6 +437,7 @@ def main():
             "middle",
             "switch",
             "overview",
+            "preview",
             "cross",
             "full",
             *RENDER_MODES,
