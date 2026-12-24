@@ -53,6 +53,64 @@ def test_exact_wet_pickups_across_sparse_windows_and_feathered_selections(parall
         assert doc.render_stats()["windows"] == 1
 
 
+@pytest.mark.parametrize("parallel", [True, False])
+def test_dense_dry_window_can_serve_a_detail_but_not_a_wet_pickup_outside_it(parallel):
+    doc = Canvas(512, 384, parallel=parallel, tile_size=32, cache_mb=3)
+    key = doc.active
+    with doc.edit("Dry brushwork"):
+        doc.strokes([[(76, 84), (139, 115)]] * 80, "#419ac123", 7)
+        doc.stroke([(43, 80), (53, 116)], "orange", 39)
+    rect = (73, 70, 149, 125)
+    ref = doc.read(rect, linear=True)
+    renderer = doc._renderer
+    slot = key, "window"
+    assert slot in renderer.cache and key not in renderer.cache
+    renderer.reset_stats()
+    doc.read((290, 87, 331, 156))
+    detail = doc.read((82, 81, 98, 107), linear=True)
+    assert renderer.stats["cache_hits"] == 1 and renderer.stats["operations"] == 0
+    np.testing.assert_array_equal(detail, ref[11:37, 9:25])
+
+    doc.stroke([(100, 93)], "black", 4)
+    dot = doc.read(rect, linear=True)
+    assert renderer.stats["appends"] == 1
+    assert not np.array_equal(dot, ref)
+    # The orange paper outside the previous crop feeds the smudge.
+    doc.stroke([(51, 95), (124, 94)], size=21, brush="smudge", pickup=0.85)
+    smear = doc.read(rect, linear=True)
+    assert not np.array_equal(smear, dot)
+    doc.undo()
+    np.testing.assert_array_equal(doc.read(rect, linear=True), dot)
+    doc.redo()
+    full = doc.read(linear=True)
+    np.testing.assert_array_equal(smear, full[70:125, 73:149])
+    doc.clear_cache()
+    np.testing.assert_array_equal(full, doc.read(linear=True))
+
+
+def test_dry_crop_only_uses_spare_capacity_for_work_inside_the_window():
+    doc = Canvas(512, 512, parallel=False, tile_size=32)
+    base = doc.active
+    with doc.edit("Dense corner"):
+        doc.fill("navy")
+        key = doc.layer("ink")
+        doc.strokes([[(42, 65)]] * 200, "white", 4)
+        doc.stroke([(310, 321)], "white", 4)
+    renderer = doc._renderer
+    doc.image(layer=base)
+    renderer.budget = renderer.cached_bytes
+    assert renderer.budget and base in renderer.cache
+    doc.read((0, 0, 96, 96))
+    assert list(renderer.cache) == [base]
+    renderer.budget *= 2
+    doc.read((294, 282, 332, 344))
+    doc.read((0, 0, 256, 256))
+    assert list(renderer.cache) == [base]
+    doc.read((0, 0, 96, 96))
+    assert (key, "window") in renderer.cache and base in renderer.cache
+    assert renderer.cached_bytes <= renderer.budget
+
+
 def test_sequential_wet_layers_keep_the_same_margin_as_parallel_workers():
     doc = Canvas(512, 320, parallel=False, tile_size=32, cache_mb=2)
     rng = np.random.default_rng(191)

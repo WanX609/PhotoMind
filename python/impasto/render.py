@@ -1259,7 +1259,7 @@ class Renderer:
                 if patch is not None:
                     return patch
         # A partial surface must never be promoted to a layer. Keep at most
-        # one expensive wet crop per layer, inside the existing LRU budget.
+        # one expensive crop per layer, inside the existing LRU budget.
         slot = (node.id, "window")
         prior = self.cache.pop(slot) if slot in self.cache else None
         if window is not None and node.id not in self.cache:
@@ -1278,7 +1278,21 @@ class Renderer:
                     return pixels if box == window else pixels.window_tiles(window)
             if not any(page.reads_neighbors for page in pages(blocks)):
                 self.stats["windows"] += 1
-                return self._paint_region(Surface(*self.size), blocks, window)
+                before = self.stats["dabs"]
+                fragment = self._paint_region(Surface(*self.size), blocks, window)
+                # A handful of long dry strokes can be as costly as an entire
+                # page of dots. Admit by actual brush work, never by the
+                # number of unrelated strokes elsewhere in the document.
+                if (
+                    self.stats["dabs"] - before >= PAGE_SIZE
+                    and self._patch_area(window) is not None
+                    and fragment.tile_count()
+                    and self.cached_bytes + self._surface_bytes(fragment) <= self.budget
+                ):
+                    self._retain(slot, (window, blocks), fragment)
+                elif prior:
+                    self.cache[slot] = prior
+                return fragment
             # Give sequential layers the same small margin as worker layers.
             # A few pixels of motion must not force a second wet replay simply
             # because there were fewer free worker slots than visible layers.
