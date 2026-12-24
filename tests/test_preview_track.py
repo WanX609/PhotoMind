@@ -214,6 +214,53 @@ def test_short_runs_with_different_brushes_keep_every_ordered_imprint():
         plain.paint_series([])
 
 
+def test_recorded_dry_wash_returns_every_band_before_wet_pickup():
+    from impasto import PRESETS
+    from impasto.render import Renderer, items
+
+    w, h, tile = 707, 275, 32
+    full = (0, 0, w, h)
+    view = (161, 137)
+    doc = Canvas(w, h, tile_size=tile)
+    wash = PRESETS["wet_oil"].with_settings(
+        wet=0, tips=2, pooling=0.4, scatter=0.1, aspect=0.85, spacing=0.1
+    )
+    # Even zero pickup carries the *first* sample across tile rows.
+    drag = wash.with_settings(wet=1, pickup=0, tips=1, scatter=0)
+    with doc.edit("分带与拾色"):
+        for i in range(4):
+            doc.stroke(
+                [(27, 19), (125, 158), (170, 248)], "#d8604466", 138, brush=wash, seed=11 + i
+            )
+            doc.stroke([(40, 9), (60, 134), (68, 261)], "#43271288", 43, brush=drag)
+            # Independent path in the same wave, then empty recorded steps.
+            doc.stroke([(603, 7), (665, 104)], "blue", 11, brush=wash)
+            doc.stroke([(25, 30), (65, 180)], "#71582900", 117, brush=wash)
+            doc.stroke([(10, 30, 0), (55, 231, 0)], "brown", 95, brush=wash)
+    ops = list(items(doc._state.nodes[doc.active].blocks))
+    assert len(ops) == 20 and sum(len(op.data) for op in ops) >= 1024
+    expected = _native.Surface(w, h, tile)
+    rng = np.random.default_rng(945)
+    expected.write((0, 0), (w, h), rng.integers(0, 256, (h, w, 4), "u1").tobytes(), True, False)
+    recorded = expected.fork()
+    fast, slow = Renderer(w, h, tile), Renderer(w, h, tile, parallel=False)
+    index, reference = (_native.ViewTrack((w, h), view) for _ in range(2))
+    for track in index, reference:
+        track.append(expected, full)
+    fast._paint_run(recorded, ops, full, trace=index)
+    assert fast.stats["paint_calls"] == 1
+    index.finish()
+    for n, op in enumerate(ops, 2):
+        slow._paint_run(expected, [op], full)
+        reference.append(expected, full)
+        assert index.frame(n, tile).read((0, 0, *view), False, False) == expected.overview(
+            full, view, False
+        )
+    assert index.store() == reference.store()
+    assert fast.stats["dabs"] == slow.stats["dabs"]
+    assert recorded.read(full, True, False) == expected.read(full, True, False)
+
+
 def test_rapid_seek_uses_native_order_and_never_repaints_completed_layers(tmp_path):
     path = tmp_path / "pond.photomind"
     doc = scene()

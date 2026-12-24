@@ -61,12 +61,6 @@ impl WetWindow {
     }
 }
 
-// Keep the same bound on geometry work in either direction, including
-// multi-tip brushes at the minimum step of Path::imprints.
-fn long_path(path: &Path<'_>, brush: &Brush) -> bool {
-    (path.length / 0.35 + 1.) * brush.tips as f32 > 16384.
-}
-
 #[pymethods]
 impl WetWindow {
     #[new]
@@ -123,7 +117,7 @@ impl WetWindow {
         let Some(path) = self.mark(s, data, brush)? else {
             return Ok(Some(self.bounds));
         };
-        if long_path(&path, brush) {
+        if path.long_path(brush) {
             return Ok(None);
         }
         let mut carrying = false;
@@ -177,7 +171,7 @@ impl WetWindow {
         };
         // Limit temporary geometry for very long, heavily scattered paths.
         // Marking the whole path as needed is always conservative.
-        if long_path(&path, brush) {
+        if path.long_path(brush) {
             let (x, y, r, b) = path.area;
             for row in y..b {
                 for i in x / 64..r.div_ceil(64) {

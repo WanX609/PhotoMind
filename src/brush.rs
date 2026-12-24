@@ -212,6 +212,7 @@ fn distance(a: Point, b: Point) -> f32 {
 // A long diagonal can touch a small fraction of its bounding rectangle. Allocate
 // only visited blocks in that case, while keeping small strokes contiguous.
 const BLOCK: usize = 64;
+const DENSE_LIMIT: usize = 1_048_576;
 enum Coverage {
     Dense {
         data: Vec<f32>,
@@ -224,7 +225,7 @@ enum Coverage {
 }
 impl Coverage {
     fn new(width: usize, height: usize) -> Self {
-        if width * height <= 1_048_576 {
+        if width.saturating_mul(height) <= DENSE_LIMIT {
             Self::Dense {
                 data: vec![0.; width * height],
                 stride: width,
@@ -564,6 +565,12 @@ struct Path<'a> {
 }
 
 impl<'a> Path<'a> {
+    // Bound speculative geometry walks, including multiple tips at the
+    // minimum step. Never truncate the actual paint operation.
+    fn long_path(&self, b: &Brush) -> bool {
+        (self.length / 0.35 + 1.) * b.tips as f32 > 16384.
+    }
+
     // Replay and both dependency walks must agree on spacing, pressure,
     // scatter, multiple tips, and the exact same floating-point sample locations.
     fn imprints(&self, b: &Brush, mut emit: impl FnMut(Imprint)) -> usize {
@@ -758,9 +765,73 @@ struct StrokeScratch {
     painted: Rect,
 }
 
+impl StrokeScratch {
+    fn include(&mut self, (l, t, r, b): Rect) {
+        let (x, y, u, v) = self.painted;
+        self.painted = (x.min(l), y.min(t), u.max(r), v.max(b));
+    }
+}
+
 impl OrderedPath<'_> {
     fn paint(&self, s: &mut Surface, scratch: &mut StrokeScratch, record: bool) -> usize {
-        self.batch.paint(s, &self.path, self.secondary, scratch, record)
+        self.batch
+            .paint(s, &self.path, self.secondary, scratch, record)
+    }
+
+    // Called only for a singleton wave on a full, unmasked surface. A dry
+    // wash can keep the original imprint order independently in each row.
+    // Even zero pickup on a wet brush still reads the first sample.
+    fn record_rows(&self, s: &mut Surface, scratch: &mut StrokeScratch) -> Option<usize> {
+        // One unit of work per band. Smaller jobs cost more CPU for only
+        // marginal latency gains on short paths. See docs/CORE_EXECUTION.md.
+        const GRAIN: usize = 131_072;
+        let b = self.batch.brush;
+        let p = &self.path;
+        let (x, y, r, bottom) = p.area;
+        if b.wet != 0.
+            || p.opacity == 0.
+            || y >= bottom
+            || y / s.side == (bottom - 1) / s.side
+            // Slicing a sparse diagonal into dense rectangles can multiply
+            // the coverage allocation. Keep all such paths on one worker.
+            || (r - x).saturating_mul(bottom - y) > DENSE_LIMIT
+            || p.data.len() > 1024 * POINT_BYTES
+            || p.long_path(b)
+        {
+            return None;
+        }
+        let estimate = p.size * (p.size + p.length / b.spacing) * b.aspect * b.tips as f32;
+        if estimate < GRAIN as f32 {
+            return None;
+        }
+
+        // Charge clipped stamp rectangles, not the path's padded box.
+        // The prepass also gives the recorder a single footprint and count
+        // even for repeated tips and points lifted off the canvas.
+        scratch.painted = (r, bottom, x, y);
+        let mut work = 0_usize;
+        let count = p.imprints(b, |tip| {
+            scratch.include(tip.bounds);
+            let (l, t, u, v) = s.bounds(tip.bounds);
+            work = work.saturating_add(u.saturating_sub(l) * v.saturating_sub(t));
+        });
+        if work == 0 {
+            // A lifted or fully clipped stroke still owns its recorded step.
+            return Some(count);
+        }
+        let (_, top, _, end) = s.bounds(scratch.painted);
+        let jobs = (work / GRAIN).min(rayon::current_num_threads());
+        if jobs < 2
+            || count * b.tips as usize > 1024
+            || top >= end
+            || top / s.side == (end - 1) / s.side
+        {
+            return None;
+        }
+        s.parallel_rows(top, end, jobs, |band| {
+            self.paint(band, &mut StrokeScratch::default(), false)
+        });
+        Some(count)
     }
 }
 
@@ -797,7 +868,11 @@ impl Batch<'_> {
         if record {
             // Reversed bounds denote an empty mark, which still owns a step.
             // A feathered selection can revisit the full path on completion.
-            scratch.painted = if selection.is_some() { area } else { (x1, y1, x0, y0) };
+            scratch.painted = if selection.is_some() {
+                area
+            } else {
+                (x1, y1, x0, y0)
+            };
         }
         // A feathered mask is applied after EACH stroke, including wet pickup.
         // For small marks reuse a contiguous row-major buffer. Bound its
@@ -839,9 +914,7 @@ impl Batch<'_> {
             // The exact stamp rectangles include tilt, jitter, pressure and
             // scatter. Settling only deposits on already covered pixels.
             if record {
-                let (x, y, r, b) = scratch.painted;
-                let (l, t, u, v) = tip.bounds;
-                scratch.painted = (x.min(l), y.min(t), r.max(u), b.max(v));
+                scratch.include(tip.bounds);
             }
             stroke.stamp(s, tip);
         });
@@ -856,7 +929,8 @@ impl Batch<'_> {
                     let weights = &mask[y * width + x..];
                     for (j, pix) in row.iter_mut().enumerate() {
                         if weights[j] != 255 {
-                            *pix = lerp(scratch.selected[offset + j], *pix, weights[j] as f32 / 255.);
+                            *pix =
+                                lerp(scratch.selected[offset + j], *pix, weights[j] as f32 / 255.);
                         }
                     }
                 });
@@ -927,10 +1001,13 @@ impl Batch<'_> {
         };
         let mut paint = |s: &mut Surface, paths: &[(usize, OrderedPath<'_>)]| {
             if let [(_, job)] = paths {
-                let count = job.paint(s, &mut scratch, ordered);
-                if let Some(record) = &mut observe {
-                    record(s, scratch.painted);
-                }
+                let Some(record) = &mut observe else {
+                    return job.paint(s, &mut scratch, false);
+                };
+                let count = job
+                    .record_rows(s, &mut scratch)
+                    .unwrap_or_else(|| job.paint(s, &mut scratch, true));
+                record(s, scratch.painted);
                 count
             } else {
                 while local.len() < paths.len() {
@@ -1083,7 +1160,10 @@ impl Batch<'_> {
         let jobs = (area / (s.side * s.side)).min(2 * rayon::current_num_threads());
         if paths.len() < 16 || jobs < 2 || top / s.side == (bottom - 1) / s.side {
             let mut scratch = StrokeScratch::default();
-            return paths.iter().map(|job| job.paint(s, &mut scratch, false)).sum();
+            return paths
+                .iter()
+                .map(|job| job.paint(s, &mut scratch, false))
+                .sum();
         }
         s.parallel_rows(top, bottom, jobs, |band| {
             let mut scratch = StrokeScratch::default();
@@ -1166,6 +1246,70 @@ mod tests {
         data
     }
     #[test]
+    fn only_bounded_dry_washes_split_with_an_ordered_recorder() {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(4)
+            .build()
+            .unwrap()
+            .install(|| {
+                let mut brush = test_brush();
+                brush.wet = 0.;
+                brush.pooling = 0.45;
+                brush.pressure_size = 0.;
+                brush.aspect = 1.;
+                let mut data = example();
+                data[4..8].copy_from_slice(&176f32.to_le_bytes());
+                let mut s = Surface::empty(311, 267, 32);
+                let mut single = s.clone();
+                let mut scratch = StrokeScratch::default();
+                let path = Path::read(&mut data.as_slice(), &s, &brush).unwrap();
+                let mut job = OrderedPath {
+                    batch: batch(&brush),
+                    path,
+                    secondary: None,
+                };
+                let count = job.record_rows(&mut s, &mut scratch).expect("split wash");
+                let footprint = scratch.painted;
+                assert_eq!(job.paint(&mut single, &mut scratch, true), count);
+                assert_eq!(scratch.painted, footprint);
+                assert!(count > 1);
+                for y in 0..s.h {
+                    for x in 0..s.w {
+                        assert_eq!(s.pixel(x, y), single.pixel(x, y));
+                    }
+                }
+                let mut wet = brush.clone();
+                wet.wet = 0.5;
+                wet.pickup = 0.;
+                job.batch = batch(&wet);
+                assert_eq!(job.record_rows(&mut s, &mut scratch), None);
+                job.batch = batch(&brush);
+                let original = job.path.data;
+                let mut lifted = original.to_vec();
+                for point in lifted.chunks_exact_mut(POINT_BYTES) {
+                    point[8..12].copy_from_slice(&0f32.to_le_bytes());
+                }
+                job.path.data = &lifted;
+                let mut blank = Surface::empty(s.w, s.h, s.side);
+                assert_eq!(job.record_rows(&mut blank, &mut scratch), Some(count));
+                assert_eq!(blank.allocated(), 0);
+                assert!(scratch.painted.0 >= scratch.painted.2);
+                // Repeating the last point keeps distance, times and imprint
+                // count unchanged. Only the control point limit is crossed.
+                let mut repeated = original.to_vec();
+                repeated.extend(original[2 * POINT_BYTES..].repeat(1025 - 3));
+                job.path.data = &repeated[..1024 * POINT_BYTES];
+                assert_eq!(job.record_rows(&mut s, &mut scratch), Some(count));
+                job.path.data = &repeated;
+                assert_eq!(job.record_rows(&mut s, &mut scratch), None);
+                job.path.data = original;
+                let mut large = Surface::empty(4096, 2048, 64);
+                job.path.area = large.clip;
+                assert_eq!(job.record_rows(&mut large, &mut scratch), None);
+            });
+    }
+
+    #[test]
     fn recording_tracks_stamp_support_and_keeps_empty_steps() {
         let brush = test_brush();
         let mut data = example();
@@ -1197,8 +1341,14 @@ mod tests {
             let mut surface = Surface::empty(448, 448, 32);
             let path = Path::read(&mut data.as_slice(), &surface, &brush).unwrap();
             let mut seen = vec![];
-            Batch::schedule(&mut surface, &[(batch(&brush), &data)], parallel, 4,
-                Some(&mut |_, bounds| seen.push(bounds))).unwrap();
+            Batch::schedule(
+                &mut surface,
+                &[(batch(&brush), &data)],
+                parallel,
+                4,
+                Some(&mut |_, bounds| seen.push(bounds)),
+            )
+            .unwrap();
             assert_eq!(seen.len(), 15);
             let (l, t, r, b) = seen[0];
             assert!(l < r && t < b);
@@ -1211,9 +1361,9 @@ mod tests {
             for y in 0..surface.h {
                 for x in 0..surface.w {
                     if surface.pixel(x, y)[3] != 0. {
-                        assert!(seen[..2].iter().any(|&(l, t, r, b)| {
-                            (l..r).contains(&x) && (t..b).contains(&y)
-                        }));
+                        assert!(seen[..2]
+                            .iter()
+                            .any(|&(l, t, r, b)| { (l..r).contains(&x) && (t..b).contains(&y) }));
                     }
                 }
             }
