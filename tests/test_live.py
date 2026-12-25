@@ -298,6 +298,40 @@ def test_watch_only_waits_for_an_armed_visible_tab(tmp_path, monkeypatch):
         live.watch(timeout=float("nan"))
 
 
+def test_session_marker_only_fills_missing_default_discovery(tmp_path, monkeypatch):
+    from multiprocessing import shared_memory
+
+    signal = bytearray(b"\x01" + b"a" * 32)
+    closed = []
+
+    def attach(*, name):
+        assert name == r"Local\PhotoMind-Live-v1"
+        return SimpleNamespace(buf=signal, close=lambda: closed.append(True))
+
+    monkeypatch.setattr(shared_memory, "SharedMemory", attach)
+    monkeypatch.setattr(live, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.delenv("IMPASTO_LIVE_DIR", raising=False)
+    assert live._marker() == live._PREFIX + "a" * 32
+    assert live._marker(ready=True) is None
+    signal[0] = 2
+    assert live._marker(ready=True) == live._PREFIX + "a" * 32
+    signal[0] = 0
+    assert live._marker() is None
+    signal[0] = 2
+    signal[1] = ord("/")
+    assert live._marker() is None
+    signal[1] = ord("a")
+    folder = tmp_path / "PhotoMind" / "live"
+    folder.mkdir(parents=True)
+    marker = folder / (live._PREFIX + "b" * 32)
+    marker.write_bytes(b"1")
+    assert live._marker(ready=True) == marker.name
+    monkeypatch.setenv("IMPASTO_LIVE_DIR", str(tmp_path))
+    assert live._marker() is None
+    assert len(closed) == 5
+
+
 def test_watch_allows_slow_portable_start_without_relaunch(tmp_path, monkeypatch):
     import subprocess
 

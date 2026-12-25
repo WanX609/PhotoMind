@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Pipes;
+using System.IO.MemoryMappedFiles;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 
@@ -38,6 +39,11 @@ internal sealed partial class LiveFeed : IDisposable
     private readonly CancellationTokenSource stop = new();
     private readonly SemaphoreSlim slots = new(16);
     private FileStream? marker;
+    // A restricted launch may allow current-user pipes but deny profile writes.
+    // Publish only the pipe nonce and readiness, scoped to this logon session.
+    private MemoryMappedFile? discovery;
+    private MemoryMappedViewAccessor? signal;
+    public bool ProfileDenied => signal!=null;
     private readonly string name = "PhotoMind-Live-" + Guid.NewGuid().ToString("N");
     private int nextId, selected; // -1 waits for a fresh event, 0 browses without rendering
     private long nextClient, serial, stepUntil;
@@ -80,7 +86,14 @@ internal sealed partial class LiveFeed : IDisposable
 
     private void Ready(bool value)
     {
-        if (armed==value || marker==null) return;
+        if (armed==value) return;
+        if (signal!=null)
+        {
+            signal.Write(0,(byte)(value?2:1));
+            armed=value;
+            return;
+        }
+        if (marker==null) return;
         try
         {
             marker.SetLength(value?1:0);
@@ -91,6 +104,11 @@ internal sealed partial class LiveFeed : IDisposable
 
     private void RetireMarker()
     {
+        signal?.Write(0,(byte)0);
+        signal?.Dispose();
+        signal=null;
+        discovery?.Dispose();
+        discovery=null;
         if (marker is not { } file) return;
         Ready(false);
         marker=null;
@@ -107,22 +125,32 @@ internal sealed partial class LiveFeed : IDisposable
         finally { file.Dispose(); }
     }
 
-    public LiveFeed(string folder, Action notify, bool watch=false)
+    public LiveFeed(string folder, Action notify, bool watch, bool allowSessionMarker)
     {
         wake=notify;
         selected=watch?-1:0;
         try
         {
-            Directory.CreateDirectory(folder);
             // The length is a readiness bit. No canvas data is written here.
             // DeleteOnClose also handles a terminated app process.
             var first = Server();
             try
             {
-                marker = new FileStream(Path.Combine(folder,name),FileMode.CreateNew,FileAccess.Write,
-                    FileShare.ReadWrite|FileShare.Delete,1,FileOptions.DeleteOnClose);
+                try
+                {
+                    Directory.CreateDirectory(folder);
+                    marker = new FileStream(Path.Combine(folder,name),FileMode.CreateNew,FileAccess.Write,
+                        FileShare.ReadWrite|FileShare.Delete,1,FileOptions.DeleteOnClose);
+                }
+                catch (UnauthorizedAccessException) when (allowSessionMarker)
+                {
+                    discovery=MemoryMappedFile.CreateNew(@"Local\PhotoMind-Live-v1",33);
+                    signal=discovery.CreateViewAccessor(0,33);
+                    signal.WriteArray(1,System.Text.Encoding.ASCII.GetBytes(name[^32..]),0,32);
+                    signal.Write(0,(byte)1);
+                }
             }
-            catch { first.Dispose(); throw; }
+            catch { first.Dispose(); RetireMarker(); throw; }
             _=Task.Run(()=>Accept(first));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
@@ -599,7 +627,7 @@ internal sealed partial class MainForm
             try { if (File.ReadAllText(LiveSetting)=="off") return; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
         }
-        live=new LiveFeed(LiveFolder,WakeViewer,watch);
+        live=new LiveFeed(LiveFolder,WakeViewer,watch,!check);
     }
 
     private void WakeViewer()
@@ -636,7 +664,7 @@ internal sealed partial class MainForm
                 live?.Dispose();
                 live=null;
             }
-            else live??=new LiveFeed(LiveFolder,WakeViewer);
+            else live??=new LiveFeed(LiveFolder,WakeViewer,false,!check);
         }
         if (live==null) return Wire.Success(new {enabled=false,selected=0,rows=Array.Empty<object>()});
         if (command=="liveStop")

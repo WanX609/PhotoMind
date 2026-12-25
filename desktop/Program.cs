@@ -168,12 +168,24 @@ internal sealed partial class MainForm : Form
             });
             if (check) webStartMs=clock.ElapsedMilliseconds;
             var lifetime=appLifetime.Token;
-            await DesktopStartup.InitializeWebView(async () =>
+            async Task Initialize(string folder)
             {
-                var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(profile,"WebView2"));
+                var env=await CoreWebView2Environment.CreateAsync(null,folder);
                 lifetime.ThrowIfCancellationRequested();
                 await browser.EnsureCoreWebView2Async(env);
-            },lifetime);
+            }
+            string folder=Path.Combine(profile,"WebView2");
+            var locator=Velopack.Locators.VelopackLocator.Current;
+            string? portable=!check && locator.IsPortable && locator.RootAppDir is string rootDir
+                ? Path.Combine(rootDir,"WebView2",System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value)
+                : null;
+            if (portable!=null && live?.ProfileDenied==true) folder=portable;
+            try { await DesktopStartup.InitializeWebView(()=>Initialize(folder),lifetime); }
+            catch (Exception ex) when (portable!=null && folder!=portable &&
+                (ex.HResult==DesktopStartup.Busy || ex is UnauthorizedAccessException))
+            {
+                await Initialize(portable);
+            }
             lifetime.ThrowIfCancellationRequested();
             FitBrowser();
             if (check) webReadyMs=clock.ElapsedMilliseconds;

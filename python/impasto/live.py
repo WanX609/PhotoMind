@@ -43,6 +43,27 @@ _sender = None
 _preparing = ContextVar("photomind_preparing", default=False)
 
 
+def _session_marker(ready):
+    # Windows releases the mapping when the viewer exits, even after a crash.
+    if sys.platform != "win32":
+        return None
+    from multiprocessing.shared_memory import SharedMemory
+
+    try:
+        view = SharedMemory(name=r"Local\PhotoMind-Live-v1")
+        try:
+            data = bytes(view.buf[:33])
+        finally:
+            view.close()
+    except OSError:
+        return None
+    if len(data) != 33 or data[0] not in (1, 2) or ready and data[0] != 2:
+        return None
+    if all(c in b"0123456789abcdef" for c in data[1:]):
+        return _PREFIX + data[1:].decode("ascii")
+    return None
+
+
 def _marker(*, ready=False):
     folder = os.environ.get("IMPASTO_LIVE_DIR")
     if not folder:
@@ -66,9 +87,13 @@ def _marker(*, ready=False):
                         continue
                     item = (stat.st_mtime_ns, entry.name)
                     latest = max(item, latest) if latest else item
-        return latest[1] if latest else None
+        if latest:
+            return latest[1]
     except OSError:
-        return None
+        pass
+    if not os.environ.get("IMPASTO_LIVE_DIR"):
+        return _session_marker(ready)
+    return None
 
 
 def _executable(app):
