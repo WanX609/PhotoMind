@@ -97,12 +97,26 @@ internal sealed class Sandbox
         return box;
     }
 
-    static void Write(string path, FileSecurity acl, byte[] data)
+    static void CopyChecked(string path, FileSecurity acl, Stream source)
     {
+        // Keep the per-identity ACL and byte-for-byte readback. No image-sized
+        // managed array is retained or allocated by either pass.
+        source.Position = 0;
         using (var file = new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write,
                                                      FileShare.None, 4096, FileOptions.None, acl))
-            file.Write(data);
-        if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(data)) throw new IOException("fixture bytes");
+            source.CopyTo(file, 64 * 1024);
+
+        source.Position = 0;
+        using var copy = File.OpenRead(path);
+        if (copy.Length != source.Length) throw new IOException("fixture length");
+        Span<byte> expected = stackalloc byte[8192];
+        Span<byte> actual = stackalloc byte[8192];
+        int read;
+        while ((read = source.Read(expected)) > 0)
+        {
+            copy.ReadExactly(actual[..read]);
+            if (!actual[..read].SequenceEqual(expected[..read])) throw new IOException("fixture bytes");
+        }
     }
 
     internal NamedPipeServerStream Prepare(string name, out SafePipeHandle client, Action? afterCreate)
@@ -135,9 +149,13 @@ internal sealed class Sandbox
         executable.SetSecurityDescriptorSddlForm(acl + $"(A;;FRFX;;;{package})");
         if (!CreateScratch(Folder, executable.GetSecurityDescriptorBinaryForm())) throw new Win32Exception();
         directory = true;
-        Write(Path.Join(Folder, "visible.txt"), readable, "yes"u8.ToArray());
-        Write(Path.Join(Folder, "private.txt"), owner, "yes"u8.ToArray());
-        Write(Image, executable, File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "worker.exe")));
+        using (var fixture = new MemoryStream("yes"u8.ToArray()))
+        {
+            CopyChecked(Path.Join(Folder, "visible.txt"), readable, fixture);
+            CopyChecked(Path.Join(Folder, "private.txt"), owner, fixture);
+        }
+        using (var image = File.OpenRead(Path.Join(AppContext.BaseDirectory, "worker.exe")))
+            CopyChecked(Image, executable, image);
         Console.Error.WriteLine($"prepared={Name} ms={Stopwatch.GetElapsedTime(start).TotalMilliseconds:F3}");
         var server = LocalPipe(@"\\.\pipe\" + name, owner.GetSecurityDescriptorBinaryForm(), out client);
         if (server.IsInvalid) throw new Win32Exception();
