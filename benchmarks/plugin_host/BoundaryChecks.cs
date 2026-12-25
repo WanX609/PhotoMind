@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 
 namespace HostProbe;
 
@@ -81,6 +82,62 @@ internal static partial class Checks
         await live.DisposeAsync();
         Check(outer.Stats().Active == 0 && budget.Stats().Active == 0, "both jobs drained");
         await ControllerLoss();
+    }
+
+    static async Task Churn()
+    {
+        // Keep one stateful neighbor alive while repeatedly opening and
+        // disabling the other slot. Observe the controller without forcing GC.
+        using var host = Process.GetCurrentProcess();
+        using var job = new Budget(64, 192, 2);
+        await using var neighbor = new ViewProcess(job, Child.Sandbox, Fixtures.Counter, 1024);
+        Task<JsonElement?> Count(int count) =>
+            neighbor.Render(new { frame = new { count, visible = true } });
+        await Count(0);
+        string source = Fixtures.Shortcuts;
+        var elapsed = Stopwatch.StartNew();
+        var samples = new List<object>();
+        var activation = new List<object>();
+        void Snapshot(int cycle)
+        {
+            host.Refresh();
+            samples.Add(new {
+                cycle, handles = host.HandleCount, privateBytes = host.PrivateMemorySize64,
+                managedBytes = GC.GetTotalMemory(false), allocatedBytes = GC.GetTotalAllocatedBytes(true),
+                gen2 = GC.CollectionCount(2),
+                threads = ThreadPool.ThreadCount, active = job.Stats().Active
+            });
+        }
+        Snapshot(0);
+        for (int i = 1; i <= 100; i++)
+        {
+            bool edit = i % 2 == 0;
+            await using (var view = new ViewProcess(job, Child.Sandbox, source))
+            {
+                var result = (await view.Render(Fixtures.Keys(edit)))!.Value;
+                if (!view.Verified || job.Stats().Active != 2 ||
+                    result.GetProperty(edit ? "conflicts" : "ids")[0].GetString() != "redo")
+                    throw new InvalidOperationException($"activation {i}");
+                activation.Add(view.Activation());
+                using var witness = Process.GetProcessById(view.Pid);
+                _ = witness.SafeHandle;
+                await view.Render(0, enabled:false);
+                await view.ObservedExit.WaitAsync(TimeSpan.FromSeconds(5));
+                if (!witness.HasExited || !view.ExitConfirmed || view.Name != null || job.Stats().Active != 1)
+                    throw new InvalidOperationException($"retirement {i}");
+            }
+            var next = (await Count(i))!.Value;
+            if (next.GetProperty("text").GetString() != $"新增 {i} 笔")
+                throw new InvalidOperationException($"neighbor lost state at {i}");
+            if (i % 10 == 0) Snapshot(i);
+        }
+        await neighbor.DisposeAsync();
+        await neighbor.ObservedExit.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(job.Stats().Active == 0 && neighbor.ExitConfirmed && neighbor.Name == null,
+              "100 activation and disable cycles with a persistent stateful neighbor");
+        Console.WriteLine(JsonSerializer.Serialize(new {
+            churn = new { cycles = activation.Count, elapsedMs = elapsed.ElapsedMilliseconds, samples, activation }
+        }));
     }
 
     static async Task Samples(Budget budget)

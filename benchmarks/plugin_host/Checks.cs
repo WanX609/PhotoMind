@@ -339,6 +339,7 @@ internal static partial class Checks
         await Quotas(kind);
         await Cpu(kind);
         await Boundaries();
+        await Churn();
         Console.WriteLine($"Passed {passed} checks");
     }
 
