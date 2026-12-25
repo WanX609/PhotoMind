@@ -16,9 +16,17 @@ internal static class Program
         try
         {
             if (args is ["Jint" or "Fault", var name]) return await RunChild(name, args[0] == "Fault");
+            if (args is ["controller-fixture"]) return await Checks.DisposableController();
             if (args is ["test"]) await Checks.Run();
             else if (args is ["bench"]) await Measurements.Run();
             else if (args is ["cpu"]) await Checks.Cpu();
+            else if (args is ["sandbox"])
+            {
+                Sandbox.CheckController();
+                await Checks.Isolated();
+                await Measurements.Isolated();
+                Console.Error.WriteLine($"profiles_cleaned={Sandbox.CleanedCount}");
+            }
             else return 2;
             return 0;
         }
@@ -72,17 +80,20 @@ internal static class Fixtures
         return bytes;
     }
 
-    static string Official(string name, string sha)
+    static string Official(string path, string sha)
     {
-        string path = $"plugins/photomind.{name.ToLowerInvariant()}.pmpack";
         using var doc = JsonDocument.Parse(Reviewed(path, sha));
         return doc.RootElement.GetProperty("package").GetProperty("worker").GetString()!;
     }
 
-    internal static string Collaboration => Official("Collaboration",
+    internal static string Collaboration => Official("plugins/photomind.collaboration.pmpack",
         "893E8286058B748D3D722A6C9072816F517CD5813FD653FB8D24EF9B049E28FC");
-    internal static string Shortcuts => Official("Shortcuts",
+    internal static string Previous => Official(".artifacts/cache/pm-host-limits/collaboration-2.0.0.pmpack",
+        "1DD80ACC800EF4473832640350043B24EE17C1E4FC3A50EAD5E5FA294E54F700");
+    internal static string Shortcuts => Official("plugins/photomind.shortcuts.pmpack",
         "EE28FACDBC2AB3B4C5B66034DCE3DA042D4AC6F80F010F5E95CC5A446F54D00A");
+    internal static readonly string Counter = Wire.Utf8.GetString(Reviewed("plugins/live-count/worker.js",
+        "3412E8ECEF0C2CE77100B0C26C9F0923F9EB4A1A78F84D3AF03C73C2F247E97B"));
     internal static readonly string Status = Wire.Utf8.GetString(Reviewed("plugins/print-size/worker.js",
         "317644084FD86AD856AA230EDBF9EE23B799647BF4B2DD6995EF8A51913184C2"));
     internal static readonly string Panel = Wire.Utf8.GetString(Reviewed("plugins/project-info/worker.js",

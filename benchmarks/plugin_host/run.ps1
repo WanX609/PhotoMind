@@ -1,7 +1,7 @@
 #requires -Version 7.2
 [CmdletBinding()]
 param(
-    [ValidateSet('test', 'bench', 'cpu', 'build')][string]$Mode = 'test',
+    [ValidateSet('test', 'bench', 'cpu', 'build', 'sandbox')][string]$Mode = 'test',
     [switch]$Fetch,
     [switch]$Record
 )
@@ -19,6 +19,12 @@ $inputs = @{
         '1AD6890EF2D325277006FBC90DE0448C6AB13F8632F20DADDF70E57AD5D9759A')
     'acornima.1.9.1.nupkg' = @('https://api.nuget.org/v3-flatcontainer/acornima/1.9.1/acornima.1.9.1.nupkg',
         '1730CFD80F2CF080AE08E660CF416C344237031A40D1084F8AECF5C89A38955B')
+}
+if ($Mode -eq 'sandbox') {
+    # Same pinned publisher, previous version, only needed by the replacement test.
+    $inputs['collaboration-2.0.0.pmpack'] = @(
+        'https://raw.githubusercontent.com/WanX609/PhotoMind/267de6601926c79a9b2f58d5b7d908d4a0346586/plugins/photomind.collaboration.pmpack',
+        '1DD80ACC800EF4473832640350043B24EE17C1E4FC3A50EAD5E5FA294E54F700')
 }
 foreach ($name in $inputs.Keys) {
     $target = Join-Path $cache $name
@@ -58,20 +64,27 @@ try {
     # Rebuild the translation unit with this compiler and the verified archive.
     cl.exe /nologo /std:c11 /O2 /MT /experimental:c11atomics /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /c qjs/quickjs-amalgam.c "/Fo:$qjs"
     if ($LASTEXITCODE) { throw 'QuickJS build failed' }
-    cl.exe /nologo /std:c11 /O2 /MT /W4 /WX /LD "$PSScriptRoot/limits.c" "/Fe:$out/limits.dll"
+    cl.exe /nologo /std:c11 /O2 /MT /W4 /WX /LD "$PSScriptRoot/limits.c" advapi32.lib "/Fe:$out/limits.dll"
     if ($LASTEXITCODE) { throw 'Job wrapper build failed' }
     cl.exe /nologo /std:c11 /O2 /MT /W3 /WX /Iqjs "$PSScriptRoot/worker.c" $qjs "/Fe:$out/worker.exe"
     if ($LASTEXITCODE) { throw 'QuickJS worker build failed' }
     if ($Mode -eq 'build') { return }
-    if ($Mode -eq 'test') {
+    if ($Mode -in 'test','sandbox') {
         foreach ($id in 'Collaboration', 'Shortcuts') {
             $file = "$root/plugins/photomind.$($id.ToLowerInvariant()).pmpack"
             & "$root/scripts/sign_plugin.ps1" -Package $file -Verify
+            Write-Host "Verified $id $((Get-FileHash -LiteralPath $file).Hash)"
         }
     }
+    if ($Mode -eq 'sandbox') {
+        & "$root/scripts/sign_plugin.ps1" -Package "$cache/collaboration-2.0.0.pmpack" -Verify
+        Write-Host "Verified Collaboration 2.0.0 $($inputs['collaboration-2.0.0.pmpack'][1])"
+    }
     Set-Location -LiteralPath $root
-    if ($Record) {
-        $archive = New-Item -ItemType Directory -Force -Path "$root/archives/studies/core-next/plugins"
+    if ($Record -or $Mode -eq 'sandbox') {
+        $archive = if ($Record) {
+            (New-Item -ItemType Directory -Force -Path "$root/archives/studies/process-verification/results").FullName
+        } else { $cache }
         $stamp = Get-Date -AsUTC -Format 'yyyyMMdd-HHmmss-fff'
         $diagnostics = "$archive/$stamp-$Mode.stderr.txt"
         if ($Mode -ne 'bench') {
@@ -81,9 +94,15 @@ try {
             $path = "$archive/$stamp-measurements.json"
             & $dotnet "$out/HostProbe.dll" bench > $path 2> $diagnostics
         }
-        Set-Content -LiteralPath "$archive/$stamp-$Mode.exit.txt" -Value $LASTEXITCODE
-        if ($LASTEXITCODE) { throw "Probe failed ($LASTEXITCODE). See $diagnostics" }
-        Write-Output $path
+        $exitCode = $LASTEXITCODE
+        if ($Record) { Set-Content -LiteralPath "$archive/$stamp-$Mode.exit.txt" -Value $exitCode }
+        if ($exitCode) { throw "Probe failed ($exitCode). See $diagnostics" }
+        if ($Mode -eq 'sandbox') {
+            $summary = & "$PSScriptRoot/verify.ps1" -Events $diagnostics `
+                -Pending "$root/archives/studies/process-verification/pending"
+            $summary | ConvertTo-Json -Compress | Tee-Object -FilePath "$archive/$stamp-$Mode.audit.json"
+        }
+        if ($Record) { Write-Output $path }
     } else {
         & $dotnet "$out/HostProbe.dll" $Mode
     }
