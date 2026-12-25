@@ -129,12 +129,13 @@ def fixtures(root):
         "1.0.1",
         """function render({frame,live}){
       if ('layers' in frame || 'layer' in frame || 'path' in live ||
-          'writer' in live || self.origin!=='null' || self.chrome?.webview) throw Error()
+          'writer' in live || typeof self!=='undefined' || typeof fetch!=='undefined' ||
+          typeof std!=='undefined' || typeof os!=='undefined' || typeof chrome!=='undefined') throw Error()
       return {text:'新版计数 <b>'}
     }""",
     )
     status("error", "1.0.2", "function render(){throw Error('failed view')}")
-    status("timeout", "1.0.3", "function render(){self.close()}")
+    status("timeout", "1.0.3", "function render(){while(true){}}")
     status(
         "large-reply",
         "1.0.4",

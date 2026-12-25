@@ -59,6 +59,9 @@ def _remove(root, identity):
         or not os.path.samestat(root.stat(), identity)
     ):
         raise ValueError(f"Test folder changed, left untouched: {root}")
+    # AppContainer recovery records must outlive a crashed test, too.
+    if any((root / "plugins/plugin-host-v1").glob("*.lease")):
+        raise RuntimeError(f"Unreclaimed desktop plugin identities. Retained test profile: {root}")
     for folder, dirs, files in os.walk(root):
         for name in dirs + files:
             entry = Path(folder) / name

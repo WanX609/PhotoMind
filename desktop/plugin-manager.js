@@ -48,6 +48,16 @@ export function createManager(command,use,failures,activity,schedule){
    sub.mode==='auto'?tr('仅自动应用已签名且无需新增授权的官方更新。'):
    sub.mode==='notify'?tr('每天检查一次原下载地址，更新前由你确认。'):''
  }
+ function runtimeOptions({pack,runtime},issue){
+  if(!runtime)return ''
+  const title=tr('脚本运行方式'),label=runtime==='worker'?tr('浏览器兼容模式'):tr('独立进程')
+  return `<details class="packShare" ${issue?'open':''}><summary>${esc(title+' · '+label)}</summary>
+   <p>${tr('仅对可信的旧插件使用兼容模式。浏览器线程没有独立的内存上限。')}</p>
+   <label class="packMode">${title}<select data-runtime="${esc(pack.id)}" aria-label="${esc(pack.name+' · '+title)}">
+    <option value="process" ${runtime==='process'?'selected':''}>${tr('独立进程')}</option>
+    <option value="worker" ${runtime==='worker'?'selected':''}>${tr('浏览器兼容模式')}</option>
+   </select></label></details>`
+ }
  function updateOptions({pack,subscription:sub}){
   if(!sub)return ''
   const modes=[['manual',tr('手动检查')],['notify',tr('仅通知')]]
@@ -97,6 +107,7 @@ export function createManager(command,use,failures,activity,schedule){
   return `<div class="prefrow pack" data-pack="${esc(id)}"><div>${info(pack,source,false,id,status)}
    ${enabled?diagnostics(pack):''}
    ${updateOptions(row)}
+   ${runtimeOptions(row,issue)}
    ${share?`<details class="packShare"><summary>${shared?tr('已与本机 Agent 共享'):tr('与本机 Agent 共享')}</summary>
     <p>${tr('只共享画法、色板和画布预设。停用、更新或移除插件会停止共享。')}</p>
     ${button(shared?'unpublish':'publish',shared?tr('停止共享'):tr('允许共享'),id)}</details>`:''}
@@ -216,8 +227,8 @@ export function createManager(command,use,failures,activity,schedule){
   search(node)
   node.querySelector('#packMessage').textContent=message||state.error||''
   node.onchange=e=>{
-   const id=e.target.dataset.mode
-   if(id&&!busy)run(node,{op:'updateMode',id,mode:e.target.value,version:state.installed.find(r=>r.pack.id===id).pack.version})
+   const {runtime,mode}=e.target.dataset,id=runtime||mode
+   if(id&&!busy)run(node,{op:runtime?'runtime':'updateMode',id,mode:e.target.value,version:state.installed.find(r=>r.pack.id===id).pack.version})
   }
   node.onclick=e=>{
    const btn=e.target.closest('[data-plugin]')
@@ -293,7 +304,7 @@ export function createManager(command,use,failures,activity,schedule){
     message=tr('目录已更新')
    }
    if(data.state){
-    if(data.changed||op==='updateMode')updates.delete(data.changed||args.id)
+    if(op!=='runtime'&&(data.changed||op==='updateMode'))updates.delete(data.changed||args.id)
     const languageChange=pending?.pack.languages||state?.installed.find(x=>x.pack.id===args.id)?.pack.languages
     state={...data.state,shared:new Set(data.state.shared)};schedule(state.scheduled,state.offers)
     if(!['updateMode','publish','unpublish'].includes(op))use(state.active,state.bindings,data.changed)
@@ -307,7 +318,7 @@ export function createManager(command,use,failures,activity,schedule){
      if(!enabled)message+=tr('，启用后生效')
     }
     if(op==='rollback')message=tr('已恢复 {0}',state.installed.find(x=>x.pack.id===args.id).pack.version)
-    if(op==='updateMode')message=tr('已保存')
+    if(op==='updateMode'||op==='runtime')message=tr('已保存')
     if(languageChange&&uiLanguage.notice())message=uiLanguage.notice()
    }else if(data.current){updates.delete(args.id);preview=null;message=data.older?tr('已安装的版本更新，保留当前版本。'):tr('已是最新版本')}
    else if(data.pack){preview=data;remove=''}
@@ -324,6 +335,10 @@ export function createManager(command,use,failures,activity,schedule){
    }else if(state){
     render(node,message)
     if(op==='updateMode')node.querySelector(`[data-mode="${args.id}"]`)?.focus({preventScroll:true})
+    if(op==='runtime'){
+     const field=node.querySelector(`[data-runtime="${args.id}"]`)
+     if(field){field.closest('details').open=true;field.focus({preventScroll:true})}
+    }
     if(preview)node.querySelector('summary')?.focus()
     if(op==='install'&&pending)node.querySelector(`[data-pack="${pending.pack.id}"] summary`)?.focus()
     if(refreshed)node.querySelector('[data-pack]:not([hidden]) [data-plugin=listed]')?.closest('[data-pack]').scrollIntoView({block:'nearest'})

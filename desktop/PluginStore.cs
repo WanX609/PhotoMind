@@ -29,7 +29,10 @@ internal sealed partial class MainForm
     private PluginStore pluginStore=null!;
     private void LoadPlugins()
     {
+        var lifetime=appLifetime.Token;
         pluginStore=new PluginStore(check?workspace:profile,token=>live?.EndInspection(token));
+        lifetime.Register(pluginStore.Views.Dispose);
+        _=Task.Run(()=>RecoverViews(Path.Combine(check?workspace:profile,"plugins")));
         pluginStore.RecoverSharing();
         pluginStore.ResumeUpdates();
     }
@@ -48,7 +51,6 @@ internal sealed partial class MainForm
         // Only their ids leave the store on this host.
         private Dictionary<string,JsonElement>? deferred;
         internal IEnumerable<string> Deferred=>deferred is null?[]:deferred.Keys;
-        private readonly Dictionary<string,string> grants=[];
         private readonly Action<string> revoke;
         private string? warning;
         private enum IndexState { Missing, Legacy, Loaded, Damaged, Unavailable }
@@ -215,22 +217,6 @@ internal sealed partial class MainForm
             return data;
         }
 
-        // The token belongs to the host view, never to worker code. Revocation
-        // invalidates late clicks as well as requests from an older installation.
-        internal string Grant(Installation install)
-        {
-            if (!ReferenceEquals(Find(install.pack.id),install) || !install.Active || install.pack.view==null)
-                throw new InvalidDataException(UiText.T("插件状态已变化。"));
-            string token=Guid.NewGuid().ToString("N");
-            // Concurrent tab loads can finish out of order. Releasing a stale
-            // view must never revoke the newest view of the same extension.
-            grants[token]=install.pack.id;
-            return token;
-        }
-        internal void Release(string id,string token)
-        {
-            if (grants.GetValueOrDefault(token)==id && grants.Remove(token)) revoke(token);
-        }
         // Only inspect files associated with earlier explicit shares. Checking
         // installed bytes here requires no Worker, Python process or document.
         internal void RecoverSharing()
@@ -246,12 +232,6 @@ internal sealed partial class MainForm
             catch (Exception e) when (Recoverable(e))
             { warning=UiText.T("无法读写插件。请检查位置和权限，原版本已保留。"); }
         }
-        internal bool Allows(string token,string permission)
-        {
-            return token.Length==32 && grants.TryGetValue(token,out var id) &&
-                Find(id) is {Active:true} row && row.pack.Allows(permission);
-        }
-
         internal void Change(string id,Installation? next,byte[]? data=null)
         {
             // A transient lock at startup may have cleared. This instance
@@ -328,13 +308,17 @@ internal sealed partial class MainForm
                 catch (Exception e) when (Recoverable(e))
                 { warning=UiText.T("插件已切换。旧文件仍被占用。"); }
             }
-            foreach (var (token,owner) in grants)
-                if (owner==id) Release(id,token);
+            Invalidate(id);
             if (next==null) installed.Remove(id);
             else installed[id]=next;
             if (SchedulePaused && deferredSubscriptions!=null) ReadSubscriptions();
             if (switching)
             {
+                if (old?.digest is string previousDigest)
+                {
+                    try { File.Delete(BrowserChoice(previousDigest)); }
+                    catch (Exception e) when (Recoverable(e)) { warning=UiText.T("插件已切换。旧文件仍被占用。"); }
+                }
                 ForgetHistory(old?.digest);
                 Retire(old?.digest);
                 foreach (var revision in earlier.Prepend(old?.previous))

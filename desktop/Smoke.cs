@@ -66,6 +66,7 @@ internal sealed partial class MainForm
     private sealed partial class PluginStore
     {
         internal int GrantCount=>grants.Count;
+        internal IEnumerable<int> ViewPids=>grants.Values.Select(g=>g.Process?.Pid??0).Where(pid=>pid>0);
     }
 
     private string Measure()
@@ -73,6 +74,8 @@ internal sealed partial class MainForm
         long bytes=0,resident=0,cpu=0;
         long? unique=0;
         var processes=Web.Environment.GetProcessInfos().ToDictionary(i=>i.ProcessId, i=>i.Kind.ToString());
+        foreach (int pid in pluginStore.ViewPids) processes[pid]="PluginView";
+        var budget=pluginStore.Views.Stats();
         var ids=processes.Keys.ToHashSet();
         var memory=new Dictionary<string,long>();
         ids.Add(Environment.ProcessId);
@@ -102,6 +105,7 @@ internal sealed partial class MainForm
             cpuMs=cpu/TimeSpan.TicksPerMillisecond,
             coverDecodes,coverHits,
             memoryMode=Web.MemoryUsageTargetLevel.ToString(),pluginGrants=pluginStore.GrantCount,
+            pluginProcesses=budget.Count,pluginPeakBytes=budget.Peak,pluginLargestBytes=budget.Largest,
             processes=ids.Count,worker=engine.ProcessId,mb=memory.ToDictionary(kv=>kv.Key,kv=>Math.Round(kv.Value/1048576.0,1)),
             replayReuses,replayTransfers,replayBytes,fullCollections=GC.CollectionCount(2) });
     }

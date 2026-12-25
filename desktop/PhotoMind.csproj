@@ -32,6 +32,24 @@
     <PackageReference Include="Velopack" Version="1.2.161" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
+  <!-- Only the Windows desktop ships the view runtime. The application assembly
+       carries the script worker, including for self-contained upgrades. -->
+  <PropertyGroup>
+    <ViewOutput>$(BaseIntermediateOutputPath)plugin-host/$(Configuration)/$(RuntimeIdentifier)</ViewOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PhotoMind.ViewChecks" />
+    <ViewInputs Include="plugin-host/*.c;plugin-host/*.h;plugin-host/build.ps1" />
+    <EmbeddedResource Include="$(ViewOutput)/PhotoMind.View.exe" LogicalName="PhotoMind.View.exe" />
+    <Content Include="$(ViewOutput)/PhotoMind.Isolation.dll" Link="PhotoMind.Isolation.dll"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="plugin-host/QuickJS-LICENSE.txt" Link="QuickJS-LICENSE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildViewProcess" BeforeTargets="PrepareForBuild" Inputs="@(ViewInputs)"
+          Outputs="$(ViewOutput)/PhotoMind.View.exe;$(ViewOutput)/PhotoMind.Isolation.dll">
+    <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(MSBuildProjectDirectory)/plugin-host/build.ps1&quot; -OutputDirectory &quot;$(ViewOutput)&quot;" />
+  </Target>
   <Target Name="UseOnlyWinForms" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>
       <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />

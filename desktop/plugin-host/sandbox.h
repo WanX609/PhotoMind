@@ -1,4 +1,4 @@
-// Only StartView's explicit sandbox path accepts a package SID and channel.
+// Verify the suspended process before it can execute a single instruction.
 #include <stdlib.h>
 #include <string.h>
 

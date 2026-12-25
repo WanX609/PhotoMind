@@ -24,12 +24,22 @@
  const preferences=()=>performance.getEntriesByType('resource').some(x=>x.name.endsWith('/plugin-manager.js'))
  const workers=new Set()
  let replies=0
+ // Observe both transports. The controller's Job counter below checks that
+ // process-mode messages really launched OS children, independent of these hooks.
+ let browserStarts=0
+ desktop.plugins.command=(args,signal)=>{
+  const {op,grant}=args
+  if(op==='release'||op==='suspend')workers.delete(grant)
+  if(op!=='render')return send(args,signal)
+  workers.add(grant)
+  return send(args,signal).then(packet=>{replies++;return packet})
+ }
  const NativeWorker=window.Worker
  window.Worker=class extends NativeWorker{
   constructor(src,options){
    super(src,options)
    if(String(src).startsWith('data:')){
-    workers.add(this)
+    browserStarts++;workers.add(this)
     this.addEventListener('message',()=>replies++)
    }
   }
@@ -114,12 +124,13 @@
   if(stage===12){
    // Measure the actual home page before requesting the full plugin list.
    const observe=async()=>{
-    const {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes,pluginGrants,mb}=await desktop.send('measure')
-    return {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes,workers:workers.size,pluginGrants,mb}
+    const {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes,pluginGrants,pluginProcesses,pluginPeakBytes,mb}=await desktop.send('measure')
+    return {privateMiB,privateWorkingSetMiB,cpuMs,ms,processes,workers:workers.size,pluginGrants,pluginProcesses,pluginPeakBytes,mb}
    }
    report.start=await observe()
    await sleep(window.__pluginIdle*1000)
    report.idle=await observe()
+   assert(!report.start.pluginProcesses&&!report.idle.pluginProcesses,'plugin process at startup')
    assert(!loaded()&&!preferences()&&!workers.size,'background script at startup')
    assert(!desktop.plugins.activity.size,'background activation at startup')
    const time=performance.now()
@@ -150,6 +161,7 @@
     assert(state.pluginGrants===0,'native grant remained active')
     return state
    }
+   assert(!browserStarts&&report.editor.pluginProcesses===report.editor.workers,'wrong number of OS workers')
    assert(report.editor.pluginGrants===report.editor.workers,'grant count differs from mounted views')
    report.after=await leave()
    const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
@@ -657,7 +669,24 @@
    await change('enable',counter)
    activate(watch)
    await wait(()=>view()&&status()==='等待落笔','two independent views')
-   assert(workers.size===2,'worker count')
+   assert(workers.size===2&&!browserStarts,'worker count')
+   const activation=await send({op:'activate',id:counter,version:'1.0.0'})
+   assert(activation.runtime==='process'&&!('worker' in activation),'source crossed the WebView boundary')
+   const request={op:'render',grant:activation.grant,serial:1,locale:'de-DE',state:{frame:{},live:{}}}
+   await rejected(()=>send({...request,id:official}),'cross-view grant')
+   await send({op:'release',id:counter,grant:activation.grant})
+   await rejected(()=>send({...request,id:counter}),'expired grant')
+   const controls=()=>document.querySelector('[data-runtime="example.live-count"]')
+   connection('plugins')
+   await wait(controls,'runtime choice')
+   assert(controls().value==='process'&&!document.querySelector('[data-runtime="example.sketchbook"]'),'runtime default')
+   const originalControl=controls()
+   originalControl.value='worker'
+   originalControl.dispatchEvent(new Event('change',{bubbles:true}))
+   await wait(()=>controls()&&controls()!==originalControl&&controls().value==='worker','browser opt-in')
+   closeTab(current.id);activate(watch)
+   await wait(()=>view()&&status()==='等待落笔'&&browserStarts===1,'explicit compatibility')
+   report.steps.push('process default','private grant','compatibility opt-in')
    await rejected(()=>preview('reused','check',counter),'changed same-version worker','内容已变化')
    await rejected(()=>preview('future','check',counter),'future host','9999.0.0')
    assert(workers.size===2&&status()==='等待落笔'&&!(await preview('counter','check',counter)).ticket,'lost installed view')
@@ -665,10 +694,12 @@
    const workspaceNode=$('.viewActions'),surface=$('#liveImage')
    state=await install('v2','check',counter)
    await wait(()=>view()&&status()==='新版计数 <b>','updated status')
+   assert(row(state,counter).runtime==='process'&&browserStarts===1,'new bytes inherited browser access')
    assert(workspaceNode&&workspaceNode===$('.viewActions')&&surface&&surface===$('#liveImage'),'status upgrade reset the live canvas')
    assert(!$('.viewStat b')&&row(state,counter).enabled,'unsafe markup')
    await change('rollback',counter)
    await wait(()=>view()&&status()==='等待落笔','rollback')
+   assert(browserStarts===1,'rollback reused a retired browser choice')
    for(let i=0;i<8;i++){activate(home);activate(watch)}
    await wait(()=>view()&&status()==='等待落笔','switch race')
    assert(workers.size===2,'leaked worker after switching')

@@ -1,14 +1,27 @@
 export const activationTimeout=3500
 const responseTimeout=1500
 
-// Worker code never enters the editor's JS realm. A data: worker has an
-// opaque origin and inherits the application's CSP. Only the parent knows
-// the native grant, selected document, paths and stream identifiers.
+// WebView2 serializes the message once. Reject non-data values it would
+// silently drop (notably functions) without cloning or encoding a second
+// copy of the layer list. Optional fields in live events can be undefined.
+function checkState(value,depth=0){
+ if(value==null||typeof value==='string'||typeof value==='boolean'||Number.isFinite(value))return
+ if(typeof value!=='object'||depth>=32||typeof value.toJSON==='function')throw Error()
+ if(Array.isArray(value)){
+  for(const item of value)checkState(item,depth+1)
+ }else{
+  if(Object.prototype.toString.call(value)!=='[object Object]')throw Error()
+  for(const key in value)if(Object.hasOwn(value,key))checkState(value[key],depth+1)
+ }
+}
+
+// The native host runs process views. Only a compatibility activation
+// supplies worker source. Neither script receives the grant or host paths.
 export function createViewWorker(pack,ready,render,failed){
  const {id,version}=pack
  const send=desktop.plugins.command
  const activity=desktop.plugins.activity
- let stats,requested,source
+ let stats,requested,runtime,source
  // A text label does not need a message per stroke. Give each passive
  // view its own pacing and back off if it is slow. Interactive replies
  // (shortcuts and live handoff) keep their existing event semantics.
@@ -16,7 +29,7 @@ export function createViewWorker(pack,ready,render,failed){
  const interval=label?64:panel?100:0
  const maxLength=label?1024:panel?8192:196608
  let sentAt=0,notBefore=0
- let worker,grant,closed=false,timeout,wake,standby,queued,serial=0,pending=false
+ let transport,grant,closed=false,timeout,wake,standby,queued,serial=0,pending=false
  const activation=new AbortController()
  let remaining=activationTimeout,started=0
  function pauseClock(){
@@ -33,20 +46,29 @@ export function createViewWorker(pack,ready,render,failed){
    fail(tr('响应超时'))
   },Math.max(0,remaining))
  }
+ function stop(){
+  const current=transport
+  transport=null
+  if(runtime==='process')current?.abort()
+  else current?.terminate()
+ }
  function retireHidden(){
   standby=null
-  if(closed||!document.hidden||!pending||!worker)return
+  if(closed||!document.hidden||!pending||!transport)return
   // A response timer paused on minimize must not leave a stuck render
   // running indefinitely. Preserve the grant and the unspent visible time.
-  worker.terminate()
-  worker=null
+  stop()
+  if(runtime==='process')send({op:'suspend',id,grant}).catch(()=>{})
   queued??=pending
   pending=false
  }
  function visibility(){
   if(document.hidden){
    pauseClock()
-   if(worker&&pending&&standby==null){
+   // A process also has a wall-clock deadline in the host. Withdraw
+   // pending work now so a minimized window cannot outlive that deadline.
+   if(runtime==='process')retireHidden()
+   else if(transport&&pending&&standby==null){
     standby=setTimeout(retireHidden,serial===1?activationTimeout:responseTimeout)
    }
    return
@@ -62,9 +84,10 @@ export function createViewWorker(pack,ready,render,failed){
    start().catch(e=>fail(e.message))
    return
   }
-  if((!worker&&source===undefined)||pending)runClock()
+  if(!runtime||pending)runClock()
   resume()
  }
+ const onExit=e=>{if(e.detail===grant)fail(tr('脚本运行失败'))}
  const release=()=>{if(grant)send({op:'release',id,grant}).catch(()=>{})}
  function dispose(){
   if(closed)return
@@ -74,10 +97,11 @@ export function createViewWorker(pack,ready,render,failed){
   clearTimeout(wake)
   clearTimeout(standby)
   document.removeEventListener('visibilitychange',visibility)
+  document.removeEventListener('pm-view-exit',onExit)
   activation.abort()
-  worker?.terminate()
+  stop()
   release()
-  grant=worker=queued=pending=source=null
+  grant=queued=pending=source=null
  }
  function fail(error){
   if(closed)return
@@ -89,7 +113,7 @@ export function createViewWorker(pack,ready,render,failed){
  // At most one event in flight, plus the newest state. A slow view
  // never queues old frames or holds up the live stream.
  function resume(){
-  if(closed||!queued||(!worker&&source===undefined)||pending||wake||document.hidden)return
+  if(closed||!queued||!runtime||pending||wake||document.hidden)return
   const wait=notBefore-performance.now()
   if(wait>1){
    wake=setTimeout(()=>{wake=0;resume()},Math.ceil(wait))
@@ -97,20 +121,24 @@ export function createViewWorker(pack,ready,render,failed){
   }
   pending=queued;queued=null
   // A resumed request may have changed input but keeps its deadline.
-  if(worker)remaining=responseTimeout
+  if(transport)remaining=responseTimeout
   if(remaining<=0){fail(tr('响应超时'));return}
   runClock()
-  // A Worker executes top-level code as soon as it is constructed. Start
-  // that work only with visible input and a running response deadline.
-  if(!worker){
-   try{launch(source)}
+  // Start code only with visible input and a running response deadline.
+  if(!transport){
+   try{transport=runtime==='process'?new AbortController():launch(source)}
    catch{fail(tr('脚本运行失败'));return}
   }
   sentAt=performance.now()
-  // Structured cloning can fail synchronously before a Worker sees the frame.
-  // Retire only this view so the caller can keep updating its neighbours.
-  try{worker.postMessage({serial:++serial,state:{...pending,locale:uiLanguage.locale}})}
-  catch{fail(tr('消息无效'))}
+  try{
+   const state={...pending,locale:uiLanguage.locale},current=transport
+   serial++
+   if(runtime==='worker'){current.postMessage({serial,state});return}
+   checkState(state)
+   send({op:'render',id,grant,serial,state,locale:navigator.language},current.signal).then(
+    packet=>{if(current===transport)receive(packet)},
+    ()=>{if(current===transport)fail(tr('脚本运行失败'))})
+  }catch{fail(tr('消息无效'))}
  }
  function update(state){
   if(closed)return
@@ -132,8 +160,14 @@ export function createViewWorker(pack,ready,render,failed){
   // when a view has no input yet or the document is hidden.
   pauseClock()
   if(remaining<=0){fail(tr('响应超时'));return}
-  if(typeof response.worker!=='string'){fail(tr('消息无效'));return}
-  source=response.worker
+  if(response.runtime==='process'){
+   runtime='process'
+   document.addEventListener('pm-view-exit',onExit)
+  }
+  else if((response.runtime===undefined||response.runtime==='worker')&&typeof response.worker==='string'){
+   runtime='worker'
+   source=response.worker
+  }else{fail(tr('消息无效'));return}
   resume()
  }
  function launch(script){
@@ -146,29 +180,32 @@ export function createViewWorker(pack,ready,render,failed){
       self.postMessage(message)
     }
     ${script}\n`
-  worker=new Worker('data:text/javascript;charset=utf-8,'+encodeURIComponent(code),{name:id})
-  const current=worker
-  worker.onerror=event=>{event.preventDefault();if(worker===current)fail(tr('脚本运行失败'))}
-  worker.onmessageerror=()=>{if(worker===current)fail(tr('消息无效'))}
-  worker.onmessage=({data})=>{
-   if(closed||worker!==current)return
-   if(standby!=null){clearTimeout(standby);standby=null}
-   pauseClock()
-   if(remaining<=0){fail(tr('响应超时'));return}
-   try{
-    if(!pending||typeof data!=='string'||data.length>maxLength)throw Error()
-    const packet=JSON.parse(data)
-    if(packet.serial!==serial||!packet.result||typeof packet.result!=='object'||Array.isArray(packet.result))throw Error()
-    const sent=pending,now=performance.now()
-    pending=false
-    render(packet.result,grant,sent)
-    if(requested!=null){stats.first=Math.round(now-requested);requested=null}
-    stats.replies++
-    stats.peak=Math.max(stats.peak,Math.round(now-sentAt))
-    if(interval)notBefore=sentAt+Math.max(interval,Math.min(1000,(now-sentAt)*4))
-    resume()
-   }catch{fail(tr('返回内容无效'))}
-  }
+  const current=new Worker('data:text/javascript;charset=utf-8,'+encodeURIComponent(code),{name:id})
+  current.onerror=event=>{event.preventDefault();if(transport===current)fail(tr('脚本运行失败'))}
+  current.onmessageerror=()=>{if(transport===current)fail(tr('消息无效'))}
+  current.onmessage=({data})=>{if(transport===current)receive(data)}
+  return current
+ }
+ function receive(packet){
+  if(standby!=null){clearTimeout(standby);standby=null}
+  pauseClock()
+  if(remaining<=0){fail(tr('响应超时'));return}
+  try{
+   // Native replies are already size-limited and decoded at the bridge.
+   if(runtime==='worker'){
+    if(typeof packet!=='string'||packet.length>maxLength)throw Error()
+    packet=JSON.parse(packet)
+   }
+   if(!pending||packet.serial!==serial||!packet.result||typeof packet.result!=='object'||Array.isArray(packet.result))throw Error()
+   const sent=pending,now=performance.now()
+   pending=false
+   render(packet.result,grant,sent)
+   if(requested!=null){stats.first=Math.round(now-requested);requested=null}
+   stats.replies++
+   stats.peak=Math.max(stats.peak,Math.round(now-sentAt))
+   if(interval)notBefore=sentAt+Math.max(interval,Math.min(1000,(now-sentAt)*4))
+   resume()
+  }catch{fail(tr('返回内容无效'))}
  }
  visibility()
  return {update,dispose}

@@ -24,7 +24,7 @@ globalThis.photoMind=(()=>{
   if(cmd==='frame')packet.released=releasedFrame
   return new Promise((resolve,reject)=>{
    // Retirement is one-way. A lost acknowledgement must not retain a view.
-   if(cmd==='plugins'&&body.op==='release'){port.postMessage(packet);resolve();return}
+   if(cmd==='plugins'&&(body.op==='release'||body.op==='suspend')){port.postMessage(packet);resolve();return}
    const entry={resolve,reject,pixelTarget}
    if(signal){
     if(signal.aborted){reject(signal.reason);return}
@@ -107,6 +107,7 @@ globalThis.photoMind=(()=>{
  port.addEventListener('message',e=>{
   if('maximized' in e.data){frameState(e.data.maximized);pendingCaption?.ack()}
   else if('updateProgress' in e.data)updates.progress(e.data.updateProgress)
+  else if(e.data.viewExited)document.dispatchEvent(new CustomEvent('pm-view-exit',{detail:e.data.viewExited}))
   else if(e.data.directoryChanged)refreshRecents()
   else if(e.data.liveChanged)liveUI.changed()
   else if(e.data.activation)activateLaunches()

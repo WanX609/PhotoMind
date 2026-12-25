@@ -35,7 +35,7 @@ internal sealed partial class MainForm
             // with an incompatible first revision needs to search further.
             var previous=x.previous?.pack.Compatible==false?pluginStore.History(x).FirstOrDefault():x.previous;
             return new { pack=Contribution(x.pack,true),enabled=x.Active,source=x.source==PluginStore.Catalog?"PhotoMind":x.source,
-                previous=previous?.pack.version,
+                previous=previous?.pack.version,runtime=pluginStore.Runtime(x),
                 subscription=pluginStore.UpdateStatus(x),upgrade=x.pack.liveEditor,compatible=x.pack.Compatible };
         }),
         scheduled=pluginStore.HasSubscriptions,offers=pluginStore.HasOffers,
@@ -195,7 +195,7 @@ internal sealed partial class MainForm
     {
         var (found,payload)=await ActivePackage(id,body.Field("version"));
         if (op=="activate" && payload.Worker!=null)
-            return Wire.Success(new {activated=id,worker=payload.Worker,grant=pluginStore.Grant(found)});
+            return pluginStore.Activate(found,payload.Worker);
         if (op=="tool" && payload.Tools!=null && payload.Tools.TryGetValue(body.Field("name"),out var tool))
             return Wire.Success(tool);
         return Wire.Failure(UiText.T("插件未提供此功能。"));
@@ -235,9 +235,10 @@ internal sealed partial class MainForm
             return Wire.Failure(UiText.T("插件已停用或版本已变化。"));
         }
         if (op=="cancel") { pluginFetch?.Cancel();pendingPlugin=null;return Wire.Success(true); }
-        if (op=="release")
+        if (op=="render") return await pluginStore.Render(id,body,ViewExited);
+        if (op is "release" or "suspend")
         {
-            pluginStore.Release(id,body.Field("grant"));
+            pluginStore.Release(id,body.Field("grant"),op=="suspend");
             return Wire.Success(true);
         }
         bool manage=op is not ("activate" or "tool" or "scheduled");
@@ -254,6 +255,13 @@ internal sealed partial class MainForm
                     throw new InvalidDataException(UiText.T("插件状态已变化。"));
                 var history=found.previous==null?[]:await Task.Run(()=>pluginStore.History(found),appLifetime.Token);
                 return Wire.Success(new {commands=found.pack.commands??[],older=history.Skip(1).Select(v=>v.pack.version)});
+            }
+            if (op=="runtime")
+            {
+                if (found==null || found.pack.version!=body.Field("version"))
+                    throw new InvalidDataException(UiText.T("插件状态已变化。"));
+                pluginStore.SetRuntime(found,body.Field("mode"));
+                return Wire.Success(new {state=PluginState(),changed=id});
             }
             if (op=="updateMode")
             {
