@@ -1,18 +1,31 @@
 # Windows 视图进程实验
 
-建议继续验证 QuickJS-NG，保留桌面当前的 Web Worker 和对脚本来源的信任要求。这个实验只运行已审阅的脚本。它没有接入 PhotoMind，没有给 Python、CLI、MCP 或桌面构建增加依赖。
+Windows x64 上的同一控制器已通过 [AppContainer 与 Job 组合验证](../../docs/PLUGIN_ISOLATION.md)。实验只运行经审阅的固定脚本。桌面仍使用 Web Worker，仍要求信任脚本来源。Python、CLI、MCP 和桌面构建均不引入本目录的依赖。
+
+## 复现组合验证
+
+在普通用户可写的 Windows 工作区根目录运行。使用正常完整性级别的 .NET 10 SDK、PowerShell 7.2+ 及支持 C11 原子操作的 Visual Studio C++ x64 工具。首次补齐源包后可去掉 `-Fetch` 离线复跑。
+
+```powershell
+pwsh.exe -NoProfile -File benchmarks/plugin_host/run.ps1 -Mode sandbox -Fetch -Record
+```
+
+- `sandbox` 单独启用。它验证两份现行签名包、[历史协作包 2.0.0](https://github.com/WanX609/PhotoMind/blob/267de6601926c79a9b2f58d5b7d908d4a0346586/plugins/photomind.collaboration.pmpack)和三个仓库样例，运行 96 项断言，含 100 次开关及独立的宿主退出试验。接着在相同 QuickJS 版本上明确运行仅 Job 与 Job 加受限身份两组对照。任一隔离要求失败都会中止。
+- 保留完整运行日志时，`-Record` 在 `archives/studies/process-verification/results/` 生成各次测试的标准输出、诊断流与进程退出码。`sandbox` 还需 [verify.ps1](verify.ps1) 逐身份核对成功，得到同一时间戳的 `.audit.json`。省略 `-Record` 时组合验证的核对材料写入可清理缓存。
+- 实验在 `archives/studies/process-verification/pending/` 下为本轮激活的视图创建独立的只读测试样本和归属记录。运行结束后各自清除。意外中断时请保留该目录和诊断流，不能按前缀批量删除系统配置。受限环境无法创建临时身份时让测试失败，无需修改系统权限。
+- `-Mode test`、`-Mode cpu` 和 `-Mode bench` 保留原先的 Job 对照。开发者可单独复核签名样本、配额或两种运行时的性能。
 
 ## 资源边界
 
 1. [控制器](ViewProcess.cs)在首次可见请求时创建一个 Windows Job。每个激活视图独占一个子进程和一条管道。实验预算为每进程 64 MiB、合计 192 MiB、最多 6 个进程。另用更小的预算做拒绝对照。限额针对[可提交的虚拟内存](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_extended_limit_information)。
-2. [启动器](limits.c)用 [PROC_THREAD_ATTRIBUTE_JOB_LIST](https://devblogs.microsoft.com/oldnewthing/20230209-00/?p=107812) 在创建时关联 Job，主线程挂起，确认归属后才恢复。禁用子进程再派生，不继承控制器句柄，环境只传 SystemRoot。使用无控制台进程。分配失败直接拒绝。创建后即便归属核验或恢复线程失败，也把进程句柄交给控制器统一回收。
-3. 每条本机管道只允许当前用户，核对客户端 PID 后才发送脚本。帧头为 4 字节小端长度，读取正文前先限长。源码最多 96 KiB，连包装函数最多 97 KiB。状态信封最多 512 KiB。回复先按 UTF-8 字节限制到码元预算的三倍，再严格解码，按状态栏、属性面板、交互视图分别核对 1,024、8,192、196,608 个 UTF-16 码元。只接受当前序号和对象结果。每次只允许一条在途消息，版本替换直接关闭旧通道。
+2. [启动器](limits.c)用 [PROC_THREAD_ATTRIBUTE_JOB_LIST](https://devblogs.microsoft.com/oldnewthing/20230209-00/?p=107812) 在创建时关联 Job，主线程挂起，确认归属后才恢复。禁止再派生子进程。仅 Job 组不继承控制器句柄，环境只传 SystemRoot。组合组只传预连接的客户端句柄，另将临时目录和本地应用数据目录指向本次视图的目录。使用无控制台进程。分配失败直接拒绝。创建后即便归属核验或恢复线程失败，也把进程句柄交给控制器统一回收。
+3. 每条本机管道只允许当前用户。对照组核对客户端进程号。组合组由控制器预先连接两端，管道的客户端进程号对应控制器，实际子进程还要通过身份、句柄列表、Job 和文件访问核验。帧头为 4 字节小端长度，读取正文前先限长。源码最多 96 KiB，连包装函数最多 97 KiB。状态信封最多 512 KiB。回复先按 UTF-8 字节限制到码元预算的三倍，再严格解码，按状态栏、属性面板、交互视图分别核对 1,024、8,192、196,608 个 UTF-16 码元。只接受当前序号和对象结果。每次只允许一条在途消息，版本替换直接关闭旧通道。
 4. 控制器的看门狗首次 3.5 秒，后续 1.5 秒。从编码输入开始计时。超时、取消、进程提前退出、无效帧都会撤销交付。没有输入时不计时。隐藏时跳过新请求，已在执行的请求仍计时。桌面的[可见时间、最新状态合并、授权和重试策略](../../desktop/view-worker.js)仍由前端负责。
 5. 停止交付时立即标记 `Retired`，确认退出后才标记 `ExitConfirmed` 并释放进程句柄。即使终止请求失败也会继续等待。只有等待后仍未确认退出，才向调用方报告失败并保留句柄，可再次等候 `DisposeAsync()`。这期间仍存活的进程受原 Job 限制。[关闭最后一个 Job 句柄](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)会回收整个组。进程创建与终止等待在后台线程执行。取消令牌无法打断 Windows 的同步创建和等待调用，超过响应限额后仍需单独等待清理，单次退出确认等待上限为 3 秒。这些时间不能当成 UI 响应保证。
 
-## 实测方法
+## 单独复现原有对照
 
-从仓库根目录在 Windows x64 上运行。需要 PowerShell 7.2+、.NET 10 SDK 和带 C11 原子支持的 Visual Studio C++ x64 工具。本机使用 SDK 10.0.405 和 MSVC 14.52。 每次用独立的 `pwsh.exe -NoProfile -File` 进程，避免 VS 开发环境影响当前终端。复现脚本每次重编 QuickJS 对象，避免混用其他编译器生成的缓存。
+从仓库根目录在 Windows x64 上运行。需要 PowerShell 7.2+、.NET 10 SDK 和带 C11 原子支持的 Visual Studio C++ x64 工具。本机使用 SDK 10.0.405 和 MSVC 14.52。每次用独立的 `pwsh.exe -NoProfile -File` 进程，避免 VS 开发环境影响当前终端。复现脚本每次重编 QuickJS 对象，避免混用其他编译器生成的缓存。
 
 `test` 使用仓库内的[人机协作](../../plugins/photomind.collaboration.pmpack) 2.0.1 和[快捷键](../../plugins/photomind.shortcuts.pmpack) 1.0.0。运行入口复用[桌面公钥验证](../../scripts/sign_plugin.ps1)，加载时再比对[固定样本摘要](Program.cs)。`bench` 和 `cpu` 可单独运行。不安装插件，不读用户索引，不调用绘画、停止、打开工程或改键命令。
 
@@ -22,7 +35,7 @@ pwsh.exe -NoProfile -File benchmarks/plugin_host/run.ps1 -Mode bench -Record
 pwsh.exe -NoProfile -File benchmarks/plugin_host/run.ps1 -Mode cpu -Record
 ```
 
-`-Fetch` 只补齐缺失的锁定源码和包，校验 SHA-256 后在 `.artifacts/cache/pm-host-limits/` 离线还原和构建。只构建可用 `-Mode build`。`-Record` 将探针的标准输出、错误流和退出码分开写入本机 `archives/studies/core-next/plugins/`，共享一个 UTC 时间戳。需要允许同一账户创建 Job 和访问本机管道，不能使用时测试失败。64 位 Windows 10 以前的环境不启动视图。
+`-Fetch` 只补齐缺失的锁定源码和包，校验 SHA-256 后在 `.artifacts/cache/pm-host-limits/` 离线还原和构建。只构建可用 `-Mode build`。归档位置与上面的组合验证相同。旧数据仍留在原始归档中。需要允许同一账户创建 Job 和访问本机管道，不能使用时测试失败。64 位 Windows 10 以前的环境不启动视图。
 
 ## 六个视图的成本
 
@@ -46,7 +59,7 @@ pwsh.exe -NoProfile -File benchmarks/plugin_host/run.ps1 -Mode cpu -Record
 
 ## 故障与配额
 
-[67 项断言](Checks.cs)在 .NET 10 下通过，覆盖两个签名包和固定故障样例。协作检查绘画中可停止、已停止可接手和 256 层。快捷键按[桌面请求](../../desktop/shortcut-editor.js)分开测筛选与改键，取撤销、重做两条命令和默认键位别名。脚本只返回建议，测试不发放或执行授权。下表为实际 UTF-8 信封字节数，不含 4 字节帧头。
+初次验证的 [67 项断言](Checks.cs) 和本轮扩充后的 69 项均在 .NET 10 下通过，覆盖两个签名包和固定故障样例。协作检查绘画中可停止、已停止可接手和 256 层。快捷键按[桌面请求](../../desktop/shortcut-editor.js)分开测筛选与改键，取撤销、重做两条命令和默认键位别名。脚本只返回建议，测试不发放或执行授权。下表为实际 UTF-8 信封字节数，不含 4 字节帧头。
 
 |请求|输入|QuickJS-NG 回复|Jint 回复|
 |---|---:|---:|---:|
@@ -83,9 +96,9 @@ pwsh.exe -NoProfile -File benchmarks/plugin_host/run.ps1 -Mode cpu -Record
 
 限速时进程可能跨过目标时刻才再次获得调度。降低 CPU 占用会吃掉响应预算，保留独立看门狗。0.5% 只用于观察差异。四次均确认退出，非法额度 10,001 也在创建子进程前遭拒。若系统启用[远程桌面动态公平共享调度](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-setinformationjobobject)，Windows 可能返回错误 50。配置失败或读回不符时关闭新 Job，若父级 Job 拒绝嵌套则终止此次启动。上层应报告不可用，保留数据贡献和现有其他视图。
 
-## 权限隔离的独立试验
+## 早期权限探针
 
-上面的 .NET 原型只限制资源和生命周期。另用单独的本地 C 控制器试了 [AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)，只准备两个自有测试文件。下面两次试验没有走 .NET 控制器，也不在本目录的复现脚本中。两套结果不能相加来预估正式产品的启动时间。
+初版 .NET 原型只限制资源和生命周期。另用单独的本地 C 控制器试了 [AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)，只准备两个自有测试文件。下面两次试验没有走 .NET 控制器，也不在本目录的复现脚本中。两套结果不能相加来预估正式产品的启动时间。
 
 |退出条件|准备 ms|首帧 ms|次帧 ms|确认退出 ms|进程私有提交字节|
 |---|---:|---:|---:|---:|---:|
@@ -100,4 +113,4 @@ pwsh.exe -NoProfile -File benchmarks/plugin_host/run.ps1 -Mode cpu -Record
 
 - [QuickJS-NG 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0) 采用 MIT 许可，嵌入式 C API 不链接命令行标准库，不注册文件、网络、模块加载器或宿主函数。另设 16 MiB 运行时内存和 512 KiB 栈预算。实测 worker.exe 为 1,278,976 字节。图层计数 12345 的本地化结果为 `12345`，与本机 Node 和 Jint 的 `12,345` 有差异。要先验证语言区域和已分发脚本的兼容性。
 - [Jint 4.18.2](https://www.nuget.org/packages/Jint/4.18.2) 采用 BSD-2-Clause，[Acornima 1.9.1](https://www.nuget.org/packages/Acornima/1.9.1) 采用 BSD-3-Clause。禁用 CLR 互操作和模块解析，不注入对象。两份运行库合计 3,083,264 字节，另需 .NET 运行时。产品分发前要补齐各依赖的许可与版权声明。
-- Job 控制进程和资源。正式接入前需要在同一个宿主里验证受限身份、脚本兼容性、无阻塞通信、资源耗尽后的回收、版本签名与更新。当前没有完成组合验证，也没有测网络访问、长时稳定性或恶意输入。进程内 JS 堆阈值、桌面输入过滤、宿主授权与 Job 限额应独立检查。原型不适合安装或执行任意来源的脚本。
+- [组合验证](../../docs/PLUGIN_ISOLATION.md)覆盖试验用脚本、实际限额、受限身份和生命周期。发布前仍需验证真实桌面授权、更新切换、区域格式、重启恢复和支持的其他系统环境。没有对任意来源的代码做安全保证。

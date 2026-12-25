@@ -1,0 +1,597 @@
+{
+  "date": "2026-12-25",
+  "scope": "Fixed-fixture Windows experiment only. No desktop integration. Durations in ms, memory in bytes unless named otherwise.",
+  "host": {
+    "os": "Windows 11 x64 build 26200",
+    "logicalProcessors": 32,
+    "controllerIntegrity": 8192,
+    "dotnetSdk": "10.0.405",
+    "runtime": "10.0.16",
+    "engine": "QuickJS-NG 0.19.0"
+  },
+  "code": {
+    "A": "ed8a5541843d8282398adeb043608406cf946632",
+    "B": "5b0e37149efe9e20e08f464049cbd70b945debc9",
+    "order": "A (whole array), B (streamed + 8 KiB verification), B, A. Then an independent build of B in the public source tree."
+  },
+  "legend": {
+    "QuickJS": "Windows Job",
+    "Sandbox": "Windows Job plus one AppContainer profile per view",
+    "hash": "SHA-256 of ordered serialized replies for the 1 and 6 view cases, respectively. Constant within each case across 4 rounds and both arms. 1 initial, 64 consecutive, 1 resumed.",
+    "cpu": ["rate","denominator","elapsedMs","cpuMs","iterations"],
+    "jobMemory": "Process / group budgets in MiB. Peak and live private commit in bytes.",
+    "churn": "100 sequential activation and disable cycles alongside one active stateful neighbor. allocatedBytes and gen2 are controller deltas. Sample counters are absolute. Activation statistics are per stage. p95 uses nearest rank.",
+    "rows": ["round","runtime","views","firstMs","hotMedianMs","hotP95Ms","resumedMs","teardownMs","idlePrivateBytes","idleWorkingSetBytes","jobPeakBytes","idleCpuMs","secondCpuMs","remaining"]
+  },
+  "runs": [
+    {
+      "label": "allocation-a1",
+      "checks": 96,
+      "audit": {
+        "created": 173,
+        "verified": 169,
+        "rejected": 3,
+        "interrupted": 1,
+        "cleaned": 173
+      },
+      "hash": ["95E7410DF91B30AA39887AF33198D2553ECBA18A46F357B7504259828D6DAE2B","DEB1DFAE93F07B58ACD2C3F22E826210A4121A7CD2BC52710DEA4FCB29C937C4"],
+      "jobMemory": ["12 MiB request under 20/48 MiB, error=0, peak=13111296, live=13111296","12 MiB request under 8/48 MiB, error=1455, peak=507904, live=507904","12 MiB request under 20/22 MiB, error=1455, peak=26226688, live=13115392,499712"],
+      "cpu": [
+        [0,10000,799.172,796.875,8290268],
+        [50,10000,1231.794,218.75,2507776],
+        [50,10000,1089.819,187.5,2046357],
+        [0,10000,800.262,781.25,8330740]
+      ],
+      "controllerLossMs": 455,
+      "disabled": {
+        "calls": 10000,
+        "trials": [3.6057,0.2868,0.3113,0.3013,0.2976,0.3039,0.3039,0.3037,0.2928,0.2893,0.2865],
+        "job": false,
+        "children": 0
+      },
+      "churn": {
+        "count": 100,
+        "elapsedMs": 10390,
+        "allocatedBytes": 301257464,
+        "gen2": 55,
+        "samples": [
+          {"cycle":0,"handles":349,"privateBytes":23883776,"managedBytes":5127536,"allocatedBytes":129565832,"gen2":23,"threads":5,"active":1},
+          {"cycle":10,"handles":348,"privateBytes":28004352,"managedBytes":4865600,"allocatedBytes":160758336,"gen2":29,"threads":5,"active":1},
+          {"cycle":20,"handles":348,"privateBytes":24678400,"managedBytes":7943552,"allocatedBytes":190884144,"gen2":34,"threads":5,"active":1},
+          {"cycle":30,"handles":348,"privateBytes":30212096,"managedBytes":5421408,"allocatedBytes":221527120,"gen2":40,"threads":5,"active":1},
+          {"cycle":40,"handles":348,"privateBytes":29159424,"managedBytes":5436656,"allocatedBytes":252706176,"gen2":46,"threads":5,"active":1},
+          {"cycle":50,"handles":348,"privateBytes":30052352,"managedBytes":7056872,"allocatedBytes":282289528,"gen2":51,"threads":5,"active":1},
+          {"cycle":60,"handles":348,"privateBytes":28835840,"managedBytes":5549216,"allocatedBytes":312479968,"gen2":57,"threads":5,"active":1},
+          {"cycle":70,"handles":348,"privateBytes":24895488,"managedBytes":5009312,"allocatedBytes":342045296,"gen2":62,"threads":5,"active":1},
+          {"cycle":80,"handles":348,"privateBytes":27013120,"managedBytes":4295288,"allocatedBytes":372184824,"gen2":68,"threads":5,"active":1},
+          {"cycle":90,"handles":348,"privateBytes":26165248,"managedBytes":5323288,"allocatedBytes":401784608,"gen2":73,"threads":5,"active":1},
+          {"cycle":100,"handles":348,"privateBytes":23724032,"managedBytes":7219744,"allocatedBytes":430823296,"gen2":78,"threads":5,"active":1}
+        ],
+        "activation": {
+          "queue": {"n":100,"avg":0.007,"min":0.003,"med":0.005,"p95":0.013,"max":0.024},
+          "prepare": {"n":100,"avg":24.204,"min":17.288,"med":23.953,"p95":30.529,"max":32.808},
+          "launch": {"n":100,"avg":56.818,"min":34.904,"med":56.391,"p95":65.242,"max":77.165},
+          "handshake": {"n":100,"avg":6.093,"min":5.409,"med":5.993,"p95":7.481,"max":7.884},
+          "firstReply": {"n":100,"avg":2.792,"min":2.291,"med":2.713,"p95":3.436,"max":4.629}
+        }
+      },
+      "rows": [
+        [1,"QuickJS",1,53.7072,1.0049,1.0892,1.5124,1.456,1818624,6549504,2080768,0,0,0],
+        [1,"Sandbox",1,89.5444,1.09055,1.373,1.1952,11.6379,1921024,6832128,2080768,0,0,0],
+        [1,"QuickJS",6,49.2762,1.09865,1.2783,1.4468,5.9872,9900032,36651008,10686464,0,0,0],
+        [1,"Sandbox",6,194.5598,1.6647,2.1315,1.7662,89.4216,10567680,40644608,10940416,0,0,0],
+        [2,"Sandbox",1,136.933,1.15055,1.4154,2.5992,36.7556,2076672,6991872,2142208,0,0,0],
+        [2,"QuickJS",1,38.8423,1.21335,1.4845,2.1374,2.478,1818624,6258688,2080768,0,0,0],
+        [2,"Sandbox",6,202.6928,1.25285,1.466,2.0361,134.3244,10575872,40648704,10948608,0,0,0],
+        [2,"QuickJS",6,61.8428,1.41055,1.6636,2.6112,12.8335,10031104,36614144,10469376,0,0,0],
+        [3,"Sandbox",1,125.4682,1.04525,1.1784,1.2101,15.1561,2068480,6983680,2134016,0,0,0],
+        [3,"QuickJS",1,35.5463,0.97935,1.1119,1.1991,1.421,1818624,6258688,2080768,0,0,0],
+        [3,"Sandbox",6,157.6036,1.2699,1.4953,2.1941,76.8682,10514432,40574976,10895360,0,0,0],
+        [3,"QuickJS",6,48.9895,1.1866,1.4147,1.7046,5.7695,9957376,36589568,10559488,0,0,0],
+        [4,"QuickJS",1,23.828,1.0412,1.2047,1.0862,1.448,2048000,6336512,2109440,0,0,0],
+        [4,"Sandbox",1,100.6032,1.0878,1.271,1.1929,12.9617,2080768,6987776,2146304,0,0,0],
+        [4,"QuickJS",6,53.9356,1.29015,1.728,2.238,8.0542,10031104,36626432,10469376,0,0,0],
+        [4,"Sandbox",6,162.8573,1.2538,1.4543,2.0846,86.1918,10653696,40611840,10915840,0,0,0]
+      ]
+    },
+    {
+      "label": "allocation-b1",
+      "checks": 96,
+      "audit": {
+        "created": 173,
+        "verified": 169,
+        "rejected": 3,
+        "interrupted": 1,
+        "cleaned": 173
+      },
+      "hash": ["95E7410DF91B30AA39887AF33198D2553ECBA18A46F357B7504259828D6DAE2B","DEB1DFAE93F07B58ACD2C3F22E826210A4121A7CD2BC52710DEA4FCB29C937C4"],
+      "jobMemory": ["12 MiB request under 20/48 MiB, error=0, peak=13119488, live=13119488","12 MiB request under 8/48 MiB, error=1455, peak=507904, live=507904","12 MiB request under 20/22 MiB, error=1455, peak=26226688, live=13111296,507904"],
+      "cpu": [
+        [0,10000,800.321,796.875,8214145],
+        [50,10000,800.333,187.5,2144910],
+        [50,10000,1064.337,171.875,1886661],
+        [0,10000,799.656,796.875,8358165]
+      ],
+      "controllerLossMs": 470,
+      "disabled": {
+        "calls": 10000,
+        "trials": [6.1117,0.4457,0.464,0.4525,0.4405,0.4612,0.4407,0.4491,0.4626,0.444,0.4493],
+        "job": false,
+        "children": 0
+      },
+      "churn": {
+        "count": 100,
+        "elapsedMs": 11620,
+        "allocatedBytes": 7125408,
+        "gen2": 0,
+        "samples": [
+          {"cycle":0,"handles":349,"privateBytes":24702976,"managedBytes":7680024,"allocatedBytes":10771544,"gen2":1,"threads":5,"active":1},
+          {"cycle":10,"handles":349,"privateBytes":26578944,"managedBytes":9412264,"allocatedBytes":12492800,"gen2":1,"threads":5,"active":1},
+          {"cycle":20,"handles":349,"privateBytes":26578944,"managedBytes":10005304,"allocatedBytes":13094312,"gen2":1,"threads":5,"active":1},
+          {"cycle":30,"handles":349,"privateBytes":32624640,"managedBytes":10607912,"allocatedBytes":13694368,"gen2":1,"threads":5,"active":1},
+          {"cycle":40,"handles":349,"privateBytes":33521664,"managedBytes":11205672,"allocatedBytes":14295192,"gen2":1,"threads":5,"active":1},
+          {"cycle":50,"handles":349,"privateBytes":32788480,"managedBytes":11804496,"allocatedBytes":14895712,"gen2":1,"threads":5,"active":1},
+          {"cycle":60,"handles":349,"privateBytes":33181696,"managedBytes":12412592,"allocatedBytes":15495856,"gen2":1,"threads":5,"active":1},
+          {"cycle":70,"handles":350,"privateBytes":25845760,"managedBytes":13012904,"allocatedBytes":16096800,"gen2":1,"threads":5,"active":1},
+          {"cycle":80,"handles":350,"privateBytes":26529792,"managedBytes":13616208,"allocatedBytes":16697120,"gen2":1,"threads":5,"active":1},
+          {"cycle":90,"handles":350,"privateBytes":27123712,"managedBytes":14221392,"allocatedBytes":17296904,"gen2":1,"threads":5,"active":1},
+          {"cycle":100,"handles":350,"privateBytes":27713536,"managedBytes":14826384,"allocatedBytes":17896952,"gen2":1,"threads":5,"active":1}
+        ],
+        "activation": {
+          "queue": {"n":100,"avg":0.008,"min":0.003,"med":0.007,"p95":0.016,"max":0.027},
+          "prepare": {"n":100,"avg":31.401,"min":22.982,"med":30.889,"p95":40.48,"max":51.924},
+          "launch": {"n":100,"avg":59.165,"min":43.22,"med":58.123,"p95":67.868,"max":109.167},
+          "handshake": {"n":100,"avg":6.286,"min":5.279,"med":6.132,"p95":7.231,"max":8.217},
+          "firstReply": {"n":100,"avg":2.807,"min":2.244,"med":2.676,"p95":3.673,"max":4.69}
+        }
+      },
+      "rows": [
+        [1,"QuickJS",1,62.6793,1.1424,1.4155,1.3916,1.5834,1814528,6549504,2076672,0,0,0],
+        [1,"Sandbox",1,95.4742,1.0155,1.2571,1.146,12.6367,2080768,6987776,2146304,0,0,0],
+        [1,"QuickJS",6,57.1399,1.37975,1.5571,1.4207,6.5776,9887744,36634624,10674176,0,0,0],
+        [1,"Sandbox",6,169.8148,1.4001,1.8327,2.041,68.2319,10428416,40448000,10821632,0,0,0],
+        [2,"Sandbox",1,85.3252,1.0364,1.2079,1.2026,13.0395,1802240,6868992,2043904,0,0,0],
+        [2,"QuickJS",1,25.9163,1.1206,1.5167,1.3168,1.4536,1818624,6258688,2080768,0,0,0],
+        [2,"Sandbox",6,151.1164,1.31985,1.584,1.454,72.1332,10244096,40501248,10797056,0,0,0],
+        [2,"QuickJS",6,47.3397,1.1695,1.4554,1.6897,5.7335,9814016,36536320,10452992,0,0,0],
+        [3,"Sandbox",1,80.3565,0.9584,1.0911,1.0525,11.6823,2072576,6987776,2138112,0,0,0],
+        [3,"QuickJS",1,17.2874,0.96535,1.0631,1.1,1.3023,1814528,6258688,2076672,0,0,0],
+        [3,"Sandbox",6,154.7279,1.32675,1.5967,1.4813,74.9951,10350592,40366080,10817536,0,0,0],
+        [3,"QuickJS",6,46.3203,1.23615,1.4202,1.6664,6.4016,9891840,36634624,10678272,0,0,0],
+        [4,"QuickJS",1,23.6663,1.0773,1.2755,1.2502,1.6285,1818624,6258688,2080768,0,0,0],
+        [4,"Sandbox",1,96.4008,1.06975,1.3008,1.5067,18.1389,2076672,6987776,2142208,0,0,0],
+        [4,"QuickJS",6,55.2039,1.3775,1.7186,1.443,5.6476,9854976,36552704,10493952,0,0,0],
+        [4,"Sandbox",6,136.961,1.2078,1.3515,1.5213,71.5051,10788864,40738816,10985472,0,0,0]
+      ]
+    },
+    {
+      "label": "allocation-b2",
+      "checks": 96,
+      "audit": {
+        "created": 173,
+        "verified": 169,
+        "rejected": 3,
+        "interrupted": 1,
+        "cleaned": 173
+      },
+      "hash": ["95E7410DF91B30AA39887AF33198D2553ECBA18A46F357B7504259828D6DAE2B","DEB1DFAE93F07B58ACD2C3F22E826210A4121A7CD2BC52710DEA4FCB29C937C4"],
+      "jobMemory": ["12 MiB request under 20/48 MiB, error=0, peak=13119488, live=13119488","12 MiB request under 8/48 MiB, error=1455, peak=512000, live=512000","12 MiB request under 20/22 MiB, error=1455, peak=26247168, live=13123584,516096"],
+      "cpu": [
+        [0,10000,800.009,796.875,8072652],
+        [50,10000,1049.826,187.5,1873471],
+        [50,10000,1082.672,171.875,1984107],
+        [0,10000,799.637,796.875,7921639]
+      ],
+      "controllerLossMs": 491,
+      "disabled": {
+        "calls": 10000,
+        "trials": [3.6199,0.2887,0.288,0.2954,0.2892,0.3785,0.3056,0.3047,0.3055,0.3095,0.2893],
+        "job": false,
+        "children": 0
+      },
+      "churn": {
+        "count": 100,
+        "elapsedMs": 10425,
+        "allocatedBytes": 6707024,
+        "gen2": 0,
+        "samples": [
+          {"cycle":0,"handles":344,"privateBytes":25161728,"managedBytes":8064456,"allocatedBytes":11152664,"gen2":1,"threads":4,"active":1},
+          {"cycle":10,"handles":349,"privateBytes":25628672,"managedBytes":8843552,"allocatedBytes":11928232,"gen2":1,"threads":5,"active":1},
+          {"cycle":20,"handles":349,"privateBytes":26083328,"managedBytes":9965696,"allocatedBytes":13054672,"gen2":1,"threads":5,"active":1},
+          {"cycle":30,"handles":349,"privateBytes":32464896,"managedBytes":10574632,"allocatedBytes":13655272,"gen2":1,"threads":5,"active":1},
+          {"cycle":40,"handles":349,"privateBytes":32468992,"managedBytes":11175288,"allocatedBytes":14256200,"gen2":1,"threads":5,"active":1},
+          {"cycle":50,"handles":349,"privateBytes":32468992,"managedBytes":11780048,"allocatedBytes":14856448,"gen2":1,"threads":5,"active":1},
+          {"cycle":60,"handles":349,"privateBytes":32993280,"managedBytes":12387176,"allocatedBytes":15456552,"gen2":1,"threads":5,"active":1},
+          {"cycle":70,"handles":349,"privateBytes":33583104,"managedBytes":12975200,"allocatedBytes":16058208,"gen2":1,"threads":5,"active":1},
+          {"cycle":80,"handles":349,"privateBytes":27090944,"managedBytes":13589560,"allocatedBytes":16658312,"gen2":1,"threads":5,"active":1},
+          {"cycle":90,"handles":350,"privateBytes":27811840,"managedBytes":14189600,"allocatedBytes":17259016,"gen2":1,"threads":5,"active":1},
+          {"cycle":100,"handles":350,"privateBytes":27648000,"managedBytes":14793672,"allocatedBytes":17859688,"gen2":1,"threads":5,"active":1}
+        ],
+        "activation": {
+          "queue": {"n":100,"avg":0.007,"min":0.003,"med":0.006,"p95":0.013,"max":0.028},
+          "prepare": {"n":100,"avg":24.888,"min":18.156,"med":25.188,"p95":27.76,"max":30.267},
+          "launch": {"n":100,"avg":55.941,"min":44.463,"med":56.15,"p95":61.96,"max":66.996},
+          "handshake": {"n":100,"avg":6.258,"min":5.24,"med":6.092,"p95":7.7,"max":9.243},
+          "firstReply": {"n":100,"avg":2.914,"min":2.092,"med":2.769,"p95":3.756,"max":5.658}
+        }
+      },
+      "rows": [
+        [1,"QuickJS",1,55.2835,0.99685,1.1601,1.2382,1.5234,1826816,6553600,2088960,0,0,0],
+        [1,"Sandbox",1,97.1505,1.0596,1.1937,1.2426,14.3375,1814528,6873088,2056192,0,0,0],
+        [1,"QuickJS",6,53.7562,1.83125,2.2832,1.471,6.1194,9879552,36630528,10665984,0,0,0],
+        [1,"Sandbox",6,169.4555,1.22185,1.7631,1.5799,70.2277,10387456,40574976,10936320,0,0,0],
+        [2,"Sandbox",1,93.2872,1.0091,1.2454,1.2295,13.0799,2072576,6987776,2138112,0,0,0],
+        [2,"QuickJS",1,30.1318,1.01465,1.1414,1.1993,1.3032,1818624,6258688,2080768,0,0,0],
+        [2,"Sandbox",6,132.0025,1.10345,1.4548,1.3418,69.8578,10575872,40570880,10977280,0,0,0],
+        [2,"QuickJS",6,46.6027,1.0994,1.4274,1.2093,5.7574,9928704,36655104,10715136,0,0,0],
+        [3,"Sandbox",1,87.1349,0.9519,1.1137,1.2357,12.8167,1810432,6873088,2052096,0,0,0],
+        [3,"QuickJS",1,24.1981,1.0189,1.1962,1.1081,1.5178,1818624,6254592,2080768,0,0,0],
+        [3,"Sandbox",6,147.8389,1.2193,1.6695,1.3775,65.0319,10448896,40431616,10903552,0,0,0],
+        [3,"QuickJS",6,50.6525,1.0371,1.1567,1.3715,6.08,9900032,36642816,10686464,0,0,0],
+        [4,"QuickJS",1,29.425,0.99815,1.1971,1.1188,1.548,1818624,6258688,2080768,0,0,0],
+        [4,"Sandbox",1,525.4501,1.00575,1.0987,1.2202,12.5907,1843200,6893568,2084864,0,0,0],
+        [4,"QuickJS",6,47.0631,1.053,1.2761,1.3456,5.6498,9887744,36638720,10674176,0,0,0],
+        [4,"Sandbox",6,127.8947,1.0695,1.3579,1.4627,65.0245,10649600,40628224,10985472,0,0,0]
+      ]
+    },
+    {
+      "label": "allocation-a2",
+      "checks": 96,
+      "audit": {
+        "created": 173,
+        "verified": 169,
+        "rejected": 3,
+        "interrupted": 1,
+        "cleaned": 173
+      },
+      "hash": ["95E7410DF91B30AA39887AF33198D2553ECBA18A46F357B7504259828D6DAE2B","DEB1DFAE93F07B58ACD2C3F22E826210A4121A7CD2BC52710DEA4FCB29C937C4"],
+      "jobMemory": ["12 MiB request under 20/48 MiB, error=0, peak=13111296, live=13111296","12 MiB request under 8/48 MiB, error=1455, peak=503808, live=503808","12 MiB request under 20/22 MiB, error=1455, peak=26226688, live=13107200,512000"],
+      "cpu": [
+        [0,10000,799.914,750,8179611],
+        [50,10000,799.803,203.125,2035549],
+        [50,10000,1059.475,187.5,1949252],
+        [0,10000,799.719,796.875,8313201]
+      ],
+      "controllerLossMs": 460,
+      "disabled": {
+        "calls": 10000,
+        "trials": [4.29,0.3056,0.307,0.3015,0.3058,0.3045,0.3062,0.3131,0.2915,0.2984,0.2948],
+        "job": false,
+        "children": 0
+      },
+      "churn": {
+        "count": 100,
+        "elapsedMs": 10597,
+        "allocatedBytes": 296981728,
+        "gen2": 54,
+        "samples": [
+          {"cycle":0,"handles":343,"privateBytes":31019008,"managedBytes":3725848,"allocatedBytes":127022952,"gen2":22,"threads":4,"active":1},
+          {"cycle":10,"handles":343,"privateBytes":25182208,"managedBytes":6919776,"allocatedBytes":156636272,"gen2":27,"threads":4,"active":1},
+          {"cycle":20,"handles":343,"privateBytes":24952832,"managedBytes":4348632,"allocatedBytes":185704920,"gen2":33,"threads":4,"active":1},
+          {"cycle":30,"handles":343,"privateBytes":28233728,"managedBytes":7427720,"allocatedBytes":215331520,"gen2":38,"threads":4,"active":1},
+          {"cycle":40,"handles":343,"privateBytes":29483008,"managedBytes":7951816,"allocatedBytes":243883920,"gen2":43,"threads":4,"active":1},
+          {"cycle":50,"handles":343,"privateBytes":29519872,"managedBytes":7412600,"allocatedBytes":272905960,"gen2":48,"threads":4,"active":1},
+          {"cycle":60,"handles":343,"privateBytes":23805952,"managedBytes":4835904,"allocatedBytes":303576936,"gen2":54,"threads":4,"active":1},
+          {"cycle":70,"handles":343,"privateBytes":23142400,"managedBytes":8117280,"allocatedBytes":332625496,"gen2":59,"threads":4,"active":1},
+          {"cycle":80,"handles":343,"privateBytes":23273472,"managedBytes":7948416,"allocatedBytes":363235256,"gen2":65,"threads":4,"active":1},
+          {"cycle":90,"handles":343,"privateBytes":25763840,"managedBytes":5599000,"allocatedBytes":393900528,"gen2":71,"threads":4,"active":1},
+          {"cycle":100,"handles":343,"privateBytes":20971520,"managedBytes":7961200,"allocatedBytes":424004680,"gen2":76,"threads":4,"active":1}
+        ],
+        "activation": {
+          "queue": {"n":100,"avg":0.006,"min":0.002,"med":0.005,"p95":0.012,"max":0.02},
+          "prepare": {"n":100,"avg":24.884,"min":19.408,"med":24.574,"p95":30.379,"max":38.074},
+          "launch": {"n":100,"avg":57.452,"min":39.759,"med":57.245,"p95":63.342,"max":77.278},
+          "handshake": {"n":100,"avg":6.314,"min":5.024,"med":6.186,"p95":7.162,"max":12.841},
+          "firstReply": {"n":100,"avg":2.89,"min":2.251,"med":2.797,"p95":4.022,"max":4.71}
+        }
+      },
+      "rows": [
+        [1,"QuickJS",1,60.7244,1.07025,1.3709,1.3059,1.4381,1773568,6496256,2076672,0,0,0],
+        [1,"Sandbox",1,81.9505,1.09155,1.2208,1.4649,15.5592,2023424,6864896,2080768,0,0,0],
+        [1,"QuickJS",6,69.4355,1.2172,1.5442,1.4765,5.389,10104832,36716544,10690560,0,0,0],
+        [1,"Sandbox",6,139.5273,1.09625,1.5293,1.3084,65.2012,10739712,40628224,10928128,0,0,0],
+        [2,"Sandbox",1,82.5246,0.9834,1.06,1.2884,12.1068,2080768,6987776,2146304,0,0,0],
+        [2,"QuickJS",1,21.1124,0.97875,1.1071,1.3436,2.942,1810432,6254592,2072576,0,0,0],
+        [2,"Sandbox",6,166.4983,1.2079,2.6438,1.5111,58.5391,10575872,40648704,10948608,0,0,0],
+        [2,"QuickJS",6,46.9453,1.08145,1.2351,1.2942,6.1518,10125312,36732928,10711040,0,0,0],
+        [3,"Sandbox",1,70.057,0.99255,1.0967,1.1604,12.2303,2002944,6856704,2064384,0,0,0],
+        [3,"QuickJS",1,29.3038,1.0862,1.1657,1.137,1.4517,1986560,6557696,2048000,0,0,0],
+        [3,"Sandbox",6,255.8477,1.1964,1.4689,1.2943,63.7857,10571776,40464384,10960896,0,0,0],
+        [3,"QuickJS",6,41.9582,1.0882,1.393,1.243,6.4063,9793536,36544512,10432512,0,0,0],
+        [4,"QuickJS",1,28.2891,1.04525,1.355,1.2908,1.4138,2048000,6332416,2109440,0,0,0],
+        [4,"Sandbox",1,103.874,1.11655,1.2925,1.9242,15.973,1904640,6836224,2052096,0,0,0],
+        [4,"QuickJS",6,52.6745,1.137,1.382,1.4111,9.7638,9887744,36638720,10674176,0,0,0],
+        [4,"Sandbox",6,169.5714,1.24275,1.691,1.3419,123.3598,10485760,40517632,10854400,0,0,0]
+      ]
+    },
+    {
+      "label": "public-accept",
+      "checks": 96,
+      "audit": {
+        "created": 173,
+        "verified": 169,
+        "rejected": 3,
+        "interrupted": 1,
+        "cleaned": 173
+      },
+      "hash": ["95E7410DF91B30AA39887AF33198D2553ECBA18A46F357B7504259828D6DAE2B","DEB1DFAE93F07B58ACD2C3F22E826210A4121A7CD2BC52710DEA4FCB29C937C4"],
+      "jobMemory": ["12 MiB request under 20/48 MiB, error=0, peak=13119488, live=13119488","12 MiB request under 8/48 MiB, error=1455, peak=512000, live=512000","12 MiB request under 20/22 MiB, error=1455, peak=26226688, live=13115392,499712"],
+      "cpu": [
+        [0,10000,800.034,796.875,8464098],
+        [50,10000,869.18,187.5,2003261],
+        [50,10000,1055.459,187.5,2058258],
+        [0,10000,800.077,796.875,8615845]
+      ],
+      "controllerLossMs": 453,
+      "disabled": {
+        "calls": 10000,
+        "trials": [3.6855,0.346,0.3061,0.3055,0.3064,0.3002,0.3059,0.3052,0.2997,0.3082,0.3061],
+        "job": false,
+        "children": 0
+      },
+      "churn": {
+        "count": 100,
+        "elapsedMs": 10564,
+        "allocatedBytes": 6794728,
+        "gen2": 0,
+        "samples": [
+          {"cycle":0,"handles":344,"privateBytes":24231936,"managedBytes":7441424,"allocatedBytes":10544856,"gen2":1,"threads":4,"active":1},
+          {"cycle":10,"handles":344,"privateBytes":25595904,"managedBytes":8745608,"allocatedBytes":11843608,"gen2":1,"threads":4,"active":1},
+          {"cycle":20,"handles":344,"privateBytes":25595904,"managedBytes":9350200,"allocatedBytes":12445072,"gen2":1,"threads":4,"active":1},
+          {"cycle":30,"handles":344,"privateBytes":31879168,"managedBytes":9954608,"allocatedBytes":13045728,"gen2":1,"threads":4,"active":1},
+          {"cycle":40,"handles":344,"privateBytes":31883264,"managedBytes":10559080,"allocatedBytes":13646848,"gen2":1,"threads":4,"active":1},
+          {"cycle":50,"handles":344,"privateBytes":31883264,"managedBytes":11156528,"allocatedBytes":14247216,"gen2":1,"threads":4,"active":1},
+          {"cycle":60,"handles":344,"privateBytes":33165312,"managedBytes":11765688,"allocatedBytes":14847728,"gen2":1,"threads":4,"active":1},
+          {"cycle":70,"handles":344,"privateBytes":33030144,"managedBytes":12365528,"allocatedBytes":15449272,"gen2":1,"threads":4,"active":1},
+          {"cycle":80,"handles":347,"privateBytes":33656832,"managedBytes":12977968,"allocatedBytes":16050952,"gen2":1,"threads":5,"active":1},
+          {"cycle":90,"handles":349,"privateBytes":26783744,"managedBytes":13660704,"allocatedBytes":16739232,"gen2":1,"threads":5,"active":1},
+          {"cycle":100,"handles":349,"privateBytes":28356608,"managedBytes":14263392,"allocatedBytes":17339584,"gen2":1,"threads":5,"active":1}
+        ],
+        "activation": {
+          "queue": {"n":100,"avg":0.007,"min":0.002,"med":0.005,"p95":0.012,"max":0.033},
+          "prepare": {"n":100,"avg":27.717,"min":18.198,"med":24.068,"p95":30.839,"max":365.685},
+          "launch": {"n":100,"avg":55.264,"min":36.86,"med":54.774,"p95":63.841,"max":122.489},
+          "handshake": {"n":100,"avg":6.111,"min":5.143,"med":5.957,"p95":7.354,"max":11.272},
+          "firstReply": {"n":100,"avg":2.92,"min":2.205,"med":2.738,"p95":4.256,"max":7.752}
+        }
+      },
+      "rows": [
+        [1,"QuickJS",1,58.5,1.0714,1.1754,1.2544,1.8694,1814528,6549504,2076672,0,0,0],
+        [1,"Sandbox",1,86.8998,1.0586,1.2151,1.1702,11.9172,1843200,6889472,2084864,0,0,0],
+        [1,"QuickJS",6,65.8719,1.1661,1.5732,1.3148,5.5287,10088448,36708352,10674176,0,0,0],
+        [1,"Sandbox",6,152.7855,1.10595,1.3271,1.4952,66.3696,10584064,40656896,10956800,0,0,0],
+        [2,"Sandbox",1,87.1214,0.99775,1.135,1.1258,11.8823,1892352,6942720,2170880,0,0,0],
+        [2,"QuickJS",1,24.3343,1.0284,1.2013,1.3576,1.3638,1810432,6258688,2072576,0,0,0],
+        [2,"Sandbox",6,133.1493,1.08205,1.3661,1.2614,67.5515,10592256,40521728,10899456,0,0,0],
+        [2,"QuickJS",6,47.411,1.118,1.2392,1.2063,5.696,10113024,36720640,10727424,0,0,0],
+        [3,"Sandbox",1,73.4356,1.01765,1.0954,1.1025,11.6907,2084864,6987776,2150400,0,0,0],
+        [3,"QuickJS",1,16.0784,0.9721,1.1033,1.2279,1.381,1822720,6262784,2084864,0,0,0],
+        [3,"Sandbox",6,134.9402,1.17125,1.4058,1.3765,67.6001,10797056,40738816,10993664,0,0,0],
+        [3,"QuickJS",6,45.6589,1.10205,1.2784,1.2118,5.5277,10137600,36724736,10723328,0,0,0],
+        [4,"QuickJS",1,19.583,0.9503,1.0398,1.1315,1.5045,1830912,6275072,2121728,0,0,0],
+        [4,"Sandbox",1,83.3687,1.01485,1.1,1.2256,12.3741,2084864,6991872,2150400,0,0,0],
+        [4,"QuickJS",6,50.1384,1.10945,1.3557,1.2219,5.61,9883648,36642816,10670080,0,0,0],
+        [4,"Sandbox",6,132.5299,1.0521,1.1647,1.3619,74.3158,10805248,40751104,11001856,0,0,0]
+      ]
+    }
+  ],
+  "observations": [
+    {
+      "run": "allocation-b2",
+      "round": 4,
+      "views": 1,
+      "kind": "Sandbox",
+      "activation": {
+        "queue": 0.011,
+        "prepare": 25.74,
+        "launch": 489.162,
+        "handshake": 5.888,
+        "firstReply": 4.59
+      }
+    },
+    {
+      "run": "public-accept",
+      "cycle": 66,
+      "activation": {
+        "queue": 0.004,
+        "prepare": 365.685,
+        "launch": 55.107,
+        "handshake": 5.681,
+        "firstReply": 7.752
+      }
+    }
+  ],
+  "copyStudy": {
+    "inputBytes": 1284096,
+    "inputSHA256": "166F45D11D81CBC3CB2F4F9FC01905FF0EDC2E76C846D91F0316F6B6C8BC092E",
+    "method": "Separate copy and exact readback experiment with owner-only ACL. One discarded warmup block per variant. 16 iterations per block. A whole array, B 8 KiB chunks, C 32 KiB chunks. allocated = managed bytes. collections = Gen 2 count.",
+    "blocks": [
+      {
+        "block": 0,
+        "kind": "A",
+        "allocated": 41123264,
+        "collections": 8,
+        "timings": [1.8788,1.5564,1.2112,2.2833,1.499,1.7584,1.0284,1.8005,1.456,1.574,1.348,2.1709,2.4572,2.963,2.0334,2.2849]
+      },
+      {
+        "block": 0,
+        "kind": "B",
+        "allocated": 95384,
+        "collections": 0,
+        "timings": [2.2916,1.7187,1.4827,1.7263,1.4866,1.4037,1.3727,1.6821,1.9808,2.6404,3.4283,2.57,1.9124,1.8438,2.1613,1.7756]
+      },
+      {
+        "block": 0,
+        "kind": "C",
+        "allocated": 29824,
+        "collections": 0,
+        "timings": [1.4421,1.8769,1.4092,1.2765,1.1544,1.4423,1.2715,1.2055,1.2413,1.2189,1.1039,1.1395,1.0998,1.1293,1.29,1.2537]
+      },
+      {
+        "block": 1,
+        "kind": "C",
+        "allocated": 29824,
+        "collections": 0,
+        "timings": [1.2152,2.0959,1.6931,2.1375,2.219,2.0393,1.922,1.3218,1.3227,1.2271,1.4759,1.4403,1.1355,1.1165,1.209,1.0621]
+      },
+      {
+        "block": 1,
+        "kind": "B",
+        "allocated": 29824,
+        "collections": 0,
+        "timings": [1.4453,1.4102,1.4659,1.4207,1.3627,1.6193,1.5049,1.4889,1.5319,1.5789,1.5234,1.4078,1.4375,1.5613,1.9594,2.4398]
+      },
+      {
+        "block": 1,
+        "kind": "A",
+        "allocated": 41125976,
+        "collections": 8,
+        "timings": [2.6107,3.1033,2.1073,1.7202,1.9594,2.0471,1.2327,1.163,1.7502,1.5149,1.1413,1.105,1.1042,1.4774,1.0978,1.2269]
+      },
+      {
+        "block": 2,
+        "kind": "B",
+        "allocated": 95384,
+        "collections": 0,
+        "timings": [1.5636,1.4372,1.6038,1.4881,1.6321,1.4015,1.4384,2.3008,3.2823,2.8968,3.3151,1.7053,1.8823,1.9091,1.4572,1.3441]
+      },
+      {
+        "block": 2,
+        "kind": "C",
+        "allocated": 29824,
+        "collections": 0,
+        "timings": [1.2396,1.4938,1.1438,1.0565,1.0503,1.0724,1.0585,1.1082,1.0711,1.1847,1.0285,1.0713,1.2189,1.5384,1.407,1.091]
+      },
+      {
+        "block": 2,
+        "kind": "A",
+        "allocated": 41125952,
+        "collections": 8,
+        "timings": [1.097,1.4848,1.3202,2.2151,2.1574,3.8194,2.2526,1.8684,1.3399,2.2689,1.5419,1.7654,1.1543,1.9099,1.609,1.254]
+      },
+      {
+        "block": 3,
+        "kind": "A",
+        "allocated": 41133904,
+        "collections": 8,
+        "timings": [1.1334,1.4179,1.0326,1.2176,1.143,1.5205,1.1693,1.5517,1.0302,1.5541,1.1514,1.0933,1.096,2.1184,2.2898,3.9491]
+      },
+      {
+        "block": 3,
+        "kind": "C",
+        "allocated": 95384,
+        "collections": 0,
+        "timings": [3.1101,1.7509,1.3949,1.2056,1.5363,1.4031,1.1072,1.6746,1.7237,1.1484,1.11,1.5705,1.1899,1.0555,1.2342,1.4274]
+      },
+      {
+        "block": 3,
+        "kind": "B",
+        "allocated": 29824,
+        "collections": 0,
+        "timings": [1.4908,1.3975,1.7131,1.461,1.4875,1.4205,1.462,2.0987,2.3532,2.6709,2.6892,1.7004,1.4497,1.6267,1.8812,2.1778]
+      },
+      {
+        "block": 4,
+        "kind": "C",
+        "allocated": 29856,
+        "collections": 0,
+        "timings": [1.2546,1.2335,1.1594,1.0672,1.2443,1.3099,1.9592,1.1822,1.1508,1.145,1.1455,1.1305,1.1047,1.1882,1.1082,2.5847]
+      },
+      {
+        "block": 4,
+        "kind": "A",
+        "allocated": 41125952,
+        "collections": 8,
+        "timings": [1.5298,1.8357,1.5593,2.1634,2.3208,3.6664,2.5162,2.4164,1.3513,3.0278,1.3794,2.0247,1.4023,1.746,1.0911,1.5868]
+      },
+      {
+        "block": 4,
+        "kind": "B",
+        "allocated": 95384,
+        "collections": 0,
+        "timings": [2.0864,1.9219,1.5867,1.5526,1.938,1.796,1.653,1.5578,2.1708,2.3965,3.0069,2.4754,1.9451,1.8046,1.8184,2.3752]
+      },
+      {
+        "block": 5,
+        "kind": "B",
+        "allocated": 29824,
+        "collections": 0,
+        "timings": [2.4343,1.5309,2.0609,1.5201,1.4768,1.5124,1.6157,1.5398,1.5001,1.5992,1.8456,1.5555,1.5193,1.4419,1.4499,1.6954]
+      },
+      {
+        "block": 5,
+        "kind": "A",
+        "allocated": 41125952,
+        "collections": 8,
+        "timings": [2.508,3.5625,3.1243,3.1739,1.9218,2.7151,2.5267,4.1517,2.5744,1.8861,1.281,2.3808,1.8566,1.5254,1.7856,2.0772]
+      },
+      {
+        "block": 5,
+        "kind": "C",
+        "allocated": 95384,
+        "collections": 0,
+        "timings": [1.3877,1.901,2.2844,3.05,2.976,2.0225,2.1286,1.3538,1.3741,1.7081,1.505,1.3176,1.5872,1.4048,1.3079,1.2446]
+      }
+    ]
+  },
+  "timingStudy": {
+    "method": "Separate timing build. 3600 ms delay before every activation. One view with 256 rows. registration and image are part of prepare. createProcess is a QPC interval within launch. No extra request after the first reply.",
+    "firstReplySHA256": "FD418060F046179AA33A3D6BF73D4558229C694F48159A6CBD86C7A5079B8AA0",
+    "columns": ["pair","runtime","queue","prepare","registration","image","launch","createProcess","handshake","firstReply"],
+    "rows": [
+      [0,"QuickJS",2.519,9.45,0,0,475.384,466.566,3.144,8.412],
+      [0,"Sandbox",0.016,46.52,22.196,2.39,68.658,68.044,6.052,5.049],
+      [1,"Sandbox",0.022,43.13,30.776,3.688,74.796,74.528,8.368,5.21],
+      [1,"QuickJS",0.014,0.124,0,0,20.184,20.148,2.258,4.222],
+      [2,"Sandbox",0.019,27.297,12.935,3.526,534.81,534.75,5.525,3.9],
+      [2,"QuickJS",0.013,0.104,0,0,17.228,17.195,2.247,3.947],
+      [3,"QuickJS",0.024,0.137,0,0,17.559,17.521,2.382,3.746],
+      [3,"Sandbox",0.025,26.134,15.124,2.189,37.985,37.932,6.158,3.759],
+      [4,"QuickJS",0.014,0.127,0,0,14.562,14.527,2.67,3.633],
+      [4,"Sandbox",0.012,26.771,14.625,2.106,36.183,36.131,5.772,4.274],
+      [5,"Sandbox",0.012,28.304,18.673,2.534,52.715,52.665,6.122,3.786],
+      [5,"QuickJS",0.022,0.163,0,0,19.984,19.938,2.471,4.164],
+      [6,"Sandbox",0.018,26.864,15.896,1.885,52.285,52.237,5.302,3.703],
+      [6,"QuickJS",0.013,0.104,0,0,20.832,20.799,2.269,3.276],
+      [7,"QuickJS",0.012,0.104,0,0,24.322,24.287,2.663,3.918],
+      [7,"Sandbox",0.016,25.829,15.903,2.189,65.225,65.161,6.058,7.209],
+      [8,"QuickJS",0.023,0.105,0,0,23.174,23.136,2.39,3.53],
+      [8,"Sandbox",0.039,28.775,14.563,2.121,60.03,59.979,5.97,4.15],
+      [9,"Sandbox",0.012,24.23,14.568,2.223,49.979,49.928,5.418,3.537],
+      [9,"QuickJS",0.012,0.135,0,0,10.698,10.652,2.326,3.466],
+      [10,"Sandbox",0.014,23.419,14.534,2.233,49.739,49.68,5.605,3.816],
+      [10,"QuickJS",0.017,0.13,0,0,18.298,18.255,2.548,3.283],
+      [11,"QuickJS",0.014,0.114,0,0,20.939,20.899,2.199,3.749],
+      [11,"Sandbox",0.012,25.528,14.759,2.316,40.494,40.445,6.449,3.646],
+      [12,"QuickJS",0.016,0.135,0,0,22.386,22.355,2.564,3.546],
+      [12,"Sandbox",0.01,26.812,15.681,2.129,65.451,65.339,5.403,3.404],
+      [13,"Sandbox",0.01,20.291,13.771,1.939,44.128,44.082,5.261,4.193],
+      [13,"QuickJS",0.015,0.124,0,0,24.133,24.088,2.226,3.535],
+      [14,"Sandbox",0.014,25.739,14.255,1.856,36.044,35.956,5.867,3.573],
+      [14,"QuickJS",0.011,0.105,0,0,10.764,10.732,2.383,3.382],
+      [15,"QuickJS",0.016,0.155,0,0,15.784,15.748,2.579,3.756],
+      [15,"Sandbox",0.015,23.25,14.454,2.06,639.961,639.916,5.377,3.866],
+      [16,"QuickJS",0.014,0.094,0,0,22.874,22.847,2.481,3.646],
+      [16,"Sandbox",0.008,28.347,17.077,2.169,52.007,51.955,6.146,3.926],
+      [17,"Sandbox",0.009,23.216,14.953,2.05,65.079,65.008,5.694,3.727],
+      [17,"QuickJS",0.008,0.095,0,0,18.346,18.318,2.427,3.696],
+      [18,"Sandbox",0.007,22.73,14.541,2.07,52.186,52.134,5.944,3.676],
+      [18,"QuickJS",0.011,0.203,0,0,13.211,13.175,2.266,3.162],
+      [19,"QuickJS",0.008,0.118,0,0,12.71,12.672,2.469,3.253],
+      [19,"Sandbox",0.01,24.605,14.927,2.038,39.52,39.469,5.272,3.185],
+      [20,"QuickJS",0.008,0.093,0,0,19.304,19.275,2.111,3.194],
+      [20,"Sandbox",0.009,22.081,13.1,1.814,55.939,55.895,5.504,6.934],
+      [21,"Sandbox",0.008,22.911,14.273,1.939,49.115,49.067,4.93,3.769],
+      [21,"QuickJS",0.009,0.113,0,0,17.573,17.541,2.177,3.662],
+      [22,"Sandbox",0.011,26.697,15.095,1.868,48.156,48.111,5.939,3.849],
+      [22,"QuickJS",0.008,0.081,0,0,11.106,11.077,2.016,3.45],
+      [23,"QuickJS",0.007,0.072,0,0,10.372,10.346,2.299,3.363],
+      [23,"Sandbox",0.011,24.344,15.102,1.924,49.573,49.529,5.459,3.985]
+    ]
+  },
+  "packagesSHA256": {
+    "collaboration-2.0.0": "1DD80ACC800EF4473832640350043B24EE17C1E4FC3A50EAD5E5FA294E54F700",
+    "collaboration-2.0.1": "893E8286058B748D3D722A6C9072816F517CD5813FD653FB8D24EF9B049E28FC",
+    "shortcuts-1.0.0": "EE28FACDBC2AB3B4C5B66034DCE3DA042D4AC6F80F010F5E95CC5A446F54D00A"
+  }
+}
