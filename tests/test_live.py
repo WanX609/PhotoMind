@@ -298,6 +298,35 @@ def test_watch_only_waits_for_an_armed_visible_tab(tmp_path, monkeypatch):
         live.watch(timeout=float("nan"))
 
 
+def test_watch_allows_slow_portable_start_without_relaunch(tmp_path, monkeypatch):
+    import subprocess
+
+    exe = tmp_path / "PhotoMind.exe"
+    exe.touch()
+    monkeypatch.setattr(live, "_ENABLED", True)
+    monkeypatch.delenv("IMPASTO_LIVE_FILE", raising=False)
+    clock = SimpleNamespace(now=0.0)
+    clock.monotonic = lambda: clock.now
+    clock.sleep = lambda delay: setattr(clock, "now", clock.now + delay)
+    monkeypatch.setattr(live, "time", clock)
+    monkeypatch.setattr(live, "_marker", lambda *, ready: ready and clock.now >= 12)
+    launches = []
+
+    def launch(command, *, cwd):
+        launches.append(command)
+        return SimpleNamespace(poll=lambda: 0)  # Portable stub already exited.
+
+    monkeypatch.setattr(subprocess, "Popen", launch)
+    assert not live.watch()
+    assert clock.now == 8
+    clock.now = 0
+    assert live.watch(exe)
+    assert launches == [[exe, "--watch"]]
+    clock.now = 0
+    assert not live.watch(exe, timeout=1)
+    assert clock.now == 1
+
+
 def test_watch_arms_the_requested_desktop_before_the_first_stroke(tmp_path, monkeypatch):
     import subprocess
 

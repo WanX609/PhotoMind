@@ -104,7 +104,7 @@ def start_project(create, app):
         return {
             **result,
             "watch": "unavailable",
-            "message": "工程已保存。请允许桌面启动并用 PhotoMind.exe --watch 打开观看页，无需重新建稿。",
+            "message": "工程已保存。请先检查 PhotoMind 启动状态。若窗口仍在加载，请等待，无需重复启动或建稿。",
         }
     if not registered:
         registered = _register_target(_marker(ready=True), path)
@@ -146,7 +146,7 @@ def _register_target(marker, path):
     return accepted.is_set()
 
 
-def watch(app=None, *, timeout=8.0):
+def watch(app=None, *, timeout=None):
     """Optionally open PhotoMind and wait once for its live tab, before painting.
 
     Pass the trusted desktop executable explicitly to launch or focus it. Without
@@ -155,6 +155,8 @@ def watch(app=None, *, timeout=8.0):
     """
     import math
 
+    if timeout is None:
+        timeout = 20.0 if app is not None else 8.0
     if not math.isfinite(timeout) or timeout < 0:
         raise ValueError("expected a non-negative finite timeout")
     if not _ENABLED or os.environ.get("IMPASTO_LIVE_FILE"):

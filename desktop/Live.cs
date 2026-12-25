@@ -201,11 +201,7 @@ internal sealed partial class LiveFeed : IDisposable
         if (ProjectPath(JsonSerializer.Deserialize<string>(header)) is not string path) return false;
         lock(gate)
         {
-            if (selected==0 || selected==-1 && !armed) return false;
-            long now=Environment.TickCount64;
-            ExpireTargets(now);
-            if (targets.Count>=24 && !targets.ContainsKey(path)) return false;
-            targets[path]=now+600000;
+            if (selected==0 || selected==-1 && !armed || !RememberTarget(path)) return false;
             armUntil=0;
             if (selected!=-1) Ready(false);
             return true;
@@ -288,17 +284,27 @@ internal sealed partial class LiveFeed : IDisposable
         return row;
     }
 
+    private bool RememberTarget(string path)
+    {
+        long now=Environment.TickCount64;
+        ExpireTargets(now);
+        if (targets.Count>=24 && !targets.ContainsKey(path)) return false;
+        targets[path]=now+600000;
+        return true;
+    }
+
     // A second instance may activate us while the WebView is busy. Start
     // listening now, not when the tab eventually handles its notification.
-    public bool AwaitNext()
+    public bool AwaitNext(string project)
     {
         lock(gate)
         {
+            bool targeted=ProjectPath(project) is string path && RememberTarget(path);
             if (selected>0 || selected==Paired)
             {
                 // A second --watch must not detach the active writer or steal
                 // the foreground from a stroke, another Agent or a modal.
-                armUntil=Environment.TickCount64+15000;
+                armUntil=targeted?0:Environment.TickCount64+15000;
                 Ready(true);
                 return false;
             }

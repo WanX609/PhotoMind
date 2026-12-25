@@ -870,6 +870,7 @@
   "无法保存更新设置，请检查文件夹权限。": "Can’t save update settings. Check folder permissions.",
   "无法保留自定义的混合颜色带。": "Custom Blend If ranges are not reproduced",
   "无法加载插件管理页面。请重新打开设置。": "Can’t load the plugin manager. Reopen Settings.",
+  "WebView2 资源仍在使用中 (0x800700AA)。请等待其他 PhotoMind 窗口启动或退出后再试。": "WebView2 resources are still in use (0x800700AA). Wait for other PhotoMind windows to finish starting or closing, then try again.",
   "无法启动 PhotoMind。请检查 Microsoft Edge WebView2 运行时。": "Can’t start PhotoMind. Check the Microsoft Edge WebView2 Runtime.",
   "无法启动更新程序，请稍后重试。": "Can’t start the updater. Try again later.",
   "无法启动本地绘画引擎。": "Can’t start the local painting engine.",

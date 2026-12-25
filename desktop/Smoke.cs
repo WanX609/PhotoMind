@@ -191,7 +191,7 @@ internal sealed partial class MainForm
         {
             if (phase=="live-disabled" && (live!=null || Directory.EnumerateFiles(LiveFolder,"PhotoMind-Live-*").Any()))
                 return Wire.Failure("Discovery marker still present after opt-out");
-            if (phase is "live-cold" or "live-guest") ActivateLaunch("--watch");
+            if (phase is "live-cold" or "live-guest") ActivateLaunch("",true);
             string target=Path.Combine(profile,$"{phase}-{Environment.ProcessId}.json");
             File.WriteAllText(target+".tmp",Wire.Json(new {phase,workspace,pid=Environment.ProcessId}));
             File.Move(target+".tmp",target,true);

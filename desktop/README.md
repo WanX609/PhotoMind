@@ -107,7 +107,7 @@ Agent 可以通过已有的 `apply` / `preview_edit` 调用 `{"op":"resize","mod
 
 ## 会话与模型
 
-拖动标签旁的空白处移动窗口，双击切换最大化和还原。右上角关闭窗口时会检查未保存的修改和进行中的任务。再次启动桌面应用会在原窗口开一个会话。带工程路径时打开或定位该文件，`--watch` 进入实时观看。Windows 使用 [WinForms 单实例激活](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.applicationservices.windowsformsapplicationbase.issingleinstance?view=windowsdesktop-9.0)，独立自测窗口不参与转发。
+拖动标签旁的空白处移动窗口，双击切换最大化和还原。右上角关闭窗口时会检查未保存的修改和进行中的任务。再次启动桌面应用会在原窗口开一个会话。带工程路径时打开或定位该文件，`--watch` 进入实时观看。可用 `PhotoMind.exe --watch "工程路径"` 打开工程并等待该工程的实时笔迹。Windows 使用 [WinForms 单实例激活](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.applicationservices.windowsformsapplicationbase.issingleinstance?view=windowsdesktop-9.0)，独立自测窗口不参与转发。
 
 在画布指令栏直接查看 Agent 和模型。模型随客户端分别记住，选「默认模型」可交还给客户端。[Codex](https://developers.openai.com/codex/app-server/) 与 [Antigravity](https://antigravity.google/docs/cli/reference/?app=antigravity) 可点「获取模型」更新列表，查询不发送工程。Claude Code 可选 [模型别名](https://code.claude.com/docs/en/model-config) 或手填 ID。Codex 在画布内启动或恢复会话时会传入模型，本机外部命令行启动通过 `--model` 指定。通过 Cursor、DeepSeek Harness 等手动交接时，请在对应客户端选择模型。画布只显示 Agent 名称，设置中也会说明在哪里选择。已开始的创作沿用当轮模型。
 
@@ -142,7 +142,7 @@ Agent 在本机完成一次可识别的改稿后，历史面板可以直接比�
 - 等保存版与画面一致后点「接手编辑」，用画笔或移动工具修改，再保存并交给 Agent。等待中的旧客户端或配对文件夹没有停止协议，可以独立改副本。意外断开时优先恢复上次保存的工程。
 - 直接在其他工具改写文件仍可能产生冲突。保存前核对磁盘状态，有冲突时另存副本，避免覆盖双方的改动。
 
-如果希望现场观看从第一笔开始，在绘画脚本开头用 `from impasto import live` 和 `live.watch(r"D:\PhotoMind\PhotoMind.exe")`，路径换成本机程序的实际位置。已经启动 `--watch` 则用 `live.watch()`。它只在开始前等一次，观看页就绪时返回 `True`，默认 8 秒超时返回 `False`，不限制后续绘画速度。连续提交仍可能合并显示。
+如果希望现场观看从第一笔开始，在绘画脚本开头用 `from impasto import live` 和 `live.watch(r"D:\PhotoMind\PhotoMind.exe")`，路径换成本机程序的实际位置。已经启动 `--watch` 则用 `live.watch()`。它只在开始前等一次，观看页就绪时返回 `True`，指定程序时默认最多等待 20 秒，省略时最多等待 8 秒，超时返回 `False`，不限制后续绘画速度。连续提交仍可能合并显示。
 
 连续改稿时，观看标签跟随同一原生工程的同一路径。多个绘画进程交接时，成功保存的先后决定版本顺序，撤销后保存同样有效。另存副本不会把原窗口切走。旧工程下次保存时自动开始记录保存序号。若发布进程意外退出且最后一帧没有传完，界面会提示打开保存版。
 

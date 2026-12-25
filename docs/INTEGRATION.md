@@ -98,7 +98,7 @@ MCP 的 `create`、`preview`、`apply` 都可以用 `actions={"from_layers":"edi
 
 使用 Windows 桌面版时，本机用户可以从[实时绘画](../desktop/README.md#实时绘画)观看外部 Python、CLI 和 MCP 的绘制过程。Agent 仍按通常方式调用引擎，无需发送截图、增加保存次数或刻意放慢落笔。独立沙箱可通过用户选定的工作文件夹，把当次连接说明中的 `IMPASTO_LIVE_FILE` 值传给绘画进程。不要把一次性的路径留在全局配置里。
 
-需要让人从开头观看时，绘画脚本先执行 `from impasto import live`，再调用 `live.watch(桌面程序路径)`，传入本机可信的 `PhotoMind.exe` 路径。窗口已进入「等待下一幅画」时可省略路径。返回 `True` 后开始落笔，默认最多等 8 秒。不要在每一笔或每轮接力时重复启动。普通后台绘画无需这一步。
+需要让人从开头观看时，绘画脚本先执行 `from impasto import live`，再调用 `live.watch(桌面程序路径)`，传入本机可信的 `PhotoMind.exe` 路径。窗口已进入「等待下一幅画」时可省略路径。返回 `True` 后开始落笔，传入程序路径默认最多等 20 秒，省略路径默认最多等 8 秒。不要在每一笔或每轮接力时重复启动。普通后台绘画无需这一步。
 
 MCP 的 `create`、`apply` 和 `navigate` 可以直接传 `box=[左,上,右,下]`。收到一张 PNG 和可继续使用的 revision、frame，已命名结果保留在 refs。最长边默认至多 768 像素。box 只裁观察窗口，限制实际修改范围要另传 within。与 feedback 二选一，暂存和采用仍按下节的调用方式。未传 box 时沿用原回执。重复批次无需再次绘图。
 

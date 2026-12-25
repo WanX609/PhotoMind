@@ -19,7 +19,6 @@ internal static class Program
         var clock = Stopwatch.StartNew();
         ApplicationConfiguration.Initialize();
         bool check = args is ["--self-test"] or ["--self-test","--watch"];
-        bool watch = args is ["--watch"] or ["--self-test","--watch"];
         string settings = check
             ? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".artifacts", "desktop-check"))
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PhotoMind");
@@ -27,18 +26,17 @@ internal static class Program
         string workspace = check
             ? Path.Combine(settings, "runs", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"))
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PhotoMind");
-        string? initial = !check && !watch && args.Length == 1 && File.Exists(args[0]) ? Path.GetFullPath(args[0]) : null;
         if (check)
         {
             if (Guid.TryParseExact(Environment.GetEnvironmentVariable("PHOTOMIND_TEST_SESSION"),"N",out var run))
                 workspace=Path.Combine(settings,"runs","test-"+run.ToString("N"));
-            using var editor = new MainForm(clock, settings, workspace, null, true, watch);
+            using var editor = new MainForm(clock, settings, workspace, null, true, args.Contains("--watch"));
             Application.Run(editor);
             return editor.Status;
         }
         // Normalize paths in the caller's working directory before Windows forwards them.
         var app = new StudioApp(clock, settings, workspace);
-        app.Run(watch ? ["--watch"] : initial == null ? [] : [initial]);
+        app.Run(DesktopStartup.Normalize(args));
         return app.Status;
     }
 }
@@ -58,7 +56,8 @@ internal sealed class StudioApp : WindowsFormsApplicationBase
             false, CommandLineArgs.Contains("--watch"));
         StartupNextInstance += (_, args) =>
         {
-            args.BringToForeground = editor?.ActivateLaunch(args.CommandLine.FirstOrDefault() ?? "")??false;
+            string arg=args.CommandLine.FirstOrDefault(a=>a!="--watch") ?? "";
+            args.BringToForeground = editor?.ActivateLaunch(arg,args.CommandLine.Contains("--watch"))??false;
         };
     }
 
@@ -80,13 +79,18 @@ internal sealed partial class MainForm : Form
     private readonly Dictionary<int,string> paths = [];
     private string? initial;
     private readonly Queue<string> launches = new();
-    internal bool ActivateLaunch(string arg)
+    internal bool ActivateLaunch(string arg, bool watch=false)
     {
         if (IsDisposed || approvedClose) return false;
-        if (arg is not ("" or "--watch") && !Path.IsPathFullyQualified(arg)) return false;
-        if (arg=="--watch" && live?.AwaitNext()==false) return false;
+        if (arg!="" && !Path.IsPathFullyQualified(arg)) return false;
+        if (watch && live?.AwaitNext(arg)==false)
+        {
+            if (arg=="") return false;
+            watch=false;
+        }
         if (WindowState==FormWindowState.Minimized) WindowState=FormWindowState.Normal;
-        launches.Enqueue(arg);
+        if (!watch || arg!="") launches.Enqueue(arg);
+        if (watch) launches.Enqueue("--watch");
         if (ready) Web.PostWebMessageAsJson("""{"activation":true}""");
         return true;
     }
@@ -133,7 +137,8 @@ internal sealed partial class MainForm : Form
         FormClosing += ConfirmClose;
         FormClosed += (_,_) => { appLifetime.Cancel(); appLifetime.Dispose(); painting?.Dispose(); live?.Dispose(); livePixels?.Dispose(); replayPixels?.Dispose(); engine.Dispose(); };
         startupWatch=watch;
-        StartLive(watch);
+        StartLive(watch && initial==null);
+        if (watch && initial!=null && live?.AwaitNext(initial)==true) launches.Enqueue("--watch");
         Shown += async (_,_) => await Init();
         watchRetry.Tick+=(_,_)=>WakeDirectory();
         FormClosed+=(_,_)=>{ StopProjectWatch();watchRetry.Dispose(); };
@@ -162,8 +167,14 @@ internal sealed partial class MainForm : Form
                 return snapshot;
             });
             if (check) webStartMs=clock.ElapsedMilliseconds;
-            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile,"WebView2"));
-            await browser.EnsureCoreWebView2Async(env);
+            var lifetime=appLifetime.Token;
+            await DesktopStartup.InitializeWebView(async () =>
+            {
+                var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(profile,"WebView2"));
+                lifetime.ThrowIfCancellationRequested();
+                await browser.EnsureCoreWebView2Async(env);
+            },lifetime);
+            lifetime.ThrowIfCancellationRequested();
             FitBrowser();
             if (check) webReadyMs=clock.ElapsedMilliseconds;
             Web.SetVirtualHostNameToFolderMapping(Host,root,CoreWebView2HostResourceAccessKind.Deny);
@@ -198,6 +209,11 @@ internal sealed partial class MainForm : Form
             await Web.AddScriptToExecuteOnDocumentCreatedAsync(
                 $"if(window===top && location.href==='{Page}')globalThis.photoMindLocale={snapshot};");
             Web.Navigate(Page);
+        }
+        catch (Exception) when (IsDisposed || Disposing) { }
+        catch (Exception ex) when (ex.HResult==DesktopStartup.Busy)
+        {
+            Fail(UiText.T("WebView2 资源仍在使用中 (0x800700AA)。请等待其他 PhotoMind 窗口启动或退出后再试。"));
         }
         catch (Exception ex) { Fail(UiText.T("无法启动 PhotoMind。请检查 Microsoft Edge WebView2 运行时。")+"\n" + ex.Message); }
     }
