@@ -10,6 +10,9 @@ on:
       - desktop/WindowFrame.cs
       - desktop/window-smoke.js
       - desktop/Program.cs
+      - desktop/Update*.cs
+      - tests/windows/Update*.cs*
+      - tests/windows/OfficialFeedChecks.cs
       - desktop/Plugin*.cs
       - desktop/desktop.js
       - desktop/plugin-manager.js
@@ -80,7 +83,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $name = 'PhotoMind.Studio-win-Setup.exe'
           $setup = Join-Path $PWD ".artifacts/$name"
-          Invoke-WebRequest "https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/$name" -OutFile $setup
+          Invoke-WebRequest "https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/$name" -OutFile $setup
           # check_upgrade verifies the pinned SHA-256 before executing the installer.
           ./.github/scripts/windows-desktop-test.ps1 -Scenario Upgrade
       - name: Verify the portable update source and rendered window transitions
@@ -92,6 +95,7 @@ jobs:
           if ((Get-Content "$app/UpdateSource.txt" -Raw).Trim() -ne 'https://github.com/WanX609/PhotoMind/') {
             throw 'Unexpected Windows update source'
           }
+          dotnet run --project tests/windows/UpdateChecks.csproj "-p:PhotoMindApp=$app"
           $env:PHOTOMIND_TEST_APP = $app
           ./.venv/Scripts/python.exe desktop/check_runtime.py --resize --transitions 24
       - uses: actions/upload-artifact@v4

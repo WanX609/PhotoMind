@@ -6,11 +6,11 @@ on:
         description: Windows isolation run ID
         required: true
       mac:
-        description: macOS distribution run ID
-        required: true
+        description: macOS distribution run ID (omit both optional IDs for Windows only)
+        required: false
       headless:
-        description: Portable Headless run ID
-        required: true
+        description: Portable Headless run ID (omit both optional IDs for Windows only)
+        required: false
 permissions:
   actions: read
   contents: write
@@ -34,7 +34,9 @@ jobs:
         run: |
           set -euo pipefail
           sha=
-          for pair in "$WIN:windows-isolation" "$MAC:macos" "$CLI:headless"; do
+          runs=("$WIN:windows-isolation")
+          if [[ -n "$MAC$CLI" ]]; then runs+=("$MAC:macos" "$CLI:headless"); fi
+          for pair in "${runs[@]}"; do
             id=${pair%:*}
             [[ "$id" =~ ^[0-9]+$ ]]
             meta=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")
@@ -72,20 +74,26 @@ jobs:
           set -euo pipefail
           cd "$(mktemp -d "$RUNNER_TEMP/photomind-release.XXXXXXXX")"
           gh run download "$WIN" -n PhotoMind-windows-x64 -D assets
-          gh run download "$MAC" -p 'PhotoMind-*' -D mac
-          gh run download "$CLI" -p 'portable-*' -D headless
-          cp mac/*/PhotoMind-macOS-*.zip mac/*/wheels/*.whl headless/*/photomind-* assets/
+          if [[ -n "$MAC" ]]; then
+            gh run download "$MAC" -p 'PhotoMind-*' -D mac
+            gh run download "$CLI" -p 'portable-*' -D headless
+            cp mac/*/PhotoMind-macOS-*.zip mac/*/wheels/*.whl headless/*/photomind-* assets/
+          fi
           cd assets
           test -s "PhotoMind.Studio-${TAG#v}-full.nupkg"
           test -s PhotoMind.Studio-win-Setup.exe
           test -s PhotoMind.Studio-win-Portable.zip
           test -s releases.win.json
           test -s RELEASES
-          for arch in arm64 x86_64; do test -s "PhotoMind-macOS-$arch.zip"; done
-          test "$(ls *.sha256 | wc -l)" -eq 4
           sha256sum -c SHA256SUMS.txt
-          sha256sum -c *.sha256
-          sha256sum PhotoMind-macOS-*.zip *.whl photomind-* >> SHA256SUMS.txt
-          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 18
+          expected=6
+          if [[ -n "$MAC" ]]; then
+            for arch in arm64 x86_64; do test -s "PhotoMind-macOS-$arch.zip"; done
+            test "$(ls *.sha256 | wc -l)" -eq 4
+            sha256sum -c *.sha256
+            sha256sum PhotoMind-macOS-*.zip *.whl photomind-* >> SHA256SUMS.txt
+            expected=18
+          fi
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq "$expected"
           gh release create "$TAG" --draft --verify-tag --title "PhotoMind ${TAG#v}" \
             --notes "Candidate from $SOURCE. Verify before publishing." ./*

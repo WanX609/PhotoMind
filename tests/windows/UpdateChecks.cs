@@ -54,24 +54,7 @@ try
         if (await check.WaitAsync(stop)!=null) throw new Exception("Unexpected release");
     Console.WriteLine("Check after cancellation and timeout OK");
 
-    // A GitHub check reads the release list, then each release index. The
-    // deadline must not start over when the next response begins.
-    var git=new UpdateManager(new LocalGitHub(url,web),
-        locator:new TestVelopackLocator("PhotoMind.Studio","1.0.0",work.FullName));
-    string releases=System.Text.Json.JsonSerializer.Serialize(new[]{
-        new { assets=new[]{new { name="releases.win.json",browser_download_url=url+"index" }} }
-    });
-    var lookup=web.CheckAsync(git,stop);
-    await Task.Delay(500,stop);
-    using (await Respond($"Content-Length: {releases.Length}",releases)) { }
-    using (await Respond("Content-Length: 13","{"))
-    {
-        await Task.Delay(750,stop);
-        if (!lookup.IsCompleted) throw new Exception("Index reset the check deadline");
-        try { await lookup; throw new Exception("Incomplete GitHub index accepted"); }
-        catch (TimeoutException) { }
-    }
-    Console.WriteLine("Release list and manifest share one deadline OK");
+    await OfficialFeedChecks.Run(work.FullName,stop);
 
     foreach (bool chunked in new[]{false,true})
     {
@@ -90,8 +73,3 @@ try
     }
 }
 finally { work.Delete(recursive:true); }
-
-sealed class LocalGitHub(string url,IFileDownloader web):GithubSource(url+"owner/product",null,false,web)
-{
-    protected override Uri GetApiBaseUrl(Uri repoUrl)=>new(repoUrl,"/");
-}

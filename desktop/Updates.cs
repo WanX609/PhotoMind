@@ -10,7 +10,7 @@ namespace PhotoMind;
 internal sealed class StudioUpdates
 {
     private const string Product="PhotoMind.Studio";
-    internal const string GitHub="https://github.com/WanX609/PhotoMind/";
+    internal const string GitHub=OfficialUpdateSource.Repository;
     // Preserve both old values of Automatic. Downloads always require opt-in.
     private sealed record Preferences(string? Folder=null, bool Automatic=true, bool Download=false, bool UsePublisher=false);
     private readonly string preferenceFile;
@@ -63,7 +63,7 @@ internal sealed class StudioUpdates
                 portableFeed=Path.GetFullPath(Path.Combine(locator.RootAppDir!,"..","Releases"));
             if (File.Exists(config) && Uri.TryCreate(File.ReadAllText(config).Trim(),UriKind.Absolute,out var url)
                 && url.Scheme=="https" && url.UserInfo=="" && url.Query=="" && url.Fragment=="")
-                publisher=url.AbsoluteUri;
+                publisher=url.AbsoluteUri==OfficialUpdateSource.Feed ? GitHub : url.AbsoluteUri;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -119,7 +119,7 @@ internal sealed class StudioUpdates
             return new UpdateManager(source??Path.GetDirectoryName(preferenceFile)!);
         web=new UpdateDownloader(TimeSpan.FromSeconds(45),TimeSpan.FromSeconds(60));
         return Official
-            ?new UpdateManager(new GithubSource(GitHub.TrimEnd('/'),accessToken:null,prerelease:false,downloader:web))
+            ?new UpdateManager(new OfficialUpdateSource(web))
             :new UpdateManager(new SimpleWebSource(source,web));
     }
 

@@ -1,9 +1,39 @@
 using Velopack;
+using Velopack.Logging;
 using Velopack.Sources;
 
 namespace PhotoMind;
 
-// One feed check can fetch several release manifests. Bound the whole check.
+// Stable releases always carry a complete Windows feed. The moving URL is
+// only for discovery. An offer may stay on screen across another release.
+internal sealed class OfficialUpdateSource(IFileDownloader downloader)
+    : SimpleWebSource(Feed,downloader)
+{
+    internal const string Repository="https://github.com/WanX609/PhotoMind/";
+    internal const string Feed=Repository+"releases/latest/download/";
+
+    public override async Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger,string? appId,
+        string channel,Guid? stagingId,VelopackAsset? latestLocalRelease)
+    {
+        var feed=await base.GetReleaseFeed(logger,appId,channel,stagingId,latestLocalRelease);
+        if (feed?.Assets is not {} assets || !assets.Any(a=>a?.Type==VelopackAssetType.Full) ||
+            !assets.All(a=>a is {PackageId:"PhotoMind.Studio",Version.IsPrerelease:false,Size:>0,SHA256.Length:64}
+                && a.SHA256.All(char.IsAsciiHexDigit)
+                && a.FileName==$"PhotoMind.Studio-{a.Version}-{(a.Type==VelopackAssetType.Full?"full":"delta")}.nupkg"))
+            throw new InvalidDataException("Invalid stable PhotoMind update feed.");
+        return feed;
+    }
+
+    public override Task DownloadReleaseEntry(IVelopackLogger logger,VelopackAsset releaseEntry,
+        string localFile,Action<int> progress,CancellationToken cancelToken)
+    {
+        string version=releaseEntry.Version.ToString();
+        var pinned=new SimpleWebSource($"{Repository}releases/download/v{version}/",Downloader);
+        return pinned.DownloadReleaseEntry(logger,releaseEntry,localFile,progress,cancelToken);
+    }
+}
+
+// Bound the whole check, including redirects.
 // Package bodies use a separate inactivity deadline, not a total time limit.
 internal sealed class UpdateDownloader(TimeSpan checkLimit,TimeSpan idleLimit) : HttpClientFileDownloader
 {

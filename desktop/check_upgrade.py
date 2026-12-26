@@ -1,4 +1,4 @@
-"""Verify a real v0.20.1 -> candidate Windows upgrade in a disposable profile.
+"""Verify a real published -> candidate Windows upgrade in a disposable profile.
 
 Use the pinned portable ZIP locally. Installing to a custom directory can still
 register shortcuts and HKCU entries, so Setup is reserved for a fresh hosted VM.
@@ -18,10 +18,10 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
-# Freeze an actual pre-isolation distribution, even after published.json moves.
+# Keep pre-isolation portable coverage and exercise the last shipped installer.
 BASELINE = {
     "PhotoMind.Studio-win-Portable.zip": "03e13f655de09574b9add1256af6baa34385a93a419a42022b9afd0c05bdaa03",
-    "PhotoMind.Studio-win-Setup.exe": "dcf7affe1b23748b0cf0a093d43ce130c6e5eb7ae3828c3d4a57e0e7f0edd082",
+    "PhotoMind.Studio-win-Setup.exe": "e35563362cbaa8d5ce4ceb26e0e54144d35f72daad7433d4536d30d20dccf816",
 }
 
 
@@ -41,7 +41,7 @@ def run(*cmd, **options):
 
 def install_previous(baseline, install):
     if baseline.name not in BASELINE or digest(baseline) != BASELINE[baseline.name]:
-        raise ValueError("Expected the unmodified PhotoMind v0.20.1 release")
+        raise ValueError("Expected the pinned PhotoMind release")
     if baseline.suffix == ".exe":
         if (
             os.getenv("GITHUB_ACTIONS") != "true"
@@ -54,10 +54,11 @@ def install_previous(baseline, install):
         with zipfile.ZipFile(baseline) as archive:
             archive.extractall(install)
         assert (install / ".portable").is_file()
-    assert not (install / "current/PhotoMind.Isolation.dll").exists()
+        assert not (install / "current/PhotoMind.Isolation.dll").exists()
 
 
 def update(install, release, restart):
+    previous = ElementTree.parse(install / "current/sq.version").findtext(".//{*}version")
     version = ElementTree.parse(ROOT / "desktop/PhotoMind.csproj").findtext("PropertyGroup/Version")
     name = f"PhotoMind.Studio-{version}-full.nupkg"
     packages = install / "packages"
@@ -98,7 +99,7 @@ def update(install, release, restart):
             assert digest(app / file) == hashlib.sha256(archive.read(entry)).hexdigest(), file
     assert not list(app.rglob("*.pmpack")) and not list(app.rglob("PhotoMind.View.exe"))
     print(
-        f"Velopack applied v0.20.1 -> {version}. Verified bridge, assembly, notice and UI.",
+        f"Velopack applied v{previous} -> {version}. Verified bridge, assembly, notice and UI.",
         flush=True,
     )
 
