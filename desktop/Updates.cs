@@ -78,8 +78,18 @@ internal sealed class StudioUpdates
             installed=Installed,source=Source,custom=preferences.Folder!=null||preferences.UsePublisher,
             official=Official,offerPublisher=publisher==GitHub && portableFeed!=null && !Official,automatic=preferences.Automatic,
             mode=!preferences.Automatic?"manual":preferences.Download?"download":"notify",downloading,
-            busy=Busy,checkedFeed,latest=target?.Version.ToString(),size=target?.Size,prepared=ready!=null
+            busy=Busy,checkedFeed,latest=target?.Version.ToString(),size=target?.Size,prepared=ready!=null,
+            notice=Official && target?.NotesMarkdown is {Length:<=512} notes &&
+                notes.StartsWith("PhotoMind:important\n",StringComparison.Ordinal) ? notes : null
         });
+    }
+
+    internal void OpenRelease()
+    {
+        var target=ready??available?.TargetFullRelease;
+        if (!Official || target==null || !ValidPackage(target)) throw new InvalidOperationException();
+        var url=GitHub+"releases/tag/v"+target.Version;
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) {UseShellExecute=true})?.Dispose();
     }
 
     private void Configure(Preferences next)
@@ -220,6 +230,7 @@ internal sealed partial class MainForm
                     }
                     break;
                 case "reset": service.Location(null); break;
+                case "release": service.OpenRelease(); break;
                 case "official": service.OfficialFeed(); break;
                 case "mode": service.Mode(body.Field("mode")); break;
                 case "automatic": service.Mode(body.GetProperty("enabled").GetBoolean()?"notify":"manual"); break;

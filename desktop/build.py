@@ -420,6 +420,24 @@ def ui():
     (WEB / "index.html").write_text(page, encoding="utf8")
 
 
+def add_update_notice(output, version):
+    """Only the exact release can opt in. Never carry a notice into the next build."""
+    notice = HERE / "notices" / f"{version}.txt"
+    if not notice.exists():
+        return
+    lines = notice.read_text("utf8").splitlines()
+    if len(lines) != 2 or any(
+        not line.strip() or len(line.encode("utf-16-le")) > 440 for line in lines
+    ):
+        raise ValueError("Expected two short update messages (Chinese, English)")
+    path = output / "releases.win.json"
+    index = json.loads(path.read_bytes())
+    name = f"PhotoMind.Studio-{version}-full.nupkg"
+    (asset,) = (item for item in index["Assets"] if item["FileName"] == name)
+    asset["NotesMarkdown"] = "PhotoMind:important\n" + "\n".join(lines)
+    path.write_bytes(json.dumps(index, ensure_ascii=False).encode("utf8"))
+
+
 def release_checksums(output, version):
     """Hash only this release, even if the local feed holds older versions."""
     from impasto.files import publish
@@ -588,6 +606,7 @@ def main():
             env={"DOTNET_ROLL_FORWARD": "Major", **os.environ},
             check=True,
         )
+    add_update_notice(output, version)
     release_checksums(output, version)
     print(output / "PhotoMind.Studio-win-Setup.exe")
 

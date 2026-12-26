@@ -36,13 +36,16 @@ internal sealed class OfficialFeedChecks : HttpClientFileDownloader
         var client=new OfficialFeedChecks();
         var source=new OfficialUpdateSource(client);
         var manager=new UpdateManager(source,locator:new TestVelopackLocator("PhotoMind.Studio","1.0.0",folder));
+        const string notice="PhotoMind:important\n更新提醒\nUpdate notice";
         string feed=JsonSerializer.Serialize(new { Assets=new[]{new {
+            NotesMarkdown=notice,
             PackageId="PhotoMind.Studio",Type="Full",Version="2.0.0",Size=42,
             FileName="PhotoMind.Studio-2.0.0-full.nupkg",SHA256=new string('a',64)
         }}});
         client.manifest=feed;
         var offer=await manager.CheckForUpdatesAsync().WaitAsync(stop);
         if (offer==null || client.requests!=1) throw new Exception("Expected one stable index request");
+        if (offer.TargetFullRelease.NotesMarkdown!=notice) throw new Exception("Update notice lost in feed");
         await source.DownloadReleaseEntry(Velopack.Logging.NullVelopackLogger.Instance,
             offer.TargetFullRelease,Path.Combine(folder,"unused"),_=>{},stop);
         if (client.package!="https://github.com/WanX609/PhotoMind/releases/download/v2.0.0/PhotoMind.Studio-2.0.0-full.nupkg")

@@ -1,5 +1,9 @@
 # PhotoMind · Windows 桌面版
 
+**重要更新提醒（下个 Windows 版本起）**　使用官方源并开启自动检查时，重要版本可在空闲主会话页显示一次提醒。关闭后仍可在「设置 → 软件更新」查看说明，点击 GitHub 打开对应版本的下载页。0.21.1 和 0.21.2 只能显示原有更新入口，请查看 [0.21.2 升级说明](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.2)。
+
+发布者只在确需用户采取行动或存在重大兼容性变化时添加 `desktop/notices/<版本号>.txt`（版本号不带 v）。使用 UTF-8 两行纯文本，第一行简中，第二行英文，每行最多 220 个 UTF-16 代码单元，写清影响和操作。构建会在生成校验清单前将通知写入对应完整包的索引记录。普通版本省略该文件。修改 GitHub 发布页正文不会触发客户端提醒。
+
 [山湖小屋同底稿对照](../experiments/reports/BRUSHWORK.md) · [画廊](../experiments/gallery.html#brushwork) · [Agent 接入](../docs/INTEGRATION.md) · [自建技法](../docs/KIT.md) · [导出限制](../docs/EXPORT.md)
 
 从 [GitHub Releases](https://github.com/WanX609/PhotoMind/releases/latest) 下载 Windows x64 版。桌面包自带 .NET 10 和 Python 运行时。把工程或图像拖到程序图标上就能打开。绘画、回放和保存均可在本地完成。

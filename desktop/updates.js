@@ -3,6 +3,42 @@
 // One session, even when the settings page closes during a download.
 function createUpdateUI(send){
  let retryAttempt=0,state,action='',error='',percent=null,started=false,timer=0,cancelling=false,retries=0
+ // The desktop bridge is constructed before studio.js defines the preference helpers.
+ let shown
+ function message(){
+  if(!state?.official||!state.latest)return ''
+  const lines=state.notice?.split('\n')
+  if(lines?.length!==3||lines[0]!=='PhotoMind:important')return ''
+  return lines[document.documentElement.lang==='zh-CN'?1:2].trim()
+ }
+ function announce(){
+  const text=message()
+  if(!text||!state.automatic||action||!isSession(current)||current.draft||current.running||
+     dialog.open||gesture||!$('#head .updateNotice'))return
+  shown??=read('updateNotice')
+  if(shown===state.latest)return
+  if(document.hidden){
+   document.addEventListener('visibilitychange',announce,{once:true})
+   return
+  }
+  const card=document.createElement('aside')
+  card.className='updateCard'
+  card.innerHTML='<strong>'+tr('软件更新')+' · '+esc(state.latest)+'</strong>'+
+   '<p role="status">'+esc(text)+'</p><div class="row"><button class="chip">'+tr('关闭')+
+   '</button><button>GitHub ↗</button><button class="primary">'+
+   (state.prepared?tr('软件更新'):tr('下载更新'))+'</button></div>'
+  const [close,github,update]=card.querySelectorAll('button')
+  close.onclick=()=>card.remove()
+  github.onclick=()=>{card.remove();connection('updates');run('release')}
+  update.onclick=()=>{
+   card.remove()
+   connection('updates')
+   if(!state.prepared)run('download')
+  }
+  $('#head').append(card)
+  shown=state.latest
+  save('updateNotice',shown)
+ }
  function notice(){
   const button=$('#head .updateNotice')
   if(!button)return
@@ -12,6 +48,7 @@ function createUpdateUI(send){
   button.title=label
   button.setAttribute('aria-label',label)
   button.querySelector('span').textContent=label
+  announce()
  }
  const retry=attempt=>{
   if(!action||cancelling)return
@@ -57,6 +94,7 @@ function createUpdateUI(send){
     (state.offerPublisher?button('official',tr('切换到 GitHub')):'')+
     (custom?button('reset',tr('恢复默认')):'')+button('folder',source?tr('更改文件夹'):tr('选择文件夹'))+'</div></div>'
   }
+  if(message())html+='<div class="prefrow visual"><div>'+esc(message())+'</div>'+button('release','GitHub ↗')+'</div>'
   pane.innerHTML=html+(error?'<p role="alert">'+esc(error)+'</p>':'')
   pane.onclick=e=>{
    const cmd=e.target.closest('[data-update]')?.dataset.update
