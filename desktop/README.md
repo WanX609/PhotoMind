@@ -234,7 +234,7 @@ dotnet tool install vpk --version 1.2.161 --tool-path .tools\vpk --configfile de
 
 `dist\Releases` 保存安装程序、便携包、完整更新包和索引。保留上版更新包，后续可生成差分。有可用的旧包时会优先尝试差分更新，首次更新或无法复用旧包时可能需要下载完整版本。运行 `.\desktop\shortcut.ps1 -Portable` 可首次解压到相邻的 `dist\PhotoMind-Portable` 并建立桌面入口，优先采用包内发布源，仅无发布源的本地构建跟踪相邻的发布文件夹。再次运行只更新快捷方式。已在使用的便携版从应用内升级。
 
-上面的命令为官方仓库构建。发布同名版本标签，附上安装程序、便携包、完整更新包、可用差分、索引和 SHA-256 校验清单。构建本身不会上传。官方版通过 [Velopack 的 GitHub 更新源](https://docs.velopack.io/integrating/update-sources)获取已公开的稳定发行版，不需要用户令牌。主程序与插件独立更新。
+上面的命令为官方仓库构建。发布同名版本标签，附上安装程序、便携包、完整更新包、可用差分、索引和 SHA-256 校验清单。构建本身不会上传。0.21.1 起，官方版将仓库地址和官方直连地址统一映射到 [稳定版索引](https://github.com/WanX609/PhotoMind/releases/latest/download/releases.win.json)，不再通过匿名 API 遍历历史版本。下载固定到索引中的版本标签。每个标记为 Latest 的发行版都必须提供完整 Windows 更新包和索引，其他平台单独发布时不要占用 Latest。主程序与插件独立更新。
 
 自建分发可把 `--update-url` 改为自己的 HTTPS 文件目录，或省略它并手动选择更新文件夹。先同步更新包，再同步 `releases.win.json`。
 

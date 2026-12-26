@@ -1,5 +1,11 @@
 # PhotoMind 发行文件核验
 
+## Windows 0.21.1
+
+[发行版](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.1) · [安装升级与窗口测试](https://github.com/WanX609/PhotoMind/actions/runs/51931946242)
+
+官方客户端每次检查读取一份稳定索引，避免匿名 API 限流与多版索引共享超时。索引为空、包名不符、预览版本或缺少有效 SHA-256 时报告失败。检查成功后按版本标签下载，避免 Latest 在等待用户确认期间发生变化。旧版首次升级仍可能遇到原问题，可用[本地目录恢复](MANUAL.md)。
+
 ## PhotoMind 0.21.0
 
 [发行包与校验文件](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0) · [发行草稿构建](https://github.com/WanX609/PhotoMind/actions/runs/51928696783)
