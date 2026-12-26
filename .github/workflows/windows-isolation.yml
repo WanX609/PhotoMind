@@ -11,6 +11,9 @@ on:
       - desktop/window-smoke.js
       - desktop/Program.cs
       - desktop/Update*.cs
+      - desktop/updates.js
+      - desktop/live-smoke.js
+      - plugins/photomind.languages.*.pmpack
       - tests/windows/Update*.cs*
       - tests/windows/OfficialFeedChecks.cs
       - desktop/Plugin*.cs
