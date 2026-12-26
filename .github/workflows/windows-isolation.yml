@@ -86,7 +86,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $name = 'PhotoMind.Studio-win-Setup.exe'
           $setup = Join-Path $PWD ".artifacts/$name"
-          Invoke-WebRequest "https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/$name" -OutFile $setup
+          Invoke-WebRequest "https://github.com/WanX609/PhotoMind/releases/download/v0.21.1/$name" -OutFile $setup
           # check_upgrade verifies the pinned SHA-256 before executing the installer.
           ./.github/scripts/windows-desktop-test.ps1 -Scenario Upgrade
       - name: Verify the portable update source and rendered window transitions

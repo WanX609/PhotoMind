@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Keep pre-isolation portable coverage and exercise the last shipped installer.
 BASELINE = {
     "PhotoMind.Studio-win-Portable.zip": "03e13f655de09574b9add1256af6baa34385a93a419a42022b9afd0c05bdaa03",
-    "PhotoMind.Studio-win-Setup.exe": "e35563362cbaa8d5ce4ceb26e0e54144d35f72daad7433d4536d30d20dccf816",
+    "PhotoMind.Studio-win-Setup.exe": "c3a775939707f4b646aca775b1cf4c72194603859bd39a3c6d23ec778af02104",
 }
 
 
