@@ -70,7 +70,8 @@ API BOOL InspectBudget(HANDLE job, DWORD *active, SIZE_T *peak, SIZE_T *largest)
 // before ResumeThread. Never retry without the job or inherited restrictions.
 static HANDLE launch(HANDLE job, HANDLE outer, LPCWSTR app, LPWSTR command, LPWSTR environment,
                      DWORD *pid, DWORD *startupError, BOOL *creationAttempted,
-                     LPCWSTR cwd, PSID package, HANDLE channel) {
+                     LPCWSTR cwd, PSID package, HANDLE channel, const char **rejection) {
+    *rejection = NULL;
     *creationAttempted = FALSE;
     if (!!cwd != !!package || !!channel != !!package || channel == INVALID_HANDLE_VALUE) {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -119,10 +120,12 @@ static HANDLE launch(HANDLE job, HANDLE outer, LPCWSTR app, LPWSTR command, LPWS
     // verification or resume must go through the same retryable exit path.
     BOOL member = FALSE;
     *startupError = ERROR_SUCCESS;
-    if (!IsProcessInJob(child.hProcess, job, &member)) *startupError = GetLastError();
-    else if (!member || (outer && (!IsProcessInJob(child.hProcess, outer, &member) || !member)) ||
-             (package && !verify_token(child.hProcess, package))) *startupError = ERROR_ACCESS_DENIED;
-    else if (ResumeThread(child.hThread) != 1) *startupError = ERROR_INVALID_STATE;
+    if (!IsProcessInJob(child.hProcess, job, &member) || !member ||
+        (outer && (!IsProcessInJob(child.hProcess, outer, &member) || !member)))
+        *rejection = "job membership";
+    else if (package) *rejection = verify_token(child.hProcess, package);
+    if (*rejection) *startupError = ERROR_ACCESS_DENIED;
+    if (!*startupError && ResumeThread(child.hThread) != 1) *startupError = ERROR_INVALID_STATE;
     CloseHandle(child.hThread);
     *pid = child.dwProcessId;
     return child.hProcess;

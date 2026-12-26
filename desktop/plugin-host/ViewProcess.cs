@@ -86,8 +86,10 @@ internal sealed class ViewProcess(ViewJob job, string root, string source, strin
         using (client)
         {
             token.ThrowIfCancellationRequested();
-            process = job.Launch(box, client, out int id, out int error);
+            process = job.Launch(box, client, out int id, out int error, out var rejection);
             Volatile.Write(ref pid, id);
+            if (rejection != 0)
+                throw new Win32Exception(error, $"Worker blocked before resume ({Marshal.PtrToStringAnsi(rejection)})");
             if (error != 0) throw new Win32Exception(error);
         }
         signal = new ExitSignal(process);

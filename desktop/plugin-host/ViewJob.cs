@@ -19,8 +19,8 @@ internal sealed class ViewJob : IDisposable
     static extern bool InspectBudget(SafeFileHandle job, out int active, out ulong peak, out ulong largest);
     [DefaultDllImportSearchPaths(Search)]
     [DllImport(Library, CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
-    static extern SafeProcessHandle StartView(SafeFileHandle job, string app, StringBuilder command, string environment,
-        out int pid, out int startupError, string cwd, nint package, SafePipeHandle channel);
+    static extern SafeProcessHandle StartViewChecked(SafeFileHandle job, string app, StringBuilder command, string environment,
+        out int pid, out int startupError, string cwd, nint package, SafePipeHandle channel, out nint rejection);
 
     readonly Lock sync = new();
     readonly HashSet<ViewProcess> sessions = [];
@@ -54,7 +54,7 @@ internal sealed class ViewJob : IDisposable
         }
     }
 
-    internal SafeProcessHandle Launch(ContainerLease box, SafePipeHandle client, out int pid, out int startupError)
+    internal SafeProcessHandle Launch(ContainerLease box, SafePipeHandle client, out int pid, out int startupError, out nint rejection)
     {
         // No token, source, document, parent PATH or environment variables on the command line.
         var command = new StringBuilder($"\"{box.NativeImage}\" {client.DangerousGetHandle()}");
@@ -64,8 +64,8 @@ internal sealed class ViewJob : IDisposable
         // blocks the window loop on the startup of a child.
         // CreateProcessW limits the initial working directory even for a fully
         // qualified extended-length executable. Never inherit the user's CWD.
-        var process = StartView(job!, box.NativeImage, command, env, out pid, out startupError,
-                                Environment.SystemDirectory, box.Sid, client);
+        var process = StartViewChecked(job!, box.NativeImage, command, env, out pid, out startupError,
+                                       Environment.SystemDirectory, box.Sid, client, out rejection);
         if (process.IsInvalid) throw new Win32Exception();
         return process;
     }

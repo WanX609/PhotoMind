@@ -9,5 +9,6 @@ API DWORD FreeMiB(void) {
 API HANDLE StartView(HANDLE job, HANDLE outer, LPCWSTR app, LPWSTR command, LPWSTR environment,
                      DWORD *pid, DWORD *startupError, BOOL *creationAttempted,
                      LPCWSTR cwd, PSID package, HANDLE channel) {
-    return launch(job, outer, app, command, environment, pid, startupError, creationAttempted, cwd, package, channel);
+    const char *rejection;
+    return launch(job, outer, app, command, environment, pid, startupError, creationAttempted, cwd, package, channel, &rejection);
 }

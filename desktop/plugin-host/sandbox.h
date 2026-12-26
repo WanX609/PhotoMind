@@ -24,10 +24,12 @@ API DWORD ControllerLevel(void) {
     return level;
 }
 
-static BOOL verify_token(HANDLE process, PSID package) {
+// Keep the reason for a rejected suspended child. A single ACCESS_DENIED
+// otherwise hides differences between OS policies and process privileges.
+static const char *verify_token(HANDLE process, PSID package) {
     HANDLE token = NULL, parent = NULL;
-    if (!OpenProcessToken(process, TOKEN_QUERY, &token)) return FALSE;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &parent)) { CloseHandle(token); return FALSE; }
+    if (!OpenProcessToken(process, TOKEN_QUERY, &token)) return "worker token";
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &parent)) { CloseHandle(token); return "host token"; }
     DWORD *app = token_info(token, TokenIsAppContainer);
     TOKEN_APPCONTAINER_INFORMATION *id = token_info(token, TokenAppContainerSid);
     TOKEN_GROUPS *caps = token_info(token, TokenCapabilities);
@@ -36,7 +38,7 @@ static BOOL verify_token(HANDLE process, PSID package) {
     TOKEN_USER *u = token_info(token, TokenUser), *owner = token_info(parent, TokenUser);
     TOKEN_PRIVILEGES *p = token_info(token, TokenPrivileges), *base = token_info(parent, TokenPrivileges);
     PROCESS_MITIGATION_CHILD_PROCESS_POLICY policy = {0};
-    BOOL ok = FALSE;
+    const char *reason = "token information";
     if (app && id && caps && label && elev && u && owner && p && base) {
         PSID il = label->Label.Sid;
         DWORD rid = *GetSidSubAuthority(il, *GetSidSubAuthorityCount(il)-1);
@@ -52,14 +54,19 @@ static BOOL verify_token(HANDLE process, PSID package) {
             }
             if (!inherited) ++extra;
         }
-        ok = *app && matched && same && !caps->GroupCount && rid <= SECURITY_MANDATORY_LOW_RID &&
-             !elev->TokenIsElevated && !extra &&
-             GetProcessMitigationPolicy(process, ProcessChildProcessPolicy, &policy, sizeof(policy)) &&
-             policy.NoChildProcessCreation;
+        if (!*app || !matched) reason = "AppContainer identity";
+        else if (!same) reason = "user identity";
+        else if (caps->GroupCount) reason = "extra capabilities";
+        else if (rid > SECURITY_MANDATORY_LOW_RID) reason = "integrity level";
+        else if (elev->TokenIsElevated) reason = "elevated worker";
+        else if (extra) reason = "extra privileges";
+        else if (!GetProcessMitigationPolicy(process, ProcessChildProcessPolicy, &policy, sizeof(policy)) ||
+                 !policy.NoChildProcessCreation) reason = "child process policy";
+        else reason = NULL;
     }
     free(app); free(id); free(caps); free(label); free(elev); free(u); free(owner); free(p); free(base);
     CloseHandle(token); CloseHandle(parent);
-    return ok;
+    return reason;
 }
 
 // Require a new directory, with the descriptor in force from the first open.
