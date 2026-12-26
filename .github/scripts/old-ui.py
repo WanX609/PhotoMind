@@ -3,7 +3,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import urllib.request,json,socket
 app=Path(sys.argv[1]).resolve()
-out=app.parent
+out=app.parent if (app/".portable").exists() else Path("ui")
+out.mkdir(exist_ok=True)
 t=time.monotonic()
 def log(*args):
     print(round(time.monotonic()-t,1),*args,flush=True)

@@ -21,12 +21,12 @@ jobs:
           $p=Start-Process .\setup.exe -ArgumentList '--silent' -WindowStyle Hidden -Wait -PassThru
           if($p.ExitCode){throw 'install'}
           $env:PYTHONUTF8=1
-          $dest=Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter sq.version -Recurse|Where-Object FullName -Match 'PhotoMind'|Select-Object -First 1
+          $dest=Get-ChildItem "$env:LOCALAPPDATA" -Filter sq.version -Recurse -Force -ErrorAction SilentlyContinue|Where-Object FullName -Match 'PhotoMind'|Select-Object -First 1
           if(!$dest){throw 'no installation'}
           python .github/scripts/old-ui.py $dest.Directory.Parent.FullName
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: update-screen
-          path: ~/AppData/Local/Programs/*.png
+          path: ./ui/*.png
 
