@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [setup, portable]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -18,12 +22,18 @@ jobs:
           python -m venv .venv
           ./.venv/Scripts/python.exe -m pip install playwright --quiet
           New-Item -ItemType Directory .artifacts -Force
+          if ('${{ matrix.kind }}' -eq 'portable') {
+            curl.exe -fsSL https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-win-Portable.zip -o old.zip
+            if((Get-FileHash old.zip).Hash -ne '72e32c28764b8273b689bcf54a870dea96fd7ed89d6d1681075d1e37c2627c5a'){throw 'hash'}
+            Expand-Archive old.zip .artifacts/app
+          } else {
           curl.exe -fsSL https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-win-Setup.exe -o .artifacts/setup.exe
+          }
           $env:PYTHONUTF8=1
           ./.github/scripts/qa-standard.ps1 -Scenario Upgrade
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: update-screen
+          name: update-screen-${{ matrix.kind }}
           path: .artifacts/ui/*.png
 

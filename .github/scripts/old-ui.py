@@ -48,8 +48,15 @@ def attach(pw):
     else:
         subprocess.run(['tasklist','/FI','IMAGENAME eq PhotoMind.exe'])
         raise RuntimeError('no WebView')
+    time.sleep(2)
     browser=pw.chromium.connect_over_cdp(url)
-    page=next(p for c in browser.contexts for p in c.pages if p.url.startswith('https://'))
+    for _ in range(100):
+        pages=[p for c in browser.contexts for p in c.pages]
+        if pages: break
+        pw.request.new_context().dispose()
+        time.sleep(.1)
+    log('pages',[p.url for p in pages])
+    page=pages[0]
     page.set_default_timeout(20000)
     page.locator('#head [data-act=settings]').first.click()
     page.locator('[data-act="section:updates"]').first.click()
