@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [中文手册](MANUAL.md) · [Command examples](examples/) · [Research](../research/ROADMAP.md)
 
-For Windows 0.20.1, Mac Preview 4 and the Impasto 0.9.2 engine. Windows controls are shown in English.
+For Windows 0.21.0, Mac preview 0.21.0 and the Impasto 0.9.2 engine. Windows controls are shown in English.
 
 ## Try a painting
 
@@ -14,7 +14,7 @@ Try [Among Mossy Ruins](https://github.com/WanX609/PhotoMind/releases/download/v
 
 ## Installation and updates
 
-- **Windows x64**　Download the [installer or portable ZIP](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.1). The installer is per user. For the ZIP, extract the entire folder to a writable location and launch the outer `PhotoMind.exe`. Keep `current` and `packages` in place. The app bundles .NET and Python, requires Edge WebView2 and has no Authenticode signature.
+- **Windows x64**　Download the [installer or portable ZIP](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0). The installer is per user. For the ZIP, extract the entire folder to a writable location and launch the outer `PhotoMind.exe`. Keep `current` and `packages` in place. The app bundles .NET and Python, requires Edge WebView2 and has no Authenticode signature.
 - **Verify**　On Windows run `Get-FileHash .\dusk-bend.photomind`. On Mac run `shasum -a 256 filename`. Check SHA-256 against the release, or check the original projects against the checksums on [0.17.0](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0).
 - **Updates**　PhotoMind checks automatically and asks before downloading by default. In **Settings → Software updates**, you can select automatic downloads or manual checks. If an older portable copy still checks a local folder, choose **Switch to GitHub** when available. Save, finish jobs and close live views before restarting. You can also extract a new portable ZIP in a separate folder. Update plugins and Python wheels separately.
 - **If a transfer stalls**　Starting with 0.20.1, you can cancel an online check or a download. Try again if the check takes over 45 seconds or no new data arrives for 60 seconds. Your old version handles the first upgrade. If it gets stuck, download the installer or a fresh portable ZIP from the release page.
@@ -22,13 +22,15 @@ Try [Among Mossy Ruins](https://github.com/WanX609/PhotoMind/releases/download/v
 
 ### Recover a stalled Windows update from a folder
 
-This example updates an older version to 0.20.1. Keep your projects, installation and cache in place.
+This example updates an older version to 0.21.0. Keep your projects, installation and cache in place.
 
-1. Download the [index](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/releases.win.json) and [full update package](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-0.20.1-full.nupkg) from the same official release. Verify the [checksums](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/SHA256SUMS.txt). Put both files in one empty folder. Keep their names and leave the package compressed.
+1. Download the [index](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/releases.win.json) and [full update package](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-0.21.0-full.nupkg) from the same official release. Verify the [checksums](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/SHA256SUMS.txt). Put both files in one empty folder. Keep their names and leave the package compressed.
 2. If the old version is still waiting for the network, save your work, quit normally and reopen PhotoMind. In **Settings → Software updates**, click **Change folder** or **Choose folder** and select that folder.
 3. Check for updates, confirm the version and download the update. Save your work and choose **Restart to update**. To resume online updates, return to **Software updates**, choose **Restore defaults** or **Switch to GitHub** and check that the location reads **GitHub Releases**.
 
 ### Windows plugins
+
+Starting with 0.21.0, PhotoMind opens each active script view in a separate process with resource limits by default. If an older plugin fails to run, check for updates first. Use browser compatibility mode in Plugins only for trusted plugins.
 
 Press Ctrl+Shift+X. Check the source, version and permissions before installing and enabling a plugin. With two or more plugins installed, select **Check all for updates**. Review each result separately. An unavailable source does not block the others. If an update needs more permissions, enable it again after review. Choose **Earlier versions** for up to three retained releases. Rolling back switches to manual checks.
 
@@ -55,7 +57,7 @@ An agent can use `photomind reference authoring` to design a tool. To combine br
 
 ## Mac preview
 
-Choose [Apple silicon or Intel](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4) for macOS 15 or newer. These builds are ad hoc signed, without a Developer ID signature or Apple notarization. Gatekeeper may block them. Read [Apple’s guidance](https://support.apple.com/102445), check the release hashes or [build from a reviewed checkout](../macos/README.md).
+Choose [Apple silicon or Intel](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0) for macOS 15 or newer. These builds are ad hoc signed, without a Developer ID signature or Apple notarization. Gatekeeper may block them. Read [Apple’s guidance](https://support.apple.com/102445), check the release hashes or [build from a reviewed checkout](../macos/README.md).
 
 Unzip the app into Applications. Set English, Simplified Chinese, Japanese or Korean under **System Settings → General → Language & Region → Applications**. Reopen the app. Use **New Canvas** to set dimensions and a save location, or ⌘O to open an existing project. Pick a brush, color and size in the right sidebar. Select or add a layer, paint and toggle visibility. Each committed gesture saves to the open project. Use ⌘Z to undo and ⇧⌘Z to redo. Choose **Save a Copy** to keep a separate version, especially if another process has updated the source. Export PNG, JPEG, PSD or ORA. The standalone CLI works with the window closed.
 
@@ -116,13 +118,13 @@ From **Open saved version** open replay. **Recorded timing** keeps pauses and ba
 
 ## Command line
 
-**Run without a desktop or system Python.** The [Codex, Claude Code and DeepSeek Harness plugins](https://github.com/WanX609/PhotoMind-Integrations) look for a compatible engine before asking for permission to install a shared copy. For a manual setup, download [Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-windows-x86_64.zip), [Linux x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-linux-x86_64.tar.gz), [Mac arm64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-macos-arm64.tar.gz) or [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-macos-x86_64.tar.gz). Check the matching SHA-256 file on the [release page](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0). Extract the whole archive. Use `./impasto` on macOS and Linux or `.\runtime\python.exe -I -B -X utf8 -m impasto` on Windows in place of `photomind`. Keep artwork outside this folder. Video export requires FFmpeg.
+**Run without a desktop or system Python.** The [Codex, Claude Code and DeepSeek Harness plugins](https://github.com/WanX609/PhotoMind-Integrations) look for a compatible engine before asking for permission to install a shared copy. For a manual setup, download [Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/photomind-windows-x86_64.zip), [Linux x64](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/photomind-linux-x86_64.tar.gz), [Mac arm64](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/photomind-macos-arm64.tar.gz) or [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/photomind-macos-x86_64.tar.gz). Check the matching SHA-256 file on the [release page](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0). Extract the whole archive. Use `./impasto` on macOS and Linux or `.\runtime\python.exe -I -B -X utf8 -m impasto` on Windows in place of `photomind`. Keep artwork outside this folder. Video export requires FFmpeg.
 
 To pick up a large project, run `photomind info work.photomind --brief` to get the current revision and layer outline. Use `info` on its own to inspect more detail.
 
 The Windows edition includes `.\current\runtime\python.exe -m impasto` in the portable folder. On Mac, use `/Applications/PhotoMind.app/Contents/Resources/bin/photomind`. You can substitute either for `photomind` below. For a standalone interpreter, use a fresh Python 3.10+ virtual environment and download the wheel matching your platform.
 
-[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/impasto_paint-0.9.2-cp310-abi3-win_amd64.whl) · [Mac arm64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0-mac.4/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_arm64.whl) · [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0-mac.4/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_x86_64.whl)
+[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/impasto_paint-0.9.2-cp310-abi3-win_amd64.whl) · [Mac arm64](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_arm64.whl) · [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_x86_64.whl)
 
 Run `python -m pip install ./filename.whl` with the real filename. This installs NumPy, Pillow and both `photomind` and `impasto` commands. For source builds use Rust, Python and `python -m pip install .` from the repository root. To include MCP use `python -m pip install ".[mcp]"` and set the client's command to `photomind mcp --root /path/to/workspace`. Grant access only to the intended workspace.
 

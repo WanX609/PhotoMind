@@ -6,7 +6,7 @@
 
 ## 选择启动方式
 
-**不装桌面也能画。** 使用 [Codex、Claude Code 或 DeepSeek Harness 插件](https://github.com/WanX609/PhotoMind-Integrations) 时，先查找已有引擎。首次安装需同意下载。手动下载可选 [Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-windows-x86_64.zip)、[Linux x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-linux-x86_64.tar.gz)、[Mac Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-macos-arm64.tar.gz) 或 [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/photomind-macos-x86_64.tar.gz)。从[同一发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0)取得同名 `.sha256` 文件，核对后完整解压。工程保存在安装目录外。
+**不装桌面也能画。** 使用 [Codex、Claude Code 或 DeepSeek Harness 插件](https://github.com/WanX609/PhotoMind-Integrations) 时，先查找已有引擎。首次安装需同意下载。手动下载可选 [Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/photomind-windows-x86_64.zip)、[Linux x64](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/photomind-linux-x86_64.tar.gz)、[Mac Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/photomind-macos-arm64.tar.gz) 或 [Mac Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/photomind-macos-x86_64.tar.gz)。从[同一发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0)取得同名 `.sha256` 文件，核对后完整解压。工程保存在安装目录外。
 
 | 场景 | 做法 |
 |---|---|
@@ -16,7 +16,7 @@
 | Python 环境 | 在 CPython 3.10 及以上新建虚拟环境，选好下表对应的 wheel，执行 `python -m pip install ./下载的文件.whl`，在激活的环境里调用 `photomind` |
 | 源码或其他平台 | 需要 Rust 和 Python 开发环境。[从源码安装](START.md#安装和打开)。此方式也可安装可选的 MCP 依赖 |
 
-**Python 包**　[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/impasto_paint-0.9.2-cp310-abi3-win_amd64.whl) · [macOS 15+ Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0-mac.4/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_arm64.whl) · [macOS 15+ Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0-mac.4/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_x86_64.whl)。使用普通 CPython。pip 还会安装 NumPy 和 Pillow。已有环境可以先检查 `photomind --version`。
+**Python 包**　[Windows x64](https://github.com/WanX609/PhotoMind/releases/download/v0.20.0/impasto_paint-0.9.2-cp310-abi3-win_amd64.whl) · [macOS 15+ Apple 芯片](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_arm64.whl) · [macOS 15+ Intel](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/impasto_paint-0.9.2-cp310-abi3-macosx_15_0_x86_64.whl)。使用普通 CPython。pip 还会安装 NumPy 和 Pillow。已有环境可以先检查 `photomind --version`。
 
 ## 用两笔走完一轮
 

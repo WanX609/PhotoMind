@@ -44,7 +44,7 @@ Agent 在相应工作区用 `painting_reference` 查 `packs`、`pack:文件名.p
 
 ### 区域格式
 
-Windows 0.21.0 候选桌面版的独立进程用系统 ICU 处理 `Number.prototype.toLocaleString`。省略区域或传入 `undefined` 时，采用浏览器语言的基础区域，忽略日历等扩展偏好。系统无法匹配浏览器语言时使用系统默认区域。显式传入普通语言标签可让数字与插件标签使用相同区域，例如 `count.toLocaleString(state.locale)`。无法匹配的普通标签回退到该视图的默认区域。不同系统的 ICU 数据版本可能导致文字或分隔符差异。
+Windows 0.21.0 桌面版的独立进程用系统 ICU 处理 `Number.prototype.toLocaleString`。省略区域或传入 `undefined` 时，采用浏览器语言的基础区域，忽略日历等扩展偏好。系统无法匹配浏览器语言时使用系统默认区域。显式传入普通语言标签可让数字与插件标签使用相同区域，例如 `count.toLocaleString(state.locale)`。无法匹配的普通标签回退到该视图的默认区域。不同系统的 ICU 数据版本可能导致文字或分隔符差异。
 
 此接口只支持默认十进制格式。区域列表、含扩展的标签和自定义格式选项可能抛出异常。请避免依赖完整的浏览器 `Intl` API。命令参数和持久化数据应使用原始数字。参见[区域格式测试](../tests/windows/plugin-numbers.js)。
 
@@ -87,7 +87,7 @@ Windows 0.21.0 候选桌面版的独立进程用系统 ICU 处理 `Number.protot
 
 ### 脚本运行方式
 
-Windows 0.21.0 候选桌面版默认每个活跃视图使用一个独立的 QuickJS-NG 进程。脚本只接收 JSON 状态，返回可序列化的对象。请使用同步 JavaScript，避免依赖 Worker 全局对象、计时器、网络或模块加载器。独立进程启动失败时宿主不会自动切换到浏览器。参阅[资源预算、故障恢复与构建方式](../docs/PLUGIN_ISOLATION.md)。
+Windows 0.21.0 桌面版默认每个活跃视图使用一个独立的 QuickJS-NG 进程。脚本只接收 JSON 状态，返回可序列化的对象。请使用同步 JavaScript，避免依赖 Worker 全局对象、计时器、网络或模块加载器。独立进程启动失败时宿主不会自动切换到浏览器。参阅[资源预算、故障恢复与构建方式](../docs/PLUGIN_ISOLATION.md)。
 
 只有用户能在「插件 → 脚本运行方式」为可信的旧插件选择「浏览器兼容模式」。此模式使用不透明来源的 Web Worker 和页面内容安全策略，没有独立的进程内存限额。清单不能要求兼容模式。切换插件版本或重新安装后默认恢复独立进程。
 

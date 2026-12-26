@@ -22,7 +22,7 @@ curl.exe -fL -o lake.photomind https://github.com/WanX609/PhotoMind/releases/dow
 python -m impasto preview lake.photomind lake.png --size 1000
 ```
 
-[Windows 安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Setup.exe) · [便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Portable.zip) · [macOS 15+ 预览版（未经 Apple 公证）](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4) · [Linux 等平台命令行版](docs/CLI.md#选择启动方式)
+[Windows 安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-win-Setup.exe) · [便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-win-Portable.zip) · [macOS 15+ 预览版（未经 Apple 公证）](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0) · [Linux 等平台命令行版](docs/CLI.md#选择启动方式)
 
 ## 像素画
 

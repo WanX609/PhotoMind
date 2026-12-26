@@ -66,8 +66,11 @@ jobs:
           echo "TAG=v$version" >> "$GITHUB_ENV"
       - name: Collect tested packages without rebuilding
         shell: bash
+        env:
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          cd "$(mktemp -d "$RUNNER_TEMP/photomind-release.XXXXXXXX")"
           gh run download "$WIN" -n PhotoMind-windows-x64 -D assets
           gh run download "$MAC" -p 'PhotoMind-*' -D mac
           gh run download "$CLI" -p 'portable-*' -D headless
@@ -83,5 +86,6 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           sha256sum -c *.sha256
           sha256sum PhotoMind-macOS-*.zip *.whl photomind-* >> SHA256SUMS.txt
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 18
           gh release create "$TAG" --draft --verify-tag --title "PhotoMind ${TAG#v}" \
             --notes "Candidate from $SOURCE. Verify before publishing." ./*

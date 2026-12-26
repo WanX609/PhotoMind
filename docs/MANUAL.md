@@ -2,7 +2,7 @@
 
 [首页](../README_zh.md) · [English manual](MANUAL.en.md) · [命令行](CLI.md) · [全部桌面操作](../desktop/README.md) · [SDK](SDK.md)
 
-适用于 Windows 0.20.1、[Mac 预览版 4](#mac-预览版) 和 Impasto 引擎 0.9.2。
+适用于 Windows 0.21.0、[Mac 预览版 0.21.0](#mac-预览版) 和 Impasto 引擎 0.9.2。
 
 ## 从一幅现成的画开始
 
@@ -17,21 +17,23 @@
 
 ## 安装、升级与移除
 
-- **Windows x64**　[安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Setup.exe)按当前用户安装。[便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-win-Portable.zip)完整解压到可写目录，运行最外层的 `PhotoMind.exe`，保留 `current` 与 `packages`。桌面包自带 .NET 和绘画用的 Python，需 Edge WebView2 Runtime。首次安装可能需要联网。
-- **校验**　在 [Windows 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.1) 查看程序校验表。安装程序未做 Authenticode 签名。Mac 应用与对应 Python 包的校验表见 [Mac 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4)。三幅原稿的校验表见 [0.17.0 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0)。PowerShell 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\dusk-bend.photomind`。Mac 用 `shasum -a 256 文件名`。校验不一致时不要运行，重新下载正确架构的包。
+- **Windows x64**　[安装版](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-win-Setup.exe)按当前用户安装。[便携版](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-win-Portable.zip)完整解压到可写目录，运行最外层的 `PhotoMind.exe`，保留 `current` 与 `packages`。桌面包自带 .NET 和绘画用的 Python，需 Edge WebView2 Runtime。首次安装可能需要联网。
+- **校验**　在 [Windows 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0) 查看程序校验表。安装程序未做 Authenticode 签名。Mac 应用与对应 Python 包的校验表见 [Mac 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0)。三幅原稿的校验表见 [0.17.0 发行页](https://github.com/WanX609/PhotoMind/releases/tag/v0.17.0)。PowerShell 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\dusk-bend.photomind`。Mac 用 `shasum -a 256 文件名`。校验不一致时不要运行，重新下载正确架构的包。
 - **更新**　默认自动检查，提醒后由你下载。在「设置 → 软件更新」可改为自动下载或仅手动检查。如果旧便携版仍指向本地发布文件夹，可选择「切换到 GitHub」（若提供）。保存草稿，结束观看、创作和导出，再点「重启更新」。[完整步骤](../desktop/README.md#安装和更新)
 - **网络中断**　0.20.1 起，联网检查和下载都可以取消。检查超过 45 秒或下载连续 60 秒没有新数据会提示重试。旧版首次升级仍由旧版负责下载，若一直没有进展，可从发行页下载安装程序或新的便携包。
 - **独立维护**　桌面升级不会替换外部 Agent 的虚拟环境。插件在各自的管理入口检查更新。移除前，先把工程、导出、个人工具和仍需恢复的副本备份到程序目录之外。安装版由 Windows 的「已安装的应用」卸载。便携版完全退出后移除其程序目录。
 
 ### 旧版下载中断后从文件夹升级
 
-以 Windows 0.20.1 为例。请保留工程和现有安装目录，无需清理缓存。
+以 Windows 0.21.0 为例。请保留工程和现有安装目录，无需清理缓存。
 
-1. 从同一次官方发行下载[更新索引](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/releases.win.json)和[完整更新包](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/PhotoMind.Studio-0.20.1-full.nupkg)，核对[校验值](https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/SHA256SUMS.txt)。把两个文件原样放在同一个空文件夹，保留文件名，无需解压。
+1. 从同一次官方发行下载[更新索引](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/releases.win.json)和[完整更新包](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-0.21.0-full.nupkg)，核对[校验值](https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/SHA256SUMS.txt)。把两个文件原样放在同一个空文件夹，保留文件名，无需解压。
 2. 如旧版一直在等待网络，先保存并正常退出，再打开 PhotoMind。在「设置 → 软件更新」点「更改文件夹」或「选择文件夹」，选中刚才的文件夹。
 3. 检查更新，确认目标版本后下载，保存工作再点「重启更新」。如需重新在线更新，返回「软件更新」，选择「恢复默认」或「切换到 GitHub」，确认更新位置为 GitHub Releases。
 
 ### Windows 插件
+
+0.21.0 起，打开脚本视图时，PhotoMind 默认启动独立进程并限制资源。旧插件如无法运行，请先检查更新。仅对可信插件考虑在「插件 → 脚本运行方式」切换到浏览器兼容模式。
 
 按 Ctrl+Shift+X。选中插件，核对来源、版本和权限，再安装并启用。安装两个及以上插件后可以「检查全部更新」。点具体版本查看权限变化，逐个确认。某个来源暂时不可用时，其他结果仍可查看。更新后如需更多权限，需重新启用。「回退」和「更早版本」最多提供三个历史版本，回退后恢复手动检查。
 
@@ -156,7 +158,7 @@ Windows 0.20.0 和 Mac 预览版 4 可以打开 PSD、ORA。旧版可能仅支�
 
 ## Mac 预览版
 
-[下载适合的架构](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.0-mac.4)。要求 macOS 15 或更新。此版本仅本机签名，未经 Apple 公证，系统可能阻止打开。可查阅 [Apple 的说明](https://support.apple.com/102445)或[自行构建](../macos/README.md)。先在工程副本上试用。
+[下载适合的架构](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0)。要求 macOS 15 或更新。此版本仅本机签名，未经 Apple 公证，系统可能阻止打开。可查阅 [Apple 的说明](https://support.apple.com/102445)或[自行构建](../macos/README.md)。先在工程副本上试用。
 
 完整解压，将 `PhotoMind.app` 放入「应用程序」。在「系统设置 → 通用 → 语言与地区 → 应用程序」为 PhotoMind 选择简体中文、英语、日语或韩语，重新打开生效。四种语言均已内置。
 

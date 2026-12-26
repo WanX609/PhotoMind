@@ -1,5 +1,15 @@
 # PhotoMind 发行文件核验
 
+## PhotoMind 0.21.0
+
+[发行包与校验文件](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.0) · [发行草稿构建](https://github.com/WanX609/PhotoMind/actions/runs/51928696783)
+
+- [Windows x64](https://github.com/WanX609/PhotoMind/actions/runs/51924999040) 在普通用户下从官方 0.20.1 安装版应用本地完整包，验证自动重启、插件授权、进程中断与恢复。另解压便携版，核对官方更新地址。未模拟用户点击重启更新。
+- 1024 × 720、96 DPI 的云端桌面与 2560 × 1528、144 DPI 的本机隔离桌面均通过 25 次 WebView 画面采样。各环境的首页、目录、画布分别切换 24 次，系统菜单另测 6 次。本机使用 0.21.0 预览包。采样检查四角和输入框，未采集物理屏幕。
+- [Mac 双架构预览包](https://github.com/WanX609/PhotoMind/actions/runs/51924151160) 使用 bf2bf8c。后续 Apple 芯片任务因构建机容量不足未运行。与标签 ec407a6 的差异仅涉及 Windows 测试及 CI，发行流程已检查差异。Mac 包未经公证。
+- [四平台无头包](https://github.com/WanX609/PhotoMind/actions/runs/51925007861) 与 Windows 使用相同提交。Windows 单独安装的 Python wheel 仍指向 0.20.0 发行的 0.9.2，使用新引擎请选本次无头包。
+- 发布时先固定标签，分别传入通过的 Windows、macOS、Headless 运行编号，手动执行 Stage verified desktop and headless release。核对草稿的文件名、数量、哈希与更新源后再公开。更新 scripts/published.json 后执行公开下载验证。
+
 ## Windows 0.20.1 · Impasto 0.9.2
 
 [安装版、便携版与校验文件](https://github.com/WanX609/PhotoMind/releases/tag/v0.20.1) · [发布源码](https://github.com/WanX609/PhotoMind/commit/447b6a5bba9f5c27d51d00c2714545562dd2fe07) · [更新检查用例](../tests/windows/UpdateChecks.cs) · [公开下载复测](https://github.com/WanX609/PhotoMind/actions/runs/50871140589)

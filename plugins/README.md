@@ -50,7 +50,7 @@
 
 ## 运行与性能
 
-Windows 0.21.0 候选桌面版默认在独立进程里运行插件视图。打开相应界面并有数据需要显示时才启动。没有脚本的预设、色板和画法无需启动进程，无头调用也不运行界面脚本。
+Windows 0.21.0 桌面版默认在独立进程里运行插件视图。打开相应界面并有数据需要显示时才启动。没有脚本的预设、色板和画法无需启动进程，无头调用也不运行界面脚本。
 
 建议正常启动 PhotoMind。若 Windows 把插件进程标为已提权，PhotoMind 会在执行脚本前停止它。遇到这种情况，请保存工作，关闭软件后以普通用户身份重新打开。
 
@@ -62,7 +62,7 @@ Windows 0.21.0 候选桌面版默认在独立进程里运行插件视图。打�
 
 On Windows, press **Ctrl+Shift+X** to search locally. Choose **Browse more plugins** to fetch the [community directory](directory.json) from GitHub. Check the repository, then download and review a package before installing it. Enable it separately. To list your own plugin, publish `plugins/<id>.pmpack` on your repository’s `main` branch and submit its metadata in a directory pull request.
 
-In the Windows 0.21.0 candidate, script views run on demand in separate QuickJS-NG processes. For a trusted older plugin that needs browser APIs, use **Plugins → Script runtime → Browser compatibility**. This mode lacks a separate process memory limit. It requires an explicit choice for the installed package. Switching versions restores the default. Data-only packs and headless commands do not start view processes.
+In Windows 0.21.0, script views run on demand in separate QuickJS-NG processes. For a trusted older plugin that needs browser APIs, use **Plugins → Script runtime → Browser compatibility**. This mode lacks a separate process memory limit. It requires an explicit choice for the installed package. Switching versions restores the default. Data-only packs and headless commands do not start view processes.
 
 If Windows marks a plugin process as elevated, PhotoMind blocks it before any script runs. Save your work and reopen PhotoMind as a standard user.
 
