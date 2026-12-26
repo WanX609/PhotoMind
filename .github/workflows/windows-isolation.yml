@@ -43,6 +43,16 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
+      - name: Check the Windows process boundary before packaging
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          # Surface the Windows operation and error before the UI translates it
+          # into a view failure. This preflight needs neither Python nor Rust.
+          $app = Join-Path $env:RUNNER_TEMP 'view-check'
+          dotnet restore desktop/PhotoMind.csproj --locked-mode
+          dotnet build desktop/PhotoMind.csproj --no-restore -c Release -o $app
+          dotnet run --project tests/plugin-host/ViewChecks.csproj -c Release "-p:PhotoMindApp=$app" "-p:RestoreConfigFile=$PWD/desktop/NuGet.Config"
       - name: Build the locked engine and the self-contained Windows package
         shell: pwsh
         run: |
@@ -55,7 +65,7 @@ jobs:
           maturin develop --release --locked
           python scripts/check_locales.py --complete
           dotnet tool install vpk --version 1.2.161 --tool-path .tools/vpk --configfile desktop/NuGet.Config
-          python desktop/build.py --release
+          python desktop/build.py --release --no-restore
       - name: Install the previous desktop, upgrade offline and exercise real plugin processes
         shell: pwsh
         run: |
