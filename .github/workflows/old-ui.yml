@@ -1,0 +1,32 @@
+name: Old desktop public upgrade QA
+on:
+  push:
+    branches: [qa/desktop-upgrade-0210]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install playwright --quiet
+          curl.exe -fsSL https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-win-Setup.exe -o setup.exe
+          if((Get-FileHash setup.exe).Hash -ne 'e35563362cbaa8d5ce4ceb26e0e54144d35f72daad7433d4536d30d20dccf816'){throw 'hash'}
+          $p=Start-Process .\setup.exe -ArgumentList '--silent' -WindowStyle Hidden -Wait -PassThru
+          if($p.ExitCode){throw 'install'}
+          $env:PYTHONUTF8=1
+          $dest=Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter sq.version -Recurse|Where-Object FullName -Match 'PhotoMind'|Select-Object -First 1
+          if(!$dest){throw 'no installation'}
+          python .github/scripts/old-ui.py $dest.Directory.Parent.FullName
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-screen
+          path: ~/AppData/Local/Programs/*.png
+
