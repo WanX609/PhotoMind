@@ -184,6 +184,20 @@ static class Checks
         Check(job.Stats().Count == 0 && !Directory.Exists(Root(root)) &&
               !Process.GetCurrentProcess().Modules.Cast<ProcessModule>().Any(m=>m.ModuleName == ViewJob.Library),
               "no native bridge, folder or worker while unused");
+        if (args is ["--expect-elevation-refusal"])
+        {
+            var view = new ViewProcess(job, root, "function render(){return {text:'unexpected'}}", "editor.status");
+            bool refused = false;
+            try { await Read(view, 1); }
+            catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 5 && e.Message.Contains("elevated worker"))
+            { refused = true; }
+            finally { await view.Retire(); }
+            Check(refused && job.Stats().Count == 0 && !Directory.EnumerateFileSystemEntries(Root(root)).Any(),
+                  "elevated worker refused before resume and reclaimed");
+            Directory.Delete(Root(root));
+            Directory.Delete(root);
+            return;
+        }
         var numbers = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "plugin-numbers.js"));
         foreach (string language in new[] { "de-DE-u-ca-gregory", "zz-ZZ" })
         {

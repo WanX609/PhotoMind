@@ -19,6 +19,7 @@ on:
       - desktop/check_upgrade.py
       - tests/plugin-host/**
       - tests/windows/plugin-numbers.js
+      - .github/scripts/windows-desktop-test.ps1
       - .github/workflows/windows-isolation.yml
 
 permissions:
@@ -49,10 +50,12 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           # Surface the Windows operation and error before the UI translates it
           # into a view failure. This preflight needs neither Python nor Rust.
-          $app = Join-Path $env:RUNNER_TEMP 'view-check'
+          $app = Join-Path $PWD '.artifacts/view-check'
           dotnet restore desktop/PhotoMind.csproj --locked-mode
           dotnet build desktop/PhotoMind.csproj --no-restore -c Release -o $app
-          dotnet run --project tests/plugin-host/ViewChecks.csproj -c Release "-p:PhotoMindApp=$app" "-p:RestoreConfigFile=$PWD/desktop/NuGet.Config"
+          dotnet build tests/plugin-host/ViewChecks.csproj -c Release "-p:PhotoMindApp=$app" "-p:RestoreConfigFile=$PWD/desktop/NuGet.Config" -o .artifacts/view-tests
+          ./.artifacts/view-tests/PhotoMind.ViewChecks.exe --expect-elevation-refusal
+          ./.github/scripts/windows-desktop-test.ps1 -Scenario Native
       - name: Build the locked engine and the self-contained Windows package
         shell: pwsh
         run: |
@@ -70,9 +73,8 @@ jobs:
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          ./.venv/Scripts/Activate.ps1
           $name = 'PhotoMind.Studio-win-Setup.exe'
-          $setup = Join-Path $env:RUNNER_TEMP $name
+          $setup = Join-Path $PWD ".artifacts/$name"
           Invoke-WebRequest "https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/$name" -OutFile $setup
           # check_upgrade verifies the pinned SHA-256 before executing the installer.
-          python desktop/check_upgrade.py $setup --plugins
+          ./.github/scripts/windows-desktop-test.ps1 -Scenario Upgrade
