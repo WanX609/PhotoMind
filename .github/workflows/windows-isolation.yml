@@ -6,6 +6,9 @@ on:
     paths:
       - desktop/plugin-host/**
       - desktop/DesktopStartup.cs
+      - desktop/WindowChecks.cs
+      - desktop/WindowFrame.cs
+      - desktop/window-smoke.js
       - desktop/Program.cs
       - desktop/Plugin*.cs
       - desktop/desktop.js

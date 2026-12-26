@@ -221,7 +221,8 @@
   const frameSize=await check('frame')
   assert(frameSize.exact&&Math.abs(innerWidth*devicePixelRatio-frameSize.Width)<2&&
    Math.abs(innerHeight*devicePixelRatio-frameSize.Height)<2,name+' final size '+JSON.stringify(frameSize))
-  assert(times.length>4&&sizes.size>1,name+' inactive test window')
+  assert(times.length>4&&sizes.size>1,name+' inactive test window '+JSON.stringify({
+   screen:log.screen,frames:times.length,widths:sizes.size,frameSize}))
   const v=$('#viewport')?.getBoundingClientRect(),art=$('#art')?.getBoundingClientRect()
   if(art)assert(Math.abs(art.x+art.width/2-v.x-v.width/2)<1&&
    Math.abs(art.y+art.height/2-v.y-v.height/2)<1&&art.width<=v.width&&art.height<=v.height,name+' canvas fit')

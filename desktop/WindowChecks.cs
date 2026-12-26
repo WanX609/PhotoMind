@@ -82,6 +82,11 @@ internal sealed partial class MainForm
         var timer=Stopwatch.StartNew();
         if (mode=="drag")
         {
+            // At 1024 px, 94% is below the 990 px minimum. Exercise a real
+            // size change even on a small virtual desktop. The drag returns
+            // to the original bounds before any screen sampling.
+            int dx=Math.Max(128,screen.Width*94/100-small.Width);
+            int dy=Math.Max(80,screen.Height*92/100-small.Height);
             OnResizeBegin(EventArgs.Empty);
             try
             {
@@ -95,8 +100,8 @@ internal sealed partial class MainForm
                         // Keep the same trajectory if a slow frame causes us to miss a deadline.
                         i=Math.Clamp((int)(timer.Elapsed.TotalMilliseconds*count/duration),i,count);
                         double fraction=1-Math.Abs(i*2.0/count-1);
-                        var next=new Size(small.Width+(int)(fraction*(screen.Width*94/100-small.Width)),
-                            small.Height+(int)(fraction*(screen.Height*92/100-small.Height)));
+                        var next=new Size(small.Width+(int)(fraction*dx),
+                            small.Height+(int)(fraction*dy));
                         var start=timer.Elapsed.TotalMilliseconds;
                         await InvokeAsync(()=>{ Size=next; });
                         times.Add(timer.Elapsed.TotalMilliseconds-start);

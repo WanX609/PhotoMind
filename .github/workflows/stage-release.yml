@@ -1,0 +1,73 @@
+name: Stage verified desktop and headless release
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: Windows isolation run ID
+        required: true
+      mac:
+        description: macOS distribution run ID
+        required: true
+      headless:
+        description: Portable Headless run ID
+        required: true
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WIN: ${{ inputs.windows }}
+      MAC: ${{ inputs.mac }}
+      CLI: ${{ inputs.headless }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Accept only successful main builds of one revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=
+          for pair in "$WIN:windows-isolation" "$MAC:macos" "$CLI:headless"; do
+            id=${pair%:*}
+            [[ "$id" =~ ^[0-9]+$ ]]
+            meta=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")
+            jq -e --arg file ".github/workflows/${pair#*:}.yml" --arg repo "$GITHUB_REPOSITORY" '
+              .path == $file and .head_repository.full_name == $repo and .head_branch == "main"
+              and (.event == "push" or .event == "workflow_dispatch") and .conclusion == "success"' <<< "$meta"
+            commit=$(jq -r .head_sha <<< "$meta")
+            [[ -z "$sha" || "$sha" == "$commit" ]]
+            sha=$commit
+          done
+          git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
+          version=$(git show "$sha:desktop/PhotoMind.csproj" | python -c 'import sys,xml.etree.ElementTree as ET; print(ET.parse(sys.stdin).findtext("PropertyGroup/Version"))')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "SOURCE=$sha" >> "$GITHUB_ENV"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+      - name: Collect tested packages without rebuilding
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "$WIN" -n PhotoMind-windows-x64 -D assets
+          gh run download "$MAC" -p 'PhotoMind-*' -D mac
+          gh run download "$CLI" -p 'portable-*' -D headless
+          cp mac/*/PhotoMind-macOS-*.zip mac/*/wheels/*.whl headless/*/photomind-* assets/
+          cd assets
+          test -s "PhotoMind.Studio-${TAG#v}-full.nupkg"
+          test -s PhotoMind.Studio-win-Setup.exe
+          test -s PhotoMind.Studio-win-Portable.zip
+          test -s releases.win.json
+          test -s RELEASES
+          for arch in arm64 x86_64; do test -s "PhotoMind-macOS-$arch.zip"; done
+          test "$(ls *.sha256 | wc -l)" -eq 4
+          sha256sum -c SHA256SUMS.txt
+          sha256sum -c *.sha256
+          sha256sum PhotoMind-macOS-*.zip *.whl photomind-* >> SHA256SUMS.txt
+          gh release create "$TAG" --draft --target "$SOURCE" --title "PhotoMind ${TAG#v}" \
+            --notes "Candidate from $SOURCE. Verify before publishing." ./*
