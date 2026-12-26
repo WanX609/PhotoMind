@@ -57,7 +57,7 @@ def install_previous(baseline, install):
     assert not (install / "current/PhotoMind.Isolation.dll").exists()
 
 
-def update(install, release):
+def update(install, release, restart):
     version = ElementTree.parse(ROOT / "desktop/PhotoMind.csproj").findtext("PropertyGroup/Version")
     name = f"PhotoMind.Studio-{version}-full.nupkg"
     packages = install / "packages"
@@ -76,9 +76,10 @@ def update(install, release):
             "--log",
             log,
             "apply",
-            "--norestart",
             "--package",
             package,
+            *(["--", "--self-test"] if restart else ["--norestart"]),
+            env={**os.environ, "PHOTOMIND_TEST_LIVE": "1", "PHOTOMIND_TEST_PLUGINS": "26"},
             cwd=install.parent,
         )
     except subprocess.CalledProcessError:
@@ -100,6 +101,25 @@ def update(install, release):
         f"Velopack applied v0.20.1 -> {version}. Verified bridge, assembly, notice and UI.",
         flush=True,
     )
+
+
+def restarted_view(ui, since):
+    # Setup runs only in a disposable VM. Velopack owns this launch, so there
+    # is no Popen handle. Wait only for the executable in this test installation.
+    import psutil
+
+    target = ui.APP / "PhotoMind.exe"
+    until = time.monotonic() + 205
+    while time.monotonic() < until:
+        for process in psutil.process_iter(["exe"]):
+            if process.info["exe"] and Path(process.info["exe"]) == target:
+                rc = process.wait(timeout=max(0, until - time.monotonic()))
+                return ui.read_report(since, rc)
+        if (ui.CHECK / "report.json").is_file():
+            # A fast application may have exited before Update.exe returned.
+            return ui.read_report(since, None)
+        time.sleep(0.1)
+    raise TimeoutError("Velopack did not restart the installed desktop")
 
 
 def interrupt(ui, root):
@@ -129,7 +149,7 @@ def interrupt(ui, root):
     return lease
 
 
-def exercise(install, release):
+def exercise(install, release, restart):
     # check_runtime derives its private workspace from the executable's location.
     os.environ["PHOTOMIND_TEST_APP"] = str(install / "current")
     import check_runtime as ui
@@ -160,20 +180,27 @@ def exercise(install, release):
         (pack,) = (root / "plugins").glob("*.pmpack")
         index = root / "plugins/installed.json"
         saved = {path: digest(path) for path in (project, pack, index)}
-        update(install, release)
-        assert cli("info", project)["revision"] == revision
+        (ui.CHECK / "report.json").unlink()
+        since = time.time_ns()
+        update(install, release, restart)
+        first = restarted_view(ui, since) if restart else None
+        if restart:
+            print("Velopack restarted the upgraded desktop", flush=True)
         journal = root / "plugins/plugin-host-v1"
-        assert not journal.exists(), "headless invocation initialized desktop views"
+        had_journal = journal.exists()
+        assert cli("info", project)["revision"] == revision
+        assert journal.exists() == had_journal, "headless invocation initialized desktop views"
 
-        def reopen():
-            after = ui.window(LIVE=1, PLUGINS=26)
+        def reopen(after=None):
+            if after is None:
+                after = ui.window(LIVE=1, PLUGINS=26)
             assert after["version"] == before["version"]
             assert after["pluginProcesses"] == 1 and after["browserStarts"] == 0
             assert not list(journal.iterdir()), "unrecovered worker or journal"
             assert saved == {path: digest(path) for path in saved}
             print("Offline restart with original project, plugin and grants", after, flush=True)
 
-        reopen()
+        reopen(first)
         lost = interrupt(ui, root)
         reopen()
         assert not lost.exists() and not lost.with_suffix("").exists()
@@ -235,10 +262,15 @@ def main():
     install = base / "PhotoMind Studio"
     os.environ.update(IMPASTO_LIVE="0", IMPASTO_CONFIG_DIR=str(base / "config"), PYTHONUTF8="1")
     print("Disposable test root", base, flush=True)
-    install_previous(args.baseline.resolve(strict=True), install)
-    exercise(install, args.release.resolve(strict=True))
+    baseline = args.baseline.resolve(strict=True)
+    install_previous(baseline, install)
+    exercise(install, args.release.resolve(strict=True), restart=baseline.suffix == ".exe")
     if args.plugins:
-        run(sys.executable, ROOT / "desktop/check_plugins.py")
+        # Reuse the upgraded app selected by exercise(). Keep each window's
+        # own deadline and cleanup even on machines with slow WebView startup.
+        from check_plugins import check_installed
+
+        check_installed()
     # On error retain recovery records. Never delete an existing installation.
     if os.getenv("PHOTOMIND_KEEP_TEST_DATA") != "1":
         from check_runtime import remove_test_tree

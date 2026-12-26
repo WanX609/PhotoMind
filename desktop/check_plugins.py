@@ -529,6 +529,10 @@ def profile(rounds: int, idle: int, count: int = 32, cycles: int = 0):
                 if cycles:
                     assert len(result["switches"]) == cycles
                     assert not result["settled"]["pluginGrants"]
+                    # Grants are revoked synchronously. Process teardown drains
+                    # in the background, so only check after a real idle sample.
+                    if idle >= 3:
+                        assert result["settled"]["pluginProcesses"] == 0
                 print(
                     json.dumps(dict(case=kind, run=number + 1, count=count, **result)), flush=True
                 )
@@ -576,15 +580,19 @@ def main():
             parser.error("use --candidate separately from catalog tests")
         check_candidate(args.candidate)
         return
-    candidate = args.package or ROOT / "plugins/photomind.collaboration.pmpack"
-    if args.previous:
-        upgrade_test(args.previous, candidate)
+    check_installed(package=args.package, previous=args.previous)
+
+
+def check_installed(*, package=None, previous=None):
+    candidate = package or ROOT / "plugins/photomind.collaboration.pmpack"
+    if previous:
+        upgrade_test(previous, candidate)
     runtime_rollback()
     subscription_test()
     assert not (APP / "www/collaboration.js").exists()
     assert not list(APP.rglob("*.pmpack"))
     with isolated_run(plugins=True) as root:
-        if args.package:
+        if package:
             (root / "catalog/photomind.collaboration.pmpack").write_bytes(candidate.read_bytes())
         signed = fixtures(root)
         original = signed.read_bytes()

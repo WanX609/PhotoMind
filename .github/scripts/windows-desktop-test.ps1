@@ -25,7 +25,7 @@ if ($Child) {
         if ($Scenario -eq 'Native') {
             & ./.artifacts/view-tests/PhotoMind.ViewChecks.exe *> $log
         } else {
-            & ./.venv/Scripts/python.exe desktop/check_upgrade.py .artifacts/PhotoMind.Studio-win-Setup.exe --plugins *> $log
+            & ./.venv/Scripts/python.exe -u desktop/check_upgrade.py .artifacts/PhotoMind.Studio-win-Setup.exe --plugins *> $log
         }
     } catch {
         $_ | Out-String | Add-Content -LiteralPath $log
@@ -60,8 +60,15 @@ try {
         $start.ArgumentList.Add($arg)
     }
     $p = [Diagnostics.Process]::Start($start)
-    $p.WaitForExit()
-    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Encoding utf8 }
+    # Report progress even if the hosted runner hits its job timeout.
+    $sent = 0
+    do {
+        $done = $p.WaitForExit(10000)
+        if (Test-Path -LiteralPath $log) {
+            $lines = @(Get-Content -LiteralPath $log -Encoding utf8)
+            while ($sent -lt $lines.Count) { $lines[$sent++] }
+        }
+    } until ($done)
     if ($p.ExitCode) { throw "Desktop test failed ($($p.ExitCode))" }
 } finally {
     Remove-LocalUser -SID $user.SID

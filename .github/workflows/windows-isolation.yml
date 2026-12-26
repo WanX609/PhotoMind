@@ -63,7 +63,7 @@ jobs:
           node --test tests/plugin-view-worker.mjs
           python -m venv .venv
           ./.venv/Scripts/Activate.ps1
-          python -m pip install "maturin>=1.8,<2" packaging "mcp>=1.12,<2" "pywin32>=306"
+          python -m pip install "maturin>=1.8,<2" packaging "mcp>=1.12,<2" "pywin32>=306" "psutil>=6"
           cargo fetch --locked
           maturin develop --release --locked
           python scripts/check_locales.py --complete

@@ -177,6 +177,10 @@ def window(**flags):
         except subprocess.TimeoutExpired:
             app.terminate()
             raise
+    return read_report(clock, rc)
+
+
+def read_report(clock, rc):
     path = CHECK / "report.json"
     if not path.is_file() or path.stat().st_mtime_ns < clock:
         # Native startup can fail before the page that produces the JSON runs.
