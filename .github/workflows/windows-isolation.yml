@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - desktop/plugin-host/**
+      - desktop/DesktopStartup.cs
+      - desktop/Program.cs
       - desktop/Plugin*.cs
       - desktop/desktop.js
       - desktop/plugin-manager.js
@@ -68,7 +70,7 @@ jobs:
           maturin develop --release --locked
           python scripts/check_locales.py --complete
           dotnet tool install vpk --version 1.2.161 --tool-path .tools/vpk --configfile desktop/NuGet.Config
-          python desktop/build.py --release --no-restore
+          python desktop/build.py --release --no-restore --update-url https://github.com/WanX609/PhotoMind
       - name: Install the previous desktop, upgrade offline and exercise real plugin processes
         shell: pwsh
         run: |
@@ -78,3 +80,27 @@ jobs:
           Invoke-WebRequest "https://github.com/WanX609/PhotoMind/releases/download/v0.20.1/$name" -OutFile $setup
           # check_upgrade verifies the pinned SHA-256 before executing the installer.
           ./.github/scripts/windows-desktop-test.ps1 -Scenario Upgrade
+      - name: Verify the portable update source and rendered window transitions
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $app = Join-Path $PWD '.artifacts/portable/current'
+          Expand-Archive dist/Releases/PhotoMind.Studio-win-Portable.zip (Split-Path $app)
+          if ((Get-Content "$app/UpdateSource.txt" -Raw).Trim() -ne 'https://github.com/WanX609/PhotoMind/') {
+            throw 'Unexpected Windows update source'
+          }
+          $env:PHOTOMIND_TEST_APP = $app
+          ./.venv/Scripts/python.exe desktop/check_runtime.py --resize --transitions 24
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoMind-windows-x64
+          path: |
+            dist/Releases/*.exe
+            dist/Releases/*.zip
+            dist/Releases/*.nupkg
+            dist/Releases/RELEASES
+            dist/Releases/releases.win.json
+            dist/Releases/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 10

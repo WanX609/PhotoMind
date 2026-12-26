@@ -22,7 +22,10 @@ internal static class Program
         string settings = check
             ? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".artifacts", "desktop-check"))
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PhotoMind");
-        Directory.CreateDirectory(settings);
+        // A first launch at low integrity can read an existing profile but cannot
+        // create it. Let live discovery and WebView2 use their own fallbacks.
+        try { Directory.CreateDirectory(settings); }
+        catch (UnauthorizedAccessException) when (!check) { }
         string workspace = check
             ? Path.Combine(settings, "runs", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"))
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PhotoMind");
@@ -174,17 +177,18 @@ internal sealed partial class MainForm : Form
                 lifetime.ThrowIfCancellationRequested();
                 await browser.EnsureCoreWebView2Async(env);
             }
-            string folder=Path.Combine(profile,"WebView2");
-            var locator=Velopack.Locators.VelopackLocator.Current;
-            string? portable=!check && locator.IsPortable && locator.RootAppDir is string rootDir
-                ? Path.Combine(rootDir,"WebView2",System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value)
-                : null;
-            if (portable!=null && live?.ProfileDenied==true) folder=portable;
+            string Fallback()
+            {
+                var locator=Velopack.Locators.VelopackLocator.Current;
+                return DesktopStartup.WebViewFallback(locator.IsPortable ? locator.RootAppDir : null);
+            }
+            bool denied=!check && live?.ProfileDenied==true;
+            string folder=denied ? Fallback() : Path.Combine(profile,"WebView2");
             try { await DesktopStartup.InitializeWebView(()=>Initialize(folder),lifetime); }
-            catch (Exception ex) when (portable!=null && folder!=portable &&
+            catch (Exception ex) when (!check && !denied &&
                 (ex.HResult==DesktopStartup.Busy || ex is UnauthorizedAccessException))
             {
-                await Initialize(portable);
+                await Initialize(Fallback());
             }
             lifetime.ThrowIfCancellationRequested();
             FitBrowser();
