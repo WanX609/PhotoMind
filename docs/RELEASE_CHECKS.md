@@ -1,5 +1,11 @@
 # PhotoMind 发行文件核验
 
+## Windows 0.21.2
+
+[发行版](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.2) · [从 0.21.1 安装版升级与窗口回归](https://github.com/WanX609/PhotoMind/actions/runs/51943798434) · [发行包核验](https://github.com/WanX609/PhotoMind/actions/runs/51952324133)
+
+Windows 安装升级在普通用户环境下使用本地完整包。网络恢复另用本机 HTTP 服务测试，新下载器读取 0.21.1 真实包，在第 121,892,253 字节断开后续传其余 47,402,544 字节，最终 SHA-256 与原包一致。旧版下载本次升级时仍沿用旧逻辑。
+
 ## Windows 0.21.1
 
 [发行版](https://github.com/WanX609/PhotoMind/releases/tag/v0.21.1) · [安装升级与窗口测试](https://github.com/WanX609/PhotoMind/actions/runs/51931946242)
