@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import urllib.request,json,socket
 app=Path(sys.argv[1]).resolve()
-out=app.parent if (app/".portable").exists() else Path("ui")
+out=app.parent if (app/".portable").exists() and not os.getenv('GITHUB_ACTIONS') else Path("ui")
 out.mkdir(exist_ok=True)
 t=time.monotonic()
 def log(*args):
@@ -14,7 +14,7 @@ assert version()=='0.21.0'
 assert not (Path(os.environ['LOCALAPPDATA'])/'PhotoMind/updates.json').exists()
 assert (app/'current/UpdateSource.txt').read_text('utf-8-sig').strip()=='https://github.com/WanX609/PhotoMind/'
 si=subprocess.STARTUPINFO()
-if (app/'.portable').exists():
+if (app/'.portable').exists() and not os.getenv('GITHUB_ACTIONS'):
     u=ctypes.WinDLL('user32',use_last_error=True)
     u.CreateDesktopW.restype=ctypes.c_void_p
     si.lpDesktop='PMupgrade'+str(os.getpid())
@@ -34,7 +34,9 @@ def attach(pw):
                     break
         except OSError: pass
         time.sleep(.5)
-    else: raise RuntimeError('no WebView')
+    else:
+        subprocess.run(['tasklist','/FI','IMAGENAME eq PhotoMind.exe'])
+        raise RuntimeError('no WebView')
     browser=pw.chromium.connect_over_cdp(url)
     page=next(p for c in browser.contexts for p in c.pages if p.url.startswith('https://'))
     page.set_default_timeout(20000)
@@ -51,7 +53,7 @@ with sync_playwright() as pw:
         last=''
         tried=False
         downloaded=False
-        for tick in range(1200):
+        for tick in range(750 if step=='before' else 130):
             msg=pane.inner_text()
             if msg!=last:
                 log(step,msg.replace('\n',' '))
