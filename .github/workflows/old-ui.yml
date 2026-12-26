@@ -15,15 +15,15 @@ jobs:
       - shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          python -m pip install playwright --quiet
-          curl.exe -fsSL https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-win-Portable.zip -o old.zip
-          if((Get-FileHash old.zip).Hash -ne '72e32c28764b8273b689bcf54a870dea96fd7ed89d6d1681075d1e37c2627c5a'){throw 'hash'}
-          Expand-Archive old.zip app
+          python -m venv .venv
+          ./.venv/Scripts/python.exe -m pip install playwright --quiet
+          New-Item -ItemType Directory .artifacts -Force
+          curl.exe -fsSL https://github.com/WanX609/PhotoMind/releases/download/v0.21.0/PhotoMind.Studio-win-Setup.exe -o .artifacts/setup.exe
           $env:PYTHONUTF8=1
-          python .github/scripts/old-ui.py app
+          ./.github/scripts/qa-standard.ps1 -Scenario Upgrade
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: update-screen
-          path: ./ui/*.png
+          path: .artifacts/ui/*.png
 
