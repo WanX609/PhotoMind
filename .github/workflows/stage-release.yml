@@ -29,7 +29,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Accept only successful main builds of one revision
+      - name: Require successful main builds with matching source inputs
         shell: bash
         run: |
           set -euo pipefail
@@ -42,8 +42,20 @@ jobs:
               .path == $file and .head_repository.full_name == $repo and .head_branch == "main"
               and (.event == "push" or .event == "workflow_dispatch") and .conclusion == "success"' <<< "$meta"
             commit=$(jq -r .head_sha <<< "$meta")
-            [[ -z "$sha" || "$sha" == "$commit" ]]
-            sha=$commit
+            if [[ "${pair#*:}" == macos ]]; then
+              # Reuse a tested Mac pair only across Windows test/CI changes.
+              # Keep the Mac packaging workflow, engine, shared web assets,
+              # project version and all other source inputs identical.
+              git merge-base --is-ancestor "$commit" "$sha"
+              git diff --exit-code "$commit" "$sha" -- . \
+                ':(exclude)desktop/WindowChecks.cs' ':(exclude)desktop/window-smoke.js' \
+                ':(exclude).github/workflows/windows-isolation.yml' \
+                ':(exclude).github/workflows/stage-release.yml'
+              echo "Mac source: $commit" >> "$GITHUB_STEP_SUMMARY"
+            else
+              [[ -z "$sha" || "$sha" == "$commit" ]]
+              sha=$commit
+            fi
           done
           git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
           version=$(git show "$sha:desktop/PhotoMind.csproj" | python -c 'import sys,xml.etree.ElementTree as ET; print(ET.parse(sys.stdin).findtext("PropertyGroup/Version"))')
