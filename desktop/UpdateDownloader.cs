@@ -52,6 +52,12 @@ internal sealed class UpdateDownloader(TimeSpan checkLimit,TimeSpan idleLimit) :
         {
             var result=await manager.CheckForUpdatesAsync();
             checking.ThrowIfCancellationRequested();
+            // Velopack 1.2.161 compares the hexadecimal text case-sensitively.
+            // Normalize only well-formed digests, never the package or URL.
+            if (result!=null)
+                foreach (var asset in result.DeltasToTarget.Append(result.TargetFullRelease))
+                    if (asset.SHA256 is {Length:64} hash && hash.All(char.IsAsciiHexDigit))
+                        asset.SHA256=hash.ToUpperInvariant();
             return offer=result;
         }
         catch (OperationCanceledException e) when (!token.IsCancellationRequested)

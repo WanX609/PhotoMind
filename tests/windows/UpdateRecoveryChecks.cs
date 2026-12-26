@@ -21,7 +21,7 @@ internal static class UpdateRecoveryChecks
         string path=Path.Combine(folder,name+".partial");
         var feed=JsonSerializer.SerializeToUtf8Bytes(new { Assets=new[]{new {
             PackageId="PhotoMind.Studio",Type="Full",Version="0.21.1",Size=bytes.Length,
-            FileName=name,SHA256=Convert.ToHexString(SHA256.HashData(bytes))
+            FileName=name,SHA256=Convert.ToHexStringLower(SHA256.HashData(bytes))
         }}});
         int split=(int)(bytes.LongLength*72/100);
         async Task Reply(int code,int? expectedRange,ReadOnlyMemory<byte> body,string extra="",int? size=null)
@@ -46,7 +46,10 @@ internal static class UpdateRecoveryChecks
             var check=web.CheckAsync(manager,token);
             if (retry) await Reply(503,null,Array.Empty<byte>());
             await Reply(200,null,feed);
-            return (web,manager,await check.WaitAsync(token)??throw new Exception("No offer"));
+            var result=await check.WaitAsync(token)??throw new Exception("No offer");
+            if (result.TargetFullRelease.SHA256!=Convert.ToHexString(SHA256.HashData(bytes)))
+                throw new Exception("Digest normalization failed");
+            return (web,manager,result);
         }
         Task Drop()=>Reply(200,null,bytes.AsMemory(0,split),size:bytes.Length);
         Task Resume()=>Reply(206,split,bytes.AsMemory(split),
