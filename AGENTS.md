@@ -9,3 +9,5 @@
 绘画实验先读[归档指南](experiments/GUIDE.md)。新实验用 `python scripts/studies.py new <英文短名>` 建目录，脚本和临时输出放在对应的 `.artifacts/studies/<英文短名>/`。归档后更新实验索引，运行 `python scripts/studies.py check`。
 
 正式交付与临时文件分开。按[保留与清理](experiments/GUIDE.md#保留与清理)归档，独有的工程、脚本、实测记录和备份不能只留在缓存里。可重复生成的临时输出写入 `.artifacts/cache/`。日常清理只用 `scripts/clean-cache.ps1` 的白名单，不整删 `.artifacts`、`dist` 或归档目录。
+
+Windows 后台验收尽量使用独立桌面，避免抢前台或弹出系统错误框。这个工作区的低完整性 `.venv\Scripts\ruff.exe` 曾反复触发 `0xc0000142`。遇到这类环境时，使用普通用户独立安装的同版工具或 CI。逐条核对退出码，启动失败后停止该组命令，不反复重试或修改系统安全策略。

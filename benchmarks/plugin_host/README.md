@@ -1,6 +1,6 @@
 # Windows 视图进程实验
 
-Windows x64 上的同一控制器已通过 [AppContainer 与 Job 组合验证](../../docs/PLUGIN_ISOLATION.md)。实验只运行经审阅的固定脚本。桌面仍使用 Web Worker，仍要求信任脚本来源。Python、CLI、MCP 和桌面构建均不引入本目录的依赖。
+本目录记录 Windows x64 上的独立实验。实验只运行经审阅的固定脚本，使用与桌面共享的[启动代码](../../desktop/plugin-host/launch.h)和[脚本执行代码](../../desktop/plugin-host/engine.h)。Windows 0.21.0 候选桌面版已默认启用视图进程隔离。[桌面构建、资源限制和恢复](../../docs/PLUGIN_ISOLATION.md)以桌面实现为准。实验控制器和 Jint 不随桌面或无头包分发。
 
 ## 复现组合验证
 
@@ -111,6 +111,6 @@ pwsh.exe -NoProfile -File benchmarks/plugin_host/run.ps1 -Mode cpu -Record
 
 ## 适用边界
 
-- [QuickJS-NG 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0) 采用 MIT 许可，嵌入式 C API 不链接命令行标准库，不注册文件、网络、模块加载器或宿主函数。另设 16 MiB 运行时内存和 512 KiB 栈预算。实测 worker.exe 为 1,278,976 字节。图层计数 12345 的本地化结果为 `12345`，与本机 Node 和 Jint 的 `12,345` 有差异。要先验证语言区域和已分发脚本的兼容性。
+- [QuickJS-NG 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0) 采用 MIT 许可，嵌入式 C API 不链接命令行标准库，不注册文件、网络、模块加载器或宿主函数。另设 16 MiB 运行时内存和 512 KiB 栈预算。实测 worker.exe 为 1,278,976 字节。图层计数 12345 的本地化结果为 `12345`，与本机 Node 和 Jint 的 `12,345` 有差异。该实验未加载[桌面版 ICU 数字格式化支持](../../desktop/plugin-host/numbers.h)。
 - [Jint 4.18.2](https://www.nuget.org/packages/Jint/4.18.2) 采用 BSD-2-Clause，[Acornima 1.9.1](https://www.nuget.org/packages/Acornima/1.9.1) 采用 BSD-3-Clause。禁用 CLR 互操作和模块解析，不注入对象。两份运行库合计 3,083,264 字节，另需 .NET 运行时。产品分发前要补齐各依赖的许可与版权声明。
-- [组合验证](../../docs/PLUGIN_ISOLATION.md)覆盖试验用脚本、实际限额、受限身份和生命周期。发布前仍需验证真实桌面授权、更新切换、区域格式、重启恢复和支持的其他系统环境。没有对任意来源的代码做安全保证。
+- [组合验证](../../docs/PLUGIN_ISOLATION.md#历史实验)覆盖固定样本、实际限额、受限身份和生命周期。真实桌面授权、版本切换、升级和重启由[桌面测试](../../desktop/check_upgrade.py)另行检查。实验数据不能外推到任意第三方脚本或未经测试的环境。

@@ -137,7 +137,7 @@ Rust 原生画笔已经把无依赖的笔迹分波执行。对六稿的 98 个�
 
 [VS Code 将扩展宿主与运行位置分开](https://code.visualstudio.com/api/advanced-topics/extension-host)，[按激活事件决定何时加载](https://code.visualstudio.com/api/references/activation-events)。PhotoMind 将同一原则落在更小的范围。先复用现有动作和纯数据格式，只有需要交互才给视图一个 Worker。Agent 不必接收整份插件清单。模板、绘画技法和可执行视图的信任范围见[插件 API](../plugins/API.md)。
 
-现有视图运行在受限 Web Worker，宿主持有授权，按需启动。独立进程宿主能引入进程级配额，但需要新的运行时、跨进程通信与崩溃清理。[Windows Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) 管理进程组，不能用同一个 WebView 的进程内线程实现每个插件独立的内存硬上限。保留当前信任边界。对来源未知的脚本仍须谨慎，纯数据插件优先。不以超时测试代替进程崩溃或耗尽系统内存的验证。
+本次研究的基线使用受限 Web Worker，宿主持有授权，按需启动。同一个 WebView 内的线程无法分别设置进程内存硬上限。后续 Windows 0.21.0 候选版用 [Windows Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) 管理独立视图进程，保留手动选择的浏览器兼容模式。运行时、跨进程通信、资源约束和崩溃清理见[桌面验证](PLUGIN_ISOLATION.md)。纯数据插件仍然优先。
 
 [插件加载和回退](../desktop/PluginStore.cs) · [更新策略](../desktop/PluginUpdates.cs) · [共享恢复](../desktop/AgentLibrary.cs) · [响应与取消测试](../tests/plugin-view-worker.mjs) · [签名包切换测试](../desktop/check_plugins.py)
 
@@ -668,4 +668,4 @@ python benchmarks/run.py --rounds 3 --output smoke.json
 - Windows 隔离桌面实测创建、手绘、接力、保存、恢复、版本、视频、回放、实时连接、人机协作和有签名的旧插件升级回退。一次连续启动的自测遇到 WebView2 资源占用 `0x800700AA`，后续独立重跑通过。现在验收失败会报告本轮新产生的原生错误。仍不能据此确定占用来自哪个进程。
 - 打包后的无头端实测路径、试画、中断、工具包、恢复、分支与导出，包括 MP4 预检与两倍速导出。没有在 macOS、Linux、其他显卡或显示驱动上测量这一版。未在系统级制造内存耗尽、突然断电，未测试第三方模型费用。
 - 首次完整渲染仍需数秒。下一项优先测量实际接手工作流中读旧版本、解码复杂配方和首个完整图层分别占多少时间。只有在复用范围、失效规则、峰值空间和失败清理都可明确时，再考虑新的持久化检查点。
-- 若开放不受信任的插件代码，须先单独评估具备系统资源限制的进程宿主。现有 Worker 适合有明确授权的视图。桌面偶发的长等待需保留独立的[窗口排查记录](WINDOW_PERFORMANCE.md)，不能归到绘画引擎或图层缓存。
+- 进程资源限制不能替代插件来源核验与用户授权。桌面偶发的长等待需保留独立的[窗口排查记录](WINDOW_PERFORMANCE.md)，不能归到绘画引擎或图层缓存。

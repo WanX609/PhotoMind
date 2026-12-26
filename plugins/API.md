@@ -42,6 +42,14 @@ Agent 在相应工作区用 `painting_reference` 查 `packs`、`pack:文件名.p
 
 从 0.18 起，实时视图和快捷键视图都可以在 `render(state)` 中读取可选的 `state.locale`，例如 `zh-CN`、`en`、`ja`、`ko`。用它选择插件自身的标签，保持命令 ID、文件名和工程内容原样。旧宿主缺少这个字段时沿用插件默认语言。
 
+### 区域格式
+
+Windows 0.21.0 候选桌面版的独立进程用系统 ICU 处理 `Number.prototype.toLocaleString`。省略区域或传入 `undefined` 时，采用浏览器语言的基础区域，忽略日历等扩展偏好。系统无法匹配浏览器语言时使用系统默认区域。显式传入普通语言标签可让数字与插件标签使用相同区域，例如 `count.toLocaleString(state.locale)`。无法匹配的普通标签回退到该视图的默认区域。不同系统的 ICU 数据版本可能导致文字或分隔符差异。
+
+此接口只支持默认十进制格式。区域列表、含扩展的标签和自定义格式选项可能抛出异常。请避免依赖完整的浏览器 `Intl` API。命令参数和持久化数据应使用原始数字。参见[区域格式测试](../tests/windows/plugin-numbers.js)。
+
+### 语言包
+
 发布者可以提供纯数据语言包。`manifest.languages` 列出 1 至 12 个不重复的语言标签，`package.translations` 按相同标签提供字典。一个包不能同时声明界面、脚本、权限、工具、色板、画布或命令。每个字典最多 4096 条，每项的键和值各不超过 2048 个 UTF-16 码元。保留 `{0}` 到 `{9}` 对应的占位符及出现次数。整个包仍限 256 KiB。
 
 宿主只接受已签名的语言包。新增语言需要重新确认启用，同一语言只启用一个提供者。参考[语言仓库](https://github.com/WanX609/PhotoMind-Languages)和[构建与验证](../docs/LOCALIZATION.md)。
@@ -58,15 +66,18 @@ Agent 在相应工作区用 `painting_reference` 查 `packs`、`pack:文件名.p
 | `live.workspace` | `live.read`，按需增加 `live.layers` | 可请求当前图层名和最多 256 项只读图层摘要，复用编辑器的面板组件。社区视图返回 `actions: []` |
 | 官方画布操作 | `live.stop`、`project.copy`、`project.open` 分开声明 | 脚本只能描述按钮。用户点击后，主程序重新核对授权、当前会话和写入状态。停止还要确认 |
 
-桌面和打包工具共用[位置与权限表](slots.json)。两个状态栏和属性栏每处各允许三个插件共存，实时工作区和快捷键编辑器各允许一个。互斥位置已占用时由用户选择保留哪个。只有进入对应页面后才会读取、验证并启动脚本。属性栏的面板还需由用户展开才会启动，收起或隐藏侧栏后释放。切换标签、停用、移除和版本替换会结束原来的 Worker。模块内变量只在本次激活期间有效。
+桌面和打包工具共用[位置与权限表](slots.json)。两个状态栏和属性栏每处各允许三个插件共存，实时工作区和快捷键编辑器各允许一个。互斥位置已占用时由用户选择保留哪个。只有进入对应页面后才会读取、验证并启动脚本。属性栏的面板还需由用户展开才会启动，收起或隐藏侧栏后释放。切换标签、停用、移除和版本替换会结束原来的脚本实例。
 
 新增位置时，先约定它能接收的字段和允许返回的内容，再用示例验证安装、激活、更新、出错、关闭与卸载。声明位置和按需激活的划分参考 VS Code 的[贡献点](https://code.visualstudio.com/api/references/contribution-points)和[激活事件](https://code.visualstudio.com/api/references/activation-events)。PhotoMind 的界面由宿主绘制，画法由引擎执行。
 
 每个视图同时最多处理一个状态，繁忙时只保留最后一次待处理状态。被动状态栏和属性栏的发送最小间隔分别为 64 和 100 毫秒，按上次响应耗时调低频率，隐藏时停止发送。脚本序列化回复分别限制为 1,024 和 8,192 个 UTF-16 码元，交互视图为 196,608。编辑器按摘要变化发送，鼠标移动和缩放不会单独触发消息。不要靠事件数量计算笔触数。状态栏只返回 `{text: string}`，最多 60 个 UTF-16 码元，空字符串隐藏，不解析 HTML。
 
-初始隐藏的页面在首次可见时才申请激活。宿主取得授权、准备好设置后，等到页面可见且有输入时才创建 Worker 并执行脚本顶层代码。等待中的多份输入只发送最新一份。页面重新隐藏时，宿主暂停发送新状态，空闲 Worker 和及时返回的 Worker 可以保留。
+初始隐藏的页面在首次可见时才申请激活。宿主取得授权、准备好设置后，等到页面可见且有输入时才执行脚本顶层代码。页面重新隐藏时暂停发送新状态，可保留空闲实例。对于尚未返回的请求，两种运行方式分别处理。
 
-页面隐藏时仍在处理输入的 Worker 有一段宽限时间，首条消息 3.5 秒，后续消息 1.5 秒。如果届时页面依然隐藏且同一条消息尚未返回，宿主结束该 Worker。页面再次可见时，宿主在原有授权下用同一份脚本重建 Worker，只提交最新状态，沿用之前剩余的可见时间。不会重新申请授权或重新读取设置。旧实例的迟到回复和错误会被丢弃。插件应能从 `render(state)` 的输入恢复显示，避免依赖模块变量保存唯一副本。统计中的启动次数按宿主激活计数。[浏览器可能延后后台计时器](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API#policies_in_place_to_aid_background_page_performance)，此机制不能保证进程的 CPU 或内存上限。
+- **独立进程**立即撤销这次请求，结束对应进程，保留视图授权。
+- **浏览器兼容模式**给 Worker 一段宽限时间，首条消息 3.5 秒，后续消息 1.5 秒。届时页面仍隐藏、请求仍未返回才结束 Worker。[浏览器可能延后后台计时器](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API#policies_in_place_to_aid_background_page_performance)。
+
+重新可见时，已结束的实例使用原有授权和脚本重建，只提交最新状态，沿用剩余可见时间。旧实例的迟到回复和错误会被丢弃。插件应能从 `render(state)` 的输入恢复显示，不要用模块变量保存唯一副本。统计中的启动次数按宿主激活计数。
 
 宿主激活和首次渲染合计限 3.5 秒，之后每次响应限 1.5 秒。页面隐藏和视图等待首次输入的时间不计入限额。超时、脚本报错或无效返回会释放视图和对应授权。激活期间离开页面会取消等待。如果旧授权稍后送达，宿主只释放那次激活的授权。当前会话内切换标签不会重复启动失败的视图。「插件 → 重试」允许下次进入该页面时重新加载。数据贡献和其他插件仍可用。
 
@@ -74,15 +85,19 @@ Agent 在相应工作区用 `painting_reference` 查 `packs`、`pack:文件名.p
 
 启动时，插件索引与语言配置在同一后台任务中依次读取，与 WebView2 初始化并行。首次界面消息只包含已启用的界面贡献，指令模板只传名称。插件管理列表也只取模板名称，搜索覆盖所有页面。展开已安装插件的详情可查看模板正文和更早的回退版本。安装预览仍展示完整模板。用户在创作时点击模板，宿主核对插件标识、版本、启用状态和序号，再返回选中的正文。不会自动提交，也不会覆盖等待期间输入的新草稿。
 
-视图在独立的 Web Worker 中运行，使用不透明来源和页面的内容安全策略。传入的状态不含画布像素、文件路径、模型凭据、写入者标识或原生授权。脚本没有宿主 DOM 和桌面命令通道。隔离和超时有助于限制误操作，仍须信任脚本作者。此接口不提供对恶意代码的操作系统级资源隔离。参考 [WebView2 的消息边界建议](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security) 和 [Web Worker 内容安全策略](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers#content_security_policy)。
+### 脚本运行方式
 
-[Windows 视图进程实验](../benchmarks/plugin_host/README.md)独立验证进程限额、故障恢复和运行时开销。它未随桌面应用和无头引擎一起分发。
+Windows 0.21.0 候选桌面版默认每个活跃视图使用一个独立的 QuickJS-NG 进程。脚本只接收 JSON 状态，返回可序列化的对象。请使用同步 JavaScript，避免依赖 Worker 全局对象、计时器、网络或模块加载器。独立进程启动失败时宿主不会自动切换到浏览器。参阅[资源预算、故障恢复与构建方式](../docs/PLUGIN_ISOLATION.md)。
+
+只有用户能在「插件 → 脚本运行方式」为可信的旧插件选择「浏览器兼容模式」。此模式使用不透明来源的 Web Worker 和页面内容安全策略，没有独立的进程内存限额。清单不能要求兼容模式。切换插件版本或重新安装后默认恢复独立进程。
+
+两种方式的输入均不含画布像素、文件路径、模型凭据、写入者标识或原生授权。脚本没有宿主 DOM 和桌面命令通道。请只启用可信来源。参考 [WebView2 消息边界](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security)和 [Worker 内容安全策略](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers#content_security_policy)。
 
 ## 快捷键设置
 
 PhotoMind 桌面版 0.16 起支持 `view: "settings.shortcuts"`，权限只能是 `["shortcuts.configure"]`。同一时间只允许一个快捷键设置视图。参考 [独立插件](https://github.com/WanX609/PhotoMind-Shortcuts) 和 [类型声明](api.d.ts)。
 
-- 打开「设置 → 快捷键」时才启动 Worker。筛选请求提供 `commands`、`values`、`query` 和 `modified`，返回按显示顺序排列的 `{ids: string[]}`。
+- 打开「设置 → 快捷键」时才启动脚本。筛选请求提供 `commands`、`values`、`query` 和 `modified`，返回按显示顺序排列的 `{ids: string[]}`。
 - 用户录入快捷键时提供 `commands`、`values` 和 `edit: {id, key}`。返回占用该按键的其他操作 `{conflicts: string[]}`。`key: ""` 解除绑定，`key: null` 恢复默认键及别名。主程序核对冲突，在用户确认后才写入。
 - 普通打字和绘画时的按键不会转发给插件。停用后立即恢复默认键，保留用户配置。命令表、菜单提示和按键分派共用 [同一份定义](../prototypes/studio/keymap.js)。
 

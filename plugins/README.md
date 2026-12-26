@@ -50,11 +50,21 @@
 
 ## 运行与性能
 
-在「插件」页的已启用视图下展开「本次运行」，可以查看本次会话的响应和异常。要在 Windows 检查插件规模的影响，构建开发版后运行 `python desktop/check_plugins.py --profile 3 --idle 30 --count 100`。脚本用临时配置依次比较空目录、全部停用、全部启用。省略 `--count` 时使用 32 个插件。每轮切换测试顺序，检查首页、编辑器、展开属性栏和离开工程后的脚本数量。输出按行记录 JSON。内存包含桌面程序、WebView2 进程以及已经启动的绘画引擎，`privateWorkingSetMiB` 是私有驻留内存，`privateMiB` 是私有提交量。
+Windows 0.21.0 候选桌面版默认在独立进程里运行插件视图。打开相应界面并有数据需要显示时才启动。没有脚本的预设、色板和画法无需启动进程，无头调用也不运行界面脚本。
+
+建议正常启动 PhotoMind。若 Windows 把插件进程标为已提权，PhotoMind 会在执行脚本前停止它。遇到这种情况，请保存工作，关闭软件后以普通用户身份重新打开。
+
+若可信的旧插件依赖浏览器功能，按 `Ctrl+Shift+X`，在已安装插件下展开「脚本运行方式」，选择「浏览器兼容模式」。这个选择仅对当前插件包有效。切换版本后默认恢复「独立进程」。兼容模式缺少独立的进程内存上限，程序不会因脚本出错自行切换。[查看资源限制与恢复机制](../docs/PLUGIN_ISOLATION.md)
+
+在「插件」页的已启用视图下展开「本次运行」，可以查看本次会话的响应和异常。要在 Windows 检查插件规模的影响，构建开发版后运行 `python desktop/check_plugins.py --profile 3 --idle 30 --count 100`。脚本用临时配置依次比较空目录、全部停用、全部启用。省略 `--count` 时使用 32 个插件。每轮切换测试顺序，检查首页、编辑器、展开属性栏和离开工程后的脚本数量。输出按行记录 JSON。内存包含桌面程序、WebView2、活动的插件进程以及已经启动的绘画引擎，`privateWorkingSetMiB` 是私有驻留内存，`privateMiB` 是私有提交量。`pluginProcesses` 为当前 Job 内的进程数，`pluginPeakBytes` 为该 Job 的提交峰值，不等于当前占用。
 
 ## Quick start
 
 On Windows, press **Ctrl+Shift+X** to search locally. Choose **Browse more plugins** to fetch the [community directory](directory.json) from GitHub. Check the repository, then download and review a package before installing it. Enable it separately. To list your own plugin, publish `plugins/<id>.pmpack` on your repository’s `main` branch and submit its metadata in a directory pull request.
+
+In the Windows 0.21.0 candidate, script views run on demand in separate QuickJS-NG processes. For a trusted older plugin that needs browser APIs, use **Plugins → Script runtime → Browser compatibility**. This mode lacks a separate process memory limit. It requires an explicit choice for the installed package. Switching versions restores the default. Data-only packs and headless commands do not start view processes.
+
+If Windows marks a plugin process as elevated, PhotoMind blocks it before any script runs. Save your work and reopen PhotoMind as a standard user.
 
 From the root of this checkout, run the commands below with Python 3.10 or newer. The example builds a Windows editor status label showing print dimensions. It works with the development host. The generated directory can live in your own repository. Edit the synchronous `render` function in `worker.js` and use the included [types](api.d.ts) for completion.
 
