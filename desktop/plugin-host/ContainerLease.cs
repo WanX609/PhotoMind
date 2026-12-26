@@ -46,6 +46,11 @@ internal sealed class ContainerLease(string root)
     string Record => Folder + ".lease";
     internal string Folder => Path.Combine(directory, name);
     internal string Image => Path.Combine(Folder, "view.exe");
+    // The desktop apphost and dotnet.exe have different long-path manifests.
+    // Native calls must work without a machine-wide LongPathsEnabled policy.
+    static string NativePath(string full) => full.StartsWith(@"\\?\", StringComparison.Ordinal) ? full
+        : full.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
+    internal string NativeImage => NativePath(Image);
     internal nint Sid { get; private set; }
     FileStream? lease;
     bool owned, scratch;
@@ -142,9 +147,22 @@ internal sealed class ContainerLease(string root)
         // Keep the per-identity ACL and byte-for-byte readback. No image-sized
         // managed array is retained or allocated by either pass.
         source.Position = 0;
-        using (var file = new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write,
-                                                     FileShare.None, 4096, FileOptions.None, acl))
-            source.CopyTo(file, 64 * 1024);
+        using (var file = new FileInfo(path).Create(FileMode.CreateNew,
+                   FileSystemRights.Write | FileSystemRights.Delete, FileShare.None, 4096, FileOptions.None, acl))
+        {
+            try
+            {
+                source.CopyTo(file, 64 * 1024);
+                file.Flush();
+            }
+            catch
+            {
+                // Still holding the exclusive creation handle. A full disk should
+                // not leave a partial executable that no journal could authenticate.
+                DeleteOnClose(file.SafeFileHandle);
+                throw;
+            }
+        }
 
         source.Position = 0;
         using var copy = File.OpenRead(path);
@@ -168,9 +186,9 @@ internal sealed class ContainerLease(string root)
         string acl = $"D:P(A;;FA;;;{identity.User!.Value})";
         owner.SetSecurityDescriptorSddlForm(acl);
         executable.SetSecurityDescriptorSddlForm(acl + $"(A;;FRFX;;;{new SecurityIdentifier(Sid).Value})");
-        if (!CreateScratch(Folder, executable.GetSecurityDescriptorBinaryForm())) throw new Win32Exception();
+        if (!CreateScratch(NativePath(Folder), executable.GetSecurityDescriptorBinaryForm())) throw new Win32Exception();
         scratch = true;
-        using (var image = Worker()) CopyChecked(Image, executable, image);
+        using (var image = Worker()) CopyChecked(NativeImage, executable, image);
         var server = LocalPipe(@"\\.\pipe\" + name, owner.GetSecurityDescriptorBinaryForm(), out client);
         if (server.IsInvalid) { client.Dispose(); server.Dispose(); throw new Win32Exception(); }
         // LocalPipe has already opened and connected both endpoints.
@@ -187,7 +205,7 @@ internal sealed class ContainerLease(string root)
         if (!Exists(Image)) return;
         const uint ReadAndDelete = 0x80000000 | 0x10000, OpenReparsePoint = 0x00200000;
         if (File.GetAttributes(Image).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Linked worker");
-        using var handle = CreateFile(Image, ReadAndDelete, FileShare.Read, 0, FileMode.Open, OpenReparsePoint, 0);
+        using var handle = CreateFile(NativeImage, ReadAndDelete, FileShare.Read, 0, FileMode.Open, OpenReparsePoint, 0);
         if (handle.IsInvalid) throw new Win32Exception();
         using var file = new FileStream(handle, FileAccess.Read);
         if (file.Length != BitConverter.ToInt64(fingerprint) ||
@@ -195,20 +213,18 @@ internal sealed class ContainerLease(string root)
             throw new IOException("Unexpected worker content");
         // Delete the verified open file. A mapped image may still be draining on
         // controller loss. Keep the intent if Windows does not allow deletion yet.
+        DeleteOnClose(handle);
+    }
+
+    static void DeleteOnClose(SafeFileHandle handle)
+    {
         const int FileDispositionInfo = 4;
         byte delete = 1;
         if (!SetFileInformationByHandle(handle, FileDispositionInfo, ref delete, 1)) throw new Win32Exception();
     }
 
-    void Reclaim()
+    void ReleaseProfile()
     {
-        CheckDirectory(Path.GetDirectoryName(directory)!);
-        CheckDirectory(directory);
-        if (scratch && Exists(Folder))
-        {
-            RemoveImage();
-            Directory.Delete(Folder);
-        }
         if (Sid == 0)
         {
             int error = DeriveAppContainerSidFromAppContainerName(name, out nint sid);
@@ -223,6 +239,20 @@ internal sealed class ContainerLease(string root)
         if (hr != 0) throw new COMException("delete profile", hr);
         if (Exists(path) || GetAppContainerFolderPath(new SecurityIdentifier(Sid).Value, out _) != NotFound)
             throw new IOException("View profile still present");
+    }
+
+    void Reclaim()
+    {
+        // A torn copy, foreign file or held image must never keep a system
+        // identity alive. Each subsequent pass also accepts an absent profile.
+        ReleaseProfile();
+        CheckDirectory(Path.GetDirectoryName(directory)!);
+        CheckDirectory(directory);
+        if (scratch && Exists(Folder))
+        {
+            RemoveImage();
+            Directory.Delete(Folder);
+        }
     }
 
     // Call only after exit has been confirmed. If that proof is unavailable

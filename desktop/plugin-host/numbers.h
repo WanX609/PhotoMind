@@ -19,19 +19,26 @@ static void free_numbers(JSRuntime *rt, JSValueConst owner) {
     js_free_rt(rt, cache);
 }
 
-static int number_locale(const char *tag, size_t length, char *id) {
+static int number_locale(const char *tag, size_t length, char *id, int browser_default) {
     if (length < 2 || length >= LOCALE_NAME_MAX_LENGTH) return -1;
     UErrorCode error = U_ZERO_ERROR;
     int32_t parsed = 0;
     char requested[ULOC_FULLNAME_CAPACITY];
     int32_t size = uloc_forLanguageTag(tag, requested, sizeof(requested), &parsed, &error);
-    // ICU accepts partial tags. Reject trailing junk (including embedded NUL)
-    // and locale extensions outside the plain language-tag contract.
+    // A WebView language can carry unrelated preferences (calendar, collation).
+    // Only this implicit default is normalized. Do not silently ignore options
+    // supplied explicitly by a script.
     if (U_FAILURE(error) || parsed != (int32_t)length || size <= 0 ||
-        size >= ULOC_FULLNAME_CAPACITY || strchr(requested, '@')) return -1;
+        size >= ULOC_FULLNAME_CAPACITY) return -1;
+    char *keywords = strchr(requested, '@');
+    if (keywords) {
+        if (!browser_default) return -1;
+        *keywords = 0;
+    }
     // Only pass installed IDs to ICU's resource cache. Arbitrary tags would
     // grow it without bound, and unknown languages could select the OS default.
     UEnumeration *available = ures_openAvailableLocales(NULL, &error);
+    if (!available) return -1;
     const char *one = requested;
     UAcceptResult match = ULOC_ACCEPT_FAILED;
     size = uloc_acceptLanguage(id, ULOC_FULLNAME_CAPACITY, &match, &one, 1, available, &error);
@@ -44,11 +51,12 @@ static int number_formatter(NumberCache *cache, const char *tag, size_t bytes) {
     if (bytes >= LOCALE_NAME_MAX_LENGTH || memchr(tag, 0, bytes)) return -1;
     if (cache->formatter && !strcmp(tag, cache->active)) return 0;
     char id[ULOC_FULLNAME_CAPACITY];
-    int matched = bytes ? number_locale(tag, bytes, id) : 0;
+    int matched = bytes ? number_locale(tag, bytes, id, 0) : 0;
     if (matched < 0) return -1;
     UErrorCode error = U_ZERO_ERROR;
+    const char *selected = matched ? id : cache->fallback;
     UNumberFormatter *fmt = unumf_openForSkeletonAndLocale(
-        u".### rounding-mode-half-up", -1, matched ? id : cache->fallback, &error);
+        u".### rounding-mode-half-up", -1, *selected ? selected : NULL, &error);
     if (!fmt || U_FAILURE(error)) {
         unumf_close(fmt);
         return -1;
@@ -111,10 +119,10 @@ static int install_numbers(JSContext *ctx, const char *locale) {
         JS_FreeValue(ctx, owner);
         return -1;
     }
-    if (!locale || number_locale(locale, strlen(locale), cache->fallback) != 1) {
-        JS_FreeValue(ctx, owner);
-        return -1;
-    }
+    // A newer WebView can know a region the OS ICU does not. Leave the
+    // formatter on the system default rather than failing the entire view.
+    if (!locale || number_locale(locale, strlen(locale), cache->fallback, 1) != 1)
+        cache->fallback[0] = 0;
     JSValue proto = JS_GetPrototype(ctx, JS_NewInt32(ctx, 0));
     JSValue data[] = {JS_GetPropertyStr(ctx, proto, "valueOf"), owner};
     int rc = -1;

@@ -57,13 +57,15 @@ internal sealed class ViewJob : IDisposable
     internal SafeProcessHandle Launch(ContainerLease box, SafePipeHandle client, out int pid, out int startupError)
     {
         // No token, source, document, parent PATH or environment variables on the command line.
-        var command = new StringBuilder($"\"{box.Image}\" {client.DangerousGetHandle()}");
+        var command = new StringBuilder($"\"{box.NativeImage}\" {client.DangerousGetHandle()}");
         string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         string env = $"LOCALAPPDATA={box.Folder}\0SystemRoot={windows}\0TEMP={box.Folder}\0TMP={box.Folder}\0\0";
         // SafeHandle pins the job across CreateProcess. Closing the controller never
         // blocks the window loop on the startup of a child.
-        var process = StartView(job!, box.Image, command, env, out pid, out startupError,
-                                box.Folder, box.Sid, client);
+        // CreateProcessW limits the initial working directory even for a fully
+        // qualified extended-length executable. Never inherit the user's CWD.
+        var process = StartView(job!, box.NativeImage, command, env, out pid, out startupError,
+                                Environment.SystemDirectory, box.Sid, client);
         if (process.IsInvalid) throw new Win32Exception();
         return process;
     }

@@ -7,6 +7,28 @@ static class Checks
 {
     [DllImport("userenv", ExactSpelling = true, CharSet = CharSet.Unicode)]
     static extern int DeleteAppContainerProfile(string name);
+    [DllImport("userenv", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    static extern int GetAppContainerFolderPath(string sid, [MarshalAs(UnmanagedType.LPWStr)] out string path);
+    [DllImport("userenv", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    static extern int DeriveAppContainerSidFromAppContainerName(string name, out nint sid);
+    [DllImport("advapi32")]
+    static extern nint FreeSid(nint sid);
+
+    static bool ProfileExists(string journal)
+    {
+        var name = Path.GetFileNameWithoutExtension(journal);
+        Marshal.ThrowExceptionForHR(DeriveAppContainerSidFromAppContainerName(name, out nint sid));
+        try
+        {
+            string key = new System.Security.Principal.SecurityIdentifier(sid).Value;
+            int hr = GetAppContainerFolderPath(key, out _);
+            if (hr == unchecked((int)0x80070002)) return false;
+            Marshal.ThrowExceptionForHR(hr);
+            return true;
+        }
+        finally { FreeSid(sid); }
+    }
+
     const string Echo = "function render(s){return {text:s.text}}";
     static JsonElement State(string text) => JsonSerializer.SerializeToElement(new { text });
     static void Check(bool condition, string test)
@@ -118,6 +140,18 @@ static class Checks
         }
         finally { File.WriteAllBytes(path, data); }
         var image = Path.Combine(path[..^".lease".Length], "view.exe");
+        Check(ProfileExists(path), "untrusted journal cannot release an identity");
+        var original = File.ReadAllBytes(image);
+        try
+        {
+            File.WriteAllBytes(image, original[..4096]);
+            await ContainerLease.Recover(root);
+            Check(!ProfileExists(path) && File.Exists(path) && new FileInfo(image).Length == 4096,
+                  "partial image preserved without leaking the profile");
+            await ContainerLease.Recover(root);
+            Check(!ProfileExists(path) && File.Exists(path), "incomplete copy on second restart");
+        }
+        finally { File.WriteAllBytes(image, original); }
         using (File.Open(image, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             await ContainerLease.Recover(root);
@@ -128,7 +162,6 @@ static class Checks
         await ContainerLease.Recover(root);
         Check(File.Exists(image) && File.Exists(path) && File.ReadAllText(extra) == "other file", "extra entries untouched");
         File.Delete(extra);
-        var original = File.ReadAllBytes(image);
         try
         {
             byte[] replacement = (byte[])original.Clone();
@@ -152,6 +185,19 @@ static class Checks
               !Process.GetCurrentProcess().Modules.Cast<ProcessModule>().Any(m=>m.ModuleName == ViewJob.Library),
               "no native bridge, folder or worker while unused");
         var numbers = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "plugin-numbers.js"));
+        foreach (string language in new[] { "de-DE-u-ca-gregory", "zz-ZZ" })
+        {
+            var probe = new ViewProcess(job, root,
+                "function render(){return {text:(12345).toLocaleString()}}", "editor.status");
+            try
+            {
+                var response = await probe.Render(1, State("test"), language);
+                var value = response.GetProperty("result").GetProperty("text").GetString();
+                Check(language == "zz-ZZ" ? !string.IsNullOrEmpty(value) : value == "12.345",
+                      "WebView default " + language);
+            }
+            finally { await probe.Retire(); }
+        }
         var neighbor = new ViewProcess(job, root, numbers, "live.status");
         try
         {
@@ -204,6 +250,19 @@ static class Checks
             closing.Dispose();
             Check(!Directory.EnumerateFileSystemEntries(Root(root)).Any() && view.Pid == 0, "active view on job dispose");
         }
+        // dotnet.exe opts into long paths while the Windows desktop apphost may
+        // not. Exercise a Unicode profile longer than CreateProcessW accepts as CWD.
+        var deep = Path.Combine(root, "桌面 工程 " + new string('冬', 140), new string('雪', 96));
+        var longView = new ViewProcess(job, deep, Echo, "editor.status");
+        try
+        {
+            Check(new ContainerLease(deep).Folder.Length > 260 && await Read(longView, 1) == "ok",
+                  "long Unicode profile from desktop apphost");
+        }
+        finally { await longView.Retire(); }
+        Directory.Delete(Root(deep));
+        Directory.Delete(deep);
+        Directory.Delete(Path.GetDirectoryName(deep)!);
         await Recovery(root, "intent");
         await Recovery(root, "prepared");
         await Recovery(root, "deleted");

@@ -386,6 +386,20 @@ assert len(ws.open("published.photomind").find().ids)==2
     )
 
 
+def runtime_rollback():
+    with isolated_run(plugins=True) as root:
+        fixtures(root)
+        window(LIVE=1, PLUGINS=29)
+        (choice,) = (root / "plugins").glob("*.worker")
+        with choice.open("rb"):
+            window(LIVE=1, PLUGINS=30)
+        assert choice.exists()
+        window(LIVE=1, PLUGINS=31)
+        assert not choice.exists()
+        window(LIVE=1, PLUGINS=32)
+        print("Locked browser preference, rollback and restart passed", flush=True)
+
+
 def subscription_test():
     """The mock HTTPS transport serves the last publisher's payload to every URL."""
     import msvcrt
@@ -565,6 +579,7 @@ def main():
     candidate = args.package or ROOT / "plugins/photomind.collaboration.pmpack"
     if args.previous:
         upgrade_test(args.previous, candidate)
+    runtime_rollback()
     subscription_test()
     assert not (APP / "www/collaboration.js").exists()
     assert not list(APP.rglob("*.pmpack"))

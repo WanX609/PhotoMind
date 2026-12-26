@@ -259,6 +259,11 @@ internal sealed partial class MainForm
             var switching=old!=null && old.digest!=next?.digest;
             PackRevision[] earlier=switching?Earlier(old,requireReadable:next!=null):[];
             PackRevision[] kept=switching?Retained(old,next,earlier):[];
+            // A previous removal may have been interrupted, or its preference
+            // locked. Clear the incoming revision's stale browser opt-in before
+            // publishing any switch, including rollback and reinstallation.
+            if (next?.digest is string incoming && incoming!=old?.digest && next.pack.view!=null)
+                File.Delete(BrowserChoice(incoming));
             if (data!=null && next?.digest is string digest)
             {
                 var target=ObjectFile(digest);

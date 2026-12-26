@@ -73,15 +73,29 @@ def _remove(root, identity):
                 meta = entry.lstat()
                 if meta.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY and meta.st_nlink == 1:
                     entry.chmod(stat.S_IWRITE)
-    # A closed Agent helper or the Windows file indexer can keep a handle
-    # for a few seconds after the last test assertion has passed.
+    remove_test_tree(root, identity)
+
+
+def remove_test_tree(root, identity):
+    # After PhotoMind exits, WebView2 may still hold and then unlink its
+    # lockfile during traversal. Retry only transient filesystem errors and
+    # never follow a replaced test root. Preserve unrelated failures.
     for delay in (0, 0.1, 0.3, 0.6, 1, 2, 3, 4):
         time.sleep(delay)
+        if (
+            root.resolve() != root
+            or not ordinary(root)
+            or not os.path.samestat(root.stat(), identity)
+        ):
+            raise ValueError(f"Test folder changed, left untouched: {root}")
         try:
             shutil.rmtree(root)
             return
-        except PermissionError:
-            if delay == 4:
+        except OSError as exc:
+            transient = isinstance(exc, (PermissionError, FileNotFoundError)) or getattr(
+                exc, "winerror", None
+            ) in (32, 33, 145)
+            if not transient or delay == 4:
                 raise
 
 

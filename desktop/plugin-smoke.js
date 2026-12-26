@@ -585,6 +585,58 @@
     report.restored=back.pack.version
    }
    report.steps.push('scheduled policies','startup apply')
+  }else if(stage>=29&&stage<=32){
+   if(stage===29){
+    await install('counter')
+    state=await change('enable',counter)
+    state=await change('runtime',counter,{version:row(state,counter).pack.version,mode:'worker'})
+    assert(row(state,counter).runtime==='worker','old compatibility not selected')
+   }else{
+    if(stage===30){
+     assert(row(state,counter).runtime==='worker','lost explicit preference on restart')
+     state=await install('v2','check',counter)
+     await rejected(()=>change('rollback',counter),'locked target preference')
+     state=(await send({op:'list'})).state
+     assert(row(state,counter).previous==='1.0.0','failed rollback lost history')
+    }else if(stage===31)state=await change('rollback',counter)
+    assert(row(state,counter).runtime==='process','unexpected browser opt-in')
+    live()
+    const expected=stage===30?'新版计数 <b>':'等待落笔'
+    await wait(()=>status()===expected,'selected revision')
+    assert(!browserStarts&&(await desktop.send('measure')).pluginProcesses===1,'stale browser choice')
+    activate(home)
+   }
+   report.steps.push('restart-safe runtime selection')
+  }else if(stage>=26&&stage<=28){
+   // Upgrade an existing signed workspace without reinstalling it. No catalog
+   // is present at this point. Measure the host, independently of our JS hooks.
+   const installed=row(state,official)
+   assert(installed?.enabled&&installed.runtime==='process','signed view lost or runtime changed')
+   report.version=installed.pack.version
+   const measure=()=>desktop.send('measure')
+   assert((await measure()).pluginProcesses===0,'worker at startup')
+   if(stage===28){
+    const grant=await send({op:'activate',id:official,version:report.version})
+    assert(grant.runtime==='process'&&!grant.worker,'unexpected compatibility activation')
+    await rejected(()=>send({op:'render',grant:grant.grant,id:official,serial:1,locale:'en-US',state:{}}),'missing native bridge')
+    const {pluginProcesses,pluginGrants}=await measure()
+    assert(!pluginProcesses&&!pluginGrants&&!browserStarts,'unsafe fallback or grant leak')
+    report.steps.push('missing bridge contained')
+   }else{
+    live()
+    await wait(()=>view()&&replies>0,'upgraded live workspace')
+    const {pluginProcesses,pluginGrants,pluginPeakBytes}=await measure()
+    assert(pluginProcesses===1&&pluginGrants===1&&pluginPeakBytes>0&&!browserStarts,'wrong view runtime')
+    Object.assign(report,{pluginProcesses,pluginPeakBytes,browserStarts})
+    if(stage===27){
+     await signal('running')
+     await sleep(30000)
+     throw Error('owner loss not exercised')
+    }
+    activate(home)
+    assert(!workers.size,'worker retained on home')
+    report.steps.push('upgraded workspace','isolated process','return home')
+   }
   }else if(stage===4||stage===5){
    const hint=()=>$('.liveReadonly')?.title
    if(stage===4){
