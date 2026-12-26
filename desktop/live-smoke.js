@@ -159,6 +159,9 @@
     case 'official':Object.assign(fake,{source:'https://github.com/',official:true,offerPublisher:false});break
     case 'download':
      if(fail){fail=false;throw Error('校验失败')}
+     ui.progress(40)
+     ui.retry(1)
+     verify(clicks('cancel')&&$('#updateProgress').textContent.includes('1/2'),'retry status and cancel')
      ui.progress(42)
      await new Promise(resolve=>{cancel=resolve})
      break

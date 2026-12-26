@@ -238,6 +238,10 @@ dotnet tool install vpk --version 1.2.161 --tool-path .tools\vpk --configfile de
 
 自建分发可把 `--update-url` 改为自己的 HTTPS 文件目录，或省略它并手动选择更新文件夹。先同步更新包，再同步 `releases.win.json`。
 
+Windows 桌面端遇到短暂断网或服务繁忙时，每次请求最多自动重试两次。退避等待可取消。下载中断或取消后，安装目录的包缓存按 SHA-256 保留未完成的数据。重新下载同一包时，客户端先请求剩余字节。服务器忽略 Range 时从头写入，分段起点或总长度不符时拒绝拼接。完成后仍由 Velopack 校验，校验失败的包不会继续复用。此机制不涉及本地文件夹更新、插件或无头引擎。
+
+运行 `tests/windows/UpdateChecks.csproj` 会通过本机 TCP 服务模拟断网。可将 `PHOTOMIND_TEST_UPDATE_PACKAGE` 指向已下载的官方 `PhotoMind.Studio-0.21.1-full.nupkg`，额外验证在 72% 断开后通过 Velopack 恢复完整包。测试仅使用临时目录，不执行安装。
+
 ## 验证
 
 在仓库根目录打开 PowerShell。离线引擎检查要求本地已有依赖。先完成一次桌面构建，依次执行窗口测试。测试程序为每次运行分配独立目录，不修改用户工程和剪贴板。

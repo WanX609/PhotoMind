@@ -2,7 +2,7 @@
 
 // One session, even when the settings page closes during a download.
 function createUpdateUI(send){
- let state,action='',error='',percent=null,started=false,timer=0,cancelling=false,retries=0
+ let retryAttempt=0,state,action='',error='',percent=null,started=false,timer=0,cancelling=false,retries=0
  function notice(){
   const button=$('#head .updateNotice')
   if(!button)return
@@ -13,9 +13,15 @@ function createUpdateUI(send){
   button.setAttribute('aria-label',label)
   button.querySelector('span').textContent=label
  }
+ const retry=attempt=>{
+  if(!action||cancelling)return
+  retryAttempt=attempt
+  render()
+ }
  const progress=value=>{
   if(!['download','startup','scheduled'].includes(action))return
-  const first=percent===null
+  const first=percent===null||retryAttempt>0
+  retryAttempt=0
   percent=clamp(Math.round(value),0,100)
   if(first)render()
   else if(!cancelling&&$('#updateProgress'))$('#updateProgress').textContent=tr('正在下载 ·')+' '+percent+'%'
@@ -28,14 +34,14 @@ function createUpdateUI(send){
   if(!state){pane.textContent=error||tr('正在读取版本…');return}
   const {latest,version,source,mode,custom,installed,prepared,checkedFeed,size}=state
   const operation=prepared?'restart':latest?'download':'check'
-  const label=prepared?tr('重启更新'):latest?tr('下载更新'):tr('检查更新')
+  const label=prepared?tr('重启更新'):latest?(error?tr('重试下载'):tr('下载更新')):tr('检查更新')
   const info=!installed?tr('开发版本'):prepared?tr('版本 {0} 已就绪',latest):
    latest?tr('可更新至 {0} · 完整包 {1} MiB',latest,Math.ceil(size/1048576)):
    !source?tr('请选择可信的更新文件夹'):checkedFeed?tr('已是最新版本'):''
   const button=(cmd,text,kind='chip')=>'<button class="'+kind+'" data-update="'+cmd+'"'+(action?' disabled':'')+'>'+text+'</button>'
   const checking=['check','startup','scheduled'].includes(action)
   const canCancel=percent!==null||(checking&&installed&&/^https:\/\//i.test(source))
-  const text=cancelling?tr('正在取消…'):percent!==null?tr('正在下载 ·')+' '+percent+'%':
+  const text=cancelling?tr('正在取消…'):retryAttempt?tr('网络连接中断，正在重试（{0}/2）…',retryAttempt):percent!==null?tr('正在下载 ·')+' '+percent+'%':
    checking?tr('正在检查…'):info
   let html='<div class="prefrow visual"><div>PhotoMind '+esc(version)+'<small role="status" id="updateProgress">'+
    esc(text)+'</small></div>'+
@@ -96,7 +102,7 @@ function createUpdateUI(send){
   }
   finally{
    const retry=error&&!cancelling&&percent===null&&['startup','scheduled','check'].includes(cmd)
-   action='';percent=null;cancelling=false
+   retryAttempt=0;action='';percent=null;cancelling=false
    if(!followUp){render();schedule(retry)}
   }
   if(followUp)await run(followUp)
@@ -115,5 +121,5 @@ function createUpdateUI(send){
    dirty(p)||p.live||p.replaying||p.openingView||p.running||p.writer||p.checking||p.preparing||p.cmd?.trim()||
    (isSession(p)&&p.draft?.trim())||(p.kind==='settings'&&p.guide!==read('guide',baseGuide)))
  }
- return {open,start,progress,canRestart,notice}
+ return {open,start,retry,progress,canRestart,notice}
 }

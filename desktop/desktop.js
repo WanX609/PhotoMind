@@ -106,6 +106,7 @@ globalThis.photoMind=(()=>{
  }
  port.addEventListener('message',e=>{
   if('maximized' in e.data){frameState(e.data.maximized);pendingCaption?.ack()}
+  else if('updateRetry' in e.data)updates.retry(e.data.updateRetry)
   else if('updateProgress' in e.data)updates.progress(e.data.updateProgress)
   else if(e.data.viewExited)document.dispatchEvent(new CustomEvent('pm-view-exit',{detail:e.data.viewExited}))
   else if(e.data.directoryChanged)refreshRecents()

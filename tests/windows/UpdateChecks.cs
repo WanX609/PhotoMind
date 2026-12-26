@@ -18,7 +18,7 @@ try
     var web=new UpdateDownloader(interval,interval);
     var manager=new UpdateManager(new SimpleWebSource(url,web),
         locator:new TestVelopackLocator("PhotoMind.Studio","1.0.0",work.FullName));
-    using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+    using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(75));
     var stop=limit.Token;
 
     async Task<TcpClient> Respond(string headers,string body="")
@@ -55,6 +55,9 @@ try
     Console.WriteLine("Check after cancellation and timeout OK");
 
     await OfficialFeedChecks.Run(work.FullName,stop);
+    await UpdateRecoveryChecks.Run(work.FullName,stop);
+    if (Environment.GetEnvironmentVariable("PHOTOMIND_TEST_UPDATE_PACKAGE") is { Length:>0 } package)
+        await UpdateRecoveryChecks.Run(work.FullName,stop,await File.ReadAllBytesAsync(package,stop));
 
     foreach (bool chunked in new[]{false,true})
     {

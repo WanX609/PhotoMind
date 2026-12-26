@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Net.Http;
 using Velopack;
 using Velopack.Locators;
 using Velopack.Sources;
@@ -140,7 +141,7 @@ internal sealed class StudioUpdates
         available=null;
     }
 
-    internal async Task RunAsync(string action,Action<int> progress,CancellationToken lifetime)
+    internal async Task RunAsync(string action,Action<int> progress,Action<int> retry,CancellationToken lifetime)
     {
         if (Busy || !Installed || ready!=null) return;
         using var request=CancellationTokenSource.CreateLinkedTokenSource(lifetime);
@@ -150,6 +151,7 @@ internal sealed class StudioUpdates
         {
             // Folder feeds may live on a slow or disconnected network share.
             manager??=await Task.Run(CreateManager,token);
+            if (web!=null) web.Retrying=retry;
             var pending=await Task.Run(()=>manager.UpdatePendingRestart,token);
             token.ThrowIfCancellationRequested();
             if (pending!=null && ValidPackage(pending)) { ready=pending;return; }
@@ -178,7 +180,7 @@ internal sealed class StudioUpdates
             if (background && preferences.Download && available!=null) await DownloadAsync(progress,token);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-        finally { downloading=false;active=null; }
+        finally { if (web!=null) web.Retrying=null;downloading=false;active=null; }
     }
 
     internal void Restart(string[] args)
@@ -226,7 +228,11 @@ internal sealed partial class MainForm
                         if (!IsDisposed && !Disposing && Web.Source==Page)
                             Web.PostWebMessageAsJson(Wire.Json(new {updateProgress=value}));
                     });
-                    await service.RunAsync(action,((IProgress<int>)progress).Report,appLifetime.Token);
+                    IProgress<int> retry=new Progress<int>(attempt=>{
+                        if (!IsDisposed && !Disposing && Web.Source==Page)
+                            Web.PostWebMessageAsJson(Wire.Json(new {updateRetry=attempt}));
+                    });
+                    await service.RunAsync(action,((IProgress<int>)progress).Report,retry.Report,appLifetime.Token);
                     break;
                 case "restart":
                     if (closing || painting!=null ||
@@ -241,8 +247,28 @@ internal sealed partial class MainForm
             return service.Status();
         }
         catch (OperationCanceledException) when (appLifetime.IsCancellationRequested) { return service.Status(); }
-        catch (Exception)
+        catch (Exception error)
         {
+            if (action is "download" or "check" or "startup" or "scheduled")
+            {
+                var reason=error switch {
+                    Velopack.Exceptions.ChecksumFailedException=>UiText.T("更新包校验失败，未安装。请重新检查更新后下载。"),
+                    HttpRequestException {StatusCode:{} code}=> (int)code switch {
+                        429=>UiText.T("更新服务暂时限制了请求，请稍后重试。"),
+                        401 or 403=>UiText.T("更新服务器拒绝访问，请检查网络权限或稍后重试。"),
+                        404=>UiText.T("找不到更新文件，请重新检查更新。"),
+                        _=>UiText.T("更新服务暂不可用（HTTP {0}），请稍后重试。",code.ToString("D"))
+                    },
+                    TimeoutException or OperationCanceledException=>UiText.T("更新连接超时，请检查网络后重试。"),
+                    HttpRequestException or HttpIOException or IOException {InnerException:System.Net.Sockets.SocketException}
+                        =>UiText.T("无法连接更新服务器，请检查网络后重试。"),
+                    InvalidDataException or JsonException=>UiText.T("更新数据无效，请重新检查更新。"),
+                    IOException e when (e.HResult&0xffff) is 39 or 112=>UiText.T("磁盘空间不足，请腾出空间后重试。"),
+                    IOException or UnauthorizedAccessException=>UiText.T("无法读写更新文件，请检查文件夹权限和文件占用。"),
+                    _=>null
+                };
+                if (reason!=null) return Wire.Failure(reason);
+            }
             return Wire.Failure(action switch {
                 "download"=>UiText.T("下载或校验失败。现有版本可以继续使用，请重新检查更新。"),
                 "startup" or "scheduled" when service.HasOffer=>UiText.T("自动下载或校验失败，稍后可手动重试。"),
