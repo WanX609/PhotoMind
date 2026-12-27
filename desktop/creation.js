@@ -2,7 +2,7 @@
 
 // Uses the editor's existing command field. Only an explicit confirmation starts
 // a local client. A live frame is never written to the editable canvas.
-globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview,handoff})=>{
+globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview,handoff,reviewActions})=>{
  let running=null
  const available=()=>method==='cli'&&(!provider||provider==='Codex')&&desktop.canLaunch('Codex')
  const warn=e=>toast(e.message||String(e))
@@ -81,6 +81,7 @@ globalThis.createPaintingUI=({send,saveProject,display,repaint,releaseFrame,clip
      ${guide?`<label><input type="checkbox" id="taskGuide">${tr('附加工程约定')}</label>`:''}
      ${resume?`<label><input type="checkbox" id="freshThread">${tr('开启新会话')}</label>`:''}
     </div>
+    ${reviewActions(p)}
     ${recovery?`<button class="chip" data-act="agentRecovery">${tr('查看未写回的工作副本')}</button>`:''}
     <p>${tr('使用本机 Codex 额度。')} ${!p.path?`${tr('新工程位置')}<span class="readPath">`+esc(desktop.folder()+'\\Codex')+'</span>':dirty(p)?tr('将先保存工程。'):''} ${tr('在副本中运行命令，结束后写回新版本。')}</p>`,
     `<button data-act="agentManual">${tr('手动交接')}</button>`+ok('agentStart',label))

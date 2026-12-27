@@ -12,7 +12,7 @@ function eventFor(pack,p,r,behind,more){
  const shot=p.shot,inspect=pack.permissions.includes('live.layers')
  return {
   live:{connected:!!r?.connected,saved:!!r?.saved,stopping:!!r?.stopping,stopped:!!r?.stopped,
-   writable:!!(r?.writer&&r.id>0),failed:!!r?.failed},
+   writable:!!(r?.writer&&r.id>0),failed:!!r?.failed,stopUnconfirmed:!!r?.stopUnconfirmed},
   frame:{current:matches(p,r),visible:!!p.image,saved:shot?.status==='saved',count:shot?.count||0,
    ...(inspect?{layer:shot?.layer||r?.layer,layers:shot?.layers}:{})},
   paused:!!p.paused,behind:!!behind,more:!!more
@@ -41,7 +41,7 @@ function stop(row,grant,alive,refresh){
 }
 async function open(p,row,grant,copy,replace,behind){
  if(!row?.saved||p.taking)return
- if(!copy&&(row.connected&&!row.stopped||p.paused||behind||row.failed||!matches(p,row)||p.shot.status!=='saved'))return
+ if(!copy&&(row.connected&&!row.stopped||row.stopUnconfirmed||p.paused||behind||row.failed||!matches(p,row)||p.shot.status!=='saved'))return
  p.taking=true
  try{
   const args={session:row.id,grant,replace,revision:row.revision,generation:row.generation}
@@ -58,9 +58,8 @@ async function open(p,row,grant,copy,replace,behind){
  }finally{p.taking=false}
 }
 
-// The original signed collaboration worker predates locale-aware views.
-// Translate only its fixed chrome. Never look up user layer names or details.
-const chromeText=pack=>pack.id==='photomind.collaboration'?tr:value=>value
+// Localize fixed editor chrome only. Never look up user layer names or details.
+const chromeText=pack=>pack.permissions.includes('project.open')?tr:value=>value
 function drawTree(pack,panel){
  const stack=$('#layers .stack'),rows=panel.rows
  if(!Array.isArray(rows)||rows.length>256)throw Error('Invalid tree')
@@ -82,7 +81,7 @@ function drawTree(pack,panel){
   if(labels[i].textContent!==detail)labels[i].textContent=detail
  })
  const footer=$('#layers .panelFoot'),raw=bounded(panel.footer||'')
- const count=pack.id==='photomind.collaboration'&&raw.match(/^(\d+) 个图层$/)
+ const count=pack.permissions.includes('project.open')&&raw.match(/^(\d+) 个图层$/)
  const text=count?tr('{0} 个图层',Number(count[1])):local(raw)
  if(footer.textContent!==text)footer.textContent=text
 }
@@ -192,7 +191,7 @@ export function mountViews(p,stage,{latest,refresh}){
    if(!active)return
    // Ignore age-only heartbeats. Never clone pixels or project content.
    const key=[p.version,p.paused,r?.id,r?.connected,r?.stopped,r?.stopping,r?.failed,r?.saved,
-    !!r?.writer,r?.revision,r?.generation,behind,more].join('|')
+    r?.stopUnconfirmed,!!r?.writer,r?.revision,r?.generation,behind,more].join('|')
    if(previous===key)return
    previous=key
    worker.update(eventFor(pack,p,r,behind,more))

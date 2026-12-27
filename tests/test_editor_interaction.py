@@ -164,3 +164,106 @@ def test_cancel_restores_ink_selection_and_movement(editor):
     assert state(image) == blank
     key.press("Control+Shift+z")
     assert state(image) == painted
+
+
+@pytest.fixture
+def review(editor):
+    """Use real editor dialogs and canvases with a deterministic native bridge."""
+    win = editor
+    desktop = Path(__file__).resolve().parents[1] / "desktop"
+    win.add_style_tag(content=(desktop / "desktop.css").read_text("utf8"))
+    source = "\n".join((desktop / name).read_text("utf8") for name in ("review.js", "versions.js"))
+    win.evaluate(
+        "() => {\n"
+        + source.replace("export ", "")
+        + """
+        const p = current
+        p.frame = $('#art')
+        p.revision = 'base'
+        p.layers.forEach(l => { l.ref = l.id===p.sel ? 'layer-1' : 'other-'+l.id })
+        p.rect = [10, 15, 70, 55]
+        window.calls = []
+        window.valid = true
+        const actions = {
+            ready: () => valid, clip: () => [10, 15, 80, 70],
+            handoff: () => dialog.close(),
+            releaseFrame: image => { image.width = 1 },
+            mutate: async (p, cmd, body) => {
+                calls.push([cmd, body])
+                return {revision:'next'}
+            },
+            send: async (cmd, doc, body) => {
+                calls.push([cmd, body])
+                if(cmd==='receiveStart') return {working:true}
+                if(cmd==='receivePoll') return {
+                    image:document.createElement('canvas'), file:'copy.photomind',
+                    ticket:blocked?null:'checked',
+                    report:{violations:blocked?['protected']:[],task:'<img src="x">',
+                        pixels:{count:14},steps:3,layers:[],allowed:[],protect:[],notes:[]}
+                }
+            }
+        }
+        window.start = () => compose(p, actions)
+        window.receiveDraft = async flag => {
+            window.blocked = flag
+            await receive(p, {...actions,review:{ready:actions.ready,summary}})
+        }
+    }"""
+    )
+    return win
+
+
+def test_review_selection_annotations_and_protection(review):
+    win = review
+    win.evaluate("start()")
+    win.fill("#reviewTask", "Replace title")
+    win.fill("#reviewBox", "0, 0, 641, 300")
+    assert win.is_disabled("#reviewAdd") and win.is_disabled("#reviewCreate")
+    win.fill("#reviewBox", "0, 0, 20, 20")
+    win.click("#reviewAdd")
+    area = win.locator(".reviewStage canvas").bounding_box()
+    win.mouse.move(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
+    win.mouse.down()
+    win.mouse.move(area["x"] + area["width"] / 4, area["y"] + area["height"] / 4)
+    win.mouse.up()
+    win.click("#reviewAdd")
+    win.select_option("#reviewKind", "note")
+    win.fill("#reviewBox", "12, 15, 35, 40")
+    win.fill("#reviewNote", "<img>中英文")
+    win.click("#reviewAdd")
+    assert not win.locator(".reviewEditor img").count()
+    win.click("#reviewCreate")
+    calls = win.evaluate("calls")
+    # Pointer events are quantized to the preview's CSS pixels.
+    drawn = calls[0][1]["protect"][1]
+    assert drawn == pytest.approx([160, 100, 320, 200], abs=2)
+    assert calls == [
+        [
+            "reviewDraft",
+            {
+                "base": "base",
+                "task": "Replace title",
+                "layers": ["layer-1"],
+                "within": [10, 15, 80, 70],
+                "protect": [[0, 0, 20, 20], drawn],
+                "notes": [{"box": [12, 15, 35, 40], "text": "<img>中英文"}],
+            },
+        ]
+    ]
+
+
+def test_review_violations_stale_and_confirmed_adoption(review):
+    win = review
+    win.evaluate("receiveDraft(true)")
+    assert win.is_visible(".compareStage")
+    assert not win.locator("[data-receive],.layerReview img").count()
+    win.keyboard.press("Escape")
+    win.evaluate("receiveDraft(false)")
+    win.evaluate("valid=false")
+    win.click("[data-receive]")
+    assert not win.evaluate("calls.some(([cmd])=>cmd==='adopt')")
+    win.evaluate("valid=true")
+    win.evaluate("receiveDraft(false)")
+    win.click("[data-receive]")
+    assert win.evaluate("calls.at(-1)") == ["adopt", {"ticket": "checked", "base": "base"}]
+    assert win.evaluate("current.lastAgentChange") == ["base", "next"]

@@ -43,11 +43,14 @@ internal sealed partial class MainForm
         return null;
     }
 
-    private string? PickOpen(int? receipt=null,bool reference=false)
+    private string? PickOpen(int? receipt=null,bool reference=false,bool review=false)
     {
+        if (check && review && receipt is int key)
+            return Directory.EnumerateFiles(ProjectFolder(key),"review-*.photomind")
+                .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
         if (check) return receipt is int id?Path.Combine(DialogFolder(id,true),reference?"舟与海.png":"舟与海.psd"):Path.Combine(workspace,"舟与海.photomind");
-        string folder=receipt is int doc?ExportFolder(doc):ProjectsRoot;
-        var (title,filter) = (reference,receipt.HasValue) switch {
+        string folder=receipt is int doc?(review?ProjectFolder(doc):ExportFolder(doc)):ProjectsRoot;
+        var (title,filter) = review?(UiText.T("审阅 Agent 改稿"),Native):(reference,receipt.HasValue) switch {
             (true,_) => (UiText.T("参考图校色"),UiText.T("图像")+"|"+References),
             (_,true) => (UiText.T("接收外部改稿"),LayerFilter),
             _ => (UiText.T("打开工程或图像"),Filters)
@@ -108,6 +111,9 @@ internal sealed partial class MainForm
 
     private sealed record Opening(string file,string intent,long start);
     private readonly Dictionary<int,Opening> openingFiles = [];
+    private readonly Dictionary<int,string> reviewSources = [];
+    private bool InUse(string file) => live?.Writing(file)==true ||
+        paths.Values.Contains(file,StringComparer.OrdinalIgnoreCase);
 
     private async Task<string> BeginOpen(int doc,string file,string intent="project",string? title=null)
     {
@@ -193,7 +199,7 @@ internal sealed partial class MainForm
             plugins=Contributions(),bindings=Bindings(),watch=startupWatch,test=check,workspace=ProjectsRoot, maximized=WindowState==FormWindowState.Maximized, python=EngineProcess.Python, clients=clients.Keys, photoshop=Photoshop()!=null, file=initial==null?null:Path.GetFileName(initial)
         });
         // Write conflicts are a document invariant even with no extensions installed.
-        if (cmd is ("edit" or "navigate" or "adopt" or "receiveStart" or "agentStart" or "save" or "agentSave" or "reload" or "reloadPoll") &&
+        if (cmd is ("edit" or "navigate" or "adopt" or "receiveStart" or "reviewDraft" or "agentStart" or "save" or "agentSave" or "reload" or "reloadPoll") &&
             paths.TryGetValue(doc,out var original) && live?.Writing(original)==true)
         {
             // The editor can still be showing an earlier live snapshot. Opening
@@ -206,7 +212,7 @@ internal sealed partial class MainForm
             return Wire.Failure(UiText.T("Agent 正在使用此工程，请等本轮结束或另存副本。"));
         }
         if (painting?.Doc==doc && cmd is ("save" or "saveAs" or "close" or "edit" or "navigate" or
-            "reload" or "preview" or "adopt" or "receiveStart" or "agentSave" or "openClient"))
+            "reload" or "preview" or "adopt" or "receiveStart" or "reviewDraft" or "agentSave" or "openClient"))
             return Wire.Failure(UiText.T("正在创作，请先停止本轮。"));
         if (cmd is "agentSave" or "agentInfo" or "agentStart" or "agentSteer" or "agentStop"
             or "agentState" or "agentFinish" or "agentRecovery")
@@ -229,14 +235,36 @@ internal sealed partial class MainForm
             if (path==null) return Wire.Success(null!);
             return await engine.Request(cmd,doc,body,path);
         }
+        // The editor owns these actions. The view receives neither paths nor a command channel.
+        bool reviewing=cmd=="receiveStart" && Flag(body,"review");
+        if (cmd=="reviewDraft" || reviewing || cmd=="adopt" && reviewSources.ContainsKey(doc))
+        {
+            if (!pluginStore.Items.Any(i=>i.Active && i.pack.Allows("project.open")))
+                return Wire.Failure(UiText.T("插件未获准执行此操作。"));
+            if (cmd=="reviewDraft") return await engine.Request(cmd,doc,body);
+            if (cmd=="adopt" && InUse(reviewSources[doc]))
+                return Wire.Failure(UiText.T("请先停止写入并关闭工作副本。"));
+        }
         if (cmd=="receiveStart")
         {
             bool reference=Flag(body,"reference");
-            string? source=PickOpen(doc,reference);
+            string? source=PickOpen(doc,reference,reviewing);
             if (source==null) return Wire.Success(null!);
-            if (!reference && Path.GetExtension(source).ToLowerInvariant() is not (".psd" or ".ora"))
+            if (reviewing)
+            {
+                if (reference || !Path.GetExtension(source).Equals(".photomind",StringComparison.OrdinalIgnoreCase))
+                    return Wire.Failure(UiText.T("请使用 .photomind 扩展名。"));
+                if (InUse(source)) return Wire.Failure(UiText.T("请先停止写入并关闭工作副本。"));
+            }
+            else if (!reference && Path.GetExtension(source).ToLowerInvariant() is not (".psd" or ".ora"))
                 return Wire.Failure(UiText.T("请选择 PSD 或 ORA 文件。"));
-            return await engine.Request(cmd,doc,body,source);
+            string result=await engine.Request(cmd,doc,body,source);
+            if (Wire.Succeeded(result))
+            {
+                if (reviewing) reviewSources[doc]=source;
+                else reviewSources.Remove(doc);
+            }
+            return result;
         }
         if (cmd is "open" or "liveOpen" or "liveFork" or "recentOpen" or "initial" or "drop")
         {
@@ -317,10 +345,11 @@ internal sealed partial class MainForm
             if (Wire.Succeeded(response))
             {
                 openingFiles.Remove(doc); stagedRescues.Remove(doc); rescuedAgents.Remove(doc); paths.Remove(doc);
-                transientOutputs.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc);
+                transientOutputs.Remove(doc); deliveries.Remove(doc); recoveries.Remove(doc); reviewSources.Remove(doc);
             }
             return response;
         }
+        if (cmd=="preview") reviewSources.Remove(doc);
         // No path from page data is forwarded as a filesystem argument.
         if (cmd is "new" or "sample" or "paste" or "copyRegion" or "versionPage" or "versionCopy" or
             "videoInfo" or

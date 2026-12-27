@@ -107,6 +107,26 @@
 #shareOriginal summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 #shareOriginal summary span { color:var(--soft); font-size:12px; margin-left:6px }
 .briefHead button[aria-pressed=true] { color:var(--white) }
+.reviewActions{margin:8px 0}
+#dialog:has(.reviewEditor){width:min(950px,94vw)}
+.reviewEditor{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,40%);gap:22px}
+.reviewEditor section{min-width:0}
+.reviewStage{display:grid;place-items:center;background:var(--stage);padding:8px;border-radius:6px;min-height:240px}
+.reviewStage canvas{max-width:100%;max-height:56vh;touch-action:none;cursor:crosshair}
+.reviewEditor .row{gap:8px;margin:6px 0}
+#reviewKind{width:40%}
+#reviewBox{min-width:0;flex:1}
+#reviewTask{height:78px;resize:vertical}
+#dialog .reviewEditor label:first-child{margin-top:0}
+.reviewEditor .mergeList{max-height:16vh;font-size:12px;margin:6px 0}
+.reviewEditor .mergeList li{margin-bottom:6px}
+.reviewEditor .mergeList button{float:right;padding:1px 6px}
+.reviewEditor [role=alert]{min-height:2lh}
+@media(max-width:720px){
+ .reviewEditor{grid-template-columns:1fr;gap:4px}
+ .reviewStage{min-height:60px}
+ .reviewStage canvas{max-height:27vh}
+}
 .mcp { margin-top:10px; font-size:13px }
 .mcp summary, #techBody summary { color:var(--ink); padding:7px 0; cursor:pointer }
 #dialog p { overflow-wrap:anywhere; user-select:text }

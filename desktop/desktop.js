@@ -1131,7 +1131,32 @@ globalThis.photoMind=(()=>{
    toast(tr('已复制交接指令，在 {0} 中粘贴后确认发送',clientNames[client]))
   }catch(e){el.disabled=false;$('#shareNote').textContent=e.message}
  }
- function handoff(p){
+ const reviewView=()=>plugins.views.find(v=>v.permissions.includes('project.open'))
+ function reviewActions(p){
+  if(!reviewView())return ''
+  if(!p.path||dirty(p))return `<p>${tr('保存当前版本后继续交接。')}</p>`
+  return `<div class="row wrap reviewActions" data-doc="${p.id}" data-base="${esc(p.revision)}">
+   <button class="chip" data-act="reviewDraft">${icon('copy',14)}${tr('创建审阅副本')}</button>
+   <button class="chip" data-act="reviewReturn">${icon('history',14)}${tr('审阅 Agent 改稿')}</button>
+  </div>`
+ }
+ async function reviewAction(p,el,returning){
+  const view=reviewView(),base=p.revision,path=p.path
+  const ready=()=>view&&view===reviewView()&&p===current&&!p.closed&&p.revision===base&&p.path===path&&
+   path&&!dirty(p)&&idle(p)&&!p.external&&!p.writer&&!p.panel&&!p.running&&!p.preparing&&!p.accepting
+  if(!ready()||el.parentNode.dataset.doc!==String(p.id)||el.parentNode.dataset.base!==base){
+   toast(tr('请先同步或保存当前工程'));return
+  }
+  const {compose,summary}=await import('./review.js')
+  const versions=returning?await import('./versions.js'):null
+  if(!el.isConnected||!dialog.open||!ready())return
+  const input=$('#taskText')||$('#briefTask')
+  if(input){p.cmd=input.value;if($('#cmd'))$('#cmd').value=p.cmd}
+  if(!returning)return compose(p,{send,ready,clip,handoff,releaseFrame})
+  dialog.close()
+  return versions.receive(p,{send,mutate,releaseFrame,review:{ready,summary}})
+ }
+ function handoff(p,review=null){
   if(!idle(p)){toast(tr('请等当前编辑完成后再交接'));return}
   if(p.external){reportExternal(p);return}
   if(!p.path||dirty(p)){
@@ -1146,20 +1171,22 @@ globalThis.photoMind=(()=>{
   const view={project:title,revision:p.revision,size:[p.w,p.h]}
   if(p.history[p.index]?.label)view.version=p.history[p.index].label.slice(0,80)
   if(p.rect)view.box=clip(p)
-  const guide=read('guide',baseGuide).trim()
-  const context=['PhotoMind '+JSON.stringify(view),
+  const guide=review?'':read('guide',baseGuide).trim()
+  const context=review?.brief||['PhotoMind '+JSON.stringify(view),
    layer&&agentText('选中层 ','Selected layer ')+JSON.stringify(layer.name.slice(0,48))+' · '+layer.ref,
    p.rect&&agentText('仅改选区时，apply 的 within 取上述 box。','To edit only the selection, set within in apply to the box above.')].filter(Boolean).join('\n')
-  const summary=[title,layer&&layer.name,p.rect&&tr('选区 {0} × {1} px',p.rect[2],p.rect[3])].filter(Boolean).join(' · ')
+  const summary=review?.project||[title,layer&&layer.name,p.rect&&tr('选区 {0} × {1} px',p.rect[2],p.rect[3])].filter(Boolean).join(' · ')
   const supported=(host.clients||[]).filter(k=>clientNames[k])
   const target=provider?supported.find(k=>clientNames[k]===provider):supported.find(k=>k==='codex')??supported[0]
   const agent=provider==='Codex'||(!provider&&target==='codex')?'codex':'json'
   const launch=target?ok('openClient:'+target,tr('复制并打开 {0}',clientNames[target])):''
-  modal(tr('交给 Agent'),`<p>${tr('工作目录 · {0}',esc(folder(p)))}</p>
+  modal(review?tr('Agent 工作副本'):tr('交给 Agent'),`<p>${tr('工作目录 · {0}',esc(folder(p)))}</p>
    <label class="row">${tr('接入方式')}<select id="shareMethod"><option value="cli">CLI</option><option value="mcp">MCP</option></select></label>
+   ${review?`<p>${tr('让 Agent 修改副本。完成后在原稿中选择「交给 Agent → 审阅 Agent 改稿」。')}</p>`:`
    <div class="briefHead"><label for="briefTask">${tr('编辑任务')}</label><i class="spacer"></i>${guide?`<button data-act="appendGuide" aria-pressed="false">${tr('附加工程约定')}</button>`:''}</div>
    <textarea class="field handoff" id="briefTask" placeholder="${tr('希望 Agent 修改哪些地方？')}">${esc(p.cmd||'')}</textarea>
-   <details class="mcp" id="shareOriginal"><summary>${tr('交接原文')}<span title="${esc(summary)}">${esc(summary)}</span></summary>
+   ${reviewActions(p)}`}
+   <details class="mcp" id="shareOriginal" ${review?'open':''}><summary>${tr('交接原文')}<span title="${esc(summary)}">${esc(summary)}</span></summary>
     <textarea id="copyText" class="field" readonly aria-label="${tr('将复制的完整交接指令')}"></textarea>
    </details>
    <details class="mcp" id="shareMcp"><summary>${tr('本机 MCP 配置')}</summary>
@@ -1184,10 +1211,10 @@ globalThis.photoMind=(()=>{
    const model=allowLaunch&&agentModel(clientNames[target])
    $('#shareNote').textContent=(model?tr('模型 · {0}',model)+' · ':'')+(cli?tr('指令包含本机绘画命令。'):allowLaunch?tr('本次启动会附带 MCP 配置。'):tr('先在客户端配置 MCP。'))+
     ' '+tr('复制后粘贴到 {0}，确认后发送。',provider||'Agent')
-   $('#copyText').value=[task.value.trim(),context,cli&&cliBrief(p),full&&guide].filter(Boolean).join('\n')
+   $('#copyText').value=[task?.value.trim(),context,cli&&cliBrief(review?{path:review.project}:p),full&&guide].filter(Boolean).join('\n')
   }
   transport.onchange=update
-  task.oninput=update
+  if(task)task.oninput=update
   if(add)add.onclick=()=>{
    const include=add.getAttribute('aria-pressed')==='false'
    add.setAttribute('aria-pressed',String(include))
@@ -1195,7 +1222,7 @@ globalThis.photoMind=(()=>{
    update()
   }
   update()
-  if(!task.value)task.focus()
+  if(task&&!task.value)task.focus()
   $('#clientFormat').value=agent
   $('#clientFormat').onchange=e=>{$('#config').value=configText(p,e.target.value)}
  }
@@ -1559,6 +1586,10 @@ globalThis.photoMind=(()=>{
    return true
   }
   if(!p.native)return false
+  if(a==='reviewDraft'||a==='reviewReturn'){
+   reviewAction(p,el,a==='reviewReturn').catch(printError)
+   return true
+  }
   if(a==='importInfo'&&p.importInfo){showImportInfo(p);return true}
   if(a==='receiveLayers'||a==='matchColors'){
    if(!idle(p)||p.panel||p.running||p.preparing||p.accepting){toast(tr('请先结束当前操作'));return true}
@@ -1754,7 +1785,7 @@ globalThis.photoMind=(()=>{
   run('status')
  }
  const library=createLibrary({send,updateRecent,setIdle:value=>port.postMessage(value?'browsingIdle':'browsingActive')})
- const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview:library.remember,handoff})
+ const creation=createPaintingUI({send,saveProject,display,repaint,releaseFrame,clip,rememberPreview:library.remember,handoff,reviewActions})
  const protection=createProtection({send,open,saveProject,hidePanel,port,busy:()=>desktop.inFlight()})
  const output=createExportUI({send,formatExport:exportFile,videoStart,getItems:()=>shelf.items})
  const views=createViews()

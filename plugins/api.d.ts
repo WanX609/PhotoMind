@@ -48,6 +48,8 @@ export interface Snapshot {
     writable: boolean
     stopping: boolean
     stopped: boolean
+    // A pending stop lost its connection before acknowledgement.
+    stopUnconfirmed?: boolean
     failed: boolean
   }
   frame: {

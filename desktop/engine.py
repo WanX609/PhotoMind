@@ -668,8 +668,11 @@ class Session:
         if draft is None or body["ticket"] != draft.version:
             raise ConflictError("试画已过期，请重新预览")
         if self.receipt:
-            source, stamp, thumbnails = self.receipt
-            if _fingerprint(source) != stamp or _fingerprint(self.path) != self.stamp:
+            stamps, thumbnails = self.receipt
+            if (
+                any(_fingerprint(path) != stamp for path, stamp in stamps.items())
+                or _fingerprint(self.path) != self.stamp
+            ):
                 self.trial = self.receipt = None
                 raise ConflictError("打开时工程有更新，请重新打开最新版本。")
         self.doc.accept(draft)
@@ -837,15 +840,26 @@ class OpenJob:
 class FileReview:
     """One detached trial on the existing loader. Never give a file path to the page."""
 
-    def __init__(self, studio, key, session, path, blend, reference):
+    def __init__(self, studio, key, session, path, blend, reference, review=False):
         self.key = key
         self.source = path
-        self.stamp = _fingerprint(path)
+        self.stamps = {path: _fingerprint(path)}
+        self.original = session.path if review else None
         self.base = session.doc.version
         self.stop = Event()
         self.percent = 0
+        draft = session.doc.draft()
+        if review:
+            request = path.with_suffix(".review.json")
+            self.stamps[request] = _fingerprint(request)
+            self.stamps[session.path] = session.stamp
+            # A private read-only base for the loader. No transfer of autosave,
+            # live permits or ownership of the editor's mutable canvas.
+            draft._doc_id = session.doc._doc_id
+            draft._choices = session.doc._choices.copy()
+            draft._file_versions = {session.path: session.doc._file_versions[session.path]}
         self.future = studio.loader.submit(
-            _run_loader, self._run, session.doc.draft(), session.thumbs.copy(), blend, reference
+            _run_loader, self._run, draft, session.thumbs.copy(), blend, reference
         )
 
     def cancel(self):
@@ -881,11 +895,25 @@ class FileReview:
         draft._renderer.check = self._check
         try:
             self._check()
-            report = (
-                draft.match_colors(self.source, base=self.base)
-                if reference
-                else self._layers(draft, blend)
-            )
+            if self.original:
+                from impasto.review import prepare, stage
+
+                report, candidate = prepare(draft, self.original, self.source, check=self._check)
+                report.pop("ticket")  # Only the exact in-memory trial can be adopted here.
+                if report["violations"]:
+                    return (
+                        draft,
+                        {},
+                        {"report": report, "file": self.source.name, "image": candidate.image()},
+                    )
+                if report["changed"]:
+                    draft._renderer.check = None
+                    draft = stage(draft, candidate, report["task"])
+                    draft._renderer.check = self._check
+            elif reference:
+                report = draft.match_colors(self.source, base=self.base)
+            else:
+                report = self._layers(draft, blend)
             result = {"report": report, "file": self.source.name}
             thumbs = {}
             if report["changed"]:
@@ -906,13 +934,15 @@ class FileReview:
         if (
             session.doc.version != self.base
             or session.trial
-            or _fingerprint(self.source) != self.stamp
+            or any(_fingerprint(path) != stamp for path, stamp in self.stamps.items())
+            or self.original
+            and (session.path != self.original or session.saved != self.base)
         ):
             raise ConflictError("试画已过期，请重新预览")
         if "ticket" in result:
             draft._owner = get_ident()
             session.trial = draft
-            session.receipt = self.source, self.stamp, thumbs
+            session.receipt = self.stamps, thumbs
         return result
 
 
@@ -1324,6 +1354,9 @@ class Studio:
                 raise ValueError("请先采用或取消试画")
             if self._fresh(s)["changed"]:
                 raise ConflictError("打开时工程有更新，请重新打开最新版本。")
+            review = body.get("review") is True
+            if review and (not s.path or s.saved != s.doc.version or Path(path).is_symlink()):
+                raise ConflictError("请先保存并同步工程，已保留现有修改")
             self.receiving = FileReview(
                 self,
                 key,
@@ -1331,15 +1364,20 @@ class Studio:
                 Path(path).resolve(),
                 body.get("blend", "project"),
                 body.get("reference") is True,
+                review,
             )
             return {"working": True}
-        if cmd in ("agentInfo", "agentDraft", "agentFinish"):
+        if cmd in ("agentInfo", "agentDraft", "agentFinish", "reviewDraft"):
             if not s.path or s.trial or self._fresh(s)["changed"]:
                 raise ConflictError("请先保存并同步工程，已保留现有修改")
             if cmd == "agentInfo":
                 return {"document": s.doc._doc_id, "key": toolbox.agent_key(s)}
             if s.doc.version != s.saved:
                 raise ConflictError("请先保存工程")
+            if cmd == "reviewDraft":
+                from impasto.review import issue_saved
+
+                return issue_saved(s.doc, s.path, **body)
             if cmd == "agentDraft":
                 preview = None
                 if body.get("attach"):

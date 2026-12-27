@@ -13,11 +13,11 @@ function divider(stage){
 
 // The only path to disk is the host's native file picker. A cancelled review
 // owns no document changes. Adoption reuses the exact pixels reviewed here.
-export async function receive(p,{send,mutate,releaseFrame},reference=false){
- const title=reference?tr('参考图校色'):tr('接收外部改稿'),base=p.revision
- let data=await send('receiveStart',p,{reference})
+export async function receive(p,{send,mutate,releaseFrame,review},reference=false){
+ const title=review?tr('审阅 Agent 改稿'):reference?tr('参考图校色'):tr('接收外部改稿'),base=p.revision
+ let data=await send('receiveStart',p,review?{review:true,base}:{reference})
  if(!data)return
- const active=()=>p===current&&!p.closed&&base===p.revision
+ const active=()=>p===current&&!p.closed&&base===p.revision&&(!review||review.ready())
  const release=review=>{
   if(review?.image&&review.image!==p.frame)releaseFrame(review.image)
   if(p.closed)return
@@ -52,7 +52,8 @@ export async function receive(p,{send,mutate,releaseFrame},reference=false){
  const {report,file,ticket,image}=data
  const counts=report.counts??{}
  const warnings=(report.warnings??[]).map(w=>`<li>${esc(tr(w))}</li>`).join('')
- if(!ticket){
+ const blocked=review&&report.violations.length>0
+ if(!ticket&&!(blocked&&image)){
   if(reference){
    dialog.close()
    toast(report.reason==='no_editable_paint'?tr('没有可校色的原生笔迹，已保留原稿。'):tr('色差没有减小，已保留原稿。'))
@@ -63,7 +64,7 @@ export async function receive(p,{send,mutate,releaseFrame},reference=false){
   return
  }
  const labels={patched:tr('局部修改'),added:tr('新增'),metadata:tr('属性变化'),replaced:tr('替换'),removed:tr('移除')}
- const changes=reference
+ const changes=review?review.summary(report):reference
   ?`<li><strong>${tr('平均色差')} · ΔE76　${report.before.mean_de76.toFixed(2)} → ${report.candidate.mean_de76.toFixed(2)}</strong></li><li>${tr('仅调整可编辑的原生笔迹，保留外部图层。')}</li>`
   :Object.entries(labels).filter(([key])=>counts[key]).map(([key,name])=>
    `<li><strong>${name} · ${counts[key]}</strong>　${report[key].map(esc).join(' · ')}${counts[key]>report[key].length?'…':''}</li>`).join('')
@@ -72,8 +73,9 @@ export async function receive(p,{send,mutate,releaseFrame},reference=false){
    ${comparison()}
    <div class="compareLegend row"><span class="cut">${tr('当前画面')}</span><i class="spacer"></i><span class="cut">${reference?tr('校色预览'):esc(file)}</span></div>
    <ul class="mergeList">${changes}${warnings}</ul>
-   <p>${risky?tr('被替换或移除的图层仍保留在上一版本。'):tr('改稿将作为一个新版本，可一步撤销。')}</p>
-  </div>`,`<button class="primary" type="button" data-receive>${tr('采用改稿')}</button>`)
+   <p>${blocked?tr('改稿超出约定范围，无法采用。原稿和副本均已保留。'):risky?tr('被替换或移除的图层仍保留在上一版本。'):tr('改稿将作为一个新版本，可一步撤销。')}</p>
+   ${blocked?`<div class="actions"><button data-act="dismiss">${tr('关闭')}</button></div>`:''}
+  </div>`,blocked?'':`<button class="primary" type="button" data-receive>${tr('采用改稿')}</button>`)
  const stage=dialog.querySelector('.compareStage'),before=stage.querySelector('.before')
  const ratio=Math.min(1,1600/Math.max(p.w,p.h))
  before.width=Math.max(1,Math.round(p.w*ratio));before.height=Math.max(1,Math.round(p.h*ratio))
@@ -85,6 +87,7 @@ export async function receive(p,{send,mutate,releaseFrame},reference=false){
   releaseFrame(before)
   if(!accepting)release(data)
  })
+ if(blocked)return
  dialog.querySelector('[data-receive]').onclick=async()=>{
   if(accepting||!dialog.open)return
   if(!active()||p.pending||p.running||p.preparing||p.writer||p.checking||p.panel){
@@ -95,6 +98,7 @@ export async function receive(p,{send,mutate,releaseFrame},reference=false){
   const result=await mutate(p,'adopt',{ticket,base},null,image)
   if(!result){release(data);return}
   p.rect=null
+  if(review)p.lastAgentChange=[base,result.revision]
   if(p===current)toast(tr('已采用'))
  }
 }

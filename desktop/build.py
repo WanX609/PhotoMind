@@ -411,6 +411,7 @@ def ui():
         "live-views.js",
         "view-worker.js",
         "versions.js",
+        "review.js",
         "tools.css",
         "desktop.css",
         "live.js",

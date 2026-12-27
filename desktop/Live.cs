@@ -28,6 +28,7 @@ internal sealed partial class LiveFeed : IDisposable
         // since left the two-image cache. A heartbeat is not a frame request.
         internal bool Captured;
         internal string? Stopping;
+        internal bool StopUnconfirmed;
         internal long LastSave=note.savedAt;
         // Only connected publishers have cursors. A heartbeat is not a new stroke.
         internal readonly Dictionary<long,long> Seen=[];
@@ -282,6 +283,7 @@ internal sealed partial class LiveFeed : IDisposable
         else
         {
             rows.Remove(row);
+            if (row.Note.writer!=news.writer || news.stopped) row.StopUnconfirmed=false;
             if (row.Client!=client || row.Note.writer!=news.writer || news.stopped) row.Stopping=null;
             if (news.savedAt>0) row.LastSave=news.savedAt;
             row.Client=client;
@@ -467,6 +469,7 @@ internal sealed partial class LiveFeed : IDisposable
     {
         row.Seen.Remove(client);
         if (row.Client!=client) return;
+        if (row.Stopping!=null && !row.Note.stopped) row.StopUnconfirmed=true;
         row.Client=0;
         row.Stopping=null;
         if (selected==row.Id) Notify();
@@ -488,6 +491,7 @@ internal sealed partial class LiveFeed : IDisposable
         id=row.Id,n.source,n.size,n.revision,n.status,n.label,n.layer,n.count,n.focus,n.generation,
         name=n.path.Length>0 ? Path.GetFileNameWithoutExtension(n.path) : "未命名画布",
         path=n.path, saved=n.saved, connected=row.Client!=0, failed=row.Failed,
+        stopUnconfirmed=row.StopUnconfirmed,
         n.writer,n.stopped,n.agent,stopping=row.Stopping!=null,savedAt=row.LastSave,n.fileStamp,layers,
         age=Math.Max(0,(Environment.TickCount64-row.Changed)/1000)
     };
@@ -585,7 +589,7 @@ internal sealed partial class LiveFeed : IDisposable
             {
                 if (currentOnly && id!=selected)
                     throw new InvalidOperationException(UiText.T("绘画会话已变化，请确认当前画布。"));
-                if (expected is { } stamp && (row.Failed || row.Client!=0 && !row.Note.stopped ||
+                if (expected is { } stamp && (row.Failed || row.StopUnconfirmed || row.Client!=0 && !row.Note.stopped ||
                     row.Note.status!="saved" || row.Note.revision!=stamp.Field("revision") ||
                     row.Note.generation!=stamp.GetProperty("generation").GetInt64() ||
                     !ReferenceEquals(last?.Note,row.Note)))

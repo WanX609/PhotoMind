@@ -321,6 +321,33 @@ async def check(process, fixture, collaboration, scene, drawing):
         resumed.save()
         await phase("returned")
         assert Canvas.open(project).version == resumed.version
+        await phase("review-issued")
+        (work,) = project.parent.glob("review-*.photomind")
+        # A separate installed SDK opens the working file and exits before review.
+        await asyncio.to_thread(
+            subprocess.run,
+            [
+                str(APP / "runtime/python.exe"),
+                "-X",
+                "utf8",
+                "-c",
+                (
+                    "import sys; from impasto import Canvas; d=Canvas.open(sys.argv[1]);"
+                    "d.stroke([(50,55)],'orange',18,layer='续画');d.save();"
+                    "d.stroke([(72,64)],'gold',18,layer='续画');d.save()"
+                ),
+                str(work),
+            ],
+            env={**os.environ, "IMPASTO_LIVE": "0"},
+            check=True,
+            timeout=15,
+        )
+        ready = Canvas(16, 16)
+        ready.save(root / "交回标记.photomind")
+        await phase("review-saved")
+        final_doc = Canvas.open(project)
+        assert final_doc.image().tobytes() == Canvas.open(work).image().tobytes()
+        assert final_doc.undo() == resumed.version
         result = await asyncio.to_thread(process.wait, 35)
         assert not idle, f"Unchanged background canvases were repainted: {idle}"
         data = json.loads((CHECK / "report.json").read_bytes())

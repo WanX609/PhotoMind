@@ -248,6 +248,14 @@ def parser():
     look.add_argument("--since", help="compare visible pixels with this revision")
     look.add_argument("--mode", choices=("color", "gray", "values", "mirror"), default="color")
     look.add_argument("--overwrite", action="store_true")
+    handoff = command("handoff", "create, review or accept an independent working copy")
+    operation = handoff.add_mutually_exclusive_group(required=True)
+    operation.add_argument("--issue", metavar="BRIEF.json", help="task and optional review scope")
+    operation.add_argument("--inspect", metavar="WORK.photomind")
+    operation.add_argument("--accept", metavar="WORK.photomind")
+    handoff.add_argument("--base", help="required original revision for --issue")
+    handoff.add_argument("--preview", help="optional new comparison PNG for --inspect")
+    handoff.add_argument("--ticket", help="exact --inspect receipt required for --accept")
     accept = command("accept", "commit an exact staged result as one edit")
     accept.add_argument("candidate")
     accept.add_argument("--base", required=True)
@@ -403,6 +411,20 @@ def invoke(command, args):
     from .bridge import Workspace, _optional_feedback
 
     ws = Workspace(source="CLI")
+    if command == "handoff":
+        from . import review
+
+        source = ws.path(args["project"])
+        if args["issue"] and args["base"] and not (args["ticket"] or args["preview"]):
+            from ._pack_manifest import unique
+
+            request = json.loads(Path(args["issue"]).read_bytes(), object_pairs_hook=unique)
+            return review.issue(source, args["base"], **request)
+        if args["inspect"] and not (args["base"] or args["ticket"]):
+            return review.inspect(source, args["inspect"], preview=args["preview"])
+        if args["accept"] and args["ticket"] and not (args["base"] or args["preview"]):
+            return review.accept(source, args["accept"], args["ticket"])
+        raise ValueError("use --issue with --base, --inspect [--preview] or --accept with --ticket")
     if command == "import-layers":
         return ws.import_layers(**args)
     if command == "technique":

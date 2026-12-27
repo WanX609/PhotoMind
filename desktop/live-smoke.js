@@ -389,6 +389,42 @@
   verify(art.layers.length===3&&art.layers.some(l=>l.name==='近景'&&l.count===2)&&
    art.layers.some(l=>l.name==='续画'&&l.count===2)&&!dirty(art),'lost manual work or a late save after round trip')
   await signal('returned')
+  desktop.handoff(art)
+  click('reviewDraft',dialog)
+  await until(()=>$('#reviewTask'),'missing review editor')
+  $('#reviewTask').value='局部补色'
+  $('#reviewLayer').value=art.layers.find(l=>l.name==='续画').ref
+  const mark=(kind,box,note='')=>{
+   $('#reviewKind').value=kind
+   $('#reviewKind').onchange()
+   $('#reviewNote').value=note
+   $('#reviewBox').value=box
+   $('#reviewBox').oninput()
+   $('#reviewAdd').click()
+  }
+  mark('within','0,0,200,200')
+  mark('protect','150,140,185,185')
+  mark('note','25,30,100,100','加一笔暖色')
+  await capture('review-brief')
+  $('#reviewCreate').click()
+  await until(()=>$('#copyText')?.value.includes('review-'),'working copy not issued')
+  verify(!$('#copyText').value.includes('潮汐.photomind'),'brief targeted the master')
+  click('dismiss',dialog)
+  await signal('review-issued')
+  await until(async()=> (await state()).rows.some(r=>r.name==='交回标记'),'work copy not ready')
+  desktop.handoff(art)
+  click('reviewReturn',dialog)
+  await until(()=>dialog.querySelector('[data-receive]'),'cannot accept reviewed work')
+  verify(art.revision===latest&&dialog.textContent.includes('加一笔暖色'),'review changed base or lost note')
+  await capture('review-compare')
+  dialog.querySelector('[data-receive]').click()
+  await until(()=>art.revision!==latest&&!art.pending,'adoption failed')
+  verify(dirty(art)&&art.layers.find(l=>l.name==='续画').count===4,'missing multi-save changes')
+  key('z');await art.queue
+  verify(art.revision===latest&&!dirty(art),'review should undo in one step')
+  key('Z',true);await art.queue
+  verify(await desktop.saveProject(art),'save reviewed work')
+  await signal('review-saved')
   log.ok=!log.errors.length
  }
  async function pairing(){

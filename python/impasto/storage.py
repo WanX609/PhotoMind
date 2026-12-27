@@ -1251,6 +1251,11 @@ def working_copy(doc, source: Path, target: Path):
 
 def read_continuation(doc, source: Path, target: Path, **options):
     """Bind a verified append-only continuation to the original save guard. No writes."""
+    return check_continuation(doc, source, target, **options)[0]
+
+
+def check_continuation(doc, source: Path, target: Path, **options):
+    """Also return the work file's save token and head digest from the verified snapshot."""
     doc._idle()
     if target.is_symlink() or target.stat().st_nlink != 1:
         raise ValueError("工作副本需要是独立的原生工程")
@@ -1284,8 +1289,9 @@ def read_continuation(doc, source: Path, target: Path, **options):
                 raise ConflictError("工作副本改写了旧版本，原工程保持不变")
     # Undoing back to the starting point can still leave a new redo branch.
     # The desktop discards the working copy after a successful return.
+    proof = candidate._file_versions[target].token, digests[candidate.version]
     if candidate.version == doc.version and len(candidate._history) == len(doc._history):
-        return None
+        return None, proof
     key = candidate.version
     while key not in doc._history:
         key = candidate._history[key].parent
@@ -1294,7 +1300,7 @@ def read_continuation(doc, source: Path, target: Path, **options):
     if key != doc.version:
         raise ConflictError("改稿未接续当前版本，已保留独立副本")
     candidate._file_versions = {source: _Handoff(saved.token, doc.version, groups)}
-    return candidate
+    return candidate, proof
 
 
 @contextmanager
