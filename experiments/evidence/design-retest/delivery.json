@@ -1,0 +1,147 @@
+{
+  "bakery": {
+    "size": [
+      1080,
+      1350
+    ],
+    "revision": "9bdcde86e753401b84863eee18085568",
+    "ppi": 72,
+    "sha256": "94516e28c47e68761a7b0f1200fc695990f75ef26ce2567df635c238a29a217b",
+    "layers": 4,
+    "changed_layer": "cf89efbf30cc4f3f88d80f474a664fb0",
+    "compared_to": "incoming",
+    "changed_pixels": 33559,
+    "bounds": [
+      44,
+      1232,
+      1012,
+      1322
+    ],
+    "checked_box": [
+      0,
+      1200,
+      1080,
+      1350
+    ],
+    "outside": 0,
+    "undo_redo": true,
+    "png_match": true,
+    "attachments": 3
+  },
+  "synth": {
+    "size": [
+      1080,
+      1350
+    ],
+    "revision": "c36a30dd8f064c3191f2f3e4203b91db",
+    "ppi": 72,
+    "sha256": "eac6c1196a8ee4b9553ba7335190deb728e343d8added9ba8fe948fd9112a99a",
+    "layers": 4,
+    "changed_layer": "add3b6d613b9409c9f67b8f3073e8777",
+    "compared_to": "proof",
+    "changed_pixels": 7050,
+    "bounds": [
+      50,
+      668,
+      445,
+      705
+    ],
+    "checked_box": [
+      42,
+      650,
+      463,
+      730
+    ],
+    "outside": 0,
+    "undo_redo": true,
+    "png_match": true,
+    "attachments": 3
+  },
+  "magazine": {
+    "size": [
+      1200,
+      1600
+    ],
+    "revision": "5144893d01c94435835e21ac382f0919",
+    "ppi": 305,
+    "sha256": "f6a5e567cdc3a15fb13861f74effbef54cbd18b443ac35a6ec99e4ddead4854e",
+    "layers": 3,
+    "changed_layer": "cf0b22268e3d4a3b954605134f082c42",
+    "compared_to": "incoming",
+    "changed_pixels": 116161,
+    "bounds": [
+      574,
+      400,
+      1032,
+      746
+    ],
+    "checked_box": [
+      540,
+      360,
+      1080,
+      780
+    ],
+    "outside": 0,
+    "undo_redo": true,
+    "png_match": true,
+    "attachments": 2
+  },
+  "handover": {
+    "size": [
+      1080,
+      1350
+    ],
+    "revision": "80ccbb37c6f447d68f9249b4b97c24b6",
+    "ppi": 72,
+    "sha256": "ef8af919ad3f2ce1812f74362cdc2cde04a85e4112b007133d308c67acebc250",
+    "layers": 5,
+    "changed_layer": "cf89efbf30cc4f3f88d80f474a664fb0",
+    "compared_to": "client",
+    "changed_pixels": 1486,
+    "bounds": [
+      909,
+      875,
+      957,
+      943
+    ],
+    "checked_box": [
+      900,
+      865,
+      970,
+      950
+    ],
+    "outside": 0,
+    "undo_redo": true,
+    "png_match": true,
+    "attachments": 3
+  },
+  "pipeline": {
+    "size": [
+      1440,
+      900
+    ],
+    "revision": "3b96370907ec4b1682dde46b36855daf",
+    "ppi": 72,
+    "sha256": "891750a37ea34df928ec458b5703fbfcac224b730f76d93d17e7f05a48560612",
+    "layers": 4,
+    "changed_layer": "c5360384490d4d1c9b5d16b7482350d3",
+    "compared_to": "incoming",
+    "changed_pixels": 484,
+    "bounds": [
+      1167,
+      831,
+      1203,
+      849
+    ],
+    "checked_box": [
+      1100,
+      810,
+      1370,
+      875
+    ],
+    "outside": 0,
+    "undo_redo": true,
+    "png_match": true,
+    "attachments": 3
+  }
+}

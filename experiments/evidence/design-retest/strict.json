@@ -1,0 +1,28 @@
+{
+  "name": "strict",
+  "time": "2026-12-27T19:53:51.855208+08:00",
+  "pid": 52760,
+  "exception": "PreflightError",
+  "message": "Design preflight failed\n  overflow #date (right 155.75 px)\n  overlap #flavour / #product (522.78 x 36 px)",
+  "issues": [
+    {
+      "code": "overflow",
+      "id": "date",
+      "direction": "right",
+      "px": "155.75"
+    },
+    {
+      "code": "overlap",
+      "id": "flavour",
+      "other": "product",
+      "width_px": "522.78",
+      "height_px": "36"
+    }
+  ],
+  "duration_s": 8.695724999997765,
+  "same_revision": true,
+  "same_source": true,
+  "same_pixels": true,
+  "copy_sha256": "c4108a0e20545de1764138205cf8413cc7790079933ebd72a116f1441a85f7bf",
+  "original_sha256": "c4108a0e20545de1764138205cf8413cc7790079933ebd72a116f1441a85f7bf"
+}

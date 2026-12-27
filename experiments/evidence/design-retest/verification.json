@@ -1,0 +1,187 @@
+{
+  "input_sha256": {
+    "incoming.photomind": "8F3D8A870FFBE6F1AF8362DF4EBB5CF64EC2F533CE468778947DF44E337E4219",
+    "photo.jpg": "4B1484E9BB55652E30A56C03C27141938885A09E4B3C0BCABB8841E1E94ED9D9",
+    "short-warning.html": "FDDCBC86BAC83BCC2F07D5797545714CCD4320A2E1079976C7C6D44409865962"
+  },
+  "delivery_sha256": {
+    "final.photomind": "F6A5E567CDC3A15FB13861F74EFFBEF54CBD18B443AC35A6EC99E4DDEAD4854E",
+    "final.png": "A3D39B943FB2DC6F5DB6DD5BAAFE155DF7196D46A1A3E53B6E52AD0052241963"
+  },
+  "incoming": {
+    "size": [
+      1200,
+      1600
+    ],
+    "ppi": 72,
+    "revision": "aa62629e15c548648fa7984400099154",
+    "active": "fafce32fcee04adb9a0f8f08f4308260",
+    "layers": [
+      {
+        "id": "cf0b22268e3d4a3b954605134f082c42",
+        "name": "NASA · William Anders · AS08-14-2383"
+      },
+      {
+        "id": "fafce32fcee04adb9a0f8f08f4308260",
+        "name": "绕行 · 铅笔轨迹"
+      },
+      {
+        "id": "df1481d5e79b4df8aa6f19300fcddba7",
+        "name": "cover"
+      }
+    ],
+    "tags": []
+  },
+  "final": {
+    "size": [
+      1200,
+      1600
+    ],
+    "ppi": 305,
+    "revision": "5144893d01c94435835e21ac382f0919",
+    "active": "fafce32fcee04adb9a0f8f08f4308260",
+    "layers": [
+      {
+        "id": "cf0b22268e3d4a3b954605134f082c42",
+        "name": "NASA · William Anders · AS08-14-2383"
+      },
+      {
+        "id": "fafce32fcee04adb9a0f8f08f4308260",
+        "name": "绕行 · 铅笔轨迹"
+      },
+      {
+        "id": "df1481d5e79b4df8aa6f19300fcddba7",
+        "name": "cover"
+      }
+    ],
+    "tags": []
+  },
+  "native_layer_attributes_equal_except_photo_count": true,
+  "edit_report": {
+    "layers": [
+      {
+        "id": "cf0b22268e3d4a3b954605134f082c42",
+        "name": "NASA · William Anders · AS08-14-2383",
+        "marks_delta": 4,
+        "removed": false
+      }
+    ],
+    "pixels": {
+      "count": 116161,
+      "bounds": [
+        574,
+        400,
+        1032,
+        746
+      ],
+      "max_delta": 25,
+      "inside": 116161,
+      "outside": 0
+    }
+  },
+  "non_photo_layers": {
+    "绕行 · 铅笔轨迹": {
+      "original_and_final_rgba_sha256": "bb3004b82bb68f0a419693d77e9f5f97b7d610b7d93008975c0428ba58d84bcc",
+      "same_operations_checked": 5,
+      "same_object_details": true
+    },
+    "cover": {
+      "original_and_final_rgba_sha256": "47a40bf5e3102ac8aa11a1d5e6c16fc3fdef6bc85fd7bc6827ea860a4437883c",
+      "same_operations_checked": 1,
+      "same_object_details": true
+    }
+  },
+  "original_and_final_cover_source_sha256": "2b24b1581888640731565a9b61901b1a93cb764914619401d3a9a87678b4fb0f",
+  "print": {
+    "png_ppm_and_unit": [
+      12000,
+      12000,
+      1
+    ],
+    "png_ppi": [
+      304.8,
+      304.8
+    ],
+    "png_mm": [
+      100.0,
+      133.33333333333334
+    ],
+    "project_ppi": 305,
+    "project_mm": [
+      99.93442622950819,
+      133.24590163934425
+    ],
+    "host_png_ppi": [
+      305.0032,
+      305.0032
+    ],
+    "project_pixels_equal_both_png": true
+  },
+  "source": {
+    "input_size": [
+      3000,
+      3000
+    ],
+    "offset": [
+      -900,
+      -975
+    ],
+    "clip": [
+      900,
+      975,
+      2100,
+      2575
+    ],
+    "pre_filter_equal_source": true,
+    "raster_bounds": [
+      -900,
+      -975,
+      2100,
+      2025
+    ],
+    "raster_id": "bcd55aa7385949deb89548ae626303f1"
+  },
+  "local": {
+    "box": [
+      540,
+      360,
+      1080,
+      780
+    ],
+    "roi": [
+      715,
+      475,
+      875,
+      595
+    ],
+    "before": {
+      "luma_mean": 190.141875,
+      "luma_std": 32.84552983006528,
+      "mean_abs_dx": 5.878197064989518,
+      "box_any_255": 103,
+      "box_all_255": 0
+    },
+    "after": {
+      "luma_mean": 191.69057291666667,
+      "luma_std": 34.39011538407657,
+      "mean_abs_dx": 6.72688679245283,
+      "box_any_255": 103,
+      "box_all_255": 0
+    }
+  },
+  "preflight": {
+    "short_source_roundtrip_bytes": true,
+    "short_other_two_layers_unchanged": true,
+    "short_project_ppi": 305,
+    "long_issue": [
+      {
+        "code": "overflow",
+        "id": "headline",
+        "direction": "right",
+        "px": "3638"
+      }
+    ],
+    "long_sha256_equals_final": true
+  },
+  "seconds": 2.764
+}
