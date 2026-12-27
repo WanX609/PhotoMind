@@ -249,6 +249,11 @@ class Document:
 
     def _commit(self, label, *, origin=None, request=None, digest=None, runs=()):
         self._writable()
+        entries = self._state.attachments
+        if entries and entries is not self._history[self._head].state.attachments:
+            from .attachments import check_commit
+
+            check_commit(self._history, entries)
         head = uid()
         previous = self._head
         old_redo = self._redo
@@ -615,6 +620,48 @@ class Document:
 
     def tags(self):
         return self._state.tags.copy()
+
+    def attachment_names(self) -> tuple[str, ...]:
+        """Return the current revision's namespaced data keys without their payloads."""
+        self._check_owner()
+        return tuple(sorted(self._state.attachments))
+
+    def attachment(self, name: str, *, revision=None) -> bytes | None:
+        """Read opaque data. The host never interprets its contents or follows paths."""
+        from .attachments import check_name
+
+        self._check_owner()
+        check_name(name)
+        state = self._state if revision is None else self._history[revision].state
+        return state.attachments.get(name)
+
+    def set_attachment(self, name: str, data: bytes | None) -> None:
+        """Store immutable bytes or remove a key with None, in the same edit as its artwork."""
+        from .attachments import check_name, check_size
+
+        self._check_owner()
+        self._ordinary()
+        check_name(name)
+        if data is not None and type(data) is not bytes:
+            raise TypeError("attachment data must be bytes or None")
+        current = self._state.attachments
+        if current.get(name) == data:
+            return
+        entries = current.copy()
+        if data is None:
+            del entries[name]
+        else:
+            entries[name] = data
+            check_size(entries)
+        with self._change("Update attachment " + name):
+            self._state.attachments = entries
+
+    @classmethod
+    def peek_attachment(cls, path, name: str) -> tuple[str, bytes | None]:
+        """Read the saved head and one attachment in one transaction, without loading paint."""
+        from .attachments import peek
+
+        return peek(Path(path), name)
 
     def _locate(self, key):
         for node in self._state.nodes.values():

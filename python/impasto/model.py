@@ -414,6 +414,8 @@ class State:
     ppi: int = 72
     composite_space: str = "linear"
     channel_depth: int = 16
+    # Replace the mapping on write. Clones and frozen recovery jobs share the old one.
+    attachments: dict[str, bytes] = field(default_factory=dict)
 
     def layer_rows(self, *, brief=False, masked=(), counts=None):
         # Iterative so inspecting the tree cannot keep tile caches in a closure cycle.
@@ -490,6 +492,7 @@ class State:
             self.ppi,
             self.composite_space,
             self.channel_depth,
+            self.attachments,
         )
 
     def share_pages(self, original):

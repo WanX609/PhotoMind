@@ -307,6 +307,7 @@ def prepare(
     before = doc._state
     sheet = read(path, limit=limit)
     state = sheet.state
+    state.attachments = before.attachments
     if state.size != before.size:
         raise ValueError("Canvas size changed. Open this file as a new project instead.")
     report = sheet.report()

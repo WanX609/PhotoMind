@@ -154,6 +154,7 @@ def switch(canvas, candidate, previous, choice):
         if (
             live.roots != old.roots
             or live.tags != old.tags
+            or live.attachments != old.attachments
             or any(not node.matches(live.nodes.get(key)) for key, node in old.nodes.items())
         ):
             raise ConflictError("switch canvas size before making further edits")
@@ -184,17 +185,28 @@ def switch(canvas, candidate, previous, choice):
     if live.active != old.active and live.active in merged.nodes:
         merged.active = live.active
 
-    for tag in old.tags.keys() | live.tags.keys():
-        after = live.tags.get(tag)
-        if after == old.tags.get(tag):
-            continue
-        if new.tags.get(tag) != old.tags.get(tag) and new.tags.get(tag) != after:
-            raise ConflictError(f"later changes to trial tag {tag!r}")
-        if after is None:
-            merged.tags.pop(tag, None)
-        else:
-            merged.tags[tag] = after
+    merged.tags = _merge_fields("tag", old.tags, new.tags, live.tags)
+    merged.attachments = _merge_fields(
+        "attachment", old.attachments, new.attachments, live.attachments
+    )
     refs = {key for ids in merged.tags.values() for key in ids}
     if refs and refs.difference(canvas._locations(refs, state=merged, missing=True)):
         raise ConflictError("a later tag references a mark removed by this choice")
     return target.label, merged
+
+
+def _merge_fields(kind, old, new, live):
+    if old == live:
+        return new
+    merged = new.copy()
+    for key in old.keys() | live.keys():
+        after = live.get(key)
+        if after == old.get(key):
+            continue
+        if new.get(key) != old.get(key) and new.get(key) != after:
+            raise ConflictError(f"later changes to trial {kind} {key!r}")
+        if after is None:
+            merged.pop(key, None)
+        else:
+            merged[key] = after
+    return merged

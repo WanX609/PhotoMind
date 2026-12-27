@@ -85,6 +85,37 @@ c.save("art.photomind")
 
 从[第一幅画](START.md#第一幅画)开始。想看完整的“取底色、生成、重画、保住补笔、保存、重开”流程，可以直接运行 `python examples/canopy.py`。每次都在 `.artifacts/canopy` 下创建独立目录，输出疏密两张 PNG 和保留两种状态的原生工程。
 
+## 随版本保存插件数据
+
+插件可以用普通绘画层保存可见内容，并把可编辑的源数据和素材作为附件放进同一次 `edit`。未安装插件时仍可查看、导出和撤销这些图层。宿主只保存不可变字节，不执行附件，也不会按其中的路径读取文件。插件需自行检查格式、版本和关联图层是否仍与源数据匹配。
+
+```python
+import json
+from impasto import Canvas
+
+c = Canvas(480, 240)
+with c.edit("添加标志", base=c.version):
+    layer = c.layer("标志")
+    mark = c.ellipse(120, 120, 64, 64, "#166659")
+    c.set_attachment("studio.logo", json.dumps({"layer": layer, "mark": mark}).encode())
+c.save("logo.photomind")
+
+# 一次只读事务内拿到当前修订和指定附件，无需解码笔迹及其他图片
+base, data = Canvas.peek_attachment("logo.photomind", "studio.logo")
+c = Canvas.open("logo.photomind")
+with c.edit("更新标志", base=base):
+    info = json.loads(data)
+    c.tint(info["mark"], "#BD442E")
+    info["ink"] = "#BD442E"
+    c.set_attachment("studio.logo", json.dumps(info).encode())
+c.save()
+```
+
+- `c.attachment_names()` 返回按名称排序的元组。`c.attachment(name, revision=...)` 读取历史版本，省略版本读取当前状态。键不存在时返回 `None`，空字节串 `b""` 也是合法内容。`c.set_attachment(name, None)` 从当前版本移除该键，早期历史仍保留数据。请勿存入密钥。
+- 名称至多 128 个字符，用点分隔至少两段，每段以小写英文字母开头，可跟小写字母、数字或连字符。每项上限 16 MiB，每个版本最多 256 项、合计 64 MiB。全历史按内容去重后最多 256 MiB，附件目录共享后共计最多 262,144 个条目。超过预算会取消提交。
+- `peek_attachment` 只校验定位所需的元数据和所读取的附件。实际改稿请打开完整工程，用返回的版本号做 `edit(base=...)` 检查，保存时 SDK 还会检查磁盘写入令牌。多个工作区间需要明确约定每个命名空间的用途，附件名不提供访问控制。
+- 原生工程、另存副本、自动恢复和撤销保留附件。PSD、ORA 和平面图像仅交付画面或图层。**不支持附件的旧版可以查看普通图层，但用旧版重新保存会丢失附件索引**，交接可编辑原稿时请使用支持此接口的版本。
+
 ## 连续改稿
 
 ### 换色与取色

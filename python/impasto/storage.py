@@ -138,7 +138,7 @@ class _Saved(NamedTuple):
 
 
 # Keep structural keys, not an extra index of every individual brush or revision.
-_LINKS = frozenset(("page", "block", "layer", "asset"))
+_LINKS = frozenset(("page", "block", "layer", "asset", "attachments", "attachment"))
 
 
 class _Writer:
@@ -1090,6 +1090,7 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None, sha
                 _initialize(db, version)
                 orders = {}
                 clocks = {}
+                attachments = {}
             else:
                 prior, meta = _metadata(db)
                 version = meta.get("format", FORMAT)
@@ -1098,6 +1099,7 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None, sha
                     raise ValueError("save generation exhausted")
                 orders = meta.get("paint_order", {})
                 clocks = meta.get("stroke_clock", {})
+                attachments = meta.get("attachments", {})
                 expected = doc._file_versions[path]
                 if prior != expected.token or meta["doc"] != doc._doc_id:
                     raise ConflictError("file changed since open/save. Use a new path or reload.")
@@ -1120,6 +1122,13 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None, sha
                 if rev.id in known:
                     continue
                 root = writer.state(rev.state, original)
+                if rev.state.attachments:
+                    from .attachments import write
+
+                    previous = doc._history[rev.parent].state.attachments if rev.parent else {}
+                    attachments[rev.id] = write(
+                        writer, rev.state.attachments, previous, attachments.get(rev.parent)
+                    )
                 if rev.timing:
                     clocks[rev.id] = writer.put("clock", rev.timing)
                 if rev.runs:
@@ -1143,6 +1152,8 @@ def _persist(doc, path, token, *, created, copy_format=None, page_keys=None, sha
                     (rev.id, data, _hash("revision", data)),
                 )
             indices = {"paint_order": orders, "stroke_clock": clocks, "generation": generation}
+            if attachments:
+                indices["attachments"] = attachments
             if version != FORMAT:
                 indices["format"] = version
             if original != doc.size:
@@ -1264,7 +1275,8 @@ def read_continuation(doc, source: Path, target: Path, **options):
         original = _source_version(db, doc, source)
         updated = _source_version(copy, candidate, target)
         indices = [
-            (original.get(k, {}), updated.get(k, {})) for k in ("paint_order", "stroke_clock")
+            (original.get(k, {}), updated.get(k, {}))
+            for k in ("paint_order", "stroke_clock", "attachments")
         ]
         digests = dict(copy.execute("SELECT id,digest FROM revisions"))
         for key, digest in db.execute("SELECT id,digest FROM revisions"):
@@ -1422,8 +1434,17 @@ def _read_history(db, m, reuse, resident=None, *, handoff=None):
     orders = m.get("paint_order", {})
     if not isinstance(orders, dict) or not all(isinstance(k, str) for k in orders.values()):
         raise ValueError("invalid paint order index")
+    attachments = m.get("attachments", {})
+    if not isinstance(attachments, dict):
+        raise ValueError("invalid attachment index")
+    if attachments:
+        from .attachments import Reader
+
+        payloads = Reader(reader)
     for key, parent, label, stamp, root, origin, request, request_hash in _records(db):
         state = reader.state(root)
+        if key in attachments:
+            state.attachments = payloads.load(attachments[key])
         runs = ()
         if key in orders:
             rows = json.loads(_read_blob(db, orders[key], "order"))
@@ -1448,6 +1469,8 @@ def _read_history(db, m, reuse, resident=None, *, handoff=None):
         raise ValueError("clock for unknown revision")
     if not orders.keys() <= history.keys():
         raise ValueError("paint order for unknown revision")
+    if not attachments.keys() <= history.keys():
+        raise ValueError("attachments for unknown revision")
     names, choices = _index(m, history)
     if (
         history[m["head"]].state.size != size
