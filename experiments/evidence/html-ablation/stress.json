@@ -1,0 +1,290 @@
+{
+  "a": {
+    "old": "月球来信",
+    "next": "来自月球的第一封信",
+    "direct": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        41,
+        24,
+        1036,
+        383
+      ],
+      "lines": 1,
+      "outside": false
+    },
+    "start": {
+      "copy": "月球来信",
+      "rect": [
+        34,
+        24,
+        1034,
+        383
+      ],
+      "lines": 1,
+      "outside": false
+    },
+    "live": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        41,
+        24,
+        1036,
+        383
+      ],
+      "lines": 1,
+      "outside": false
+    },
+    "reopen": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        41,
+        24,
+        1036,
+        383
+      ],
+      "lines": 1,
+      "outside": false
+    }
+  },
+  "b": {
+    "old": "月球来信",
+    "next": "来自月球的第一封信",
+    "direct": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        54,
+        296,
+        286,
+        1952
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "start": {
+      "copy": "月球来信",
+      "rect": [
+        54,
+        296,
+        286,
+        1032
+      ],
+      "lines": 1,
+      "outside": false
+    },
+    "live": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        54,
+        296,
+        286,
+        1952
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "reopen": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        54,
+        296,
+        286,
+        1952
+      ],
+      "lines": 1,
+      "outside": true
+    }
+  },
+  "c": {
+    "old": "月球来信",
+    "next": "来自月球的第一封信",
+    "direct": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        40,
+        35,
+        2290,
+        328
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "start": {
+      "copy": "月球来信",
+      "rect": [
+        40,
+        35,
+        1040,
+        328
+      ],
+      "lines": 1,
+      "outside": false
+    },
+    "live": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        40,
+        35,
+        2290,
+        328
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "reopen": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        40,
+        35,
+        2290,
+        328
+      ],
+      "lines": 1,
+      "outside": true
+    }
+  },
+  "d": {
+    "old": "月球来信",
+    "next": "来自月球的第一封信",
+    "direct": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        36,
+        -7,
+        1660,
+        234
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "start": {
+      "copy": "月球来信",
+      "rect": [
+        36,
+        -7,
+        758,
+        234
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "live": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        36,
+        -7,
+        1660,
+        234
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "reopen": {
+      "copy": "来自月球的第一封信",
+      "rect": [
+        36,
+        -7,
+        1660,
+        234
+      ],
+      "lines": 1,
+      "outside": true
+    }
+  },
+  "e": {
+    "old": "橙子冷萃",
+    "next": "夏日限定橙子冷萃",
+    "direct": {
+      "copy": "夏日限定橙子冷萃",
+      "rect": [
+        -8,
+        62,
+        1838,
+        342
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "start": {
+      "copy": "橙子冷萃",
+      "rect": [
+        85,
+        62,
+        1008,
+        342
+      ],
+      "lines": 1,
+      "outside": false
+    },
+    "live": {
+      "copy": "夏日限定橙子冷萃",
+      "rect": [
+        -8,
+        62,
+        1838,
+        342
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "reopen": {
+      "copy": "夏日限定橙子冷萃",
+      "rect": [
+        -8,
+        62,
+        1838,
+        342
+      ],
+      "lines": 1,
+      "outside": true
+    }
+  },
+  "f": {
+    "old": "橙子冷萃",
+    "next": "夏日限定橙子冷萃",
+    "direct": {
+      "copy": "夏日限定橙子冷萃",
+      "rect": [
+        32,
+        86,
+        1735,
+        322
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "start": {
+      "copy": "橙子冷萃",
+      "rect": [
+        109,
+        86,
+        973,
+        322
+      ],
+      "lines": 1,
+      "outside": false
+    },
+    "live": {
+      "copy": "夏日限定橙子冷萃",
+      "rect": [
+        32,
+        86,
+        1735,
+        322
+      ],
+      "lines": 1,
+      "outside": true
+    },
+    "reopen": {
+      "copy": "夏日限定橙子冷萃",
+      "rect": [
+        32,
+        86,
+        1735,
+        322
+      ],
+      "lines": 1,
+      "outside": true
+    }
+  }
+}

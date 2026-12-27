@@ -1,0 +1,1134 @@
+{
+  "audit": {
+    "a": {
+      "source": 7180,
+      "html": 666362,
+      "board": 789493,
+      "boardAdds": 123131,
+      "qr": [
+        888,
+        1115,
+        1035,
+        1262
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        41,
+        1092,
+        856,
+        1223
+      ],
+      "codeEdit": {
+        "pixels": 20676,
+        "over2": 20324,
+        "over8": 19841,
+        "peak": 227
+      },
+      "outside": {
+        "pixels": 65,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "reload": {
+        "pixels": 5,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "inspector": {
+        "before": 2,
+        "filledMs": 133.47980000000007,
+        "bytes": 666725,
+        "dateInExtract": true,
+        "after": 2,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [],
+      "boardEditOutside": {
+        "pixels": 51,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "boardVsCode": {
+        "pixels": 50,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      }
+    },
+    "b": {
+      "source": 5450,
+      "html": 664632,
+      "board": 787673,
+      "boardAdds": 123041,
+      "qr": [
+        896.27,
+        1122,
+        1024.27,
+        1250
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        47,
+        1111,
+        797,
+        1216
+      ],
+      "codeEdit": {
+        "pixels": 6760,
+        "over2": 6579,
+        "over8": 6387,
+        "peak": 233
+      },
+      "outside": {
+        "pixels": 35,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "reload": {
+        "pixels": 220,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "inspector": {
+        "before": 2,
+        "filledMs": 237.76809999999932,
+        "bytes": 664768,
+        "dateInExtract": true,
+        "after": 2,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [],
+      "boardEditOutside": {
+        "pixels": 172,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "boardVsCode": {
+        "pixels": 148,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      }
+    },
+    "c": {
+      "source": 7760,
+      "html": 888335,
+      "board": 1017549,
+      "boardAdds": 129214,
+      "qr": [
+        906,
+        1132,
+        1032,
+        1258
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        46,
+        1119,
+        856,
+        1223
+      ],
+      "codeEdit": {
+        "pixels": 7447,
+        "over2": 7120,
+        "over8": 6842,
+        "peak": 237
+      },
+      "outside": {
+        "pixels": 250,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "reload": {
+        "pixels": 215,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "inspector": {
+        "before": 2,
+        "filledMs": 112.22350000000006,
+        "bytes": 888996,
+        "dateInExtract": true,
+        "after": 3,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [
+        "Paper Shaders: WebGL is not supported in this browser"
+      ],
+      "boardEditOutside": {
+        "pixels": 60,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "boardVsCode": {
+        "pixels": 216,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "effectPixels": {
+        "pixels": 538520,
+        "over2": 534880,
+        "over8": 406510,
+        "peak": 242
+      },
+      "after3Saves": {
+        "pixels": 58,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "afterFix3Saves": {
+        "pixels": 251,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      }
+    },
+    "d": {
+      "source": 6541,
+      "html": 887116,
+      "board": 1016283,
+      "boardAdds": 129167,
+      "qr": [
+        902,
+        1170,
+        1035,
+        1303
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        40,
+        1127,
+        858,
+        1248
+      ],
+      "codeEdit": {
+        "pixels": 6750,
+        "over2": 6459,
+        "over8": 6251,
+        "peak": 228
+      },
+      "outside": {
+        "pixels": 164,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "reload": {
+        "pixels": 186,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "inspector": {
+        "before": 2,
+        "filledMs": 98.45400000000063,
+        "bytes": 887691,
+        "dateInExtract": true,
+        "after": 2,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [
+        "Paper Shaders: WebGL is not supported in this browser"
+      ],
+      "boardEditOutside": {
+        "pixels": 42,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "boardVsCode": {
+        "pixels": 170,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "effectPixels": {
+        "pixels": 704111,
+        "over2": 702694,
+        "over8": 673971,
+        "peak": 162
+      },
+      "after3Saves": {
+        "pixels": 165,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      }
+    },
+    "control": {
+      "source": 8663,
+      "html": 667845,
+      "board": 791085,
+      "boardAdds": 123240,
+      "qr": [
+        906,
+        1132,
+        1032,
+        1258
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        46,
+        1119,
+        856,
+        1223
+      ],
+      "codeEdit": {
+        "pixels": 7197,
+        "over2": 7120,
+        "over8": 6842,
+        "peak": 237
+      },
+      "outside": {
+        "pixels": 0,
+        "over2": 0,
+        "over8": 0,
+        "peak": 0
+      },
+      "reload": {
+        "pixels": 213,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "inspector": {
+        "before": 2,
+        "filledMs": 74.81380000000081,
+        "bytes": 668165,
+        "dateInExtract": true,
+        "after": 3,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [],
+      "boardEditOutside": {
+        "pixels": 538440,
+        "over2": 534365,
+        "over8": 161668,
+        "peak": 242
+      },
+      "boardVsCode": {
+        "pixels": 538440,
+        "over2": 534365,
+        "over8": 161668,
+        "peak": 242
+      },
+      "after3Saves": {
+        "pixels": 538588,
+        "over2": 534366,
+        "over8": 161668,
+        "peak": 242
+      },
+      "afterFix3Saves": {
+        "pixels": 230,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      }
+    },
+    "raw": {
+      "source": 7376,
+      "html": 666558,
+      "board": 789765,
+      "boardAdds": 123207,
+      "qr": [
+        906,
+        1132,
+        1032,
+        1258
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        46,
+        1119,
+        856,
+        1223
+      ],
+      "codeEdit": {
+        "pixels": 7431,
+        "over2": 7120,
+        "over8": 6842,
+        "peak": 237
+      },
+      "outside": {
+        "pixels": 234,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "reload": {
+        "pixels": 210,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "inspector": {
+        "before": 1,
+        "filledMs": 108.59110000000146,
+        "bytes": 2612724,
+        "dateInExtract": true,
+        "after": 1,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [],
+      "boardEditOutside": {
+        "pixels": 241,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "boardVsCode": {
+        "pixels": 95,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      }
+    },
+    "e": {
+      "source": 10506,
+      "html": 10506,
+      "board": 133532,
+      "boardAdds": 123026,
+      "qr": [
+        906,
+        1195.5,
+        1022,
+        1311.5
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        56,
+        1190,
+        719,
+        1281
+      ],
+      "codeEdit": {
+        "pixels": 3898,
+        "over2": 3695,
+        "over8": 3549,
+        "peak": 231
+      },
+      "outside": {
+        "pixels": 110,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "reload": {
+        "pixels": 576,
+        "over2": 209,
+        "over8": 81,
+        "peak": 21
+      },
+      "inspector": {
+        "before": 2,
+        "filledMs": 57.59180000000015,
+        "bytes": 10523,
+        "dateInExtract": true,
+        "after": 2,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [],
+      "boardEditOutside": {
+        "pixels": 117,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "boardVsCode": {
+        "pixels": 39,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      }
+    },
+    "f": {
+      "source": 11575,
+      "html": 11575,
+      "board": 135086,
+      "boardAdds": 123511,
+      "qr": [
+        898,
+        1185,
+        1014,
+        1301
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        380,
+        1196,
+        814,
+        1248
+      ],
+      "codeEdit": {
+        "pixels": 2007,
+        "over2": 1843,
+        "over8": 1800,
+        "peak": 237
+      },
+      "outside": {
+        "pixels": 164,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "reload": {
+        "pixels": 93,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "inspector": {
+        "before": 0,
+        "filledMs": 44.04830000000038,
+        "bytes": 12113,
+        "dateInExtract": true,
+        "after": 0,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [],
+      "boardEditOutside": {
+        "pixels": 142,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      },
+      "boardVsCode": {
+        "pixels": 105,
+        "over2": 0,
+        "over8": 0,
+        "peak": 1
+      }
+    },
+    "fixed": {
+      "source": 7813,
+      "html": 888388,
+      "board": 1017603,
+      "boardAdds": 129215,
+      "qr": [
+        906,
+        1132,
+        1032,
+        1258
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        46,
+        1119,
+        856,
+        1223
+      ],
+      "codeEdit": {
+        "pixels": 7447,
+        "over2": 7120,
+        "over8": 6842,
+        "peak": 237
+      },
+      "outside": {
+        "pixels": 250,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "reload": {
+        "pixels": 239,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "inspector": {
+        "before": 2,
+        "filledMs": 90.93919999999707,
+        "bytes": 889049,
+        "dateInExtract": true,
+        "after": 2,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [
+        "Paper Shaders: WebGL is not supported in this browser"
+      ],
+      "boardEditOutside": {
+        "pixels": 239,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "boardVsCode": {
+        "pixels": 425,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "effectPixels": {
+        "pixels": 538361,
+        "over2": 534880,
+        "over8": 406510,
+        "peak": 242
+      },
+      "after3Saves": {
+        "pixels": 234,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      }
+    },
+    "safe": {
+      "source": 8716,
+      "html": 667898,
+      "board": 791139,
+      "boardAdds": 123241,
+      "qr": [
+        906,
+        1132,
+        1032,
+        1258
+      ],
+      "qrLightInterior": true,
+      "required": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "unchangedSourceAtSeed": true,
+      "errors": [],
+      "samePageStable": true,
+      "dateRegion": [
+        46,
+        1119,
+        856,
+        1223
+      ],
+      "codeEdit": {
+        "pixels": 27564,
+        "over2": 18630,
+        "over8": 8678,
+        "peak": 237
+      },
+      "outside": {
+        "pixels": 20367,
+        "over2": 11510,
+        "over8": 1836,
+        "peak": 16
+      },
+      "reload": {
+        "pixels": 64,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "inspector": {
+        "before": 2,
+        "filledMs": 134.23079999999936,
+        "bytes": 668218,
+        "dateInExtract": true,
+        "after": 2,
+        "reopened": true,
+        "errors": []
+      },
+      "noWebGL": [],
+      "boardEditOutside": {
+        "pixels": 65,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      },
+      "boardVsCode": {
+        "pixels": 20402,
+        "over2": 11510,
+        "over8": 1836,
+        "peak": 16
+      },
+      "after3Saves": {
+        "pixels": 204,
+        "over2": 0,
+        "over8": 0,
+        "peak": 2
+      }
+    }
+  },
+  "effectBytesLines": {
+    "control": [
+      1389,
+      37
+    ],
+    "c": [
+      460,
+      6
+    ],
+    "raw": [
+      103,
+      1
+    ]
+  },
+  "benchmark": {
+    "chrome": "159.0.8154.113",
+    "viewport": [
+      1580,
+      1480
+    ],
+    "gpu": "SwiftShader",
+    "runs": [
+      {
+        "i": 1,
+        "variant": "canvas",
+        "shell": "designboard",
+        "readyMs": 621.95
+      },
+      {
+        "i": 1,
+        "variant": "paper",
+        "shell": "direct",
+        "readyMs": 571.38,
+        "pngMs": 270.16,
+        "totalMs": 843.46
+      },
+      {
+        "i": 1,
+        "variant": "canvas",
+        "shell": "direct",
+        "readyMs": 479.25,
+        "pngMs": 353.18,
+        "totalMs": 835.29
+      },
+      {
+        "i": 1,
+        "variant": "paper",
+        "shell": "designboard",
+        "readyMs": 593.09
+      },
+      {
+        "i": 2,
+        "variant": "paper",
+        "shell": "direct",
+        "readyMs": 575.35,
+        "pngMs": 284.13,
+        "totalMs": 860.97
+      },
+      {
+        "i": 2,
+        "variant": "paper",
+        "shell": "designboard",
+        "readyMs": 590.8
+      },
+      {
+        "i": 2,
+        "variant": "canvas",
+        "shell": "designboard",
+        "readyMs": 567.31
+      },
+      {
+        "i": 2,
+        "variant": "canvas",
+        "shell": "direct",
+        "readyMs": 500.51,
+        "pngMs": 367.83,
+        "totalMs": 871.53
+      },
+      {
+        "i": 3,
+        "variant": "paper",
+        "shell": "designboard",
+        "readyMs": 602.99
+      },
+      {
+        "i": 3,
+        "variant": "canvas",
+        "shell": "direct",
+        "readyMs": 529.26,
+        "pngMs": 333.58,
+        "totalMs": 864.39
+      },
+      {
+        "i": 3,
+        "variant": "paper",
+        "shell": "direct",
+        "readyMs": 570.38,
+        "pngMs": 287.04,
+        "totalMs": 858.91
+      },
+      {
+        "i": 3,
+        "variant": "canvas",
+        "shell": "designboard",
+        "readyMs": 574.63
+      },
+      {
+        "i": 4,
+        "variant": "canvas",
+        "shell": "direct",
+        "readyMs": 490.96,
+        "pngMs": 364.56,
+        "totalMs": 857.56
+      },
+      {
+        "i": 4,
+        "variant": "canvas",
+        "shell": "designboard",
+        "readyMs": 561.44
+      },
+      {
+        "i": 4,
+        "variant": "paper",
+        "shell": "designboard",
+        "readyMs": 651.97
+      },
+      {
+        "i": 4,
+        "variant": "paper",
+        "shell": "direct",
+        "readyMs": 571.88,
+        "pngMs": 261.97,
+        "totalMs": 835.27
+      },
+      {
+        "i": 5,
+        "variant": "canvas",
+        "shell": "designboard",
+        "readyMs": 502.36
+      },
+      {
+        "i": 5,
+        "variant": "paper",
+        "shell": "direct",
+        "readyMs": 538.72,
+        "pngMs": 259.07,
+        "totalMs": 799.05
+      },
+      {
+        "i": 5,
+        "variant": "canvas",
+        "shell": "direct",
+        "readyMs": 511.32,
+        "pngMs": 329.76,
+        "totalMs": 843.48
+      },
+      {
+        "i": 5,
+        "variant": "paper",
+        "shell": "designboard",
+        "readyMs": 613.37
+      },
+      {
+        "i": 6,
+        "variant": "paper",
+        "shell": "direct",
+        "readyMs": 545.35,
+        "pngMs": 278.21,
+        "totalMs": 825.02
+      },
+      {
+        "i": 6,
+        "variant": "paper",
+        "shell": "designboard",
+        "readyMs": 645.35
+      },
+      {
+        "i": 6,
+        "variant": "canvas",
+        "shell": "designboard",
+        "readyMs": 645.43
+      },
+      {
+        "i": 6,
+        "variant": "canvas",
+        "shell": "direct",
+        "readyMs": 574.45,
+        "pngMs": 417.48,
+        "totalMs": 993.44
+      },
+      {
+        "i": 7,
+        "variant": "paper",
+        "shell": "designboard",
+        "readyMs": 770.74
+      },
+      {
+        "i": 7,
+        "variant": "canvas",
+        "shell": "direct",
+        "readyMs": 514.06,
+        "pngMs": 379.94,
+        "totalMs": 896.73
+      },
+      {
+        "i": 7,
+        "variant": "paper",
+        "shell": "direct",
+        "readyMs": 591.61,
+        "pngMs": 353.68,
+        "totalMs": 946.86
+      },
+      {
+        "i": 7,
+        "variant": "canvas",
+        "shell": "designboard",
+        "readyMs": 598.73
+      },
+      {
+        "i": 8,
+        "variant": "canvas",
+        "shell": "direct",
+        "readyMs": 394.18,
+        "pngMs": 531.82,
+        "totalMs": 927.99
+      },
+      {
+        "i": 8,
+        "variant": "canvas",
+        "shell": "designboard",
+        "readyMs": 579.32
+      },
+      {
+        "i": 8,
+        "variant": "paper",
+        "shell": "designboard",
+        "readyMs": 641.85
+      },
+      {
+        "i": 8,
+        "variant": "paper",
+        "shell": "direct",
+        "readyMs": 595.96,
+        "pngMs": 276.5,
+        "totalMs": 873.81
+      }
+    ]
+  },
+  "roundtrips": {
+    "c": [
+      {
+        "round": 0,
+        "bytes": 888335,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 1,
+        "bytes": 888996,
+        "canvas": 2,
+        "errors": []
+      },
+      {
+        "round": 2,
+        "bytes": 889039,
+        "canvas": 3,
+        "errors": []
+      },
+      {
+        "round": 3,
+        "bytes": 889082,
+        "canvas": 4,
+        "errors": []
+      }
+    ],
+    "control": [
+      {
+        "round": 0,
+        "bytes": 667845,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 1,
+        "bytes": 668165,
+        "canvas": 2,
+        "errors": []
+      },
+      {
+        "round": 2,
+        "bytes": 668260,
+        "canvas": 3,
+        "errors": []
+      },
+      {
+        "round": 3,
+        "bytes": 668355,
+        "canvas": 4,
+        "errors": []
+      }
+    ],
+    "d": [
+      {
+        "round": 0,
+        "bytes": 887116,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 1,
+        "bytes": 887691,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 2,
+        "bytes": 887691,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 3,
+        "bytes": 887691,
+        "canvas": 1,
+        "errors": []
+      }
+    ],
+    "fixed": [
+      {
+        "round": 0,
+        "bytes": 888388,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 1,
+        "bytes": 889049,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 2,
+        "bytes": 889049,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 3,
+        "bytes": 889049,
+        "canvas": 1,
+        "errors": []
+      }
+    ],
+    "safe": [
+      {
+        "round": 0,
+        "bytes": 667898,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 1,
+        "bytes": 668218,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 2,
+        "bytes": 668218,
+        "canvas": 1,
+        "errors": []
+      },
+      {
+        "round": 3,
+        "bytes": 668218,
+        "canvas": 1,
+        "errors": []
+      }
+    ]
+  }
+}

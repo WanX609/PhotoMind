@@ -12,6 +12,7 @@
 
 |实验|报告|成稿|过程与数据|
 |---|---|---|---|
+|月球来信与橙子冷萃|[HTML、Designboard 与 Paper Shaders 消融](reports/HTML_ABLATION.md)|[六张海报](finals/html-ablation/)|[四组拼图](evidence/html-ablation/four.png) · [同版式网点](evidence/html-ablation/details.png) · [原始测量](evidence/html-ablation/results.json)|
 |午夜频道|[创作记录](reports/MIDNIGHT_TV.md)|[32×32 成稿](finals/midnight-tv/tv.png)|[16 倍预览](evidence/midnight-tv/preview.png)|
 |天花板是海|[创作记录](reports/QUIET_WHALE.md)|[32×32 成稿](finals/quiet-whale/whale.png)|[16 倍预览](evidence/quiet-whale/preview.png)|
 |月亮值夜班|[创作记录](reports/MOONKIT.md)|[32×32 成稿](finals/moonkit/moonkit.png)|[16 倍预览](evidence/moonkit/preview.png)|
