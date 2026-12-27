@@ -1,0 +1,35 @@
+{
+  "draw_on_html": {
+    "error": "Native HTML layer changed. Undo or detach it before replacing its content.",
+    "unchanged": true
+  },
+  "short_warning": {
+    "warning": [
+      {
+        "code": "overflow",
+        "id": "headline"
+      }
+    ],
+    "matching_rgba": true
+  },
+  "long_warning": [
+    {
+      "code": "overflow",
+      "id": "headline"
+    }
+  ],
+  "shader_refresh": [
+    {
+      "seconds": 16.052,
+      "error": "HTML render timeout after 15000 ms"
+    },
+    {
+      "seconds": 15.802,
+      "error": "HTML render timeout after 15000 ms"
+    },
+    {
+      "seconds": 15.556,
+      "error": "HTML render timeout after 15000 ms"
+    }
+  ]
+}

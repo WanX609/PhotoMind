@@ -1,0 +1,224 @@
+{
+  "A": {
+    "change": {
+      "layers": [
+        {
+          "id": "cf89efbf30cc4f3f88d80f474a664fb0",
+          "name": "type",
+          "marks_delta": 0,
+          "removed": false
+        }
+      ],
+      "pixels": {
+        "count": 1486,
+        "bounds": [
+          909,
+          875,
+          957,
+          943
+        ],
+        "max_delta": 196,
+        "inside": 1486,
+        "outside": 0
+      }
+    },
+    "painting": [
+      {
+        "id": "0c769af55d964dce9b62b5a9e5c37314",
+        "kind": "stroke",
+        "batch": null,
+        "bounds": [
+          329,
+          627,
+          675,
+          824
+        ]
+      }
+    ],
+    "initial": "51f9e7ff13234ce1a89ef6f26acc63b6",
+    "result": "098cee401e3847769cda730483a76d26",
+    "stack": [
+      {
+        "id": "acce965264fd4a07bd09347b3adbad70",
+        "parent": null,
+        "name": "paper",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 1
+      },
+      {
+        "id": "672d3c26d13440b2a2df6dae2258ac43",
+        "parent": null,
+        "name": "酥皮 · 鲜奶油 · 草莓",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 1643
+      },
+      {
+        "id": "cf89efbf30cc4f3f88d80f474a664fb0",
+        "parent": null,
+        "name": "type",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 1
+      },
+      {
+        "id": "906c8567933940bc9eb11191642d2824",
+        "parent": null,
+        "name": "图层 5",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 1
+      },
+      {
+        "id": "052c1f3b3e924e11a11249f9007381e4",
+        "parent": null,
+        "name": "麦穗与金色光点",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 54
+      }
+    ]
+  },
+  "B": {
+    "change": {
+      "layers": [
+        {
+          "id": "cf89efbf30cc4f3f88d80f474a664fb0",
+          "name": "type",
+          "marks_delta": 0,
+          "removed": false
+        }
+      ],
+      "pixels": {
+        "count": 1486,
+        "bounds": [
+          909,
+          875,
+          957,
+          943
+        ],
+        "max_delta": 196,
+        "inside": 1486,
+        "outside": 0
+      }
+    },
+    "painting": [
+      {
+        "id": "0fac78e4221b4a5a993fb038e8942f6e",
+        "kind": "stroke",
+        "batch": null,
+        "bounds": [
+          329,
+          627,
+          675,
+          824
+        ]
+      }
+    ],
+    "initial": "b431a218c67b4f0ab87d363086bbdb9d",
+    "result": "796b6d92bdce43e99facef1c88478ede",
+    "stack": [
+      {
+        "id": "acce965264fd4a07bd09347b3adbad70",
+        "parent": null,
+        "name": "paper",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 1
+      },
+      {
+        "id": "672d3c26d13440b2a2df6dae2258ac43",
+        "parent": null,
+        "name": "酥皮 · 鲜奶油 · 草莓",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 1643
+      },
+      {
+        "id": "cf89efbf30cc4f3f88d80f474a664fb0",
+        "parent": null,
+        "name": "type",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 1
+      },
+      {
+        "id": "a51015e955f749ccbeab198682c9def4",
+        "parent": null,
+        "name": "图层 5",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 1
+      },
+      {
+        "id": "052c1f3b3e924e11a11249f9007381e4",
+        "parent": null,
+        "name": "麦穗与金色光点",
+        "group": false,
+        "visible": true,
+        "locked": false,
+        "mode": "normal",
+        "opacity": 1.0,
+        "clip": false,
+        "mask": false,
+        "alpha_lock": false,
+        "count": 54
+      }
+    ]
+  }
+}

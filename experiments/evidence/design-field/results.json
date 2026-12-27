@@ -1,0 +1,208 @@
+{
+  "bakery": {
+    "size": [
+      1080,
+      1350
+    ],
+    "project_bytes": 2027520,
+    "before_after_changes": 2967,
+    "outside": 0,
+    "area": [
+      852,
+      850,
+      974,
+      954
+    ],
+    "html": [
+      "paper",
+      "type"
+    ],
+    "strokes": 1191,
+    "layers": 4,
+    "undo_redo": true,
+    "public": {
+      "before": "6204775c2b8747039caddbc1f9c39d81",
+      "saved": "b431a218c67b4f0ab87d363086bbdb9d",
+      "initial_sources": 2,
+      "remaining_sources": 0,
+      "old_revision_attachments": 0,
+      "before_attachments": 3,
+      "saved_attachments": 0,
+      "original_layers_unchanged": true,
+      "new_stroke_count": 1,
+      "screen_changes": {
+        "stroke_vs_undo": 7556,
+        "stroke_vs_redo": 0,
+        "redo_vs_saved": 0
+      },
+      "desktop_open_observed_s": 5.489,
+      "desktop_save_observed_s": 0.099,
+      "read_source_error": "KeyError",
+      "after_undo_sources": 0,
+      "reinsert_layer_count_delta": 1,
+      "reinsert_outside": 29046,
+      "reinsert_matches_original_before": false
+    },
+    "source": {
+      "before": "6204775c2b8747039caddbc1f9c39d81",
+      "saved": "51f9e7ff13234ce1a89ef6f26acc63b6",
+      "initial_sources": 2,
+      "remaining_sources": 2,
+      "old_revision_attachments": 3,
+      "before_attachments": 3,
+      "saved_attachments": 3,
+      "original_layers_unchanged": true,
+      "new_stroke_count": 1,
+      "screen_changes": {
+        "stroke_vs_undo": 7556,
+        "stroke_vs_redo": 0,
+        "redo_vs_saved": 0
+      },
+      "desktop_open_observed_s": 4.93,
+      "desktop_save_observed_s": 0.102,
+      "stale_rejected": true,
+      "agent_put_and_save_s": 3.463,
+      "returned": "fe4cd63924d940ff8a4f66ed476e45af",
+      "agent_changes": 2967,
+      "agent_outside": 0,
+      "desktop_stroke_preserved": true
+    }
+  },
+  "magazine": {
+    "size": [
+      1200,
+      1600
+    ],
+    "project_bytes": 4145152,
+    "before_after_changes": 179904,
+    "outside": 0,
+    "area": [
+      56,
+      890,
+      1144,
+      1300
+    ],
+    "html": [
+      "cover"
+    ],
+    "strokes": 5,
+    "layers": 3,
+    "undo_redo": true,
+    "public": {
+      "before": "aa62629e15c548648fa7984400099154",
+      "saved": "cfae4c6c433f4a3688369a6509ff4a08",
+      "initial_sources": 1,
+      "remaining_sources": 0,
+      "old_revision_attachments": 0,
+      "before_attachments": 2,
+      "saved_attachments": 0,
+      "original_layers_unchanged": true,
+      "new_stroke_count": 1,
+      "screen_changes": {
+        "stroke_vs_undo": 6119,
+        "stroke_vs_redo": 0,
+        "redo_vs_saved": 0
+      },
+      "desktop_open_observed_s": 4.088,
+      "desktop_save_observed_s": 0.089,
+      "read_source_error": "KeyError",
+      "after_undo_sources": 0,
+      "reinsert_layer_count_delta": 1,
+      "reinsert_outside": 22508,
+      "reinsert_matches_original_before": false
+    },
+    "source": {
+      "before": "aa62629e15c548648fa7984400099154",
+      "saved": "011f48a7d8cf4ab9a888b82e5b4bef4b",
+      "initial_sources": 1,
+      "remaining_sources": 1,
+      "old_revision_attachments": 2,
+      "before_attachments": 2,
+      "saved_attachments": 2,
+      "original_layers_unchanged": true,
+      "new_stroke_count": 1,
+      "screen_changes": {
+        "stroke_vs_undo": 6119,
+        "stroke_vs_redo": 0,
+        "redo_vs_saved": 0
+      },
+      "desktop_open_observed_s": 4.266,
+      "desktop_save_observed_s": 0.105,
+      "stale_rejected": true,
+      "agent_put_and_save_s": 5.105,
+      "returned": "da85653d155f4f9eb922cba0551603e9",
+      "agent_changes": 179904,
+      "agent_outside": 0,
+      "desktop_stroke_preserved": true
+    }
+  },
+  "synth": {
+    "size": [
+      1440,
+      900
+    ],
+    "project_bytes": 1564672,
+    "before_after_changes": 1004,
+    "outside": 0,
+    "area": [
+      373,
+      480,
+      420,
+      553
+    ],
+    "html": [
+      "field",
+      "poster"
+    ],
+    "strokes": 173,
+    "layers": 3,
+    "undo_redo": true,
+    "public": {
+      "before": "9c40ee26ae5c4c8c8548e9af9f751167",
+      "saved": "c21a91fcdd1445c1837f260c893c3b85",
+      "initial_sources": 2,
+      "remaining_sources": 0,
+      "old_revision_attachments": 0,
+      "before_attachments": 3,
+      "saved_attachments": 0,
+      "original_layers_unchanged": true,
+      "new_stroke_count": 1,
+      "screen_changes": {
+        "stroke_vs_undo": 18123,
+        "stroke_vs_redo": 0,
+        "redo_vs_saved": 0
+      },
+      "desktop_open_observed_s": 6.065,
+      "desktop_save_observed_s": 0.092,
+      "read_source_error": "KeyError",
+      "after_undo_sources": 0,
+      "reinsert_layer_count_delta": 1,
+      "reinsert_outside": 28623,
+      "reinsert_matches_original_before": false
+    },
+    "source": {
+      "before": "9c40ee26ae5c4c8c8548e9af9f751167",
+      "saved": "ca48eb60e4b149c5842978bf867d9cc3",
+      "initial_sources": 2,
+      "remaining_sources": 2,
+      "old_revision_attachments": 3,
+      "before_attachments": 3,
+      "saved_attachments": 3,
+      "original_layers_unchanged": true,
+      "new_stroke_count": 1,
+      "screen_changes": {
+        "stroke_vs_undo": 18123,
+        "stroke_vs_redo": 0,
+        "redo_vs_saved": 0
+      },
+      "desktop_open_observed_s": 5.42,
+      "desktop_save_observed_s": 0.108,
+      "stale_rejected": true,
+      "agent_put_and_save_s": 1.884,
+      "returned": "6563a11f526046669a188130cb0ade3b",
+      "agent_changes": 1004,
+      "agent_outside": 0,
+      "desktop_stroke_preserved": true
+    }
+  }
+}

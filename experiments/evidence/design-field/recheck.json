@@ -1,0 +1,44 @@
+[
+  {
+    "temp": "normal",
+    "layer": "poster",
+    "timeout_s": 15,
+    "changes": 0,
+    "elapsed": 2.009
+  },
+  {
+    "temp": "normal",
+    "layer": "field",
+    "timeout_s": 15,
+    "changes": 0,
+    "elapsed": 2.26
+  },
+  {
+    "temp": "normal",
+    "layer": "field",
+    "timeout_s": 60,
+    "changes": 0,
+    "elapsed": 2.034
+  },
+  {
+    "temp": "custom",
+    "layer": "poster",
+    "timeout_s": 15,
+    "changes": 0,
+    "elapsed": 1.741
+  },
+  {
+    "temp": "custom",
+    "layer": "field",
+    "timeout_s": 60,
+    "changes": 0,
+    "elapsed": 2.038
+  },
+  {
+    "temp": "normal",
+    "layer": "field",
+    "timeout_s": 15,
+    "changes": 0,
+    "elapsed": 2.022
+  }
+]
