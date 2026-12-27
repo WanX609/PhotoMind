@@ -158,6 +158,8 @@ To watch from the first mark on Windows, run `photomind new "Rain" 1800 2400 --w
 
 ## Delivery and troubleshooting
 
+**Editing layers with attached sources.** Current Windows source builds show a tag such as `HTML` before the layer name. It stays with the layer ID when you rename it. Press Ctrl+Shift+N to paint on a separate layer. Painting directly on a tagged layer can prevent the original editor from updating it safely. Verify the source in that editor before handing it back. Older builds may omit the tag and lose the source on save. Use a copy if you are unsure.
+
 **Hand off an editable project.** Keep the original. Current source builds can write a compatible copy with `photomind export original.photomind handoff.photomind`, including layers, marks and history. If both clients list `compact` in `photomind export --help`, add `--policy compact` to reduce repeated brush data. Older clients cannot open these v2 files. To convert back to v1, export to a new filename from a current build without that option.
 
 - **Photoshop.** Use **Export → Export for Photoshop** to get a layered PSD, a reference PNG and a native original. Keep the embedded linear sRGB profile when opening the default 16-bit PSD. The legacy 8-bit option can darken overlapping translucent layers. Check compatibility before exporting complex groups and adjustments.

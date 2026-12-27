@@ -1,6 +1,8 @@
 """Exercise the desktop import and hand-back protocol without a window."""
 
+import json
 from concurrent.futures import wait
+from hashlib import sha256
 from threading import Event
 
 import numpy as np
@@ -8,7 +10,7 @@ import pytest
 from impasto import Canvas, ConflictError
 from PIL import Image
 
-from desktop.engine import Studio
+from desktop.engine import Session, Studio
 from desktop.recovery import Recovery
 
 
@@ -20,6 +22,65 @@ def painting():
         c.layer("Foliage", mode="screen", opacity=0.85)
         mark = c.stroke([(8, 16), (146, 103)], "#b3b858", 17)
     return c, mark
+
+
+def test_source_tags_follow_bindings_across_paint_rename_save_and_undo(tmp_path):
+    doc, _ = painting()
+    session = Session(doc)
+    layer = doc.active
+    slot = "example.svg.source-" + sha256(b"logo").hexdigest()
+    data = json.dumps({"schema": 1, "records": {"logo": {"layer": layer}}}).encode()
+
+    def tags():
+        return {
+            row["id"]: row["sourceTag"]
+            for row in session.metadata()["layers"]
+            if "sourceTag" in row
+        }
+
+    assert tags() == {}
+    with doc.edit("Bind"):
+        doc.set_attachment("example.svg", data)
+        doc.set_attachment(slot, b"opaque bytes")
+    assert tags() == {layer: "SVG"}
+    cached = session._tags
+    with doc.edit("Retouch"):
+        doc.stroke([(5, 5), (8, 8)], "#000000", 1)
+        doc.configure(name="Changed")
+        doc.layer("Foliage")
+    assert tags() == {layer: "SVG"} and session._tags is cached
+    path = tmp_path / "bound.photomind"
+    doc.save(path)
+    doc = Canvas.open(path)
+    session = Session(doc)
+    assert tags() == {layer: "SVG"}
+    assert all("sourceTag" not in row for row in doc.layers())
+    doc.set_attachment(slot, None)
+    assert tags() == {}
+    doc.undo()
+    assert tags() == {layer: "SVG"}
+    doc.redo()
+    assert tags() == {}
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [b"\xff", b"[" * 2000, b"[]", b'{"schema":1,"records":[]}', b" " * ((2 << 20) + 1)],
+)
+def test_unrecognized_source_indexes_do_not_interrupt_display(bad):
+    doc, _ = painting()
+    doc.set_attachment("example.svg", bad)
+    doc.set_attachment("example.svg.source-" + sha256(b"logo").hexdigest(), b"x")
+    assert all("sourceTag" not in row for row in Session(doc).display()["layers"])
+
+
+@pytest.mark.parametrize("schema", [True, 1.0, 2])
+def test_other_source_schemas_stay_opaque(schema):
+    doc, _ = painting()
+    index = {"schema": schema, "records": {"logo": {"layer": doc.active}}}
+    doc.set_attachment("example.svg", json.dumps(index).encode())
+    doc.set_attachment("example.svg.source-" + sha256(b"logo").hexdigest(), b"x")
+    assert all("sourceTag" not in row for row in Session(doc).metadata()["layers"])
 
 
 def imported(studio, source, background=True):

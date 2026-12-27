@@ -77,6 +77,7 @@
 .desktop .status .external { color:var(--white); text-decoration:underline; text-underline-offset:3px }
 .desktop #side .layer .cut>span { display:flex; align-items:center; gap:6px }
 .desktop #side .layer .cut>span svg { flex:none }
+.desktop #side .layer .sourceTag { flex:none; padding:0 4px; border:1px solid currentColor; border-radius:4px; font:600 10px/15px "Segoe UI",sans-serif; color:var(--text) }
 .desktop #pop:has(.brushMenu) { width:330px }
 .desktop .brushMenu { width:auto;display:flex;flex-direction:column;max-height:min(614px,70vh) }
 .desktop .brushSearch { display:flex;align-items:center;gap:8px;padding:3px 10px 9px 4px;flex:none;border-bottom:1px solid var(--line) }

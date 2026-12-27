@@ -17,6 +17,7 @@ from bisect import bisect_left, bisect_right
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from contextlib import nullcontext
 from functools import cache
+from hashlib import sha256
 from itertools import islice
 from pathlib import Path
 from threading import Event, get_ident
@@ -240,6 +241,39 @@ def _bounds(doc, layer, count):
     return (l, t, r, b) if l < r and t < b else None
 
 
+def _source_tags(entries):
+    """Optional source index convention. Never read or execute a source payload."""
+    indexes = {key.rpartition(".source-")[0] for key in entries if ".source-" in key}
+    tags = {}
+    for index in sorted(indexes):
+        data = entries.get(index)
+        kind = index.rpartition(".")[2]
+        if not data or len(data) > 2 << 20 or len(kind) > 10:
+            continue
+        try:
+            manifest = json.loads(data.decode("utf-8"))
+        except (ValueError, RecursionError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        schema = manifest.get("schema")
+        if type(schema) is not int or schema != 1:
+            continue
+        records = manifest.get("records")
+        if not isinstance(records, dict) or len(records) > len(entries):
+            continue
+        for key, record in records.items():
+            if not key.isascii() or not isinstance(record, dict):
+                continue
+            layer = record.get("layer")
+            if (
+                isinstance(layer, str)
+                and index + ".source-" + sha256(key.encode()).hexdigest() in entries
+            ):
+                tags.setdefault(layer, kind.upper())
+    return tags
+
+
 class Session:
     def __init__(self, doc, path=None):
         self.doc = doc
@@ -252,6 +286,8 @@ class Session:
         self.recent_paint = RecentPaint()
         self.thumbs = {}
         self.icons = {}
+        self._tag_entries = None
+        self._tags = {}
         self.trial = self.receipt = None
         self.timeline = None
         self.views = None
@@ -384,6 +420,15 @@ class Session:
                 "index": len(chain) - 1,
             }
         layers = doc.layers()
+        # Attachment maps are copy-on-write. A brush stroke keeps the same index.
+        entries = doc._state.attachments
+        if entries is not self._tag_entries:
+            self._tags = _source_tags(entries) if entries else {}
+            self._tag_entries = entries
+        if self._tags:
+            for node in layers:
+                if tag := self._tags.get(node["id"]):
+                    node["sourceTag"] = tag
         for node in layers:
             marks = doc._state.nodes[node["id"]].blocks
             if marks and marks[-1].pages and marks[-1].pages[-1].ops:

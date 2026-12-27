@@ -268,7 +268,7 @@ globalThis.photoMind=(()=>{
    return {id:old?.id||++seq,ref:l.id,parent:l.parent,depth,c:images[i],name:l.name,
     visible:l.visible,mode:l.mode==='normal'?'source-over':l.mode,locked:l.locked,
     alpha:Math.round(l.opacity*100),count:l.count,group:l.group,adjustment:l.adjustment,
-    masked:l.mask,clip:l.clip,pen:l.pen,x:0,y:0}
+    masked:l.mask,clip:l.clip,pen:l.pen,sourceTag:l.sourceTag,x:0,y:0}
   })
   const selected=(choice===p.layerChoice&&layers.find(l=>l.ref===data.select))||layers.find(l=>l.id===p.sel)||
      layers.find(l=>l.ref===data.active)||layers.at(-1)
@@ -1308,7 +1308,7 @@ globalThis.photoMind=(()=>{
    item('matchColors','sliders',tr('参考图校色…'))+plugins.toolSlot('editor.menu')+
    item('handoff','link',tr('交给 Agent'))+'<hr>'+sizeItems()+'<hr>'
  }
- const layerTitle=l=>`<span style="padding-left:${Math.min(l.depth,4)*10}px">${l.group?icon('folder',14):l.clip?'↳ ':''}${esc(l.name)}</span>`
+ const layerTitle=l=>`<span style="padding-left:${Math.min(l.depth,4)*10}px">${l.group?icon('folder',14):l.clip?'↳ ':''}${l.sourceTag?`<small class="sourceTag">${esc(l.sourceTag)}</small>`:''}${esc(l.name)}</span>`
  const properties=l=>`<div class="row">${l.group?tr('图层组'):l.adjustment?tr('调整图层'):tr('绘制动作')}<span>${l.group||l.adjustment?'':l.count.toLocaleString(uiLanguage.locale)}</span></div>
   <div class="row">${tr('图层蒙版')}<span>${l.masked?tr('已启用'):tr('无')}</span></div>`
 
